@@ -36,7 +36,8 @@ STAMP="$T/qt/BUILT"
 HERE=$(cd "$(dirname "$0")" && pwd)
 PATCHES=$(cat "$HERE"/qt-patches/*.patch | sha256sum | cut -c1-16)
 WANT="qt $VERSION + $COMMITS + patches $PATCHES : $LIBRARIES"
-if [ -f "$STAMP" ] && [ "$(head -1 "$STAMP")" = "$WANT" ] && (cd "$T/qt" && tail -n +2 BUILT | sha256sum -c --status); then
+if [ -f "$STAMP" ] && [ "$(head -1 "$STAMP")" = "$WANT" ] && (cd "$T/qt" && tail -n +2 BUILT | sha256sum -c --status) \
+    && [ "$(find "$T/qt" -name '*.so' | wc -l)" = "$(($(wc -l < "$STAMP") - 1))" ]; then
   echo "qt libraries: $WANT (already built)"; exit 0
 fi
 cd "$W"
@@ -67,7 +68,9 @@ git -C qtbase -c user.name=toolchain -c user.email=toolchain@localhost am -q "$H
 # shellcheck disable=SC2086
 PATH="$W/venv/bin:$PATH" timeout 3000 venv/bin/ninja -C build-android -j "${QT_LIBS_JOBS:-8}" $LIBRARIES > build.log 2>&1 || { tail -30 build.log; exit 1; }
 TOOLS="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
-rm -f "$STAMP"
+# Every library here goes into the APK: one an earlier build made and this one does not would too
+# (2026-11-30: an experiment's Widgets library shipped in a build from main).
+rm -f "$STAMP" "$T"/qt/*.so
 for library in $LIBRARIES; do
   name="libQt6${library}_arm64-v8a.so"
   # The library replaces the wheel's under the wheel's other libraries and the bindings, so it
