@@ -469,6 +469,10 @@ class ChannelTree(
             self.sort_children(key=lambda child: positions.get(child, len(positions)))
         self.navigation.apply()
 
+    @on(Mount)
+    def on_mount(self) -> None:
+        self.subscribe_core(self.app.session_tracker.events)
+
     @handles(SessionChangedEvent, ThreadIdentityChanged)
     async def session_changed(self, event: SessionChangedEvent | ThreadIdentityChanged) -> None:
         self.open_views = self.find_open_views()
@@ -524,8 +528,6 @@ class CommsSidebar(AutoHeight, SidebarVisibilityObserver, ChannelTree, SearchFol
 
     @on(Mount)
     async def on_mount(self) -> None:
-        app = self.app
-        self.subscribe_core(app.session_tracker.events)
         await self.navigation.prepare()
         self.screen.start_sidebar_navigation(self)
 
