@@ -319,6 +319,22 @@ class TextualUi(AppAgents, Ui):
         options.highlighted = [item.action for item in options.options].index(action)
         await self.pilot.press("enter")
 
+    @staticmethod
+    def menu_command(item) -> str:
+        """The slash name of the command a pointer-menu row runs (its `CommandRun`)."""
+        return item.action.command.command
+
+    async def command_menu(self, why: str) -> dict[str, str]:
+        """The open pointer menu's rows by the command each runs, and their labels."""
+        await self.menu(why)
+        return {self.menu_command(item): str(item.prompt) for item in self.app.screen.options.options}
+
+    async def choose_menu_command(self, command: str) -> None:
+        """Choose the row that runs `command` the way a keyboard user does."""
+        options = self.app.screen.options
+        options.highlighted = [self.menu_command(item) for item in options.options].index(command)
+        await self.pilot.press("enter")
+
     def tabs(self) -> tuple[Tab, ...]:
         from toad.widgets.session_tabs import SessionLabel, SessionsTabs
 

@@ -74,7 +74,7 @@ class CommandDraft:
                 lambda item: self.choices.setdefault(item.name, PreparedChoices(item))))
             if parameter.multiline:
                 hints.append(CommandText())
-            declarations.append((parameter.name, Annotated[compile_decoder(parameter.annotation).editor_annotation, *hints],
+            declarations.append((parameter.name, Annotated[compile_decoder(parameter.plan.annotation).editor_annotation, *hints],
                                  dc_field(default=parameter.editor_default)))
         self.state = ObjectState(make_dataclass(type(self).__name__, declarations)())
 

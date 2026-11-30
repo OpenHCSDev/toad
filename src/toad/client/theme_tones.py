@@ -18,6 +18,7 @@ from ui_theme.colour import Rgb
 from ui_theme.scheme import (
     AccentColour,
     BackgroundColour,
+    BlendColour,
     BlockCursorBackgroundColour,
     BlockCursorForegroundColour,
     ErrorColour,
@@ -105,27 +106,38 @@ class InputBorderToneColour(ToneColour):
         return read(BackgroundColour).blend(read(ForegroundColour), cls.amount)
 
 
-class InputPlaceholderToneColour(ToneColour):
+class SurfaceInkColour(BlendColour):
+    """Ink a fixed share of the way from the surface it is drawn on toward the foreground.
+
+    Text, not a surface: never a `ToneColour`. Every tone is a surface text is read on, and
+    `MutedColour` must read on each, so an ink listed as a tone pulled muted text up to the
+    foreground in every theme (and resolved to the background on a native ANSI palette).
+    """
+
+    surface: ClassVar[type[BlendColour]]
+    amount: ClassVar[float]
+
+    @classmethod
+    def blend_amount(cls, background: Rgb, foreground: Rgb, read: Callable[[type[ThemeColour]], Rgb]) -> float:
+        on = cls.surface.blend_amount(background, foreground, read)
+        return on + (1 - on) * cls.amount
+
+
+class InputPlaceholderToneColour(SurfaceInkColour):
     """Muted input placeholder ink with clear contrast over both `InputToneColour` and
     `InputSurfaceToneColour`."""
 
     name = "tone-input-placeholder"
+    surface = InputToneColour
     amount = 0.45
 
-    @classmethod
-    def resolve_rgb(cls, read: Callable[[type[ThemeColour]], Rgb]) -> Rgb:
-        return InputToneColour.resolve_rgb(read).blend(read(ForegroundColour), cls.amount)
 
-
-class DisabledHeaderInkToneColour(ToneColour):
+class DisabledHeaderInkToneColour(SurfaceInkColour):
     """Disabled navigation button ink matching Textual's `DisabledHeaderButtonLook` (38% foreground)."""
 
     name = "tone-header-disabled-ink"
+    surface = SidebarToneColour
     amount = 0.38
-
-    @classmethod
-    def resolve_rgb(cls, read: Callable[[type[ThemeColour]], Rgb]) -> Rgb:
-        return SidebarToneColour.resolve_rgb(read).blend(read(ForegroundColour), cls.amount)
 
 
 class TabHoverToneColour(ToneColour):
