@@ -34,6 +34,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 from pyqt_reactive.theming import ColorScheme, StatusColorRole
 from yarl import URL
 
+from toad.client.fragments import Shown
 from toad.client.application import ACTIVE_PRESENCE
 from toad.client.committed_presentation import (
     CommitTranscript,
@@ -807,7 +808,7 @@ def test_qt_transcript_history_undrawn_and_stopped_prepare_inline_do_not_crash()
     delegate._stopped = True
     frag = SimpleNamespace(
         key="k",
-        shown=None,
+        shown=Shown(),
         revision=0,
         has_blocks=True,
         line_blocks=(SimpleNamespace(renders_inline=True),),

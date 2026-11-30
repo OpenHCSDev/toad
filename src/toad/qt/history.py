@@ -323,7 +323,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         return fragment.key
 
     def row_text(self, fragment: HistoryFragment) -> str:
-        return fragment.clipboard_text
+        return fragment.row_text
 
     def preparation_key_for(self, fragment: HistoryFragment, font: QFont, width: int):
         return self.fragment_key(fragment, font, width)
@@ -360,8 +360,9 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
 
     @staticmethod
     def header_shown(header: LineBlock) -> tuple:
-        """A standalone block's place in a key, where a row's has its fragment, look and revision."""
-        return header, None, 0
+        """A standalone block's place in a key, where a row's has its fragment, look and revision:
+        it is always drawn open."""
+        return header, Shown(), 0
 
     def _font_spec(self, font: QFont) -> tuple[str, float]:
         cached = self._font_spec_cache
@@ -452,7 +453,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
             return self.laid_out(key, font, width, self._prepared[key])
         if self.prepare_inline(fragment, font, width, key=key):
             return self.laid_out(key, font, width, self._prepared[key])
-        formatting = self.keyed_formatting(key, fragment.clipboard_text, self.row_preparation(fragment, font, width))
+        formatting = self.keyed_formatting(key, fragment.row_text, self.row_preparation(fragment, font, width))
         if formatting.final:
             return self.laid_out(key, font, width, formatting)
         shown = self.last_shown.get(self.row_identity(key))
@@ -538,7 +539,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
             return self._prepared[key]
         if self.prepare_inline(fragment, font, width, key=key):
             return self._prepared[key]
-        formatting = self.keyed_formatting(key, fragment.clipboard_text, self.row_preparation(fragment, font, width))
+        formatting = self.keyed_formatting(key, fragment.row_text, self.row_preparation(fragment, font, width))
         if not formatting.final:
             shown = self.last_shown.get(self.row_identity(key))
             if shown in self._prepared:
@@ -548,9 +549,10 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
     @staticmethod
     def row_identity(key):
         """Which drawn row a preparation key is for, whatever look: the fragment, links, font
-        and width, without how it is shown."""
-        (fragment_key, _shown, _revision), *drawn = key
-        return fragment_key, *drawn
+        and width, without how it is shown. A collapsed row and the same row expanded are two
+        rows: neither stands in for the other, whose height it does not fill."""
+        (fragment_key, shown, _revision), *drawn = key
+        return fragment_key, shown.collapsed, *drawn
 
     def _row_prepared(self, key, prepared: RenderedRow) -> None:
         super()._row_prepared(key, prepared)
