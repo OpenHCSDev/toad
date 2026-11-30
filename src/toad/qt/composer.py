@@ -16,8 +16,8 @@ import shiboken6
 
 from agent_comms.messaging.mentions import MentionCandidate
 from agent_comms.messaging.message_files import FileUpload
-from PySide6.QtCore import QBuffer, QEvent, QIODevice, QMimeData, Qt, QTimer, Slot
-from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QKeyEvent, QPalette, QTextCharFormat, QTextCursor
+from PySide6.QtCore import QBuffer, QEvent, QIODevice, QMimeData, QPoint, QRectF, Qt, QTimer, Slot
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QKeyEvent, QPalette, QTextCharFormat, QTextCursor, QTransform
 from pyqt_reactive.widgets.shared.list_item_delegate import LAYOUT_ROLE, MultilinePreviewItemDelegate
 from pyqt_reactive.widgets.shared.styled_text_layout import Segment, StyledTextLayout
 from PySide6.QtWidgets import (
@@ -648,6 +648,16 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtHintTargetSource):
         super().focusOutEvent(event)
         self.composer.focus_changed(False)
 
+    def tell_place(self) -> None:
+        """The input method's idea of where this editor is, which places Android's cursor
+        handle and Paste menu. Qt refreshes it only when the editor itself moves in its parent,
+        so a keyboard that moved the composer left both over the old place (2026-11-30)."""
+        if self.hasFocus():
+            place = self.mapTo(self.window(), QPoint(0, 0))
+            input_method = QGuiApplication.inputMethod()
+            input_method.setInputItemTransform(QTransform.fromTranslate(place.x(), place.y()))
+            input_method.setInputItemRectangle(QRectF(self.rect()))
+
     @staticmethod
     def _show_ime_if_hidden() -> None:
         ime = QGuiApplication.inputMethod()
@@ -1088,8 +1098,14 @@ class Composer(PromptSettingEffects, PromptComposer, MentionEditor, SubmitsContr
         self._fit_height_pending = False
         self.fit_height()
 
+    def moveEvent(self, event) -> None:  # type: ignore[override]
+        super().moveEvent(event)
+        self.editor.tell_place()
+
     def resizeEvent(self, event) -> None:  # type: ignore[override]
         super().resizeEvent(event)
+        # The frame's rows are laid out by now, so a strip shown above the editor is counted.
+        self.editor.tell_place()
         width = self.frame.width()
         if width != self._last_frame_width:
             self._last_frame_width = width
