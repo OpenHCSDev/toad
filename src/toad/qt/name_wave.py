@@ -161,8 +161,10 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         vp = self._viewport
         rect = option.rect
         item = view.itemFromIndex(index)
-        running = item is not None and item.wave_running()
-        span = item.band_drawn() if running else None
+        # What the clock's frame stored, read here once a row a frame: asking the line
+        # by methods cost 16 Python calls a frame in the gate's count.
+        running = item is not None and item.animation is not None
+        span = item.painted_span if running else None
         dpr = painter.device().devicePixelRatioF()
         rid = id(row)
         wraps = row.wrap_mode.wrapped if row.wrap_mode is not None else view.wordWrap()
@@ -295,7 +297,7 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
             running, _span = self._active_wave
         else:
             item = self.parent().itemFromIndex(index)
-            running = item is not None and item.wave_running()
+            running = item is not None and item.animation is not None
         if not running:
             return prepared
         pid = id(prepared)
