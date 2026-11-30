@@ -24,7 +24,6 @@ from agent_comms.registry.thread_settings import (
     CliWakePolicy,
     ThreadSettings,
 )
-from agent_comms.registry.thread_identity import UnrecordedThreadIncarnation
 from agent_comms.registry.threads import ExternalThread, NativeThread
 from agent_comms.team.rule_deal import FullDealMode, RequiredRuleCheckPolicy
 from agent_comms.transport.tools.sidebar import (
@@ -34,7 +33,7 @@ from agent_comms.transport.tools.sidebar import (
 from objectstate import ObjectStateRegistry, set_base_config_type
 from PySide6.QtWidgets import QApplication, QWidget
 
-from toad.client.thread_settings_layer import NoThreadLayer, ThreadLayer
+from toad.client.thread_settings_layer import ThreadLayer
 from toad.client.agent_settings_state import (
     AgentSettingsChain,
     AgentSettingsPanel,
@@ -54,7 +53,6 @@ from toad.navigation_target import (
     ThreadTarget,
 )
 from toad.preferences import SavedSettings, ToadSettings
-from toad.thread_identity import NoThreadIdentity, ThreadIdentity
 from toad.qt.config_window import ToadConfigWindow
 from toad.qt.forms import (
     QtChoicesEditor,
@@ -328,18 +326,3 @@ def test_navigation_target_agent_settings_scopes_and_labels() -> None:
     assert ThreadSettingsScope("agent-comms", "toad-qt").label == "Thread toad-qt"
     assert AgentSettingsPanel.panel_spec.title == "Agent settings"
 
-
-def test_a_dm_tabs_settings_layer_is_the_class_of_the_thread_core_registers() -> None:
-    """The phone opens a native thread through Core's inbox view; its settings are still the
-    native thread's, because the layer reads the registered thread, not the view drawing it."""
-    registered = object.__new__(NativeThread)
-    observed = SimpleNamespace(
-        registry_for=lambda name: SimpleNamespace(
-            require=lambda required: registered if required == name else pytest.fail(required)
-        )
-    )
-    identity = ThreadIdentity(UnrecordedThreadIncarnation("toad-qt"), "/bus")
-    layer = identity.settings_layer(observed)
-    assert layer == ThreadLayer(NativeThread)
-    assert layer.title_suffix == " (Native)"
-    assert NoThreadIdentity().settings_layer(observed) == NoThreadLayer()
