@@ -1254,7 +1254,8 @@ def test_qt_conversation_shares_block_menu_and_line_link_dispatch_across_all_vie
     from toad.qt.acp_tab import QtAcpSessionView
     from toad.qt.conversation import QtConversation
     from toad.qt.history import QtToolTranscriptFragment, QtWireFragment
-    from toad.qt.live_turn import QtLiveFragment, TranscriptFragment
+    from toad.client.transcript_fragments import TranscriptFragment
+    from toad.qt.live_turn import QtLiveFragment
     from toad.qt.mailbox_view import QtMailboxView
     from toad.qt.menu import QtMenu
     from toad.qt.window import ConversationView
