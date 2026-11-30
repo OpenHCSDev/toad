@@ -80,40 +80,40 @@ class TextToolOutputPart(ToolOutputPart):
         # the streaming output's Read/ANSI/literal heuristics.
         return MarkdownToolOutputPart(self.text)
 
-    @classmethod
-    @abstractmethod
-    def accepts(cls, text: str, read_path: str | None) -> bool: ...
+
+class ShapedTextToolOutputPart(TextToolOutputPart):
+    """Text no file is named for: its own shape picks its presentation."""
 
     @classmethod
-    def from_text(cls, text: str, read_path: str | None) -> TextToolOutputPart:
+    @abstractmethod
+    def accepts(cls, text: str) -> bool: ...
+
+    @classmethod
+    def from_text(cls, text: str) -> ShapedTextToolOutputPart:
         # Text presentation is not prescribed by ACP. The member owns its
         # heuristic, and new cases never add a second consumer inventory.
         candidates = [member for member in cls.members_with(SpecificTextToolOutputPart)
-                      if member.accepts(text, read_path)] or [
+                      if member.accepts(text)] or [
                           member for member in cls.members_with(LiteralTextToolOutputPart)
-                          if member.accepts(text, read_path)
+                          if member.accepts(text)
                       ]
         if len(candidates) != 1:
             raise ValueError("Tool text requires exactly one presentation owner")
-        return candidates[0].capture(text, read_path)
-
-    @classmethod
-    def capture(cls, text: str, read_path: str | None) -> TextToolOutputPart:
-        return cls(text)
+        return candidates[0](text)
 
 
-class SpecificTextToolOutputPart(TextToolOutputPart):
-    """An attested Read/ANSI/Markdown interpretation takes precedence."""
+class SpecificTextToolOutputPart(ShapedTextToolOutputPart):
+    """An ANSI/Markdown interpretation takes precedence."""
 
 
-class LiteralTextToolOutputPart(TextToolOutputPart):
+class LiteralTextToolOutputPart(ShapedTextToolOutputPart):
     """The remaining text is literal; member order is never priority."""
 
 
 class PlainTextToolOutputPart(LiteralTextToolOutputPart):
     @classmethod
-    def accepts(cls, text: str, read_path: str | None) -> bool:
-        return read_path is None
+    def accepts(cls, text: str) -> bool:
+        return True
 
     @cached_property
     def line_blocks(self) -> tuple[LineBlock, ...]:
@@ -122,8 +122,8 @@ class PlainTextToolOutputPart(LiteralTextToolOutputPart):
 
 class AnsiTextToolOutputPart(SpecificTextToolOutputPart):
     @classmethod
-    def accepts(cls, text: str, read_path: str | None) -> bool:
-        return read_path is None and "\x1b" in text
+    def accepts(cls, text: str) -> bool:
+        return "\x1b" in text
 
     @cached_property
     def line_blocks(self) -> tuple[LineBlock, ...]:
@@ -132,8 +132,8 @@ class AnsiTextToolOutputPart(SpecificTextToolOutputPart):
 
 class MarkdownToolOutputPart(SpecificTextToolOutputPart):
     @classmethod
-    def accepts(cls, text: str, read_path: str | None) -> bool:
-        return read_path is None and "\x1b" not in text and (
+    def accepts(cls, text: str) -> bool:
+        return "\x1b" not in text and (
             "```" in text or re.search(r"^#{1,6}\s.*$", text, re.MULTILINE) is not None
         )
 
@@ -143,21 +143,38 @@ class MarkdownToolOutputPart(SpecificTextToolOutputPart):
 
 
 @dataclass(frozen=True)
-class ReadToolOutputPart(SpecificTextToolOutputPart):
+class ReadToolOutputPart(TextToolOutputPart):
+    """A file's contents as the Read tool returned them, highlighted as its suffix's language."""
+
     path: str
-
-    @classmethod
-    def accepts(cls, text: str, read_path: str | None) -> bool:
-        return read_path is not None
-
-    @classmethod
-    def capture(cls, text: str, read_path: str | None) -> ReadToolOutputPart:
-        assert read_path is not None
-        return cls(text, read_path)
 
     @cached_property
     def line_blocks(self) -> tuple[LineBlock, ...]:
         return (CodeBody(self.text, bar=MutedRole, language=PurePath(self.path).suffix.removeprefix(".")),)
+
+
+class TextSource(ABC):
+    """What a tool call says its text is, decoded once from its ACP input."""
+
+    @abstractmethod
+    def text_part(self, text: str) -> TextToolOutputPart: ...
+
+
+class NoReadFile(TextSource):
+    """No Read call names a file for the text."""
+
+    def text_part(self, text: str) -> TextToolOutputPart:
+        return ShapedTextToolOutputPart.from_text(text)
+
+
+@dataclass(frozen=True)
+class ReadFile(TextSource):
+    """The text is the contents of the file a Read call names."""
+
+    path: str
+
+    def text_part(self, text: str) -> TextToolOutputPart:
+        return ReadToolOutputPart(text, self.path)
 
 
 @dataclass(frozen=True)
@@ -277,8 +294,8 @@ class TerminalToolOutputPart(OmittedToolOutputPart):
     terminal_id: str
 
 class ToolContentDecoder(MroDispatch):
-    def __init__(self, read_path=None, *, report=None):
-        self.read_path = read_path
+    def __init__(self, source: TextSource = NoReadFile(), *, report=None):
+        self.source = source
         self.report = report
         self.part = None
 
@@ -288,7 +305,7 @@ class ToolContentDecoder(MroDispatch):
 
     @handles(schema.TextContentBlock, ToolText)
     def text(self, item):
-        self.part = TextToolOutputPart.from_text(item.text, self.read_path)
+        self.part = self.source.text_part(item.text)
 
     @handles(schema.EmbeddedResourceContentBlock)
     def resource(self, item):
@@ -334,8 +351,8 @@ class ToolContentDecoder(MroDispatch):
         self.part = TerminalToolOutputPart(item.terminal_id)
 
 
-def decode_content(item: object, read_path: str | None = None) -> ToolOutputPart:
-    decoder = ToolContentDecoder(read_path)
+def decode_content(item: object, source: TextSource = NoReadFile()) -> ToolOutputPart:
+    decoder = ToolContentDecoder(source)
     decoder.dispatch_sync(item)
     return decoder.part or UnrenderedToolOutputPart(item)
 
@@ -355,9 +372,9 @@ class ToolOutput:
             raw_input.get("path") or raw_input.get("file_path") or raw_input.get("filePath")
             if isinstance(raw_input, dict) else None
         )
-        read_path = path if tool_call.kind == "read" and isinstance(path, str) else None
+        source = ReadFile(path) if tool_call.kind == "read" and isinstance(path, str) else NoReadFile()
         contents = (tool_call.content or ()) if content is None else content
-        return tuple(decode_content(item, read_path) for item in contents)
+        return tuple(decode_content(item, source) for item in contents)
 
     @staticmethod
     def project_sent(parts, scope):

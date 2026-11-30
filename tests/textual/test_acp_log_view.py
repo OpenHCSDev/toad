@@ -8,7 +8,7 @@ from textual.widgets import Button, TextArea
 
 from toad.widgets.file_viewer import FileViewer
 from toad.acp.log_records import LogView
-from toad.widgets.acp_log import AcpLogPreview, LogButton, LogEarlierButton, LogLatestButton, LogViewButton, LogWrapButton
+from toad.widgets.acp_log import AcpLogPreview, LogButton, LogEarlierButton, LogLatestButton, LogViewButton, LogWrapButton, NoLogShown
 from toad.widgets.project_panel import FilePreview
 from toad.widgets.worker_static import WorkerStatic
 
@@ -120,15 +120,15 @@ async def test_earlier_and_latest_page_through_a_log_larger_than_one_page_and_re
         with log.open("ab") as stream:
             stream.write(padding * (FileViewer.MAX_BYTES // len(padding) + 1))
         await reread(ui, view, LogLatestButton)
-        assert view.page.start > 0 and len(view.page.raw) <= FileViewer.MAX_BYTES
+        assert view.shown.page.start > 0 and len(view.shown.page.raw) <= FileViewer.MAX_BYTES
         await reread(ui, view, LogEarlierButton)
-        assert view.page.start == 0
+        assert view.shown.page.start == 0
         assert "Unsettled owner input; compaction not dispatched" in area.text
         # A real filesystem failure must be visible, and recovery must reread the file.
         log.unlink()
         await reread(ui, view, LogLatestButton)
         assert "Unable to read log" in area.text
-        assert view.page is None and view.query_one(LogEarlierButton).disabled
+        assert isinstance(view.shown, NoLogShown) and view.query_one(LogEarlierButton).disabled
         log.write_bytes(original)
         await reread(ui, view, LogLatestButton)
         assert "The usage limit has been reached" in area.text
@@ -145,8 +145,8 @@ async def test_a_full_raw_page_is_drawn_exactly_and_follows_new_lines_only_while
         area = view.query_one(TextArea)
         await reread(ui, view, view_button(view, "raw"))
         # The page enters the text area in slices; together they are the page.
-        assert len(view.page.raw) > 100 * view.SLICE
-        assert area.text == view.page.raw.decode("utf-8", errors="replace")
+        assert len(view.shown.page.raw) > 100 * view.SLICE
+        assert area.text == view.shown.page.raw.decode("utf-8", errors="replace")
         await ui.until(lambda: area.max_scroll_y > 0 and area.scroll_y == area.max_scroll_y,
                        why="the newest line in view")
         with log.open("a") as stream:

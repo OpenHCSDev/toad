@@ -27,6 +27,7 @@ from agent_comms.nominal.field_codec import ContentExclude, FieldCodec
 from agent_comms.transcript.transcripts import TranscriptPage
 from agent_comms.ui_model.message_category import MessageCategory
 
+from toad.client.commands import NoTargetContext
 from toad.client.connection import CoordinationAccess, Observation
 from toad.client.fragments import HistoryFragment
 from toad.client.history_preparation import OLDER_END, PageEnd, PageRequest
@@ -756,8 +757,8 @@ class ClosedHistory(ReplaceablePageSource):
     def status_thread(self, access: CoordinationAccess):
         return NoStatusThread()
 
-    def command_context(self, view):
-        return None
+    def command_context(self, view) -> NoTargetContext:
+        return NoTargetContext()
 
     def refresh_identity(self, view) -> None:
         """A closed history reads no root; a retired view has no references to follow."""

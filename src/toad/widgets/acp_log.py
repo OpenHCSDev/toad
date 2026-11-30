@@ -1,8 +1,10 @@
 """Bounded, selectable ACP diagnostics with useful errors visible first, following the log as it is written."""
 
+from __future__ import annotations
+
 import asyncio
-from collections.abc import Callable
-from functools import partial
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from pathlib import Path
 
 from textual import work
@@ -87,6 +89,101 @@ class LogText(Borderless, TextArea):
     """Its look is its bases."""
 
 
+class PageRead(ABC):
+    """Where the page a preview draws next comes from."""
+
+    @abstractmethod
+    async def page(self, path: Path) -> LogPage:
+        """The page to draw; a file read runs off the UI thread."""
+
+    async def draw(self, preview: AcpLogPreview, page: LogPage) -> None:
+        await preview.draw(page, following=False)
+
+
+class LatestRead(PageRead):
+    """The log's newest page (Latest, and the first page shown)."""
+
+    async def page(self, path: Path) -> LogPage:
+        return await asyncio.to_thread(LogPage.read, path, FileViewer.MAX_BYTES)
+
+
+@dataclass(frozen=True)
+class EarlierRead(PageRead):
+    """The page that ends where the shown one starts (Earlier)."""
+
+    before: int
+
+    async def page(self, path: Path) -> LogPage:
+        return await asyncio.to_thread(LogPage.read, path, FileViewer.MAX_BYTES, self.before)
+
+
+@dataclass(frozen=True)
+class FollowedRead(PageRead):
+    """The shown page brought up to the log's end; drawn only when something was written."""
+
+    shown: LogPage
+
+    async def page(self, path: Path) -> LogPage:
+        return await asyncio.to_thread(self.shown.extended, path, FileViewer.MAX_BYTES)
+
+    async def draw(self, preview: AcpLogPreview, page: LogPage) -> None:
+        if page is not self.shown:
+            await preview.draw(page, following=True)
+
+
+@dataclass(frozen=True)
+class ShownPageRead(PageRead):
+    """The shown page again, drawn in another view; nothing is read."""
+
+    shown: LogPage
+
+    async def page(self, path: Path) -> LogPage:
+        return self.shown
+
+
+class ShownLog(ABC):
+    """What a preview shows of its log: a page, or none while its first read runs and
+    after a read failed."""
+
+    @abstractmethod
+    def follow(self, preview: AcpLogPreview) -> None:
+        """Read what was written since, while the shown page reaches the log's end."""
+
+    @abstractmethod
+    def redraw(self, preview: AcpLogPreview) -> None:
+        """Draw the shown page again in the preview's current view."""
+
+    @abstractmethod
+    def earlier(self, preview: AcpLogPreview) -> None:
+        """Read the page before the shown one."""
+
+
+class NoLogShown(ShownLog):
+    def follow(self, preview: AcpLogPreview) -> None:
+        """No page has an end to follow."""
+
+    def redraw(self, preview: AcpLogPreview) -> None:
+        """No page to draw again."""
+
+    def earlier(self, preview: AcpLogPreview) -> None:
+        """No page to read before."""
+
+
+@dataclass(frozen=True)
+class LogShown(ShownLog):
+    page: LogPage
+
+    def follow(self, preview: AcpLogPreview) -> None:
+        if self.page.end == self.page.total and preview.newest_in_view():
+            preview.present(FollowedRead(self.page))
+
+    def redraw(self, preview: AcpLogPreview) -> None:
+        preview.present(ShownPageRead(self.page))
+
+    def earlier(self, preview: AcpLogPreview) -> None:
+        preview.load_page(EarlierRead(self.page.start))
+
+
 class AcpLogPreview(Vertical):
     """One page of an agent's log, kept up to date while its latest record is in view.
 
@@ -101,7 +198,7 @@ class AcpLogPreview(Vertical):
     def __init__(self, path: Path) -> None:
         super().__init__()
         self.path = path
-        self.page: LogPage | None = None
+        self.shown: ShownLog = NoLogShown()
         self.view: LogView = ErrorsLogView()
         # The text the area holds in full; empty while a draw is under way.
         self._drawn = ""
@@ -128,7 +225,7 @@ class AcpLogPreview(Vertical):
 
     @on(Mount)
     def on_mount(self) -> None:
-        self.load_page()
+        self.load_page(LatestRead())
         self.query_one(TextArea).focus()
         self.set_interval(self.FOLLOW_INTERVAL, self.read_new_lines)
 
@@ -144,31 +241,32 @@ class AcpLogPreview(Vertical):
         if self.is_attached:
             position.reveal(self.query_one(TextArea))
 
-    def load_page(self, before: int | None = None) -> None:
+    def load_page(self, read: PageRead) -> None:
         self.query_one(LogStatus).update("Reading log…")
-        self._present(partial(LogPage.read, self.path, FileViewer.MAX_BYTES, before))
+        self.present(read)
 
     def read_new_lines(self) -> None:
         """Read what was written since, while the log's end is shown and its latest record is in view."""
-        page = self.page
-        if page is not None and page.end == page.total and self._ready.is_set() and self._at_newest():
-            self._present(partial(page.extended, self.path, FileViewer.MAX_BYTES), following=True)
+        self.shown.follow(self)
 
-    def _present(self, read: Callable[[], LogPage] | None, *, following: bool = False) -> None:
-        """Draw the page `read` returns; without `read`, draw the page already held again."""
+    def newest_in_view(self) -> bool:
+        """No draw is under way and the newest record is in view."""
+        return self._ready.is_set() and self._at_newest()
+
+    def present(self, read: PageRead) -> None:
+        """Draw the page `read` answers."""
         self._ready.clear()
-        self._read_worker = self._read_and_draw(read, following)
+        self._read_worker = self._read_and_draw(read)
 
     @work(group="acp-log-read", exclusive=True)
-    async def _read_and_draw(self, read: Callable[[], LogPage] | None, following: bool) -> None:
+    async def _read_and_draw(self, read: PageRead) -> None:
         try:
-            page = self.page if read is None else await asyncio.to_thread(read)
-            if not self.is_attached or page is None or (following and page is self.page):
-                return
-            await self._draw(page, following)
+            page = await read.page(self.path)
+            if self.is_attached:
+                await read.draw(self, page)
         except OSError as error:
             if self.is_attached:
-                self.page, self._drawn = None, ""
+                self.shown, self._drawn = NoLogShown(), ""
                 self.query_one(TextArea).load_text(f"Unable to read log: {error}")
                 self.query_one(LogStatus).update("Log read failed. Select Latest to try reading again.")
                 self.query_one(LogEarlierButton).disabled = True
@@ -176,11 +274,11 @@ class AcpLogPreview(Vertical):
             if get_current_worker() is self._read_worker:
                 self._ready.set()
 
-    async def _draw(self, page: LogPage, following: bool) -> None:
+    async def draw(self, page: LogPage, following: bool) -> None:
         area = self.query_one(TextArea)
         in_view = following and self._at_newest()
         text = self.view.render(page)
-        drawn, self._drawn, self.page = self._drawn, "", page
+        drawn, self._drawn, self.shown = self._drawn, "", LogShown(page)
         if drawn and text.startswith(drawn):
             rest = text[len(drawn):]
         else:
@@ -212,8 +310,7 @@ class AcpLogPreview(Vertical):
 
     def select_view(self, kind: type[LogView]) -> None:
         self.view = kind()
-        if self.page is not None:
-            self._present(None)
+        self.shown.redraw(self)
         self.query_one(TextArea).focus()
 
     def toggle_wrap(self, button: LogWrapButton) -> None:
@@ -223,8 +320,7 @@ class AcpLogPreview(Vertical):
         text.focus()
 
     def earlier(self) -> None:
-        if self.page is not None:
-            self.load_page(self.page.start)
+        self.shown.earlier(self)
 
     def latest(self) -> None:
-        self.load_page()
+        self.load_page(LatestRead())

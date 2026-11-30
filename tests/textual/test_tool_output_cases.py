@@ -13,8 +13,8 @@ from toad.widgets.tool_content import ToolContent
 
 class InspectionToolOutputPart(SpecificTextToolOutputPart):
     @classmethod
-    def accepts(cls, text, read_path):
-        return read_path is None and text.startswith("DECLARED_NEW_OUTPUT")
+    def accepts(cls, text):
+        return text.startswith("DECLARED_NEW_OUTPUT")
 
     @property
     def line_blocks(self):

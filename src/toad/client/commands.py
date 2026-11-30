@@ -31,8 +31,38 @@ class CommandContextChanged(CancelledError):
     """A command's captured target context is no longer current."""
 
 
+class CommandContext(ABC):
+    """What a conversation's contextual commands address: a target, or none."""
+
+    @abstractmethod
+    def available_actions(self) -> tuple:
+        """The backend thread actions offered here; read off the event loop."""
+
+    @abstractmethod
+    def choices_of(self, command: SharedContextualCommand) -> tuple[SharedContextualCommand, ...]:
+        """`command` as a choice here, when it applies."""
+
+    @abstractmethod
+    def suggestions_of(self, command: SharedContextualCommand) -> tuple:
+        """The completions `command` offers here."""
+
+
+class NoTargetContext(CommandContext):
+    """A page with no command target (a retired or closed history): its conversation keeps
+    only its local commands."""
+
+    def available_actions(self) -> tuple:
+        return ()
+
+    def choices_of(self, command: SharedContextualCommand) -> tuple[SharedContextualCommand, ...]:
+        return ()
+
+    def suggestions_of(self, command: SharedContextualCommand) -> tuple:
+        return ()
+
+
 @dataclass(frozen=True)
-class SharedTargetContext:
+class SharedTargetContext(CommandContext):
     """The target a command operates on, typed against the shared host contract.
 
     Native TargetContext inherits this and adds menu/widget methods.
@@ -59,6 +89,9 @@ class SharedTargetContext:
     def title(self) -> str:
         names = self.selected_targets
         return ", ".join(names) if names else str(self.project)
+
+    def choices_of(self, command: SharedContextualCommand) -> tuple[SharedContextualCommand, ...]:
+        return (command,) if command.available(self) else ()
 
 
 class SortCapable(ABC):
@@ -112,7 +145,7 @@ class ConversationCommands(FlashHost, metaclass=AbstractHooksMeta):
     local_commands: ClassVar[type[LocalCommand]] = ViewLocalCommand
 
     @abstractmethod
-    async def command_target_context(self) -> SharedTargetContext | None: ...
+    async def command_target_context(self) -> CommandContext: ...
 
     @abstractmethod
     async def read_command_catalog(self):
