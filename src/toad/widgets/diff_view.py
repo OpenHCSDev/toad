@@ -2,7 +2,6 @@ from textual._context import active_app
 from textual_diff_view import DiffView as NativeDiffView
 
 from toad.block_navigation import ConversationBlock
-from toad.client.view_settings import ApplicationSettings
 
 
 class DiffView(ConversationBlock, NativeDiffView):
@@ -17,35 +16,17 @@ def make_diff(
     id: str | None = None,
     classes: str | None = None,
 ) -> DiffView:
-    """Make a diff view widget, configured with app settings."""
-    split = False
-    annotations = False
-    auto_split = False
-    wrap = False
-
-    try:
-        app = active_app.get()
-    except LookupError:
-        pass
-    else:
-        if isinstance(app, ApplicationSettings):
-            diff_view_setting = app.settings.diff.view
-            split = diff_view_setting.split
-            auto_split = diff_view_setting.auto_split
-            wrap = app.settings.diff.wrap.enabled
-            annotations = app.settings.diff.annotations
-
-    diff_view = DiffView(
+    """Make a diff view widget, configured with the running Toad app's settings."""
+    settings = active_app.get().settings.diff
+    return DiffView(
         path_original,
         path_modified,
         code_before or "",
         code_after or "",
         classes=classes,
         id=id,
-        split=split,
-        annotations=annotations,
-        auto_split=auto_split,
-        wrap=wrap,
+        split=settings.view.split,
+        annotations=settings.annotations,
+        auto_split=settings.view.auto_split,
+        wrap=settings.wrap.enabled,
     )
-
-    return diff_view

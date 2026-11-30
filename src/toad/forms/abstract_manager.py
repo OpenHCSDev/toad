@@ -28,7 +28,6 @@ from textual.message_pump import _MessagePumpMeta
 from textual.widgets import Button, Label, ListItem, ListView, Static
 
 from toad.forms.flash_surface import TextualFlashSurface
-from toad.textual_colours import ThemedApp
 
 
 class TextualAbstractMeta(_MessagePumpMeta, ABCMeta):
@@ -43,7 +42,8 @@ class TextualHostServices(UiHostServices):
         self.main_window = widget
 
     def get_current_color_scheme(self) -> Any:
-        if self._widget.is_mounted and isinstance(self._widget.app, ThemedApp):
+        # Toad's Textual hosts are all `ThemedApp`s; the scheme is its colours' scheme.
+        if self._widget.is_mounted:
             return self._widget.app.colours.scheme
         return None
 
@@ -105,11 +105,8 @@ class TextualManagerListSurface(ManagerListSurface):
         self._on_selection = on_selection
 
     def _rows(self) -> list[TextualManagerListItem]:
-        return [
-            child
-            for child in self._list_view.children
-            if isinstance(child, TextualManagerListItem)
-        ]
+        # The list view holds only the rows `update_item_list` appends.
+        return list(self._list_view.children)
 
     def row_count(self) -> int:
         return len(self._rows())
@@ -120,22 +117,20 @@ class TextualManagerListSurface(ManagerListSurface):
             return rows[index]
         return None
 
-    def row_item_data(self, row_item: Any) -> Any:
-        return row_item.manager_data if isinstance(row_item, TextualManagerListItem) else None
+    def row_item_data(self, row_item: TextualManagerListItem) -> Any:
+        return row_item.manager_data
 
-    def selected_row_items(self) -> Sequence[Any]:
+    def selected_row_items(self) -> Sequence[TextualManagerListItem]:
         highlighted = self._list_view.highlighted_child
-        if isinstance(highlighted, TextualManagerListItem):
-            return (highlighted,)
-        return ()
+        return () if highlighted is None else (highlighted,)
 
     def select_row_item(self, row_item: Any) -> None:
         rows = self._rows()
         if row_item in rows:
             self._list_view.index = rows.index(row_item)
 
-    def scroll_to_row_item(self, row_item: Any) -> None:
-        if isinstance(row_item, TextualManagerListItem) and row_item.is_mounted:
+    def scroll_to_row_item(self, row_item: TextualManagerListItem) -> None:
+        if row_item.is_mounted:
             self._list_view.scroll_to_widget(row_item, animate=False)
 
     def emit_selection(self, payload: Any) -> None:

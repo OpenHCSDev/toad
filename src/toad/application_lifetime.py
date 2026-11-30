@@ -7,7 +7,7 @@ from functools import cached_property, partial
 from importlib import import_module
 import platform
 from time import monotonic
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Awaitable, Callable, ClassVar
 
 from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
@@ -18,7 +18,9 @@ from toad.navigation_preparation import ThreadNavigationRequest
 from toad.version import VersionMonitor
 from toad.heap import HEAP
 from toad.client.tab_identity.kinds import MailboxTab
-from toad.client.tab_identity import TabNotDrawnHere, TabTargetGone
+from toad.client.tab_identity import TabIdentity, TabNotDrawnHere, TabTargetGone
+from toad.client.session_entry import SessionEntry
+from toad.session_navigation import SessionNavigation
 from toad.launch_opening import LaunchOpening, NoLaunchOpening
 
 if TYPE_CHECKING:
@@ -114,6 +116,59 @@ class PendingApplicationStartupHook(ApplicationStartupHook):
         return ApplicationStartupHook()
 
 
+@dataclass
+class TabRestore:
+    """The saved tabs' restore as their outcomes settle, in saved order: the opener of the
+    last tab that came back, and the tabs whose target is gone."""
+
+    app: ClientApplication
+    navigation: SessionNavigation
+    opener: Callable[[], Awaitable[object]]
+    stale: list[TabIdentity] = field(default_factory=list)
+
+
+class SavedTabOutcome:
+    """What preparing one saved tab came to; settling it says what the restore keeps of it.
+    By default nothing: the tab stays saved and unopened."""
+
+    async def settle(self, restore: TabRestore) -> None:
+        """Nothing opens and nothing leaves the roster."""
+
+
+class UndrawnTab(SavedTabOutcome):
+    """This frontend declares no view for the tab; it stays saved for a frontend that draws it."""
+
+
+@dataclass(frozen=True)
+class OpenedTab(SavedTabOutcome):
+    """A tab whose entry this navigation already holds; the restore may end on it."""
+
+    entry: SessionEntry
+
+    async def settle(self, restore: TabRestore) -> None:
+        restore.opener = partial(restore.navigation.open, self.entry)
+
+
+class PreparedTab(OpenedTab):
+    """A tab whose entry was just prepared: it is registered, in saved order, before it opens."""
+
+    async def settle(self, restore: TabRestore) -> None:
+        await restore.navigation.register(self.entry)
+        await super().settle(restore)
+
+
+@dataclass(frozen=True)
+class StaleTab(SavedTabOutcome):
+    """A tab whose target is gone: it leaves the roster, with its reason logged."""
+
+    identity: TabIdentity
+    gone: TabTargetGone
+
+    async def settle(self, restore: TabRestore) -> None:
+        restore.stale.append(self.identity)
+        restore.app.log_error(f"Removed stale tab {self.gone.identity}: {self.gone.reason}")
+
+
 class ApplicationLifetime:
     """What every frontend's start, background and end do with the workspace: a start
     reopens the tabs the observed Core saved (or the session the launch asked to resume),
@@ -184,40 +239,34 @@ class ApplicationLifetime:
         navigation = app.session_navigation
         identities = await app.tab_order.load()
 
-        async def prepare(identity):
+        async def prepare(identity) -> SavedTabOutcome:
             existing = navigation.get(identity.mode_name)
             if existing is not None:
-                return (existing, False)
+                return OpenedTab(existing)
+            # Expected restore skips come back as outcomes instead of letting the gather
+            # task finish with an exception (which triggers LostFailures while slow
+            # sibling tasks are still running).
             try:
-                return (await identity.entry(navigation), True)
-            except (TabTargetGone, TabNotDrawnHere) as expected:
-                # Return expected restore skips as values instead of letting the gather
-                # task finish with an exception (which triggers LostFailures while slow
-                # sibling tasks are still running).
-                return expected
+                return PreparedTab(await identity.entry(navigation))
+            except TabTargetGone as gone:
+                return StaleTab(identity, gone)
+            except TabNotDrawnHere:
+                return UndrawnTab()
 
         outcomes = await asyncio.gather(
             *(prepare(identity) for identity in identities),
             return_exceptions=True,
         )
-        restored: Callable[[], Awaitable[object]] = self.restore_nothing
-        stale = []
-        for identity, outcome in zip(identities, outcomes, strict=True):
-            if isinstance(outcome, TabTargetGone):
-                stale.append(identity)
-                app.log_error(f"Removed stale tab {outcome.identity}: {outcome.reason}")
-            elif isinstance(outcome, TabNotDrawnHere):
-                continue
-            elif isinstance(outcome, BaseException):
+        restore = TabRestore(app, navigation, self.restore_nothing)
+        for outcome in outcomes:
+            # `gather` hands an unexpected failure back as a value once every sibling has
+            # finished; it is raised here, in saved order.
+            if isinstance(outcome, BaseException):
                 raise outcome
-            else:
-                entry, needs_register = outcome
-                if needs_register:
-                    await navigation.register(entry)
-                restored = partial(navigation.open, entry)
-        if stale:
-            await app.tab_order.close(tuple(stale))
-        return restored
+            await outcome.settle(restore)
+        if restore.stale:
+            await app.tab_order.close(tuple(restore.stale))
+        return restore.opener
 
     async def open_saved_tabs(self) -> None:
         """A switched-to Core's saved tabs, opened as a start opens them."""
