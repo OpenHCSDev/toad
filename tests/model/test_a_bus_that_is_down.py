@@ -6,9 +6,10 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from agent_comms.coordination.errors import ReadAgain
 
-from toad.client.connection import FailedObservation
-from toad.client.connection import UnselectedRoute
+from toad.client.connection import FailedObservation, UnselectedRoute
+from toad.client.history_state import TRANSIENT_SOURCE_ERRORS
 from toad.transcript_publication import TranscriptPresentation
 
 
@@ -54,3 +55,13 @@ def test_a_finished_or_superseded_one_publishes_what_it_left(error):
     except asyncio.CancelledError:
         pass
     view.call_later.assert_called_once_with(owner.window_work_stopped, view.current_publication())
+
+
+@pytest.mark.parametrize("error", [ConnectionError("offline"), ValueError("an answer it cannot read")])
+def test_whatever_stopped_the_observation_a_read_is_asked_again_when_a_bus_is_observed(error):
+    down = failed(error)
+    for _ in range(3):
+        with pytest.raises(ReadAgain) as asked:
+            asyncio.run(down.read(object()))
+        assert isinstance(asked.value, TRANSIENT_SOURCE_ERRORS)
+        assert asked.value.__cause__ is error and error.__traceback__ is None

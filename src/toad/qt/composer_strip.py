@@ -11,6 +11,7 @@ from agent_comms.transport.asked_questions import AskedQuestion
 from agent_comms.transport.background_runs import BackgroundRun
 from agent_comms.transport.tools.sidebar import BranchGroup
 from agent_comms.ui_model.delivery import DeliveryView
+from agent_comms.ui_model.sidebar import SidebarModel
 from agent_comms.ui_model.status import ThreadStatusModel
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 
@@ -21,7 +22,9 @@ from toad.client.prompt_stack import ReadsBusy, SessionStatusTitle
 from toad.client.question_form import QuestionForm
 from toad.client.session_history_details import SessionHistoryDetails
 from toad.client.sidebar_lines import StripHeadLine
-from toad.client.subscribers import CallbackSubscription
+from toad.client.connection import FailedObservation, Observing
+from toad.client.sidebar_state import EMPTY
+from toad.client.subscribers import CallbackSubscription, SidebarSubscriber
 from toad.client.branch_view import BranchView
 from toad.client.thread_branch import BranchLine, BranchObservation
 from toad.private_native_cursor import HiddenCursorStatus
@@ -136,7 +139,8 @@ class BranchFailureLine(SidebarItem):
         self.draw("", "What it runs could not be read", str(error).partition("\n")[0], str(error))
 
 
-class ThreadStrip(ReadsBusy, RowFittedTree, BranchView, SessionStatusTitle, QtCoreObserver,
+class ThreadStrip(ReadsBusy, RowFittedTree, BranchView, SidebarSubscriber[Observing, FailedObservation],
+                  SessionStatusTitle, QtCoreObserver,
                   ConversationRows, metaclass=PyQtWidgetMeta):
     """A thread's bar: one head line and what it heads. The view's status thread binds the
     observed row into it; the bar is shown while the row has something to say or the view works,
@@ -203,6 +207,9 @@ class ThreadStrip(ReadsBusy, RowFittedTree, BranchView, SessionStatusTitle, QtCo
         self.row = row
         self.row_changed()
 
+    sidebar: SidebarModel = EMPTY
+    """The sidebar's model the bar last saw, whose channel row and threads it draws."""
+
     closed = False
     """Whether the bar left its view: its lines stopped and nothing draws them again."""
 
@@ -241,9 +248,16 @@ class ThreadStrip(ReadsBusy, RowFittedTree, BranchView, SessionStatusTitle, QtCo
             members.keep(BranchFailureLine(error))
 
 
+    def bind_observation(self, observed: Observing) -> None:
+        self.sidebar = observed.sidebar
+
+    def bind_failed_observation(self, observed: FailedObservation) -> None:
+        """The bar keeps what it last showed while the bus cannot be read."""
+
     def draw_own_channel(self, members: KeptLines) -> None:
         """The thread's own channel and its members, as the sidebar draws a channel."""
-        model = self.coordination.observation.observed().sidebar
+        self.coordination.observation.observed().show_sidebar(self)
+        model = self.sidebar
         counts = self.app.settings.sidebar.unread_counts
         for name, channel in self.shown_channels(model).items():
             line = members.keep(OwnChannelLine.of(name, channel, counts=counts))

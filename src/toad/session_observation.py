@@ -6,6 +6,7 @@ from weakref import ref
 from agent_comms.coordination.errors import CoordinationReadUnavailable
 from agent_comms.planning.goal_presentation import GoalSnapshot
 from agent_comms.ui_model.delivery import DeliveryView
+from agent_comms.ui_model.observation_wire import ObservationEnded
 from agent_comms.planning.goals import GoalUnavailable
 from agent_comms.nominal.field_codec import ReportedError
 from toad.agent_binding import AgentConnection, NoAgentConnection
@@ -13,7 +14,7 @@ from toad.goal_controls import GoalSource
 
 
 class SessionObservation(ABC):
-    errors = (OSError, ValueError, CoordinationReadUnavailable)
+    errors = (OSError, ValueError, CoordinationReadUnavailable, ObservationEnded)
 
     def __init__(self, view):
         self._view = ref(view)

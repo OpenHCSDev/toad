@@ -23,6 +23,7 @@ from typing import ClassVar, Never, TypeVar
 from weakref import WeakKeyDictionary, WeakSet
 
 from agent_comms.messaging.message_files import FileUpload
+from agent_comms.coordination.errors import ReadAgain
 from agent_comms.errors import RouteChangedError
 from agent_comms.execution.child_process import (
     Platform,
@@ -728,6 +729,11 @@ class ClosedObservation(Observation):
         """No observation is left to tell."""
 
 
+class NotObserved(ReadAgain, ObservationEnded):
+    """No bus is observed, so nothing was read: the read is asked again when one is. Why none is
+    is the failed observation's own error, reported where the observation failed."""
+
+
 @dataclass(frozen=True, eq=False)
 class FailedObservation(Observation):
     error: Exception = field(compare=False, repr=False)
@@ -749,7 +755,7 @@ class FailedObservation(Observation):
         self.refuse()
 
     async def read(self, request: AwaitedRead) -> object:
-        self.refuse()
+        raise NotObserved(str(self.error)) from self.error
 
     def through(self, connection: RemoteCoreConnection, access: CoordinationAccess):
         """Open again once the retry is due; until then this failure is the observation."""

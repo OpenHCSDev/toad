@@ -1085,8 +1085,8 @@ class TranscriptPresentation(TranscriptPages, EntryPlacement):
         """Run one window publication; once its worker has stopped, publish what it left pending.
 
         One that failed leaves its demand for the next signal (a change of the thread, or the bus
-        observed again): asked again at once, a read of a bus that is down fails as fast as it is
-        asked, and the phone did that 14 times a second until it was closed (2026-11-30)."""
+        observed again): asked again at once, what failed fails as fast as it is asked; the phone
+        failed one some thirty times in two seconds (2026-11-30)."""
         stopped = partial(view.call_later, self.window_work_stopped, view.current_publication())
         try:
             await self.publish(kind)
