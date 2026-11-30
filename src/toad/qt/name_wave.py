@@ -337,7 +337,7 @@ class QtClockedWave(NameWave):
 
     @property
     def animation_visible(self) -> bool:
-        return self.wave_visible() and not self.wave_clock().scrolling
+        return self.wave_visible()
 
     def wave_running(self) -> bool:
         return self.animation is not None
@@ -443,7 +443,7 @@ class QtTabMarquee(TitleMarquee):
 
     @property
     def animation_visible(self) -> bool:
-        return shiboken6.isValid(self.bar) and self.bar.isVisible() and not self.bar.clock.scrolling
+        return shiboken6.isValid(self.bar) and self.bar.isVisible()
 
     def marquee_running(self) -> bool:
         return self.animation is not None
