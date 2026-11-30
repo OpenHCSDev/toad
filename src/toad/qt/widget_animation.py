@@ -19,11 +19,6 @@ from PySide6.QtGui import QScreen
 from PySide6.QtWidgets import QWidget
 from ui_theme.clock import AnimationClock
 
-from toad.motion import ScrollAwareClock
-
-
-class QtAnimationClock(ScrollAwareClock):
-    """Qt's scroll-aware animation clock."""
 
 
 class DisplayScreen(ABC):

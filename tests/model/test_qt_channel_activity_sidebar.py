@@ -25,7 +25,7 @@ from toad.markdown_links import LinkContext
 from toad.patch import DiffSettings
 from toad.qt.lines import QtLineRenderer
 from toad.qt.theme import offered_schemes
-from toad.qt.widget_animation import QtAnimationClock
+from toad.qt.widget_animation import AnimationClock
 from toad.qt.window import (
     ChannelActivitySidebar,
     ChannelTreeSidebar,
@@ -107,7 +107,7 @@ def test_channel_activity_sidebar_reuses_sidebar_tree_for_selected_channel(monke
         theme=SimpleNamespace(color_scheme=color_scheme),
         settings=SimpleNamespace(sidebar=SimpleNamespace(unread_counts=ShownUnreadCount)),
         thread_actions=SimpleNamespace(pending={}),
-        animation_clock=QtAnimationClock(lambda _interval: None),
+        animation_clock=AnimationClock(lambda _interval: None),
         coordination_access=access,
         open_row=lambda row: opened.append(row),
     )

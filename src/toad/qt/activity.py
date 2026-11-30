@@ -23,7 +23,8 @@ from toad.qt.core_events import QtCoreObserver
 from toad.qt.lines import QtLineRenderer
 from toad.status_thread import ObservedActivity
 from toad.qt.metrics import UiGap
-from toad.qt.widget_animation import QtAnimationClock, WidgetAnimation
+from ui_theme.clock import AnimationClock
+from toad.qt.widget_animation import WidgetAnimation
 
 
 class ActivitySweep(SweepEffect, WidgetAnimation, QWidget):
@@ -36,7 +37,7 @@ class ActivitySweep(SweepEffect, WidgetAnimation, QWidget):
     backing store continuously.
     """
 
-    def __init__(self, renderer: QtLineRenderer, clock: QtAnimationClock) -> None:
+    def __init__(self, renderer: QtLineRenderer, clock: AnimationClock) -> None:
         super().__init__()
         self.renderer = renderer
         self.working = False
@@ -73,10 +74,6 @@ class ActivitySweep(SweepEffect, WidgetAnimation, QWidget):
     def repaint(self) -> None:
         """A shared clock tick invalidates this strip; Qt schedules its native paint."""
         self.update()
-
-    @property
-    def animation_visible(self) -> bool:
-        return super().animation_visible and not self.clock.scrolling
 
     def paintEvent(self, event) -> None:  # type: ignore[override]
         painter = QPainter(self)

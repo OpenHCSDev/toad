@@ -88,7 +88,8 @@ from toad.client.pending import ActionRunning, awaited
 from toad.app_core import CorePrewarm
 from toad.client.application import ACTIVE_PRESENCE, ApplicationPresence, ClientApplication
 from toad.qt.workspace_frame import QtWorkspaceFrame, QtWorkspaceHosted
-from toad.qt.widget_animation import DisplayScreen, QtAnimationClock, frame_interval
+from ui_theme.clock import AnimationClock
+from toad.qt.widget_animation import DisplayScreen, frame_interval
 from toad.workspace_frame import WorkspaceFrame
 from toad.client.session_scope import NoConversationView
 from toad.client.application_actions import (
@@ -363,11 +364,6 @@ class SidebarItem(DetailedLine, PaintedRowTone, QTreeWidgetItem):
         """Whether the line's name waves now: only a conversation's line ever does
         (`ConversationRow`, whose wave answers this before the line does)."""
         return False
-
-    def band_drawn(self) -> tuple[int, int] | None:
-        """The band's cells the line draws (`NameWave.band_drawn`): none, for a line that
-        never waves."""
-        return None
 
     def subtree(self) -> Iterator[SidebarItem]:
         """This line and every line under it."""
@@ -1921,7 +1917,7 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         self._animations_paused = False
         self._layout_pending = False
         self._presence: ApplicationPresence = ACTIVE_PRESENCE
-        self.animation_clock = QtAnimationClock(self._schedule_animation, enabled=animations_enabled())
+        self.animation_clock = AnimationClock(self._schedule_animation, enabled=animations_enabled())
         # Notices and the work the reader waits on float over the pages, never in their layout.
         self.float_layer = QtFloatLayer(
             self.theme.color_scheme, self.renderer, self.animation_clock, self)

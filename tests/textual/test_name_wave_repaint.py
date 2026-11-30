@@ -35,9 +35,9 @@ class RecordedTabBar:
     """What a tab title's wave asks of its bar: the band's cells, and to paint its tab."""
 
     def __init__(self, spans: list[tuple[int, int]]) -> None:
-        from toad.qt.widget_animation import QtAnimationClock
+        from toad.qt.widget_animation import AnimationClock
 
-        self.clock = QtAnimationClock(lambda interval: None)
+        self.clock = AnimationClock(lambda interval: None)
         self.spans = iter(spans)
         self.repainted: list[str] = []
 
@@ -90,14 +90,8 @@ def test_qt_name_wave_delegate_caches_band_inks_and_queries_row_once_per_paint()
     class WavingItem(QTreeWidgetItem):
         def __init__(self) -> None:
             super().__init__()
-            self.waving = True
+            self.animation: object | None = object()
             self.painted_span: tuple[int, int] | None = (0, 3)
-
-        def wave_running(self) -> bool:
-            return self.waving
-
-        def band_drawn(self) -> tuple[int, int] | None:
-            return self.painted_span
 
     item = WavingItem()
     item.setData(0, LAYOUT_ROLE, StyledTextLayout(name=Segment("MMMMMMMMMMMMMMMM"), multiline=True))
@@ -158,16 +152,16 @@ def test_qt_name_wave_delegate_caches_band_inks_and_queries_row_once_per_paint()
     delegate.paint(p2, option, tree.model().index(0, 0))
     p2.end()
     before_variants = len(delegate._row_images[id(kept_item_row)][1])
-    item.waving = False
+    item.animation = None
     p3 = QPainter(img)
     delegate.paint(p3, option, tree.model().index(0, 0))
     p3.end()
     assert len(delegate._row_images[id(kept_item_row)][1]) == before_variants + 1
 
     from toad.qt.name_wave import QtSessionTabBar
-    from toad.qt.widget_animation import QtAnimationClock
+    from toad.qt.widget_animation import AnimationClock
 
-    bar = QtSessionTabBar(QtAnimationClock(lambda _dt: None), accent, QColor("#eeeeee"))
+    bar = QtSessionTabBar(AnimationClock(lambda _dt: None), accent, QColor("#eeeeee"))
     try:
         layout = bar.bold_line("toad-qt", 120)
         assert layout.cacheEnabled() is True

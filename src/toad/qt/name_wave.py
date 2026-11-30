@@ -161,8 +161,10 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         vp = self._viewport
         rect = option.rect
         item = view.itemFromIndex(index)
-        running = item is not None and item.wave_running()
-        span = item.band_drawn() if running else None
+        # What the clock's frame stored, read here once a row a frame: asking the line
+        # by methods cost 16 Python calls a frame in the gate's count.
+        running = item is not None and item.animation is not None
+        span = item.painted_span if running else None
         dpr = painter.device().devicePixelRatioF()
         rid = id(row)
         wraps = row.wrap_mode.wrapped if row.wrap_mode is not None else view.wordWrap()
@@ -295,7 +297,7 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
             running, _span = self._active_wave
         else:
             item = self.parent().itemFromIndex(index)
-            running = item is not None and item.wave_running()
+            running = item is not None and item.animation is not None
         if not running:
             return prepared
         pid = id(prepared)
@@ -337,7 +339,7 @@ class QtClockedWave(NameWave):
 
     @property
     def animation_visible(self) -> bool:
-        return self.wave_visible() and not self.wave_clock().scrolling
+        return self.wave_visible()
 
     def wave_running(self) -> bool:
         return self.animation is not None
@@ -443,7 +445,7 @@ class QtTabMarquee(TitleMarquee):
 
     @property
     def animation_visible(self) -> bool:
-        return shiboken6.isValid(self.bar) and self.bar.isVisible() and not self.bar.clock.scrolling
+        return shiboken6.isValid(self.bar) and self.bar.isVisible()
 
     def marquee_running(self) -> bool:
         return self.animation is not None
