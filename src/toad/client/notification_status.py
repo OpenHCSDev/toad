@@ -55,6 +55,9 @@ class NotificationStatus:
     def is_working(self) -> bool:
         return False
 
+    asked_ahead: ClassVar[bool] = False
+    """Whether a loaded row shown so is asked about before the reader scrolls onto it."""
+
     def failed(self, failure: NotificationStatus) -> NotificationStatus:
         """A failed read replaces this status; a known answer stays until a new answer."""
         return failure
@@ -116,6 +119,7 @@ class UncheckedNotifications(NotificationStatus):
     # The row is drawn before Core answers, so the answer changes its text
     # instead of inserting a row under the reader.
     title = "Checking"
+    asked_ahead = True
 
 
 @dataclass(frozen=True)

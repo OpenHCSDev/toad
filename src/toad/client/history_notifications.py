@@ -5,9 +5,10 @@ from what Core answers; the frontend says where its rows are and how its work ru
 """
 
 from abc import abstractmethod
-from collections.abc import Awaitable, Iterable
+from collections.abc import Awaitable, Iterable, Iterator
 from dataclasses import replace
 from functools import partial
+from itertools import chain
 
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.notification_reads import LiveNotificationRead
@@ -62,8 +63,6 @@ class HistoryNotifications(NotificationSubscriber):
 
     def check_notifications(self) -> None:
         fragments = self.notification_targets() if self.can_draw_on_screen else ()
-        if any(target.notifications_deferred for target in fragments):
-            return
         references = tuple(dict.fromkeys(
             reference for fragment in fragments for reference in fragment.notification_references))
         # The connection still showing a read for this view is checked too: a hide stops the
@@ -198,13 +197,21 @@ class SourceNotifications:
 
     @property
     def notification_references(self):
-        return tuple(dict.fromkeys(reference for fragment in self.visible_fragments()
-                                   for reference in fragment.notification_references))
+        """The messages on screen, watched, and each loaded one not answered yet: a page's
+        messages are asked about as it arrives, so the reader scrolls onto their answers
+        instead of waiting for them once the scroll rests (2026-11-30)."""
+        return tuple(dict.fromkeys(
+            reference for fragment in chain(self.visible_fragments(), self.unanswered_fragments())
+            for reference in fragment.notification_references))
+
+    def unanswered_fragments(self) -> Iterator[HistoryFragment]:
+        return (fragment for fragment in self.fragments_in_range
+                if fragment.notification_references and fragment.shown.status.asked_ahead)
 
     async def show_notifications(self, results) -> bool:
         changes = [
             (fragment, replace(fragment.shown, status=status))
-            for fragment in self.visible_fragments()
+            for fragment in self.fragments_in_range
             for status in CheckedNotifications.for_references(fragment.notification_references, results)
             if fragment.shown.status != status
         ]

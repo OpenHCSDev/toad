@@ -92,7 +92,7 @@ async def settled(ui, chat):
     await ui.app.coordination_access.stop_observing()
 
 
-async def test_visible_references_are_bounded_and_typed_outcomes_paint_their_details(workspace):
+async def test_every_loaded_message_is_asked_about_and_typed_outcomes_paint_their_details(workspace):
     CommsChatView = await open_comms_channel(workspace)
     notifications = Notifications()
     async with workspace.app(size=(110, 40)) as ui:
@@ -103,8 +103,11 @@ async def test_visible_references_are_bounded_and_typed_outcomes_paint_their_det
         request = ui.app.coordination_access.notification_views[history.notification_view]
         on_screen = {reference for fragment in history.visible_fragments()
                      for reference in fragment.notification_references}
-        assert 0 < len(request.operation.references) <= len(on_screen) < 30
-        assert set(request.operation.references) <= on_screen
+        loaded = {reference for fragment in history.fragments
+                  for reference in fragment.notification_references}
+        assert 0 < len(on_screen) < len(loaded)
+        # Rows above the screen are asked about before the reader scrolls onto them.
+        assert on_screen < set(request.operation.references) <= loaded
         await notifications.publish(ui, chat)
         await ui.until_shows(newest_status(chat).title)
         assert newest_status(chat).is_working()
