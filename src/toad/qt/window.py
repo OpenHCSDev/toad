@@ -461,7 +461,9 @@ class ConversationView(WireView, QtConversation, ConversationViewNavigation, Ses
         return MessageComposer
 
     def compose_channel_activity(self) -> Iterator[ChannelActivitySidebar]:
-        yield ChannelActivitySidebar(self.app, self.conversation, parent=self)
+        tree = ChannelActivitySidebar(self.app, self.conversation, parent=self)
+        yield tree
+        yield tree.search
 
     def compose_peer_activity(self, peer: ThreadIncarnation) -> Iterator[QtGoalBar | PeerThreadStrip]:
         # The peer's goal sits over its activity and the composer, as the TUI's goal bar
@@ -470,6 +472,7 @@ class ConversationView(WireView, QtConversation, ConversationViewNavigation, Ses
         yield self.goal_bar
         self.thread_activity = PeerThreadStrip(self)
         yield self.thread_activity
+        yield self.thread_activity.search
 
     # Commands the composer offers after a /
 
@@ -653,7 +656,7 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         self.sidebar_search = QtSidebarShell(
             self.sidebar.filter,
             QtSidebarPanels(self.sidebar_state, (QtPanelEntry.of(CHANNELS_PANEL, self.sidebar, (self.channel_sort,), CHANNELS_PANEL.title),)),
-            parent=self)
+            self.action_keys, parent=self)
         # While no tab is shown the comms sidebar holds the window (`SidebarLayout.holds_alone`)
         # and carries what the welcome page did: Toad's banner, the bus this window reads and
         # the buses it can open above the search and rows, so they are in the first screen

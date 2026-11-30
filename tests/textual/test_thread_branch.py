@@ -148,3 +148,23 @@ async def test_the_bar_follows_its_thread_through_a_rename(workspace):
         questions.ask(workspace.comms.registry.require("renamed").incarnation,
                       AskingCall(tool="Bash", tool_input={}), PERMISSION, ProcessIdentity.current())
         await ui.until(lambda: kinds(tree)[:1] == [QuestionRow], why="what it asks after the rename")
+
+
+async def test_the_bars_search_narrows_the_threads_and_closing_the_channel_clears_it(workspace):
+    async with workspace.app(size=(110, 45)) as ui:
+        owner, details, tree = await thread_tab(workspace, ui)
+        details.collapsed = False
+        channel = details.query_one(ThreadChannel)
+        await ui.until(lambda: list(channel.groups) == ["##owner"], why="its own channel")
+        group = channel.groups["##owner"]
+        assert not channel.search.display, "nothing to search while the channel is closed"
+        group.toggle_members()
+        await ui.until(lambda: set(group.rows) == {"owner", "helper"}, why="its members")
+        await ui.until(lambda: channel.search.display, why="the search")
+        channel.search.value = "help"
+        await ui.until(lambda: set(group.rows) == {"helper"}, why="the matching member alone")
+        workspace.comms.registry.register_child("helper-two", "owner", SubagentThread, workspace.comms.goals)
+        workspace.comms.registry.register_child("other", "owner", SubagentThread, workspace.comms.goals)
+        await ui.until(lambda: set(group.rows) == {"helper", "helper-two"}, why="a new match joins, a non-match does not")
+        group.toggle_members()
+        await ui.until(lambda: not channel.search.value and not channel.search.display, why="closing clears it")

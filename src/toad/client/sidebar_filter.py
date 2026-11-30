@@ -18,7 +18,7 @@ the shared owner to its reactive watchers.
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from typing import ClassVar
 
 from metaclass_registry import AbstractHooksMeta
@@ -94,6 +94,17 @@ class SidebarFilter:
         return tuple(sorted(listed, key=rank))
 
 
+class SearchedChannels:
+    """A tree of channels listed through its own `SidebarFilter`. A channel stays while its name
+    matches or any of its members does: hiding one whose only match is a buried thread would
+    hide the thread too."""
+
+    filter: SidebarFilter
+
+    def keeps_channel(self, name: str, matching_members: Collection[str]) -> bool:
+        return self.filter.matches(name) or bool(matching_members)
+
+
 class SidebarSearchField(metaclass=AbstractHooksMeta):
     """The sidebar's search input as a frontend draws it: Textual's `SidebarSearch` and Qt's
     `QtSidebarSearch` both inherit this. It declares the placeholder, the shared colour roles
@@ -106,9 +117,36 @@ class SidebarSearchField(metaclass=AbstractHooksMeta):
     search_border_colour: ClassVar[type[ThemeColour]] = InputBorderToneColour
     search_focus_border_colour: ClassVar[type[ThemeColour]] = PrimaryColour
 
+    @property
+    @abstractmethod
+    def search_text(self) -> str:
+        """The text in the field."""
+
     @abstractmethod
     def show_search(self, text: str) -> None:
         """Put ``text`` in the field."""
 
     def clear_search(self) -> None:
         self.show_search("")
+
+
+class MemberSearchField(SidebarSearchField):
+    """The search of a bar's channel tree: shown while the channel is open, it narrows the
+    channel's members, and closing the channel clears it."""
+
+    search_placeholder = "Search threads"
+
+    @property
+    @abstractmethod
+    def channel_open(self) -> bool:
+        """Whether the tree shows its channel's members now."""
+
+    @abstractmethod
+    def show_field(self, shown: bool) -> None:
+        """Show or hide the field."""
+
+    def follow_channel(self) -> None:
+        shown = self.channel_open
+        if not shown:
+            self.clear_search()
+        self.show_field(shown)

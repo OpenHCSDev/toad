@@ -245,7 +245,8 @@ class QtThreadView(
         self.goal_bar = None if incarnation is None else QtGoalBar(
             app, app.renderer, incarnation, root=self.coordination_root
         )
-        self.activity = tuple(row for row in (self.thread_activity, self.goal_bar) if row is not None)
+        self.activity = tuple(row for row in (self.thread_activity, self.thread_activity.search, self.goal_bar)
+                              if row is not None)
         self._composer_slot = QVBoxLayout()
         self._composer_slot.setContentsMargins(0, 0, 0, 0)
         for row in (self.feedback, *self.activity):
