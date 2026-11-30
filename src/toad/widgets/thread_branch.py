@@ -120,11 +120,11 @@ class PersonalChannelRow(BranchTargetRow, DetailedRow, NoPadding, PointerCursor,
 
 
 class BranchGroupRow(MemberGroupLine, BranchTextRow, shows=(BranchGroup,)):
-    """One kind of thing the thread heads, over what of it is live and what has ended."""
+    """One kind of thing the thread heads, over the members its group lists."""
 
     @classmethod
     def shown_in(cls, node: BranchGroup, strip: BranchTree) -> bool:
-        return bool(node.live or node.ended_count)
+        return bool(node.members())
 
     @classmethod
     def row_key(cls, node: BranchGroup) -> str:
@@ -132,7 +132,7 @@ class BranchGroupRow(MemberGroupLine, BranchTextRow, shows=(BranchGroup,)):
 
     @classmethod
     def nodes(cls, node: BranchGroup) -> tuple[object, ...]:
-        return (*node.live, *node.ended)
+        return node.members()
 
     @classmethod
     def open_for(cls, node: BranchGroup, tree: BranchTree) -> bool:
