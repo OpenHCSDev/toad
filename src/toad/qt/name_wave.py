@@ -515,6 +515,9 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
     MAX_TITLE_CHARS = 16
     MIN_VISIBLE_TABS = 3
 
+    TITLE_IMAGES_KEPT = 64
+    """How many moving titles' pictures are kept; past it they are cleared."""
+
     def __init__(self, clock, accent: QColor, ink: QColor, inactive_ink: QColor | None = None) -> None:
         super().__init__()
         self.clock, self.ink = clock, ink
@@ -523,6 +526,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         self.lines: dict[tuple[str, bool], QTextLayout] = {}
         self._shown_titles: dict[tuple[int, str, int], tuple[QRect, str]] = {}
         self._tab_chrome: dict[tuple, QImage] = {}
+        self._title_images: dict[tuple[int, int, float], tuple[QTextLayout, QImage]] = {}
         self.waves: dict[str, QtTabWave] = {}
         self.growing: dict[str, TabGrowth] = {}
         self.marquee = QtTabMarquee(self)
@@ -717,10 +721,11 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         return next((index for index in range(self.count()) if self.tabData(index) == mode), -1)
 
     def repaint_tab(self, mode: str) -> None:
-        """Paint the one tab showing ``mode``; the others' pixels stand."""
+        """Paint the title of the one tab showing ``mode``; the others' pixels stand, and so do
+        this tab's own edges and close button, which its wave never changes."""
         index = self.tab_of(mode)
         if index >= 0:
-            self.update(self.tabRect(index))
+            self.update(self._cached_title(index)[0])
 
     def _cached_title(self, index: int) -> tuple[QRect, str]:
         """Cached text rectangle and full title for ``index``; derived directly from `tabRect`
@@ -784,7 +789,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
                 continue
             any_overflow = True
             if scrolls.setdefault(key, TitleScroll(elapsed)).advance(effect, elapsed, full_w):
-                self.update(self.tabRect(index))
+                self.update(rect)  # the title moves; its tab and close button do not
         if not any_overflow:
             self.marquee.follow_overflow(False)
 
@@ -825,7 +830,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
     def paintEvent(self, event) -> None:  # type: ignore[override]
         painter = QStylePainter(self)
         dpr = self.devicePixelRatioF()
-        event_rect = event.rect()
+        dirty = event.region()  # its bounding box spans the untouched tabs between two dirty ones
         count = self.count()
         current_index = self.currentIndex()
         hover_index = (
@@ -844,7 +849,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         any_overflow = False
         for index in range(count):
             tab_rect = self.tabRect(index)
-            if not tab_rect.intersects(event_rect):
+            if not dirty.intersects(tab_rect):
                 # A wave or marquee repaints its own tab: untouched tabs skip all layout work.
                 continue
             text = self.tabText(index)
@@ -895,10 +900,14 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
                 any_overflow = True
                 scroll = scrolls.get(index if mode is None else mode, RESTING_TITLE)
                 x = rect.left() - scroll.offset
-                drawn.draw(painter, QPointF(x, top))
+                # A moving title is its picture moved, not its text laid out again: whole device
+                # pixels, which the screen shows, at a third of a pixel of the phone's own.
+                image = self.title_image(drawn, painter.pen().color(), dpr)
+                x = round(x * dpr) / dpr
+                painter.drawImage(QPointF(x, top), image)
                 second_x = x + full_w + gap
                 if second_x < rect.right():
-                    drawn.draw(painter, QPointF(second_x, top))
+                    painter.drawImage(QPointF(round(second_x * dpr) / dpr, top), image)
             else:
                 drawn.draw(painter, QPointF(rect.left(), top))
             painter.restore()
@@ -920,6 +929,27 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
             kept.endLayout()
         return kept
 
+    def title_image(self, layout: QTextLayout, ink: QColor, dpr: float) -> QImage:
+        """One overflowing title's line as a picture, in ``ink`` (a waving one is in its band's
+        colours already)."""
+        key = (id(layout), ink.rgba(), dpr)
+        kept = self._title_images.get(key)
+        if kept is not None and kept[0] is layout:
+            return kept[1]
+        if len(self._title_images) >= self.TITLE_IMAGES_KEPT:
+            self._title_images.clear()
+        line = layout.lineAt(0)
+        image = QImage(max(1, ceil(line.naturalTextWidth() * dpr)), max(1, ceil(line.height() * dpr)),
+                       QImage.Format.Format_ARGB32_Premultiplied)
+        image.setDevicePixelRatio(dpr)
+        image.fill(Qt.GlobalColor.transparent)
+        drawing = QPainter(image)
+        drawing.setPen(ink)
+        layout.draw(drawing, QPointF(0, 0))
+        drawing.end()
+        self._title_images[key] = layout, image
+        return image
+
     def bold_line(self, shown: str, _width: int = 0) -> QTextLayout:
         """A working tab's title, bold, on one line."""
         return self.title_line(shown, bold=True)
@@ -937,6 +967,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
     def changeEvent(self, event) -> None:  # type: ignore[override]
         if event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange, QEvent.Type.PaletteChange):
             self.lines.clear()  # laid out in the font that just changed
+            self._title_images.clear()
             self._banded.clear()
             self._shown_titles.clear()
             self._tab_chrome.clear()
