@@ -38,14 +38,8 @@ from toad.client.bus_selection import (
 )
 from toad.qt.metrics import UiGap
 from toad.qt.tap_flash import QtPushButton
-from toad.qt.window import (
-    BusAddress,
-    BusRow,
-    ConversationRows,
-    KeptLines,
-    OpenSection,
-    QtToadApp,
-)
+from toad.qt.sidebar_tree import BusRow, ConversationRows, KeptLines, OpenSection
+from toad.qt.window import BusAddress, QtToadApp
 
 class QtBusSwitcher(BusListing, QFrame):
     """The modal-style bus switcher Qt opens from the hamburger.

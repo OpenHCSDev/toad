@@ -240,7 +240,7 @@ def test_no_view_or_application_a_frontend_makes_leaves_a_hook_abstract():
 
 def test_a_channel_header_is_presented_in_one_sequence_from_an_unpainted_channel():
     from toad.client.sidebar_models import UnpaintedChannel
-    from toad.qt.window import QtChannelGroup
+    from toad.qt.sidebar_tree import QtChannelGroup
     from toad.sidebar_contracts import ChannelGroupRows
     from toad.widgets.comms_sidebar import ChannelGroup
 
@@ -260,7 +260,7 @@ def test_a_channel_header_is_presented_in_one_sequence_from_an_unpainted_channel
 
 
 def test_changed_threads_repaint_only_the_rows_a_group_shows_and_the_model_has():
-    from toad.qt.window import QtChannelGroup
+    from toad.qt.sidebar_tree import QtChannelGroup
     from toad.sidebar_contracts import ChannelGroupRows
     from toad.widgets.comms_sidebar import ChannelGroup
 
@@ -454,7 +454,7 @@ def test_a_wire_view_reads_again_when_the_observer_announced_during_its_historys
 def test_a_name_wave_answers_its_cells_only_while_it_runs():
     from toad.client.name_wave import NameWave
     from toad.qt.name_wave import QtTabWave
-    from toad.qt.window import ConversationRow
+    from toad.qt.sidebar_tree import ConversationRow
     from toad.widgets.selection import ViewLabel
 
     for line in (ViewLabel, QtTabWave, ConversationRow):
@@ -508,7 +508,7 @@ def test_a_view_returns_to_the_direct_conversation_it_last_opened_in_both_fronte
 
 
 def test_closing_the_window_retires_every_sidebar_line_before_the_tree_is_destroyed():
-    from toad.qt.window import Sidebar
+    from toad.qt.sidebar_tree import Sidebar
 
     retired = []
 

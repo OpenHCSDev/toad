@@ -165,7 +165,7 @@ def test_flash_coordination_held_rows_and_live_revision_are_the_shared_owners():
     from toad.flash_host import FlashNotice
     from toad.qt.agent_surface import QtLiveToolFragment
     from toad.qt.bus_switcher import QtBusSwitcher
-    from toad.qt.window import QtSidebarBuses
+    from toad.qt.sidebar_tree import QtSidebarBuses
     from toad.qt.live_turn import QtLiveFragment
     from toad.qt.prompt_stack import QtFlash, QtSessionDetails
     from toad.screens.bus_choice import ListsBuses
@@ -266,7 +266,7 @@ def test_the_qt_thread_views_share_their_column_scope_wave_and_queue_rows():
     from toad.qt.project_panel import QtProjectPanel
     from toad.qt.queue_ui import QtOpensQueue, QtQueueHint, QtQueueSummary
     from toad.qt.thread_view import QtThreadView
-    from toad.qt.window import ConversationRow
+    from toad.qt.sidebar_tree import ConversationRow
     from toad.surface_binding import SurfaceBinding
 
     for member in (
@@ -555,7 +555,7 @@ def test_gui_and_tui_share_theme_tones_and_resolve_identical_colours() -> None:
     from toad.patch import DiffSettings
     from toad.qt.lines import QtLineRenderer
     from toad.qt.prompt_stack import QtEditingModeBadge
-    from toad.qt.window import ChannelEntry, ThreadLine
+    from toad.qt.sidebar_tree import ChannelEntry, ThreadLine
     from toad.sidebar_rows import ChannelRowFace, ThreadRowFace
     from toad.widgets.comms_sidebar import ChannelHeaderRow, ThreadStatusRow
     from toad.widgets.prompt import EditingModeLabel

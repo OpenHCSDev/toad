@@ -105,15 +105,8 @@ from toad.qt.menu import QtMenu, QtMenuRow
 from toad import paths
 from toad.qt.thread_comms_panel import QtRelationshipItem, QtThreadCommsPanel
 from toad.qt.channel_sort import QtChannelListSort
-from toad.qt.window import (
-    ChannelActivitySidebar,
-    ChannelLine,
-    ConversationRow,
-    ConversationView,
-    MenuActionRun,
-    QtTabAt,
-    QtToadApp,
-)
+from toad.qt.sidebar_tree import ChannelActivitySidebar, ChannelLine, ConversationRow
+from toad.qt.window import ConversationView, MenuActionRun, QtTabAt, QtToadApp
 from toad.conversation_turn import LocalTurnBinding
 from toad.core.events import TextAgentFail, UnsupportedResumeAgentFail
 from toad.live_output import ResponseStream, ThoughtStream

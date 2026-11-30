@@ -3,7 +3,7 @@
 `KeyedRows.reconcile_keys` decides which rows a container keeps, makes, refreshes, retires
 and reorders for the model's keys; a frontend supplies only how its native container lists,
 mounts, orders and drops a row: Textual's widgets (`toad.widgets.keyed_rows`) and Qt's tree
-items (`toad.qt.window.QtChannelGroup`).
+items (`toad.qt.sidebar_tree.QtChannelGroup`).
 """
 
 from __future__ import annotations

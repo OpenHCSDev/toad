@@ -1,7 +1,7 @@
 """The native Qt keyed container keeps its row objects and reader state."""
 
 from PySide6.QtWidgets import QApplication, QTreeWidget, QTreeWidgetItem
-from toad.qt.window import TreeItemRows
+from toad.qt.sidebar_tree import TreeItemRows
 
 
 def test_native_qt_row_batches_preserve_identity_order_and_selection(monkeypatch):
