@@ -87,10 +87,8 @@ class ScratchBus:
             run(cli, "--root", self.root, "register", "--name", name, "--worktree", self.work,
                 "--tags", CHANNEL, "--execution", "external", cwd=self.work)
         for target, body in ((THREAD, "a direct message"), (f"#{CHANNEL}", "a channel message")):
-            sent = run(cli, "--root", self.root, "send", "--from", PEER, "--to", target,
-                       "--type", "info", "--body", body, cwd=self.work)
-            if '"id"' not in sent.stdout:
-                raise RuntimeError(f"seeding {target} failed: {sent.stdout}{sent.stderr}")
+            run(cli, "--root", self.root, "send", "--from", PEER, "--to", target,
+                "--type", "info", "--body", body, cwd=self.work)
 
     def serve(self) -> Path:
         cert, key = self.work / "cert.pem", self.work / "key.pem"

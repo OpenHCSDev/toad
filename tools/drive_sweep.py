@@ -62,7 +62,7 @@ def enriched_template(runtime: Path, parent: Path) -> Path:
     def run(*words: str) -> None:
         done = subprocess.run([str(cli), "--root", str(bus.root), *words], cwd=work, env=env,
                               capture_output=True, text=True, timeout=120)
-        if done.returncode or ('"id"' not in done.stdout and words[0] == "send"):
+        if done.returncode:
             raise RuntimeError(f"{' '.join(words)[:80]} failed: {done.stdout[-300:]}{done.stderr[-300:]}")
 
     for name in EXTRA_THREADS:
