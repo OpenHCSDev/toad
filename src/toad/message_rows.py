@@ -242,6 +242,32 @@ class SessionInput(RouteHeader):
 
 
 @dataclass(frozen=True)
+class UnboundSessionText(RouteHeader):
+    """Text from an agent session no thread on the bus is bound to: there is no thread name
+    to give, so the header says it is the agent's."""
+
+    timestamp: float
+    outgoing: ClassVar[bool] = True
+
+    @property
+    def route(self) -> MessageRoute:
+        return MessageRoute("", ())
+
+    def sender_spans(self) -> tuple[Span, ...]:
+        return (Span("agent", self.role),)
+
+
+@dataclass(frozen=True)
+class UnboundSessionInput(UnboundSessionText):
+    """Input to an agent session no thread on the bus is bound to."""
+
+    outgoing: ClassVar[bool] = False
+
+    def sender_spans(self) -> tuple[Span, ...]:
+        return (Span("input", MutedRole),)
+
+
+@dataclass(frozen=True)
 class MessageRow(RouteHeader, MroProjection[LineLink]):
     """One message: who sent it to whom, when, its text, and whether the reader's thread sent it."""
 

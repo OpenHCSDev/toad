@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -16,6 +17,13 @@ from agent_comms.registry.thread_identity import (
 )
 
 from toad.format_path import format_path
+from toad.message_rows import (
+    RouteHeader,
+    SessionInput,
+    SessionText,
+    UnboundSessionInput,
+    UnboundSessionText,
+)
 from toad.transcript_scope import KnownTranscript, NoTranscript, TranscriptScope
 from toad.client.history_state import UnboundTranscript, UnreadTranscript
 from toad.client.connection import Observing
@@ -36,6 +44,14 @@ class SessionIdentity(ABC):
 
     @abstractmethod
     def thread_name(self) -> str: ...
+
+    @abstractmethod
+    def session_text(self) -> RouteHeader:
+        """The header of text this session's agent is writing now."""
+
+    @abstractmethod
+    def session_input(self) -> RouteHeader:
+        """The header of input given to this session now."""
 
     def with_thread(self, thread: str):
         return self.for_thread(thread, self.wire_root())
@@ -134,6 +150,12 @@ class NoThreadIdentity(SessionIdentity):
     def navigation_target[T](self, named: Callable[[str], T], absent: Callable[[], T]) -> T:
         return absent()
 
+    def session_text(self) -> RouteHeader:
+        return UnboundSessionText(time.time())
+
+    def session_input(self) -> RouteHeader:
+        return UnboundSessionInput(time.time())
+
 
 @dataclass(frozen=True)
 class NamedThreadIdentity(SessionIdentity):
@@ -142,6 +164,12 @@ class NamedThreadIdentity(SessionIdentity):
 
     def display_thread(self) -> str:
         return f"@{self.thread_name()}"
+
+    def session_text(self) -> RouteHeader:
+        return SessionText(self.thread_name(), time.time())
+
+    def session_input(self) -> RouteHeader:
+        return SessionInput(self.thread_name(), time.time())
 
 
 @dataclass(frozen=True)

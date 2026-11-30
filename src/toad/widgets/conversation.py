@@ -144,6 +144,7 @@ from toad.session_observation import (
     SessionObservation,
 )
 from toad.session_scope import SessionScope
+from toad.thread_identity import SessionIdentity
 from toad.shell import Shell
 from toad.status_thread import StatusThread
 from toad.submission_queue import QueueSource
@@ -616,9 +617,14 @@ class ConversationSessionBinding(
         Core's for a CLI's mailbox)."""
         return self.operational_sources.goal_source(self)
 
+    @property
+    def session_identity(self) -> SessionIdentity:
+        """The thread this view's session is, or that it is bound to none."""
+        return self.query_ancestor(SessionScope).thread_identity
+
     def goal_owner(self) -> ThreadIncarnation | None:
         """The thread incarnation whose goal this view shows, once its session names one."""
-        return self.query_ancestor(SessionScope).thread_identity.optional_thread_incarnation()
+        return self.session_identity.optional_thread_incarnation()
 
     @property
     def coordination_root(self) -> str | None:
@@ -1602,7 +1608,8 @@ class Conversation(
         self.goal_observation.invalidate_from(publisher)
 
     async def present_started_user_input(self, started) -> None:
-        await self.post(UserInput(started.text, claim=StartedInputClaim(started)))
+        await self.post(UserInput(started.text, claim=StartedInputClaim(started),
+                                  headers=(self.session_identity.session_input(),)))
 
     def restore_composer_draft(self, text: str) -> None:
         self.prompt.restore_draft(text)
@@ -1891,10 +1898,10 @@ class Conversation(
         self.call_later(finish)
 
     async def present_user_input(self, text: str) -> None:
-        await self.post(UserInput(text))
+        await self.post(UserInput(text, headers=(self.session_identity.session_input(),)))
 
     def response_block(self, fragment: str, delivery) -> AgentResponse:
-        return AgentResponse(fragment, delivery=delivery)
+        return AgentResponse(fragment, delivery=delivery, headers=(self.session_identity.session_text(),))
 
     def thought_block(self, fragment: str) -> AgentThought:
         return AgentThought(fragment)
@@ -1917,7 +1924,7 @@ class Conversation(
         await self.post(MarkdownNote(markdown))
 
     async def present_log_link(self, markdown: str) -> None:
-        await self.post(AgentResponse(markdown, show_divider=False, category=OtherCategory))
+        await self.post(AgentResponse(markdown, category=OtherCategory))
 
     async def post[WidgetType: Widget](
         self,
