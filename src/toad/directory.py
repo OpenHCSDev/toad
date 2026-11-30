@@ -34,10 +34,10 @@ class ScanJob:
         self.name = name
         self.path_filter = path_filter
         self.add_directories = add_directories
-        self._task: asyncio.Task | None = None
 
-    def start(self) -> None:
-        self._task = asyncio.create_task(self.run())
+    def start(self) -> asyncio.Task:
+        """Run this job; the scan that started it holds the task."""
+        return asyncio.create_task(self.run())
 
     async def run(self) -> None:
         queue = self.queue
@@ -120,10 +120,11 @@ async def scan(
         )
         for index in range(max_simultaneous)
     ]
+    tasks: list[asyncio.Task] = []
     try:
         await queue.put(root)
         for job in jobs:
-            job.start()
+            tasks.append(job.start())
         if max_duration is not None:
             try:
                 async with asyncio.timeout(max_duration):
@@ -134,7 +135,6 @@ async def scan(
             await queue.join()
     finally:
         queue.shutdown(immediate=True)
-        tasks = [job._task for job in jobs if job._task is not None]
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)

@@ -120,13 +120,18 @@ def test_qt_active_waving_row_matches_alternating_background_tone() -> None:
     even_color = QColor("#182028")
 
     class _PaintedItem(PaintedRowTone, QTreeWidgetItem):
-        pass
+        painted_span: tuple[int, int] | None = None
+
+        def wave_running(self) -> bool:
+            return True
+
+        def band_drawn(self) -> tuple[int, int] | None:
+            return self.painted_span
 
     item = _PaintedItem(tree)
     item.setData(0, LAYOUT_ROLE, StyledTextLayout(name=Segment("comms-a"), detail_line="Working", multiline=True))
     item.setBackground(0, QBrush(odd_color))
     item._painted_rgba = odd_color.rgba()
-    item.animation = object()
     item.painted_span = (0, 3)
 
     index = tree.indexFromItem(item, 0)

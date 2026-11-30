@@ -161,8 +161,8 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         vp = self._viewport
         rect = option.rect
         item = view.itemFromIndex(index)
-        running = item is not None and item.animation is not None
-        span = item.painted_span if running else None
+        running = item is not None and item.wave_running()
+        span = item.band_drawn() if running else None
         dpr = painter.device().devicePixelRatioF()
         rid = id(row)
         wraps = row.wrap_mode.wrapped if row.wrap_mode is not None else view.wordWrap()
@@ -295,7 +295,7 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
             running, _span = self._active_wave
         else:
             item = self.parent().itemFromIndex(index)
-            running = item is not None and item.animation is not None
+            running = item is not None and item.wave_running()
         if not running:
             return prepared
         pid = id(prepared)
@@ -754,7 +754,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         if rect.width() <= 0 or not text:
             return False
         wave = self.waves.get(self.tabData(index))
-        bold = (index == self.currentIndex()) or (wave is not None and wave.wave_running())
+        bold = (index == self.currentIndex()) or (wave is not None and wave.name_bold())
         return self.title_line(text, bold=bold).lineAt(0).naturalTextWidth() > rect.width() + 0.5
 
     def _sync_marquee(self) -> None:
@@ -773,7 +773,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
                 continue
             mode = self.tabData(index)
             wave = self.waves.get(mode)
-            bold = (index == self.currentIndex()) or (wave is not None and wave.animation is not None)
+            bold = (index == self.currentIndex()) or (wave is not None and wave.name_bold())
             full_w = self.title_line(text, bold=bold).lineAt(0).naturalTextWidth()
             if full_w <= rect.width() + 0.5:
                 continue
@@ -866,8 +866,8 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
                 continue
             mode = self.tabData(index)
             wave = waves.get(mode)
-            waving = wave is not None and wave.animation is not None
-            bold = waving or selected
+            waving = wave is not None and wave.wave_running()
+            bold = selected or (wave is not None and wave.name_bold())
             layout = lines.get((shown, bold))
             if layout is None:
                 layout = self.title_line(shown, bold=bold)

@@ -68,7 +68,25 @@ class QtSendNow(QtActivatedText):
         self.composer.submit_now()
 
 
-class RowReveal(WidgetAnimation, TransitionTarget):
+class RowRest:
+    """A row under the composer standing at its own height: it ends as it shows now, it is not
+    closing, and a new reveal has nothing running to turn around. `RowReveal` is the member
+    whose height moves."""
+
+    def ends_shown(self, row: QWidget) -> bool:
+        return not row.isHidden()
+
+    def closing(self) -> bool:
+        return False
+
+    def turn_around(self) -> None:
+        """Nothing runs: a new reveal starts from the height the row stands at."""
+
+
+ROW_REST = RowRest()
+
+
+class RowReveal(RowRest, WidgetAnimation, TransitionTarget):
     """One row under the composer opening or closing its height on the app's clock
     (`ROW_REVEAL`), so the history above it moves smoothly rather than by the row's height in
     one frame. It runs from the height the row has now: a summary that empties and fills again
@@ -84,19 +102,26 @@ class RowReveal(WidgetAnimation, TransitionTarget):
             row.show()
         self.start_transition(clock, ROW_REVEAL)
 
+    def ends_shown(self, row: QWidget) -> bool:
+        return self.opening
+
+    def closing(self) -> bool:
+        return not self.opening
+
+    def turn_around(self) -> None:
+        self.animation.stop()  # The new reveal starts where this one is.
+
     @classmethod
     def toggle(cls, row: QWidget, wanted: bool, composer: Composer) -> None:
         """Show or hide `row` as the shared queue state says, moving only when that changes."""
-        running = row.reveal
-        if (running.opening if running is not None else not row.isHidden()) == wanted:
+        if row.reveal.ends_shown(row) == wanted:
             return
-        if running is not None:
-            running.animation.stop()  # Turned around: the new reveal starts where this one is.
+        row.reveal.turn_around()
         clock = composer.host.app.animation_clock
         if clock.enabled and composer.isVisible():
             row.reveal = cls(row, clock, wanted)
         else:  # Motion off, or nobody watching: the row is where it is going.
-            row.reveal = None
+            row.reveal = ROW_REST
             row.setMinimumHeight(0)
             row.setMaximumHeight(QWIDGETSIZE_MAX)
             row.setVisible(wanted)
@@ -106,11 +131,10 @@ class RowReveal(WidgetAnimation, TransitionTarget):
         """A shown row whose contents changed its height moves from `before`, the height it
         showed, to its new one; a reveal already running turns toward the new height there."""
         clock = composer.host.app.animation_clock
-        if (row.isHidden() or (row.reveal is not None and not row.reveal.opening)
+        if (row.isHidden() or row.reveal.closing()
                 or not (clock.enabled and composer.isVisible()) or cls.height_of(row) == before):
             return  # A closing row closes; a hidden or unwatched one has nothing to move.
-        if row.reveal is not None:
-            row.reveal.animation.stop()  # Turned around from the height it has reached.
+        row.reveal.turn_around()  # Turned around from the height it has reached.
         row.setFixedHeight(before)  # Held where it was: a layout would take the new height at once.
         row.reveal = cls(row, clock, True)
 
@@ -126,7 +150,7 @@ class RowReveal(WidgetAnimation, TransitionTarget):
         self.row.setFixedHeight(round(self.start + (end - self.start) * amount))
 
     def land(self) -> None:
-        self.row.reveal = None
+        self.row.reveal = ROW_REST
         self.row.setMinimumHeight(0)
         self.row.setMaximumHeight(QWIDGETSIZE_MAX)
         self.row.setVisible(self.opening)
@@ -159,7 +183,7 @@ class QtQueueSummary(QtOpensQueue):
     def __init__(self, composer: Composer) -> None:
         super().__init__(composer)
         self.setContentsMargins(UiGap.frame, 0, UiGap.frame, 0)
-        self.reveal: RowReveal | None = None
+        self.reveal: RowRest = ROW_REST
 
     def heightForWidth(self, width: int) -> int:  # noqa: N802 - Qt virtual method name
         margins = self.contentsMargins()
@@ -198,7 +222,7 @@ class QtDeliveryControls(QueueDeliveryControls, QWidget, metaclass=PyQtWidgetMet
         row.setSpacing(UiGap.loose)
         row.addWidget(QLabel(self.notice, self), 0, Qt.AlignmentFlag.AlignTop)
         row.addWidget(QtSendNow(composer, self.send_now_label), 1)
-        self.reveal: RowReveal | None = None
+        self.reveal: RowRest = ROW_REST
         self.hide()
 
 
