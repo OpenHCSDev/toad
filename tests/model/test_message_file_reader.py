@@ -1,5 +1,5 @@
 """A message's files are read in the conversation its reader sees it in: a channel message in
-its channel, a direct message in the DM with the participant that is not the reader."""
+its channel, a direct message in its own DM, as its sender. A #any row's reader is in neither."""
 
 import pytest
 from agent_comms.messaging.messages import InfoKind, Message
@@ -9,10 +9,11 @@ from toad.message_rows import MessageRow
 
 
 @pytest.mark.parametrize(("sender", "target", "reader", "read"), (
-    ("peer", "owner", "owner", FileReader("peer", "owner")),
+    ("peer", "owner", "owner", FileReader("owner", "peer")),
     ("owner", "peer", "owner", FileReader("peer", "owner")),
+    ("peer", "other", "owner", FileReader("other", "peer")),
     ("peer", "#team", "owner", FileReader("#team", "owner")),
-), ids=("dm-incoming", "dm-outgoing", "channel"))
+), ids=("dm-incoming", "dm-outgoing", "dm-of-others", "channel"))
 def test_a_row_names_the_read_its_files_are_listed_under(sender, target, reader, read):
     assert MessageRow(Message(sender, target, "body", InfoKind), reader).file_reader == read
 

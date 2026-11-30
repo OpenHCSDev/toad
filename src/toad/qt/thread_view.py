@@ -10,7 +10,6 @@ transcript.
 """
 from __future__ import annotations
 
-import asyncio
 from abc import abstractmethod
 from collections.abc import Awaitable, Iterable, Sequence
 from typing import TYPE_CHECKING, ClassVar
@@ -127,7 +126,7 @@ class QtThreadView(
             self.flash_error("No bound thread for model change")
             return None
         choice = FieldCodec.decode(CoreModelChoice, model_id)
-        result = await asyncio.to_thread(
+        result = await self.app.preparation.run_thread(
             lambda: self.app.coordination_access.open_current().core.call(
                 CommsModelTool(thread=NamedSubject(thread_name), model=choice)
             )

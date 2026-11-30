@@ -55,7 +55,6 @@ async def test_tool_start_progress_and_missing_start_in_the_running_app(workspac
             assert tool.output.parts[0].path == "second.txt"
             assert first.raw_input == {"path": "first.py"} and first.status == "pending"
             tool.set_expanded(True)
-            await tool.output.sync()
             await ui.until_shows("original = 1")
             # The genuine absent-start path still acquires its default.
             await deliver(agent, {

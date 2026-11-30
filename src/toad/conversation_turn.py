@@ -13,7 +13,7 @@ from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.registry.activity import ActivityState
 from agent_comms.ui_model.status import ThreadStatusModel
 from toad.client.block_claim import block_claim
-from toad.core_event_carrier import CoreEventMessage
+from toad.core.link_context_changed import Publication
 from toad.turn_presentation import TurnPresentation
 
 if TYPE_CHECKING:
@@ -167,7 +167,7 @@ class TurnBinding(DeclaredFamily, affix="TurnBinding"):
     def status_row(self, observed: ThreadStatusModel) -> ThreadStatusModel: ...
 
     @abstractmethod
-    def accepts(self, message: CoreEventMessage) -> bool: ...
+    def accepts(self, message: Publication) -> bool: ...
 
     @abstractmethod
     def describe(self, activity: str) -> None: ...
@@ -193,7 +193,7 @@ class LocalTurnBinding(TurnBinding):
         owner = self.owner
         return ThreadStatusModel.known("", owner.activity_state.presentation("", owner.activity))
 
-    def accepts(self, message: CoreEventMessage):
+    def accepts(self, message: Publication):
         """A local turn cannot accept a backend-owned managed publication."""
         return False
 
@@ -268,7 +268,7 @@ class ConversationTurn:
     def managed_id(self):
         return self.owner.managed_id
 
-    def changed(self, message: CoreEventMessage):
+    def changed(self, message: Publication):
         if not self.binding.accepts(message):
             return False
         # The binding changed before publishing this event. Comparing another

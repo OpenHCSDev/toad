@@ -33,7 +33,7 @@ from toad.client.bus_submission import (
 from toad.client.submission import SubmittedText
 from toad.command_catalog import CommandCatalog
 from toad.core.input_events import UserInputSubmitted
-from toad.core_event_carrier import CoreEventMessage
+from toad.core.link_context_changed import Publication
 from toad.client.input_decision import InputDecision
 from toad.submission_queue import QueueEvidence, QueueSource
 from toad.worker_group import InputHistoryRecord
@@ -288,7 +288,7 @@ class ConversationSubmissions(BusSubmissions):
             return partial(self.submit, event)
         return InputSubmission.from_event(event, self).started(self)
 
-    def accepts_failure(self, message: CoreEventMessage):
+    def accepts_failure(self, message: Publication):
         return self.view.agent_binding.accepts_failed_input(message)
 
     @property
