@@ -255,6 +255,12 @@ class Scenario(DeclaredFamily, affix="Scenario"):
                                              and row.target.name == name, name), name)
         await asyncio.sleep(2.0)
 
+    async def inspect_session(self) -> None:
+        """What a held finger on the thread's bar offers, picked as a person would."""
+        strip = self.page.thread_activity
+        entries = {entry.label: entry for entry in await strip.head.menu_entries_in(strip)}
+        entries[strip.inspect_label].run()
+
     async def found(self, wanted, label: str, rows=None, tenths: int = 200):
         """The first sidebar row that is `wanted`, waited for: the sidebar is a live list,
         filled from observations that can arrive after the step that reads it (the welcome's
@@ -595,7 +601,7 @@ class SurroundScenario(Scenario):
             sweep=(row("agent_activity"), sweep is not None and hasattr(sweep, "working") and sweep.working),
             sweep_extent=SurroundScenario.sweep_extent(view, sweep),
             working=view.working() if hasattr(view, "working") else None,
-            status_title=(row("thread_activity"), details.title.text() if hasattr(details, "title") else ""),
+            status_title=(row("thread_activity"), details.head.drawn[1:3] if details is not None else ""),
             goal=(row("goal_bar"), goal.header.text() if goal is not None else "",
                   [control.text() for control in goal.actions if control.isVisible()] if goal is not None else []),
             composer=(composer is not None and composer.isVisible(),
@@ -632,11 +638,11 @@ class SurroundScenario(Scenario):
         await asyncio.sleep(0.3)
         self.report_surround("2-flash", peer=peer.key)
         details = self.page.thread_activity
-        details.toggle()
+        details.head.activate(app)
         await asyncio.sleep(0.3)
-        self.report_surround("3-details-open", peer=peer.key, details=details.details.text()[:120],
-                             inspect=details.inspect_action.isVisible())
-        details.inspect_action.click()
+        self.report_surround("3-details-open", peer=peer.key, details="\n".join(details.detail_lines())[:120],
+                             held=[entry.label for entry in details.head_entries()])
+        await self.inspect_session()
         await until(lambda: app.findChild(QtInputDeliveryDetails) is not None, "session details")
         await asyncio.sleep(0.3)
         dialog = app.findChild(QtInputDeliveryDetails)
@@ -644,7 +650,7 @@ class SurroundScenario(Scenario):
         print("3b-session-details:", [line.text()[:80] for line in dialog.findChildren(WrappedText) if line.isVisible()],
               flush=True)
         dialog.reject()
-        details.toggle()
+        details.head.activate(app)
         app.activateWindow()
         self.page.composer.editor.setFocus()
         await asyncio.sleep(0.3)
@@ -1780,9 +1786,9 @@ class ShippedScenario(ParticipantSteps):
         self.faults.extend(f"{label}: {failure}" for failure in self.failures_since(posted))
 
     async def open_details(self) -> None:
-        self.page.thread_activity.toggle()
+        self.page.thread_activity.head.activate(self.app)
         await asyncio.sleep(0.3)
-        self.page.thread_activity.inspect_action.click()
+        await self.inspect_session()
         await asyncio.sleep(1.0)
 
 
