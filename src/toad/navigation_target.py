@@ -28,6 +28,7 @@ from toad.client.conversation import (
     ConversationKind,
     DmConversation,
     IrcConversation,
+    PersonalConversation,
 )
 from toad.core.link_context_changed import CoreEvent
 from toad.navigation_context import (
@@ -246,6 +247,12 @@ class DirectTarget(ThreadScopedSettings, HistoryRouted):
 
     def selected(self, owner: NavigationOwner) -> None:
         owner.remember_direct_target(self)
+
+
+class PersonalTarget(ChannelTarget):
+    """A thread's own channel."""
+
+    history_kind = PersonalConversation
 
 
 def channel_target(name: str) -> NavigationTarget:

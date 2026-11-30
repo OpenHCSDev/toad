@@ -15,8 +15,10 @@ from pathlib import Path
 
 from agent_comms.messaging.channel_targets import (
     ChannelTarget,
+    IncarnationPersonalChannelTarget,
     IncarnationThreadTarget,
     NamedTarget,
+    PersonalChannelTarget,
     ThreadTarget,
 )
 from agent_comms.messaging.channels import AllChannel
@@ -164,8 +166,9 @@ class ResolvedConversation:
     conversation: ConversationKind
 
 
-@dataclass(frozen=True)
-class ChannelConversation(ConversationKind):
+class ChannelHistory(ConversationKind, declared_name=None):
+    """A conversation in a channel, whatever holds which channel it is (`target`)."""
+
     target: ChannelTarget
 
     def compose_activity(self, view: ConversationActivity) -> Iterator:
@@ -199,14 +202,6 @@ class ChannelConversation(ConversationKind):
 
         return ChannelViewAddress(key.root, key.conversation)
 
-    @classmethod
-    def resolve(cls, source: ReferencedCore, me: str, name: str) -> ResolvedConversation:
-        # The opening needs the channel's own declaration and the viewer's name, as a direct
-        # message reads its two threads; resolving every member would read the whole registry.
-        target = ChannelTarget(name)
-        channel = source.core.call(CommsChannelTool(name=target.name))
-        return ResolvedConversation(source.registry_for(me).canonical_name(me), cls(ChannelTarget(channel.name)))
-
     def status_text(self, source: ReferencedCore, *, read_only: bool) -> str:
         return self.read_only_reason if read_only else ""
 
@@ -226,6 +221,19 @@ class ChannelConversation(ConversationKind):
         current sidebar answer; it reads Core, so it runs off the UI loop."""
         snapshot = answer.require_snapshot()
         return snapshot.mention_candidates(self.destination(snapshot.references).name)
+
+
+@dataclass(frozen=True)
+class ChannelConversation(ChannelHistory):
+    target: ChannelTarget
+
+    @classmethod
+    def resolve(cls, source: ReferencedCore, me: str, name: str) -> ResolvedConversation:
+        # The opening needs the channel's own declaration and the viewer's name, as a direct
+        # message reads its two threads; resolving every member would read the whole registry.
+        target = ChannelTarget(name)
+        channel = source.core.call(CommsChannelTool(name=target.name))
+        return ResolvedConversation(source.registry_for(me).canonical_name(me), cls(ChannelTarget(channel.name)))
 
 
 class PeerLabel(ThreadReferenceReader[str]):
@@ -304,6 +312,47 @@ class DmConversation(ConversationKind):
         """Core's configuration answer for the thread this DM names."""
         thread = self.destination(source.references()).name
         return source.core.call(CommsThreadConfigurationTool(thread=thread)).status_label
+
+
+class PersonalChannelLabel(ThreadReferenceReader[str]):
+    """A thread's own channel is named by its owner; a retired birth's is marked gone."""
+
+    def current(self, reference: ThreadDisplayReference) -> str:
+        return PersonalChannelTarget.address(reference.name)
+
+    def retired(self, reference: RetiredThreadReference) -> str:
+        return f"{PersonalChannelTarget.address(reference.name)} (gone)"
+
+
+PERSONAL_CHANNEL_LABEL = PersonalChannelLabel()
+
+
+@dataclass(frozen=True)
+class PersonalConversation(ChannelHistory):
+    """A thread's own channel, held by its owner's birth: it follows a rename, and never reads a
+    successor's channel."""
+
+    owner: ThreadIncarnation
+
+    @property
+    def target(self) -> IncarnationPersonalChannelTarget:
+        return IncarnationPersonalChannelTarget(self.owner)
+
+    def destination(self, references: ThreadNames) -> ChannelTarget:
+        return PersonalChannelTarget(PersonalChannelTarget.address(references.thread(self.owner).name))
+
+    def label(self, references: ThreadNames) -> str:
+        return references.thread(self.owner).read(PERSONAL_CHANNEL_LABEL)
+
+    def unread(self, observation: SidebarObservation):
+        return observation.personal_unread(self.owner)
+
+    @classmethod
+    def resolve(cls, source: ReferencedCore, me: str, name: str) -> ResolvedConversation:
+        owner = PersonalChannelTarget.bare_name(name)
+        registry = source.registry_for(me, owner)
+        return ResolvedConversation(
+            registry.canonical_name(me), cls(registry.require(owner).incarnation))
 
 
 class IrcConversation(ChannelConversation):
