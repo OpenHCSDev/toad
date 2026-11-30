@@ -26,7 +26,7 @@ from toad.client.sidebar_lines import StripHeadLine
 from toad.client.subscribers import CallbackSubscription
 from toad.client.branch_view import BranchView
 from toad.client.thread_branch import BranchLine, BranchObservation
-from toad.navigation_target import channel_target
+from toad.navigation_target import PersonalTarget
 from toad.private_native_cursor import HiddenCursorStatus
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.sidebar_tree import (
@@ -80,7 +80,7 @@ class PersonalChannelLine(StripLine, ConversationRow, shows=(PersonalChannel,)):
 
     @classmethod
     def for_node(cls, node: PersonalChannel, strip: ThreadStrip) -> PersonalChannelLine:
-        line = cls(channel_target(node.name))
+        line = cls(PersonalTarget(node.name))
         line.draw(strip.channel_badge(node.name), node.name, "Group chat with this thread and its subagents", node.name)
         return line
 

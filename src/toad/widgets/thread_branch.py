@@ -17,7 +17,7 @@ from toad.client.question_form import QuestionForm
 from toad.client.sidebar_lines import MemberGroupLine
 from toad.client.thread_branch import BranchLine
 from toad.native_style import AutoHeight, NoPadding, PointerCursor
-from toad.navigation_target import KnownThreadTarget, channel_target
+from toad.navigation_target import KnownThreadTarget, PersonalTarget
 from toad.tone_paint import AlternatingTone
 from toad.widget_actions import Activates
 from toad.widgets.comms_sidebar import CommsSidebar, ThreadStatusRow
@@ -105,7 +105,7 @@ class PersonalChannelRow(BranchTargetRow, DetailedRow, NoPadding, PointerCursor,
 
     @classmethod
     def drawn(cls, node: PersonalChannel) -> PersonalChannelRow:
-        return cls(channel_target(node.name), node.name)
+        return cls(PersonalTarget(node.name), node.name)
 
     @classmethod
     def row_key(cls, node: PersonalChannel) -> str:
