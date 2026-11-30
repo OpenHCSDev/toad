@@ -19,10 +19,11 @@ from collections.abc import Callable
 from concurrent.futures import Future
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
-from typing import ClassVar, TypeVar
+from typing import ClassVar, Never, TypeVar
 from weakref import WeakKeyDictionary, WeakSet
 
 from agent_comms.messaging.message_files import FileUpload
+from agent_comms.coordination.errors import ReadAgain
 from agent_comms.errors import RouteChangedError
 from agent_comms.execution.child_process import (
     Platform,
@@ -728,6 +729,11 @@ class ClosedObservation(Observation):
         """No observation is left to tell."""
 
 
+class NotObserved(ReadAgain, ObservationEnded):
+    """No bus is observed, so nothing was read: the read is asked again when one is. Why none is
+    is the failed observation's own error, reported where the observation failed."""
+
+
 @dataclass(frozen=True, eq=False)
 class FailedObservation(Observation):
     error: Exception = field(compare=False, repr=False)
@@ -736,8 +742,20 @@ class FailedObservation(Observation):
         default_factory=WeakSet, compare=False, repr=False,
     )
 
+    def refuse(self) -> Never:
+        """Raise the failure that stopped the observation. Every asker raises the one error, and
+        each raise adds its own frames to it: asked repeatedly while the bus was down, its
+        traceback grew without end (2 KB more in every logged failure). The asker's own frames
+        are the ones that matter here."""
+        raise self.error.with_traceback(None)
+
+    @property
+    def root(self) -> Path:
+        """No bus is observed, so none has a root: the failure says why."""
+        self.refuse()
+
     async def read(self, request: AwaitedRead) -> object:
-        raise self.error
+        raise NotObserved(str(self.error)) from self.error
 
     def through(self, connection: RemoteCoreConnection, access: CoordinationAccess):
         """Open again once the retry is due; until then this failure is the observation."""
@@ -766,18 +784,18 @@ class FailedObservation(Observation):
     def serving(self, source: str | Path):
         """No root is observed while Core cannot be read: asking for one raises the failure
         that stopped the observation, never the claim that ``source`` is another route's."""
-        raise self.error
+        self.refuse()
 
     @property
     def core(self) -> CoreAccess:
-        raise self.error
+        self.refuse()
 
     @property
     def sidebar(self):
-        raise self.error
+        self.refuse()
 
     async def write_order(self, access: CoordinationAccess, root, request: ToolRequest):
-        raise self.error
+        self.refuse()
 
     def references_for(self, root: str) -> ReferenceContext:
         return UnavailableReferences(root, str(self.error))

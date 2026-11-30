@@ -65,3 +65,5 @@ class ThreadBindingDispatch:
         self, event: core_events.ObservedServiceChanged
     ) -> None:
         self.refresh_thread_status()
+        # What a failed read left pending is published again now the bus is observed.
+        self.transcript.retry()

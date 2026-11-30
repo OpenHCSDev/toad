@@ -1082,12 +1082,20 @@ class TranscriptPresentation(TranscriptPages, EntryPlacement):
         self.generation += 1
 
     async def published(self, view: BoundViewHost, kind: type[TranscriptPublication]) -> None:
-        """Run one window publication; once its worker has stopped, publish what it left pending."""
-        worker = view.current_publication()
+        """Run one window publication; once its worker has stopped, publish what it left pending.
+
+        One that failed leaves its demand for the next signal (a change of the thread, or the bus
+        observed again): asked again at once, what failed fails as fast as it is asked; the phone
+        failed one some thirty times in two seconds (2026-11-30)."""
+        stopped = partial(view.call_later, self.window_work_stopped, view.current_publication())
         try:
             await self.publish(kind)
-        finally:
-            view.call_later(self.window_work_stopped, worker)
+        except Exception:
+            raise
+        except BaseException:
+            stopped()
+            raise
+        stopped()
 
     def window_work_stopped(self, worker: object) -> None:
         # A superseded worker leaves the retry to the one that replaced it.
