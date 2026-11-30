@@ -1,4 +1,4 @@
-From 4990c46648b13cf34464c0eba981c7f31e1556c7 Mon Sep 17 00:00:00 2001
+From 0d6c95fadaa7ad2b1f56d9865fb6d1af92075ac6 Mon Sep 17 00:00:00 2001
 From: toolchain <toolchain@localhost>
 Date: Mon, 30 Nov 2026 03:52:12 -0500
 Subject: [PATCH] EXPERIMENT ONLY: count what happens to each tick
@@ -10,7 +10,7 @@ Subject: [PATCH] EXPERIMENT ONLY: count what happens to each tick
  3 files changed, 85 insertions(+)
 
 diff --git a/src/gui/kernel/qplatformwindow.cpp b/src/gui/kernel/qplatformwindow.cpp
-index bbe7c2f2..7537a238 100644
+index bbe7c2f2..0ccd5eb9 100644
 --- a/src/gui/kernel/qplatformwindow.cpp
 +++ b/src/gui/kernel/qplatformwindow.cpp
 @@ -20,6 +20,7 @@
@@ -21,7 +21,27 @@ index bbe7c2f2..7537a238 100644
  #include <android/looper.h>
  #include <atomic>
  #include <dlfcn.h>
-@@ -811,6 +812,7 @@ public:
+@@ -802,6 +803,19 @@ public:
+             surfaces[surface].frames.append(now());
+     }
+ 
++    // 0 the flush begins, 1 its commands are recorded, 3 and 4 around the buffer swap, 2 it ends.
++    void mark(int which)
++    {
++        const int64_t time = now();
++        switch (which) {
++        case 0: bucket(painted, time - deliveryBegan); break;
++        case 1: bucket(recorded, time - lastMark); break;
++        case 3: bucket(executed, time - lastMark); break;
++        case 4: bucket(swapped, time - lastMark); break;
++        default: break;
++        }
++        lastMark = time;
++    }
+     // Called on the GUI thread. False where the display's ticks cannot be had.
+     bool request(QWindow *window)
+     {
+@@ -811,6 +825,7 @@ public:
              waiting.append(window);
          if (!armed) {
              armed = true;
@@ -29,7 +49,7 @@ index bbe7c2f2..7537a238 100644
              wanted.store(true, std::memory_order_release);
              wake(looper);
          }
-@@ -858,6 +860,55 @@ private:
+@@ -858,6 +873,42 @@ private:
                                    Qt::QueuedConnection);
      }
  
@@ -62,19 +82,6 @@ index bbe7c2f2..7537a238 100644
 +        line("  recording the flush", recorded);
 +        line("  GL commands and upload", executed);
 +        line("  eglSwapBuffers", swapped);
-+    }
-+    // 0 the flush begins, 1 its commands are recorded, 3 and 4 around the buffer swap, 2 it ends.
-+    void mark(int which)
-+    {
-+        const int64_t time = now();
-+        switch (which) {
-+        case 0: bucket(painted, time - deliveryBegan); break;
-+        case 1: bucket(recorded, time - lastMark); break;
-+        case 3: bucket(executed, time - lastMark); break;
-+        case 4: bucket(swapped, time - lastMark); break;
-+        default: break;
-+        }
-+        lastMark = time;
 +    }
 +    int64_t deliveryBegan = 0, lastMark = 0;
 +    Counts painted{}, recorded{}, executed{}, swapped{};
