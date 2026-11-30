@@ -32,6 +32,7 @@ from toad import paths
 from toad.fatal_trace import FatalTrace
 from toad.heap import HEAP
 from toad.qt.android_app import KEPT
+from toad.qt.application_state import settled_states
 from toad.qt.frame_probe import FrameProbe
 from toad.qt.splash import QtSplash
 from toad.qt.theme import current_scheme
@@ -79,8 +80,8 @@ class SuspendedMemory:
     def __init__(self) -> None:
         self.libc = ctypes.CDLL("libc.so")
 
-    def changed(self, state: Qt.ApplicationState) -> None:
-        if state is Qt.ApplicationState.ApplicationSuspended:
+    def changed(self, announced: Qt.ApplicationState) -> None:
+        if settled_states(announced)[-1] is Qt.ApplicationState.ApplicationSuspended:
             # After every other owner's answer to this suspend: the views connect later.
             QTimer.singleShot(0, self.release)
 

@@ -111,6 +111,7 @@ from toad.client.sidebar_panels import PanelSpec
 from toad.navigation_context import ConversationViewNavigation
 from toad.navigation_target import HistoryRouted, NavigationTarget
 from toad.qt.action_shortcuts import ActionKeys
+from toad.qt.application_state import settled_states
 from toad.qt.composer_strip import PeerThreadStrip
 from toad.qt.command_form import WindowCommandOrigin
 from toad.qt.composer import ChannelComposer, Composer, ComposerEditor, MessageComposer
@@ -1385,10 +1386,11 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         notification policy (`notifications.system`) reads before a desktop notification."""
         return QApplication.applicationState() == Qt.ApplicationState.ApplicationActive
 
-    def application_state_changed(self, state: Qt.ApplicationState) -> None:
-        transition = PRESENCE_TRANSITIONS.get(state)
-        if transition is not None:
-            self._presence = transition(self._presence, self)
+    def application_state_changed(self, announced: Qt.ApplicationState) -> None:
+        for state in settled_states(announced):
+            transition = PRESENCE_TRANSITIONS.get(state)
+            if transition is not None:
+                self._presence = transition(self._presence, self)
 
     def tailnet_answered(self, answer: TailnetAnswer) -> None:
         """Route the answer to every registered `BusListing`. The welcome is always
