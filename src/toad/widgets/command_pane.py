@@ -6,6 +6,7 @@ from textual.css.native import DeclaresTheme, Keyword, NativeDeclaration, Percen
 from textual.css.styles import Styles
 from ui_theme.scheme import ErrorColour, PrimaryColour, SuccessColour
 
+from toad.ansi import TerminalDamage, WholeTerminal
 from toad.core.source_events import CommandComplete
 from toad.core_event_carrier import CoreEventReceiver
 from toad.terminal_environment import TerminalEnvironment
@@ -57,8 +58,8 @@ class CommandPane(NoScrollbars, CoreEventReceiver, ExecutionTerminal):
     def return_code(self) -> int | None:
         return self.execution.operation.outcome().return_code
 
-    def present_execution(self, scrollback, alternate) -> None:
-        self.project_state(scrollback, alternate)
+    def present_execution(self, damage: TerminalDamage) -> None:
+        self.project_state(damage)
 
     async def execute(self, execution: TerminalExecution, *, final: bool = True) -> None:
         self.execution.detach(self)
@@ -70,7 +71,7 @@ class CommandPane(NoScrollbars, CoreEventReceiver, ExecutionTerminal):
             self.update_size(*self.scrollable_content_region.size)
             await execution.start()
             completion = await execution.operation.wait()
-            self.project_state(None, None)
+            self.project_state(WholeTerminal())
             if final:
                 self.frame = (FailedCommandFrame, SucceededCommandFrame)[completion.successful]
                 self.app.update_styles(self)

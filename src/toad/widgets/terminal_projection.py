@@ -1,13 +1,65 @@
 """Shared rendering of the owning ANSI model; no terminal process lifetime."""
+from dataclasses import dataclass
+
 from textual.geometry import Region, Size
+
+from toad.ansi import BufferRepaint, TerminalDamage, TerminalRepaint
+
+
+@dataclass(frozen=True)
+class BufferBand(BufferRepaint):
+    """One buffer's rows in a terminal view: its whole band, and where its folded lines sit."""
+
+    projection: "TerminalStateProjection"
+    whole_region: Region
+    line_offset: int
+    scroll_y: int
+    visible_lines: frozenset[int]
+    width: int
+
+    def whole(self) -> None:
+        self.projection.refresh(self.whole_region)
+
+    def lines(self, line_numbers: set[int]) -> None:
+        rows = {line_no + self.line_offset for line_no in line_numbers}
+        refresh_lines = [
+            Region(0, y - self.scroll_y, self.width, 1)
+            for y in sorted(rows & self.visible_lines)
+        ]
+        if refresh_lines:
+            self.projection.refresh(*refresh_lines)
+
+
+@dataclass(frozen=True)
+class ViewportRepaint(TerminalRepaint):
+    """A terminal view at one scroll position, repainting what a write damaged."""
+
+    projection: "TerminalStateProjection"
+    scroll_y: int
+    visible_lines: frozenset[int]
+
+    def repaint_all(self) -> None:
+        self.projection.refresh()
+
+    def buffer_repaints(self) -> tuple[BufferBand, BufferBand]:
+        state = self.projection.state
+        width = self.projection.region.width
+        scrollback_height = state.scrollback_buffer.height
+        alternate_height = state.alternate_buffer.height
+        return (
+            BufferBand(self.projection, Region(0, 0, width, scrollback_height),
+                       0, self.scroll_y, self.visible_lines, width),
+            BufferBand(self.projection,
+                       Region(0, scrollback_height - self.scroll_y, width,
+                              scrollback_height + alternate_height),
+                       scrollback_height, self.scroll_y, self.visible_lines, width),
+        )
 
 
 class TerminalStateProjection:
-    def project_state(
-        self, scrollback_delta: set[int] | None, alternate_delta: set[int] | None
-    ) -> None:
+    def project_state(self, damage: TerminalDamage) -> None:
         """Paint the owning ANSI state without decoding or replaying output."""
-        self._update_from_state(scrollback_delta, alternate_delta)
+        self._update_from_state(damage)
         self.display = self.state.alternate_screen or not self.state.scrollback_buffer.is_blank
         if self._alternate_screen != self.state.alternate_screen:
             self.post_message(
@@ -15,9 +67,7 @@ class TerminalStateProjection:
             )
         self._alternate_screen = self.state.alternate_screen
 
-    def _update_from_state(
-        self, scrollback_delta: set[int] | None, alternate_delta: set[int] | None
-    ) -> None:
+    def _update_from_state(self, damage: TerminalDamage) -> None:
         if self.state.current_directory:
             self.current_directory = self.state.current_directory
             self.finalize()
@@ -32,39 +82,4 @@ class TerminalStateProjection:
 
         scroll_y = int(self.scroll_y)
         visible_lines = frozenset(range(scroll_y, scroll_y + height))
-
-        if scrollback_delta is None and alternate_delta is None:
-            self.refresh()
-        else:
-            window_width = self.region.width
-            scrollback_height = self.state.scrollback_buffer.height
-            if scrollback_delta is None:
-                self.refresh(Region(0, 0, window_width, scrollback_height))
-            else:
-                refresh_lines = [
-                    Region(0, y - scroll_y, window_width, 1)
-                    for y in sorted(scrollback_delta & visible_lines)
-                ]
-                if refresh_lines:
-                    self.refresh(*refresh_lines)
-            alternate_height = self.state.alternate_buffer.height
-            if alternate_delta is None:
-                self.refresh(
-                    Region(
-                        0,
-                        scrollback_height - scroll_y,
-                        window_width,
-                        scrollback_height + alternate_height,
-                    )
-                )
-            else:
-                alternate_delta = {
-                    line_no + scrollback_height for line_no in alternate_delta
-                }
-                refresh_lines = [
-                    Region(0, y - scroll_y, window_width, 1)
-                    for y in sorted(alternate_delta & visible_lines)
-                ]
-                if refresh_lines:
-                    self.refresh(*refresh_lines)
-
+        damage.repaint(ViewportRepaint(self, scroll_y, visible_lines))

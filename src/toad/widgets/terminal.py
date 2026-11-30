@@ -246,14 +246,9 @@ Tap escape *twice* to exit.
             self._long_running_timer = self.set_timer(2, warn_long_run)
         self._write_count += 1
 
-        scrollback_delta, alternate_delta = await self.state.write(
-            text, hide_output=hide_output
-        )
-        self.project_state(scrollback_delta, alternate_delta)
-        scrollback_changed = bool(scrollback_delta is None or scrollback_delta)
-        alternate_changed = bool(alternate_delta is None or alternate_delta)
-
-        return scrollback_changed or alternate_changed
+        damage = await self.state.write(text, hide_output=hide_output)
+        self.project_state(damage)
+        return damage.changes_anything()
 
 
     @on(events.Click)
