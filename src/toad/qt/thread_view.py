@@ -337,7 +337,7 @@ class QtThreadView(
         return settled()
 
     def refresh_session_summary(self) -> None:
-        self.thread_activity.refresh_summary()
+        self.thread_activity.sync()
 
     def resume_retained_history(self) -> None:
         self.message_history.state.resume_if_parked(self.message_history)
