@@ -35,7 +35,7 @@ class QtCoreObserver(QtDeliveryReceiver, CoreObserverDispatch, AppScoped):
     The handler dispatch chassis (``@handles``, ``consumed_core_events``, the default
     ``consume_handlers`` loop) comes from the shared `CoreObserverDispatch`; delivery
     into Qt's loop stays here through `QtDeliveryReceiver.deliver`. `AppScoped` declares
-    ``self.app: ToadApp`` so every Qt widget inheriting `QtCoreObserver` (`PeerActivity`,
+    ``self.app: ToadApp`` so every Qt widget inheriting `QtCoreObserver` (`ThreadStrip`,
     `QtGoalBar`, ...) carries the same application-refinement type ``ToadNode`` gives
     Textual widgets, without re-declaring it per subclass.
     """

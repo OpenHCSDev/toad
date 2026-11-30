@@ -230,7 +230,7 @@ class QtGoalBar(QtCoreObserver, GoalBarOwner, GoalCollapse, QWidget, metaclass=P
 
     def mount(self) -> None:
         """Start observing the thread's goal: called once from the view's mount, after the
-        view's identity is bound, as `QtSessionDetails.mount` is. The bar hides itself until
+        view's identity is bound, as `ThreadStrip.mount` is. The bar hides itself until
         a goal is read, so it cannot wait for its own show event."""
         self.is_attached = True
         self.observe_core_callback(

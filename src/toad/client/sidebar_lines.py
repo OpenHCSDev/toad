@@ -63,6 +63,16 @@ class MemberGroupLine:
         """The reader opened or closed the group; a group that remembers it overrides this."""
 
 
+class StripHeadLine(MemberGroupLine):
+    """The line heading the bar beside a conversation's composer (a channel's, or a thread's):
+    one compact row until opened, and activating it opens what it heads instead of reopening
+    the tab already shown. Textual's `SelectedChannelHeaderRow` and Qt's `SelectedChannelLine`
+    and `ThreadHeadLine`."""
+
+    def opens_expanded(self) -> bool:
+        return False
+
+
 class WelcomeSectionLine(MemberGroupLine):
     """A titled section of rows that are not the sidebar model's: it opens as the shared
     sidebar state says (`SidebarState.welcome_section_open`) and records what the reader

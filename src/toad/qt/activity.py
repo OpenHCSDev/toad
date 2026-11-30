@@ -5,24 +5,15 @@ this module holds Toad's activity sweep and a direct message's peer status."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from agent_comms.registry.thread_identity import ThreadIncarnation
-from agent_comms.ui_model.status import ThreadStatusModel
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QLinearGradient, QPainter
-from PySide6.QtWidgets import QVBoxLayout, QWidget
-from pyqt_reactive.widgets.fitted_text import ElidedLine
+from PySide6.QtWidgets import QWidget
 from ui_theme.clock import Animation
-from ui_theme.effects import ACTIVITY_SWEEP, Ribbon
+from ui_theme.effects import Ribbon
 from ui_theme.scheme import BackgroundColour
 
-from toad.client.application import ClientApplication
-from toad.client.line_blocks import MutedRole
 from toad.client.prompt_stack import ObservedSweep, SweepEffect
-from toad.qt.core_events import QtCoreObserver
 from toad.qt.lines import QtLineRenderer
-from toad.status_thread import ObservedActivity
-from toad.qt.metrics import UiGap
 from ui_theme.clock import AnimationClock
 from toad.qt.widget_animation import WidgetAnimation
 
@@ -114,34 +105,3 @@ class QtObservedSweep(ObservedSweep, ActivitySweep):
 
     def sync(self) -> None:
         self.sweep(self.read_busy())
-
-
-class PeerActivity(ObservedActivity, QtCoreObserver, QWidget):
-    """A direct message's peer as Textual's ConversationSessionDetails titles it collapsed:
-    its name and status summary. The view's status thread binds the peer's row into it;
-    each row asks the view to sync its working answer, which the view's one sweep paints."""
-
-    def __init__(self, app: ClientApplication, renderer: QtLineRenderer, peer: ThreadIncarnation,
-                 changed: Callable[[], None]) -> None:
-        super().__init__()
-        self.app, self.peer, self.changed = app, peer, changed
-        self.row = ThreadStatusModel.pending("")
-        self.is_mounted = False
-        self.summary = ElidedLine()
-        renderer.themed(self.summary, lambda: self.summary.setStyleSheet(renderer.color_style(MutedRole)))
-        self.summary.setContentsMargins(UiGap.loose, 0, UiGap.loose, 0)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.summary)
-
-    def showEvent(self, event) -> None:
-        super().showEvent(event)
-        if not self.is_mounted:
-            self.is_mounted = True
-            self.start_observing()
-
-    def show(self, row: ThreadStatusModel) -> None:
-        self.row = row
-        self.changed()
-        self.summary.setText(" · ".join((row.name, *row.summary)))
-        self.summary.setVisible(bool(row.summary and row.summary[0]))
