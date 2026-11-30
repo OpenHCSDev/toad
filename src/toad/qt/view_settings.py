@@ -41,7 +41,10 @@ class QtViewSettings(LayoutFollower, ConversationColumn):
         bar = self.messages.verticalScrollBar()
         native_width = self.scrollbar_cells(ui) * cell
         if native_width > 0:
-            self.messages.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+            # Its column is always there, as Textual's `scrollbar_gutter: stable`: rows that all
+            # fit hid it, and a message expanding into it changed every row's width, which drops
+            # each one's layout, document and pictures.
+            self.messages.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
             bar.setFixedWidth(native_width)
         else:
             # Hide the native scrollbar via policy instead of leaving a 0px visible QScrollBar
