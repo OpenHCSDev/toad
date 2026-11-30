@@ -2083,12 +2083,25 @@ class QtHistoryWindow(
             self.repin_header()
 
     def toggleable_fragments(self) -> tuple[HistoryFragment, ...]:
-        return self.model_rows.fragments
+        """The drawn rows and the loaded ones beside them: a long message's parts outside the
+        drawn range collapse and expand with the rest of it."""
+        return tuple({fragment.key: fragment for fragment in (
+            *self.history.fragments, *self.model_rows.fragments)}.values())
 
     def apply_fragment_shown(
         self, target: HistoryFragment, changes: list[tuple[HistoryFragment, Shown]]
     ) -> None:
+        """A message toggled from below its head (the pinned header of a long one) puts its head on
+        the top edge: collapsed, its head is all it draws, and where that lay outside the drawn
+        range the window drew nothing at all."""
+        head = target.message_head(self.toggleable_fragments())
+        top = self.message_top(head.key)
+        if top is None or top < self.scroll_y:
+            self.release_anchor()
+            self._flush_reader_scroll()
+            self.reader_position = FragmentPosition(head.key, 0.0, 1, block=0)
         self.history.apply_shown(changes)
+        self.request_preparation()
 
     def _emit_block_menu_at(self, point: QPoint) -> None:
         """Right-click or long-press at ``point`` (viewport coordinates): emit the
@@ -2412,6 +2425,13 @@ class QtHistoryWindow(
         if not self.widget_gone:
             self.request_reader_layout()
             self.viewport().update()
+
+    @property
+    def reads_end(self) -> bool:
+        """A reader who follows the end sees the last rows after a layout. One who does not stays
+        where they are, although a view whose rows all fit (a collapsed message) is at its end:
+        measured from its last row, the rows that grew in front of the reader were estimates."""
+        return self.follows_tail
 
     @property
     def at_tail_end(self) -> bool:

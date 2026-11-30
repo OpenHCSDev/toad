@@ -1195,11 +1195,16 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
         bar = self.verticalScrollBar()
         bar.setValue(bar.value() + moved)
 
+    @property
+    def reads_end(self) -> bool:
+        """Whether the next layout shows the last rows."""
+        return self.at_end
+
     def reader_row(self) -> int:
         count = len(self.model_rows.fragments)
         if count == 0:
             return 0
-        if self.at_end:
+        if self.reads_end:
             return count - 1
         top = self.row_at_y(self.verticalScrollBar().value())
         return top if top >= 0 else count - 1

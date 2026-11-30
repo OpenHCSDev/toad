@@ -223,9 +223,12 @@ class TranscriptFragment(HistoryFragment):
         return self.consumed.header_end
 
     @property
-    def pinned_dividers(self) -> tuple[Divider, ...]:
-        """The header a top row past the header blocks pins."""
+    def message_header(self) -> tuple[Divider, ...]:
         return self.consumed.header
+
+    @property
+    def collapsed_text(self) -> str:
+        return self.events[0].text
 
     @cached_property
     def consumed(self) -> FragmentLineConsumer:
@@ -238,8 +241,13 @@ class TranscriptFragment(HistoryFragment):
         return consumer
 
     def blocks(self, shown: Shown) -> tuple[LineBlock, ...]:
-        """What this fragment draws in committed history when shown so."""
-        return tuple(self.consumed.blocks)
+        """What this fragment draws in committed history when shown so: a message's first part
+        draws its header as a disclosure, collapsed over a preview of its text."""
+        blocks, end = self.consumed.blocks, self.consumed.header_end
+        if not end:
+            return tuple(blocks) if not shown.collapsed else ()
+        headed = (*blocks[:end - 1], *self.disclosed_header(shown))
+        return (*headed, *(self.collapsed_summary() if shown.collapsed else blocks[end:]))
 
     @property
     def block_menu(self) -> tuple[MenuCommand, ...]:

@@ -309,13 +309,40 @@ class HistoryFragment(CursorRest):
     # Whether the fragment has details a reader can show and hide.
     has_details: ClassVar[bool] = False
 
+    @property
+    def message_header(self) -> tuple[Divider, ...]:
+        """The header of the message this fragment is part of, drawn by its first part and
+        pinned by every one; none for a fragment that is part of no message."""
+        return ()
+
+    @property
+    def collapsed_text(self) -> str:
+        """The message's text, which its collapsed row previews."""
+        return self.row_text
+
+    def disclosed_header(self, shown: Shown) -> tuple[Divider, ...]:
+        """The message's header as a tappable disclosure across its marker and whatever of it
+        links nowhere else: sender and target links stay theirs."""
+        marker = "▶ " if shown.collapsed else "▼ "
+        return tuple(
+            replace(header, rule_link=self.collapse_link, spans=(
+                Span(marker, header.role, self.collapse_link),
+                *(replace(span, link=self.collapse_link) if span.link == NO_LINK else span
+                  for span in header.spans)))
+            for header in self.message_header)
+
+    def collapsed_summary(self) -> tuple[LineBlock, ...]:
+        """What a collapsed message's first part draws under its header."""
+        preview = compact_preview(self.collapsed_text, 72)
+        return (Summary((Span(preview, MutedRole, self.collapse_link),)),) if preview else ()
+
     def header_collapse_link(self) -> FragmentCollapse | None:
         """Collapse link for this fragment's message header (including when pinned), or None."""
-        return None
+        return self.collapse_link if self.message_header else None
 
     def in_flow_collapse_link(self) -> FragmentCollapse | None:
         """Collapse link when this row itself draws the message's leading header divider."""
-        return None
+        return self.header_collapse_link() if self.part_position.index == 0 else None
 
     def retain_painted(self, owner) -> None:
         """Non-message fragments carry no read-receipt evidence; `EvidencedFragment` overrides."""
@@ -367,9 +394,9 @@ class HistoryFragment(CursorRest):
 
     @property
     def pinned_dividers(self) -> tuple[Divider, ...]:
-        """The header a top row in this fragment pins: none for a fragment that
-        draws no header."""
-        return ()
+        """The header a top row in this fragment pins, with the same disclosure and links as the
+        in-flow one: none for a fragment that is part of no message."""
+        return self.disclosed_header(self.shown)
 
     @property
     def details_link(self) -> FragmentDetails:
@@ -425,8 +452,9 @@ class HistoryFragment(CursorRest):
     @property
     def has_blocks(self) -> bool:
         """Fast O(1) check for whether this fragment draws any blocks in its current `shown`
-        state; avoids rebuilding `line_blocks` inside hot layout/paint loops."""
-        return True
+        state; avoids rebuilding `line_blocks` inside hot layout/paint loops. A collapsed
+        message's later parts draw none."""
+        return not (self.shown.collapsed and self.part_position.index > 0)
 
     @property
     def line_blocks(self) -> tuple[LineBlock, ...]:
@@ -499,6 +527,8 @@ class MessageLines(HistoryFragment):
         return ()
 
     def blocks(self, shown):
+        if shown.collapsed:
+            return (*self.leading_for(shown), *self.collapsed_summary()) if self.part_position.index == 0 else ()
         return (*self.leading_for(shown), *self.text(shown), *self.part_position.file_blocks(self.files),
                 *self.trailing(shown))
 
@@ -543,35 +573,20 @@ class BusMessageHistoryFragment(MessageLines):
     def clipboard_text(self):
         return self.shown.style.clipboard(self.row)
 
-    def collapsible_header(self, shown: MessageShown) -> Divider:
-        """This message's header divider with a tappable collapse/expand disclosure across
-        the marker and non-linked divider chrome (preserving sender/target thread links)."""
-        header = self.row.header
-        marker = Span("▶ " if shown.collapsed else "▼ ", header.role, self.collapse_link)
-        spans = tuple(
-            replace(span, link=self.collapse_link) if span.link == NO_LINK else span
-            for span in header.spans
-        )
-        return replace(header, spans=(marker, *spans), rule_link=self.collapse_link)
-
-    def header_collapse_link(self) -> FragmentCollapse | None:
-        return self.collapse_link
-
-    def in_flow_collapse_link(self) -> FragmentCollapse | None:
-        return self.collapse_link if self.part_position.index == 0 else None
+    @property
+    def message_header(self) -> tuple[Divider, ...]:
+        return (self.row.header,)
 
     @property
-    def pinned_dividers(self) -> tuple[Divider, ...]:
-        """The pinned sticky header keeps the same ▼/▶ collapse disclosure and sender/target
-        links as the in-flow header so scrolling past the top never drops the disclosure arrow."""
-        return (self.collapsible_header(self.shown),)
+    def collapsed_text(self) -> str:
+        return self.row.message.body or self.body_text
 
     @property
     def leading(self):
         return self.leading_for(self.shown)
 
     def leading_for(self, shown: MessageShown):
-        return self.part_position.leading(self.collapsible_header(shown))
+        return tuple(block for header in self.disclosed_header(shown) for block in self.part_position.leading(header))
 
     @property
     def body_text(self):
@@ -589,18 +604,6 @@ class BusMessageHistoryFragment(MessageLines):
     def trailing(self, shown):
         return self.part_position.status_blocks(shown, self.details_link)
 
-    @property
-    def has_blocks(self) -> bool:
-        return not (self.shown.collapsed and self.part_position.index > 0)
-
-    def blocks(self, shown: MessageShown):
-        if shown.collapsed:
-            if self.part_position.index > 0:
-                return ()
-            preview = compact_preview(self.row.message.body or self.body_text, 72)
-            summary = (Summary((Span(preview, MutedRole, self.collapse_link),)),) if preview else ()
-            return (*self.leading_for(shown), *summary)
-        return super().blocks(shown)
 
 
 @dataclass(kw_only=True)
