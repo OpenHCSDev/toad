@@ -1384,13 +1384,14 @@ class CoordinationAccess(MroDispatch):
 
     @handles(NotificationsObserved)
     def notifications_observed(self, result: NotificationsObserved, observed: Observing) -> None:
-        if result.request not in self.notification_views.values():
-            return
         scope = self.notification_scope(result.request)
         self.notification_known.update(((scope, key), rows) for key, rows in result.outcomes.items())
         for view, request in tuple(self.notification_views.items()):
-            if result.request == request:
-                view.notifications_observed(result.outcomes)
+            if self.notification_scope(request) != scope:
+                continue
+            overlapping = {key: result.outcomes[key] for key in request.keys if key in result.outcomes}
+            if overlapping:
+                view.notifications_observed(overlapping)
 
     @handles(NotificationsUnreadable)
     def notifications_unreadable(self, result: NotificationsUnreadable, observed: Observing) -> None:
