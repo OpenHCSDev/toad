@@ -22,8 +22,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 import shiboken6
 from PySide6.QtCore import QEvent, QMimeData, QRect, Qt
-from PySide6.QtGui import QBrush, QColor, QImage, QKeyEvent, QPainter, QPalette
-from PySide6.QtWidgets import QApplication, QStyleOptionViewItem, QTreeWidget, QTreeWidgetItem, QWidget
+from PySide6.QtGui import QBrush, QColor, QGuiApplication, QImage, QKeyEvent, QPainter, QPalette
+from PySide6.QtWidgets import QApplication, QPlainTextEdit, QStyleOptionViewItem, QTreeWidget, QTreeWidgetItem, QWidget
 from pyqt_reactive.widgets.shared.list_item_delegate import LAYOUT_ROLE
 from pyqt_reactive.widgets.shared.styled_text_layout import Segment, StyledTextLayout
 
@@ -648,3 +648,34 @@ def test_qt_vimium_hints_polymorphic_dispatch_and_themed_keymap_screen() -> None
         assert scheme_renderer.theme(FloatToneColour) in themed_dialog.styleSheet()
         themed_dialog.close()
     host.close()
+
+
+def test_a_composer_the_keyboard_moved_tells_the_input_method_where_it_is():
+    """Android's cursor handle and Paste menu stayed over the composer's old place (Tristan's
+    phone, 2026-11-30): Qt hears a move only of the editor itself, not of what it is inside."""
+    application = QApplication.instance() or QApplication([])
+
+    class Editor(QPlainTextEdit):
+        tell_place = ComposerEditor.tell_place
+
+    window = QWidget()
+    composer = Composer.__new__(Composer)
+    QWidget.__init__(composer, window)
+    composer.editor = Editor(composer)
+    composer.frame = QWidget(composer)
+    composer._last_frame_width = composer.frame.width()
+    window.resize(400, 900)
+    composer.setGeometry(0, 800, 400, 80)
+    window.show()
+    window.activateWindow()
+    composer.editor.setFocus()
+    application.processEvents()
+    try:
+        input_method = QGuiApplication.inputMethod()
+        assert input_method.inputItemTransform().dy() == 800
+        composer.move(0, 400)
+        assert input_method.inputItemTransform().dy() == 400
+    finally:
+        window.close()
+        window.deleteLater()
+        application.processEvents()
