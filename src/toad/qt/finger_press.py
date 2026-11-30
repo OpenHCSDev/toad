@@ -27,6 +27,7 @@ from abc import ABC
 from dataclasses import dataclass
 from weakref import WeakSet
 
+import shiboken6
 from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, Qt, QTimer, Signal
 from PySide6.QtGui import QContextMenuEvent, QInputDevice, QInputMethodQueryEvent, QMouseEvent, QWindow
 from PySide6.QtWidgets import QApplication, QWidget
@@ -42,20 +43,28 @@ _FAR_OFF = QPointF(-1e5, -1e5)
 class Press:
     """One press, from the window's first event to its release."""
 
-    __slots__ = ("target", "origin", "finger", "claimed")
+    __slots__ = ("_target", "origin", "finger", "claimed")
 
     def __init__(self, target: QWidget | None, origin: QPointF, finger: bool) -> None:
-        self.target = target
-        """The deepest widget under the press when it began."""
+        self._target = target
         self.origin = origin
         """Where it began, in global coordinates."""
         self.finger = finger
         """A finger on a touch screen rather than a mouse."""
         self.claimed = False
 
+    @property
+    def target(self) -> QWidget | None:
+        """The deepest widget under the press when it began; once that is destroyed (a line that
+        left under the finger), the widget now where the press began."""
+        if self._target is not None and not shiboken6.isValid(self._target):
+            self._target = QApplication.widgetAt(self.origin.toPoint())
+        return self._target
+
     def within(self, widget: QWidget) -> bool:
         """The press began on ``widget`` or on one of its children."""
-        return self.target is not None and (widget is self.target or widget.isAncestorOf(self.target))
+        target = self.target
+        return target is not None and (widget is target or widget.isAncestorOf(target))
 
     def at(self, widget: QWidget) -> QPoint:
         """Where the press began, in ``widget``'s coordinates."""
@@ -67,10 +76,11 @@ class Press:
 
     def send_context_menu(self, owner: FingerPress) -> bool:
         """Deliver a held-finger context menu request to the pressed widget when present."""
-        if self.target is None or _platform_edits_text(self):
+        target = self.target
+        if target is None or _platform_edits_text(self):
             return False
-        menu = QContextMenuEvent(QContextMenuEvent.Reason.Mouse, self.at(self.target), self.origin.toPoint())
-        QApplication.sendEvent(self.target, menu)
+        menu = QContextMenuEvent(QContextMenuEvent.Reason.Mouse, self.at(target), self.origin.toPoint())
+        QApplication.sendEvent(target, menu)
         if menu.isAccepted():
             owner.long_pressed.emit(self)
             return True
