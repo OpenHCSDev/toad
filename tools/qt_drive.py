@@ -15,6 +15,7 @@ what the window draws.
 from __future__ import annotations
 
 import asyncio
+import gc
 import hashlib
 import time
 import json
@@ -1716,6 +1717,7 @@ class ShippedScenario(ParticipantSteps):
         await self.press_bound_keys("5-thread-vim-keys")
         app.saved_settings.set(SETTINGS.ui.key_mode, KeyMode.member_named("standard"))
         self.close_dialogs()
+        await self.step("6-close-working-thread", self.close_working_thread)
         if self.faults:
             raise AssertionError(f"{len(self.faults)} fault(s) on the shipped app:\n" + "\n".join(self.faults))
 
@@ -1752,6 +1754,19 @@ class ShippedScenario(ParticipantSteps):
         posted = len(self.notices)
         await self.step(label, run)
         self.faults.extend(f"{label}: {failure}" for failure in self.failures_since(posted))
+
+    async def close_working_thread(self) -> None:
+        """A thread's tab closed while its bar's name waves: the wave ends with the bar. A wave left
+        on the animation clock raised in it on every frame (2026-11-30), which the run reports."""
+        strip = self.page.thread_activity
+        strip._read_busy = lambda: True
+        self.page.sync_working()
+        if not strip.head.busy:
+            raise AssertionError("a working thread's bar does not wave")
+        self.app.close_index(self.app.tabs.currentIndex())
+        for _ in range(8):
+            gc.collect()
+            await asyncio.sleep(0.15)
 
     async def open_details(self) -> None:
         self.page.thread_activity.head.activate(self.app)

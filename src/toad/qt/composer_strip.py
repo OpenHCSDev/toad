@@ -118,8 +118,20 @@ class ThreadStrip(ReadsBusy, RowFittedTree, ObservedActivity, SessionStatusTitle
         self.row = row
         self.row_changed()
 
+    closed = False
+    """Whether the bar left its view: its lines stopped and nothing draws them again."""
+
+    def close_activity(self) -> None:
+        """A line that waves holds its place on the animation clock: it stops before Qt destroys
+        it with the bar, and a turn that settles later does not start it again. The wave of a
+        destroyed line raised inside the clock on every frame, which stopped every animation."""
+        self.closed = True
+        super().close_activity()
+        self.retire_all()
+
     def sync(self) -> None:
-        self.refresh_summary()
+        if not self.closed:
+            self.refresh_summary()
 
     def refresh_summary(self) -> None:
         shown = self.shown(self.row) or self.read_busy()
