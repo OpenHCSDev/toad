@@ -111,6 +111,7 @@ from toad.client.sidebar_panels import PanelSpec
 from toad.navigation_context import ConversationViewNavigation
 from toad.navigation_target import HistoryRouted, NavigationTarget
 from toad.qt.action_shortcuts import ActionKeys
+from toad.qt.application_state import settled_states
 from toad.qt.composer_strip import PeerThreadStrip
 from toad.qt.command_form import WindowCommandOrigin
 from toad.qt.composer import ChannelComposer, Composer, ComposerEditor, MessageComposer
@@ -380,7 +381,6 @@ class ConversationView(WireView, QtConversation, ConversationViewNavigation, Ses
         layout.setSpacing(0)
         layout.addWidget(self.messages, 1)
         layout.addWidget(self.feedback)
-        layout.addWidget(self.agent_activity)
         # Current channel tree / peer activity sits right above the input box, matching ThreadView.
         for line in self.activity:
             layout.addWidget(line)
@@ -468,7 +468,7 @@ class ConversationView(WireView, QtConversation, ConversationViewNavigation, Ses
         # sits over its prompt.
         self.goal_bar = QtGoalBar(self.app, self.app.renderer, peer, root=self.coordination_root)
         yield self.goal_bar
-        self.thread_activity = PeerThreadStrip(self.app, self.sync_working)
+        self.thread_activity = PeerThreadStrip(self)
         yield self.thread_activity
 
     # Commands the composer offers after a /
@@ -706,8 +706,8 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         self.chrome.sidebars = (self.channels_side, self.thread_side)
         # ≡ is in Android's Noto Sans Math; ☰ is in no font Android ships, so it drew a box.
         self.menu = self.bar_button("≡", "Menu", self.show_menu)
-        self.back = self.bar_button("←", "Back", partial(self.tab_order.navigate, -1), min_width=30)
-        self.forward = self.bar_button("→", "Forward", partial(self.tab_order.navigate, 1), min_width=30)
+        self.back = self.bar_button("←", "Back", partial(self.tab_order.navigate, -1))
+        self.forward = self.bar_button("→", "Forward", partial(self.tab_order.navigate, 1))
         # pyqt-reactive's tab bar in the theme's tab style; a dragged tab moves in the
         # shared tab order, which the bar then draws again.
         self.tabs = QtSessionTabBar(
@@ -886,7 +886,7 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         separator.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
         return separator
 
-    def bar_button(self, text: str, tip: str, action, *, min_width: int = 36) -> QtTextButton:
+    def bar_button(self, text: str, tip: str, action, *, min_width: int = 30) -> QtTextButton:
         button = QtTextButton(self)
         button.setText(text)
         button.setToolTip(tip)
@@ -1187,13 +1187,14 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         sep_hex = self.palette().color(QPalette.ColorRole.Mid).name()
         nav_edge = self.settings.ui.navigation_bar.qt_separator_edge
         self._applied_nav_edge = nav_edge
+        # The tabs keep their gap above and below; the separators run the band's whole height.
         nav_pad = scaled_px(2, scale)
-        sep_margin = scaled_px(4, scale)
+        self.tab_column.layout().setContentsMargins(0, nav_pad, 0, nav_pad)
         QtLineRenderer.apply_sheet(
             self.navigation,
-            f"QFrame#toad-navigation {{ background-color: {bar_bg}; padding: {nav_pad}px {nav_pad}px;"
+            f"QFrame#toad-navigation {{ background-color: {bar_bg}; padding: 0px {nav_pad}px;"
             f" border: none; {nav_edge}: 1px solid {sep_hex}; }}"
-            f"QFrame#toad-nav-separator {{ border: none; padding: 0px; margin: {sep_margin}px 0px; background: {sep_hex}; }}"
+            f"QFrame#toad-nav-separator {{ border: none; padding: 0px; margin: 0px; background: {sep_hex}; }}"
             f"QFrame#toad-navigation QToolButton {{"
             f" background: transparent; color: {active_ink}; border: none; border-radius: 0px; padding: 0px; }}"
             + modality.hover_rule(
@@ -1385,10 +1386,11 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         notification policy (`notifications.system`) reads before a desktop notification."""
         return QApplication.applicationState() == Qt.ApplicationState.ApplicationActive
 
-    def application_state_changed(self, state: Qt.ApplicationState) -> None:
-        transition = PRESENCE_TRANSITIONS.get(state)
-        if transition is not None:
-            self._presence = transition(self._presence, self)
+    def application_state_changed(self, announced: Qt.ApplicationState) -> None:
+        for state in settled_states(announced):
+            transition = PRESENCE_TRANSITIONS.get(state)
+            if transition is not None:
+                self._presence = transition(self._presence, self)
 
     def tailnet_answered(self, answer: TailnetAnswer) -> None:
         """Route the answer to every registered `BusListing`. The welcome is always

@@ -1,7 +1,4 @@
-"""Who is here, drawn under the composer as the conversation kind chooses
-(ConversationKind.compose_activity): a channel's active members live in
-`ChannelActivitySidebar` (`toad.qt.window`), reusing the shared sidebar channel tree;
-this module holds Toad's activity sweep and a direct message's peer status."""
+"""Toad's activity ribbon, painted by Qt."""
 
 from __future__ import annotations
 
@@ -12,7 +9,7 @@ from ui_theme.clock import Animation
 from ui_theme.effects import Ribbon
 from ui_theme.scheme import BackgroundColour
 
-from toad.client.prompt_stack import ObservedSweep, SweepEffect
+from toad.client.prompt_stack import SweepEffect
 from toad.qt.lines import QtLineRenderer
 from ui_theme.clock import AnimationClock
 from toad.qt.widget_animation import WidgetAnimation
@@ -97,11 +94,3 @@ class ActivitySweep(SweepEffect, WidgetAnimation, QWidget):
             colour = background.blend(ink, height)
             gradient.setColorAt(position, QColor(colour.red, colour.green, colour.blue))
         painter.fillRect(self.rect(), gradient)
-
-
-class QtObservedSweep(ObservedSweep, ActivitySweep):
-    """The sweep under a thread view's transcript, Textual's `AboveThrobber`: it paints the
-    view's `working()` answer through the shared `ObservedSweep`, never a busy copy."""
-
-    def sync(self) -> None:
-        self.sweep(self.read_busy())

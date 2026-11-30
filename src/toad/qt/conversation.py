@@ -51,7 +51,6 @@ from toad.conversation_turn import ConversationTurn
 from toad.history_jump import JumpsHistory, JumpsToLatest
 from toad.menus import MenuCommand, MenuConversation
 from toad.prompt_actions import SubmitInputAction
-from toad.qt.activity import QtObservedSweep
 from toad.qt.composer import Composer, ComposerHost
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.history import QtHistoryNotifications, QtHistoryWindow
@@ -127,7 +126,7 @@ class QtConversation(
 ):
     """Textual's `Conversation` on Qt. A subclass assigns `self.app`, calls
     `_setup_conversation(app)`, then builds its history and lays out its rows: the window
-    (`messages`), the flash (`feedback`), the sweep (`agent_activity`), its composer and
+    (`messages`), the flash (`feedback`), its composer and
     the observing rows under the transcript (`activity`)."""
 
     def workspace_navigation_owner(self, views):
@@ -169,8 +168,6 @@ class QtConversation(
         # Where input and queue go; the opener swaps in mailbox sources for a CLI thread.
         self.operational_sources = SessionSources()
         self.feedback = QtFlash(app, app.renderer)
-        self.agent_activity = QtObservedSweep(
-            self.working, renderer=app.renderer, clock=app.animation_clock)
         self.submissions = ConversationSubmissions(self)
         # Every conversation answers the workspace's `ViewAction` keys, as Textual's
         # `WorkspaceFrame` does for whichever conversation it shows: each member whose
@@ -314,8 +311,9 @@ class QtConversation(
         self.message_history.retire_source()
 
     def sync_working(self) -> None:
-        """Textual's `Conversation.sync_working`: the sweep reads the one `working()` answer."""
-        self.agent_activity.sync()
+        """Textual's `Conversation.sync_working`: what shows the one `working()` answer, here the
+        view's bar, reads it again."""
+        self.thread_activity.sync()
 
     def goal_changed_from(self, publisher: object) -> None:
         """Invalidate this view's goal bar (thread or DM peer) when a GoalChangedUpdate arrives."""

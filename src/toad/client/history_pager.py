@@ -24,7 +24,6 @@ from agent_comms.ui_model.message_category import MessageCategory, all_categorie
 
 from agent_comms.messaging.message_reference import MessageReference
 from toad.client.fragments import FragmentKey, HistoryFragment
-from toad.client.history_changes import NO_BURST, ArrivalBurst
 from toad.client.history_preparation import (
     NEWER_END,
     OLDER_END,
@@ -178,20 +177,12 @@ class PagingWindow(ReaderWindow):
     histories: set
     scroll_target_y: float
     max_scroll_y: float
-    arrival_burst: ArrivalBurst = NO_BURST
-    """The messages that last arrived together at the end the reader follows."""
 
     @property
     def scroll_in_motion(self) -> bool:
         """Whether an active drag, fling, or unsettled scroll burst is moving this window."""
         return False
 
-    def arrivals_followed(self, arrivals: tuple[HistoryFragment, ...]) -> None:
-        """`arrivals` were published at the followed end: they join the burst while the reader
-        follows it, or while the burst is still arriving (Textual stops following where it
-        shows a tall arrival from its head)."""
-        if arrivals and (self.follows_tail or self.arrival_burst.live(monotonic())):
-            self.arrival_burst = self.arrival_burst.arrived(arrivals, monotonic())
     lookahead: DirectionalPreparation
     presentation_budget: PresentationBudget
     configuration_state: object
@@ -466,8 +457,7 @@ class HistoryPager(ResumesSource):
 
     def hold_arrival(self, arrivals: tuple[HistoryFragment, ...]) -> None:
         """The latest shown arriving message places a following reader, from its head when it is
-        taller than the window: a burst shows its most recent message, and the pin stacks the
-        others' headers (`ArrivalBurst`)."""
+        taller than the window: a burst shows its most recent message."""
         window = self.window
         if not window.shown:
             return
@@ -586,7 +576,6 @@ class HistoryPager(ResumesSource):
     ) -> None:
         """One unified arrival publication sequence shared by incremental appends
         (`_load_page`) and source replacements (`_publish_latest` / `show_newest`)."""
-        self.window.arrivals_followed(arrivals)
         self.hold_arrival(arrivals)
         self.repaint(arrivals, continuing=continuing)
 

@@ -367,8 +367,8 @@ class HistoryFragment(CursorRest):
 
     @property
     def pinned_dividers(self) -> tuple[Divider, ...]:
-        """The header a top row in this fragment pins, and an arrival burst stacks: none for a
-        fragment that draws no header."""
+        """The header a top row in this fragment pins: none for a fragment that
+        draws no header."""
         return ()
 
     @property

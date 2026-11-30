@@ -45,12 +45,11 @@ class SweepEffect:
     tone = BackgroundColour
 
 
-class ObservedSweep(SweepEffect):
-    """The activity sweep drawn from an existing activity owner, never a busy mirror.
-
-    The owner's answer is `Conversation.working()` / `WorkingStatusOwner.working()`: the
-    turn is busy, the observed thread is working, or saved history is loading. The ribbon
-    and its cadence are the shared `ACTIVITY_SWEEP`."""
+class ReadsBusy:
+    """What shows that a conversation works, read from its existing activity owner and never
+    kept as a busy mirror. The owner's answer is `WorkingStatusOwner.working()`: the turn is
+    busy, the observed thread is working, or saved history is loading. Textual's sweep and
+    Qt's thread bar."""
 
     def __init__(self, read_busy: Callable[[], bool], **kwargs) -> None:
         self._read_busy = read_busy
@@ -58,6 +57,11 @@ class ObservedSweep(SweepEffect):
 
     def read_busy(self) -> bool:
         return self._read_busy()
+
+
+class ObservedSweep(ReadsBusy, SweepEffect):
+    """The activity sweep drawn from an existing activity owner. The ribbon and its cadence are
+    the shared `ACTIVITY_SWEEP`."""
 
 
 class SessionStatusTitle(MroProjection[type[LineRole]]):

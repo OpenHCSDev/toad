@@ -44,6 +44,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QAbstractScrollArea, QWidget
 from pyqt_reactive.widgets.virtual_rows import PendingRow, RowFormatting, RowPreparer, ThreadRowPreparer
 
+from toad.qt.application_state import settled_states
 from toad.arrivals import SETTLED_ARRIVAL, ViewportArrivalState
 from toad.client.tap_flash import TapFeedback
 
@@ -705,17 +706,18 @@ class RowDocumentStore(ABC):
         else:
             self.view.rows_repainted()
 
-    def _application_state_changed(self, state: Qt.ApplicationState) -> None:
+    def _application_state_changed(self, announced: Qt.ApplicationState) -> None:
         """Defer dropping laid-out documents and tiles across brief Android app switches so
         reopening within `SUSPEND_RELEASE_MS` paints from warm caches without a 100+ ms
         re-layout/re-rasterize stall, while prolonged backgrounding still returns memory."""
         if self._stopped or not shiboken6.isValid(self._suspend_release_timer):
             return
-        if state is Qt.ApplicationState.ApplicationSuspended:
-            if not self._suspend_release_timer.isActive():
-                self._suspend_release_timer.start()
-        elif state is Qt.ApplicationState.ApplicationActive:
-            self._suspend_release_timer.stop()
+        for state in settled_states(announced):
+            if state is Qt.ApplicationState.ApplicationSuspended:
+                if not self._suspend_release_timer.isActive():
+                    self._suspend_release_timer.start()
+            elif state is Qt.ApplicationState.ApplicationActive:
+                self._suspend_release_timer.stop()
 
     def release_documents(self) -> None:
         self._documents.clear()
