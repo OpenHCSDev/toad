@@ -13,7 +13,7 @@ from time import monotonic
 from typing import ClassVar, Literal
 
 from agent_comms.coordination.errors import CoordinationReadUnavailable, ReadAgain
-from agent_comms.errors import RouteChangedError, UnregisteredThreadError
+from agent_comms.errors import RetiredThreadError, RouteChangedError
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.lifecycle import LifecycleState
 from agent_comms.transcript.transcripts import TranscriptPage
@@ -469,10 +469,10 @@ class WorkingTranscript(ResumableTranscript):
                 # This update could not use its original read. Keep the
                 # committed source; a new request owns any later advance.
                 return False
-            except UnregisteredThreadError:
-                # Core no longer registers this source (the thread was deleted, perhaps
-                # recreated under its name). The read's refusal is the history's answer:
-                # it retires without publishing and waits for ViewsRetired to close the view.
+            except RetiredThreadError:
+                # The thread this history reads was deleted or replaced (perhaps recreated
+                # under its name). The read's refusal is the history's answer: it retires
+                # without publishing and waits for ViewsRetired to close the view.
                 owner.retire_source()
                 return False
             except Exception as error:
