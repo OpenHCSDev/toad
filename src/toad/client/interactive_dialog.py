@@ -113,9 +113,9 @@ class SingleSelectDialogField(DialogField):
         return not self.allow_other and bool(self.options)
 
     def initial_value(self) -> str | None:
-        if self.default is not None:
-            return self.default
-        return self.options[0].value if self.options else None
+        """Nothing is chosen until the person chooses, unless the asker declared a default: a first
+        option chosen for them approved a permission at a stray Enter."""
+        return self.default
 
     def coerce(self, value: object) -> str | None:
         if value is None:
@@ -271,6 +271,11 @@ class DialogOutcome(DeclaredFamily, affix="DialogOutcome"):
     def to_elicitation_response(self) -> schema.CreateElicitationResponse:
         """Encode this outcome for ACP `elicitation/create`."""
 
+    def requests(self, form):
+        """What this outcome sends for a question a thread asks (`AskedForm`): closing the dialog
+        answers nothing, and the question stays open."""
+        return ()
+
 
 @dataclass(frozen=True)
 class DialogAccepted(DialogOutcome):
@@ -281,11 +286,17 @@ class DialogAccepted(DialogOutcome):
         content = {key: value for key, value in self.values.items() if value is not None}
         return schema.AcceptElicitationResponse(action="accept", content=content)
 
+    def requests(self, form):
+        return (form.accepted({key: value for key, value in self.values.items() if value is not None}),)
+
 
 @dataclass(frozen=True)
 class DialogDeclined(DialogOutcome):
     def to_elicitation_response(self) -> schema.DeclineElicitationResponse:
         return schema.DeclineElicitationResponse(action="decline")
+
+    def requests(self, form):
+        return (form.declined(),)
 
 
 @dataclass(frozen=True)

@@ -1687,6 +1687,10 @@ class Conversation(
         )
         self.prompt.open_dialog(spec, callback)
 
+    def retract_dialog(self, spec) -> None:
+        """Withdraw `spec` if it is still the active dialog."""
+        self.prompt.remove_dialog(spec)
+
     def flash_content(self, text: str) -> Content:
         """As plain content: a `Static` given a string reads markup in it."""
         return Content(text)

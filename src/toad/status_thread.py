@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from agent_comms.ui_model.status import ThreadStatusModel
 
 from toad.client.subscribers import CoreObserver, ThreadCallbackSubscription
+from toad.client.branch_source import BranchSource, NoBranchSource, ThreadBranchSource
 from toad.conversation_turn import ConversationTurn
 from toad.core.events import ThreadRowsChanged
 
@@ -95,6 +96,10 @@ class StatusThread(ABC):
     def observe(self, activity: ActivityView) -> None:
         """Only a local source acquires an observation subscription."""
 
+    def branch_source(self, access) -> BranchSource:
+        """Where this thread's branch is read: only a thread of the observed bus has one."""
+        return NoBranchSource()
+
 
 @dataclass(frozen=True)
 class NoStatusThread(StatusThread):
@@ -131,6 +136,9 @@ class LocalStatusThread(RoutedStatusThread):
 
     def observe(self, activity: ActivityView) -> None:
         activity.observe_thread_rows(self.root, self.name)
+
+    def branch_source(self, access) -> BranchSource:
+        return ThreadBranchSource(access, str(self.root), self.name)
 
 
 class OtherRouteStatusThread(RoutedStatusThread):
