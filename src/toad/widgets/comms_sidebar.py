@@ -14,7 +14,6 @@ View, not authority: renders Core's sidebar presentation model
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Mapping
 
 from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel, ThreadRowModel
 from toad.sidebar_rows import (
@@ -379,10 +378,6 @@ class ChannelTree(
     def sidebar_state(self) -> SidebarState:
         """Expansion and selection this tree keeps across its rows' lifetimes."""
 
-    @abstractmethod
-    def shown_channels(self, model: SidebarModel) -> Mapping[str, ChannelRowModel]:
-        """The channel rows this tree draws, in model order."""
-
     def leading_rows(self) -> tuple[Widget, ...]:
         """Rows drawn before the channel groups."""
         return ()
@@ -512,9 +507,6 @@ class CommsSidebar(AutoHeight, SidebarVisibilityObserver, ChannelTree, SearchFol
     @property
     def sidebar_state(self) -> SidebarState:
         return self.app.sidebar_state
-
-    def shown_channels(self, model: SidebarModel) -> Mapping[str, ChannelRowModel]:
-        return model.channels.rows
 
     def leading_rows(self) -> tuple[Widget, ...]:
         return (self.new_session,)

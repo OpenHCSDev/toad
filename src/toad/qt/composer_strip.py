@@ -7,8 +7,6 @@ import asyncio
 from abc import abstractmethod
 
 from agent_comms.acp_extension import TurnChangedUpdate
-from agent_comms.messaging.channels import PersonalChannel
-from agent_comms.registry.threads import Thread
 from agent_comms.transport.asked_questions import AskedQuestion
 from agent_comms.transport.background_runs import BackgroundRun
 from agent_comms.transport.tools.sidebar import BranchGroup
@@ -26,19 +24,18 @@ from toad.client.sidebar_lines import StripHeadLine
 from toad.client.subscribers import CallbackSubscription
 from toad.client.branch_view import BranchView
 from toad.client.thread_branch import BranchLine, BranchObservation
-from toad.navigation_target import PersonalTarget
 from toad.private_native_cursor import HiddenCursorStatus
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.sidebar_tree import (
-    ConversationRow,
     ConversationRows,
     GroupItem,
     HeldRowMenu,
     KeptLines,
+    OwnChannelLine,
     RowFittedTree,
     SidebarItem,
-    ThreadLine,
     WavingItem,
+    keep_members,
 )
 
 
@@ -71,20 +68,6 @@ class StripLine(BranchLine, SidebarItem, metaclass=PyQtWidgetMeta):
     """The lines a thread's bar draws for its branch."""
 
 
-class PersonalChannelLine(StripLine, ConversationRow, shows=(PersonalChannel,)):
-    """The thread's own channel: a tap opens the group chat with it and its subagents."""
-
-    @classmethod
-    def shown_in(cls, node: PersonalChannel, strip: ThreadStrip) -> bool:
-        return strip.channel_observed(node.name)
-
-    @classmethod
-    def for_node(cls, node: PersonalChannel, strip: ThreadStrip) -> PersonalChannelLine:
-        line = cls(PersonalTarget(node.name))
-        line.draw(strip.channel_badge(node.name), node.name, "Group chat with this thread and its subagents", node.name)
-        return line
-
-
 class BranchGroupLine(StripLine, GroupItem, shows=(BranchGroup,)):
     """One kind of thing the thread heads, over the members its group lists."""
 
@@ -109,23 +92,6 @@ class BranchGroupLine(StripLine, GroupItem, shows=(BranchGroup,)):
     def placed(self) -> None:
         super().placed()
         self.setExpanded(self.has_live)
-
-
-class SubagentLine(StripLine, ThreadLine, shows=(Thread,)):
-    """A thread working inside this one's turns: the sidebar's own thread line, which opens its
-    direct message. The observed row says how it is doing, so one that the observation has not
-    brought yet is drawn when it does."""
-
-    @classmethod
-    def shown_in(cls, node: Thread, strip: ThreadStrip) -> bool:
-        return node.name in strip.thread_rows
-
-    @classmethod
-    def for_node(cls, node: Thread, strip: ThreadStrip) -> SubagentLine:
-        app = strip.app
-        return cls.of(node.name, strip.thread_rows[node.name], pinned=False,
-                      action_status=app.thread_actions.pending.get(node.name),
-                      counts=app.settings.sidebar.unread_counts)
 
 
 class RunLine(StripLine, WavingItem, shows=(BackgroundRun,)):
@@ -270,8 +236,21 @@ class ThreadStrip(ReadsBusy, RowFittedTree, BranchView, SessionStatusTitle, QtCo
         for index, text in enumerate(self.detail_lines()):
             members.keep(StatusDetailLine(index, text))
         StripLine.draw_nodes(self.branch, members, self)
+        self.draw_own_channel(members)
         for error in self.branch_failures:
             members.keep(BranchFailureLine(error))
+
+
+    def draw_own_channel(self, members: KeptLines) -> None:
+        """The thread's own channel and its members, as the sidebar draws a channel."""
+        model = self.coordination.observation.observed().sidebar
+        counts = self.app.settings.sidebar.unread_counts
+        for name, channel in self.shown_channels(model).items():
+            line = members.keep(OwnChannelLine.of(name, channel, counts=counts))
+            line.show_order(channel.order)
+            with KeptLines(line) as group:
+                keep_members(group, channel, channel.members, model.threads.rows,
+                             self.app.thread_actions.pending, counts)
 
 
 class OperationalThreadStrip(ThreadStrip):

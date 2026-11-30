@@ -8,11 +8,12 @@ and status presentation through abstract toolkit hooks, with zero UI imports.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from agent_comms.messaging.display_references import ReferenceContext
 from agent_comms.ui_model.changes import Changes
-from agent_comms.ui_model.sidebar import SidebarModel
+from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel
 
 from toad.client.connection import FailedObservation, Observing
 from toad.client.sidebar_lines import SidebarStatusLine
@@ -188,6 +189,11 @@ class SidebarStateMachine(SidebarSubscriber[Observing, FailedObservation]):
     @abstractmethod
     def accepts_observation(self) -> bool:
         """Whether this view shows the model now."""
+
+    def shown_channels(self, model: SidebarModel) -> Mapping[str, ChannelRowModel]:
+        """The channel rows this tree draws, in model order: every listed one, unless it is
+        scoped to one channel."""
+        return model.listed_channels()
 
     @abstractmethod
     def sync(self, *, change: SidebarChange, reorder: bool = False) -> None:

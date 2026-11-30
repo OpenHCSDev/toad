@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar
 
-from agent_comms.messaging.channel_targets import ChannelSelection, CommandTarget
+from agent_comms.messaging.channel_targets import ChannelSelection, CommandTarget, PersonalChannelTarget
 from agent_comms.messaging.channel_targets import ChannelTarget as CoreChannelTarget
 from agent_comms.messaging.channel_targets import ThreadTarget as CoreThreadTarget
 from agent_comms.messaging.display_references import ThreadNames
@@ -257,4 +257,9 @@ class PersonalTarget(ChannelTarget):
 
 def channel_target(name: str) -> NavigationTarget:
     """The aggregate name's canonical destination, chosen at row construction."""
-    return FeedTarget() if name == ALL_COMMS_TARGET else ChannelTarget(name)
+    if name == ALL_COMMS_TARGET:
+        return FeedTarget()
+    match CommandTarget.named(name):
+        case PersonalChannelTarget():
+            return PersonalTarget(name)
+    return ChannelTarget(name)

@@ -62,6 +62,7 @@ def _channel_row(name: str, members: tuple[str, ...], *, working: int = 0) -> Ch
         members=members,
         pinned_members=frozenset(),
         order=LastActivityThreadSort,
+        listed=not name.startswith("##"),
     )
 
 
