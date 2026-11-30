@@ -886,9 +886,8 @@ def test_parallel_render_and_hold_touch_link_priority_and_text_tap_inversion(mon
     from toad.qt.transcript_fragments import QT_FRAGMENT_CLASSES
     from toad.qt.virtual_scroll import (
         NO_TAP_HIGHLIGHT,
-        PinnedHeaderTapHighlight,
+        HeaderTapHighlight,
         PinnedLinkTapHighlight,
-        RowHeaderTapHighlight,
         RowLinkTapHighlight,
     )
     from toad.qt.window import QtToadApp
@@ -961,15 +960,16 @@ def test_parallel_render_and_hold_touch_link_priority_and_text_tap_inversion(mon
     # 3. TapHighlight inverts exact tapped text/header foreground & background inside QTextDocument.
     bg, fg = QColor("#111111"), QColor("#eeeeee")
     link_hl = RowLinkTapHighlight(frag.key, href)
-    assert link_hl.matches_row(frag.key) is True
-    assert link_hl.matches_row(("other", 0)) is False
+    assert link_hl.on_row(frag) is True
+    assert link_hl.on_row(MagicMock(key=("other", 0))) is False
     link_sels = link_hl.selections(doc, bg, fg)
     assert link_sels, "tapped link must produce inverted QTextDocument selections"
     assert all(sel.format.foreground().color() == bg for sel in link_sels)
     assert all(sel.format.background().color() != bg for sel in link_sels)
     assert any("toad-qt" in sel.cursor.selectedText() for sel in link_sels)
 
-    header_hl = RowHeaderTapHighlight(frag.key)
+    header_hl = HeaderTapHighlight(frag.source_identity)
+    assert header_hl.on_row(frag) and not header_hl.on_row(MagicMock(source_identity=object()))
     header_sels = header_hl.selections(doc, bg, fg)
     assert header_sels, "tapped header divider must invert header text runs"
     assert all(sel.format.foreground().color() == bg for sel in header_sels)
@@ -1004,10 +1004,10 @@ def test_parallel_render_and_hold_touch_link_priority_and_text_tap_inversion(mon
         assert isinstance(fake_win._set_tap_highlight.call_args[0][0], PinnedLinkTapHighlight)
         fake_win.dispatch_sync.assert_called_with(OpenTarget("toad-qt"))
 
-        # Tap on outer divider rule (x=2) -> PinnedHeaderTapHighlight + toggle_fragment.
+        # Tap on outer divider rule (x=2) -> HeaderTapHighlight + toggle_fragment.
         fake_win._set_tap_highlight.reset_mock()
         assert sticky.handle_tap(QPoint(2, py)) is True
-        assert isinstance(fake_win._set_tap_highlight.call_args[0][0], PinnedHeaderTapHighlight)
+        assert isinstance(fake_win._set_tap_highlight.call_args[0][0], HeaderTapHighlight)
         fake_win.toggle_fragment.assert_called_with(frag.collapse_link)
     finally:
         sticky_parent.deleteLater()
@@ -1427,15 +1427,13 @@ def test_header_tap_highlight_inverts_bars_and_multiline_and_text_buttons_share_
     from toad.qt.side_bar import QtSidebarAction
     from toad.qt.tap_flash import QtPushButton, QtTextButton, TapFlashControl
     from toad.qt.virtual_scroll import (
-        PinnedHeaderTapHighlight,
-        RowHeaderTapHighlight,
+        HeaderTapHighlight,
         _divider_tables,
     )
 
     # 1. Single nominal ancestor across document tap highlights AND clickable text controls.
     for cls in (
-        RowHeaderTapHighlight,
-        PinnedHeaderTapHighlight,
+        HeaderTapHighlight,
         TapFlashControl,
         QtTextButton,
         QtPushButton,
@@ -1469,7 +1467,7 @@ def test_header_tap_highlight_inverts_bars_and_multiline_and_text_buttons_share_
     img = QImage(360, int(doc.size().height()) + 4, QImage.Format.Format_ARGB32)
     img.fill(bg)
     painter = QPainter(img)
-    RowHeaderTapHighlight("m-1").paint_document(painter, doc, QPalette(), bg, fg)
+    HeaderTapHighlight("m-1").paint_document(painter, doc, QPalette(), bg, fg)
     painter.end()
 
     layout = doc.documentLayout()
@@ -1535,10 +1533,8 @@ def test_unified_viewport_arrival_glides_tall_and_empty_messages_in_lockstep(mon
     from toad.qt.theme import SCHEMES
     from toad.qt.virtual_scroll import (
         DetachedCanvas,
-        PinnedHeaderTapHighlight,
         PinnedLinkTapHighlight,
         PinnedTapTarget,
-        RowHeaderTapHighlight,
         RowLinkTapHighlight,
         RowTapTarget,
         ViewportCanvas,
@@ -1548,9 +1544,7 @@ def test_unified_viewport_arrival_glides_tall_and_empty_messages_in_lockstep(mon
 
     # 1. MI lattice checks (TapHighlight crossing + ViewportCanvas).
     assert issubclass(RowLinkTapHighlight, RowTapTarget)
-    assert issubclass(RowHeaderTapHighlight, RowTapTarget)
     assert issubclass(PinnedLinkTapHighlight, PinnedTapTarget)
-    assert issubclass(PinnedHeaderTapHighlight, PinnedTapTarget)
     assert issubclass(DetachedCanvas, ViewportCanvas)
     assert issubclass(VirtualRowCanvas, ViewportCanvas)
 
@@ -2631,7 +2625,7 @@ def test_sticky_header_lru_caches_headers_and_opaque_scroll_clip_skips_occluded_
             self.rows.renderer = object()
             self.rows._theme_colours.return_value = ("#111111", QColor("#111111"), QColor("#eeeeee"))
             self.tap_highlight = MagicMock()
-            self.tap_highlight.is_pinned.return_value = False
+            self.tap_highlight.may_pin.return_value = False
 
         def viewport(self) -> QWidget:
             return self._vp

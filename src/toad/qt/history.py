@@ -35,10 +35,9 @@ from toad.core.link_context_changed import CoreEventStream
 from toad.qt.virtual_scroll import (
     FragmentRowList,
     NO_TAP_HIGHLIGHT,
-    PinnedHeaderTapHighlight,
+    HeaderTapHighlight,
     PinnedLinkTapHighlight,
     RowDocumentStore,
-    RowHeaderTapHighlight,
     RowLinkTapHighlight,
     TapHighlight,
     VirtualRowCanvas,
@@ -739,7 +738,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
             if clip_to_slot else clip_region
         )
         highlight = self.view.tap_highlight
-        if highlight.matches_row(fragment.key):
+        if highlight.on_row(fragment):
             frame = self._frame_paint
             font = frame[1] if frame is not None else (
                 self.view.backing_device().font() if self.view.backing_device() is not None else QFont()
@@ -747,6 +746,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
             document = self.final_document_for(fragment, font, self.layout_width(paint_rect.width()))
             if document is not None:
                 self._paint_document_direct(painter, document, paint_rect, DirectPaintClip.from_optional(row_clip), arrival, highlight)
+                self.view.tap_highlight_painted()
                 self.view.row_painted(fragment, paint_rect)
                 return
         if not self.paint_pictures(painter, fragment, paint_rect, row_clip, arrival, clip_to_shown=clip_to_slot):
@@ -1362,6 +1362,11 @@ class QtTopRow(TopPage):
     def row_index(self, model_rows: FragmentRowList) -> int:
         return -1
 
+    @property
+    def message(self) -> object:
+        """The source identity of the message the pinned header is for; none under an empty top."""
+        return None
+
     def collapse_link(self) -> FragmentCollapse | None:
         return None
 
@@ -1381,6 +1386,10 @@ class QtRowUnderTop(QtTopRow):
 
     def row_index(self, model_rows: FragmentRowList) -> int:
         return model_rows.row_of(self.fragment.key)
+
+    @property
+    def message(self) -> object:
+        return self.fragment.source_identity
 
     def collapse_link(self) -> FragmentCollapse | None:
         return self.fragment.header_collapse_link()
@@ -1495,14 +1504,14 @@ class QtStickyHeader(HeaderPin, QWidget):
             doc_h = int(document.size().height())
             if y < top + doc_h:
                 tapped = window._tapped_link_in_document(document, local.x(), y - top, self.width(), doc_h)
-                if tapped is not None:
+                collapse = window.top_page().collapse_link()
+                if tapped is not None and tapped[0] != collapse:
                     link, href = tapped
                     window._set_tap_highlight(PinnedLinkTapHighlight(index, href))
                     window.dispatch_sync(link)
                     return True
-                collapse = window.top_page().collapse_link()
                 if collapse is not None:
-                    window._set_tap_highlight(PinnedHeaderTapHighlight(index))
+                    window._set_tap_highlight(HeaderTapHighlight(window.top_page().message))
                     window.toggle_fragment(collapse)
                     return True
                 return False
@@ -1515,14 +1524,17 @@ class QtStickyHeader(HeaderPin, QWidget):
         painter = QPainter(self)
         bg_hex, bg_color, fg_color = self.history_window.rows._theme_colours()
         highlight = self.history_window.tap_highlight
-        if highlight.is_pinned():
+        top_page = self.history_window.top_page() if highlight.may_pin() else None
+        if top_page is not None and any(
+                highlight.on_pinned(index, top_page) for index in range(len(self.documents))):
             painter.fillRect(self.rect(), bg_color)
             palette = self.palette()
             for index, document in enumerate(self.documents):
-                active = highlight if highlight.matches_pinned(index) else NO_TAP_HIGHLIGHT
+                active = highlight if highlight.on_pinned(index, top_page) else NO_TAP_HIGHLIGHT
                 active.paint_document(painter, document, palette, bg_color, fg_color)
                 painter.translate(0, document.size().height())
             painter.end()
+            self.history_window.tap_highlight_painted()
             return
         dpr = self.devicePixelRatioF()
         img_format = HistoryRowDelegate._backing_image_format(HeldBackingFormatWidget(self), painter)
@@ -1902,9 +1914,16 @@ class QtHistoryWindow(
         self.tap_highlight = highlight
         self._invalidate_tap_highlight(previous)
         self._invalidate_tap_highlight(highlight)
-        if highlight is NO_TAP_HIGHLIGHT:
-            self._tap_highlight_timer.stop()
-        else:
+        self._tap_highlight_timer.stop()
+        self._tap_highlight_seen = False
+
+    _tap_highlight_seen = False
+    """Whether the highlight has been painted yet: it is shown for its whole time from then, however
+    long what the tap started held the first paint."""
+
+    def tap_highlight_painted(self) -> None:
+        if not self._tap_highlight_seen:
+            self._tap_highlight_seen = True
             self._tap_highlight_timer.start()
 
     def _clear_tap_highlight(self) -> None:
@@ -1940,13 +1959,13 @@ class QtHistoryWindow(
             return
         fragment = self.model_rows.fragments[row]
         tapped = self._tapped_link_at(row, point)
-        if tapped is not None:
+        if tapped is not None and tapped[0] != fragment.in_flow_collapse_link():
             link, href = tapped
             self._set_tap_highlight(RowLinkTapHighlight(fragment.key, href))
             press.claim()
             self.dispatch_sync(link)
-        elif (collapse := self._header_collapse_at(row, point)) is not None:
-            self._set_tap_highlight(RowHeaderTapHighlight(fragment.key))
+        elif (collapse := tapped[0] if tapped is not None else self._header_collapse_at(row, point)) is not None:
+            self._set_tap_highlight(HeaderTapHighlight(fragment.source_identity))
             press.claim()
             self.toggle_fragment(collapse)
         elif self.reveal_head_at(point):
@@ -2416,10 +2435,11 @@ class QtHistoryWindow(
         # arrival's header unpinned (Tristan, Android, 2026-11-18).
         self._schedule_scroll_frame()
         moved, self._scrolled_to = value - self._scrolled_to, value
-        if moved and self.tap_highlight is not NO_TAP_HIGHLIGHT:
-            self._clear_tap_highlight()
         if self._restoring:
             return
+        if moved and self.tap_highlight is not NO_TAP_HIGHLIGHT:
+            # The reader scrolled; the window's own placement of what the tap opened is not that.
+            self._clear_tap_highlight()
         if not self.at_end and self.follows_tail:
             self.release_anchor()
         self._reader_moved += moved
