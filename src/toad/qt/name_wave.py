@@ -12,7 +12,7 @@ from math import ceil
 
 import shiboken6
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QSize, Qt
-from PySide6.QtGui import QColor, QCursor, QFont, QFontMetrics, QImage, QPainter, QPixmap, QTextCharFormat, QTextLayout
+from PySide6.QtGui import QColor, QCursor, QFont, QImage, QPainter, QPixmap, QTextCharFormat, QTextLayout
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QScrollArea, QStyle, QStyleOptionTab, QStyleOptionViewItem, QStylePainter, QTabBar, QToolButton, QWidget
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.widgets.shared.list_item_delegate import MultilinePreviewItemDelegate
@@ -23,7 +23,7 @@ from ui_theme.effects import Band
 
 from toad.client import platform as toad_platform
 from toad.client.name_wave import BandCells, NameWave, PaintedRowTone, TitleMarquee
-from toad.motion import TAB_CLOSE, TAB_OPEN, TransitionTarget
+from toad.motion import TAB_CLOSE, TAB_OPEN, TitleScroll, TransitionTarget
 from toad.qt.hints import QtCallbackHintTarget, QtHintTargetSource
 from toad.qt.tap_flash import QtTextButton
 
@@ -434,14 +434,17 @@ class TabGhost(TabTransition):
         self.picture.deleteLater()
 
 
+# What a title draws before its first marquee tick: the start of its text. Read, never advanced.
+RESTING_TITLE = TitleScroll(cycle_start=0.0)
+
+
 class QtTabMarquee(TitleMarquee):
     """One shared banner-scroll animation for all overflowing tabs on a `QtSessionTabBar`."""
 
     def __init__(self, bar: QtSessionTabBar) -> None:
         self.bar = bar
         self.animation = None
-        self.painted_offsets: dict[object, float] = {}
-        self._painted_px: dict[object, int] = {}
+        self.scrolls: dict[object, TitleScroll] = {}
 
     @property
     def animation_visible(self) -> bool:
@@ -451,23 +454,21 @@ class QtTabMarquee(TitleMarquee):
         return self.animation is not None
 
     def start_marquee(self) -> None:
-        self.painted_offsets.clear()
-        self._painted_px.clear()
+        self.scrolls.clear()
         self.animation = self.bar.clock.start(self.marquee_effect, self)
 
     def stop_marquee(self) -> None:
         if self.animation is not None:
             self.animation.stop()
             self.animation = None
-        self.painted_offsets.clear()
-        self._painted_px.clear()
+        self.scrolls.clear()
 
     def marquee_elapsed(self) -> float:
         return 0.0 if self.animation is None else self.animation.frame().value
 
     def repaint(self) -> None:
         """Compute marquee offsets once per tick and repaint only overflowing tabs that moved."""
-        self.bar._repaint_marquee_tabs(self.painted_offsets, self._painted_px)
+        self.bar._repaint_marquee_tabs(self.scrolls)
 
 
 class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metaclass=PyQtWidgetMeta):
@@ -765,7 +766,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         overflowing = any(self._tab_overflows(index) for index in range(self.count()))
         self.marquee.follow_overflow(overflowing)
 
-    def _repaint_marquee_tabs(self, offsets: dict[object, float], painted_px: dict[object, int]) -> None:
+    def _repaint_marquee_tabs(self, scrolls: dict[object, TitleScroll]) -> None:
         any_overflow = False
         elapsed = self.marquee.marquee_elapsed()
         effect = self.marquee.marquee_effect
@@ -777,15 +778,12 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
             wave = self.waves.get(mode)
             bold = (index == self.currentIndex()) or (wave is not None and wave.name_bold())
             full_w = self.title_line(text, bold=bold).lineAt(0).naturalTextWidth()
+            key = index if mode is None else mode
             if full_w <= rect.width() + 0.5:
+                scrolls.pop(key, None)
                 continue
             any_overflow = True
-            offset = effect.offset(elapsed, full_w, rect.width())
-            px = round(offset)
-            key = index if mode is None else mode
-            offsets[key] = offset
-            if painted_px.get(key) != px:
-                painted_px[key] = px
+            if scrolls.setdefault(key, TitleScroll(elapsed)).advance(effect, elapsed, full_w):
                 self.update(self.tabRect(index))
         if not any_overflow:
             self.marquee.follow_overflow(False)
@@ -840,7 +838,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         lines = self.lines
         banded = self._banded
         waves = self.waves
-        painted_offsets = self.marquee.painted_offsets
+        scrolls = self.marquee.scrolls
         gap = self.marquee.marquee_effect.gap
         pad_cells = self.padding_cells
         any_overflow = False
@@ -895,8 +893,8 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
             painter.setClipRect(rect)
             if full_w > rect.width() + 0.5:
                 any_overflow = True
-                offset = painted_offsets.get(index if mode is None else mode, 0.0)
-                x = rect.left() - offset
+                scroll = scrolls.get(index if mode is None else mode, RESTING_TITLE)
+                x = rect.left() - scroll.offset
                 drawn.draw(painter, QPointF(x, top))
                 second_x = x + full_w + gap
                 if second_x < rect.right():
