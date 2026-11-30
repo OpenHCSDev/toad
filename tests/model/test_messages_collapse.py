@@ -54,14 +54,15 @@ def test_the_collapse_has_one_owner():
         assert name not in vars(BusMessageHistoryFragment) and name not in vars(TranscriptFragment)
 
 
-def test_a_threads_own_text_is_headed_by_who_said_it_to_whom():
-    """Every message draws one header, sender to recipient with its time: a thread's own
-    session text included, never a bare "Agent" or "User"."""
-    reply = TurnRouting(reply=MessageRoute("owner", ("tristan",)))
+def test_a_threads_own_text_is_headed_by_who_said_it_and_when():
+    """Every message draws one header with its time: a thread's own session text included,
+    never a bare "Agent" or "User". Text it only wrote names no recipient, even in a turn
+    that answers someone; only a bus message was delivered."""
+    answering = TurnRouting(reply=MessageRoute("owner", ("tristan",)))
     answered = SessionTextFragment(
-        (AgentTextTranscript("Done.", position=1, timestamp=0.0, routing=reply),), owner="owner")
+        (AgentTextTranscript("Done.", position=1, timestamp=0.0, routing=answering),), owner="owner")
     said = SessionTextFragment((AgentTextTranscript("Done.", position=1, timestamp=0.0),), owner="owner")
-    typed = SessionTextFragment((UserTranscript("Go.", position=1, timestamp=0.0),), owner="owner")
+    put = SessionTextFragment((UserTranscript("Go.", position=1, timestamp=0.0),), owner="owner")
 
-    assert [fragment.message_header[0].label for fragment in (answered, said, typed)] == [
-        "owner ──> tristan", "owner", "owner <── typed in its session"]
+    assert [fragment.message_header[0].label for fragment in (answered, said, put)] == [
+        "owner", "owner", "owner <── input"]

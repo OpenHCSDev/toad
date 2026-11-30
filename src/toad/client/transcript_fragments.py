@@ -198,7 +198,7 @@ class SessionLineConsumer(FragmentLineConsumer):
 
     @handles(AgentTextTranscript)
     def agent(self, event: AgentTextTranscript) -> None:
-        self.head(SessionText(self.owner, event.routing, event.timestamp))
+        self.head(SessionText(self.owner, event.timestamp))
         if has_structured_tags(event.text):
             for part in parse_structured_text(event.text):
                 self.blocks += part.line_blocks()
@@ -410,13 +410,7 @@ class FragmentSlot(ABC):
         """The sent rows whose publication evidence this slot needs."""
         return ()
 
-    def drawn_messages(self, resolved: ResolvedSent) -> frozenset[MessageReference]:
-        """The bus messages this slot draws as their own rows."""
-        return frozenset()
-
-    def fragments(self, resolved: ResolvedSent, drawn: frozenset[MessageReference]) -> tuple[TranscriptFragment, ...]:
-        """What the slot holds; `drawn` is every bus message another slot of the page already
-        draws as its own row, so none is drawn twice."""
+    def fragments(self, resolved: ResolvedSent) -> tuple[TranscriptFragment, ...]:
         return self.unresolved()
 
     @abstractmethod
@@ -444,10 +438,7 @@ class SentSlot(BuiltSlot):
     def sent_reports(self) -> tuple[SentTranscript, ...]:
         return (self.report,)
 
-    def drawn_messages(self, resolved: ResolvedSent) -> frozenset[MessageReference]:
-        return frozenset(row.message.reference for row in BUS_MESSAGE_ROW.project_value(resolved[self.report]))
-
-    def fragments(self, resolved: ResolvedSent, drawn: frozenset[MessageReference]) -> tuple[TranscriptFragment, ...]:
+    def fragments(self, resolved: ResolvedSent) -> tuple[TranscriptFragment, ...]:
         builder = TranscriptFragmentConsumer(self.build)
         builder.project_value(resolved[self.report])
         return builder.unresolved()
@@ -462,9 +453,6 @@ class TextSlot(FragmentSlot):
     budget: RenderBudget
     starts_activity: bool
     options: Mapping[str, object]
-
-    def drawn_messages(self, resolved: ResolvedSent) -> frozenset[MessageReference]:
-        return frozenset(row.message.reference for row in BUS_MESSAGE_ROW.project_value(self.event))
 
     def unresolved(self) -> tuple[TranscriptFragment, ...]:
         parts = self.kind.text_parts(PreparedMarkdownPart.capture(self.event.text), self.budget)
@@ -482,9 +470,8 @@ class TextSlot(FragmentSlot):
 
 @dataclass(eq=False)
 class ToolSlot(FragmentSlot):
-    """One tool call's events, gathered in the place of its first event, followed by every
-    message the call published that no other row of the page draws: a message sent from a
-    tool is a message, drawn as one, and the call's output only refers to it."""
+    """One tool call's events, gathered in the place of its first event. A message the call
+    published is drawn by the page's source as its own wire row; the call's output names it."""
 
     starts_activity: bool
     build: FragmentBuild
@@ -501,18 +488,13 @@ class ToolSlot(FragmentSlot):
     def sent_reports(self) -> tuple[SentTranscript, ...]:
         return tuple(message for part in self.parts for message in part.sent_reports)
 
-    def fragments(self, resolved: ResolvedSent, drawn: frozenset[MessageReference]) -> tuple[TranscriptFragment, ...]:
+    def fragments(self, resolved: ResolvedSent) -> tuple[TranscriptFragment, ...]:
         parts = self.call.project_output(self.parts, partial(ToolOutput.apply_sent, resolved=resolved))
-        builder = TranscriptFragmentConsumer(self.build)
-        for part in parts:
-            for sent in part.standalone_messages:
-                if sent.message.original.reference not in drawn:
-                    builder.project_value(sent.message)
         return (self.build.classes.tool(tuple(self.events), starts_agent_activity=self.starts_activity,
-                                  tool_call=self.call, output_parts=parts), *builder.unresolved())
+                                        tool_call=self.call, output_parts=parts),)
 
     def unresolved(self) -> tuple[TranscriptFragment, ...]:
-        return self.fragments({}, frozenset())
+        return self.fragments({})
 
 
 class BusMessageRow(MroProjection[tuple[MessageRow, ...]]):
@@ -631,8 +613,7 @@ class FragmentPlan:
                         classes=classes, files=NO_PAGE_FILES, owner=identity.thread.name)
 
     def fragments(self) -> tuple[TranscriptFragment, ...]:
-        drawn = frozenset().union(*(slot.drawn_messages(self.resolved) for slot in self.slots))
-        return tuple(fragment for slot in self.slots for fragment in slot.fragments(self.resolved, drawn))
+        return tuple(fragment for slot in self.slots for fragment in slot.fragments(self.resolved))
 
 
 def transcript_fragments(

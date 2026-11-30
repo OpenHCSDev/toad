@@ -1,6 +1,5 @@
-"""A message an agent sends from a tool call is a message: history draws it as its own row,
-with the header every message has, and the call's output only names it. A page that already
-draws the message as a bus row draws it once."""
+"""A message an agent sends from a tool call is a message: the page's source draws it as its
+own wire row, with the header every message has, and the call's output only names it."""
 
 from __future__ import annotations
 
@@ -52,23 +51,30 @@ def fragments(events, resolve_sent):
                              owner="owner").fragments()
 
 
-def test_a_tool_sent_message_is_its_own_row_and_the_call_only_names_it(workspace):
+def test_a_tool_call_names_the_message_it_sent_and_never_draws_its_body(workspace):
     events, _report, resolve_sent = sent_from_a_tool(workspace)
 
-    tool, message = fragments(events, resolve_sent)
+    (tool,) = fragments(events, resolve_sent)
 
-    assert isinstance(tool, ToolTranscriptFragment) and isinstance(message, SentMessageFragment)
-    assert tool.source_identity != message.source_identity, "toggling one never folds the other"
-    assert message.message_header[0].label.startswith("source")
-    assert BODY in message.body_text
-    output = [block.selection_text for part in tool.output_parts for block in part.line_blocks]
-    assert output == [f"Sent {message.row.route_text}"], "the call names the message, not its body"
+    assert isinstance(tool, ToolTranscriptFragment)
+    (named,) = [block.selection_text for part in tool.output_parts for block in part.line_blocks]
+    assert named.startswith("Sent source") and "peer" in named
     assert all(BODY not in block.selection_text for block in tool.blocks(Shown(details_open=True)))
 
 
-def test_a_page_that_draws_the_message_as_a_bus_row_draws_it_once(workspace):
+def test_a_page_draws_a_tool_sent_message_once_as_its_wire_row(workspace):
     events, report, resolve_sent = sent_from_a_tool(workspace)
 
     drawn = fragments((*events, report), resolve_sent)
 
-    assert sum(isinstance(fragment, SentMessageFragment) for fragment in drawn) == 1
+    (message,) = [fragment for fragment in drawn if isinstance(fragment, SentMessageFragment)]
+    assert BODY in message.body_text and message.message_header[0].label.startswith("source")
+
+
+def test_the_threads_source_draws_what_it_sent_as_its_own_row(workspace):
+    """The page source, not the tool slot, owns the message: a thread's page carries every
+    message the thread sent as a wire row, whichever page the tool call lands on."""
+    _events, report, _resolve = sent_from_a_tool(workspace)
+    page = TranscriptSnapshotUpdate.capture(workspace.comms.transcripts, "source").page
+
+    assert [event.source for event in page.events if isinstance(event, SentTranscript)] == [report.source]

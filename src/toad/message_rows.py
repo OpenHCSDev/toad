@@ -24,7 +24,7 @@ from agent_comms.messaging.channel_targets import (
 )
 from agent_comms.messaging.historical_views import HistorySource
 from agent_comms.messaging.messages import Message
-from agent_comms.messaging.routing import MessageRoute, NoMessageRoute, Routing, TurnRouting
+from agent_comms.messaging.routing import MessageRoute
 from agent_comms.nominal.declared_choice import DeclaredChoice, TitledChoice
 from agent_comms.storage.recorded_time import EventTime, RecordedEventTime, UnrecordedEventTime
 from metaclass_registry.mro_dispatch import handles
@@ -210,44 +210,24 @@ class RouteHeader(ABC):
         return Divider(spans, self.role, EventTime.capture(self.timestamp))
 
 
-class ReplyTargets(MroProjection[tuple[str, ...]]):
-    """Whom a thread's own text answers: the targets its turn's reply route names, or none."""
-
-    @handles(TurnRouting)
-    def turn(self, routing: TurnRouting) -> tuple[str, ...]:
-        return self.project_value(routing.reply)
-
-    @handles(MessageRoute)
-    def route(self, route: MessageRoute) -> tuple[str, ...]:
-        return route.targets
-
-    @handles(NoMessageRoute, Routing)
-    def none(self, value: object) -> tuple[str, ...]:
-        return ()
-
-
-REPLY_TARGETS = ReplyTargets()
-
-
 @dataclass(frozen=True)
 class SessionText(RouteHeader):
-    """Text a thread wrote in its own session, not sent on the bus: the thread said it, to
-    whom its turn's reply route names, if anyone."""
+    """Text a thread wrote in its own session and did not send: headed by the thread and the
+    time, with no recipient, since only a bus message was delivered to anyone."""
 
     owner: str
-    routing: Routing
     timestamp: float
     outgoing: ClassVar[bool] = True
 
     @property
     def route(self) -> MessageRoute:
-        return MessageRoute(self.owner, REPLY_TARGETS.project_value(self.routing))
+        return MessageRoute(self.owner, ())
 
 
 @dataclass(frozen=True)
 class SessionInput(RouteHeader):
-    """Text typed straight into a thread's own session: to the thread, from no one the bus
-    names, which the header says instead of a sender."""
+    """Input to a thread's own session that did not come over the bus: typed, a harness
+    notification or a delivered prompt. The header says only what is known: it is input."""
 
     owner: str
     timestamp: float
@@ -258,7 +238,7 @@ class SessionInput(RouteHeader):
         return MessageRoute("", (self.owner,))
 
     def sender_spans(self) -> tuple[Span, ...]:
-        return (Span("typed in its session", MutedRole),)
+        return (Span("input", MutedRole),)
 
 
 @dataclass(frozen=True)
