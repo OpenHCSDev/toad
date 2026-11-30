@@ -202,13 +202,13 @@ class AcpLogPreview(Vertical):
         self._drawn = text
         if not following:
             # While following, the reader's cursor and selection stay where they are.
-            area.move_cursor((0, 0) if self.view.newest_first else area.document.end)
+            area.move_cursor(self.view.newest_cursor(area))
         if not following or in_view:
-            (area.scroll_home if self.view.newest_first else area.scroll_end)(animate=False)
+            (self.view.scroll_to_newest(area))(animate=False)
 
     def _at_newest(self) -> bool:
         area = self.query_one(TextArea)
-        return area.scroll_y <= 0 if self.view.newest_first else area.scroll_y >= area.max_scroll_y
+        return self.view.at_newest_scroll(area)
 
     def select_view(self, kind: type[LogView]) -> None:
         self.view = kind()

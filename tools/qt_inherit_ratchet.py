@@ -105,6 +105,7 @@ NOT_SIBLINGS = {
 }
 
 QT_ONLY = {
+    "toad.qt.live_turn.LiveTurnHistoryHost": "Qt-only ABC contract breaking live_turn <-> qt.history import cycle",
     'toad.qt.presented_window.PresentedWindow': "applies the shared WindowPresentation as a Qt window is shown: Qt opens a "
         "window by show/open/exec, which all reach setVisible, so the presentation is applied there; Textual opens a "
         "window by pushing a screen, which reads the same WindowPresentation family (forms.presentation.PanelPresentation)",

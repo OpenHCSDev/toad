@@ -95,15 +95,16 @@ from toad.widgets.transcript_fragments import (
     TranscriptFragment,
 )
 from toad.widgets.fragment_states import (
+    NOT_LAID_OUT,
+    UNDRAWN,
     DrawnFragment,
     FragmentSpan,
     LaidOut,
     MeasureAgain,
-    NOT_LAID_OUT,
     NotLaidOut,
     RepaintRows,
     RowChange,
-    UNDRAWN,
+    TranscriptLaidOutRow,
     UndrawnFragment,
 )
 from toad.client.fragments import FragmentKey, HistoryFragment, Shown
@@ -144,7 +145,7 @@ async def settled[Value](value: Value) -> Value:
 
 
 @dataclass(frozen=True, eq=False)
-class LaidOutRow(LaidOut):
+class LaidOutRow(LaidOut, TranscriptLaidOutRow):
     """One fragment's measured rows; the page's layout holds them, this reads them."""
 
     page: TranscriptPageView

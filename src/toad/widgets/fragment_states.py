@@ -31,10 +31,16 @@ from toad.widgets.transcript_fragments import TranscriptFragment
 from toad.widgets.transcript_lines import BlockLines, BlockSpan
 
 
+class TranscriptLaidOutRow(ABC):
+    """Contract base for a laid-out transcript history row."""
+
+    __slots__ = ()
+    slot: int
+
+
 if TYPE_CHECKING:
     from textual.widget import Widget
     from toad.widgets.transcript_history import (
-        LaidOutRow,
         LineHistory,
         TranscriptPageView,
     )
@@ -81,7 +87,7 @@ class RowChange(Fold):
 
 @dataclass(frozen=True)
 class RepaintRows(Accumulates, RowChange):
-    rows: tuple[tuple[LaidOutRow, BlockLines], ...] = ()
+    rows: tuple[tuple[TranscriptLaidOutRow, BlockLines], ...] = ()
 
     def including(self, repaint: RepaintRows) -> RepaintRows:
         return RepaintRows(self.rows + repaint.rows)

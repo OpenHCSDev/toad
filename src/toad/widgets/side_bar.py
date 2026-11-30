@@ -503,9 +503,7 @@ class CapturedDrag(GestureControl):
 
     @on(events.MouseMove)
     def on_mouse_move(self, event: events.MouseMove) -> None:
-        if self._gesture.holds_pointer:
-            event.stop()
-            self._gesture = self._gesture.moved(self, event.screen_offset)
+        self._gesture.on_mouse_move(event, self)
 
     def can_replace_mouse_move(
         self, event: events.MouseMove, pending: events.MouseMove
@@ -515,10 +513,8 @@ class CapturedDrag(GestureControl):
 
     @on(events.MouseUp)
     def on_mouse_up(self, event: events.MouseUp) -> None:
-        if event.button == 1 and self._gesture.holds_pointer:
-            event.stop()
-            self._gesture = self._gesture.released(self, event.screen_offset)
-            self.release_mouse()
+        if event.button == 1:
+            self._gesture.handle_textual_release(event, self)
 
     @on(events.MouseRelease)
     def on_mouse_release(self) -> None:

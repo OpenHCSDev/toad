@@ -292,7 +292,17 @@ class LogPage:
 
 class LogView(DeclaredFamily, affix="LogView"):
     # Where the latest record is drawn: at the end of the text, or at its start.
-    newest_first = False
+    def newest_cursor(self, area):
+        """Cursor position for the newest log entry in this view."""
+        return area.document.end
+
+    def scroll_to_newest(self, area):
+        """Scroll the log area to the newest entry in this view."""
+        return area.scroll_end
+
+    def at_newest_scroll(self, area):
+        """Whether the log area is scrolled to its newest end."""
+        return area.scroll_y >= area.max_scroll_y
 
     @abstractmethod
     def render(self, page: LogPage) -> str: ...
@@ -303,7 +313,14 @@ class LogView(DeclaredFamily, affix="LogView"):
 
 
 class ErrorsLogView(LogView):
-    newest_first = True
+    def newest_cursor(self, area):
+        return (0, 0)
+
+    def scroll_to_newest(self, area):
+        return area.scroll_home
+
+    def at_newest_scroll(self, area):
+        return area.scroll_y <= 0
 
     def render(self, page: LogPage) -> str:
         errors = dict.fromkeys(record.diagnostic for record in reversed(page.records) if record.diagnostic)

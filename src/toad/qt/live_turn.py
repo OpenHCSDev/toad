@@ -13,8 +13,8 @@ from __future__ import annotations
 
 import itertools
 import time
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 from agent_comms.transcript.transcript_events import (
     AgentTextTranscript,
@@ -34,8 +34,21 @@ from toad.commit_claims import (
 )
 from toad.turn_presentation import LiveBlock
 
-if TYPE_CHECKING:
-    from toad.qt.history import QtHistoryWindow
+
+class LiveTurnHistoryHost(ABC):
+    """Contract base for a Qt history window hosting live turn rows."""
+
+    __slots__ = ()
+    live_blocks: list[QtLiveBlock]
+
+    @abstractmethod
+    def drop_live(self, block: QtLiveBlock) -> None:
+        ...
+
+    @abstractmethod
+    def live_changed(self) -> None:
+        ...
+
 
 _serials = itertools.count(1)
 
@@ -52,7 +65,7 @@ class QtLiveBlock(LiveBlock):
 
     event_kind: type[TranscriptEvent] = AgentTextTranscript
 
-    def __init__(self, window: QtHistoryWindow, text: str) -> None:
+    def __init__(self, window: LiveTurnHistoryHost, text: str) -> None:
         self.window = window
         self.text = text
         self.finished = False
@@ -97,7 +110,7 @@ class QtUserInputBlock(UserInputPresentation, QtLiveBlock):
 
     event_kind = UserTranscript
 
-    def __init__(self, window: QtHistoryWindow, text: str, *, claim: CommitClaim = CAPTURED_CLAIM) -> None:
+    def __init__(self, window: LiveTurnHistoryHost, text: str, *, claim: CommitClaim = CAPTURED_CLAIM) -> None:
         super().__init__(window, text)
         self.claim = claim
         self.finished = True
