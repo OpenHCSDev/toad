@@ -408,13 +408,16 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtHintTargetSource):
         return round(self.document().documentMargin())
 
     def height_for(self, lines: int) -> int:
-        """This editor's height showing its first `lines` lines with no scroll range: those lines
-        as laid out (a line not typed yet at `line_height`), the document's margins, the
+        """This editor's height showing its first `lines` lines with no scroll range: each line
+        as laid out but never shorter than `line_height`, so a taller fallback-font line is held
+        and a shorter one (Arabic) never shrinks the box as it is typed; a line not typed yet at
+        `line_height`; then the document's margins, the
         widget's own frame, and the one pixel QPlainTextEdit asks for, since it keeps a scroll
         range until its viewport is strictly taller than its lines and margin. A box one pixel
         short has a range a touch drag moves its text along."""
-        typed = tuple(islice(self.laid_out_line_heights(), lines))
-        laid_out = ceil(sum(typed)) + self.line_height() * (lines - len(typed))
+        floor = self.line_height()
+        typed = tuple(max(height, floor) for height in islice(self.laid_out_line_heights(), lines))
+        laid_out = ceil(sum(typed)) + floor * (lines - len(typed))
         return laid_out + 2 * self.document_margin() + 2 * self.frameWidth() + 1
 
     def _close_attached_mode(self, *_args) -> None:
