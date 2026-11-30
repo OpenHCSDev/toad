@@ -191,14 +191,12 @@ class Shell(ShellOperationalSource):
                         ))
                         self.outputs.append(self.output)
                     output = self.output
-                    scrollback, alternate = await output.state.write(
-                        line, hide_output=self._hide_output
-                    )
+                    damage = await output.state.write(line, hide_output=self._hide_output)
                     new_directory = output.state.current_directory
                     if new_directory:
                         output.finalized = True
                     await self._present(output)
-                    output.project(scrollback, alternate)
+                    output.project(damage)
                     if new_directory == self._pending_directory:
                         self._pending_directory = None
                     if new_directory and new_directory != current_directory:

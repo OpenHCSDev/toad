@@ -13,6 +13,7 @@ from ui_theme.scheme import ErrorColour, PrimaryColour, SuccessColour, ThemeColo
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 from toad.acp.terminal_controller import TerminalController
+from toad.ansi import TerminalDamage
 from toad.terminal_execution import (
     TerminalExecution, TerminalCompletion, FailedTerminalOutcome,
     RunningTerminalOutcome, UnstartedTerminalOutcome, RetiredTerminalOutcome,
@@ -104,10 +105,8 @@ class TerminalTool(
     def on_unmount(self) -> None:
         self.execution.detach(self)
 
-    def present_execution(
-        self, scrollback: set[int] | None, alternate: set[int] | None
-    ) -> None:
-        self.project_state(scrollback, alternate)
+    def present_execution(self, damage: TerminalDamage) -> None:
+        self.project_state(damage)
         self.dispatch_sync(self.execution.operation.outcome())
 
     @handles(RunningTerminalOutcome, UnstartedTerminalOutcome, RetiredTerminalOutcome)

@@ -152,7 +152,7 @@ class QtTerminalBlock(QtLiveToolRow):
     def set_write_to_stdin(self, write) -> None:
         """A row takes no keyboard input."""
 
-    def present_execution(self, scrollback, alternate) -> None:
+    def present_execution(self, damage) -> None:
         self.finished = self.execution.operation.outcome().finished
         self.redraw()
 

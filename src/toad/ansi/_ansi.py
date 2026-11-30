@@ -1086,6 +1086,129 @@ class ScrollMargin(NamedTuple):
         )
 
 
+class BufferRepaint(ABC):
+    """How a view repaints one buffer's band."""
+
+    @abstractmethod
+    def whole(self) -> None:
+        """Repaint the buffer's whole band."""
+
+    @abstractmethod
+    def lines(self, line_numbers: set[int]) -> None:
+        """Repaint these folded lines of the buffer, where they are in view."""
+
+
+class TerminalRepaint(ABC):
+    """How a view repaints a terminal's damage."""
+
+    @abstractmethod
+    def repaint_all(self) -> None:
+        """Repaint the whole view."""
+
+    @abstractmethod
+    def buffer_repaints(self) -> tuple[BufferRepaint, BufferRepaint]:
+        """The scrollback's and the alternate buffer's bands, in that order."""
+
+
+class BufferDamage(ABC):
+    """What writes changed in one buffer: all of it, or some of its folded lines."""
+
+    @abstractmethod
+    def record(self, line_numbers: Iterable[int]) -> None:
+        """Add changed folded lines."""
+
+    @abstractmethod
+    def changes_anything(self) -> bool: ...
+
+    @abstractmethod
+    def repaint(self, band: BufferRepaint) -> None: ...
+
+    @abstractmethod
+    def paired(self, alternate: BufferDamage) -> TerminalDamage:
+        """This scrollback damage with the alternate buffer's damage of the same write."""
+
+    @abstractmethod
+    def after_whole_scrollback(self, scrollback: WholeBuffer) -> TerminalDamage:
+        """This alternate damage after a write that changed the whole scrollback."""
+
+
+class WholeBuffer(BufferDamage):
+    """The whole buffer changed (cleared, resized, or a mode switched); line updates add nothing."""
+
+    def record(self, line_numbers: Iterable[int]) -> None:
+        """Already whole."""
+
+    def changes_anything(self) -> bool:
+        return True
+
+    def repaint(self, band: BufferRepaint) -> None:
+        band.whole()
+
+    def paired(self, alternate: BufferDamage) -> TerminalDamage:
+        return alternate.after_whole_scrollback(self)
+
+    def after_whole_scrollback(self, scrollback: WholeBuffer) -> TerminalDamage:
+        return WholeTerminal()
+
+
+@dataclass
+class ChangedLines(BufferDamage):
+    """These folded lines changed; collected in place during one write."""
+
+    lines: set[int] = field(default_factory=set)
+
+    def record(self, line_numbers: Iterable[int]) -> None:
+        self.lines.update(line_numbers)
+
+    def changes_anything(self) -> bool:
+        return bool(self.lines)
+
+    def repaint(self, band: BufferRepaint) -> None:
+        band.lines(self.lines)
+
+    def paired(self, alternate: BufferDamage) -> TerminalDamage:
+        return BufferDamages(self, alternate)
+
+    def after_whole_scrollback(self, scrollback: WholeBuffer) -> TerminalDamage:
+        return BufferDamages(scrollback, self)
+
+
+class TerminalDamage(ABC):
+    """What a write changed across a terminal's two buffers."""
+
+    @abstractmethod
+    def changes_anything(self) -> bool: ...
+
+    @abstractmethod
+    def repaint(self, view: TerminalRepaint) -> None: ...
+
+
+class WholeTerminal(TerminalDamage):
+    """Both buffers changed whole, or a view (newly attached, finalized) shows the state afresh."""
+
+    def changes_anything(self) -> bool:
+        return True
+
+    def repaint(self, view: TerminalRepaint) -> None:
+        view.repaint_all()
+
+
+@dataclass(frozen=True)
+class BufferDamages(TerminalDamage):
+    """Each buffer's own damage, at least one of them a set of lines."""
+
+    scrollback: BufferDamage
+    alternate: BufferDamage
+
+    def changes_anything(self) -> bool:
+        return self.scrollback.changes_anything() or self.alternate.changes_anything()
+
+    def repaint(self, view: TerminalRepaint) -> None:
+        scrollback, alternate = view.buffer_repaints()
+        self.scrollback.repaint(scrollback)
+        self.alternate.repaint(alternate)
+
+
 @dataclass
 class Buffer:
     """A terminal buffer (scrollback or alternate)"""
@@ -1108,7 +1231,7 @@ class Buffer:
     """The longest line in the buffer."""
     updates: int = 0
     """Updates count (used in caching)."""
-    _updated_lines: set[int] | None = None
+    _damage: BufferDamage = field(default_factory=WholeBuffer)
 
     @property
     def line_count(self) -> int:
@@ -1194,23 +1317,21 @@ class Buffer:
         self.update_lines((line_no,))
 
     def update_lines(self, line_numbers: Iterable[int]) -> None:
-        """Accumulate folded damage; full damage absorbs later line updates."""
-        if self._updated_lines is not None:
-            self._updated_lines.update(line_numbers)
+        """Accumulate folded damage; whole damage absorbs later line updates."""
+        self._damage.record(line_numbers)
 
     def update_all(self) -> None:
-        """Invalidate the complete buffer using the existing full repaint value."""
-        self._updated_lines = None
+        """Invalidate the complete buffer."""
+        self._damage = WholeBuffer()
 
     def begin_updates(self) -> None:
         """Acquire this buffer's damage collection for one parser write."""
-        self._updated_lines = set()
+        self._damage = ChangedLines()
 
-    def consume_updates(self) -> set[int] | None:
-        """Transfer the collected damage; subsequent writes own a fresh set."""
-        updates = self._updated_lines
-        self._updated_lines = set()
-        return updates
+    def consume_updates(self) -> BufferDamage:
+        """Transfer the collected damage; subsequent writes own a fresh collection."""
+        damage, self._damage = self._damage, ChangedLines()
+        return damage
 
     def clear(self, updates: int) -> None:
         """Clear the buffer to its initial state.
@@ -1498,9 +1619,7 @@ class TerminalState:
             buffer.cursor_line = fold_cursor_line
             buffer.cursor_offset = fold_cursor_offset
 
-    async def write(
-        self, text: str, *, hide_output: bool = False
-    ) -> tuple[set[int] | None, set[int] | None]:
+    async def write(self, text: str, *, hide_output: bool = False) -> TerminalDamage:
         """Write to the terminal.
 
         Args:
@@ -1508,7 +1627,7 @@ class TerminalState:
             hide_output: Hide visible output from buffers.
 
         Returns:
-            A pair of deltas, or `None` for full refresh, for the two buffers.
+            What the write changed across the two buffers.
         """
         alternate_buffer = self.alternate_buffer
         scrollback_buffer = self.scrollback_buffer
@@ -1523,7 +1642,7 @@ class TerminalState:
             for ansi_command in self._ansi_stream.feed(text):
                 await ansi_command.apply(self)
 
-        return (scrollback_buffer.consume_updates(), alternate_buffer.consume_updates())
+        return scrollback_buffer.consume_updates().paired(alternate_buffer.consume_updates())
 
     def get_cursor_line_offset(self, buffer: Buffer) -> int:
         """The cursor offset within the un-folded lines."""

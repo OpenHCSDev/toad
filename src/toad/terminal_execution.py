@@ -429,15 +429,15 @@ class TerminalExecution:
         self._view = ref(terminal)
         terminal.set_state(self.state)
         terminal.set_write_to_stdin(self.write_stdin)
-        self.project(None, None)
+        self.project(ansi.WholeTerminal())
 
     def detach(self, terminal=None):
         if terminal is None or self._view() is terminal:
             self._view = lambda: None
 
-    def project(self, scrollback: set[int] | None, alternate: set[int] | None):
+    def project(self, damage: ansi.TerminalDamage):
         if (terminal := self._view()) is not None and terminal.is_attached:
-            terminal.present_execution(scrollback, alternate)
+            terminal.present_execution(damage)
 
     def update_size(self, width: int, height: int):
         self.state.update_size(width, height)
@@ -475,8 +475,7 @@ class TerminalExecution:
                     data = await shell_read(acquired.reader, 128 * 1024)
                     self._record_output(data)  # Preserve partial UTF-8 bytes too.
                     if decoded := decoder.decode(data, final=not data):
-                        scrollback, alternate = await self.state.write(decoded)
-                        self.project(scrollback, alternate)
+                        self.project(await self.state.write(decoded))
                     if not data:
                         break
                 return TerminalCompletion.capture(await acquired.child.wait())

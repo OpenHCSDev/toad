@@ -32,13 +32,13 @@ class ShellTerminalOutput(ShellOutput):
         terminal.set_state(self.state)
         terminal.update_size(terminal.width, terminal.height)
         terminal.set_write_to_stdin(self.state.write_stdin)
-        terminal.project_state(None, None)
+        terminal.project_state(ansi.WholeTerminal())
         if self.finalized:
             terminal.finalize()
 
-    def project(self, scrollback: set[int] | None, alternate: set[int] | None) -> None:
+    def project(self, damage: ansi.TerminalDamage) -> None:
         if self.terminal is not None:
-            self.terminal.project_state(scrollback, alternate)
+            self.terminal.project_state(damage)
             if self.finalized:
                 self.terminal.finalize()
 
@@ -49,7 +49,7 @@ class ShellTerminalOutput(ShellOutput):
     def finalize(self) -> None:
         self.finalized = True
         self.state.show_cursor = False
-        self.project(None, None)
+        self.project(ansi.WholeTerminal())
 
     def detach(self) -> None:
         self.terminal = None
