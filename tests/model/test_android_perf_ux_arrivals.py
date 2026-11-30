@@ -3085,15 +3085,26 @@ def test_compact_marquee_tabs_and_multifile_pickers(monkeypatch, tmp_path) -> No
         rect0, text0 = bar._cached_title(0)
         full_w = bar.title_line(text0, bold=True).lineAt(0).naturalTextWidth()
         assert full_w > rect0.width()
-        # During the 1.0 s pause, offset stays at 0.0; past it, offset scrolls cleanly.
+        # A title's cycle starts when it is first seen overflowing (0.5 s): during its 1.0 s
+        # pause the offset stays at 0.0; past it, the title scrolls cleanly.
         now[0] = 0.5
         clock.tick()
-        assert bar.marquee.marquee_offset(full_w, rect0.width()) == 0.0
-        now[0] = 2.0
+        assert bar.marquee.scrolls["a"].offset == 0.0
+        now[0] = 2.5
         clock.tick()
-        scrolled = bar.marquee.marquee_offset(full_w, rect0.width())
-        assert scrolled > 20.0
+        assert bar.marquee.scrolls["a"].offset > 20.0
         bar.grab()
+
+        # A title changing width (bold while selected, plain when not) keeps scrolling from
+        # where it is drawn: its cycle is its own, not the shared clock modulo its width.
+        now[0] = 120.0
+        clock.tick()
+        before = bar.marquee.scrolls["a"].offset
+        bar.setCurrentIndex(1)
+        now[0] = 120.1
+        clock.tick()
+        after = bar.marquee.scrolls["a"].offset
+        assert 0.0 <= after - before <= bar.marquee.marquee_effect.speed * 0.1 + 0.5, (before, after)
 
         # Returning to short tabs stops marquee cleanly.
         bar.show_tabs([("#comms", "m1")])

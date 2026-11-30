@@ -117,14 +117,32 @@ class MarqueeSweep(Effect[Amount]):
     def final(self) -> Amount:
         return Amount(0.0)
 
-    def offset(self, elapsed: float, content_width: float, viewport_width: float) -> float:
-        """Horizontal scroll offset for `content_width` inside `viewport_width` at `elapsed` s."""
-        if content_width <= viewport_width + 0.5 or viewport_width <= 0 or self.speed <= 0:
-            return 0.0
-        distance = content_width + self.gap
-        period = self.pause + distance / self.speed
-        t = elapsed % period
-        return 0.0 if t <= self.pause else (t - self.pause) * self.speed
+    def period(self, content_width: float) -> float:
+        """One sweep of `content_width`: the readable pause, then the title and its gap."""
+        return self.pause + (content_width + self.gap) / self.speed
+
+
+@dataclass
+class TitleScroll:
+    """One overflowing title's sweep: when its current cycle began, and where it is drawn.
+
+    Each title keeps its own cycle, so a width change (the title turning bold when its tab is
+    selected or its agent works) moves only where this sweep ends, never where the title is
+    drawn now. A shared `elapsed % period` jumped by every past cycle's width difference."""
+
+    cycle_start: float
+    offset: float = 0.0
+    px: int = 0
+
+    def advance(self, sweep: MarqueeSweep, elapsed: float, content_width: float) -> bool:
+        """Move to `elapsed`; True when the drawn pixel changed."""
+        if elapsed - self.cycle_start >= sweep.period(content_width):
+            self.cycle_start = elapsed
+        since = elapsed - self.cycle_start
+        self.offset = 0.0 if since <= sweep.pause else (since - sweep.pause) * sweep.speed
+        px = round(self.offset)
+        moved, self.px = px != self.px, px
+        return moved
 
 
 # Overflowing tab titles banner-scroll on the shared clock after a 1 s readable pause.

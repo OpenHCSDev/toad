@@ -11,6 +11,8 @@ Qt's sidebar rows, tabs and row delegate, inherit them.
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
+
 from typing import ClassVar
 
 from ui_theme.effects import NAME_WAVE, Band, Effect
@@ -98,23 +100,23 @@ class NameWave(BandCells):
         return self.wave_running()
 
 
-class TitleMarquee:
+class TitleMarquee(ABC):
     """Shared banner-scroll state for overflowing tab titles. Runs on the frontend's
     `AnimationClock` only while at least one title exceeds its visible rect."""
 
     marquee_effect: ClassVar[MarqueeSweep] = TAB_MARQUEE
 
-    def marquee_running(self) -> bool:
-        raise NotImplementedError
+    @abstractmethod
+    def marquee_running(self) -> bool: ...
 
-    def start_marquee(self) -> None:
-        raise NotImplementedError
+    @abstractmethod
+    def start_marquee(self) -> None: ...
 
-    def stop_marquee(self) -> None:
-        raise NotImplementedError
+    @abstractmethod
+    def stop_marquee(self) -> None: ...
 
-    def marquee_elapsed(self) -> float:
-        raise NotImplementedError
+    @abstractmethod
+    def marquee_elapsed(self) -> float: ...
 
     def follow_overflow(self, overflowing: bool) -> None:
         if overflowing:
@@ -123,7 +125,3 @@ class TitleMarquee:
         elif self.marquee_running():
             self.stop_marquee()
 
-    def marquee_offset(self, content_width: float, viewport_width: float) -> float:
-        if not self.marquee_running():
-            return 0.0
-        return self.marquee_effect.offset(self.marquee_elapsed(), content_width, viewport_width)
