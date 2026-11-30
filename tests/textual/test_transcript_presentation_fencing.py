@@ -337,12 +337,13 @@ async def test_prune_pressure_counts_live_blocks_not_saved_history(workspace, pr
         await ui.until_shows("SAVED_PRESSURE_ROW_TWO")
         view = ui.conversation
         await ui.app.coordination_access.stop_observing()
+        # No turn is running, so a commit in flight would retire the response as saved.
+        await view.transcript.suspend()
         await view.post(AgentResponse("\n\n".join(
             f"Actual live response paragraph {number}" for number in range(128))))
         await ui.until(lambda: view.contents.virtual_size.height
                        - view.transcript.binding.history.outer_size.height > 100,
                        why="the real live response to have its laid-out height")
-        await view.transcript.suspend()
         history = view.transcript.binding.history
         live_height = view.contents.virtual_size.height - history.outer_size.height
         threshold = live_height + 1 - 2 * int(pressure)
