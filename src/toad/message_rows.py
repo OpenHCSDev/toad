@@ -267,6 +267,42 @@ class UnboundSessionInput(UnboundSessionText):
         return (Span("input", MutedRole),)
 
 
+class Speaker(ABC):
+    """Whose session a row's text comes from, as its header names it."""
+
+    @abstractmethod
+    def text(self, timestamp: float) -> RouteHeader:
+        """The header of text the session's agent wrote."""
+
+    @abstractmethod
+    def input(self, timestamp: float) -> RouteHeader:
+        """The header of input given to the session."""
+
+
+@dataclass(frozen=True)
+class ThreadSpeaker(Speaker):
+    """A session that is a thread on the bus: its text is the thread's."""
+
+    owner: str
+
+    def text(self, timestamp: float) -> RouteHeader:
+        return SessionText(self.owner, timestamp)
+
+    def input(self, timestamp: float) -> RouteHeader:
+        return SessionInput(self.owner, timestamp)
+
+
+@dataclass(frozen=True)
+class UnboundSpeaker(Speaker):
+    """An agent session no thread on the bus is bound to."""
+
+    def text(self, timestamp: float) -> RouteHeader:
+        return UnboundSessionText(timestamp)
+
+    def input(self, timestamp: float) -> RouteHeader:
+        return UnboundSessionInput(timestamp)
+
+
 @dataclass(frozen=True)
 class MessageRow(RouteHeader, MroProjection[LineLink]):
     """One message: who sent it to whom, when, its text, and whether the reader's thread sent it."""

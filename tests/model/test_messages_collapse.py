@@ -9,10 +9,11 @@ from agent_comms.messaging.routing import MessageRoute, TurnRouting
 from toad.client.fragments import BusMessageHistoryFragment, HistoryFragment, PartPosition, Shown
 from toad.client.line_blocks import Divider, Summary
 from toad.client.transcript_fragments import SessionTextFragment, ThinkingTranscriptFragment, TranscriptFragment
+from toad.message_rows import ThreadSpeaker
 
 
 def part(event, position):
-    return SessionTextFragment((event,), part_position=position, owner="owner")
+    return SessionTextFragment((event,), part_position=position, speaker=ThreadSpeaker("owner"))
 
 
 @pytest.mark.parametrize("kind", (AgentTextTranscript, UserTranscript))
@@ -60,9 +61,9 @@ def test_a_threads_own_text_is_headed_by_who_said_it_and_when():
     that answers someone; only a bus message was delivered."""
     answering = TurnRouting(reply=MessageRoute("owner", ("tristan",)))
     answered = SessionTextFragment(
-        (AgentTextTranscript("Done.", position=1, timestamp=0.0, routing=answering),), owner="owner")
-    said = SessionTextFragment((AgentTextTranscript("Done.", position=1, timestamp=0.0),), owner="owner")
-    put = SessionTextFragment((UserTranscript("Go.", position=1, timestamp=0.0),), owner="owner")
+        (AgentTextTranscript("Done.", position=1, timestamp=0.0, routing=answering),), speaker=ThreadSpeaker("owner"))
+    said = SessionTextFragment((AgentTextTranscript("Done.", position=1, timestamp=0.0),), speaker=ThreadSpeaker("owner"))
+    put = SessionTextFragment((UserTranscript("Go.", position=1, timestamp=0.0),), speaker=ThreadSpeaker("owner"))
 
     assert [fragment.message_header[0].label for fragment in (answered, said, put)] == [
         "owner", "owner", "owner <── input"]

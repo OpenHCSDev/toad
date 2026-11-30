@@ -11,7 +11,7 @@ from functools import cached_property
 from itertools import filterfalse
 from operator import attrgetter
 from pathlib import Path
-from time import monotonic, time_ns
+from time import monotonic, time, time_ns
 from typing import Callable, ClassVar
 
 import platformdirs
@@ -1609,7 +1609,7 @@ class Conversation(
 
     async def present_started_user_input(self, started) -> None:
         await self.post(UserInput(started.text, claim=StartedInputClaim(started),
-                                  headers=(self.session_identity.session_input(),)))
+                                  headers=(self.session_identity.speaker().input(time()),)))
 
     def restore_composer_draft(self, text: str) -> None:
         self.prompt.restore_draft(text)
@@ -1898,10 +1898,11 @@ class Conversation(
         self.call_later(finish)
 
     async def present_user_input(self, text: str) -> None:
-        await self.post(UserInput(text, headers=(self.session_identity.session_input(),)))
+        await self.post(UserInput(text, headers=(self.session_identity.speaker().input(time()),)))
 
     def response_block(self, fragment: str, delivery) -> AgentResponse:
-        return AgentResponse(fragment, delivery=delivery, headers=(self.session_identity.session_text(),))
+        return AgentResponse(fragment, delivery=delivery,
+                             headers=(self.session_identity.speaker().text(time()),))
 
     def thought_block(self, fragment: str) -> AgentThought:
         return AgentThought(fragment)

@@ -44,7 +44,7 @@ from toad.client.fragments import (
     Shown,
 )
 from toad.client.message_file_links import NO_PAGE_FILES, FileReader, PageFiles
-from toad.message_rows import MessageRow, RouteHeader, SessionInput, SessionText
+from toad.message_rows import MessageRow, RouteHeader, Speaker, ThreadSpeaker
 from toad.client.line_blocks import (
     Body,
     Divider,
@@ -182,9 +182,9 @@ class SessionLineConsumer(FragmentLineConsumer):
     """Text from a thread's own session: headed like every message, by who said it to whom
     and when, never by a bare "User" or "Agent"."""
 
-    def __init__(self, *, part: PartPosition, owner: str) -> None:
+    def __init__(self, *, part: PartPosition, speaker: Speaker) -> None:
         super().__init__(part=part)
-        self.owner = owner
+        self.speaker = speaker
 
     def head(self, route: RouteHeader) -> None:
         """The first event's header is the fragment's message header, drawn or not."""
@@ -193,12 +193,12 @@ class SessionLineConsumer(FragmentLineConsumer):
 
     @handles(UserTranscript)
     def user(self, event: UserTranscript) -> None:
-        self.head(SessionInput(self.owner, event.timestamp))
+        self.head(self.speaker.input(event.timestamp))
         self.blocks += MessageBody(event.text, bar=UserRole).presentation()
 
     @handles(AgentTextTranscript)
     def agent(self, event: AgentTextTranscript) -> None:
-        self.head(SessionText(self.owner, event.timestamp))
+        self.head(self.speaker.text(event.timestamp))
         if has_structured_tags(event.text):
             for part in parse_structured_text(event.text):
                 self.blocks += part.line_blocks()
@@ -265,13 +265,13 @@ class TranscriptFragment(HistoryFragment):
 
 @dataclass(kw_only=True)
 class SessionTextFragment(TranscriptFragment):
-    """Text from the session of the thread whose history this is: what it wrote, or what was
-    typed into it, headed like every message."""
+    """Text from an agent session: what its agent wrote, or input given to it, headed like
+    every message by whose session it is."""
 
-    owner: str
+    speaker: Speaker
 
     def line_consumer(self) -> FragmentLineConsumer:
-        return SessionLineConsumer(part=self.part_position, owner=self.owner)
+        return SessionLineConsumer(part=self.part_position, speaker=self.speaker)
 
 
 @dataclass(kw_only=True)
@@ -396,11 +396,11 @@ class FragmentClasses:
 @dataclass(frozen=True)
 class FragmentBuild:
     """How one page builds its fragments: the backend's classes, the files its messages carry
-    and the thread whose history it is."""
+    and whose session its text comes from."""
 
     classes: FragmentClasses
     files: PageFiles
-    owner: str
+    speaker: Speaker
 
 
 class FragmentSlot(ABC):
@@ -566,7 +566,7 @@ class TranscriptFragmentConsumer(MroProjection[None]):
 
     @handles(UserTranscript, MarkdownTranscript)
     def session_text(self, event: TextTranscript) -> None:
-        self.text(event, self.classes.session_text, owner=self.build.owner)
+        self.text(event, self.classes.session_text, speaker=self.build.speaker)
 
     def text(self, event: TextTranscript, kind: type[TranscriptFragment], **kwargs) -> None:
         starts_activity = self.boundary.observe(event.category) if event.starts_activity else False
@@ -599,7 +599,7 @@ class FragmentPlan:
         owner: str,
     ) -> FragmentPlan:
         """`owner` is the thread whose history the events are: its session's text is its own."""
-        consumer = TranscriptFragmentConsumer(FragmentBuild(classes, files, owner))
+        consumer = TranscriptFragmentConsumer(FragmentBuild(classes, files, ThreadSpeaker(owner)))
         for event in events:
             consumer.project_value(event)
         resolved = resolve_sent(report for slot in consumer.slots for report in slot.sent_reports())
