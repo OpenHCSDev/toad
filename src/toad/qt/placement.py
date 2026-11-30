@@ -324,7 +324,7 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
         self.app = app
         search = SidebarFilter()
         self.menu = QtPanelMenu(SidebarState())
-        super().__init__(search, self.menu, parent)
+        super().__init__(search, self.menu, app.action_keys, parent)
         self._coordination_status = QtCoordinationStatus(self)
         self._comms_panel = QtThreadCommsPanel(app, search, self)
         self._plan_panel = QtPlan(self)

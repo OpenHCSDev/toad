@@ -31,14 +31,13 @@ from toad.private_native_cursor import HiddenCursorStatus
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.sidebar_tree import (
     ConversationRows,
+    DrawsChannels,
     GroupItem,
     HeldRowMenu,
     KeptLines,
-    OwnChannelLine,
     RowFittedTree,
     SidebarItem,
     WavingItem,
-    keep_members,
 )
 
 
@@ -139,7 +138,7 @@ class BranchFailureLine(SidebarItem):
         self.draw("", "What it runs could not be read", str(error).partition("\n")[0], str(error))
 
 
-class ThreadStrip(ReadsBusy, RowFittedTree, BranchView, SidebarSubscriber[Observing, FailedObservation],
+class ThreadStrip(ReadsBusy, RowFittedTree, BranchView, DrawsChannels, SidebarSubscriber[Observing, FailedObservation],
                   SessionStatusTitle, QtCoreObserver,
                   ConversationRows, metaclass=PyQtWidgetMeta):
     """A thread's bar: one head line and what it heads. The view's status thread binds the
@@ -243,29 +242,24 @@ class ThreadStrip(ReadsBusy, RowFittedTree, BranchView, SidebarSubscriber[Observ
         for index, text in enumerate(self.detail_lines()):
             members.keep(StatusDetailLine(index, text))
         StripLine.draw_nodes(self.branch, members, self)
-        self.draw_own_channel(members)
+        self.coordination.observation.observed().show_sidebar(self)
+        self.draw_channels(self.sidebar, members)
         for error in self.branch_failures:
             members.keep(BranchFailureLine(error))
 
+
+    @property
+    def channels_parent(self) -> ThreadHeadLine:
+        return self.head
+
+    def filter_changed(self, _text: str) -> None:
+        self.sync()
 
     def bind_observation(self, observed: Observing) -> None:
         self.sidebar = observed.sidebar
 
     def bind_failed_observation(self, observed: FailedObservation) -> None:
         """The bar keeps what it last showed while the bus cannot be read."""
-
-    def draw_own_channel(self, members: KeptLines) -> None:
-        """The thread's own channel and its members, as the sidebar draws a channel."""
-        self.coordination.observation.observed().show_sidebar(self)
-        model = self.sidebar
-        counts = self.app.settings.sidebar.unread_counts
-        for name, channel in self.shown_channels(model).items():
-            line = members.keep(OwnChannelLine.of(name, channel, counts=counts))
-            line.show_order(channel.order)
-            with KeptLines(line) as group:
-                keep_members(group, channel, channel.members, model.threads.rows,
-                             self.app.thread_actions.pending, counts)
-
 
 class OperationalThreadStrip(ThreadStrip):
     """The bar of a view that operates its thread, as Textual's `OperationalSessionDetails`: its

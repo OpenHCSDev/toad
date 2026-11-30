@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 
 from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel
 
@@ -11,6 +11,10 @@ from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel
 class OneChannelTree:
     """Shows the one channel `channel_name` says, listed or not, while the model has it. The name
     is asked for each time: a thread's own channel takes its thread's new name."""
+
+    def keeps_channel(self, name: str, matching_members: Collection[str]) -> bool:
+        """The one channel is what the tree is for: a search narrows its members."""
+        return True
 
     @abstractmethod
     def channel_name(self, model: SidebarModel) -> str:

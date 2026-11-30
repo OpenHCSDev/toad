@@ -41,10 +41,12 @@ from PySide6.QtWidgets import (
 from toad.client.session_tracker import SidebarState
 from toad.client.sidebar_filter import SidebarFilter, SidebarSearchField
 from toad.client.sidebar_panels import PanelMenuModel, PanelSpec, SidebarPanelCollapse, SidebarPanelColumn
+from toad.qt.action_shortcuts import ActionKeys
 from toad.qt.hints import QtCallbackHintTarget, QtHintTargetSource
 from toad.qt.lines import QtLineRenderer
 from toad.qt.metrics import UiGap, scaled_px
 from toad.qt.tap_flash import QtTextButton
+from toad.search_actions import ClearSidebarSearchAction
 
 
 class QtSidebarPanelFrame(SidebarPanelCollapse, QFrame, metaclass=PyQtWidgetMeta):
@@ -206,15 +208,18 @@ class QtSidebarSearch(SidebarSearchField, QtHintTargetSource, QLineEdit, metacla
             f" border: {border_w}px solid {focus_border}; }}",
         )
 
+    @property
+    def search_text(self) -> str:
+        return self.text()
+
     def show_search(self, text: str) -> None:
         self.setText(text)
 
-    def keyPressEvent(self, event) -> None:  # type: ignore[override]
-        if event.key() == Qt.Key.Key_Escape and self.text():
-            event.accept()
-            self.clear_search()
-            return
-        super().keyPressEvent(event)
+    def answer_keys(self, keys: ActionKeys) -> None:
+        """The field answers its declared keys while it has the focus, before a view holding
+        the same key."""
+        action = ClearSidebarSearchAction()
+        keys.bind(self, action, lambda: action.apply(self), context=self)
 
 
 class QtSidebarShell(QWidget):
@@ -224,11 +229,13 @@ class QtSidebarShell(QWidget):
     (`QtSidebarPanels`); the thread sidebar's are one picked at a time (`QtPanelMenu`), as
     Textual's `ThreadSidebar` composes a `PanelMenu`."""
 
-    def __init__(self, search: SidebarFilter, body: QWidget, parent: QWidget | None = None) -> None:
+    def __init__(self, search: SidebarFilter, body: QWidget, keys: ActionKeys,
+                 parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowFlags(Qt.WindowType.Widget)
         self.search = search
         self.search_input = QtSidebarSearch(search, self)
+        self.search_input.answer_keys(keys)
         self.body = body
         body.setParent(self)
         layout = QVBoxLayout(self)

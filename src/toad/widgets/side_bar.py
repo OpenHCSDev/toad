@@ -63,6 +63,7 @@ from toad.tone_paint import TonePaint
 from toad.widgets.selection import HoverSelection, ColourSelection
 from toad.client.session_tracker import SidebarState
 from toad.client.sidebar_filter import SidebarSearchField
+from toad.search_actions import ClearSidebarSearchAction
 from toad.client.sidebar_panels import PanelMenuModel, SidebarPanelCollapse
 from toad.thread_sidebar_declarations import ThreadSidebarContents
 from toad.sidebar_layout import (
@@ -833,14 +834,6 @@ class BandSplitHandle(
         self.split_to(self.drawn_percent + direction)
 
 
-class ClearSidebarSearchAction(WidgetAction):
-    """Clear the sidebar search text."""
-    keys = {TextEntryMode: ("escape",)}
-
-    def apply(self, context: SidebarSearch) -> None:
-        context.clear_search()
-
-
 class SidebarSearch(SidebarSearchField, DeclaredWidgetActions, widgets.Input, actions=(ClearSidebarSearchAction,)):
     """Sidebar text filter with a declared clear action and inherited theme colour roles."""
 
@@ -848,6 +841,10 @@ class SidebarSearch(SidebarSearchField, DeclaredWidgetActions, widgets.Input, ac
         NativeDeclaration.of(Styles.background, Variable(SidebarSearchField.search_background_colour.name)),
         NativeDeclaration.of(Styles.color, Variable(SidebarSearchField.search_foreground_colour.name)),
     )
+
+    @property
+    def search_text(self) -> str:
+        return self.value
 
     def show_search(self, text: str) -> None:
         self.value = text

@@ -13,6 +13,8 @@ View, not authority: renders Core's sidebar presentation model
 
 from __future__ import annotations
 
+from collections.abc import Collection
+
 from abc import abstractmethod
 
 from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel, ThreadRowModel
@@ -23,6 +25,7 @@ from toad.sidebar_rows import (
     ThreadLineText,
     ThreadRowFace,
 )
+from toad.client.sidebar_filter import SearchedChannels
 from toad.client.coordination_panel import CoordinationStateReport, CoordinationStatusView
 from toad.widget_actions import ActivationKeys
 from textual.content import Content
@@ -158,6 +161,7 @@ class ChannelGroup(ChannelGroupRows, SidebarGroup["ThreadRow"]):
     def members_toggled(self) -> None:
         """The channel's open state is the sidebar navigation's, kept by name."""
         self.sidebar.sidebar_state.expanded[self.row.target_name] = self.expanded
+        self.sidebar.group_toggled()
 
     def reveal_members(self) -> None:
         if not self.expanded:
@@ -343,6 +347,7 @@ class CoordinationStatus(
 
 
 class ChannelTree(
+    SearchedChannels,
     TargetMenuTree,
     SelectsTargets,
     FindsOpenViews,
@@ -381,6 +386,12 @@ class ChannelTree(
     def leading_rows(self) -> tuple[Widget, ...]:
         """Rows drawn before the channel groups."""
         return ()
+
+    def keeps_group(self, group: ChannelGroup, matching_keys: Collection) -> bool:
+        return self.keeps_channel(group.row.target_name, matching_keys)
+
+    def group_toggled(self) -> None:
+        """The reader opened or closed a channel."""
 
     def channels_synced(self, model: SidebarModel) -> None:
         """What this tree does of its own once a change has reached its groups."""

@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from abc import ABC, abstractmethod
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from contextlib import contextmanager
 from functools import (
     partial,
@@ -483,7 +483,7 @@ class SidebarGroup[RowT: "ListedRow"](MemberGroupLine, MemberRows[str], TargetRo
             return ()
         keys = self.matching_keys
         tree = self.reconciliation_tree
-        self.set_display_constraint("sidebar-search", bool(keys) or not tree.filter.text)
+        self.set_display_constraint("sidebar-search", tree.keeps_group(self, keys))
         self.member_container.set_display_constraint("members", self.members_visible)
         self._rows_pending = False
         self._step_full = False
@@ -519,9 +519,7 @@ class SearchFollower:
         # The sidebar wrote ``value`` into its filter first (`SideBar.watch_search` runs
         # before watchers); the tree lists through that one owner.
         self.filter = self.query_ancestor(SideBar).filter
-        with self.reconcile_members():
-            for group in self.navigation_groups:
-                group.sync_members(frozenset(group.member_keys))
+        self.sync_searched()
 
 
 class TargetTree(LineMenuTree, RowTree, HiddenActions, VisibleActions, StepsVerticalCursor, MovesHorizontalCursor,
@@ -532,6 +530,16 @@ class TargetTree(LineMenuTree, RowTree, HiddenActions, VisibleActions, StepsVert
     # The sidebar's search (`SidebarFilter`), which a searching tree takes from its sidebar
     # (`SearchFollower`); a tree outside one lists every row, in model order.
     filter: SidebarFilter = SidebarFilter()
+
+    def sync_searched(self) -> None:
+        """The search changed: every row may newly match or stop matching."""
+        with self.reconcile_members():
+            for group in self.navigation_groups:
+                group.sync_members(frozenset(group.member_keys))
+
+    def keeps_group(self, group: SidebarGroup, matching_keys: Collection) -> bool:
+        """Whether a search leaves the group in the list."""
+        return bool(matching_keys) or not self.filter.text
 
     def preserve_reader(self, placements: list[WidgetPlacement]) -> None:
         """A sidebar viewport may retain its reader across a native relayout."""
