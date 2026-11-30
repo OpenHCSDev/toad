@@ -1415,8 +1415,8 @@ class ThreadSidebar(ThreadSidebarContents[SideBar.Panel], SideBar):
     def roster_entries(self):
         return SideBar.panel_entries(self)
 
-    def action_entries(self, view):
-        return view.action_panels
+    def view_action_entries(self, view):
+        return view.view_action_panels
 
     def agent_settings_entries(self, view):
         return view.agent_settings_panels

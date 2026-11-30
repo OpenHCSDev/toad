@@ -10,14 +10,12 @@ from __future__ import annotations
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 from textual import containers, on, widgets
 from textual.app import ComposeResult
-from textual.binding import Binding
 from textual.widget import Widget
 from textual.widgets.option_list import Option
 from textual.widgets.selection_list import Selection
 
 from toad.client.interactive_dialog import (
     ConfirmDialogField,
-    DialogField,
     DialogSpec,
     InteractiveDialogOwner,
     MultiSelectDialogField,
@@ -25,6 +23,7 @@ from toad.client.interactive_dialog import (
     SingleSelectDialogField,
     TextDialogField,
 )
+from toad.widget_actions import DismissibleControl
 from toad.native_style import (
     FillWidth,
     MutedText,
@@ -90,6 +89,7 @@ class CancelDialogButton(DialogActionButton):
 
 
 class PromptDialog(
+    DismissibleControl,
     InteractiveDialogOwner,
     MroDispatch,
     SidePadding,
@@ -98,17 +98,13 @@ class PromptDialog(
 ):
     """Inline interactive dialog rendered in place of the prompt editor."""
 
-    BINDINGS = [
-        Binding("escape", "cancel_dialog", "Cancel", show=True),
-    ]
-
     def __init__(self) -> None:
         super().__init__()
         self.init_dialog_owner()
         self._error_widgets: dict[str, DialogErrorLabel] = {}
         self._other_multi_previous: dict[str, str] = {}
 
-    def action_cancel_dialog(self) -> None:
+    def dismiss_control(self) -> None:
         self.cancel_dialog()
 
     def present_dialog(self, spec: DialogSpec) -> None:

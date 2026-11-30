@@ -16,6 +16,7 @@ from textual.binding import Binding
 from textual.dom import DOMNode
 from textual import navigation
 from textual.screen import ModalScreen
+from textual.widgets._hints import HintHost
 
 ROOT = Path(__file__).resolve().parents[2] / 'src/toad'
 OWNER = ROOT / 'widget_actions.py'
@@ -101,6 +102,8 @@ def textual_operations() -> frozenset[str]:
             yield from walk(sub)
     textual = [cls for cls in walk(DOMNode) if cls.__module__.startswith('textual.')]
     return frozenset((
+        # Qt's window answers the same hint operations Textual's host declares.
+        *(name for name in vars(HintHost) if name.startswith('action_')),
         *(name for cls in textual if issubclass(cls, navigation.Navigable)
           for name in vars(cls) if name.startswith('action_')),
         *(binding.action.__name__ for cls in textual

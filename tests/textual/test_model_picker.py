@@ -13,6 +13,7 @@ from acp.schema import (
 from support.agents import AppAgents, command
 from textual import events
 from textual.pilot import _get_mouse_message_arguments
+from textual.widgets._select import SelectCurrent
 
 from formbridge.key_declarations import TextEntryMode
 from toad.acp.agent import Agent
@@ -361,7 +362,10 @@ async def test_model_settings_remain_reachable_after_scrolling_the_catalogue(wor
             assert await picker.pilot.click(
                 scrollbar, offset=(0, scrollbar.size.height - 2)
             )
-        await picker.pilot.click(service, offset=(service.size.width - 2, 1))
+        # The form scrolls under the Done bar; the field is clicked where nothing covers it.
+        shown = service.query_one(SelectCurrent)
+        await picker.ui.until_clickable(shown, (2, 1), why="the Service tier field")
+        await picker.pilot.click(shown, offset=(2, 1))
         await picker.ui.until(lambda: service.expanded, why="the pointer-opened service choices")
         await picker.ui.click("Priority")
         await picker.ui.until(
@@ -374,14 +378,19 @@ async def test_model_settings_remain_reachable_after_scrolling_the_catalogue(wor
             why="the form after the service-tier selection",
         )
 
+        # Each choice recomposes the panel; its Done is the one of the last.
+        await picker.ui.until(lambda: picker.widget.query(FinishSessionSettings), why="the rebuilt panel's Done")
         done = picker.widget.query_one(FinishSessionSettings)
         await picker.focus_with_tab(done)
         await picker.ui.press("enter")
         await picker.ui.until(lambda: not picker.widget.is_open, why="keyboard Done")
 
         await picker.open_with_command()
-        done = picker.widget.query_one(FinishSessionSettings)
-        assert await picker.pilot.click(done)
+        await picker.ui.until(
+            lambda: any(picker.ui.clickable(done, (4, 1)) and done.accepts_press
+                        for done in picker.widget.query(FinishSessionSettings)),
+            why="the reopened panel's Done drawn and done showing its last press")
+        assert await picker.pilot.click(picker.widget.query_one(FinishSessionSettings), offset=(4, 1))
         await picker.ui.until(lambda: not picker.widget.is_open, why="pointer Done")
         assert picker.agent.values == {
             "model": GPT,

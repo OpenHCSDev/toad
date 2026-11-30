@@ -9,6 +9,9 @@ of a concrete implementation further along — so the real behaviour silently ne
 Only SIBLING shadows count: an empty method on a base that is not a subclass of the class
 holding the real implementation. A subclass emptying its own parent's method (a null object or
 a state that ignores an event) is deliberate and is not reported.
+A plain value does the same to a descriptor: `model_history_scope: str = ""` on a mixin hid the
+conversation's reactive of that name, and the picker never listed a recent model (2026-11-23 to
+2026-11-30).
 An intended "no-op default" on a mixin must be spelled so it cannot hide anything: make it
 `@abstractmethod`, give it a real body, or delete it.
 
@@ -26,7 +29,10 @@ import pkgutil
 import sys
 import textwrap
 
-KNOWN_SHADOWS: dict[str, str] = {}
+KNOWN_SHADOWS: dict[str, str] = {
+    "toad.tone_paint.TonePaint.paint_background": "a multi-line field loses its frame's surface",
+    "toad.tone_paint.TonePaint.paint_foreground": "Textual's layer answers None there too",
+}
 
 
 def empty_body(function) -> bool:
@@ -59,6 +65,36 @@ def plain_function(value):
     return value if inspect.isfunction(value) else None
 
 
+def answers_reads(value) -> bool:
+    """Whether a class attribute answers reads or writes itself: a property or a reactive."""
+    return hasattr(type(value), "__get__") and hasattr(type(value), "__set__")
+
+
+def placeholder(value) -> bool:
+    """An empty value standing where a sibling may hold real state; a stated one is a declaration."""
+    return value is None or (isinstance(value, (str, bytes, bool, int, float, tuple, frozenset)) and not value)
+
+
+def hidden_state(cls: type) -> dict[str, str]:
+    """Placeholders this class's MRO puts ahead of a sibling's property or reactive."""
+    found: dict[str, str] = {}
+    toad_mro = [base for base in cls.__mro__ if base.__module__.startswith("toad")]
+    for index, owner in enumerate(toad_mro):
+        for name, value in vars(owner).items():
+            if name.startswith("__") or not placeholder(value):
+                continue
+            if any(name in vars(earlier) for earlier in toad_mro[:index]):
+                continue
+            for later in cls.__mro__[cls.__mro__.index(owner) + 1:]:
+                if name in vars(later):
+                    if answers_reads(vars(later)[name]) and not getattr(vars(later)[name], "__isabstractmethod__", False) \
+                            and not issubclass(owner, later):
+                        key = f"{owner.__module__}.{owner.__qualname__}.{name}"
+                        found[key] = f"hides {later.__module__}.{later.__qualname__}.{name} in {cls.__module__}.{cls.__qualname__}"
+                    break
+    return found
+
+
 def classes() -> dict[str, type]:
     package = importlib.import_module("toad")
     found: dict[str, type] = {}
@@ -73,6 +109,8 @@ def classes() -> dict[str, type]:
 def shadows() -> dict[str, str]:
     found: dict[str, str] = {}
     for path, cls in classes().items():
+        for key, hides in hidden_state(cls).items():
+            found.setdefault(key, hides)
         toad_mro = [base for base in cls.__mro__ if base.__module__.startswith("toad")]
         for index, owner in enumerate(toad_mro):
             for name, value in vars(owner).items():
@@ -102,7 +140,7 @@ def main() -> int:
         print(f"NEW SHADOW  {key} {found[key]}")
     for key in fixed:
         print(f"FIXED       {key} no longer shadows anything: delete its KNOWN_SHADOWS line")
-    print(f"empty methods shadowing real ones: {len(found)} (baseline {len(KNOWN_SHADOWS)})")
+    print(f"empty methods and placeholders shadowing real ones: {len(found)} (baseline {len(KNOWN_SHADOWS)})")
     return 1 if new or fixed else 0
 
 

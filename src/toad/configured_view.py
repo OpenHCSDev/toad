@@ -236,7 +236,7 @@ class ConfiguredView(ViewSettingsScope):
         return self.id
 
     @property
-    def action_panels(self):
+    def view_action_panels(self):
         panel = ViewActionsPanel.panel_spec
         return (SideBar.Panel(title=panel.title, widget=ViewActions(self), id=panel.id, flex=panel.flex),)
 

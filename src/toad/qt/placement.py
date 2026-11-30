@@ -401,7 +401,7 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
     def roster_entries(self) -> tuple[QtPanelEntry, ...]:
         return self._roster
 
-    def action_entries(self, view) -> tuple[QtPanelEntry, ...]:
+    def view_action_entries(self, view) -> tuple[QtPanelEntry, ...]:
         return (
             QtPanelEntry(
                 ViewActionsPanel.panel_spec,
