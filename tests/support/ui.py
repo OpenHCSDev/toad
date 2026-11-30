@@ -319,6 +319,11 @@ class TextualUi(AppAgents, Ui):
         options.highlighted = [item.action for item in options.options].index(action)
         await self.pilot.press("enter")
 
+    async def choose_menu_label(self, label: str) -> None:
+        """Choose the open context menu's row a reader sees as ``label``."""
+        offered = await self.menu(f"the menu offering {label!r}")
+        await self.choose_menu_action(next(action for action, shown in offered.items() if shown == label))
+
     @staticmethod
     def menu_command(item) -> str:
         """The slash name of the command a pointer-menu row runs (its `CommandRun`)."""

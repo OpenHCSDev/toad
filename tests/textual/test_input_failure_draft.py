@@ -182,8 +182,8 @@ async def test_a_sent_message_scrolled_past_by_a_long_reply_still_retires_from_t
         with patch.object(BusSubmissionExecution, "commit", commit_then_reply):
             worker = await chat.submissions.submit(UserInputSubmitted("SCROLLED_PAST_SEND"))
             await worker.wait()
-            await ui.until(lambda: ui.shows("reply line 79") and not chat.submissions.delivering,
-                           why="the long reply drawn and the sent message retired")
+            await ui.until(lambda: ui.shows("reply line 0") and not chat.submissions.delivering,
+                           why="the long reply drawn from its top and the sent message retired")
         assert not ui.shows("SCROLLED_PAST_SEND")
 
 

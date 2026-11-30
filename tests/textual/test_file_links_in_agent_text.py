@@ -80,8 +80,7 @@ async def test_right_clicking_a_file_link_offers_to_copy_its_full_path(workspace
         x, y = ui._cell_of("Relative", 0)
         assert await pilot.click(offset=(x, y), button=3)
         await ui.until(lambda: isinstance(app.screen, ContextMenu), why="the link menu")
-        assert "copy_path" in await ui.menu("the file-link menu options")
-        await ui.choose_menu_action("copy_path")
+        await ui.choose_menu_label("Copy full path")
         await ui.until(lambda: app.clipboard == str(path), why="the full path in the clipboard")
         assert ui.selected_tab == owner
 

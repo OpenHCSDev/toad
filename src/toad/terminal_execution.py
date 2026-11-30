@@ -486,7 +486,7 @@ class TerminalExecution:
         finally:
             self.state.show_cursor = False
             # The task's result becomes authoritative only after this returns.
-            asyncio.get_running_loop().call_soon(self.project, None, None)
+            asyncio.get_running_loop().call_soon(self.project, ansi.WholeTerminal())
 
     async def write_stdin(self, text: str | bytes, hide_echo: bool = False):
         data = text.encode("utf-8", "ignore") if isinstance(text, str) else text

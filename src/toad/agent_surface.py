@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from toad.ansi import TerminalState
     from toad.answer import Answer
     from toad.core.link_context_changed import CoreEventStream
-    from toad.core_event_carrier import CoreEventMessage
+    from toad.core.link_context_changed import Publication
     from toad.shell_output import ShellOutput
     from toad.terminal_execution import TerminalExecution
     from toad.widgets.conversation import Conversation
@@ -43,7 +43,7 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
 
     async def _post_native(
         self,
-        message: CoreEventMessage,
+        message: Publication,
         target: Conversation,
         widget: Widget,
         retirement: AsyncExitStack,

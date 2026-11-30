@@ -78,5 +78,5 @@ async def test_a_sent_message_scrolled_past_by_a_long_reply_leaves_the_preview(w
         chat = ui.app.selected_session.query_one(CommsChatView)
         with patch.object(BusSubmissionExecution, "commit", commit_then_reply):
             await chat.submissions.received(UserInputSubmitted("SCROLLED_PAST_PREVIEW"))()
-            await ui.until(lambda: ui.shows("reply line 79") and not chat.submissions.previewed,
-                           why="the long reply drawn and the sent message gone from the preview")
+            await ui.until(lambda: ui.shows("reply line 0") and not chat.submissions.previewed,
+                           why="the long reply drawn from its top and the sent message gone from the preview")
