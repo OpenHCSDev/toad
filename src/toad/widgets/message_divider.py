@@ -40,7 +40,7 @@ from toad.widgets.transcript_lines import (
 from toad.client.fragments import FragmentToggle
 from toad.client.history_changes import HeaderPin, PinsMessageHeader
 from toad.client.agent_activity import AgentActivityPresentation
-from textual.events import Click, Mount
+from textual.events import Mount
 from textual import on
 
 
@@ -102,7 +102,7 @@ class ConversationLineBlock(BlockContent, LineBlockRow):
 
 class StickyHeader(HeaderPin, StartsHidden, ScreenOverlay, LineBlockRow):
     """`HeaderPin` as line blocks docked over the window's top row, drawn as the flow draws the
-    messages' own header blocks. A click on a stacked header opens its message."""
+    message's own header block."""
 
     ALLOW_SELECT = False
 
@@ -132,20 +132,11 @@ class StickyHeader(HeaderPin, StartsHidden, ScreenOverlay, LineBlockRow):
     @handles(FragmentToggle)
     def toggle_pinned_fragment(self, link: FragmentToggle) -> None:
         """Clicking ▼, the route arrow, or the outside rules on the top row's own pinned header
-        toggles its fragment in the owning page view; stacked burst headers open instead."""
-        if link.key in self.stacked.keys:
-            return
+        toggles its fragment in the owning page view."""
         for page in self.window.page_views:
             if any(fragment.key == link.key for fragment in page.toggleable_fragments()):
                 page.toggle_fragment(link)
                 return
-
-    @on(Click)
-    def open_header(self, event: Click) -> None:
-        """The header under the click opens its message, as a tap on Qt's pin does."""
-        span = self.prepared_lines(self.size.width).block_span(lambda span: span.contains(event.y))
-        if span.open_pinned(self.window):
-            event.stop()
 
     def show_pin(self, shown: bool) -> None:
         self.display = shown

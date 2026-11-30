@@ -981,7 +981,6 @@ def test_parallel_render_and_hold_touch_link_priority_and_text_tap_inversion(mon
     pinned_doc.setTextWidth(360)
     pinned_doc.setHtml(renderer.html(frag.pinned_dividers))
     sticky_parent = QWidget()
-    fake_win.open_pinned.return_value = False
     fake_win.top_page.return_value.collapse_link.return_value = frag.collapse_link
     sticky = QtStickyHeader.__new__(QtStickyHeader)
     QWidget.__init__(sticky, sticky_parent)

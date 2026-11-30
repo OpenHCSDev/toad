@@ -1424,10 +1424,10 @@ class QtRowUnderTop(QtTopRow):
         fragment = self.fragment
         dividers = fragment.pinned_dividers
         if not dividers:
-            return PinnedHeader((), self.left, self.width, fragment.key.source)
+            return PinnedHeader((), self.left, self.width)
         threshold = self.window.rows.header_pin_threshold(fragment, self.window.font(), self.width)
         headers = dividers if threshold is not None and self.into >= threshold else ()
-        return PinnedHeader(headers, self.left, self.width, fragment.key.source)
+        return PinnedHeader(headers, self.left, self.width)
 
 
 @dataclass(frozen=True)
@@ -1450,8 +1450,7 @@ class QtStickyHeader(HeaderPin, QWidget):
     """`HeaderPin` floated over the history's top edge, drawn by the history rows' own
     delegate. Always `WA_TransparentForMouseEvents` so finger drags starting on the pinned
     header route straight to `QScroller` on the viewport; taps are dispatched from
-    `QtHistoryWindow._row_tapped` into `handle_tap` (stacked burst opens, `@sender`/`#target`
-    links, and `▼`/divider collapse), with live text-color inversion on the tapped span."""
+    `QtHistoryWindow._row_tapped` into `handle_tap` (`@sender`/`#target` links, and `▼`/divider collapse), with live text-color inversion on the tapped span."""
 
     _MAX_LAID_OUT = 32
     _MAX_PIXMAPS = 16
@@ -1518,19 +1517,15 @@ class QtStickyHeader(HeaderPin, QWidget):
 
     def handle_tap(self, local: QPoint) -> bool:
         """Handle a tap at `local` (widget coordinates) on the pinned header:
-        1. Stacked burst headers open their message (`open_pinned`).
-        2. Explicit anchors (`@sender`, `#target`, `▼` disclosure) dispatch their link and
+        1. Explicit anchors (`@sender`, `#target`, `▼` disclosure) dispatch their link and
            invert the tapped span text.
-        3. Tapping anywhere else on a bus message's pinned header collapses/expands it and
+        2. Tapping anywhere else on a bus message's pinned header collapses/expands it and
            inverts the pinned header text."""
         y, top = local.y(), 0
         window = self.history_window
         for index, document in enumerate(self.documents):
             doc_h = int(document.size().height())
             if y < top + doc_h:
-                if window.open_pinned(index):
-                    window._set_tap_highlight(PinnedHeaderTapHighlight(index))
-                    return True
                 tapped = window._tapped_link_in_document(document, local.x(), y - top, self.width(), doc_h)
                 if tapped is not None:
                     link, href = tapped
@@ -2430,7 +2425,7 @@ class QtHistoryWindow(
         display frames keeps `QListView::indexAt` out of 90-240 Hz touch ticks."""
         # Every offset pins, the window's own as well as the reader's: a glide down into a tall
         # arrival moves the top row into it, and skipping the window's own offsets left the
-        # arrival's header unpinned and its burst unstacked (Tristan, Android, 2026-11-18).
+        # arrival's header unpinned (Tristan, Android, 2026-11-18).
         self._schedule_scroll_frame()
         moved, self._scrolled_to = value - self._scrolled_to, value
         if moved and self.tap_highlight is not NO_TAP_HIGHLIGHT:
