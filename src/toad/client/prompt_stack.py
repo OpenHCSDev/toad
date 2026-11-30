@@ -71,9 +71,9 @@ class SessionStatusTitle(MroProjection[type[LineRole]]):
 
     inspect_label: ClassVar[str] = "Inspect session"
 
-    @abstractmethod
     async def inspect(self) -> None:
-        """Open the session details of the view this row belongs to."""
+        """Open the session details of the view this row belongs to; a view without any has none
+        to open."""
 
     @handles(ThreadPresentationStatus)
     def idle_role(self, status) -> type[LineRole]:
@@ -95,11 +95,6 @@ class SessionStatusTitle(MroProjection[type[LineRole]]):
         """The title's ink: the row's status as the saved-history cursor presents it."""
         return self.project_value(cursor.present_status(row.status))
 
-    @property
-    def title_names(self) -> tuple[str, ...]:
-        """The operational row is its own session; its status leads the title."""
-        return ()
-
     def summary_title(self, row: ThreadStatusModel, history: Iterable[str], delivery: DeliveryView) -> str:
         """The collapsed row: its status, saved history and what delivery has to say.
 
@@ -107,7 +102,7 @@ class SessionStatusTitle(MroProjection[type[LineRole]]):
         the notice count itself while the bar inside the expanded contents spelled the same
         count its own way. One owner now, joined by whoever is joining."""
         return " · ".join((
-            *self.title_names, *row.summary, *history,
+            *row.summary, *history,
             *delivery.parts(),
             *(("Delivery unavailable",) if delivery.error else ()),
         ))

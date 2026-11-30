@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QTreeWidget,
     QTreeWidgetItem,
+    QTreeWidgetItemIterator,
     QWidget,
 )
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
@@ -1056,16 +1057,11 @@ class RowFittedTree(FittedRowTree):
         self.fit_rows()
 
     def _fit_key(self) -> tuple:
-        count = self.topLevelItemCount()
-        return (
-            self.width(),
-            count,
-            tuple(
-                (item.isExpanded(), item.childCount())
-                for index in range(count)
-                if (item := self.topLevelItem(index)) is not None
-            ),
-        )
+        lines, at = [], QTreeWidgetItemIterator(self)
+        while (line := at.value()) is not None:
+            lines.append((line.isExpanded(), line.childCount()))
+            at += 1
+        return self.width(), self.topLevelItemCount(), tuple(lines)
 
     def fit_rows(self) -> None:
         """As tall as its shown lines, up to `most_rows` of them. Skips `doItemsLayout()`

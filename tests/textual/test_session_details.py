@@ -1,4 +1,4 @@
-"""Textual-facing: the session details disclosure (a Textual Collapsible) takes one row when closed, a bounded height when open, and sits above the composer without moving the draft."""
+"""Textual-facing: the session details disclosure (a Textual Collapsible) takes two rows when closed, a bounded height when open, and sits above the composer without moving the draft."""
 
 import pytest
 from agent_comms.input_attempt import UnobservedInputDeliveryScope
@@ -18,11 +18,11 @@ from toad.client.line_blocks import NoticeRole
 from toad.private_native_cursor import NoneCursorStatus
 from toad.widgets.input_delivery import InputDeliveryBar
 from toad.widgets.native_history import NativeHistory
-from toad.widgets.session_details import SessionDetails, SessionDetailsContents
+from toad.widgets.session_details import SessionDetails
 
 
 @pytest.mark.parametrize("ansi", [False, True], ids=["rgb", "ansi"])
-async def test_details_are_one_row_until_opened_and_then_bounded(workspace, ansi):
+async def test_details_are_two_rows_until_opened_and_then_bounded(workspace, ansi):
     notifications = tuple(MessageNotification(
         FrozenRecipient("owner", "owner"), "peer", HarnessConsumedProgress(0), message=Message("peer", "#comms", f"Notice {index}: " + "body " * 30,
                                                  InfoKind, seq=index + 1),
@@ -49,13 +49,13 @@ async def test_details_are_one_row_until_opened_and_then_bounded(workspace, ansi
         app.ansi_color = ansi
         await app.push_screen(Example())
         details.show(row.with_delivery(delivery.delivery))
-        await ui.until(lambda: details.size.height, why="the details row")
+        await ui.until(lambda: details.size.height, why="the details rows")
         composer = app.screen.query_one(Input)
-        assert details.collapsed and details.size.height == 1
+        assert details.collapsed and details.size.height == 2
         frame = ui.visible_text()
         # SessionDetails.summary_title owns the live caption; there is no fixed one.
         title = details.title.plain
-        assert title and title in frame
+        assert title and all(line.strip() in frame for line in title.split("\n"))
         # Delivery's own words, not a copy of them. The title used to read "5 notices" for
         # five notices that were CLEARED, one phrase answering two questions (IDEN-1); it
         # now joins the parts delivery itself supplies.
@@ -72,7 +72,7 @@ async def test_details_are_one_row_until_opened_and_then_bounded(workspace, ansi
 
         assert await pilot.click(details.query_one("CollapsibleTitle"))
         await ui.step()
-        assert not details.collapsed and details.size.height <= SessionDetailsContents.DETAIL_ROWS + 1
+        assert not details.collapsed and details.size.height <= app.screen.size.height // 3 + 2
         assert "Recent incoming messages" in str(details.notifications.render())
         history.scroll_visible(animate=False, immediate=True)
         await ui.step()
@@ -83,8 +83,11 @@ async def test_details_are_one_row_until_opened_and_then_bounded(workspace, ansi
         delivery.delivery = delivery.delivery.failed(OSError("Could not read delivery state"))
         details.show(row.with_delivery(delivery.delivery))
         await ui.step()
-        assert details.size.height == 1
-        assert details.title.is_same(Content.styled(details.title.plain, app.colours.style(NoticeRole)))
+        assert details.size.height == 2
+        name, status = details.title.plain.split("\n")
+        assert name == "owner"
+        assert details.title.is_same(Content.assemble(
+            name, "\n", Content.styled(status, app.colours.style(NoticeRole))))
         assert "Delivery unavailable" in str(details.title)
         assert composer.value == "Untouched draft"
         assert history.status is NoneCursorStatus

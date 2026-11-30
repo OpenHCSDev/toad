@@ -223,8 +223,9 @@ async def test_textual_prompt_dialog_renders_and_submits_multi_select() -> None:
         assert dialog.display is True
         # Missing required multi-select fails validation before toggling.
         assert dialog.commit_dialog() is False
-        assert "targets" in dialog.dialog_errors
+        assert set(dialog.dialog_errors) == {"mode", "targets"}, "nothing is chosen for the person"
 
+        dialog.set_dialog_value("mode", "fast")
         dialog.toggle_dialog_option("targets", "tui", True)
         dialog.toggle_dialog_option("targets", "android", True)
         await pilot.click("#dialog-submit")

@@ -1,4 +1,5 @@
-"""One live status row expands the session's source and delivery details."""
+"""The bar above a thread's composer: the thread over its status, opening on what it heads, its
+recent messages and its delivery."""
 
 from __future__ import annotations
 
@@ -26,11 +27,20 @@ from toad.native_style import (
     ScrollsVertically,
     SidePadding,
 )
-from toad.widgets.input_delivery import DetailAction, InputDeliveryBar
+from toad.client.branch_view import BranchView
+from toad.client.menu_entry import MenuEntry
+from toad.client.sidebar_lines import DetailedLine
+from toad.client.thread_branch import BranchObservation
+from toad.flash_host import FlashHost
+from toad.widgets.comms_menu import ActionMenu
+from toad.widgets.thread_branch import BranchTree
+from toad.widgets.input_delivery import InputDeliveryBar
 from toad.widgets.native_history import NativeHistory
 from toad.widgets.observed_thread_activity import ObservedThreadActivity
 from toad.client.session_history_details import SessionHistoryDetails
-from textual.events import Mount
+from textual._activation import ContextActivation
+from textual.events import Click, Mount, Show, Unmount
+from textual.geometry import Region
 from textual import on
 
 
@@ -38,11 +48,22 @@ if TYPE_CHECKING:
     from toad.widgets.conversation import Conversation
 
 
-class InspectSession(DetailAction):
-    """Opens the delivery details of the session its row names."""
+class StripTitle(ContextActivation, CollapsibleTitle):
+    """The thread heading its bar, over its status: a right click offers what its view does with it."""
 
-    async def act(self) -> None:
-        await self.query_ancestor(SessionDetails).inspect()
+    def context_activation(self, offset) -> None:
+        strip = self.query_ancestor(SessionDetails)
+        entries = strip.head_entries()
+        if entries:
+            ActionMenu.offer(self.screen, Region.from_offset(offset, (0, 0)), strip.head_name, entries)
+
+    @on(Click)
+    def offer_menu(self, event: Click) -> None:
+        """A right click opens the menu instead of the base's toggle."""
+        if event.button == 3:
+            event.prevent_default()
+            event.stop()
+            self.context_activation(event.screen_offset)
 
 
 class SessionDetailsContents(
@@ -51,13 +72,13 @@ class SessionDetailsContents(
     SidePadding,
     Collapsible.Contents,
 ):
-    """The disclosed details, bounded to a few scrolling rows."""
+    """What the bar discloses, bounded as the bar under a channel's composer is."""
 
-    DETAIL_ROWS = 8
+    MAX_HEIGHT = "33vh"
 
     def apply_native_layout(self) -> None:
         super().apply_native_layout()
-        self.styles.max_height = self.DETAIL_ROWS
+        self.styles.max_height = self.MAX_HEIGHT
 
 
 class SessionDetails(
@@ -68,6 +89,7 @@ class SessionDetails(
     NoMargin,
     TonePaint,
     Collapsible,
+    BranchView,
     ObservedThreadActivity,
     SessionStatusTitle,
 ):
@@ -85,10 +107,10 @@ class SessionDetails(
 
     def apply_native_layout(self) -> None:
         super().apply_native_layout()
-        # The disclosure owns its one-line status title.
+        # The disclosure owns its title: the thread over its status.
         title = self._title.styles
         title.width = "1fr"
-        title.height = 1
+        title.height = 2
         title.padding = (0, 1)
         title.text_wrap = "nowrap"
         title.text_overflow = "ellipsis"
@@ -102,26 +124,43 @@ class SessionDetails(
         self.history_details = SessionHistoryDetails(transcript, history)
         self.delivery = delivery
         self.notifications = Static("", markup=False)
+        self.branch_tree = BranchTree(self)
+        self.branch_observation = BranchObservation(self)
         super().__init__(
-            InspectSession(self.inspect_label, markup=False),
-            self.notifications, history, delivery,
+            self.notifications, self.branch_tree, history, delivery,
             title="", collapsed=True, id=self.DEFAULT_ID,
         )
+        self._title = StripTitle(
+            label=self._title.label, collapsed_symbol=self._title.collapsed_symbol,
+            expanded_symbol=self._title.expanded_symbol, collapsed=self.collapsed)
 
     def status_source(self) -> ThreadStatusModel:
         return self.row
 
-    async def inspect(self) -> None:
-        """Which session this row's details belong to.
+    @property
+    def form_view(self):
+        return self.query_ancestor(FlashHost)
 
-        A row inside the view it describes answers with that view. A row listing somebody
-        else, as the channel sidebar's peer rows do (channel_activity.py:80), reaches the
-        enclosing view instead of its own peer, which is the answer this walk has always
-        given and is why the question belongs to the member rather than to the tree.
-        """
-        from toad.widgets.conversation import Conversation
+    @property
+    def head_name(self) -> str:
+        return self.row.name
 
-        await self.query_ancestor(Conversation).inspect_session()
+    @property
+    def on_screen(self) -> bool:
+        return self.is_attached and self.screen.is_current
+
+    def sync(self) -> None:
+        if self.is_attached and not self.is_leaving:
+            self._refresh_summary()
+            self.branch_tree.sync()
+
+    @on(Show)
+    def on_show(self) -> None:
+        self.branch_observation.invalidate()
+
+    @on(Unmount)
+    def on_unmount(self) -> None:
+        self.close_branch()
 
     @property
     def title_role(self) -> type[LineRole]:
@@ -130,6 +169,7 @@ class SessionDetails(
     @on(Mount)
     def on_mount(self) -> None:
         super().on_mount()
+        self.observe_stores()
         self.watch(self.history, "status", self._refresh_summary)
         self.watch(self.delivery, "delivery", self._refresh_summary)
         self._refresh_summary()
@@ -149,7 +189,9 @@ class SessionDetails(
         detail = self.detail_text(row)
         self.notifications.update(detail)
         self.notifications.display = bool(detail)
-        label = Content.styled(title, self.app.colours.style(self.title_role))
+        status = DetailedLine.detail_text(self.asked_line() or title)
+        label = Content.assemble(self.head_name, "\n", Content.styled(
+            status, self.app.colours.style(self.title_role)))
         # Native Content compares text and spans; no last-title/status mirror.
         if not Content.from_text(self.title, markup=False).is_same(label):
             self.title = label
@@ -167,16 +209,22 @@ class OperationalSessionDetails(SessionDetails):
         self.conversation = conversation
         super().__init__(**kwargs)
 
+    @property
+    def form_view(self):
+        return self.conversation
+
     async def inspect(self) -> None:
-        """This member holds its conversation, so it never asks the tree which one it is."""
         await self.conversation.inspect_session()
+
+    def head_entries(self) -> tuple[MenuEntry, ...]:
+        return (MenuEntry(self.inspect_label, lambda: self.run_worker(self.inspect())),)
 
     def status_source(self) -> ThreadStatusModel:
         return self.conversation.operational_sources.status_row(self.conversation)
 
 
 class ConversationSessionDetails(SessionDetails):
-    """The same observed status row opens its thread from a conversation."""
+    """A direct message's peer: its head's menu opens its thread."""
 
     DEFAULT_ID = None
 
@@ -184,21 +232,10 @@ class ConversationSessionDetails(SessionDetails):
         self.peer = peer
         super().__init__(history=NativeHistory(), delivery=InputDeliveryBar())
 
-    @property
-    def label(self) -> str:
-        return self.row.name
+    def head_entries(self) -> tuple[MenuEntry, ...]:
+        return (MenuEntry("Open thread", lambda: self.run_worker(self.open_thread())),)
 
-    @property
-    def title_names(self) -> tuple[str, ...]:
-        return (self.label,)
-
-    # Same name as Collapsible's decorated handler, so this one replaces it: the title opens the
-    # thread instead of toggling the section.
-    @on(CollapsibleTitle.Toggle)
-    async def _on_collapsible_title_toggle(self, event: CollapsibleTitle.Toggle) -> None:
-        event.prevent_default()
-        event.stop()
+    async def open_thread(self) -> None:
         context = self.query_ancestor(NavigationScope).navigation_owner.navigation_context
         await self.app.thread_navigation.open_named(
-            owner_mode=context.owner_mode, project_path=context.project_path,
-            name=self.label)
+            owner_mode=context.owner_mode, project_path=context.project_path, name=self.head_name)
