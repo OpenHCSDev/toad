@@ -380,7 +380,13 @@ class FragmentSlot(ABC):
         """The sent rows whose publication evidence this slot needs."""
         return ()
 
-    def fragments(self, resolved: ResolvedSent) -> tuple[TranscriptFragment, ...]:
+    def drawn_messages(self, resolved: ResolvedSent) -> frozenset[MessageReference]:
+        """The bus messages this slot draws as their own rows."""
+        return frozenset()
+
+    def fragments(self, resolved: ResolvedSent, drawn: frozenset[MessageReference]) -> tuple[TranscriptFragment, ...]:
+        """What the slot holds; `drawn` is every bus message another slot of the page already
+        draws as its own row, so none is drawn twice."""
         return self.unresolved()
 
     @abstractmethod
@@ -409,7 +415,10 @@ class SentSlot(BuiltSlot):
     def sent_reports(self) -> tuple[SentTranscript, ...]:
         return (self.report,)
 
-    def fragments(self, resolved: ResolvedSent) -> tuple[TranscriptFragment, ...]:
+    def drawn_messages(self, resolved: ResolvedSent) -> frozenset[MessageReference]:
+        return frozenset(row.message.reference for row in BUS_MESSAGE_ROW.project_value(resolved[self.report]))
+
+    def fragments(self, resolved: ResolvedSent, drawn: frozenset[MessageReference]) -> tuple[TranscriptFragment, ...]:
         builder = TranscriptFragmentConsumer(self.classes, self.files)
         builder.project_value(resolved[self.report])
         return builder.unresolved()
@@ -424,6 +433,9 @@ class TextSlot(FragmentSlot):
     budget: RenderBudget
     starts_activity: bool
     options: Mapping[str, object]
+
+    def drawn_messages(self, resolved: ResolvedSent) -> frozenset[MessageReference]:
+        return frozenset(row.message.reference for row in BUS_MESSAGE_ROW.project_value(self.event))
 
     def unresolved(self) -> tuple[TranscriptFragment, ...]:
         parts = self.kind.text_parts(PreparedMarkdownPart.capture(self.event.text), self.budget)
@@ -441,10 +453,13 @@ class TextSlot(FragmentSlot):
 
 @dataclass(eq=False)
 class ToolSlot(FragmentSlot):
-    """One tool call's events, gathered in the place of its first event."""
+    """One tool call's events, gathered in the place of its first event, followed by every
+    message the call published that no other row of the page draws: a message sent from a
+    tool is a message, drawn as one, and the call's output only refers to it."""
 
     starts_activity: bool
     classes: FragmentClasses
+    files: PageFiles
     events: list[ToolTranscript] = field(default_factory=list)
 
     @cached_property
@@ -458,13 +473,18 @@ class ToolSlot(FragmentSlot):
     def sent_reports(self) -> tuple[SentTranscript, ...]:
         return tuple(message for part in self.parts for message in part.sent_reports)
 
-    def fragments(self, resolved: ResolvedSent) -> tuple[TranscriptFragment, ...]:
+    def fragments(self, resolved: ResolvedSent, drawn: frozenset[MessageReference]) -> tuple[TranscriptFragment, ...]:
         parts = self.call.project_output(self.parts, partial(ToolOutput.apply_sent, resolved=resolved))
+        builder = TranscriptFragmentConsumer(self.classes, self.files)
+        for part in parts:
+            for sent in part.standalone_messages:
+                if sent.message.original.reference not in drawn:
+                    builder.project_value(sent.message)
         return (self.classes.tool(tuple(self.events), starts_agent_activity=self.starts_activity,
-                                  tool_call=self.call, output_parts=parts),)
+                                  tool_call=self.call, output_parts=parts), *builder.unresolved())
 
     def unresolved(self) -> tuple[TranscriptFragment, ...]:
-        return self.fragments({})
+        return self.fragments({}, frozenset())
 
 
 class BusMessageRow(MroProjection[tuple[MessageRow, ...]]):
@@ -542,7 +562,8 @@ class TranscriptFragmentConsumer(MroProjection[None]):
     def tool(self, event: ToolTranscript) -> None:
         if event.tool_call_id not in self.tools:
             # The call keeps the place of its first event.
-            self.tools[event.tool_call_id] = slot = ToolSlot(self.boundary.observe(event.category), self.classes)
+            self.tools[event.tool_call_id] = slot = ToolSlot(
+                self.boundary.observe(event.category), self.classes, self.files)
             self.slots.append(slot)
         self.tools[event.tool_call_id].events.append(event)
 
@@ -577,7 +598,8 @@ class FragmentPlan:
                         classes=classes, files=NO_PAGE_FILES)
 
     def fragments(self) -> tuple[TranscriptFragment, ...]:
-        return tuple(fragment for slot in self.slots for fragment in slot.fragments(self.resolved))
+        drawn = frozenset().union(*(slot.drawn_messages(self.resolved) for slot in self.slots))
+        return tuple(fragment for slot in self.slots for fragment in slot.fragments(self.resolved, drawn))
 
 
 def transcript_fragments(

@@ -240,7 +240,8 @@ class SentMessageToolOutputPart(LiteralToolOutputPart):
 
 @dataclass(frozen=True)
 class PublishedSentMessageToolOutputPart(LiteralToolOutputPart):
-    """A proved publication retains its source even without a separate body."""
+    """A proved publication: the message is drawn as its own row, so the call's output only
+    names it, with its route and time, and never draws its body a second time."""
 
     message: PublishedSentMessage
     literal: str
@@ -249,6 +250,10 @@ class PublishedSentMessageToolOutputPart(LiteralToolOutputPart):
     @property
     def standalone_messages(self):
         return (self,)
+
+    @cached_property
+    def line_blocks(self) -> tuple[LineBlock, ...]:
+        return (Body(f"Sent {self.row.route_text}", role=ToolOutputRole, bar=MutedRole),)
 
 
 @dataclass(frozen=True)
