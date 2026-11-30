@@ -19,13 +19,14 @@ from pyqt_reactive.widgets.shared.list_item_delegate import MultilinePreviewItem
 from pyqt_reactive.widgets.shared.list_item_text_rendering import PreparedTextLayout
 from pyqt_reactive.widgets.shared.tear_off_tab_widget import TearOffTabBar
 
-from ui_theme.effects import Band
+from ui_theme.effects import Amount, Band, Effect
 
 from toad.client import platform as toad_platform
 from toad.client.name_wave import BandCells, NameWave, PaintedRowTone, TitleMarquee
 from toad.motion import TAB_CLOSE, TAB_OPEN, TitleScroll, TransitionTarget
 from toad.qt.hints import QtCallbackHintTarget, QtHintTargetSource
 from toad.qt.tap_flash import QtTextButton
+from toad.qt.widget_animation import WidgetAnimation
 
 
 class QtWaveBandCache(BandCells):
@@ -383,14 +384,14 @@ class QtTabWave(QtClockedWave):
         self.bar.repaint_tab(self.mode)
 
 
-class TabTransition(TransitionTarget):
-    """A tab-bar transition whose animation visibility follows its owning ``bar``."""
+class TabTransition(WidgetAnimation, TransitionTarget):
+    """A tab-bar transition, seen while its ``bar`` is and stopped when its bar is destroyed."""
 
     bar: QtSessionTabBar
 
-    @property
-    def animation_visible(self) -> bool:
-        return self.bar.isVisible()
+    def start_on_bar(self, effect: Effect[Amount]) -> None:
+        self.bind_widget(self.bar, self.bar.clock)
+        self.start_transition(self.bar.clock, effect)
 
 
 class TabGrowth(TabTransition):
@@ -398,7 +399,7 @@ class TabGrowth(TabTransition):
 
     def __init__(self, bar: QtSessionTabBar, mode: str) -> None:
         self.bar, self.mode, self.share = bar, mode, 0.0
-        self.start_transition(bar.clock, TAB_OPEN)
+        self.start_on_bar(TAB_OPEN)
 
     def apply_amount(self, amount: float) -> None:
         self.share = amount
@@ -423,7 +424,7 @@ class TabGhost(TabTransition):
         self.picture.setGeometry(rect)
         self.picture.show()
         self.picture.raise_()
-        self.start_transition(bar.clock, TAB_CLOSE)
+        self.start_on_bar(TAB_CLOSE)
 
     def apply_amount(self, amount: float) -> None:
         width = round(self.rect.width() * amount)
@@ -953,6 +954,12 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
     def bold_line(self, shown: str, _width: int = 0) -> QTextLayout:
         """A working tab's title, bold, on one line."""
         return self.title_line(shown, bold=True)
+
+    def tabLayoutChange(self) -> None:
+        """Qt laid the tabs out again (one grew, closed, was renamed or moved): every remembered
+        title place is where its tab was."""
+        self._shown_titles.clear()
+        super().tabLayoutChange()
 
     def showEvent(self, event) -> None:  # type: ignore[override]
         super().showEvent(event)
