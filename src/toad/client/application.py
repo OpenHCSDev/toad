@@ -10,6 +10,7 @@ built again (switch_bus).
 
 from __future__ import annotations
 
+import sys
 import asyncio
 import json
 import time
@@ -458,7 +459,12 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost):
 
         First, work on this loop that fails with nobody waiting for it is shown from now on
         (`CommsHost.hear_lost_failures`), in both frontends: the Qt start alone asked for
-        it at first, and a frontend that does not ask keeps such failures to itself."""
+        it at first, and a frontend that does not ask keeps such failures to itself.
+
+        Background threads (Core reads, preparation, the live connection) give the GIL back
+        to the UI thread within 1 ms instead of Python's 5 ms: a third of a phone's frame. The
+        terminal app alone asked for it until 2026-11-30."""
+        sys.setswitchinterval(0.001)
         self.hear_lost_failures()
         self.coordination_access.start()
         self.begin_frontend()
