@@ -17,7 +17,18 @@ import shiboken6
 from agent_comms.messaging.mentions import MentionCandidate
 from agent_comms.messaging.message_files import FileUpload
 from PySide6.QtCore import QBuffer, QEvent, QIODevice, QMimeData, QPoint, QRectF, Qt, QTimer, Slot
-from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QKeyEvent, QPalette, QTextCharFormat, QTextCursor, QTransform
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QGuiApplication,
+    QImage,
+    QKeyEvent,
+    QPalette,
+    QTextCharFormat,
+    QTextCursor,
+    QTextLayout,
+    QTransform,
+)
 from pyqt_reactive.widgets.shared.list_item_delegate import LAYOUT_ROLE, MultilinePreviewItemDelegate
 from pyqt_reactive.widgets.shared.styled_text_layout import Segment, StyledTextLayout
 from PySide6.QtWidgets import (
@@ -372,6 +383,28 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtHintTargetSource):
     def visual_line_count(self) -> int:
         """Lines Qt actually laid out, including soft wraps inside one text block."""
         return max(1, ceil(self.document().size().height()))
+
+    def line_height(self) -> int:
+        """One line's height as this document's layout lays it out: a QTextLayout line in the
+        document's font. `fontMetrics().lineSpacing()` is the integer metric, and with a
+        fractional font size it is a pixel shorter than the line Qt draws, which left a
+        one-line editor a pixel short of its own text: a scroll range a touch drag moved by
+        half a line, cutting the text at the box's top."""
+        layout = QTextLayout("x", self.document().defaultFont())
+        layout.beginLayout()
+        line = layout.createLine()
+        layout.endLayout()
+        return ceil(line.height())
+
+    def document_margin(self) -> int:
+        return round(self.document().documentMargin())
+
+    def height_for(self, lines: int) -> int:
+        """This editor's height showing `lines` lines with no scroll range: the laid-out lines,
+        the document's margins and the widget's own frame, plus the one pixel QPlainTextEdit
+        asks for, since it keeps a scroll range until its viewport is strictly taller than its
+        lines and margin. A box one pixel short has a range a touch drag moves its text along."""
+        return self.line_height() * lines + 2 * self.document_margin() + 2 * self.frameWidth() + 1
 
     def _close_attached_mode(self, *_args) -> None:
         previous = self._attached_mode
@@ -917,7 +950,7 @@ class Composer(PromptSettingEffects, PromptComposer, MentionEditor, SubmitsContr
         self.frame.layout().setContentsMargins(left, top + room, right, bottom + max(2, room // 2))
         left, top, right, bottom = cells(box.label_padding)
         # The glyph's text sits on the editor's first line, below the document's own margin.
-        self.glyph.setContentsMargins(left, top + self.document_margin(), right, bottom)
+        self.glyph.setContentsMargins(left, top + self.editor.document_margin(), right, bottom)
         self.focus_changed(self.editor.hasFocus())
         self.fit_buttons()
         self.fit_height()
@@ -929,7 +962,7 @@ class Composer(PromptSettingEffects, PromptComposer, MentionEditor, SubmitsContr
         border = self.settings.ui.input.box.qt_border_pixels
         btn_h = max((button.height() for button in self.box_buttons if not button.isHidden()), default=0)
         strip_h = (btn_h + UiGap.tight) if btn_h else 0
-        return self.editor_height(1) + strip_h + padding.top() + padding.bottom() + border
+        return self.editor.height_for(1) + strip_h + padding.top() + padding.bottom() + border
 
     def add_box_button(self, button: QPushButton) -> None:
         """Dock a compact symbol button in the bottom-right strip under `self.editor` (Send
@@ -1047,13 +1080,13 @@ class Composer(PromptSettingEffects, PromptComposer, MentionEditor, SubmitsContr
         # only the number of explicit newlines, so one long phone-width paragraph stayed a
         # one-line editor while Qt wrapped five lines of text underneath it.
         typed = self.editor.visual_line_count()
-        line_spacing = self.editor.fontMetrics().lineSpacing()
-        doc_margin = self.document_margin()
+        line_spacing = self.editor.line_height()
+        doc_margin = self.editor.document_margin()
         viewport_h = self.visible_viewport_height()
         lines = self.visible_editor_lines(typed, viewport_h, line_spacing, 2 * doc_margin)
         self.editor.setVerticalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAsNeeded if typed > lines else Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.editor.setFixedHeight(self.editor_height(lines))
+        self.editor.setFixedHeight(self.editor.height_for(lines))
         if typed <= lines:
             # QPlainTextEdit scrolls down to line 1 while wrapping at 1-line height before
             # `fit_height` grows it; resetting to 0 brings line 0 back into view.
@@ -1121,13 +1154,6 @@ class Composer(PromptSettingEffects, PromptComposer, MentionEditor, SubmitsContr
 
     TOUCH_ROOM: ClassVar[int] = 16
     """Room the box adds around its text for a finger, split evenly above and below."""
-
-    def document_margin(self) -> int:
-        return round(self.editor.document().documentMargin())
-
-    def editor_height(self, lines: int) -> int:
-        """The editor's height showing `lines` lines: the lines and the document's margins."""
-        return self.editor.fontMetrics().lineSpacing() * lines + 2 * self.document_margin()
 
     @property
     def text(self) -> str:

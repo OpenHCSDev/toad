@@ -244,15 +244,15 @@ def test_composer_fit_height_resets_scroll_when_wrapped_lines_fit(monkeypatch):
     vbar = MagicMock()
     editor = MagicMock()
     editor.visual_line_count.return_value = 2
-    editor.fontMetrics.return_value.lineSpacing.return_value = 20
+    editor.line_height.return_value = 20
     editor.verticalScrollBar.return_value = vbar
+    editor.document_margin.return_value = 4
+    editor.height_for.return_value = 48
 
     composer = MagicMock()
     composer.editor = editor
-    composer.document_margin.return_value = 4
     composer.visible_viewport_height.return_value = 400
     composer.visible_editor_lines.return_value = 2
-    composer.editor_height.return_value = 48
 
     Composer.fit_height(composer)
     editor.setFixedHeight.assert_called_once_with(48)
@@ -672,7 +672,7 @@ def test_composer_docked_buttons_and_nav_separators_and_ime_inset_file(monkeypat
     composer.box_buttons = ()
     composer.font.return_value = frame.font()
     composer.fontMetrics.return_value = frame.fontMetrics()
-    composer.document_margin.return_value = 4
+    editor.document_margin = lambda: 4
     composer.fit_buttons = lambda: Composer.fit_buttons(composer)
     composer.fit_height = lambda: None
 
