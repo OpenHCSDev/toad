@@ -26,7 +26,7 @@ from toad.patch import DiffSettings
 from toad.qt.lines import QtLineRenderer
 from toad.qt.theme import offered_schemes
 from toad.qt.widget_animation import AnimationClock
-from toad.qt.window import (
+from toad.qt.sidebar_tree import (
     ChannelActivitySidebar,
     ChannelTreeSidebar,
     SelectedChannelLine,

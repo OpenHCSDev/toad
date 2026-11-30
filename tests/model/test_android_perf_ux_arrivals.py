@@ -26,7 +26,7 @@ from toad.qt.overlay_scrollbar import OverlayScrollBar
 from toad.qt.prompt_stack import QtInfoBar
 from toad.qt.theme import current_scheme
 from toad.qt.virtual_scroll import VirtualRowCanvas
-from toad.qt.window import ConversationRows, SidebarItem, TreeItemRows
+from toad.qt.sidebar_tree import ConversationRows, SidebarItem, TreeItemRows
 from ui_theme.clock import AnimationClock
 from toad.session_observation import GoalObservation, SessionObservation
 from toad.sidebar_placement import BottomSidebarEdge, HeightSidebarEdge
@@ -338,7 +338,7 @@ def test_android_ime_window_insets_and_jump_bar_multiline_size_hint(monkeypatch)
     #    ConversationRow.wave_visible returns False for collapsed/hidden rows.
     from PySide6.QtCore import QSize
     from PySide6.QtGui import QResizeEvent
-    from toad.qt.window import ConversationRow, ConversationRows
+    from toad.qt.sidebar_tree import ConversationRow, ConversationRows
     tree = ConversationRows.__new__(ConversationRows)
     from PySide6.QtWidgets import QTreeWidget, QTreeWidgetItem
     QTreeWidget.__init__(tree)
@@ -1057,7 +1057,7 @@ def test_wave2_scroll_perf_coalesced_loop_holds_async_opaque_scrollbar_and_row_f
     from toad.client.connection import RemoteCoreConnection
     from toad.markdown_links import ReferenceContext
     from toad.qt.client_start import CoalescedQEventLoop
-    from toad.qt.window import RowFittedTree
+    from toad.qt.sidebar_tree import RowFittedTree
 
     # 1. CoalescedQEventLoop drains multiple call_soon handles in one QTimer tick.
     app.setQuitOnLastWindowClosed(False)
@@ -1753,7 +1753,8 @@ def test_qt_bus_switcher_activates_rows_closes_on_submit_and_preserves_launch_co
     from toad.client.local_connection import LocalCoreConnection
     from toad.markdown_links import LinkContext, ReferenceContext
     from toad.qt.bus_switcher import QtBusSwitcher
-    from toad.qt.window import BusRow, OpenSection, QtToadApp
+    from toad.qt.sidebar_tree import BusRow, OpenSection
+    from toad.qt.window import QtToadApp
     from toad.client.session_tracker import SidebarState
     import inspect
 
