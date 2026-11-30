@@ -1,14 +1,16 @@
-From becfa363af0947b6ae368bd03593ee36b38e2d2b Mon Sep 17 00:00:00 2001
+From 4990c46648b13cf34464c0eba981c7f31e1556c7 Mon Sep 17 00:00:00 2001
 From: toolchain <toolchain@localhost>
 Date: Mon, 30 Nov 2026 03:52:12 -0500
 Subject: [PATCH] EXPERIMENT ONLY: count what happens to each tick
 
 ---
- src/gui/kernel/qplatformwindow.cpp | 41 ++++++++++++++++++++++++++++++
- 1 file changed, 41 insertions(+)
+ src/gui/kernel/qplatformwindow.cpp            | 65 +++++++++++++++++++
+ .../platform/egl/qeglplatformcontext.cpp      |  7 ++
+ .../qbackingstoredefaultcompositor.cpp        | 13 ++++
+ 3 files changed, 85 insertions(+)
 
 diff --git a/src/gui/kernel/qplatformwindow.cpp b/src/gui/kernel/qplatformwindow.cpp
-index bbe7c2f2..9311ddc0 100644
+index bbe7c2f2..7537a238 100644
 --- a/src/gui/kernel/qplatformwindow.cpp
 +++ b/src/gui/kernel/qplatformwindow.cpp
 @@ -20,6 +20,7 @@
@@ -27,7 +29,7 @@ index bbe7c2f2..9311ddc0 100644
              wanted.store(true, std::memory_order_release);
              wake(looper);
          }
-@@ -858,6 +860,36 @@ private:
+@@ -858,6 +860,55 @@ private:
                                    Qt::QueuedConnection);
      }
  
@@ -56,7 +58,26 @@ index bbe7c2f2..9311ddc0 100644
 +        line("drawing and handing over", drew);
 +        line("asked for before the tick", asked);
 +        line("since the tick before", gap);
++        line("  painting widgets", painted);
++        line("  recording the flush", recorded);
++        line("  GL commands and upload", executed);
++        line("  eglSwapBuffers", swapped);
 +    }
++    // 0 the flush begins, 1 its commands are recorded, 3 and 4 around the buffer swap, 2 it ends.
++    void mark(int which)
++    {
++        const int64_t time = now();
++        switch (which) {
++        case 0: bucket(painted, time - deliveryBegan); break;
++        case 1: bucket(recorded, time - lastMark); break;
++        case 3: bucket(executed, time - lastMark); break;
++        case 4: bucket(swapped, time - lastMark); break;
++        default: break;
++        }
++        lastMark = time;
++    }
++    int64_t deliveryBegan = 0, lastMark = 0;
++    Counts painted{}, recorded{}, executed{}, swapped{};
 +    int ticks = 0, held = 0;
 +    int64_t lastTick = 0, requestedAt = 0;
 +    Counts pickup{}, drew{}, asked{}, gap{};
@@ -64,7 +85,7 @@ index bbe7c2f2..9311ddc0 100644
      static int64_t now()
      {
          timespec time;
-@@ -868,6 +900,11 @@ private:
+@@ -868,6 +919,11 @@ private:
      void deliver(int64_t frameTime)
      {
          armed = false;
@@ -76,7 +97,7 @@ index bbe7c2f2..9311ddc0 100644
          const QList<QPointer<QWindow>> windows = std::exchange(waiting, {});
          const QScreen *screen = qApp->primaryScreen();
          const auto period = int64_t(1000000000 / qMax(60.0, screen ? screen->refreshRate() : 60.0));
-@@ -875,6 +912,7 @@ private:
+@@ -875,6 +931,7 @@ private:
          for (Surface &surface : surfaces)
              waits |= surface.waitsAt(frameTime, period);
          if (waits) {
@@ -84,11 +105,11 @@ index bbe7c2f2..9311ddc0 100644
              for (const auto &window : windows) {
                  if (window)
                      request(window);
-@@ -884,11 +922,14 @@ private:
+@@ -884,11 +941,14 @@ private:
          for (const auto &window : windows) {
              if (!window || !window->handle())
                  continue;
-+            const int64_t began = now();
++            const int64_t began = deliveryBegan = now();
              window->handle()->deliverUpdateRequest();
 +            bucket(drew, now() - began);
              // Delivery may be circumvented, or ask for another update.
@@ -99,6 +120,83 @@ index bbe7c2f2..9311ddc0 100644
      }
  
      QSemaphore started;
+@@ -931,6 +991,11 @@ ScreenTicks &screenTicks()
+ 
+ } // namespace
+ 
++void qt_android_frame_mark(int mark)
++{
++    screenTicks().mark(mark);
++}
++
+ void qt_android_frame_queued(const void *surface)
+ {
+     screenTicks().queued(surface);
+diff --git a/src/gui/opengl/platform/egl/qeglplatformcontext.cpp b/src/gui/opengl/platform/egl/qeglplatformcontext.cpp
+index ee25aa01..8a6f92de 100644
+--- a/src/gui/opengl/platform/egl/qeglplatformcontext.cpp
++++ b/src/gui/opengl/platform/egl/qeglplatformcontext.cpp
+@@ -565,6 +565,7 @@ void QEGLPlatformContext::doneCurrent()
+ 
+ #if defined(Q_OS_ANDROID)
+ void qt_android_frame_queued(const void *surface); // qplatformwindow.cpp
++void qt_android_frame_mark(int mark);
+ #endif
+ 
+ void QEGLPlatformContext::swapBuffers(QPlatformSurface *surface)
+@@ -572,7 +573,13 @@ void QEGLPlatformContext::swapBuffers(QPlatformSurface *surface)
+     eglBindAPI(m_api);
+     EGLSurface eglSurface = eglSurfaceForPlatformSurface(surface);
+     if (eglSurface != EGL_NO_SURFACE) { // skip if using surfaceless context
++#if defined(Q_OS_ANDROID)
++        qt_android_frame_mark(3);
++#endif
+         bool ok = eglSwapBuffers(m_eglDisplay, eglSurface);
++#if defined(Q_OS_ANDROID)
++        qt_android_frame_mark(4);
++#endif
+         if (!ok)
+             qWarning("QEGLPlatformContext: eglSwapBuffers failed: %x", eglGetError());
+ #if defined(Q_OS_ANDROID)
+diff --git a/src/gui/painting/qbackingstoredefaultcompositor.cpp b/src/gui/painting/qbackingstoredefaultcompositor.cpp
+index 289a701b..6d002386 100644
+--- a/src/gui/painting/qbackingstoredefaultcompositor.cpp
++++ b/src/gui/painting/qbackingstoredefaultcompositor.cpp
+@@ -13,6 +13,10 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
++#if defined(Q_OS_ANDROID)
++void qt_android_frame_mark(int mark); // qplatformwindow.cpp
++#endif
++
+ using namespace Qt::StringLiterals;
+ 
+ 
+@@ -663,6 +667,9 @@ QPlatformBackingStore::FlushResult QBackingStoreDefaultCompositor::flush(QPlatfo
+                                << "via swapchain" << swapchain;
+ 
+     QWindowPrivate::get(window)->lastComposeTime.start();
++#if defined(Q_OS_ANDROID)
++    qt_android_frame_mark(0);
++#endif
+ 
+     if (swapchain->currentPixelSize() != swapchain->surfacePixelSize()) {
+         if (!swapchain->createOrResize()) {
+@@ -854,7 +861,13 @@ QPlatformBackingStore::FlushResult QBackingStoreDefaultCompositor::flush(QPlatfo
+     } else
+         render();
+ 
++#if defined(Q_OS_ANDROID)
++    qt_android_frame_mark(1);
++#endif
+     const QRhi::FrameOpResult endResult = rhi->endFrame(swapchain);
++#if defined(Q_OS_ANDROID)
++    qt_android_frame_mark(2);
++#endif
+     if (endResult == QRhi::FrameOpDeviceLost)
+         return QPlatformBackingStore::FlushFailedDueToLostDevice;
+     if (endResult != QRhi::FrameOpSuccess)
 -- 
 2.54.0
 
