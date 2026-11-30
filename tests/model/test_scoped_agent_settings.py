@@ -33,6 +33,7 @@ from agent_comms.transport.tools.sidebar import (
 from objectstate import ObjectStateRegistry, set_base_config_type
 from PySide6.QtWidgets import QApplication, QWidget
 
+from toad.client.thread_settings_layer import ThreadLayer
 from toad.client.agent_settings_state import (
     AgentSettingsChain,
     AgentSettingsPanel,
@@ -52,7 +53,6 @@ from toad.navigation_target import (
     ThreadTarget,
 )
 from toad.preferences import SavedSettings, ToadSettings
-from toad.qt.acp_tab import QtAcpSessionView
 from toad.qt.config_window import ToadConfigWindow
 from toad.qt.forms import (
     QtChoicesEditor,
@@ -61,7 +61,6 @@ from toad.qt.forms import (
     QtObjectFormView,
     QtStructuredEditor,
 )
-from toad.qt.mailbox_view import QtMailboxView
 from toad.qt.placement import QtAgentSettingsProperties
 from toad.qt.settings_screen import QtSettingsScreen
 
@@ -94,7 +93,7 @@ def test_agent_settings_chain_inheritance_provenance_reset_and_forms(
     chain = AgentSettingsChain(
         projection,
         lambda s, u: emitted.append((s, u)),
-        thread_class=NativeThread,
+        layer=ThreadLayer(NativeThread),
     )
     try:
         assert chain.scopes == (global_scope, project_scope, channel_scope, thread_scope)
@@ -132,9 +131,8 @@ def test_agent_settings_chain_inheritance_provenance_reset_and_forms(
         assert qt_form.values["thread.service_tier"].source.text() == "Override for Thread toad-qt"
         assert qt_form.values["rule_gate.audit"].source.text() == "Built-in default"
 
-        # NativeThread thread_config_state binds LazyThreadSettings with live parent provenance.
-        native_cfg_state = chain.thread_config_state
-        assert native_cfg_state is not None
+        # A NativeThread layer binds LazyThreadSettings with live parent provenance.
+        (native_cfg_state,) = chain.thread_config_states
         assert native_cfg_state.parameters["service_tier"] is ServiceTier.PRIORITY
         assert native_cfg_state.parameters["thinking_level"] is None
         assert native_cfg_state.get_resolved_value("thinking_level") is LowThinkingLevel
@@ -173,11 +171,10 @@ def test_agent_settings_chain_inheritance_provenance_reset_and_forms(
     cli_chain = AgentSettingsChain(
         projection,
         lambda s, u: cli_emitted.append((s, u)),
-        thread_class=ExternalThread,
+        layer=ThreadLayer(ExternalThread),
     )
     try:
-        cli_cfg_state = cli_chain.thread_config_state
-        assert cli_cfg_state is not None
+        (cli_cfg_state,) = cli_chain.thread_config_states
         assert cli_cfg_state.parameters["transport"] is None
         assert cli_cfg_state.get_resolved_value("transport") is CliTransportMode.ZMQ_TCP
         src_scope, src_type = cli_cfg_state.get_provenance("transport")
@@ -233,7 +230,7 @@ def test_qt_agent_settings_panel_round_trip_config_window_and_scope_switch(
     view = SimpleNamespace(
         coordination_root=str(tmp_path),
         agent_settings_target=lambda: (ThreadSettingsScope("agent-comms", "toad-qt"), "#comms"),
-        agent_settings_thread_class=lambda: NativeThread,
+        thread_identity=SimpleNamespace(settings_layer=lambda _observed: ThreadLayer(NativeThread)),
     )
 
     async def exercise() -> None:
@@ -282,9 +279,6 @@ def test_qt_agent_settings_panel_round_trip_config_window_and_scope_switch(
 def test_qt_settings_screen_hosts_config_window_and_dm_tabs_declare_thread_subclasses(
     qt_app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert QtAcpSessionView.thread_class is NativeThread
-    assert QtMailboxView.thread_class is ExternalThread
-
     monkeypatch.setattr(SavedSettings, "path", classmethod(lambda cls: tmp_path / "toad.json"))
     saved = SavedSettings()
     app = SimpleNamespace(saved_settings=saved)
@@ -331,3 +325,4 @@ def test_navigation_target_agent_settings_scopes_and_labels() -> None:
     assert ChannelSettingsScope("agent-comms", "#comms").label == "Channel #comms"
     assert ThreadSettingsScope("agent-comms", "toad-qt").label == "Thread toad-qt"
     assert AgentSettingsPanel.panel_spec.title == "Agent settings"
+

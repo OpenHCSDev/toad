@@ -13,14 +13,11 @@ platform that cannot spawn agent processes never attaches one (`AgentProcesses`)
 
 from __future__ import annotations
 
-from functools import partial
 from operator import attrgetter
-from time import time_ns
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING
 
 from agent_comms.nominal.field_codec import NoAcpSessionId
 from agent_comms.registry.thread_model import ModelSelection
-from agent_comms.registry.threads import NativeThread, Thread
 from agent_comms.transport.tools.commands import ModelChanged
 from metaclass_registry.mro_dispatch import handles
 from PySide6.QtCore import QTimer
@@ -28,7 +25,6 @@ from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 
 from toad.agent import AgentBase
 from toad.agent_binding import AgentConnection
-from toad.client.db import DB
 from toad.client.model_selection import ModelChoice, merge_provider_model_choices
 from toad.client.session_entry import NativeSessionEntry
 from toad.client.session_scope import BoundSources
@@ -62,7 +58,6 @@ class QtAcpSessionView(
     """One agent session's tab: its identity line, the transcript through Qt's history
     window, the agent's live turn as rows, and the operational composer."""
 
-    thread_class: ClassVar[type[Thread]] = NativeThread
 
     def __init__(
         self,

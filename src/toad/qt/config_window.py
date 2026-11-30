@@ -66,12 +66,9 @@ class ToadConfigWindow(PresentedWindow, ConfigWindow):
             ScopedConfigTabSpec(state=chain.state_for(scope))
             for scope in chain.scopes
         ]
-        if chain.thread_config_state is not None:
-            tabs.append(ScopedConfigTabSpec(state=chain.thread_config_state))
+        tabs.extend(ScopedConfigTabSpec(state=state) for state in chain.thread_config_states)
         target_scope = chain.scopes[-1]
-        default_title = f"Agent Settings · {target_scope.label}"
-        if chain.thread_class is not None:
-            default_title = f"{default_title} ({chain.thread_class.tab_kind_label})"
+        default_title = f"Agent Settings · {target_scope.label}{chain.layer.title_suffix}"
         window = cls(
             tabs=tuple(tabs),
             color_scheme=color_scheme,
