@@ -33,6 +33,10 @@ class ActivityView:
     def working(self) -> bool:
         raise NotImplementedError
 
+    def sync(self) -> None:
+        """The conversation's `working()` answer may have changed: draw it. A view that does
+        not draw it has nothing to do."""
+
     def show_open_thread(self, name: str) -> None:
         """Show the row this process's own observation keeps for an open thread."""
         raise NotImplementedError

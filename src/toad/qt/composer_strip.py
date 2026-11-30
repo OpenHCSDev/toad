@@ -4,7 +4,6 @@ the bar beside a channel's composer is headed by the channel."""
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
 from abc import abstractmethod
 
 from agent_comms.acp_extension import TurnChangedUpdate
@@ -16,7 +15,7 @@ from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from toad.client.application import ClientApplication
 from toad.client.bus_selection import BusListing
 from toad.client.menu_entry import MenuEntry
-from toad.client.prompt_stack import SessionStatusTitle
+from toad.client.prompt_stack import ReadsBusy, SessionStatusTitle
 from toad.client.session_history_details import SessionHistoryDetails
 from toad.client.sidebar_lines import StripHeadLine
 from toad.client.subscribers import CallbackSubscription
@@ -41,7 +40,7 @@ class ThreadHeadLine(StripHeadLine, GroupItem, WavingItem):
     key = "__thread__"
 
     def present(self, strip: ThreadStrip) -> None:
-        self.busy = strip.working
+        self.busy = strip.read_busy()
         self.draw("", strip.head_name, strip.status_line(), "\n".join(strip.row.lines))
         if self.treeWidget() is not None:
             self.follow_activity(self.busy)
@@ -59,19 +58,21 @@ class StatusDetailLine(SidebarItem):
         self.draw("", text, "", text)
 
 
-class ThreadStrip(RowFittedTree, ObservedActivity, SessionStatusTitle, QtCoreObserver, ConversationRows,
-                  metaclass=PyQtWidgetMeta):
+class ThreadStrip(ReadsBusy, RowFittedTree, ObservedActivity, SessionStatusTitle, QtCoreObserver,
+                  ConversationRows, metaclass=PyQtWidgetMeta):
     """A thread's bar: one head line and what it heads. The view's status thread binds the
-    observed row into it; the bar is shown while the row has something to say."""
+    observed row into it; the bar is shown while the row has something to say or the view works,
+    and its head's name waves while the view works."""
 
     # A Qt client has no private native cursor, so saved-history status is hidden and
     # `SessionHistoryDetails` reads only the coverage.
     status = HiddenCursorStatus
     display = HiddenCursorStatus.visible
 
-    def __init__(self, app: ClientApplication, parent: QWidget | None = None) -> None:
-        super().__init__(app, parent)
-        self.app = app
+    def __init__(self, view) -> None:
+        self.view = view
+        self.app: ClientApplication = view.app
+        super().__init__(view.working, window=self.app)
         self.row = ThreadStatusModel.pending("")
         self.is_mounted = False
         self.head = ThreadHeadLine()
@@ -87,9 +88,9 @@ class ThreadStrip(RowFittedTree, ObservedActivity, SessionStatusTitle, QtCoreObs
     def status_line(self) -> str:
         """The head's second row."""
 
-    @abstractmethod
     def row_changed(self) -> None:
-        """What the view does once the bar shows another row."""
+        """The view works by the row the bar shows, so it syncs what shows that: this bar."""
+        self.view.sync_working()
 
     def detail_lines(self) -> tuple[str, ...]:
         """The status beyond its first line, under the head."""
@@ -115,11 +116,13 @@ class ThreadStrip(RowFittedTree, ObservedActivity, SessionStatusTitle, QtCoreObs
 
     def show(self, row: ThreadStatusModel) -> None:  # type: ignore[override]
         self.row = row
-        self.refresh_summary()
         self.row_changed()
 
+    def sync(self) -> None:
+        self.refresh_summary()
+
     def refresh_summary(self) -> None:
-        shown = self.shown(self.row)
+        shown = self.shown(self.row) or self.read_busy()
         if shown:
             self.redraw(self.draw_lines)
             self.fit_rows()
@@ -139,10 +142,9 @@ class OperationalThreadStrip(ThreadStrip):
     """The bar of a view that operates its thread, as Textual's `OperationalSessionDetails`: its
     status is joined by saved history, and its turns and session details are the view's."""
 
-    def __init__(self, view, app: ClientApplication) -> None:
-        self.view = view
+    def __init__(self, view) -> None:
         self.history_details = SessionHistoryDetails(view.transcript, self)
-        super().__init__(app)
+        super().__init__(view)
 
     @property
     def head_name(self) -> str:
@@ -158,7 +160,7 @@ class OperationalThreadStrip(ThreadStrip):
         self.view.turns.bound()
 
     def row_changed(self) -> None:
-        self.view.sync_working()
+        super().row_changed()
         self.view.present_thread_status()
 
     def status_line(self) -> str:
@@ -176,13 +178,6 @@ class OperationalThreadStrip(ThreadStrip):
 
 class PeerThreadStrip(ThreadStrip):
     """A direct message's peer, as Textual's `ConversationSessionDetails`."""
-
-    def __init__(self, app: ClientApplication, changed: Callable[[], None]) -> None:
-        self.row_changed_in_view = changed
-        super().__init__(app)
-
-    def row_changed(self) -> None:
-        self.row_changed_in_view()
 
     def status_line(self) -> str:
         return " · ".join(self.row.summary)

@@ -79,8 +79,6 @@ class QtThreadView(
 
     identity_line: ElidedLine | None = None
     """The title row every thread view shows at the top of its column."""
-    thread_activity: OperationalThreadStrip | None = None
-    """The thread's bar (Textual's `OperationalSessionDetails`): the thread over its status."""
     question: QtQuestion | None = None
     interactive_dialog: QtInteractiveDialog | None = None
     _model_dialog: QtModelChoiceDialog | None = None
@@ -150,12 +148,6 @@ class QtThreadView(
     @abstractmethod
     def composer_label(self) -> str:
         """What the composer's placeholder names."""
-
-    def sync_working(self) -> None:
-        """Textual's `Conversation._turn_changed`: the sweep, then the session details
-        read the observed row again."""
-        super().sync_working()
-        self.thread_activity.refresh_summary()
 
     def inspect_session(self) -> None:
         """Textual's `Conversation.inspect_session`: the session details over the view, the
@@ -245,18 +237,19 @@ class QtThreadView(
 
     def _setup_prompt_stack(self, app: QtToadApp, layout: QVBoxLayout, incarnation) -> None:
         """Mount, under the transcript, the rows Textual's `Conversation.compose` yields
-        after its window, in its order: flash, sweep, session status, goal bar, prompt.
+        after its window, in its order: flash, session status, goal bar, prompt. The session status is the thread's
+        bar, whose name waves while the view works, so there is no sweep row.
 
         The composer is built once the transcript has painted (`reserve_composer`); its
         slot is reserved here so it lands in order, with the question under it."""
-        self.thread_activity = OperationalThreadStrip(self, app)
+        self.thread_activity = OperationalThreadStrip(self)
         self.goal_bar = None if incarnation is None else QtGoalBar(
             app, app.renderer, incarnation, root=self.coordination_root
         )
         self.activity = tuple(row for row in (self.thread_activity, self.goal_bar) if row is not None)
         self._composer_slot = QVBoxLayout()
         self._composer_slot.setContentsMargins(0, 0, 0, 0)
-        for row in (self.feedback, self.agent_activity, *self.activity):
+        for row in (self.feedback, *self.activity):
             layout.addWidget(row)
         layout.addLayout(self._composer_slot)
         self.refresh_thread_status()
