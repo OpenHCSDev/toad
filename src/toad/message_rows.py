@@ -179,9 +179,8 @@ class RouteHeader(ABC):
     def outgoing(self) -> bool:
         """Whether the thread whose history this is said it."""
 
-    @property
-    @abstractmethod
-    def timestamp(self) -> float: ...
+    timestamp: float
+    """When it was said: a stored field on a thread's own text, the message's on a bus row."""
 
     @property
     def role(self) -> type[LineRole]:
