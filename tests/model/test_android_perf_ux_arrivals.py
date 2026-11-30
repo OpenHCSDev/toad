@@ -13,7 +13,7 @@ from PySide6.QtCore import QRect
 from PySide6.QtGui import QBrush, QColor, QTextDocument
 from PySide6.QtWidgets import QApplication, QTreeWidget, QTreeWidgetItem, QWidget
 
-from toad.client.fragments import WireMessage
+from toad.client.fragments import Shown, WireMessage
 from toad.client.history import ObservedViewportRequest, RestyledViewportRequest
 from toad.client.history_state import LatestReplacementViewportRequest
 from toad.key_modes import Standard, VimInsert
@@ -226,8 +226,8 @@ def test_history_row_delegate_styled_formatting_fast_paths_cached_key():
 
     class _ExplodingFragment:
         @property
-        def clipboard_text(self):
-            raise AssertionError("clipboard_text must not be evaluated on a cache hit")
+        def row_text(self):
+            raise AssertionError("row_text must not be evaluated on a cache hit")
 
     cached = object()
     delegate = MagicMock()
@@ -576,7 +576,7 @@ def test_scroll_paint_event_clips_offscreen_tiles_and_tiles_horizontally(monkeyp
     assert painter.hasClipping() is False
     rect = QRect(0, -1000, 1800, 2560)
     clip_region = QRegion(QRect(0, 0, 400, 300))
-    fake_frag = MagicMock(key="row-1", has_blocks=True, clipboard_text="line")
+    fake_frag = MagicMock(key="row-1", has_blocks=True, row_text="line")
 
     # Track tiles rasterized.
     painted_tiles: list[tuple[int, int, int, int]] = []
@@ -1134,14 +1134,16 @@ def test_wave2_scroll_perf_coalesced_loop_holds_async_opaque_scrollbar_and_row_f
     from PySide6.QtCore import QSizeF
     from PySide6.QtGui import QFont
     from pyqt_reactive.widgets.virtual_rows import HtmlRow
+    from toad.client.fragments import MessageShown
+    from toad.client.notification_status import CheckedNotifications, UncheckedNotifications
     from toad.qt.history import HistoryRowDelegate, RowPictures
 
     delegate = HistoryRowDelegate(renderer, RowPictures(1024 * 1024), MagicMock())
     font = QFont()
     delegate._row_sizes_for = (font.key(), 300)
     delegate._row_sizes = [None]
-    old_key = (("k1", "sent", 1), 0, "f", 300)
-    new_key = (("k1", "read", 1), 0, "f", 300)
+    old_key = (("k1", MessageShown(status=UncheckedNotifications()), 1), 0, "f", 300)
+    new_key = (("k1", MessageShown(status=CheckedNotifications(())), 1), 0, "f", 300)
     delegate._prepared[old_key] = HtmlRow("<p>hello</p>")
     delegate.last_shown[delegate.row_identity(old_key)] = old_key
     fake_doc = MagicMock()
@@ -1150,7 +1152,7 @@ def test_wave2_scroll_perf_coalesced_loop_holds_async_opaque_scrollbar_and_row_f
     delegate.preparation_key_for = lambda _frag, _f, _w: new_key
     delegate.row_preparation = lambda _frag, _f, _w: (lambda: None)
     delegate.keyed_formatting = lambda _k, _t, _p: MagicMock(final=False)
-    fake_frag = MagicMock(has_blocks=True, clipboard_text="hello")
+    fake_frag = MagicMock(has_blocks=True, row_text="hello")
     height, _extent, est = delegate.measure_row(0, fake_frag, font, 300, allow_estimate=False)
     assert est is False
     assert height == 43 + delegate.ROW_PADDING
@@ -1196,7 +1198,7 @@ def test_wave3_android_scroll_zero_css_spans_matched_qimage_tiles_and_pause_meas
     doc = QTextDocument()
     doc.setPlainText("hello world")
     delegate.final_document_for = lambda _frag, _font, _w: doc
-    fake_frag = MagicMock(key="r1", has_blocks=True, clipboard_text="hello world")
+    fake_frag = MagicMock(key="r1", has_blocks=True, row_text="hello world")
 
     surface = QImage(200, 100, QImage.Format.Format_ARGB32_Premultiplied)
     painter = QPainter(surface)
@@ -1270,7 +1272,7 @@ def test_wave4_virtual_row_canvas_direct_value_and_tab_chrome_cache(monkeypatch)
                 shown="s",
                 revision=1,
                 has_blocks=(i % 7 != 0),
-                clipboard_text=f"Row {i}",
+                row_text=f"Row {i}",
                 line_blocks=(),
                 header_blocks=0,
                 pinned_dividers=(),
@@ -1281,7 +1283,7 @@ def test_wave4_virtual_row_canvas_direct_value_and_tab_chrome_cache(monkeypatch)
         width = canvas.viewport_width()
         for r in rows:
             if r.has_blocks:
-                delegate._prepared[delegate.fragment_key(r, font, width)] = HtmlRow(f"<p>{r.clipboard_text}</p>")
+                delegate._prepared[delegate.fragment_key(r, font, width)] = HtmlRow(f"<p>{r.row_text}</p>")
         canvas.model_rows.show(rows)
         canvas.execute_layout()
         assert canvas.total_height() > 0
@@ -1295,7 +1297,7 @@ def test_wave4_virtual_row_canvas_direct_value_and_tab_chrome_cache(monkeypatch)
         # Tail append preserves prefix and extends offsets cleanly.
         extra = SimpleNamespace(
             key="r60", shown="s", revision=1, has_blocks=True,
-            clipboard_text="Row 60", line_blocks=(), header_blocks=0, pinned_dividers=(),
+            row_text="Row 60", line_blocks=(), header_blocks=0, pinned_dividers=(),
         )
         delegate._prepared[delegate.fragment_key(extra, font, width)] = HtmlRow("<p>Row 60</p>")
         prev_total = canvas.total_height()
@@ -1381,7 +1383,7 @@ def test_first_collapse_prepares_inline_without_worker_pool(monkeypatch) -> None
 
     collapsed_frag = SimpleNamespace(
         key="m-1",
-        shown=("collapsed",),
+        shown=Shown(collapsed=True),
         revision=0,
         has_blocks=True,
         line_blocks=(collapsed_header, collapsed_summary),
@@ -1395,7 +1397,7 @@ def test_first_collapse_prepares_inline_without_worker_pool(monkeypatch) -> None
 
     markdown_frag = SimpleNamespace(
         key="m-2",
-        shown=("expanded",),
+        shown=Shown(),
         revision=0,
         has_blocks=True,
         line_blocks=(collapsed_header, MarkdownBody("big body")),
@@ -1681,13 +1683,13 @@ def test_unified_viewport_arrival_glides_tall_and_empty_messages_in_lockstep(mon
 
     class _InlineFrag:
         key = "row-0"
-        shown = None
+        shown = Shown()
         revision = 0
         has_blocks = True
         line_blocks = (Summary((Span("Hello sliding world", TextRole),)),)
         header_blocks = 0
         pinned_dividers = ()
-        clipboard_text = "Hello sliding world"
+        row_text = "Hello sliding world"
 
         def row_identity(self):
             return "row-0"
@@ -2144,7 +2146,7 @@ def test_pending_reader_scroll_flushes_before_layout_and_frame_paint_caches_per_
         assert delegate._frame_source_mode is True
         assert painter.compositionMode() == QPainter.CompositionMode.CompositionMode_Source
         for idx in range(4):
-            frag = MagicMock(key=f"r{idx}", has_blocks=True, clipboard_text="row")
+            frag = MagicMock(key=f"r{idx}", has_blocks=True, row_text="row")
             assert delegate.paint_pictures(
                 painter, frag, QRect(0, idx * 20, 200, 20), QRegion(QRect(0, 0, 200, 100))
             ) is True
@@ -2469,7 +2471,7 @@ def test_header_pin_threshold_matches_block_row_without_laying_out_dividers(monk
     @dataclass(frozen=True)
     class _Frag:
         key: tuple
-        shown: int
+        shown: Shown
         revision: int
         line_blocks: tuple
         header_blocks: int
@@ -2485,7 +2487,7 @@ def test_header_pin_threshold_matches_block_row_without_laying_out_dividers(monk
     for idx in range(5):
         divider = Divider((Span(f"sender-{idx} -> #comms · 10:0{idx}", MutedRole),), MutedRole)
         blocks = (Gap(), divider, Body(f"Message {idx}\nline 2"))
-        frags.append(_Frag(("m", idx), 0, 0, blocks, 2, (divider,)))
+        frags.append(_Frag(("m", idx), Shown(), 0, blocks, 2, (divider,)))
 
     d_ref = HistoryRowDelegate(_View(), renderer, object())
     d_fast = HistoryRowDelegate(_View(), renderer, object())
@@ -2952,10 +2954,10 @@ def test_invalidate_row_height_and_arrival_clip_and_link_noop_and_apply_measured
     @dataclass(frozen=True)
     class _Frag:
         key: tuple
-        shown: int = 0
+        shown: Shown = Shown()
         revision: int = 0
         has_blocks: bool = True
-        clipboard_text: str = "hello world"
+        row_text: str = "hello world"
         line_blocks: tuple = (Body("hello world"),)
         header_blocks: int = 0
         pinned_dividers: tuple = ()
@@ -3418,3 +3420,33 @@ def test_a_tab_that_grows_moves_the_remembered_title_places_after_it():
     now[0] = 5.0
     clock.tick()
     assert not growth.animation_visible
+
+
+def test_an_expanding_message_stands_in_for_itself_not_for_the_whole_or_the_collapsed_one() -> None:
+    """Expanding a large message showed black for a second (Tristan's phone, 2026-11-30): each
+    of its parts was measured and painted as the whole message's text until prepared, and its
+    first part drew its collapsed two lines in the expanded height."""
+    from toad.client.fragments import BusMessageHistoryFragment, HistoryFragment, MessageShown
+    from toad.qt.history import HistoryRowDelegate
+
+    whole = "word " * 2000
+
+    class Part(BusMessageHistoryFragment):
+        def __init__(self, text: str) -> None:
+            self.text_part = text
+
+        @property
+        def clipboard_text(self) -> str:
+            return whole
+
+    assert Part("only this part").row_text == "only this part"
+    assert HistoryFragment.row_text.fget(SimpleNamespace(clipboard_text="a tool call")) == "a tool call"
+
+    def key(shown: MessageShown):
+        return (("k1", shown, 1), 0, "f", 300)
+
+    open_row, collapsed = MessageShown(), MessageShown(collapsed=True)
+    read = MessageShown(details_open=True)
+    identity = HistoryRowDelegate.row_identity
+    assert identity(key(open_row)) != identity(key(collapsed))
+    assert identity(key(open_row)) == identity(key(read))

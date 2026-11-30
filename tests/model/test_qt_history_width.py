@@ -12,6 +12,7 @@ from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QApplication
 import pytest
 
+from toad.client.fragments import Shown
 from toad.markdown_links import LinkContext
 from toad.client.connection import CoreConnection
 from toad.client.line_blocks import Divider, MutedRole, Span, Summary, ToolArgumentRole, ToolVerbRole
@@ -178,11 +179,11 @@ def test_intrinsic_tool_output_gives_the_shared_history_a_horizontal_range(monke
     line_renderer = renderer(DiffSettings(view=UnifiedDiff, wrap=NoWrapMode))
     fragment = SimpleNamespace(
         key="patch",
-        shown="shown",
+        shown=Shown(),
         revision=1,
         has_blocks=True,
         line_blocks=(patch,),
-        clipboard_text="plain fallback",
+        row_text="plain fallback",
         header_blocks=0,
         pinned_dividers=(),
     )

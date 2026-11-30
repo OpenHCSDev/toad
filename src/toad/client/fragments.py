@@ -449,6 +449,12 @@ class HistoryFragment(CursorRest):
         return "\n\n".join(text for event in self.events if (text := COPIED_TEXT.project_value(event)))
 
     @property
+    def row_text(self) -> str:
+        """The plain text of the rows this fragment draws, standing in for them until they are
+        prepared."""
+        return self.clipboard_text
+
+    @property
     def rested(self) -> tuple[HistoryFragment, ...]:
         return (self,)
 
@@ -570,6 +576,12 @@ class BusMessageHistoryFragment(MessageLines):
     @property
     def body_text(self):
         return self.text_part
+
+    @property
+    def row_text(self) -> str:
+        """This part's text. Copying any part gives the whole message, which measured and
+        painted as each of a long message's parts made it dozens of times its height."""
+        return self.body_text
 
     def text(self, shown):
         return shown.style.body(self.row, self.body_text)
