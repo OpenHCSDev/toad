@@ -3384,3 +3384,37 @@ def test_android_multifile_chooser_image_compression_and_tight_tab_marquee(monke
     finally:
         bar.deleteLater()
         app.processEvents()
+
+
+def test_a_tab_that_grows_moves_the_remembered_title_places_after_it():
+    """A title's repaint is its remembered place: left where the tab was, its wave and marquee
+    repaint the wrong spot and look frozen (Tristan's phone, 2026-11-30). The growing tab also
+    outlives nothing: a bar destroyed while one grows, or a title scrolls, is never asked."""
+    import shiboken6
+    from PySide6.QtGui import QColor
+    from PySide6.QtWidgets import QApplication
+    from toad.qt.name_wave import QtSessionTabBar, TabGrowth
+    from toad.qt.widget_animation import AnimationClock
+
+    app = QApplication.instance() or QApplication([])
+    now = [0.0]
+    clock = AnimationClock(lambda _dt: None, now=lambda: now[0])
+    bar = QtSessionTabBar(clock, QColor("#ff00ff"), QColor("#ffffff"), QColor("#aaaaaa"))
+    bar.setTabsClosable(True)
+    bar.setExpanding(False)
+    bar.show_tabs([("first-long-thread", "a"), ("second-long-thread", "b"), ("third", "c")])
+    bar.sync_strip_width(400)
+    bar.resize(400, 44)
+    bar.show()
+    app.processEvents()
+    for index in range(bar.count()):
+        bar._cached_title(index)
+    growth = bar.growing["a"] = TabGrowth(bar, "a")
+    growth.apply_amount(0.4)
+    app.processEvents()
+    for index in range(bar.count()):
+        assert bar.tabRect(index).contains(bar._cached_title(index)[0]), index
+    shiboken6.delete(bar)
+    now[0] = 5.0
+    clock.tick()
+    assert not growth.animation_visible
