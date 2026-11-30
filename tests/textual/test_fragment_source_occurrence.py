@@ -15,7 +15,7 @@ from toad.widgets.transcript_fragments import TEXTUAL_FRAGMENT_CLASSES
 
 
 def fragments(*events):
-    return transcript_fragments(events, resolve_sent=lambda reports: {}, classes=TEXTUAL_FRAGMENT_CLASSES, files=NO_PAGE_FILES)
+    return transcript_fragments(events, resolve_sent=lambda reports: {}, classes=TEXTUAL_FRAGMENT_CLASSES, files=NO_PAGE_FILES, owner="owner")
 
 
 def test_thinking_parts_of_one_reply_have_distinct_keys():

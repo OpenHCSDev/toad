@@ -21,7 +21,6 @@ from typing import ClassVar
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.sent_message import PublishedSentMessage
 from agent_comms.nominal.field_codec import ToolCallId
-from agent_comms.storage.recorded_time import EventTime
 from agent_comms.transcript.transcript_events import (
     AgentTextTranscript,
     ContextTranscript,
@@ -45,13 +44,11 @@ from toad.client.fragments import (
     Shown,
 )
 from toad.client.message_file_links import NO_PAGE_FILES, FileReader, PageFiles
-from toad.message_rows import MessageRow
+from toad.message_rows import MessageRow, RouteHeader, Speaker, ThreadSpeaker
 from toad.client.line_blocks import (
-    AgentRole,
     Body,
     Divider,
     LineBlock,
-    LineRole,
     MarkdownMessageBody,
     MessageBody,
     MutedRole,
@@ -167,29 +164,9 @@ class FragmentLineConsumer(MroProjection[None]):
         self.header: tuple[Divider, ...] = ()
         self.header_end = 0
 
-    def divider(self, label: str, timestamp: float, role: type[LineRole]) -> None:
-        """The first event's divider is the fragment's message header, drawn or not."""
-        divider = Divider.titled(label, role, EventTime.capture(timestamp))
-        self.header = self.header or (divider,)
-        self.part.draw_divider(self, divider)
-
     @handles(TranscriptEvent)
     def other(self, event: TranscriptEvent) -> None:
         """Events without visible text in committed history draw nothing."""
-
-    @handles(UserTranscript)
-    def user(self, event: UserTranscript) -> None:
-        self.divider("User", event.timestamp, UserRole)
-        self.blocks += MessageBody(event.text, bar=UserRole).presentation()
-
-    @handles(AgentTextTranscript)
-    def agent(self, event: AgentTextTranscript) -> None:
-        self.divider("Agent", event.timestamp, AgentRole)
-        if has_structured_tags(event.text):
-            for part in parse_structured_text(event.text):
-                self.blocks += part.line_blocks()
-        else:
-            self.blocks += MarkdownMessageBody(event.text).presentation()
 
     @handles(SentTranscript)
     def sent_report(self, event: SentTranscript) -> None:
@@ -199,6 +176,34 @@ class FragmentLineConsumer(MroProjection[None]):
     def thinking(self, event: ThinkingTranscript) -> None:
         if event.text.strip():
             self.blocks += AgentActivityPresentation.thinking(event.text)
+
+
+class SessionLineConsumer(FragmentLineConsumer):
+    """Text from a thread's own session: headed like every message, by who said it to whom
+    and when, never by a bare "User" or "Agent"."""
+
+    def __init__(self, *, part: PartPosition, speaker: Speaker) -> None:
+        super().__init__(part=part)
+        self.speaker = speaker
+
+    def head(self, route: RouteHeader) -> None:
+        """The first event's header is the fragment's message header, drawn or not."""
+        self.header = self.header or (route.header,)
+        self.part.draw_divider(self, route.header)
+
+    @handles(UserTranscript)
+    def user(self, event: UserTranscript) -> None:
+        self.head(self.speaker.input(event.timestamp))
+        self.blocks += MessageBody(event.text, bar=UserRole).presentation()
+
+    @handles(AgentTextTranscript)
+    def agent(self, event: AgentTextTranscript) -> None:
+        self.head(self.speaker.text(event.timestamp))
+        if has_structured_tags(event.text):
+            for part in parse_structured_text(event.text):
+                self.blocks += part.line_blocks()
+        else:
+            self.blocks += MarkdownMessageBody(event.text).presentation()
 
 
 @dataclass
@@ -230,10 +235,13 @@ class TranscriptFragment(HistoryFragment):
     def collapsed_text(self) -> str:
         return self.events[0].text
 
+    def line_consumer(self) -> FragmentLineConsumer:
+        return FragmentLineConsumer(part=self.part_position)
+
     @cached_property
     def consumed(self) -> FragmentLineConsumer:
         """This fragment's events projected once; the blocks do not depend on how it is shown."""
-        consumer = FragmentLineConsumer(part=self.part_position)
+        consumer = self.line_consumer()
         if self.starts_agent_activity:
             consumer.blocks.extend(AgentActivityPresentation.group)
         for event in self.events:
@@ -253,6 +261,17 @@ class TranscriptFragment(HistoryFragment):
     def block_menu(self) -> tuple[MenuCommand, ...]:
         """What the cursor's menu offers on this fragment, besides copying."""
         return ()
+
+
+@dataclass(kw_only=True)
+class SessionTextFragment(TranscriptFragment):
+    """Text from an agent session: what its agent wrote, or input given to it, headed like
+    every message by whose session it is."""
+
+    speaker: Speaker
+
+    def line_consumer(self) -> FragmentLineConsumer:
+        return SessionLineConsumer(part=self.part_position, speaker=self.speaker)
 
 
 @dataclass(kw_only=True)
@@ -366,11 +385,22 @@ class FragmentClasses:
     shared layer."""
 
     transcript: type[TranscriptFragment]
+    session_text: type[SessionTextFragment]
     context: type[ContextTranscriptFragment]
     bus_message: type[BusMessageFragment]
     sent_message: type[SentMessageFragment]
     tool: type[ToolTranscriptFragment]
     thinking: type[ThinkingTranscriptFragment]
+
+
+@dataclass(frozen=True)
+class FragmentBuild:
+    """How one page builds its fragments: the backend's classes, the files its messages carry
+    and whose session its text comes from."""
+
+    classes: FragmentClasses
+    files: PageFiles
+    speaker: Speaker
 
 
 class FragmentSlot(ABC):
@@ -403,14 +433,13 @@ class SentSlot(BuiltSlot):
     """A sent wire row: resolved, it is what its publication evidence builds."""
 
     report: SentTranscript
-    classes: FragmentClasses
-    files: PageFiles
+    build: FragmentBuild
 
     def sent_reports(self) -> tuple[SentTranscript, ...]:
         return (self.report,)
 
     def fragments(self, resolved: ResolvedSent) -> tuple[TranscriptFragment, ...]:
-        builder = TranscriptFragmentConsumer(self.classes, self.files)
+        builder = TranscriptFragmentConsumer(self.build)
         builder.project_value(resolved[self.report])
         return builder.unresolved()
 
@@ -441,10 +470,11 @@ class TextSlot(FragmentSlot):
 
 @dataclass(eq=False)
 class ToolSlot(FragmentSlot):
-    """One tool call's events, gathered in the place of its first event."""
+    """One tool call's events, gathered in the place of its first event. A message the call
+    published is drawn by the page's source as its own wire row; the call's output names it."""
 
     starts_activity: bool
-    classes: FragmentClasses
+    build: FragmentBuild
     events: list[ToolTranscript] = field(default_factory=list)
 
     @cached_property
@@ -460,8 +490,8 @@ class ToolSlot(FragmentSlot):
 
     def fragments(self, resolved: ResolvedSent) -> tuple[TranscriptFragment, ...]:
         parts = self.call.project_output(self.parts, partial(ToolOutput.apply_sent, resolved=resolved))
-        return (self.classes.tool(tuple(self.events), starts_agent_activity=self.starts_activity,
-                                  tool_call=self.call, output_parts=parts),)
+        return (self.build.classes.tool(tuple(self.events), starts_agent_activity=self.starts_activity,
+                                        tool_call=self.call, output_parts=parts),)
 
     def unresolved(self) -> tuple[TranscriptFragment, ...]:
         return self.fragments({})
@@ -493,9 +523,10 @@ class TranscriptFragmentConsumer(MroProjection[None]):
     picks which subclasses to construct by passing its `FragmentClasses`; Textual passes
     `TEXTUAL_FRAGMENT_CLASSES` from `widgets/transcript_fragments.py`, Qt passes its own."""
 
-    def __init__(self, classes: FragmentClasses, files: PageFiles) -> None:
-        self.classes = classes
-        self.files = files
+    def __init__(self, build: FragmentBuild) -> None:
+        self.build = build
+        self.classes = build.classes
+        self.files = build.files
         self.slots: list[FragmentSlot] = []
         self.tools: dict[str, ToolSlot] = {}
         self.budget = RenderBudget()
@@ -516,7 +547,7 @@ class TranscriptFragmentConsumer(MroProjection[None]):
 
     @handles(SentTranscript)
     def sent(self, event: SentTranscript) -> None:
-        self.slots.append(SentSlot(self.classes.transcript((event,)), event, self.classes, self.files))
+        self.slots.append(SentSlot(self.classes.transcript((event,)), event, self.build))
 
     @handles(PublishedSentMessage)
     def published(self, message: PublishedSentMessage) -> None:
@@ -534,15 +565,18 @@ class TranscriptFragmentConsumer(MroProjection[None]):
         self.text(event, self.classes.thinking)
 
     @handles(UserTranscript, MarkdownTranscript)
-    def text(self, event: TextTranscript, kind: type[TranscriptFragment] | None = None, **kwargs) -> None:
+    def session_text(self, event: TextTranscript) -> None:
+        self.text(event, self.classes.session_text, speaker=self.build.speaker)
+
+    def text(self, event: TextTranscript, kind: type[TranscriptFragment], **kwargs) -> None:
         starts_activity = self.boundary.observe(event.category) if event.starts_activity else False
-        self.slots.append(TextSlot(event, kind or self.classes.transcript, self.budget, starts_activity, kwargs))
+        self.slots.append(TextSlot(event, kind, self.budget, starts_activity, kwargs))
 
     @handles(ToolTranscript)
     def tool(self, event: ToolTranscript) -> None:
         if event.tool_call_id not in self.tools:
             # The call keeps the place of its first event.
-            self.tools[event.tool_call_id] = slot = ToolSlot(self.boundary.observe(event.category), self.classes)
+            self.tools[event.tool_call_id] = slot = ToolSlot(self.boundary.observe(event.category), self.build)
             self.slots.append(slot)
         self.tools[event.tool_call_id].events.append(event)
 
@@ -562,8 +596,10 @@ class FragmentPlan:
         resolve_sent: Callable[[Iterable[SentTranscript]], ResolvedSent],
         classes: FragmentClasses,
         files: PageFiles,
+        owner: str,
     ) -> FragmentPlan:
-        consumer = TranscriptFragmentConsumer(classes, files)
+        """`owner` is the thread whose history the events are: its session's text is its own."""
+        consumer = TranscriptFragmentConsumer(FragmentBuild(classes, files, ThreadSpeaker(owner)))
         for event in events:
             consumer.project_value(event)
         resolved = resolve_sent(report for slot in consumer.slots for report in slot.sent_reports())
@@ -574,7 +610,7 @@ class FragmentPlan:
         """Core's in-progress CLI draft, read as committed events are, its sent reports
         resolved against the read identity's wire frontier."""
         return cls.read(draft.events, resolve_sent=identity.wire_frontier.resolve_sent_messages,
-                        classes=classes, files=NO_PAGE_FILES)
+                        classes=classes, files=NO_PAGE_FILES, owner=identity.thread.name)
 
     def fragments(self) -> tuple[TranscriptFragment, ...]:
         return tuple(fragment for slot in self.slots for fragment in slot.fragments(self.resolved))
@@ -586,8 +622,10 @@ def transcript_fragments(
     resolve_sent: Callable[[Iterable[SentTranscript]], ResolvedSent],
     classes: FragmentClasses,
     files: PageFiles,
+    owner: str,
 ) -> tuple[TranscriptFragment, ...]:
-    return FragmentPlan.read(events, resolve_sent=resolve_sent, classes=classes, files=files).fragments()
+    return FragmentPlan.read(events, resolve_sent=resolve_sent, classes=classes, files=files,
+                             owner=owner).fragments()
 
 
 def transcript_file_readers(
@@ -595,10 +633,12 @@ def transcript_file_readers(
     *,
     resolve_sent: Callable[[Iterable[SentTranscript]], ResolvedSent],
     classes: FragmentClasses,
+    owner: str,
 ) -> tuple[tuple[MessageReference, FileReader], ...]:
     """Every bus message these events draw once their sent reports resolve, with the read its
     files are listed under: what one page's file read asks before the page is drawn."""
-    plan = FragmentPlan.read(events, resolve_sent=resolve_sent, classes=classes, files=NO_PAGE_FILES)
+    plan = FragmentPlan.read(events, resolve_sent=resolve_sent, classes=classes, files=NO_PAGE_FILES,
+                             owner=owner)
     return tuple((row.message.reference, row.file_reader)
                  for drawn in (*events, *plan.resolved.values())
                  for row in BUS_MESSAGE_ROW.project_value(drawn))

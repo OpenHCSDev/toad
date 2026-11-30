@@ -24,7 +24,8 @@ from agent_comms.transcript.transcript_events import (
 )
 
 from toad.client.fragments import GrowsInPlace
-from toad.client.transcript_fragments import TranscriptFragment
+from toad.client.transcript_fragments import SessionTextFragment
+from toad.message_rows import Speaker
 from toad.commit_claims import (
     CAPTURED_CLAIM,
     CommitClaim,
@@ -49,13 +50,18 @@ class LiveTurnHistoryHost(ABC):
     def live_changed(self) -> None:
         ...
 
+    @abstractmethod
+    def live_speaker(self) -> Speaker:
+        """Whose session the live rows' text comes from."""
+
 
 _serials = itertools.count(1)
 
 
 @dataclass(kw_only=True)
-class QtLiveFragment(GrowsInPlace, TranscriptFragment):
-    """A live block's row: one transcript event that grows in place."""
+class QtLiveFragment(GrowsInPlace, SessionTextFragment):
+    """A live block's row: one transcript event of the session that grows in place, headed
+    as saved history heads it."""
 
 
 class QtLiveBlock(LiveBlock):
@@ -83,7 +89,8 @@ class QtLiveBlock(LiveBlock):
 
     def fragment(self) -> QtLiveFragment:
         event = self.event_kind(self.text, position=self.position, timestamp=self.timestamp)
-        return QtLiveFragment(events=(event,), live_revision=self.revision)
+        return QtLiveFragment(events=(event,), live_revision=self.revision,
+                              speaker=self.window.live_speaker())
 
     async def append_fragment(self, fragment: str) -> None:
         self.text += fragment

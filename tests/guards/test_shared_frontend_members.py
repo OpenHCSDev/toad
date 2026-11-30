@@ -166,6 +166,7 @@ def test_flash_coordination_held_rows_and_live_revision_are_the_shared_owners():
     from toad.qt.agent_surface import QtLiveToolFragment
     from toad.qt.bus_switcher import QtBusSwitcher
     from toad.qt.sidebar_tree import QtSidebarBuses
+    from toad.message_rows import ThreadSpeaker
     from toad.qt.live_turn import QtLiveFragment
     from toad.qt.composer_strip import ThreadStrip
     from toad.qt.prompt_stack import QtFlash
@@ -179,7 +180,7 @@ def test_flash_coordination_held_rows_and_live_revision_are_the_shared_owners():
     _owned_by(BusListing, "held_rows", ListsBuses, QtBusSwitcher, QtSidebarBuses)
     _owned_by(GrowsInPlace, "revision", QtLiveFragment, QtLiveToolFragment)
     # The counter, not the event count, keys a live row.
-    assert QtLiveFragment(events=(), live_revision=3).revision == 3
+    assert QtLiveFragment(events=(), live_revision=3, speaker=ThreadSpeaker("owner")).revision == 3
 
 
 def test_the_surface_a_view_lends_its_agent_holds_the_view_weakly_on_both_frontends():

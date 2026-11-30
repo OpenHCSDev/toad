@@ -5,7 +5,8 @@ from functools import cached_property
 from textual.app import ComposeResult
 from textual.containers import VerticalGroup
 from toad.native_style import RightMargin
-from toad.client.line_blocks import AgentRole, Divider, MarkdownMessageBody
+from toad.client.line_blocks import MarkdownMessageBody
+from toad.message_rows import RouteHeader
 from toad.commit_claims import LiveResponsePresentation
 from toad.widgets.line_markdown import LineMarkdown
 from toad.message_rows import MessageClock, LiveMessageClock
@@ -38,10 +39,10 @@ class AgentResponse(
 
     def __init__(self, markdown: str | None = None, *, delivery: response_delivery.ResponseDelivery = response_delivery.UnroutedResponse(),
                  category: type[MessageCategory] | None = None,
-                 show_divider: bool = True, clock: MessageClock = LiveMessageClock()) -> None:
+                 headers: tuple[RouteHeader, ...] = (), clock: MessageClock = LiveMessageClock()) -> None:
         self._message_category = category or delivery.category
         super().__init__()
-        self._prefix = (MessageDivider(Divider.titled("Agent", AgentRole), clock=clock),) if show_divider else ()
+        self._prefix = tuple(MessageDivider(header.header, clock=clock) for header in headers)
         self.body = LineMarkdown(markdown or "", body=MarkdownMessageBody)
         self.delivery = delivery
 

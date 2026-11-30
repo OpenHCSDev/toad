@@ -24,6 +24,7 @@ from toad.client.transcript_fragments import (
     FragmentPlan,
     RenderBudget,
     SentMessageFragment as _SentMessageFragment,
+    SessionTextFragment as _SessionTextFragment,
     ThinkingTranscriptFragment as _ThinkingTranscriptFragment,
     ToolTranscriptFragment as _ToolTranscriptFragment,
     TranscriptFragment as _TranscriptFragment,
@@ -154,6 +155,11 @@ class TranscriptFragment(_TranscriptFragment, TextualCursorRest):
 
 
 @dataclass(kw_only=True)
+class SessionTextFragment(_SessionTextFragment, TranscriptFragment):
+    """Text from the session of the thread whose history this is, drawn by Textual."""
+
+
+@dataclass(kw_only=True)
 class ToolTranscriptFragment(_ToolTranscriptFragment, TranscriptFragment):
     """One tool call drawn by Textual: the canonical tool blocks derivation plus row acquisition."""
 
@@ -178,6 +184,7 @@ class ThinkingTranscriptFragment(_ThinkingTranscriptFragment, TranscriptFragment
 
 TEXTUAL_FRAGMENT_CLASSES = FragmentClasses(
     transcript=TranscriptFragment,
+    session_text=SessionTextFragment,
     context=ContextTranscriptFragment,
     bus_message=BusMessageFragment,
     sent_message=SentMessageFragment,
