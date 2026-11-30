@@ -867,7 +867,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
             mode = self.tabData(index)
             wave = waves.get(mode)
             waving = wave is not None and wave.wave_running()
-            bold = waving or selected
+            bold = selected or (wave is not None and wave.name_bold())
             layout = lines.get((shown, bold))
             if layout is None:
                 layout = self.title_line(shown, bold=bold)
