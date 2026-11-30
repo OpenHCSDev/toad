@@ -4,8 +4,6 @@ from abc import abstractmethod
 from collections.abc import Iterable, Mapping
 from contextlib import AbstractContextManager
 
-from agent_comms.messaging.display_references import ReferenceContext
-from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.ui_model.sidebar import ChannelRowModel
 from metaclass_registry import AbstractHooksMeta
 
@@ -120,17 +118,3 @@ class GroupedSidebar(metaclass=AbstractHooksMeta):
 
     @abstractmethod
     def reconcile_members(self) -> AbstractContextManager[None]: ...
-
-
-class ActivityRows(MemberRows[ThreadIncarnation]):
-    """Live channel activity supplies its own destination and changed thread rows."""
-
-    @property
-    @abstractmethod
-    def references(self) -> ReferenceContext: ...
-
-    @abstractmethod
-    def channel_name(self, references: ReferenceContext) -> str: ...
-
-    @abstractmethod
-    def changed_keys(self, names: frozenset[str]) -> frozenset[ThreadIncarnation]: ...

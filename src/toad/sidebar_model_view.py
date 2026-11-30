@@ -15,18 +15,14 @@ from toad.app_node import ToadNode
 from toad.client.connection import FailedObservation
 from toad.client.sidebar_lines import SidebarStatusLine
 from toad.client.sidebar_state import (
-    EMPTY,
-    Behind,
-    BoundSidebar,
-    Current,
     Detached,
-    FailedSidebarState,
     SidebarModelState,
     SidebarStateMachine,
 )
 from toad.core.events import ThreadRowStateChanged
 from toad.core_event_carrier import CoreEventReceiver
 from toad.sidebar_changes import ChangedThreads
+from toad.widgets.side_bar import SidebarPanelWidget
 
 
 class SidebarStatus(SidebarStatusLine, Static):
@@ -38,11 +34,13 @@ class SidebarStatus(SidebarStatusLine, Static):
         self.update(f"{title}\n{self.detail_text(detail)}" if detail else title)
 
 
-class SidebarModelView(SidebarStateMachine, CoreEventReceiver, ToadNode, Widget):
+class SidebarModelView(SidebarStateMachine, CoreEventReceiver, ToadNode, SidebarPanelWidget):
     """A widget showing the observed service's sidebar model.
 
     Core's model is observed only while a view shows it. Changes that arrive
-    while this one is hidden are applied in one pass when it shows again.
+    while this one is hidden are applied in one pass when it shows again: as a
+    sidebar panel it answers a visibility change by presenting, ahead of a passive
+    panel's default in every tree that mixes both.
     """
 
     def __init__(self, *args: Widget, **kwargs) -> None:

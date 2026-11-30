@@ -13,7 +13,10 @@ View, not authority: renders Core's sidebar presentation model
 
 from __future__ import annotations
 
-from agent_comms.ui_model.sidebar import ChannelRowModel, ThreadRowModel
+from abc import abstractmethod
+from collections.abc import Mapping
+
+from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel, ThreadRowModel
 from toad.sidebar_rows import (
     ChannelLineText,
     ChannelRowFace,
@@ -28,21 +31,19 @@ from agent_comms.display_order import ThreadSort
 from toad.client.sort_control import ChannelMemberOrder
 from textual.geometry import Region
 from textual.widget import Widget
-from textual.reactive import reactive
 from ui_theme.effects import NEW_MESSAGE
 from textual.widgets import Static
 
 
 from metaclass_registry.mro_dispatch import handles
 from toad.core.events import SessionChangedEvent, ThreadIdentityChanged
-from toad.thread_identity import SessionIdentity
 from toad.widgets.thread_identity import ShowsThreadIdentity
 from toad.navigation_target import (
     KnownThreadTarget,
     ThreadTarget,
     channel_target,
 )
-from toad.client.session_tracker import SidebarSelection
+from toad.client.session_tracker import SidebarSelection, SidebarState
 from toad.widgets.selection import HoverSelection
 from toad.client.application_actions import NewSessionControl
 from toad.widget_actions import OpensSelected
@@ -139,8 +140,8 @@ class ChannelGroup(ChannelGroupRows, SidebarGroup["ThreadRow"]):
         super().__init__(row, expanded=expanded)
 
     @property
-    def sidebar(self) -> CommsSidebar:
-        return self.query_ancestor(CommsSidebar)
+    def sidebar(self) -> ChannelTree:
+        return self.query_ancestor(ChannelTree)
 
     @property
     def unread_counts(self):
@@ -157,7 +158,7 @@ class ChannelGroup(ChannelGroupRows, SidebarGroup["ThreadRow"]):
 
     def members_toggled(self) -> None:
         """The channel's open state is the sidebar navigation's, kept by name."""
-        self.sidebar.navigation.state.expanded[self.row.target_name] = self.expanded
+        self.sidebar.sidebar_state.expanded[self.row.target_name] = self.expanded
 
     def reveal_members(self) -> None:
         if not self.expanded:
@@ -342,39 +343,52 @@ class CoordinationStatus(
 
 
 
-class CommsSidebar(
-    AutoHeight,
+class ChannelTree(
     TargetMenuTree,
-    SidebarVisibilityObserver,
-    SearchFollower,
     SelectsTargets,
     FindsOpenViews,
     GroupedSidebar,
     OpensSelected,
 ):
-    """The view of the observed service's sidebar model: channel groups and their threads.
+    """Channel groups and their threads over the observed service's sidebar model.
 
     It mounts or removes groups and rows only for added and removed keys,
-    repaints only changed rows and reorders on a changed order. Which tab has a
-    thread open and pending thread actions are this view's own UI state.
+    repaints only changed rows and reorders on a changed order. Which channels it
+    shows is `shown_channels`: the All bar shows every one, the active bar under a
+    channel's composer only that channel (`ChannelActivity`), as Qt's
+    `ChannelTreeSidebar` does. Which tab has a thread open and pending thread actions
+    are this view's own UI state.
     """
-    def apply_native_layout(self) -> None:
-        super().apply_native_layout()
-        self.styles.padding = (0, 0, 1, 0)
 
     GROUP_MOUNT = "sidebar-groups"
-    selected: reactive[str] = reactive("", init=False)
-    def __init__(self, *, observe: bool = True, **kwargs):
+    # The header each channel group draws.
+    header_row: type[ChannelHeaderRow] = ChannelHeaderRow
+
+    def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.can_focus = True
         self.navigation = SidebarNavigation(self)
-        self.enabled = observe
         self.groups: dict[str, ChannelGroup] = {}
         # Creates and mounts the model's channel groups this view lacks.
         self._group_mounting = None
-        self.new_session: NewSessionButton | None = None
         # Thread name -> the mode of the tab that has it open.
         self.open_views: dict[str, str] = {}
+
+    @property
+    @abstractmethod
+    def sidebar_state(self) -> SidebarState:
+        """Expansion and selection this tree keeps across its rows' lifetimes."""
+
+    @abstractmethod
+    def shown_channels(self, model: SidebarModel) -> Mapping[str, ChannelRowModel]:
+        """The channel rows this tree draws, in model order."""
+
+    def leading_rows(self) -> tuple[Widget, ...]:
+        """Rows drawn before the channel groups."""
+        return ()
+
+    def channels_synced(self, model: SidebarModel) -> None:
+        """What this tree does of its own once a change has reached its groups."""
 
     def accepts_publication(self) -> bool:
         """The mounted widget owns the legality of writing its presentation."""
@@ -384,30 +398,9 @@ class CommsSidebar(
     def row_menu_context(self, row: CommsRow):
         return self.navigation.menu_context(row)
 
-    def accepts_observation(self) -> bool:
-        return (self.enabled and self.accepts_publication()
-                and not self.query_ancestor(SideBar).collapsed)
-
-    @on(Mount)
-    async def on_mount(self) -> None:
-        app = self.app
-        self.subscribe_core(app.session_tracker.events)
-        await self.navigation.prepare()
-        self.screen.start_sidebar_navigation(self)
-
-    def bind_observation(self, observed) -> None:
-        if not self.screen.belongs_to_wire(observed.root):
-            self.display = False
-            return
-        super().bind_observation(observed)
-
     def stop_mounting(self) -> None:
         self.workers.cancel_group(self, self.GROUP_MOUNT)
         self._group_mounting = None
-
-    def sidebar_visibility_changed(self) -> None:
-        self.stop_mounting()
-        super().sidebar_visibility_changed()
 
     def model_replaced(self) -> None:
         self.stop_mounting()
@@ -417,17 +410,13 @@ class CommsSidebar(
             self.remove_children(list(self.groups.values()))
             self.groups.clear()
 
-    def set_enabled(self, enabled: bool) -> None:
-        self.enabled = enabled
-        self.present()
-
     def sync(self, *, change: SidebarChange, reorder: bool = False) -> None:
         """Apply the changed rows without rebuilding other groups' members."""
         model = self.model_state.shown
-        rows = model.channels.rows
-        if self.new_session is None:
-            self.new_session = NewSessionButton()
-            self.mount(self.new_session)
+        rows = self.shown_channels(model)
+        unmounted = tuple(row for row in self.leading_rows() if not row.is_attached)
+        if unmounted:
+            self.mount(*unmounted)
         removed = [key for key in self.groups if key not in rows]
         if removed:
             self.remove_children([self.groups.pop(key) for key in removed])
@@ -438,14 +427,9 @@ class CommsSidebar(
                 self._group_mounting = self.run_worker(self._mount_groups(), group=self.GROUP_MOUNT)
             elif removed or reorder:
                 self.order_groups()
-        panel = self.query_ancestor(SideBarCollapsible)
-        control = panel.header_control
-        assert isinstance(control, ChannelListSort)
-        control.update_order(model.observation.channel_order())
+        self.channels_synced(model)
         change.apply_navigation(self)
         self.display = True
-        if not self.navigation.ready.is_set() and self.screen.is_current:
-            self.call_after_refresh(self.navigation.finish, self.navigation.revision)
 
     async def _mount_groups(self) -> None:
         """Create and mount the model's channel groups this view lacks, one at a time, in model order.
@@ -455,35 +439,39 @@ class CommsSidebar(
         The mounted groups are ordered once per pass, not after each mount.
         """
         while self.is_attached:
-            missing = [key for key in self.model_state.shown.channels.rows if key not in self.groups]
+            missing = [key for key in self.shown_channels(self.model_state.shown) if key not in self.groups]
             if not missing:
                 self.order_groups()
                 return
             for key in missing:
-                rows = self.model_state.shown.channels.rows
+                rows = self.shown_channels(self.model_state.shown)
                 if key not in rows or key in self.groups or not self.is_attached:
                     continue  # Removed or mounted while the previous group mounted.
-                row = ChannelHeaderRow(channel_target(key), key)
-                group = self.groups[key] = ChannelGroup(row, expanded=self.navigation.state.expanded.get(
+                row = self.header_row(channel_target(key), key)
+                group = self.groups[key] = ChannelGroup(row, expanded=self.sidebar_state.expanded.get(
                     key, row.opens_expanded()))
                 group.present(rows[key])  # Its members sync once it is mounted.
                 await self.mount(group)
 
     @property
     def member_keys(self):
-        return (key for channel in self.model_state.shown.channels.rows.values() for key in channel.members)
+        return (key for channel in self.shown_channels(self.model_state.shown).values() for key in channel.members)
 
     def order_groups(self) -> None:
         """Order the groups admitted by sync; removed channels retire before member work."""
-        groups = tuple(self.groups[key] for key in self.model_state.shown.channels.rows if key in self.groups)
+        groups = tuple(self.groups[key] for key in self.shown_channels(self.model_state.shown) if key in self.groups)
         for index, group in enumerate(groups):
             group.row.place(index)
-        ordered = (self.new_session, *groups)
+        ordered = (*self.leading_rows(), *groups)
         live = tuple(child for child in self.children if not child.is_leaving)
         if live != ordered:
             positions = {widget: index for index, widget in enumerate(ordered)}
             self.sort_children(key=lambda child: positions.get(child, len(positions)))
         self.navigation.apply()
+
+    @on(Mount)
+    def on_mount(self) -> None:
+        self.subscribe_core(self.app.session_tracker.events)
 
     @handles(SessionChangedEvent, ThreadIdentityChanged)
     async def session_changed(self, event: SessionChangedEvent | ThreadIdentityChanged) -> None:
@@ -491,21 +479,75 @@ class CommsSidebar(
 
     @property
     def navigation_groups(self):
-        return (group for key in self.model_state.shown.channels.rows
+        return (group for key in self.shown_channels(self.model_state.shown)
                 if (group := self.groups.get(key)) is not None and not group.is_leaving)
 
     @property
     def selection_state(self):
-        return self.navigation.state
+        return self.sidebar_state
 
     def selection_for(self, row):
         return SidebarSelection(row.query_ancestor(ChannelGroup).row.target_name, row.target_name)
-
-    def accepts_selection(self) -> bool:
-        return not self.navigation.restoring
 
     def row_for(self, selection):
         group = self.groups.get(selection.channel)
         if group is None or not group.accepts_navigation():
             return None
         return group.row if selection.target == selection.channel else group.rows.get(selection.target) if group.members_visible else None
+
+
+class CommsSidebar(AutoHeight, SidebarVisibilityObserver, ChannelTree, SearchFollower):
+    """The All bar: every channel the observed service lists, under New Session, its
+    selection and expansion the app's, its scroll restored with its sidebar's."""
+
+    def apply_native_layout(self) -> None:
+        super().apply_native_layout()
+        self.styles.padding = (0, 0, 1, 0)
+
+    def __init__(self, *, observe: bool = True, **kwargs):
+        super().__init__(**kwargs)
+        self.enabled = observe
+        self.new_session = NewSessionButton()
+
+    @property
+    def sidebar_state(self) -> SidebarState:
+        return self.app.sidebar_state
+
+    def shown_channels(self, model: SidebarModel) -> Mapping[str, ChannelRowModel]:
+        return model.channels.rows
+
+    def leading_rows(self) -> tuple[Widget, ...]:
+        return (self.new_session,)
+
+    def accepts_observation(self) -> bool:
+        return (self.enabled and self.accepts_publication()
+                and not self.query_ancestor(SideBar).collapsed)
+
+    def accepts_selection(self) -> bool:
+        return not self.navigation.restoring
+
+    @on(Mount)
+    async def on_mount(self) -> None:
+        await self.navigation.prepare()
+        self.screen.start_sidebar_navigation(self)
+
+    def bind_observation(self, observed) -> None:
+        if not self.screen.belongs_to_wire(observed.root):
+            self.display = False
+            return
+        super().bind_observation(observed)
+
+    def sidebar_visibility_changed(self) -> None:
+        self.stop_mounting()
+        super().sidebar_visibility_changed()
+
+    def set_enabled(self, enabled: bool) -> None:
+        self.enabled = enabled
+        self.present()
+
+    def channels_synced(self, model: SidebarModel) -> None:
+        control = self.query_ancestor(SideBarCollapsible).header_control
+        assert isinstance(control, ChannelListSort)
+        control.update_order(model.observation.channel_order())
+        if not self.navigation.ready.is_set() and self.screen.is_current:
+            self.call_after_refresh(self.navigation.finish, self.navigation.revision)
