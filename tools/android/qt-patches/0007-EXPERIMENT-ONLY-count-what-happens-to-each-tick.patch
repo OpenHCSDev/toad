@@ -1,0 +1,104 @@
+From becfa363af0947b6ae368bd03593ee36b38e2d2b Mon Sep 17 00:00:00 2001
+From: toolchain <toolchain@localhost>
+Date: Mon, 30 Nov 2026 03:52:12 -0500
+Subject: [PATCH] EXPERIMENT ONLY: count what happens to each tick
+
+---
+ src/gui/kernel/qplatformwindow.cpp | 41 ++++++++++++++++++++++++++++++
+ 1 file changed, 41 insertions(+)
+
+diff --git a/src/gui/kernel/qplatformwindow.cpp b/src/gui/kernel/qplatformwindow.cpp
+index bbe7c2f2..9311ddc0 100644
+--- a/src/gui/kernel/qplatformwindow.cpp
++++ b/src/gui/kernel/qplatformwindow.cpp
+@@ -20,6 +20,7 @@
+ #include <QtCore/qthread.h>
+ #include <QtGui/qscreen.h>
+ #include <android/choreographer.h>
++#include <android/log.h>
+ #include <android/looper.h>
+ #include <atomic>
+ #include <dlfcn.h>
+@@ -811,6 +812,7 @@ public:
+             waiting.append(window);
+         if (!armed) {
+             armed = true;
++            requestedAt = now();
+             wanted.store(true, std::memory_order_release);
+             wake(looper);
+         }
+@@ -858,6 +860,36 @@ private:
+                                   Qt::QueuedConnection);
+     }
+ 
++    static constexpr int Buckets = 12; // 2 ms each, the last holds the rest
++    using Counts = int[Buckets];
++    static void bucket(Counts &counts, int64_t ns)
++    {
++        ++counts[qBound(0, int(ns / 2000000), Buckets - 1)];
++    }
++    static void line(const char *name, Counts &counts)
++    {
++        QByteArray text;
++        for (int &count : counts) {
++            text += ' ' + QByteArray::number(count);
++            count = 0;
++        }
++        __android_log_print(ANDROID_LOG_INFO, "toadticks", "%s 2ms-buckets:%s", name, text.constData());
++    }
++    void report()
++    {
++        if (ticks < 120)
++            return;
++        __android_log_print(ANDROID_LOG_INFO, "toadticks", "ticks %d held-back %d", ticks, held);
++        ticks = held = 0;
++        line("picked up after the tick", pickup);
++        line("drawing and handing over", drew);
++        line("asked for before the tick", asked);
++        line("since the tick before", gap);
++    }
++    int ticks = 0, held = 0;
++    int64_t lastTick = 0, requestedAt = 0;
++    Counts pickup{}, drew{}, asked{}, gap{};
++
+     static int64_t now()
+     {
+         timespec time;
+@@ -868,6 +900,11 @@ private:
+     void deliver(int64_t frameTime)
+     {
+         armed = false;
++        const int64_t picked = now();
++        ++ticks; bucket(pickup, picked - frameTime);
++        if (lastTick) bucket(gap, frameTime - lastTick);
++        lastTick = frameTime;
++        bucket(asked, frameTime - requestedAt);
+         const QList<QPointer<QWindow>> windows = std::exchange(waiting, {});
+         const QScreen *screen = qApp->primaryScreen();
+         const auto period = int64_t(1000000000 / qMax(60.0, screen ? screen->refreshRate() : 60.0));
+@@ -875,6 +912,7 @@ private:
+         for (Surface &surface : surfaces)
+             waits |= surface.waitsAt(frameTime, period);
+         if (waits) {
++            ++held;
+             for (const auto &window : windows) {
+                 if (window)
+                     request(window);
+@@ -884,11 +922,14 @@ private:
+         for (const auto &window : windows) {
+             if (!window || !window->handle())
+                 continue;
++            const int64_t began = now();
+             window->handle()->deliverUpdateRequest();
++            bucket(drew, now() - began);
+             // Delivery may be circumvented, or ask for another update.
+             if (window && window->handle() && window->handle()->hasPendingUpdateRequest())
+                 request(window);
+         }
++        report();
+     }
+ 
+     QSemaphore started;
+-- 
+2.54.0
+
