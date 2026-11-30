@@ -251,16 +251,20 @@ class ApplicationAction(DeclaredAction[ClientApplication], InMenu, affix="Action
         return bindings
 
     @classmethod
-    def menu(cls, app: ClientApplication) -> tuple[tuple[ApplicationAction, str], ...]:
-        """Every offered member with show=True under its label, by menu place then in
-        declaration order. Members without show=True are keybinding/command-palette only;
-        they never appear in the burger menu, so Qt and Textual show exactly the same list
-        (whichever members they've imported), and debug poke-actions never leak into the
-        user menu."""
+    def palette(cls, app: ClientApplication) -> tuple[tuple[ApplicationAction, str], ...]:
+        """Every offered member under its label, by menu place then in declaration order:
+        what the command palette searches. A `System` member offers nothing."""
         return tuple((command, command.label(app))
                      for member in sorted(cls.members_with(cls), key=MenuPlace.position_of)
-                     if member.show
                      for command in member.offered(app))
+
+    @classmethod
+    def menu(cls, app: ClientApplication) -> tuple[tuple[ApplicationAction, str], ...]:
+        """The palette's members with show=True. Members without show=True are
+        keybinding/command-palette only; they never appear in the burger menu, so Qt and
+        Textual show exactly the same list (whichever members they've imported), and debug
+        poke-actions never leak into the user menu."""
+        return tuple((command, label) for command, label in cls.palette(app) if command.show)
 
 
 

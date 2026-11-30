@@ -1,14 +1,11 @@
-"""Textual-facing: the sidebar's thread menu (a ContextMenu) lists every declared thread command, and
+"""Textual-facing: the sidebar's thread menu (an ActionMenu) lists Core's thread commands, and
 choosing Archive archives the thread on the wire while keeping its messages, goal history, session file
 and saved session."""
 
 import json
 from datetime import UTC, datetime
-from importlib import import_module
 
-from agent_comms import cli_verbs
 from agent_comms.cli_verbs.archive import ArchiveCliCommand
-from agent_comms.cli_verbs.cli_command import CliCommand
 from agent_comms.execution.native_entries import SessionEntry
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.messaging.channel_targets import CommandTarget
@@ -28,22 +25,11 @@ from toad.widgets.comms_sidebar import CommsSidebar
 from toad.widgets.sidebar_tree import CommsRow
 
 
-async def test_a_newly_declared_archive_command_runs_from_the_menu_and_keeps_history(workspace, tmp_path, monkeypatch):
-    # A declared verb is a module in the verbs package (ModuleMembers), so the new one is a new file.
-    (tmp_path / "retain_action.py").write_text(
-        '"""Retain the thread."""\n'
-        "from agent_comms.cli_verbs.archive import ArchiveCliCommand\n"
-        "class RetainAction(ArchiveCliCommand):\n"
-        '    """A command declared here must appear in the menu and run with no other edit."""\n'
-    )
-    monkeypatch.setattr(cli_verbs, "__path__", [*cli_verbs.__path__, str(tmp_path)])
-    RetainAction = import_module("agent_comms.cli_verbs.retain_action").RetainAction
-
-    commands = CliCommand.members_with(CliCommand)
-    assert RetainAction in commands
-    assert len({command.declared_name for command in commands}) == len(commands)
-    assert all(command.help for command in commands)
-
+async def test_the_archive_command_runs_from_the_menu_and_keeps_history(workspace):
+    # The menu lists what Core's target-actions read answers. That read runs in the
+    # observation child (LocalCoreAccess.read_in_child), which imports the installed verbs
+    # package: a verb declared only in this test process cannot reach it, so the menu is
+    # checked against the declared Archive verb itself.
     project, comms = workspace.project, workspace.comms
     session_file = project / "peer.jsonl"
     session_file.write_text(json.dumps(SessionEntry.fresh(project, datetime.now(UTC)).to_wire()) + "\n")
@@ -74,10 +60,9 @@ async def test_a_newly_declared_archive_command_runs_from_the_menu_and_keeps_his
 
         await ui.until(lambda: sidebar.navigation.ready.is_set() and peer_row() is not None, why="the peer's sidebar row")
         peer_row().show_menu(sidebar, Offset(5, 5))
-        actions = await ui.menu("the thread menu and its commands")
-        assert ArchiveCliCommand.declared_name in actions
-        assert "comms_delete" not in actions
-        await ui.choose_menu_action(RetainAction.declared_name)
+        actions = await ui.command_menu("the thread menu and its commands")
+        assert f"/{ArchiveCliCommand.declared_name}" in actions
+        await ui.choose_menu_command(f"/{ArchiveCliCommand.declared_name}")
         await ui.until(lambda: comms.registry.status("peer") == ArchivedThreadStatus(), why="the thread archived")
         await ui.until(lambda: "peer" not in app.thread_actions.pending, why="the command to finish")
         assert comms.registry.require("peer").incarnation == thread.incarnation

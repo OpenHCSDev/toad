@@ -15,7 +15,7 @@ share these declarations:
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import ClassVar
 
@@ -186,11 +186,10 @@ class HintHostSurface:
         """False while a text editor or search field owns bare-letter keystrokes."""
         return True
 
-    def action_show_hints(self) -> object:
-        raise NotImplementedError
-
-    def action_show_context_hints(self) -> object:
-        raise NotImplementedError
+    # Declared, not defined: a host's own base supplies them (Textual's Screen through
+    # HintHost, Qt's window directly). A body here would shadow those later bases.
+    action_show_hints: Callable[[], object]
+    action_show_context_hints: Callable[[], object]
 
 
 class HintTargetAction(WidgetAction, declared_name=None):

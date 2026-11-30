@@ -3,7 +3,6 @@
 from abc import abstractmethod
 from dataclasses import dataclass
 from collections.abc import Awaitable, Sequence
-from functools import partial
 
 from agent_comms.errors import UnregisteredThreadError
 from agent_comms.messaging.channel_targets import CommandTarget
@@ -12,13 +11,25 @@ from toad.client.commands import (CommandContextChanged, CommandRefused, Convers
                                   ViewLocalCommand)
 from toad.client.menu_entry import MenuEntry
 from toad.slash_command import AgentAdvertisedCommand, CommandPresentation, SlashCommand
-from toad.target_commands import TargetContext, ThreadCommand
+from toad.target_commands import ContextualCommand, TargetContext, ThreadCommand
 
 
 class CommandRead(OperationKind, ExclusiveKind):
     """Reads a conversation's command catalog for its composer; a newer read supersedes it.
     Textual runs it as the view's exclusive "command-catalog" worker, Qt as the app's
     operation."""
+
+
+@dataclass(frozen=True)
+class CommandRun:
+    """A pointer-menu row's operation: `command` run in `context`. The row carries the
+    command it runs, so nothing finds it again by name."""
+
+    context: TargetContext
+    command: ContextualCommand
+
+    def __call__(self) -> None:
+        self.context.execute_command(self.command)
 
 
 @dataclass(frozen=True)
@@ -80,8 +91,7 @@ class CommandCatalog:
         frontend: the commands its target context applies, each run in that context.
         Textual's sidebar rows show these in an `ActionMenu`, Qt's in its menu panel."""
         choices = (await cls.read(context.app, (), context.acquired(), ViewLocalCommand)).target_choices
-        return tuple(MenuEntry(command.label(context), partial(context.execute_command, command))
-                     for command in choices)
+        return tuple(MenuEntry(command.label(context), CommandRun(context, command)) for command in choices)
 
     def recognizes(self, text: str) -> bool:
         """Whether typed text starts with one of these commands."""

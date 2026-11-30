@@ -183,7 +183,7 @@ class ApplicationCommands(Provider):
 
     async def search(self, query: str) -> Hits:
         matcher = self.matcher(query)
-        for command, label in ApplicationAction.menu(self.app):
+        for command, label in ApplicationAction.palette(self.app):
             if score := matcher.match(label):
                 yield Hit(
                     score,
@@ -193,5 +193,5 @@ class ApplicationCommands(Provider):
                 )
 
     async def discover(self) -> Hits:
-        for command, label in ApplicationAction.menu(self.app):
+        for command, label in ApplicationAction.palette(self.app):
             yield DiscoveryHit(label, partial(command.apply, self.app), help=command.summary())
