@@ -92,6 +92,7 @@ class TranscriptPageRenderTask(RetainedBytesStorage[PreparedTranscriptPage], Con
             resolve_sent=self.page.resolve_sent_messages,
             classes=self.classes,
             files=self.files,
+            owner=self.page.snapshot.thread.name,
         )
         return PreparedTranscriptPage.measured(self.page, fragments)
 

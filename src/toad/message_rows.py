@@ -24,7 +24,7 @@ from agent_comms.messaging.channel_targets import (
 )
 from agent_comms.messaging.historical_views import HistorySource
 from agent_comms.messaging.messages import Message
-from agent_comms.messaging.routing import MessageRoute
+from agent_comms.messaging.routing import MessageRoute, NoMessageRoute, Routing, TurnRouting
 from agent_comms.nominal.declared_choice import DeclaredChoice, TitledChoice
 from agent_comms.storage.recorded_time import EventTime, RecordedEventTime, UnrecordedEventTime
 from metaclass_registry.mro_dispatch import handles
@@ -40,6 +40,7 @@ from toad.client.line_blocks import (
     LineBlock,
     LineLink,
     LineRole,
+    MutedRole,
     MarkdownBody,
     NameRole,
     NoBar,
@@ -165,8 +166,104 @@ class MessageFileReader(MroProjection[FileReader]):
 MESSAGE_FILE_READER = MessageFileReader()
 
 
+class RouteHeader(ABC):
+    """Who said it to whom, and when: the one header every message draws, whether it went
+    over the bus or was written in a thread's own session."""
+
+    @property
+    @abstractmethod
+    def route(self) -> MessageRoute: ...
+
+    @property
+    @abstractmethod
+    def outgoing(self) -> bool:
+        """Whether the thread whose history this is said it."""
+
+    @property
+    @abstractmethod
+    def timestamp(self) -> float: ...
+
+    @property
+    def role(self) -> type[LineRole]:
+        return OutgoingRole if self.outgoing else IncomingRole
+
+    def name(self, target: str, role: type[LineRole] = NameRole) -> Span:
+        """A thread or channel name that opens what it names."""
+        return Span(target, role, OpenTarget(target))
+
+    def sender_spans(self) -> tuple[Span, ...]:
+        return (self.name(self.route.sender, self.role),)
+
+    @cached_property
+    def header(self) -> Divider:
+        sender = self.sender_spans()
+        targets: list[Span] = []
+        for index, target in enumerate(self.route.targets):
+            if index:
+                targets.append(Span(", "))
+            targets.append(self.name(target))
+        if not targets:
+            spans = sender
+        elif self.outgoing:
+            spans = sender + (Span(" ──> ", self.role),) + tuple(targets)
+        else:
+            spans = tuple(targets) + (Span(" <── ", self.role),) + sender
+        return Divider(spans, self.role, EventTime.capture(self.timestamp))
+
+
+class ReplyTargets(MroProjection[tuple[str, ...]]):
+    """Whom a thread's own text answers: the targets its turn's reply route names, or none."""
+
+    @handles(TurnRouting)
+    def turn(self, routing: TurnRouting) -> tuple[str, ...]:
+        return self.project_value(routing.reply)
+
+    @handles(MessageRoute)
+    def route(self, route: MessageRoute) -> tuple[str, ...]:
+        return route.targets
+
+    @handles(NoMessageRoute, Routing)
+    def none(self, value: object) -> tuple[str, ...]:
+        return ()
+
+
+REPLY_TARGETS = ReplyTargets()
+
+
 @dataclass(frozen=True)
-class MessageRow(MroProjection[LineLink]):
+class SessionText(RouteHeader):
+    """Text a thread wrote in its own session, not sent on the bus: the thread said it, to
+    whom its turn's reply route names, if anyone."""
+
+    owner: str
+    routing: Routing
+    timestamp: float
+    outgoing: ClassVar[bool] = True
+
+    @property
+    def route(self) -> MessageRoute:
+        return MessageRoute(self.owner, REPLY_TARGETS.project_value(self.routing))
+
+
+@dataclass(frozen=True)
+class SessionInput(RouteHeader):
+    """Text typed straight into a thread's own session: to the thread, from no one the bus
+    names, which the header says instead of a sender."""
+
+    owner: str
+    timestamp: float
+    outgoing: ClassVar[bool] = False
+
+    @property
+    def route(self) -> MessageRoute:
+        return MessageRoute("", (self.owner,))
+
+    def sender_spans(self) -> tuple[Span, ...]:
+        return (Span("typed in its session", MutedRole),)
+
+
+@dataclass(frozen=True)
+class MessageRow(RouteHeader, MroProjection[LineLink]):
     """One message: who sent it to whom, when, its text, and whether the reader's thread sent it."""
 
     message: Message
@@ -188,12 +285,9 @@ class MessageRow(MroProjection[LineLink]):
     def outgoing(self) -> bool:
         return self.message.sender == self.reader
 
-    @property
-    def role(self) -> type[LineRole]:
-        return OutgoingRole if self.outgoing else IncomingRole
-
     def name(self, target: str, role: type[LineRole] = NameRole) -> Span:
-        """A thread or channel name that opens what it names."""
+        """A thread or channel name that opens what it names, as the history that recorded
+        the message knows it."""
         identity = CommandTarget.named(target)
         return Span(target, role, self.project_value(identity))
 
@@ -218,22 +312,6 @@ class MessageRow(MroProjection[LineLink]):
     @property
     def route_text(self) -> str:
         return self.header.label
-
-    @cached_property
-    def header(self) -> Divider:
-        sender = (self.name(self.route.sender, self.role),)
-        targets: list[Span] = []
-        for index, target in enumerate(self.route.targets):
-            if index:
-                targets.append(Span(", "))
-            targets.append(self.name(target))
-        if not targets:
-            spans = sender
-        elif self.outgoing:
-            spans = sender + (Span(" ──> ", self.role),) + tuple(targets)
-        else:
-            spans = tuple(targets) + (Span(" <── ", self.role),) + sender
-        return Divider(spans, self.role, EventTime.capture(self.timestamp))
 
 
 @dataclass(frozen=True)

@@ -48,7 +48,8 @@ def sent_from_a_tool(workspace):
 
 def fragments(events, resolve_sent):
     return FragmentPlan.read(events, resolve_sent=resolve_sent, classes=TEXTUAL_FRAGMENT_CLASSES,
-                             files=NO_PAGE_FILES).fragments()
+                             files=NO_PAGE_FILES,
+                             owner="owner").fragments()
 
 
 def test_a_tool_sent_message_is_its_own_row_and_the_call_only_names_it(workspace):

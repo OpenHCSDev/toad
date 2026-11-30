@@ -16,6 +16,7 @@ from toad.client.transcript_fragments import (
     ContextTranscriptFragment,
     FragmentClasses,
     SentMessageFragment,
+    SessionTextFragment,
     ThinkingTranscriptFragment,
     ToolTranscriptFragment,
     TranscriptFragment,
@@ -60,6 +61,7 @@ class QtSentMessageFragment(SentMessageFragment, EvidencedFragment):
 
 QT_FRAGMENT_CLASSES = FragmentClasses(
     transcript=TranscriptFragment,
+    session_text=SessionTextFragment,
     context=QtContextTranscriptFragment,
     bus_message=QtMessageFragment,
     sent_message=QtSentMessageFragment,
