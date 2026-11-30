@@ -1181,11 +1181,14 @@ class QtConversationHistory(DrawsBusMessages, SourceNotifications, ReadMarkedHis
             for fragment in changed:
                 if not fragment.has_blocks:
                     needs_layout = True
-                elif width > 0 and (
-                    rows.is_prepared(rows.fragment_key(fragment, font, width))
-                    or rows.prepare_inline(fragment, font, width)
-                ):
-                    needs_layout = True
+                elif width > 0:
+                    key = rows.fragment_key(fragment, font, width)
+                    if rows.is_prepared(key) or rows.prepare_inline(fragment, font, width, key=key):
+                        needs_layout = True
+                    else:
+                        # Off screen no paint asks for the new look, which would then show
+                        # only once the row had been scrolled to.
+                        rows.styled_formatting(key, fragment, font, width)
             if needs_layout:
                 self.window.rows_changed()
             else:
