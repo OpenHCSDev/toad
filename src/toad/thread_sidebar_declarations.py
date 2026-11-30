@@ -97,7 +97,7 @@ class ThreadSidebarContents[Entry](metaclass=AbstractHooksMeta):
         """The roster's panels, as this frontend draws them."""
 
     @abstractmethod
-    def action_entries(self, view) -> Iterable[Entry]:
+    def view_action_entries(self, view) -> Iterable[Entry]:
         """The viewed object's right-click actions panel, as this frontend draws it."""
 
     @abstractmethod
@@ -111,7 +111,7 @@ class ThreadSidebarContents[Entry](metaclass=AbstractHooksMeta):
     def thread_entries(self, view) -> tuple[Entry, ...]:
         return (
             *self.roster_entries(),
-            *self.action_entries(view),
+            *self.view_action_entries(view),
             *self.agent_settings_entries(view),
             *self.setting_entries(view),
         )

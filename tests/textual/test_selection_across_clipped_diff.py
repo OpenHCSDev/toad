@@ -7,6 +7,7 @@ from support.textual_steps import tool_status, wait_for_tool_diff
 from textual import events
 from textual.selection import SELECT_ALL, SelectState
 
+from toad.patch import NoWrapMode
 from toad.preferences import SETTINGS
 from toad.widgets.agent_response import AgentResponse
 from toad.widgets.tool_call import ToolCall
@@ -17,6 +18,7 @@ async def test_drag_across_clipped_diff_matches_the_full_walker(workspace):
     async with workspace.app(size=(100, 35)) as ui:
         app, _ = ui.textual
         app.saved_settings.set(SETTINGS.ui.auto_copy, False)
+        app.saved_settings.set(SETTINGS.diff.wrap, NoWrapMode)
         conversation = ui.conversation
         source = await conversation.post(AgentResponse("START marker\n\nBefore the diff."))
         text = "very_long_identifier_" * 9
