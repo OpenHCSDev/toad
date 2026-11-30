@@ -590,9 +590,6 @@ class RowDocumentStore(ABC):
         entry = widths.get(width)
         return None if entry is None else entry.size
 
-    def measured_count(self) -> int:
-        return sum(1 for widths in self._metrics.values() for entry in widths.values() if entry.size is not None)
-
     def new_document(self, font: QFont, width: int) -> QTextDocument:
         document = QTextDocument()
         document.setUndoRedoEnabled(False)

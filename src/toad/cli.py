@@ -113,9 +113,6 @@ def main(ctx, version):
 
         click.echo(get_version())
         ctx.exit()
-    # If no command and no version flag, let the default command handling proceed
-    if ctx.invoked_subcommand is None and not version:
-        pass
 
 
 # @click.group(invoke_without_command=True)

@@ -70,15 +70,37 @@ class NewThreadForm(OperationKind, ExclusiveKind):
 
 @dataclass(frozen=True)
 class Detached:
+    """Tabs closed together: their entries and the views the workspace let go. None of them
+    was the selected tab, so nothing shown retires and the selection stays where it is."""
+
     members: tuple[SessionEntry, ...]
     views: tuple[SessionScope, ...]
-    returning: SessionEntry | None
-    returning_view: SessionScope | None
 
     async def retire_returning_view(self) -> None:
-        """Retire the detached returning view presentation when one is present."""
-        if self.returning_view is not None:
-            await self.returning_view.retire_presentation()
+        """No selected view closed: nothing shown retires."""
+
+    async def return_from(self, sessions: SessionNavigation) -> None:
+        """The selection stays where it is."""
+
+
+@dataclass(frozen=True)
+class DetachedSelected(Detached):
+    """The selected tab closed with these and had no open view: the app returns from it."""
+
+    returning: SessionEntry
+
+    async def return_from(self, sessions: SessionNavigation) -> None:
+        await self.returning.return_to(sessions)
+
+
+@dataclass(frozen=True)
+class DetachedSelectedView(DetachedSelected):
+    """The selected tab closed with its open view, which retires before the app moves on."""
+
+    returning_view: SessionScope
+
+    async def retire_returning_view(self) -> None:
+        await self.returning_view.retire_presentation()
 
 
 class TabElement:
@@ -529,7 +551,7 @@ class SessionNavigation(StartsSessions, SessionNavigator):
             entry for mode in modes if (entry := self.get(mode)) is not None
         )
         if not entries:
-            return Detached((), (), None, None)
+            return Detached((), ())
         closing = tuple(
             member
             for member in self.members
@@ -553,17 +575,20 @@ class SessionNavigation(StartsSessions, SessionNavigator):
                 if member is returning:
                     returning_view = view
         self.publish()
-        return Detached(closing, tuple(views), returning, returning_view)
+        # The one place the selected tab's closing is decoded; consumers ask the member.
+        if returning is None:
+            return Detached(closing, tuple(views))
+        if returning_view is None:
+            return DetachedSelected(closing, tuple(views), returning)
+        return DetachedSelectedView(closing, tuple(views), returning, returning_view)
 
     async def finish(self, detached: Detached) -> None:
         if not detached.members:
             return
         try:
             await self.app.tab_order.close({member.identity for member in detached.members})
-            if detached.returning_view is not None:
-                await detached.returning_view.retire_presentation()
-            if detached.returning is not None:
-                await detached.returning.return_to(self)
+            await detached.retire_returning_view()
+            await detached.return_from(self)
         finally:
             await self.finish_views(detached)
 

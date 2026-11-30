@@ -1120,6 +1120,7 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
         if ask is None:
             self.app.input_attention.release(self)
             self.prompt_text_area.focus()
+            self.refresh_bindings()  # The screen's keys change with the question gone.
         else:
             self.app.input_attention.require(self)
             self.question.update(ask)

@@ -181,8 +181,6 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
         def retire():
             if view.is_attached:
                 view.prompt.remove_ask(ask)
-                if view.prompt._ask is None:
-                    view.refresh_bindings()
 
         request.watch(self, retire)
 

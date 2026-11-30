@@ -198,7 +198,7 @@ async def test_finish_views_closes_detached_views_concurrently() -> None:
     nav.app = SimpleNamespace(workspace_sessions=_FakeWorkspaceSessions())
 
     await asyncio.wait_for(
-        nav.finish_views(Detached((), ("v1", "v2"), None, None)),  # type: ignore[arg-type]
+        nav.finish_views(Detached((), ("v1", "v2"))),  # type: ignore[arg-type]
         timeout=2.0,
     )
     assert set(finished) == {"v1", "v2"}

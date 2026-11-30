@@ -90,8 +90,11 @@ def test_qt_name_wave_delegate_caches_band_inks_and_queries_row_once_per_paint()
     class WavingItem(QTreeWidgetItem):
         def __init__(self) -> None:
             super().__init__()
-            self.animation: object | None = object()
+            self.waving = True
             self.painted_span: tuple[int, int] | None = (0, 3)
+
+        def wave_running(self) -> bool:
+            return self.waving
 
         def band_drawn(self) -> tuple[int, int] | None:
             return self.painted_span
@@ -155,7 +158,7 @@ def test_qt_name_wave_delegate_caches_band_inks_and_queries_row_once_per_paint()
     delegate.paint(p2, option, tree.model().index(0, 0))
     p2.end()
     before_variants = len(delegate._row_images[id(kept_item_row)][1])
-    item.animation = None
+    item.waving = False
     p3 = QPainter(img)
     delegate.paint(p3, option, tree.model().index(0, 0))
     p3.end()

@@ -59,7 +59,8 @@ class WorkspaceSource(DeclaredFamily, affix="WorkspaceSource"):
     def focus_sidebar_return(self) -> None: ...
 
     def publication(self, sessions: WorkspaceSessions) -> VisiblePublication:
-        return VisiblePublication(None)
+        """A source that is not the active one publishes no view."""
+        return VisiblePublication()
 
     @abstractmethod
     def navigation_owner(self, sessions: WorkspaceSessions) -> NavigationOwner:
@@ -130,10 +131,6 @@ class BoundWorkspaceSource(WorkspaceSource):
     def focus_sidebar_return(self) -> None:
         self.view.focus_sidebar_return()
 
-    def publication(self, sessions: WorkspaceSessions) -> VisiblePublication:
-        return VisiblePublication(
-            sessions.views.get(self.identity) if sessions.owns(self.view) else None)
-
     def sidebars(self) -> tuple[SideBar, ...]:
         return self.view.sidebars()
 
@@ -146,6 +143,12 @@ class ActiveWorkspaceSource(BoundWorkspaceSource, declared_name=None):
 
     def current(self, view):
         return self.matches(view)
+
+    def publication(self, sessions: WorkspaceSessions) -> VisiblePublication:
+        """The selected view, while the workspace still holds it."""
+        if self.identity in sessions.views:
+            return ShownPublication(sessions.views[self.identity])
+        return VisiblePublication()
 
 
 class LoadingWorkspaceSource(ActiveWorkspaceSource):
@@ -189,7 +192,7 @@ class ObservedWireRoot(ABC):
     """Currently observed bus wire root path, or absence when detached."""
 
     @abstractmethod
-    def target_for(self, owner: VisiblePublication) -> NavigationTarget:
+    def target_for(self, owner: ShownPublication) -> NavigationTarget:
         ...
 
     @classmethod
@@ -201,7 +204,7 @@ class ObservedWireRoot(ABC):
 class AbsentObservedWireRoot(ObservedWireRoot):
     """Absent `ObservedWireRoot` carrying no value."""
 
-    def target_for(self, owner: VisiblePublication) -> NavigationTarget:
+    def target_for(self, owner: ShownPublication) -> NavigationTarget:
         return NoTarget()
 
 
@@ -211,21 +214,28 @@ class HeldObservedWireRoot(ObservedWireRoot):
 
     value: Path
 
-    def target_for(self, owner: VisiblePublication) -> NavigationTarget:
-        return owner.view.navigation_target if owner.view is not None and owner.view.belongs_to_wire(self.value) else NoTarget()
+    def target_for(self, owner: ShownPublication) -> NavigationTarget:
+        return owner.view.navigation_target if owner.view.belongs_to_wire(self.value) else NoTarget()
 
 
 @dataclass(frozen=True)
 class VisiblePublication:
-    """The selected view, published when the source changes. The view owns its target and its
-    root applicability; the target is derived live from it on read, never cached."""
-
-    view: SessionScope | None
+    """What the workspace publishes when its source changes: this base publishes no view, so
+    no root has a target in it. `ShownPublication` is the member that holds the selected view."""
 
     def target_for(self, root: ObservedWireRoot) -> NavigationTarget:
-        return (
-            root.target_for(self)
-        )
+        return NoTarget()
+
+
+@dataclass(frozen=True)
+class ShownPublication(VisiblePublication):
+    """The selected view, published. The view owns its target and its root applicability; the
+    target is derived live from it on read, never cached."""
+
+    view: SessionScope
+
+    def target_for(self, root: ObservedWireRoot) -> NavigationTarget:
+        return root.target_for(self)
 
 
 class WorkspaceHost(CommsHost[Observing], NavigationHost):
