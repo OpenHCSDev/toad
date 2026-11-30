@@ -11,7 +11,6 @@ from textual.widget import Widget
 from ui_theme.scheme import PrimaryColour
 
 from toad.client.form_flash import FormFlashSurface
-from toad.textual_colours import ThemedApp
 
 
 class TextualFlashSurface(FormFlashSurface):
@@ -31,7 +30,8 @@ class TextualFlashSurface(FormFlashSurface):
         self, key: str, default_rgb: tuple[int, int, int]
     ) -> tuple[int, int, int]:
         del key
-        if self._host.is_mounted and isinstance(self._host.app, ThemedApp):
+        # Toad's Textual hosts are all `ThemedApp`s; the flash is their primary colour.
+        if self._host.is_mounted:
             rgb = self._host.app.colours.colour(PrimaryColour)
             return (rgb.r, rgb.g, rgb.b)
         return default_rgb

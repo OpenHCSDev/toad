@@ -217,17 +217,21 @@ class TranscriptPublication(BoundFrame, ABC):
                 self.owner.current_read = NotPublished()
                 self.owner.source_requests.defer(self)
                 return False
-        except (*TRANSIENT_SOURCE_ERRORS, StaleRevision, ReadAgain) as error:
-            # No usable source snapshot was acquired. Keep the original operation,
-            # mounted history and work slot unchanged until a new observation
-            # or the existing preparation completion resumes source work. A read dropped
-            # because its observation closed (`ObserverRetired`, a `ReadAgain`) or the
-            # connector/observer restarted (`ObservationEnded`, `RouteChangedError`, etc.)
-            # defers here instead of failing the publication task and wedging the view.
+        # No usable source snapshot was acquired. Keep the original operation,
+        # mounted history and work slot unchanged until a new observation
+        # or the existing preparation completion resumes source work. A read dropped
+        # because its observation closed (`ObserverRetired`, a `ReadAgain`) or the
+        # connector/observer restarted (`ObservationEnded`, `RouteChangedError`, etc.)
+        # defers here instead of failing the publication task and wedging the view.
+        except TRANSIENT_SOURCE_ERRORS:
+            # The connector or observer restarted: its route is checked again too.
             if self.current():
                 self.owner.source_requests.defer(self)
-                if isinstance(error, TRANSIENT_SOURCE_ERRORS):
-                    self.binding.view.app.coordination_access.check_route()
+                self.binding.view.app.coordination_access.check_route()
+                return False
+        except (StaleRevision, ReadAgain):
+            if self.current():
+                self.owner.source_requests.defer(self)
                 return False
         return True
 

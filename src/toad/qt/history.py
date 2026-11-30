@@ -44,7 +44,6 @@ from toad.qt.virtual_scroll import (
     VirtualRowCanvas,
 )
 from toad.arrivals import AnimatesArrivals, SETTLED_ARRIVAL, ViewportArrivalState
-from toad.client.application import ClientApplication
 from toad.client.pending import AwaitsFirstPage
 from toad.client.view_settings import SettingsReading
 from toad.qt.finger_press import FingerPress, Press
@@ -2610,9 +2609,7 @@ class QtHistoryWindow(
         if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
             delta = event.angleDelta().y()
             if delta:
-                window = self.window()
-                if isinstance(window, ClientApplication):
-                    window.adjust_message_font_scale(5 if delta > 0 else -5)
+                self.app.adjust_message_font_scale(5 if delta > 0 else -5)
             event.accept()
             return
         rows = -event.angleDelta().y() / 120 * self._font_line_spacing() * QApplication.wheelScrollLines()
