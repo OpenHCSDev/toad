@@ -42,6 +42,7 @@ from pyqt_reactive.widgets.shared.list_item_delegate import LAYOUT_ROLE, Multili
 from pyqt_reactive.widgets.shared.styled_text_layout import Segment, StyledTextLayout
 from toad.qt.hints import QtCallbackHintTarget, QtHintTargetSource
 from ui_theme.scheme import AlternateRowToneColour, SidebarToneColour, ThemeColour
+from toad.client.channel_scope import ConversationChannel
 from toad.client.theme_tones import ScrollbarTones, WorkspaceTabTones
 from toad.qt.workspace_frame import QtWorkspaceHosted
 from toad.client.application import ClientApplication
@@ -492,6 +493,22 @@ class ChannelLine(ChannelEntry):
         super().draw(badge, label, summary, tooltip)
         if self.header is not None:
             self.header.show_title(label, badge)
+
+
+class OwnChannelLine(ChannelLine):
+    """A thread's own channel in the thread's bar: one compact line until opened, ending in its
+    member order as a sidebar's channel line does. A tap opens the channel."""
+
+    def placed(self) -> None:
+        super().placed()
+        tree = self.treeWidget()
+        self.sort_choice = QtChannelSortControl(tree.window, self.target_name)
+        self.header = HeaderLineControl(self.sort_choice)
+        tree.setItemWidget(self, 0, self.header)
+        self.draw(*self.drawn)
+
+    def show_order(self, order) -> None:
+        self.sort_choice.update_order(order)
 
 
 class SelectedChannelLine(StripHeadLine, GroupItem, ChannelLine):
@@ -1042,6 +1059,14 @@ class QtChannelGroup(ChannelGroupRows, TreeItemRows[str]):
         return self.row
 
 
+def keep_members(group: KeptLines, channel: ChannelRowModel, members: Iterable[str], threads, pending,
+                 counts: type[UnreadCount]) -> None:
+    """The thread lines a channel's line holds."""
+    for member in members:
+        group.keep(ThreadLine.of(member, threads[member], pinned=member in channel.pinned_members,
+                                 action_status=pending.get(member), counts=counts))
+
+
 class RowFittedTree(FittedRowTree):
     """A `ConversationRows` tree sized to its visible rows, up to `most_rows` before scrolling."""
 
@@ -1220,7 +1245,7 @@ class ChannelTreeSidebar(FindsOpenViews, QtWorkspaceHosted, SidebarStateMachine,
             # partial change operates on live children.
             self._rebind_groups_from_tree(model)
 
-        change.sync_sidebar(self, model.channels.rows, reorder=reorder, full_redraw=full_redraw)
+        change.sync_sidebar(self, self.shown_channels(model), reorder=reorder, full_redraw=full_redraw)
         self.after_sync()
 
     def after_sync(self) -> None:
@@ -1250,11 +1275,8 @@ class ChannelTreeSidebar(FindsOpenViews, QtWorkspaceHosted, SidebarStateMachine,
         pending = self.window.thread_actions.pending
         counts = self.window.settings.sidebar.unread_counts
         for name, channel, members_shown in self.channels_to_draw(model):
-            pinned_members = channel.pinned_members
             with top.group(self.channel_line(name, channel, counts)) as group:
-                for member in members_shown:
-                    group.keep(ThreadLine.of(member, threads[member], pinned=member in pinned_members,
-                                             action_status=pending.get(member), counts=counts))
+                keep_members(group, channel, members_shown, threads, pending, counts)
 
     def _rebind_groups_from_tree(self, model: SidebarModel) -> None:
         """Index the groups against the tree a wholesale redraw left. The redraw keeps a
@@ -1314,7 +1336,7 @@ class Sidebar(ChannelTreeSidebar):
     def channels_to_draw(self, model: SidebarModel) -> Iterator[tuple[str, ChannelRowModel, Iterable[str]]]:
         matches = self.filter.matches
         matching = self.filter.matching
-        for name, channel in model.channels.rows.items():
+        for name, channel in self.shown_channels(model).items():
             # A channel stays visible if its name matches OR any of its member thread
             # names do; hiding a channel whose only match is a buried thread would also
             # hide the thread. The group opens whichever path kept it.
@@ -1337,7 +1359,7 @@ class Sidebar(ChannelTreeSidebar):
             target.placed()
 
 
-class ChannelActivitySidebar(RowFittedTree, ChannelTreeSidebar):
+class ChannelActivitySidebar(ConversationChannel, RowFittedTree, ChannelTreeSidebar):
     """The active bar under a channel's composer: reuses the exact same `ChannelTreeSidebar`
     widget abstraction as the All channels bar, scoped to only the currently selected
     channel's tree (its header with unread badge & sort control, expanding to live member
@@ -1346,7 +1368,7 @@ class ChannelActivitySidebar(RowFittedTree, ChannelTreeSidebar):
     def __init__(self, window: ClientApplication, conversation: ConversationKind,
                  parent: QWidget | None = None) -> None:
         super().__init__(window, parent)
-        self.channel_name = conversation.target.name
+        self.conversation = conversation
         self.bind_row_fitting()
         access = window.coordination_access
         access.sidebar_views.add(self)
@@ -1356,9 +1378,8 @@ class ChannelActivitySidebar(RowFittedTree, ChannelTreeSidebar):
         return SelectedChannelLine.of(name, channel, counts=counts)
 
     def channels_to_draw(self, model: SidebarModel) -> Iterator[tuple[str, ChannelRowModel, Iterable[str]]]:
-        channel = model.channels.rows.get(self.channel_name)
-        if channel is not None:
-            yield self.channel_name, channel, channel.members
+        for name, channel in self.shown_channels(model).items():
+            yield name, channel, channel.members
 
     def fit_rows(self) -> None:
         super().fit_rows()

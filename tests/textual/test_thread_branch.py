@@ -1,5 +1,5 @@
-"""Textual-facing: a thread's bar lists what the thread heads, as Core's branch declares it: a question
-the thread asks, its own channel, its subagents and its runs. Questions are answered from the bar."""
+"""Textual-facing: a thread's bar lists what the thread heads: a question the thread asks, its runs,
+and its own channel with its subagents, as the sidebar draws a channel. Questions are answered from the bar."""
 
 from functools import partial
 
@@ -18,14 +18,13 @@ from agent_comms.transport.background_runs import BackgroundRunStore, ShellRun
 
 from toad.client.tab_identity.kinds import MailboxTab
 from toad.screens.main import MainScreen
+from toad.widgets.channel_activity import ThreadChannel
 from toad.widgets.session_details import SessionDetails
 from toad.widgets.thread_branch import (
     BranchGroupRow,
     BranchTree,
-    PersonalChannelRow,
     QuestionRow,
     RunRow,
-    SubagentRow,
 )
 
 ALLOW = PermissionOptionId("allow")
@@ -59,17 +58,28 @@ async def test_the_bar_lists_what_the_thread_heads_and_groups_open_and_close(wor
     async with workspace.app(size=(110, 45)) as ui:
         owner, details, tree = await thread_tab(workspace, ui)
         details.collapsed = False
-        await ui.until(lambda: SubagentRow in kinds(tree), why="the observed subagent")
-        assert kinds(tree) == [PersonalChannelRow, BranchGroupRow, SubagentRow, BranchGroupRow, RunRow]
-        await ui.until_shows("##owner")
-        await ui.until_shows("helper")
+        await ui.until(lambda: kinds(tree) == [BranchGroupRow, RunRow], why="the run")
         await ui.until_shows("sleep 70")
 
-        runs = tree.query(BranchGroupRow).last()
+        runs = tree.query_one(BranchGroupRow)
         runs.activate()
-        assert kinds(tree) == [PersonalChannelRow, BranchGroupRow, SubagentRow, BranchGroupRow]
+        assert kinds(tree) == [BranchGroupRow]
         runs.activate()
-        assert kinds(tree) == [PersonalChannelRow, BranchGroupRow, SubagentRow, BranchGroupRow, RunRow]
+        assert kinds(tree) == [BranchGroupRow, RunRow]
+
+
+async def test_the_bar_holds_the_threads_own_channel_as_the_sidebar_draws_one(workspace):
+    async with workspace.app(size=(110, 45)) as ui:
+        owner, details, tree = await thread_tab(workspace, ui)
+        details.collapsed = False
+        channel = details.query_one(ThreadChannel)
+        await ui.until(lambda: list(channel.groups) == ["##owner"], why="its own channel")
+        group = channel.groups["##owner"]
+        assert not group.expanded, "one compact row until opened"
+        group.row.header_group.toggle_members()
+        await ui.until(lambda: set(group.rows) == {"owner", "helper"}, why="the thread and its subagent")
+        listed = ui.app.workspace_chrome.channels.roster.groups
+        assert not [name for name in listed if name.startswith("##")], "listed only under its thread"
 
 
 async def test_a_question_is_shown_first_and_answered_only_by_the_person(workspace):
@@ -124,3 +134,17 @@ async def test_a_tab_closed_with_a_form_open_closes_and_answers_nothing(workspac
         assert ui.conversation.prompt.interactive_dialog.dialog_open
         await ui.close_tab(ui.selected_tab)
         assert questions.open_for(owner.incarnation)
+
+
+async def test_the_bar_follows_its_thread_through_a_rename(workspace):
+    async with workspace.app(size=(110, 45)) as ui:
+        owner, details, tree = await thread_tab(workspace, ui)
+        details.collapsed = False
+        channel = details.query_one(ThreadChannel)
+        await ui.until(lambda: list(channel.groups) == ["##owner"], why="its own channel")
+        workspace.comms.registry.rename("owner", "renamed")
+        await ui.until(lambda: list(channel.groups) == ["##renamed"], why="its channel under the new name")
+        questions = AskedQuestions(workspace.comms)
+        questions.ask(workspace.comms.registry.require("renamed").incarnation,
+                      AskingCall(tool="Bash", tool_input={}), PERMISSION, ProcessIdentity.current())
+        await ui.until(lambda: kinds(tree)[:1] == [QuestionRow], why="what it asks after the rename")

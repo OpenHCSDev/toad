@@ -3,9 +3,6 @@ node of the branch, a group's members under its row while it is open."""
 
 from __future__ import annotations
 
-from agent_comms.messaging.channel_targets import OneChannel
-from agent_comms.messaging.channels import PersonalChannel
-from agent_comms.registry.threads import Thread
 from agent_comms.transport.asked_questions import AskedQuestion
 from agent_comms.transport.background_runs import BackgroundRun
 from agent_comms.transport.tools.sidebar import BranchGroup
@@ -17,13 +14,11 @@ from toad.client.question_form import QuestionForm
 from toad.client.sidebar_lines import MemberGroupLine
 from toad.client.thread_branch import BranchLine
 from toad.native_style import AutoHeight, NoPadding, PointerCursor
-from toad.navigation_target import KnownThreadTarget, PersonalTarget
 from toad.tone_paint import AlternatingTone
 from toad.widget_actions import Activates
-from toad.widgets.comms_sidebar import CommsSidebar, ThreadStatusRow
 from toad.widgets.keyed_rows import WidgetKeyedRows
 from toad.widgets.selection import HoverSelection
-from toad.widgets.sidebar_tree import DetailedRow, ListedRow, TargetTree
+from toad.widgets.sidebar_tree import DetailedRow, TargetTree
 
 
 class BranchRow(BranchLine):
@@ -50,11 +45,6 @@ class BranchRow(BranchLine):
     def open_for(cls, node: object, tree: BranchTree) -> bool:
         """Whether what `node` holds is drawn under it."""
         return False
-
-    @property
-    def target_rows(self) -> tuple[ListedRow, ...]:
-        """The row itself, when it opens a destination."""
-        return ()
 
 
 class BranchTextRow(BranchRow, DetailedRow, NoPadding, PointerCursor, HoverSelection, AlternatingTone,
@@ -86,37 +76,6 @@ class BranchTextRow(BranchRow, DetailedRow, NoPadding, PointerCursor, HoverSelec
 
     def expand_members(self, expanded: bool) -> None:
         """A row that heads nothing has no members to show."""
-
-
-class BranchTargetRow(BranchRow):
-    """A row that opens a destination, as the sidebar's rows do."""
-
-    @property
-    def target_rows(self) -> tuple[ListedRow, ...]:
-        return (self,)
-
-
-class PersonalChannelRow(BranchTargetRow, DetailedRow, NoPadding, PointerCursor, ListedRow, shows=(PersonalChannel,)):
-    """The thread's own channel: activating it opens the group chat with it and its subagents."""
-
-    @classmethod
-    def shown_in(cls, node: PersonalChannel, strip: BranchTree) -> bool:
-        return strip.strip.channel_observed(node.name)
-
-    @classmethod
-    def drawn(cls, node: PersonalChannel) -> PersonalChannelRow:
-        return cls(PersonalTarget(node.name), node.name)
-
-    @classmethod
-    def row_key(cls, node: PersonalChannel) -> str:
-        return node.name
-
-    def detail(self) -> str:
-        return "Group chat with this thread and its subagents"
-
-    def present(self, node: PersonalChannel, tree: BranchTree) -> None:
-        prefix = self.status_prefix(tree.strip.channel_badge(node.name))
-        self.update(self.with_detail(Content(f"{prefix}{node.name}")), layout=False)
 
 
 class BranchGroupRow(MemberGroupLine, BranchTextRow, shows=(BranchGroup,)):
@@ -157,26 +116,6 @@ class BranchGroupRow(MemberGroupLine, BranchTextRow, shows=(BranchGroup,)):
     def expand_members(self, expanded: bool) -> None:
         if self.members_open != expanded:
             self.toggle_members()
-
-
-class SubagentRow(BranchTargetRow, ThreadStatusRow, shows=(Thread,)):
-    """A thread working inside this one's turns: the sidebar's own thread row, drawn once the
-    observation has brought it."""
-
-    @classmethod
-    def shown_in(cls, node: Thread, strip: BranchTree) -> bool:
-        return node.name in strip.thread_rows
-
-    @classmethod
-    def drawn(cls, node: Thread) -> SubagentRow:
-        return cls(KnownThreadTarget(node.name, node.incarnation), node.name)
-
-    @classmethod
-    def row_key(cls, node: Thread) -> str:
-        return node.name
-
-    def present(self, node: Thread, tree: BranchTree) -> None:
-        self.show(tree.thread_rows[node.name])
 
 
 class RunRow(BranchTextRow, shows=(BackgroundRun,)):
@@ -262,18 +201,8 @@ class BranchTree(AutoHeight, TargetTree):
         """The groups the reader opened or closed, by label."""
 
     @property
-    def thread_rows(self):
-        return self.strip.thread_rows
-
-    @property
     def navigation_root(self):
         return self.strip.coordination.observation.observed().root
-
-    def row_menu_context(self, row: ListedRow):
-        """The sidebar's context for the same target: what its menu offers there it offers here."""
-        sidebar = self.screen.query_one(CommsSidebar)
-        return row.target.menu_context(sidebar, mode_name=sidebar.open_views.get(row.target_name),
-                                       channel=OneChannel(row.target_name))
 
     def sync(self) -> None:
         if self.is_attached and not self.is_leaving:
@@ -295,8 +224,8 @@ class BranchTree(AutoHeight, TargetTree):
         return list(self.children)
 
     def rows_for_target(self, target):
-        return tuple(row for child in self.children for row in child.target_rows if target.matches(row.target))
+        return ()
 
     @property
     def current_rows(self):
-        return self.rows_for_target(self.app.workspace_sessions.visible_target(self.navigation_root))
+        return ()

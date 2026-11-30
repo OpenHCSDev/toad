@@ -10,6 +10,7 @@ from agent_comms.transport.asked_questions import AskedQuestion
 from agent_comms.transport.tools.sidebar import CommsAnswerQuestionTool
 
 from toad.client.branch_source import BranchSource
+from toad.client.channel_scope import OwnChannel
 from toad.client.host import OperationKind
 from toad.client.interactive_dialog import DialogOutcome
 from toad.client.menu_entry import MenuEntry
@@ -17,7 +18,7 @@ from toad.client.question_form import AskedForm, QuestionForm
 from toad.client.subscribers import CallbackSubscription
 from toad.client.thread_branch import BranchObservation
 from toad.core.events import CoordinationObserved
-from toad.status_thread import ObservedActivity
+from toad.status_thread import ObservedActivity, StatusThread
 
 
 class QuestionAnswering(OperationKind):
@@ -28,7 +29,7 @@ class BranchRead(OperationKind):
     """Ends a closed bar's branch read."""
 
 
-class BranchView(ObservedActivity):
+class BranchView(OwnChannel, ObservedActivity):
     """A thread's bar that also shows what the thread heads. Textual's `SessionDetails` and Qt's
     `ThreadStrip` draw it; each says whether it is on screen and draws the branch again."""
 
@@ -69,20 +70,15 @@ class BranchView(ObservedActivity):
     def branch_source(self) -> BranchSource:
         return self.thread.branch_source(self.coordination)
 
-    @property
-    def thread_rows(self):
-        """The observed rows of the bus's threads, by name."""
-        return self.coordination.observation.observed().sidebar.threads.rows
-
-    def channel_observed(self, name: str) -> bool:
-        """Whether the observation has brought a channel of the branch; the branch can name one
-        first (its thread was just renamed)."""
-        return name in self.coordination.observation.observed().sidebar.observation.snapshot.channel_unread
-
-    def channel_badge(self, name: str) -> str:
-        """What a channel of the branch has unread, as the sidebar's badge says it."""
-        unread = self.coordination.observation.observed().sidebar.observation.channel_unread(name)
-        return self.app.settings.sidebar.unread_counts.badge(unread)
+    def bind(self, thread: StatusThread) -> None:
+        """Following another thread (or this one under its new name) ends every observation of the
+        bar: it follows the stores again, and what it lists is that thread's."""
+        followed = self.thread
+        super().bind(thread)
+        if thread != followed and self.is_mounted:
+            self.observe_stores()
+            self.branch_observation.invalidate()
+            self.sync()
 
     def observe_stores(self) -> None:
         """Follow the bus's stores: what the branch holds can change with no change of the thread's

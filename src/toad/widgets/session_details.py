@@ -32,6 +32,7 @@ from toad.client.menu_entry import MenuEntry
 from toad.client.sidebar_lines import DetailedLine
 from toad.client.thread_branch import BranchObservation
 from toad.flash_host import FlashHost
+from toad.widgets.channel_activity import ThreadChannel
 from toad.widgets.comms_menu import ActionMenu
 from toad.widgets.thread_branch import BranchTree
 from toad.widgets.input_delivery import InputDeliveryBar
@@ -125,9 +126,10 @@ class SessionDetails(
         self.delivery = delivery
         self.notifications = Static("", markup=False)
         self.branch_tree = BranchTree(self)
+        self.thread_channel = ThreadChannel(self)
         self.branch_observation = BranchObservation(self)
         super().__init__(
-            self.notifications, self.branch_tree, history, delivery,
+            self.notifications, self.branch_tree, self.thread_channel, history, delivery,
             title="", collapsed=True, id=self.DEFAULT_ID,
         )
         self._title = StripTitle(
@@ -153,6 +155,7 @@ class SessionDetails(
         if self.is_attached and not self.is_leaving:
             self._refresh_summary()
             self.branch_tree.sync()
+            self.thread_channel.scope_changed()
 
     @on(Show)
     def on_show(self) -> None:
