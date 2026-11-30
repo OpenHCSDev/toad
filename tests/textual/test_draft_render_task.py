@@ -55,7 +55,7 @@ def long_text(paragraphs):
 def source_blocks(text, theme):
     events = (AssistantTranscript(text, position=1, timestamp=0.0),)
     task = DraftBlocksRenderTask(FragmentPlan.read(
-        events, resolve_sent=no_sent, classes=TEXTUAL_FRAGMENT_CLASSES, files=PageFiles(),
+        events, resolve_sent=no_sent, classes=TEXTUAL_FRAGMENT_CLASSES, files=PageFiles(), owner="owner",
     ))
     return LinePreparation(pickle.loads(pickle.dumps(pickle.loads(pickle.dumps(task)).execute())), theme)
 
@@ -69,6 +69,7 @@ def test_a_draft_task_carried_to_a_worker_builds_what_its_fragments_build(tmp_pa
         resolve_sent=no_sent,
         classes=TEXTUAL_FRAGMENT_CLASSES,
         files=PageFiles(),
+        owner="owner",
     )
     assert len(built) > 1
     blocks = tuple(block for fragment in built for block in fragment.line_blocks)

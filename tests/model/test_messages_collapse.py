@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import pytest
 from agent_comms.transcript.transcript_events import AgentTextTranscript, ThinkingTranscript, UserTranscript
+from agent_comms.messaging.routing import MessageRoute, TurnRouting
 
 from toad.client.fragments import BusMessageHistoryFragment, HistoryFragment, PartPosition, Shown
 from toad.client.line_blocks import Divider, Summary
-from toad.client.transcript_fragments import ThinkingTranscriptFragment, TranscriptFragment
+from toad.client.transcript_fragments import SessionTextFragment, ThinkingTranscriptFragment, TranscriptFragment
+from toad.message_rows import ThreadSpeaker
 
 
 def part(event, position):
-    return TranscriptFragment((event,), part_position=position)
+    return SessionTextFragment((event,), part_position=position, speaker=ThreadSpeaker("owner"))
 
 
 @pytest.mark.parametrize("kind", (AgentTextTranscript, UserTranscript))
@@ -51,3 +53,17 @@ def test_the_collapse_has_one_owner():
                  "collapsed_summary"):
         assert name in vars(HistoryFragment)
         assert name not in vars(BusMessageHistoryFragment) and name not in vars(TranscriptFragment)
+
+
+def test_a_threads_own_text_is_headed_by_who_said_it_and_when():
+    """Every message draws one header with its time: a thread's own session text included,
+    never a bare "Agent" or "User". Text it only wrote names no recipient, even in a turn
+    that answers someone; only a bus message was delivered."""
+    answering = TurnRouting(reply=MessageRoute("owner", ("tristan",)))
+    answered = SessionTextFragment(
+        (AgentTextTranscript("Done.", position=1, timestamp=0.0, routing=answering),), speaker=ThreadSpeaker("owner"))
+    said = SessionTextFragment((AgentTextTranscript("Done.", position=1, timestamp=0.0),), speaker=ThreadSpeaker("owner"))
+    put = SessionTextFragment((UserTranscript("Go.", position=1, timestamp=0.0),), speaker=ThreadSpeaker("owner"))
+
+    assert [fragment.message_header[0].label for fragment in (answered, said, put)] == [
+        "owner", "owner", "owner <── input"]

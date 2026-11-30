@@ -774,6 +774,7 @@ def test_message_font_scale_zoom_and_collapsible_thinking_and_messages(monkeypat
             resolve_sent=lambda _r: {},
             classes=classes,
             files=NO_PAGE_FILES,
+            owner="owner",
         )
         assert len(built) > 1
         assert built[0].has_details is True
@@ -801,6 +802,7 @@ def test_message_font_scale_zoom_and_collapsible_thinking_and_messages(monkeypat
         resolve_sent=lambda _r: {},
         classes=QT_FRAGMENT_CLASSES,
         files=NO_PAGE_FILES,
+        owner="owner",
     )
     assert len(parts) > 1
     head_divider = next(b for b in parts[0].line_blocks if isinstance(b, Divider))
@@ -924,6 +926,7 @@ def test_parallel_render_and_hold_touch_link_priority_and_text_tap_inversion(mon
         resolve_sent=lambda _r: {},
         classes=QT_FRAGMENT_CLASSES,
         files=NO_PAGE_FILES,
+        owner="owner",
     )[0]
     assert len(frag.pinned_dividers) == 1
     assert frag.pinned_dividers[0].spans[0].text == "▼ "
@@ -2200,6 +2203,7 @@ def test_block_row_and_pinned_header_share_one_cached_document_and_prepare_inlin
             resolve_sent=lambda _r: {},
             classes=QT_FRAGMENT_CLASSES,
             files=NO_PAGE_FILES,
+            owner="owner",
         )[0]
         header = frag.pinned_dividers[0]
         # 1. Cold header_document prepares inline without touching RenderProcessPool.
@@ -2217,6 +2221,7 @@ def test_block_row_and_pinned_header_share_one_cached_document_and_prepare_inlin
             resolve_sent=lambda _r: {},
             classes=QT_FRAGMENT_CLASSES,
             files=NO_PAGE_FILES,
+            owner="owner",
         )[0]
         for f in (frag, frag2):
             prep = delegate.row_preparation(f, font, 360)

@@ -79,6 +79,7 @@ from toad.client.reader_position import (
 from toad.history_jump import FollowsTail, JumpsToLatest, PagedReader
 from toad.no_worker import NoTask
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
+from toad.message_rows import Speaker
 from toad.qt.live_turn import LiveTurnHistoryHost, QtLiveBlock
 from toad.qt.workspace_frame import QtWorkspaceHosted
 from toad.markdown_links import LinkContext
@@ -2311,6 +2312,9 @@ class QtHistoryWindow(
     def live_changed(self) -> None:
         """A live block grew or left: read the rows again, following the end if the reader was."""
         self.show_pages()
+
+    def live_speaker(self) -> Speaker:
+        return self.configuration_scope.thread_identity.speaker()
 
     def drop_live(self, block: QtLiveBlock) -> None:
         if block in self.live_blocks:

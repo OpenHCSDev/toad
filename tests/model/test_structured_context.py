@@ -26,7 +26,8 @@ from toad.client.structured_context import (
     parse_context_sections,
     parse_structured_text,
 )
-from toad.client.transcript_fragments import FragmentLineConsumer
+from toad.client.transcript_fragments import SessionLineConsumer
+from toad.message_rows import ThreadSpeaker
 from toad.core.context_inspection import NativeMessageNode, StructuredSectionNode
 from toad.message_rows import IrcMessageStyle, MarkdownMessageStyle, MessageRow
 
@@ -121,7 +122,7 @@ def test_markdown_code_and_unclosed_prose_tags_do_not_swallow_messages():
 
 def test_transcript_and_wire_message_render_structured_blocks_without_raw_xml():
     raw = "<think>Certainty:\n- DEDUCED: ok. Basis: ran test</think>\nFinal answer."
-    consumer = FragmentLineConsumer(part=OnlyPart())
+    consumer = SessionLineConsumer(part=OnlyPart(), speaker=ThreadSpeaker("clm-live"))
     consumer.project_value(AgentTextTranscript(raw, position=1, timestamp=0.0))
     summary_blocks = [block for block in consumer.blocks if isinstance(block, Summary)]
     assert any("Thinking · 1 deduced" in block.spans[0].text for block in summary_blocks)

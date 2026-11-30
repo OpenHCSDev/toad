@@ -68,7 +68,6 @@ class OutgoingMessage(MessageRowOwner, MessageRowBlock, CommitParticipant, Separ
         yield from self.message_dividers
         yield AgentResponse(message.text,
                             delivery=ResponseDelivery.from_route(self.message_row.route),
-                            show_divider=False,
                             clock=LiveMessageClock())
         if self.message_dividers:
             yield MessageNotifications()

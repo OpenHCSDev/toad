@@ -125,7 +125,7 @@ class BoundFrame:
     async def page_files(self, page: TranscriptPage, classes: FragmentClasses) -> PageFiles:
         return await self.binding.reader.page_files(page, partial(
             transcript_file_readers, page.events, resolve_sent=page.resolve_sent_messages,
-            classes=classes))
+            classes=classes, owner=page.snapshot.thread.name))
 
     def after_refresh(self, callback: Callable[[], object]) -> None:
         self.binding.view.after_refresh(callback)

@@ -5,7 +5,8 @@ from textual.app import ComposeResult
 from textual import containers
 from toad.widgets.line_markdown import LineMarkdown
 
-from toad.client.line_blocks import MessageBody, Divider, UserRole
+from toad.client.line_blocks import MessageBody, UserRole
+from toad.message_rows import RouteHeader
 from toad.message_rows import MessageClock, LiveMessageClock
 from toad.widgets.message_divider import MessageDivider
 from agent_comms.ui_model.message_category import MessageCategory
@@ -25,16 +26,16 @@ class UserInput(
         return UserCategory
 
     def __init__(self, content: str, *, claim: CommitClaim = CAPTURED_CLAIM,
-                 show_divider: bool = True, clock: MessageClock = LiveMessageClock()) -> None:
+                 headers: tuple[RouteHeader, ...] = (), clock: MessageClock = LiveMessageClock()) -> None:
         super().__init__()
         self.content = content
-        self.show_divider = show_divider
+        self.headers = headers
         self.clock = clock
         self.claim = claim
 
     def compose(self) -> ComposeResult:
-        if self.show_divider:
-            yield MessageDivider(Divider.titled("User", UserRole), clock=self.clock)
+        for header in self.headers:
+            yield MessageDivider(header.header, clock=self.clock)
         # The same Body block committed history draws for this message.
         yield LineMarkdown(self.content, bar=UserRole, body=MessageBody)
 

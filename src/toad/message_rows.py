@@ -40,6 +40,7 @@ from toad.client.line_blocks import (
     LineBlock,
     LineLink,
     LineRole,
+    MutedRole,
     MarkdownBody,
     NameRole,
     NoBar,
@@ -165,8 +166,145 @@ class MessageFileReader(MroProjection[FileReader]):
 MESSAGE_FILE_READER = MessageFileReader()
 
 
+class RouteHeader(ABC):
+    """Who said it to whom, and when: the one header every message draws, whether it went
+    over the bus or was written in a thread's own session."""
+
+    @property
+    @abstractmethod
+    def route(self) -> MessageRoute: ...
+
+    @property
+    @abstractmethod
+    def outgoing(self) -> bool:
+        """Whether the thread whose history this is said it."""
+
+    timestamp: float
+    """When it was said: a stored field on a thread's own text, the message's on a bus row."""
+
+    @property
+    def role(self) -> type[LineRole]:
+        return OutgoingRole if self.outgoing else IncomingRole
+
+    def name(self, target: str, role: type[LineRole] = NameRole) -> Span:
+        """A thread or channel name that opens what it names."""
+        return Span(target, role, OpenTarget(target))
+
+    def sender_spans(self) -> tuple[Span, ...]:
+        return (self.name(self.route.sender, self.role),)
+
+    @cached_property
+    def header(self) -> Divider:
+        sender = self.sender_spans()
+        targets: list[Span] = []
+        for index, target in enumerate(self.route.targets):
+            if index:
+                targets.append(Span(", "))
+            targets.append(self.name(target))
+        if not targets:
+            spans = sender
+        elif self.outgoing:
+            spans = sender + (Span(" ──> ", self.role),) + tuple(targets)
+        else:
+            spans = tuple(targets) + (Span(" <── ", self.role),) + sender
+        return Divider(spans, self.role, EventTime.capture(self.timestamp))
+
+
 @dataclass(frozen=True)
-class MessageRow(MroProjection[LineLink]):
+class SessionText(RouteHeader):
+    """Text a thread wrote in its own session and did not send: headed by the thread and the
+    time, with no recipient, since only a bus message was delivered to anyone."""
+
+    owner: str
+    timestamp: float
+    outgoing: ClassVar[bool] = True
+
+    @property
+    def route(self) -> MessageRoute:
+        return MessageRoute(self.owner, ())
+
+
+@dataclass(frozen=True)
+class SessionInput(RouteHeader):
+    """Input to a thread's own session that did not come over the bus: typed, a harness
+    notification or a delivered prompt. The header says only what is known: it is input."""
+
+    owner: str
+    timestamp: float
+    outgoing: ClassVar[bool] = False
+
+    @property
+    def route(self) -> MessageRoute:
+        return MessageRoute("", (self.owner,))
+
+    def sender_spans(self) -> tuple[Span, ...]:
+        return (Span("input", MutedRole),)
+
+
+@dataclass(frozen=True)
+class UnboundSessionText(RouteHeader):
+    """Text from an agent session no thread on the bus is bound to: there is no thread name
+    to give, so the header says it is the agent's."""
+
+    timestamp: float
+    outgoing: ClassVar[bool] = True
+
+    @property
+    def route(self) -> MessageRoute:
+        return MessageRoute("", ())
+
+    def sender_spans(self) -> tuple[Span, ...]:
+        return (Span("agent", self.role),)
+
+
+@dataclass(frozen=True)
+class UnboundSessionInput(UnboundSessionText):
+    """Input to an agent session no thread on the bus is bound to."""
+
+    outgoing: ClassVar[bool] = False
+
+    def sender_spans(self) -> tuple[Span, ...]:
+        return (Span("input", MutedRole),)
+
+
+class Speaker(ABC):
+    """Whose session a row's text comes from, as its header names it."""
+
+    @abstractmethod
+    def text(self, timestamp: float) -> RouteHeader:
+        """The header of text the session's agent wrote."""
+
+    @abstractmethod
+    def input(self, timestamp: float) -> RouteHeader:
+        """The header of input given to the session."""
+
+
+@dataclass(frozen=True)
+class ThreadSpeaker(Speaker):
+    """A session that is a thread on the bus: its text is the thread's."""
+
+    owner: str
+
+    def text(self, timestamp: float) -> RouteHeader:
+        return SessionText(self.owner, timestamp)
+
+    def input(self, timestamp: float) -> RouteHeader:
+        return SessionInput(self.owner, timestamp)
+
+
+@dataclass(frozen=True)
+class UnboundSpeaker(Speaker):
+    """An agent session no thread on the bus is bound to."""
+
+    def text(self, timestamp: float) -> RouteHeader:
+        return UnboundSessionText(timestamp)
+
+    def input(self, timestamp: float) -> RouteHeader:
+        return UnboundSessionInput(timestamp)
+
+
+@dataclass(frozen=True)
+class MessageRow(RouteHeader, MroProjection[LineLink]):
     """One message: who sent it to whom, when, its text, and whether the reader's thread sent it."""
 
     message: Message
@@ -188,12 +326,9 @@ class MessageRow(MroProjection[LineLink]):
     def outgoing(self) -> bool:
         return self.message.sender == self.reader
 
-    @property
-    def role(self) -> type[LineRole]:
-        return OutgoingRole if self.outgoing else IncomingRole
-
     def name(self, target: str, role: type[LineRole] = NameRole) -> Span:
-        """A thread or channel name that opens what it names."""
+        """A thread or channel name that opens what it names, as the history that recorded
+        the message knows it."""
         identity = CommandTarget.named(target)
         return Span(target, role, self.project_value(identity))
 
@@ -218,22 +353,6 @@ class MessageRow(MroProjection[LineLink]):
     @property
     def route_text(self) -> str:
         return self.header.label
-
-    @cached_property
-    def header(self) -> Divider:
-        sender = (self.name(self.route.sender, self.role),)
-        targets: list[Span] = []
-        for index, target in enumerate(self.route.targets):
-            if index:
-                targets.append(Span(", "))
-            targets.append(self.name(target))
-        if not targets:
-            spans = sender
-        elif self.outgoing:
-            spans = sender + (Span(" ──> ", self.role),) + tuple(targets)
-        else:
-            spans = tuple(targets) + (Span(" <── ", self.role),) + sender
-        return Divider(spans, self.role, EventTime.capture(self.timestamp))
 
 
 @dataclass(frozen=True)
