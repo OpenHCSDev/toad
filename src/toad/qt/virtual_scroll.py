@@ -169,16 +169,16 @@ class TapHighlight(TapFeedback, ABC):
     """What clickable text (or divider header + horizontal rules) is currently inverted in
     response to a tap."""
 
-    def matches_row(self, key: object) -> bool:
+    def on_row(self, fragment) -> bool:
+        """Whether the row drawing `fragment` shows this highlight."""
         return False
 
-    def matches_pinned(self, index: int) -> bool:
+    def on_pinned(self, index: int, top_page) -> bool:
+        """Whether line `index` of the header pinned for `top_page` shows this highlight."""
         return False
 
-    def row_key(self) -> object | None:
-        return None
-
-    def is_pinned(self) -> bool:
+    def may_pin(self) -> bool:
+        """Whether the pinned header can show this highlight at all."""
         return False
 
     def invalidate_in(self, window) -> None:
@@ -221,9 +221,29 @@ class LinkTapHighlight(TapHighlight):
         return _href_selections(document, self.href, bg, fg)
 
 
+@dataclass(frozen=True, slots=True)
 class HeaderTapHighlight(TapHighlight):
-    """Shared base for inverting a tapped message header divider — including every wrapped
-    header line AND the flanking `<hr>` horizontal bars — in both in-flow rows and pinned headers."""
+    """Invert a tapped message's header divider — every wrapped header line and the flanking
+    `<hr>` horizontal bars — wherever that header is drawn: its row, the pinned header, or
+    first one and then the other when the tap's own collapse or expand moves it."""
+
+    message: object
+    """The message's source identity, which all its parts share."""
+
+    def on_row(self, fragment) -> bool:
+        return fragment.part_position.index == 0 and fragment.source_identity == self.message
+
+    def on_pinned(self, index: int, top_page) -> bool:
+        return top_page.message == self.message
+
+    def may_pin(self) -> bool:
+        return True
+
+    def invalidate_in(self, window) -> None:
+        for row, fragment in enumerate(window.model_rows.fragments):
+            if self.on_row(fragment):
+                window.update_row(row)
+        window.sticky_header.update()
 
     def selections(self, document: QTextDocument, bg: QColor, fg: QColor) -> list[QAbstractTextDocumentLayout.Selection]:
         return _header_selections(document, bg, fg)
@@ -260,11 +280,8 @@ class RowTapTarget(TapHighlight):
 
     key: object
 
-    def matches_row(self, key: object) -> bool:
-        return key == self.key
-
-    def row_key(self) -> object:
-        return self.key
+    def on_row(self, fragment) -> bool:
+        return fragment.key == self.key
 
     def invalidate_in(self, window) -> None:
         row = window.model_rows.row_of(self.key)
@@ -277,10 +294,10 @@ class PinnedTapTarget(TapHighlight):
 
     index: int
 
-    def matches_pinned(self, index: int) -> bool:
+    def on_pinned(self, index: int, top_page) -> bool:
         return index == self.index
 
-    def is_pinned(self) -> bool:
+    def may_pin(self) -> bool:
         return True
 
     def invalidate_in(self, window) -> None:
@@ -296,25 +313,11 @@ class RowLinkTapHighlight(RowTapTarget, LinkTapHighlight):
 
 
 @dataclass(frozen=True, slots=True)
-class RowHeaderTapHighlight(RowTapTarget, HeaderTapHighlight):
-    """Invert the tapped message header divider (text + horizontal bars) inside one history row."""
-
-    key: object
-
-
-@dataclass(frozen=True, slots=True)
 class PinnedLinkTapHighlight(PinnedTapTarget, LinkTapHighlight):
     """Invert the tapped `<a href>` text span inside a pinned sticky header."""
 
     index: int
     href: str
-
-
-@dataclass(frozen=True, slots=True)
-class PinnedHeaderTapHighlight(PinnedTapTarget, HeaderTapHighlight):
-    """Invert the tapped pinned sticky header (text + horizontal bars)."""
-
-    index: int
 
 
 class RowMetrics:
