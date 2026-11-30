@@ -3097,14 +3097,18 @@ def test_compact_marquee_tabs_and_multifile_pickers(monkeypatch, tmp_path) -> No
 
         # A title changing width (bold while selected, plain when not) keeps scrolling from
         # where it is drawn: its cycle is its own, not the shared clock modulo its width.
-        now[0] = 120.0
-        clock.tick()
+        # Several sweeps run first (a phase bug grows with every sweep), then the title is
+        # caught mid-sweep, un-bolded, and ticked once.
+        speed = bar.marquee.marquee_effect.speed
+        while now[0] < 60.0 or not 20.0 < bar.marquee.scrolls["a"].offset < full_w - 40.0:
+            now[0] += 0.25
+            clock.tick()
         before = bar.marquee.scrolls["a"].offset
         bar.setCurrentIndex(1)
-        now[0] = 120.1
+        now[0] += 1 / 30
         clock.tick()
         after = bar.marquee.scrolls["a"].offset
-        assert 0.0 <= after - before <= bar.marquee.marquee_effect.speed * 0.1 + 0.5, (before, after)
+        assert 0.0 < after - before <= speed / 30 + 0.5, (before, after)
 
         # Returning to short tabs stops marquee cleanly.
         bar.show_tabs([("#comms", "m1")])
