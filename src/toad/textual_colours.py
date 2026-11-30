@@ -18,7 +18,6 @@ from dataclasses import dataclass, replace
 from functools import lru_cache, partial
 from typing import TYPE_CHECKING, ClassVar
 
-from agent_comms.cli_verbs.cli_result import ResultShower
 from agent_comms.nominal.field_codec import FieldCodec
 from rich.color import Color as RichColor
 from rich.console import RenderableType
@@ -516,7 +515,7 @@ class _ThemedAppMeta(_MessagePumpMeta, ABCMeta):
     """Compose Textual message dispatch with the result display capability."""
 
 
-class ThemedApp(ApplicationSettings, SettingsScope, App[ReturnType], NoticeHost, ResultShower, metaclass=_ThemedAppMeta):
+class ThemedApp(ApplicationSettings, SettingsScope, App[ReturnType], NoticeHost, metaclass=_ThemedAppMeta):
     """A Textual app drawn through ui_theme: mix in before `App`.
 
     Holds the colours owner and answers Textual's three questions from it: the
@@ -546,9 +545,6 @@ class ThemedApp(ApplicationSettings, SettingsScope, App[ReturnType], NoticeHost,
 
     def watch_app_focus(self, focused: bool) -> None:
         self.colours.clock.refresh()
-
-    def show_done(self, text: str, title: str) -> None:
-        self.notify(text, title=title)
 
     def get_color_system(self) -> str:
         return self.colours.depth.name

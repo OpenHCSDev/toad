@@ -17,6 +17,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import ClassVar, Generic, Literal, Never, TypeVar
 
+from agent_comms.cli_verbs.cli_result import ResultShower
 from agent_comms.cli_verbs.cli_command import TargetAction
 from agent_comms.cli_verbs.target_fields import TargetField
 from agent_comms.execution.launch_runtime import LaunchRuntime
@@ -80,8 +81,9 @@ class CommandOrigin(ABC):
         """Run the native dialog. Returns arguments or None on cancel."""
 
 
-class NoticeHost:
-    """Ephemeral notice and saved-error display, shared by CommsHost and standalone ThemedApps."""
+class NoticeHost(ResultShower):
+    """Ephemeral notice and saved-error display, shared by CommsHost and standalone ThemedApps:
+    also where a command's outcome is shown (Core's `ResultShower`), on every frontend."""
 
     # How long a notice (show_info, show_warning, show_error, report_fatal) stays on screen
     # before it puts itself away, in every frontend: Textual's notifications and Qt's status
@@ -98,6 +100,10 @@ class NoticeHost:
     def report_fatal(self, error: Exception) -> None:
         """Record and report through the native failure owner."""
         self.show_error(error, type(error).__name__)
+
+    def show_done(self, text: str, title: str) -> None:
+        """A command finished: its name under the target it ran on."""
+        self.show_info(text, title)
 
     def show_info(self, text: str, title: str) -> None:
         """Native information notice; no Core state change."""
