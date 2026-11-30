@@ -153,8 +153,10 @@ class FingerPress(QObject, GestureControl):
 
     def _stop_withholding(self) -> None:
         self.withholding = False
-        if self.press is None or not self.gesture.takes_pointer:
+        if self.press is None:
             self._set_app_filter(False)
+        else:
+            self.gesture.release_app_filter_if_unheld(self)
 
     @classmethod
     def install(cls, application: QApplication) -> FingerPress:
@@ -234,8 +236,7 @@ class FingerPress(QObject, GestureControl):
     def _held_still(self) -> None:
         if self.press is not None:
             self.gesture = self.gesture.held(self)
-            if self.gesture.takes_pointer:
-                self._set_app_filter(True)
+            self.gesture.capture_app_filter_if_held(self)
 
     def _ended(self) -> None:
         self.hold.stop()

@@ -22,9 +22,9 @@ from metaclass_registry.mro_dispatch import handles
 from toad.acp.permission_controller import PermissionRequest
 from toad.acp.status import ToolCallStatus
 from toad.client.fragments import GrowsInPlace, Shown
-from toad.client.subscribers import CallbackSubscription
+from toad.client.subscribers import CallbackSubscription, CoreObserver
 from toad.commit_claims import CAPTURED_CLAIM, CapturedClaim, SnapshotPresentation
-from toad.core.link_context_changed import CoreEvent, CoreEventStream
+from toad.core.link_context_changed import CoreEvent, CoreEventStream, Publication
 from toad.permission_presentation import (
     DialogPermissionPresentation,
     DiffPermissionPresentation,
@@ -55,7 +55,7 @@ class AgentEventSubscription(CallbackSubscription):
     """The agent's stream, delivered to the view's own declared handlers: each receives the
     event, and the publication when it declares it."""
 
-    async def consume(self, receiver, message) -> None:
+    async def consume(self, receiver: CoreObserver, message: Publication) -> None:
         if not message.subscription.active or not receiver.accepts(message):
             return
         for handler in tuple(receiver.handlers_for(message.event)):

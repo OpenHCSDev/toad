@@ -102,7 +102,7 @@ from toad.client.theme_tones import (
 from toad.client.view_settings import ApplicationSettings
 from toad.preferences import SavedSettings
 from toad.render_tasks import TextEffectRenderTask
-from toad.widgets.transcript_lines import LineTheme, RichLineRenderer
+from toad.widgets.transcript_lines import LineTheme, RichLineRenderer, StyleTintPalette
 
 if TYPE_CHECKING:
     from toad.app import ToadApp
@@ -167,7 +167,7 @@ class FullInk(BlockInk):
     GLYPHS = " █"
 
 
-class PaletteState(AnsiPalette):
+class PaletteState(AnsiPalette, StyleTintPalette):
     def refresh_colours(self, colours: TextualColours) -> None:
         """Native colours already in the stylesheet need no RGB replacement."""
 

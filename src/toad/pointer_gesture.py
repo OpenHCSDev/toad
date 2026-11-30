@@ -13,6 +13,7 @@ from abc import abstractmethod
 from dataclasses import dataclass
 from typing import ClassVar
 
+from textual import events
 from textual.geometry import Offset
 
 
@@ -57,9 +58,48 @@ class Gesture:
         """The press has been held still: only a press not yet a drag becomes a hold."""
         return self
 
+    def capture_app_filter_if_held(self, owner) -> None:
+        """Enable FingerPress's application event filter when this gesture holds the pointer."""
+        pass
+
+    def handle_qt_release(self, event, owner) -> None:
+        """Advance a Qt grip pointer release when this gesture holds the pointer."""
+        event.accept()
+        owner._gesture = self.released(owner, owner._position(event))
+
+    def handle_textual_release(self, event: events.MouseUp, owner) -> None:
+        """Finish a Textual captured drag release when this gesture holds the pointer."""
+        event.stop()
+        owner._gesture = self.released(owner, event.screen_offset)
+        owner.release_mouse()
+
+    def mouseMoveEvent(self, event, owner) -> None:
+        event.accept()
+        owner._gesture = self.moved(owner, owner._position(event))
+
+    def on_mouse_move(self, event: events.MouseMove, owner) -> None:
+        event.stop()
+        owner._gesture = self.moved(owner, event.screen_offset)
+
+    def release_app_filter_if_unheld(self, owner) -> None:
+        """Clear FingerPress's application event filter when this gesture does not hold the pointer."""
+        owner._set_app_filter(False)
+
 
 class NoGesture(Gesture):
     holds_pointer = False
+
+    def handle_qt_release(self, event, owner) -> None:
+        pass
+
+    def handle_textual_release(self, event: events.MouseUp, owner) -> None:
+        pass
+
+    def mouseMoveEvent(self, event, owner) -> None:
+        pass
+
+    def on_mouse_move(self, event: events.MouseMove, owner) -> None:
+        pass
 
 
 @dataclass(frozen=True)
@@ -86,6 +126,12 @@ class HeldGesture(Gesture):
     release reach nothing else, and letting go is not a click."""
 
     takes_pointer = True
+
+    def capture_app_filter_if_held(self, owner) -> None:
+        owner._set_app_filter(True)
+
+    def release_app_filter_if_unheld(self, owner) -> None:
+        pass
 
 
 class UnansweredHold(Gesture):

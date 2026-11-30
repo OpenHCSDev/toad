@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
-from typing import TYPE_CHECKING, Self
+from typing import Self
 
 from formbridge.forms.declared_fields import DeclaredViews
 from metaclass_registry import AbstractHooksMeta
@@ -20,8 +20,11 @@ from toad.client.session_scope import NoSessionOrigin, SessionOrigin, SessionSco
 from toad.client.session_tracker import SessionTracker
 from toad.client.tab_identity import SessionTabIdentity, TabIdentity, TabNotDrawnHere
 
-if TYPE_CHECKING:
-    from toad.thread_navigation import ThreadOrigin
+
+class HostedThreadOrigin(ABC):
+    """Contract base for a thread origin hosted by a session view."""
+
+    __slots__ = ()
 
 
 class SessionEntries(DeclaredViews):
@@ -110,7 +113,7 @@ class NavigationHost(NavigatingHost[Observing]):
     def make_opening_view(
         self,
         request: ThreadNavigationRequest,
-        origin: ThreadOrigin,
+        origin: HostedThreadOrigin,
         identity: SessionTabIdentity,
     ) -> SessionScope:
         """The loading placeholder a thread-navigation opening mounts while its async

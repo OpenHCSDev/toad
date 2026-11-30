@@ -259,18 +259,22 @@ class ANSICommand(ABC):
         """Apply this operation to the current terminal."""
 
 
+class VisibleOnlyANSICommand(ANSICommand):
+    """ANSICommand skipped while visible terminal output is hidden."""
+
+    async def apply_hidden(self, owner: TerminalState) -> None:
+        pass
+
+
 @rich.repr.auto
 @dataclass(frozen=True, slots=True)
-class ANSIContent(ANSICommand):
+class ANSIContent(VisibleOnlyANSICommand):
     """Content to be written to the terminal."""
 
     text: str
 
     def __rich_repr__(self) -> rich.repr.Result:
         yield self.text
-
-    async def apply_hidden(self, owner: TerminalState) -> None:
-        pass
 
     async def apply(self, state: TerminalState) -> None:
         text = self.text
@@ -311,7 +315,7 @@ class ANSIContent(ANSICommand):
 
 @rich.repr.auto
 @dataclass(frozen=True, slots=True)
-class ANSICursor(ANSICommand):
+class ANSICursor(VisibleOnlyANSICommand):
     """Represents a single operation on the ANSI output.
 
     All values may be `None` meaning "not set".
@@ -376,9 +380,6 @@ class ANSICursor(ANSICommand):
             return (cursor_offset + replace_start, cursor_offset + replace_end)
         else:
             return (replace_start, replace_end)
-
-    async def apply_hidden(self, owner: TerminalState) -> None:
-        pass
 
     async def apply(self, state: TerminalState) -> None:
         delta_x = self.delta_x

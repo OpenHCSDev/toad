@@ -5,7 +5,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 
 from markdown_it.token import Token
-from rich.console import Console
+from rich.console import Console, ConsoleOptions
 from rich.markdown import BlockQuote, CodeBlock, Markdown
 from rich.padding import Padding
 from rich.segment import Segment
@@ -23,7 +23,7 @@ class StyledCodeBlock(CodeBlock):
         self.text.rstrip()
         self.text.overflow = PREFORMATTED.rich_overflow
 
-    def __rich_console__(self, console, options):
+    def __rich_console__(self, console: Console, options: ConsoleOptions):
         yield Padding(self.text, 1, style=self.text.style)
 
 
@@ -33,7 +33,7 @@ class GreenText(BlockQuote):
     def on_enter(self, context):
         self.style = context.enter_style(context.console.line_theme.style(GreenTextRole))
 
-    def __rich_console__(self, console, options):
+    def __rich_console__(self, console: Console, options: ConsoleOptions):
         marker, new_line = Segment("> ", self.style), Segment("\n")
         for line in console.render_lines(self.elements, options.update(width=options.max_width - 2), style=self.style):
             yield marker

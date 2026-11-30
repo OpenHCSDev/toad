@@ -182,14 +182,11 @@ class QtGripPointer(GestureControl):
             self.begin_grip(origin)
 
     def mouseMoveEvent(self, event) -> None:  # type: ignore[override]
-        if self._gesture.holds_pointer:
-            event.accept()
-            self._gesture = self._gesture.moved(self, self._position(event))
+        self._gesture.mouseMoveEvent(event, self)
 
     def mouseReleaseEvent(self, event) -> None:  # type: ignore[override]
-        if event.button() == Qt.MouseButton.LeftButton and self._gesture.holds_pointer:
-            event.accept()
-            self._gesture = self._gesture.released(self, self._position(event))
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._gesture.handle_qt_release(event, self)
 
 
 class QtSideBarToggle(QtGripPointer, SidebarToggleFace, SidebarFoldGrip, QtHintTargetSource, QLabel, metaclass=PyQtWidgetMeta):

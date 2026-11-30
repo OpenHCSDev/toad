@@ -6,6 +6,7 @@ from weakref import ref
 from agent_comms.nominal.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch
 from toad.core import events as core_events
+from formbridge.publications import Subscription
 
 
 class SurfaceBinding(DeclaredFamily, affix="SurfaceBinding"):
@@ -78,7 +79,9 @@ class ViewSurfaceBinding(SurfaceBinding, MroDispatch):
     """The surface a frontend's view lends its bound agent: it holds the view weakly, so a
     closed view is no target, and the view's subscription to the agent's stream."""
 
-    def lend(self, target, subscription) -> None:
+    subscription: Subscription
+
+    def lend(self, target, subscription: Subscription) -> None:
         self._target = ref(target)
         self.subscription = subscription
 

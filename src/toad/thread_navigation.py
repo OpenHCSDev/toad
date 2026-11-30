@@ -17,11 +17,11 @@ from toad.navigation_preparation import (
     ThreadNavigationRequest,
     ThreadOpening,
 )
-from toad.session_host import NavigationHost
+from toad.session_host import HostedThreadOrigin, NavigationHost
 
 
 @dataclass(frozen=True)
-class ThreadOrigin:
+class ThreadOrigin(HostedThreadOrigin):
     source: ProjectSessionOrigin
     standing: str
     root: str | None

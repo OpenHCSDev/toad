@@ -80,7 +80,8 @@ from toad.client.reader_position import (
 )
 from toad.history_jump import FollowsTail, JumpsToLatest, PagedReader
 from toad.no_worker import NoTask
-from toad.qt.live_turn import QtLiveBlock
+from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
+from toad.qt.live_turn import LiveTurnHistoryHost, QtLiveBlock
 from toad.qt.workspace_frame import QtWorkspaceHosted
 from toad.markdown_links import LinkContext
 from toad.qt.float_layer import QtFloatLayer
@@ -1655,9 +1656,22 @@ class QtJumpBar(LatestJumpBar, QPushButton):
         self.setVisible(shown)
 
 
-class QtHistoryWindow(AnimatesArrivals, ReaderPlacement, ShowsLatestJumpBar, FollowsTail, PagedReader,
-                      QtWorkspaceHosted, VirtualRowCanvas, PagingWindow, TogglesFragmentShown, PinsMessageHeader,
-                      SettingsReading, QtHintTargetSource):
+class QtHistoryWindow(
+    AnimatesArrivals,
+    ReaderPlacement,
+    ShowsLatestJumpBar,
+    FollowsTail,
+    PagedReader,
+    QtWorkspaceHosted,
+    VirtualRowCanvas,
+    PagingWindow,
+    TogglesFragmentShown,
+    PinsMessageHeader,
+    SettingsReading,
+    QtHintTargetSource,
+    LiveTurnHistoryHost,
+    metaclass=PyQtWidgetMeta,
+):
     """The reader window of one Qt conversation: prefix-sum virtual rows of the history's
     shown fragments, scrolled by pixel without `QListView`/`QAbstractListModel` overhead. It
     answers the shared pager's window contract: reaching the top reads older pages, the bottom

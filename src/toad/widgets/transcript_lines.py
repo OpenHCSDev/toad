@@ -15,7 +15,7 @@ from itertools import chain, count, zip_longest
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from toad.textual_colours import PaletteState, TextualColours
+    from toad.textual_colours import TextualColours
     from toad.widgets.transcript_fragments import TranscriptFragment
     from toad.widgets.transcript_history import LaidOut, RowChange
 
@@ -27,7 +27,7 @@ from rich.console import Console
 from rich.containers import Renderables
 from rich.padding import Padding
 from rich.segment import Segment
-from rich.style import Style
+from rich.style import Style, Style as RichStyle
 from rich.syntax import Syntax
 from rich.text import Text
 from textual.strip import Strip
@@ -68,6 +68,17 @@ from toad.patch import (
 from toad.render_backend import ReusableRenderTask
 from toad.rich_preparation import RichTextBody, SyntaxPalette
 
+
+class StyleTintPalette(ABC):
+    """Contract base for a colour palette that tints Rich styles."""
+
+    __slots__ = ()
+
+    @abstractmethod
+    def tint_style(self, style: RichStyle, amount: float) -> RichStyle:
+        ...
+
+
 Row = tuple[Segment, ...]
 
 
@@ -94,12 +105,12 @@ class LineTheme:
         return self.style(role) + Style(bold=True)
 
     @staticmethod
-    def _style(role: type[LineRole], style: Style, palette: PaletteState) -> Style:
+    def _style(role: type[LineRole], style: Style, palette: StyleTintPalette) -> Style:
         if role.background_tint:
             style = palette.tint_style(style, role.background_tint)
         return style + Style(italic=role.italic or None, bold=role.bold or None, underline=role.underline or None)
 
-    def with_colour(self, colour: type[ThemeColour], style: Style, palette: PaletteState) -> LineTheme:
+    def with_colour(self, colour: type[ThemeColour], style: Style, palette: StyleTintPalette) -> LineTheme:
         """This theme with one colour drawn another way, as a fade draws it part of the way through."""
         return replace(
             self,
