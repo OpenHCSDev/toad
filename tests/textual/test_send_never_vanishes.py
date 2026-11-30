@@ -33,10 +33,12 @@ async def test_every_frame_shows_a_sent_message_in_the_preview_or_the_history(wo
             lines = ui.visible_lines()
             history = region_text(lines, window.region)
             preview = region_text(lines, summary.region) if summary.display else ""
+            composer = region_text(lines, editor.region)
             for marker in sent:
                 track = frames.setdefault(marker, [])
                 if not (track and track[-1][1]):
-                    track.append((marker in preview, marker in history))
+                    # Before the send starts the text is still in the composer, where it shows.
+                    track.append((marker in preview or marker in composer, marker in history))
 
         app._display = MethodType(display, app)
         try:

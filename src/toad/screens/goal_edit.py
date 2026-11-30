@@ -1,12 +1,12 @@
 """Edit the current goal as a draft without replacing its identity."""
 
 from collections.abc import Awaitable, Callable
+from functools import partial
 
 from agent_comms.coordination.errors import Refused
 from agent_comms.messaging.mentions import MentionCandidate
 from agent_comms.planning.goals import Goal
 from agent_comms.projects.checkouts import Checkout
-from metaclass_registry.mro_dispatch import handles
 from textual import on
 from textual.app import ComposeResult
 from textual.containers import HorizontalGroup
@@ -14,7 +14,7 @@ from textual.events import Mount
 from textual.widgets import Button, Static
 
 from toad.core.input_events import UserInputSubmitted
-from toad.core_event_carrier import CoreEventMessage, CoreEventReceiver
+from toad.core_event_carrier import CoreEventReceiver
 from toad.native_style import (
     AutoHeight,
     MutedText,
@@ -29,6 +29,7 @@ from toad.screens.modal import (
     ModalPanel,
     ShadedScreen,
 )
+from toad.widget_contracts import TakesInputContract
 from toad.widgets.acting_button import ConfirmButton, Confirms, DismissButton
 from toad.widgets.channel_prompt import DraftPrompt
 
@@ -73,7 +74,7 @@ class GoalCancel(DismissButton, GoalEditButton):
     """Leaves the objective as it was."""
 
 
-class GoalEdit(Confirms, ShadedScreen, CenteredScreen, CoreEventReceiver, DismissibleScreen[None]):
+class GoalEdit(TakesInputContract, Confirms, ShadedScreen, CenteredScreen, CoreEventReceiver, DismissibleScreen[None]):
     AUTO_FOCUS = "ChannelTextArea"
 
     def __init__(
@@ -112,10 +113,8 @@ class GoalEdit(Confirms, ShadedScreen, CenteredScreen, CoreEventReceiver, Dismis
     def on_mount(self) -> None:
         self.editor.text = self.goal.text
 
-    @handles(UserInputSubmitted)
-    async def submit(self, event: UserInputSubmitted, message: CoreEventMessage) -> None:
-        message.stop()
-        await self.save(event.body)
+    def take_input(self, event: UserInputSubmitted) -> None:
+        self.run_worker(partial(self.save, event.body), group="submit", exclusive=False)
 
     async def save(self, text: str) -> None:
         if not text.strip() or self.saving:

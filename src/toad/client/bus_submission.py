@@ -31,6 +31,8 @@ from toad.client.input_decision import InputAccepted, InputDecision, InputRefuse
 from toad.client.line_blocks import MutedRole, Span
 from toad.client.notification_status import DetailLines
 from toad.client.prompt_composer import PromptComposer
+from toad.core.input_events import UserInputSubmitted
+from toad.widget_contracts import TakesInputContract
 from toad.client.submission import (
     BusDestination,
     ComposeAccess,
@@ -46,7 +48,7 @@ class ConversationSubmission(OperationKind):
     superseded. Textual runs it as the view's worker group, Qt as the app's operation."""
 
 
-class SubmissionView:
+class SubmissionView(TakesInputContract):
     """What a submission asks of the view it was typed in. Each toolkit's conversation view
     answers it; the shared submissions never touch a widget."""
 
@@ -110,6 +112,9 @@ class SubmissionView:
     @abstractmethod
     def submissions_changed(self) -> None:
         """The pending sends changed: the composer redraws what is submitting."""
+
+    def take_input(self, event: UserInputSubmitted) -> None:
+        self.run_worker(self.submissions.received(event), group="submit", exclusive=False)
 
 
 @dataclass(frozen=True)

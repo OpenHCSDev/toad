@@ -400,11 +400,9 @@ class QtConversation(
     # ---- ComposerHost: where typed input goes, and the commands offered after a / ----
 
     def submit(self, text: TypedText, action: SubmitInputAction) -> None:
-        """The composer's input enters the view's submissions, as Textual's prompt's
-        `UserInputSubmitted` reaches `Conversation.submissions.submit`. No Qt view runs a
-        shell, so typed input is never a shell command."""
-        event = action.submission_event(text.text, False, text.files)
-        self.run_worker(self.submissions.received(event), group="submit", exclusive=False)
+        """The composer's input enters the view's submissions, as Textual's prompt's does. No Qt
+        view runs a shell, so typed input is never a shell command."""
+        self.take_input(action.submission_event(text.text, False, text.files))
 
     def update_slash_commands(self) -> None:
         """The composer asks for the commands it offers after a /."""
