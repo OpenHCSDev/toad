@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 from agent_comms.errors import UnregisteredThreadError
 
-from toad.client.commands import LocalCommand
+from toad.client.commands import LocalCommand, NoTargetContext
 from toad.command_catalog import CommandCatalog
 
 
@@ -43,7 +43,7 @@ async def unbound_context():
 
 
 async def closed_context():
-    return None
+    return NoTargetContext()
 
 
 async def test_a_catalog_is_projected_off_the_event_loop():
@@ -53,9 +53,8 @@ async def test_a_catalog_is_projected_off_the_event_loop():
     assert asked_on and threading.main_thread() not in asked_on
 
 
-async def test_closed_page_source_none_context_keeps_local_commands():
+async def test_closed_history_keeps_local_commands():
     asked_on = []
     catalog = await CommandCatalog.read(App(), [AskingCommand("/asks", asked_on)], closed_context(), LocalCommand)
-    assert "/asks" in catalog.commands
-    assert catalog.context is None
+    assert "/asks" in catalog.commands and catalog.target_choices == ()
     assert asked_on and threading.main_thread() not in asked_on

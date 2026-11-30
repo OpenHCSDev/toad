@@ -17,6 +17,7 @@ from agent_comms.transport.tools.sidebar import CommsBoardActionTool
 from agent_comms.transport.tools.sidebar import CommsTargetActionsTool
 
 from toad.client.commands import (
+    CommandContext,
     CommandRefused,
     ConversationCommands,
     SharedContextualCommand,
@@ -64,15 +65,17 @@ class TargetContext(SharedTargetContext):
         """Whether this context names a live session mode that can be closed."""
         return self.mode is not None and self.app.has_session(self.mode)
 
+    def suggestions_of(self, command):
+        return tuple(TargetSuggestion(choice, self) for choice in self.choices_of(command))
+
 
 class ContextualCommand(SharedContextualCommand, CommandPresentation, ABC):
 
-    def target_choices(self, context: TargetContext | None):
-        return (self,) if context is not None and self.available(context) else ()
+    def target_choices(self, context: CommandContext):
+        return context.choices_of(self)
 
-    def completion(self, context: TargetContext | None):
-        return tuple(TargetSuggestion(command, context)
-                     for command in self.target_choices(context))
+    def completion(self, context: CommandContext):
+        return context.suggestions_of(self)
 
     def parse_arguments(self, arguments: str) -> ContextualCommand:
         if arguments.strip():

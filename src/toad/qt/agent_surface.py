@@ -33,7 +33,7 @@ from toad.permission_presentation import (
 from toad.qt.history import QtHistoryWindow
 from toad.qt.transcript_fragments import QtToolTranscriptFragment
 from toad.qt.live_turn import QtLiveBlock
-from toad.tool_output import TextToolOutputPart, ToolOutput
+from toad.tool_output import NoReadFile, ToolOutput
 from toad.surface_binding import NonPostingSurfaceBinding, ViewSurfaceBinding
 
 if TYPE_CHECKING:
@@ -144,7 +144,7 @@ class QtTerminalBlock(QtLiveToolRow):
 
     def output_parts(self, call: schema.ToolCall):
         output, _truncated = self.execution.get_output()
-        return (TextToolOutputPart.from_text(output.rstrip(), None),) if output.strip() else ()
+        return (NoReadFile().text_part(output.rstrip()),) if output.strip() else ()
 
     def set_state(self, state) -> None:
         """The output is read from the execution; no terminal model is kept here."""

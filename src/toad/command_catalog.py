@@ -8,8 +8,8 @@ from functools import partial
 from agent_comms.errors import UnregisteredThreadError
 from agent_comms.messaging.channel_targets import CommandTarget
 from formbridge.operations import ExclusiveKind, OperationKind
-from toad.client.commands import (CommandContextChanged, CommandRefused, ConversationCommands, LocalCommand,
-                                  ViewLocalCommand)
+from toad.client.commands import (CommandContext, CommandContextChanged, CommandRefused, ConversationCommands,
+                                  LocalCommand, NoTargetContext, ViewLocalCommand)
 from toad.client.menu_entry import MenuEntry
 from toad.slash_command import AgentAdvertisedCommand, CommandPresentation, SlashCommand
 from toad.target_commands import TargetContext, ThreadCommand
@@ -29,11 +29,10 @@ class CommandCatalog:
     entries: tuple[CommandPresentation, ...]
     commands: list[SlashCommand]
     target_choices: tuple
-    context: TargetContext | None = None
 
     @classmethod
     async def read(cls, app, advertised: Sequence[AgentAdvertisedCommand],
-                   context: Awaitable[TargetContext], local: type[LocalCommand]) -> CommandCatalog:
+                   context: Awaitable[CommandContext], local: type[LocalCommand]) -> CommandCatalog:
         """Acquire one operation's projection through the shared read worker.
 
         `local` is the family of local commands the reading conversation runs.
@@ -44,15 +43,11 @@ class CommandCatalog:
         commands = {command.command: command for command in advertised}
         try:
             target = await context
-            if target is None:
-                # A retired or closed wire view (`ClosedPageSource`) has no target context;
-                # keep local commands without failing the background refresh worker.
-                return await app.preparation.run_thread(cls.joined, commands, local)
             definitions = await app.preparation.run_thread(target.available_actions)
         except UnregisteredThreadError:
             # An unbound or shell-only view has no backend thread. The session
             # identity and the registry query, not a UI-side presence read, own that fact.
-            return await app.preparation.run_thread(cls.joined, commands, local)
+            target, definitions = NoTargetContext(), ()
         for definition in definitions:
             command = ThreadCommand(definition)
             commands[command.command] = command
@@ -60,18 +55,16 @@ class CommandCatalog:
 
     @classmethod
     def joined(cls, commands: dict[str, CommandPresentation], local: type[LocalCommand],
-               *context: TargetContext):
+               context: CommandContext):
         """Local declarations join last, so their spelling stays authoritative."""
         for member in SlashCommand.members_with(local):
             command = member()
             commands[command.command] = command
         entries = tuple(sorted(commands.values(), key=lambda command: command.command))
-        target = context[0] if context else None
         return cls(
             entries,
-            [choice for command in entries for choice in command.completion(target)],
-            tuple(choice for command in entries for choice in command.target_choices(target)),
-            target,
+            [choice for command in entries for choice in command.completion(context)],
+            tuple(choice for command in entries for choice in command.target_choices(context)),
         )
 
     @classmethod

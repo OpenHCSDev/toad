@@ -21,10 +21,10 @@ from agent_comms.planning.goal_actions import (
 
 from toad.client.commands import (
     AgentConversationCommands,
+    CommandContext,
     CommandRefused,
     ConversationCommands,
     LocalCommand,
-    SharedTargetContext,
     TranscriptConversationCommands,
     TranscriptLocalCommand,
 )
@@ -49,10 +49,10 @@ class CommandPresentation:
     def parse_arguments(self, arguments: str) -> SlashCommand:
         return type(self).parse(arguments)
 
-    def completion(self, context: SharedTargetContext | None):
+    def completion(self, context: CommandContext):
         return (self,)
 
-    def target_choices(self, context: SharedTargetContext | None):
+    def target_choices(self, context: CommandContext):
         return ()
 
     def highlight_input(self, text: str, arguments_started: bool) -> tuple[Span, ...]:
