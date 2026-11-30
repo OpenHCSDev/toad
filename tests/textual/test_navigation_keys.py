@@ -27,20 +27,29 @@ async def test_history_tab_selection_and_persisted_reorder_keep_original_tabs(wo
         originals = app.tab_order.names
 
         # Commands stay available from Insert even though their keys belong to
-        # editing. Execute history-back through the actual menu in that state.
+        # editing. The menu offers only shown leaves: no family base, and no Vim key
+        # command (each declares show=False), which the palette still offers.
         await ui.press('i')
         assert ui.conversation.prompt.prompt_text_area.editing_mode.accepts_text
-        # The menu and palette offer configured leaves, not shared family bases.
         assert await pilot.click(MainMenuButton)
         await ui.until(lambda: isinstance(app.screen, ContextMenu), why='the application menu')
         options = app.screen.options
         actions = [options.get_option_at_index(index).action for index in range(options.option_count)]
         bases = {VimCycleTabAction, VimHistoryAction, VimSidebarAction, VimMoveTabAction}
         assert not bases.intersection(type(action) for action in actions)
-        options.highlighted = next(index for index, action in enumerate(actions)
-                                   if type(action) is VimHistoryBackAction)
+        assert VimHistoryBackAction not in {type(action) for action in actions}
+        await ui.press('escape')
+        await ui.until(lambda: not isinstance(app.screen, ContextMenu), why='the menu to close')
+
+        await ui.press('ctrl+p')
+        await ui.until(lambda: isinstance(app.screen, CommandPalette), why='the command palette')
+        app.screen.query_one(Input).value = VimHistoryBackAction.title
+        back = app.screen.query_one(OptionList)
+        await ui.until(lambda: back.option_count == 1
+                       and back.get_option_at_index(0).hit.text == VimHistoryBackAction.title,
+                       why='the exact back command search result')
         await ui.press('enter')
-        await ui.until(lambda: ui.selected_tab == second, why='menu history-back action')
+        await ui.until(lambda: ui.selected_tab == second, why='palette history-back action')
 
         await ui.press('ctrl+p')
         await ui.until(lambda: isinstance(app.screen, CommandPalette), why='the command palette')
