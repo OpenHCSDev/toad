@@ -498,9 +498,6 @@ class ToadApp(DeclaredWidgetActions, WorkspaceSessionShutdown, WorkspaceHost, Cl
         await self.colours.mount()
         self.start_client()
         report_broken_keymap(self)
-        # Background threads (Core reads, preparation) give the GIL back to
-        # the UI thread within 1 ms instead of the default 5 ms.
-        sys.setswitchinterval(0.001)
 
     @on(events.TextSelected)
     async def on_text_selected(self) -> None:
