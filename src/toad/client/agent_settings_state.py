@@ -48,6 +48,7 @@ from toad.client.thread_settings_layer import (
     ThreadLayerBuilder,
     ThreadSettingsLayer,
 )
+from toad.form_family import FieldForm
 from toad.object_configuration import ObjectSettingField
 
 _CHAIN_IDS = itertools.count(1)
@@ -436,8 +437,11 @@ class AgentSettingsPanel(metaclass=AbstractHooksMeta):
         title="Agent settings", flex=True, id="scoped-agent-settings"
     )
     panel_identity: ClassVar[object] = "scoped-agent-settings"
+    loading_text: ClassVar[str] = "Loading agent settings…"
 
     _chain: AgentSettingsChain | None
+    _form: FieldForm | None
+    """The scope form on the page, once it is there; each toolkit names it only then."""
     _selected_scope: AgentSettingsScope | None
     _target_scope: AgentSettingsScope
     _channel: str
@@ -530,31 +534,57 @@ class AgentSettingsPanel(metaclass=AbstractHooksMeta):
             self._chain = None
         self._selected_scope = None
 
-    @abstractmethod
-    def settings_panel_alive(self) -> bool: ...
+    async def run_settings_thread(self, work):
+        """Core round-trips block, so they run on the app's preparation thread, never the UI loop."""
+        return await self._settings_app.preparation.run_thread(work)
 
-    @abstractmethod
-    async def run_settings_thread(self, work): ...
+    def finish(self) -> None:
+        """The page's pending edit is the open scope form's."""
+        self.finish_active_form()
 
-    @abstractmethod
-    def schedule_settings_persist(self, coro: Coroutine) -> None: ...
+    def finish_active_form(self) -> None:
+        """Commit what the user typed into the scope form on the page."""
+        if self._form is not None:
+            self._form.finish()
 
-    @abstractmethod
-    def finish_active_form(self) -> None: ...
+    def show_loading(self) -> None:
+        self.show_status(self.loading_text)
 
-    @abstractmethod
-    def show_loading(self) -> None: ...
+    def show_unavailable(self, text: str) -> None:
+        self.show_status(text)
 
-    @abstractmethod
-    def show_unavailable(self, text: str) -> None: ...
-
-    @abstractmethod
     def show_agent_settings_chain(
         self,
         scopes: tuple[AgentSettingsScope, ...],
         selected: AgentSettingsScope,
         state: AgentScopeState,
-    ) -> None: ...
+    ) -> None:
+        """The loaded chain: its scopes in the selector (offered only when there is a choice),
+        then the selected scope's form."""
+        self.show_chain_page(scopes, selected, choosable=len(scopes) > 1)
+        self.show_agent_scope_form(state)
+
+    @abstractmethod
+    def settings_panel_alive(self) -> bool: ...
+
+    @abstractmethod
+    def schedule_settings_persist(self, coro: Coroutine) -> None: ...
+
+    @abstractmethod
+    def show_status(self, text: str) -> None:
+        """Show only the status line, reading `text`: no scope selector, no form."""
+
+    @abstractmethod
+    def show_chain_page(
+        self,
+        scopes: tuple[AgentSettingsScope, ...],
+        selected: AgentSettingsScope,
+        *,
+        choosable: bool,
+    ) -> None:
+        """Swap the status line for the chain's page: the scope selector holding `scopes` at
+        `selected`, filled without announcing a change and shown only when `choosable`, and the
+        form area."""
 
     @abstractmethod
     def show_agent_scope_form(self, state: AgentScopeState) -> None: ...
