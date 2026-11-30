@@ -36,7 +36,7 @@ from agent_comms.transport.tools.sidebar import (
     CommsConversationPageTool,
     CommsThreadConfigurationTool,
 )
-from agent_comms.ui_model.sidebar import SidebarModel, SidebarObservation
+from agent_comms.ui_model.sidebar import SidebarObservation
 
 from toad.client.submission import MessageDestination
 from toad.client.conversation_capabilities import (
@@ -45,7 +45,6 @@ from toad.client.conversation_capabilities import (
     ConversationSource,
 )
 from toad.client.referenced_core import ReferencedCore
-from toad.client.sidebar_models import UnpaintedChannel
 from toad.status_thread import NoStatusThread, StatusThread
 
 
@@ -136,24 +135,6 @@ class ConversationKind(MessageDestination, DeclaredFamily, affix="Conversation")
         """The status line this conversation shows. Blocking (a direct message asks Core), so a
         caller runs it on a worker through the preparation owner, as `compose_access`."""
 
-    def activity_members(self, model: SidebarModel):
-        return (self.destination(model.observation.thread_names()).name,)
-
-    def active_members(self, model: SidebarModel):
-        return tuple(
-            model.threads.rows[name] for name in self.activity_members(model) if model.threads.rows[name].active
-        )
-
-    @staticmethod
-    def activity_title(members) -> str:
-        """The collapsed activity line under the composer: how many members are active and
-        the first two of them."""
-        if not members:
-            return "0 active"
-        names = ", ".join(row.name for row in members[:2])
-        remaining = f" +{len(members) - 2}" if len(members) > 2 else ""
-        return f"{len(members)} active · {names}{remaining}"
-
     @classmethod
     def seen_page(cls, seen):
         if not seen:
@@ -209,9 +190,6 @@ class ChannelConversation(ConversationKind):
 
     def retained_target(self) -> ChannelTarget:
         return self.target
-
-    def activity_members(self, model: SidebarModel):
-        return model.channels.rows.get(self.target.name, UnpaintedChannel(self.target.name)).members
 
     def channels_needed(self, root: str):
         return ((root, self.target.name),)

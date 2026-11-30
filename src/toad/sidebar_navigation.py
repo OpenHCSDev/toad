@@ -22,7 +22,7 @@ class SidebarNavigation(NavigationRefresh):
 
     @property
     def state(self) -> SidebarState:
-        return self.sidebar.app.sidebar_state
+        return self.sidebar.sidebar_state
 
     @property
     def restoring(self) -> bool:

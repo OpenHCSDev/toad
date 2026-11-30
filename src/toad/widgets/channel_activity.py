@@ -1,99 +1,50 @@
-"""Live channel members use the sidebar's keyed widget reconciliation."""
+"""The active bar under a channel's composer: the All bar's channel tree, showing only this
+channel, as Qt's `ChannelActivitySidebar` reuses its `ChannelTreeSidebar`."""
 
-from dataclasses import dataclass
-from pathlib import Path
+from collections.abc import Mapping
 
-from agent_comms.messaging.display_references import (
-    ReferenceContext,
-    RetiredThreadReference,
-    ThreadDisplayReference,
-    ThreadReferenceReader,
-)
-from agent_comms.registry.thread_identity import ThreadIncarnation
-from textual import widgets
-from textual.containers import VerticalGroup
-from textual.content import Content
+from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel
 
-from toad.channel_activity_dispatch import ChannelActivityCompute
-from toad.client.connection import CoordinationAccess
-from toad.widgets.keyed_rows import WidgetKeyedRows
-from toad.sidebar_changes import SidebarChange
-from toad.sidebar_contracts import ActivityRows
-from toad.sidebar_model_view import SidebarModelView
-from toad.status_thread import NoStatusThread, StatusThread
-from toad.widgets.session_details import ConversationSessionDetails
+from toad.client.session_tracker import SidebarState
+from toad.widgets.comms_sidebar import ChannelHeaderRow, ChannelTree
 
 
-@dataclass(frozen=True)
-class PeerStatus(ThreadReferenceReader[StatusThread]):
-    """A member row's status is its current thread's; a retired birth has none to show."""
+class SelectedChannelHeaderRow(ChannelHeaderRow):
+    """The selected channel's header in its active bar: one compact row until opened, and
+    opening it shows its members instead of reopening the tab already open."""
 
-    root: Path
-    access: CoordinationAccess
+    def opens_expanded(self) -> bool:
+        return False
 
-    def current(self, reference: ThreadDisplayReference) -> StatusThread:
-        return StatusThread.for_root(self.root, reference.name, self.access)
-
-    def retired(self, reference: RetiredThreadReference) -> StatusThread:
-        return NoStatusThread()
+    def open_selected(self) -> None:
+        self.header_group.toggle_members()
 
 
-class ChannelActivity(ChannelActivityCompute, SidebarModelView, ActivityRows, WidgetKeyedRows[ThreadIncarnation], VerticalGroup):
+class ChannelActivity(ChannelTree):
+    header_row = SelectedChannelHeaderRow
     DEFAULT_CSS = """
     ChannelActivity {
         height: auto;
         max-height: 33vh;
         overflow-y: auto;
-
-        & > Collapsible {
-            border-top: none;
-            padding: 0;
-
-            & > Contents {
-                padding: 0 0 0 1;
-            }
-        }
     }
     """
 
     def __init__(self, view):
         self.view = view
-        self._members = VerticalGroup()
-        self.details = widgets.Collapsible(
-            self._members, title="0 active", collapsed=True
-        )
+        # Its own expansion and selection: the All bar's are the app's, and selecting in
+        # one tree prunes the selection to that tree's rows.
+        self.activity_state = SidebarState()
         super().__init__()
 
-    def compose(self):
-        yield self.details
-
     @property
-    def member_container(self):
-        return self._members
+    def sidebar_state(self) -> SidebarState:
+        return self.activity_state
 
-    @property
-    def rows(self):
-        return {
-            row.peer: row
-            for row in self.member_container.children
-            if not row.is_leaving
-        }
+    def shown_channels(self, model: SidebarModel) -> Mapping[str, ChannelRowModel]:
+        name = self.view.conversation.target.name
+        channel = model.channels.rows.get(name)
+        return {} if channel is None else {name: channel}
 
-    def model_replaced(self) -> None:
-        self.member_container.remove_children()
-
-    def sync(self, *, change: SidebarChange, reorder: bool = False) -> None:
-        change.apply_activity(self)
-
-    def create_row(self, peer: ThreadIncarnation):
-        return ConversationSessionDetails(peer)
-
-    def update_row(self, peer: ThreadIncarnation, row) -> None:
-        row.bind(self.references.thread(peer).read(
-            PeerStatus(self.model_state.root(), self.app.coordination_access)))
-
-    def sync_members(self, changed: frozenset[ThreadIncarnation]) -> None:
-        if self.is_attached and not self.is_leaving:
-            members = self.members
-            self.details.title = Content(self.activity_title)
-            self.reconcile_keys(tuple(row.incarnation for row in members), changed=changed)
+    def accepts_observation(self) -> bool:
+        return self.view.is_current_session and self.model_state.serves(self.view._bound_root)

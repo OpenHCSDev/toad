@@ -100,21 +100,24 @@ async def test_channel_dm_and_feed_keep_typed_destinations_through_open_send_and
 
         await channel_target("#team").open(context)
         chat = app.selected_session.query_one(CommsChatView)
-        late_peer = workspace.thread(
-            "late-peer", "team", running=True, title="Late conversation peer"
-        )
+        workspace.thread("late-peer", "team", running=True, title="Late conversation peer")
         activity = chat.query_one(ChannelActivity)
         await ui.until(
-            lambda: late_peer.incarnation in activity.rows,
-            why="the new member in the channel's activity rows",
+            lambda: tuple(activity.groups) == ("#team",),
+            why="the active bar drawing only the open channel's tree",
         )
-        member = activity.rows[late_peer.incarnation]
+        group = activity.groups["#team"]
+        assert not group.expanded
+        group.row.open_selected()
+        await ui.until(
+            lambda: "late-peer" in group.rows,
+            why="the new member in the open channel's tree",
+        )
         await asyncio.to_thread(workspace.comms.registry.rename, "late-peer", "renamed-late-peer")
         await ui.until(
-            lambda: member.label == "renamed-late-peer",
-            why="the retained activity row following its peer's current name",
+            lambda: "renamed-late-peer" in group.rows and "late-peer" not in group.rows,
+            why="the channel's tree following its peer's current name",
         )
-        assert activity.rows[late_peer.incarnation] is member
 
 
 async def test_renamed_dm_reopens_the_same_tab_and_sends_to_the_current_name(workspace):

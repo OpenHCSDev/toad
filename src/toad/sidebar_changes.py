@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 from agent_comms.ui_model.sidebar import ChannelRowModel
 
-from toad.sidebar_contracts import ActivityRows, GroupedSidebar, RelationshipMemberRows
+from toad.sidebar_contracts import GroupedSidebar, RelationshipMemberRows
 
 
 class SidebarChange(ABC):
@@ -40,10 +40,6 @@ class SidebarChange(ABC):
     def apply_relationships(self, groups: Iterable[RelationshipMemberRows]) -> None:
         ...
 
-    @abstractmethod
-    def apply_activity(self, view: ActivityRows) -> None:
-        ...
-
     def apply_navigation(self, sidebar: GroupedSidebar) -> None:
         sidebar.navigation.apply()
 
@@ -59,9 +55,6 @@ class AllSidebarRows(SidebarChange):
     def apply_relationships(self, groups: Iterable[RelationshipMemberRows]) -> None:
         for group in groups:
             group.sync_members(frozenset(group.member_keys))
-
-    def apply_activity(self, view: ActivityRows) -> None:
-        view.call_next(view.sync_members, frozenset(view.member_keys))
 
 
 class PartialSidebarChange(SidebarChange):
@@ -95,10 +88,6 @@ class ChangedChannels(PartialSidebarChange):
     def apply_relationships(self, groups: Iterable[RelationshipMemberRows]) -> None:
         pass
 
-    def apply_activity(self, view: ActivityRows) -> None:
-        if view.channel_name(view.references) in self.names:
-            view.call_next(view.sync_members, frozenset(view.member_keys))
-
 
 @dataclass(frozen=True)
 class ChangedThreads(PartialSidebarChange):
@@ -114,10 +103,6 @@ class ChangedThreads(PartialSidebarChange):
             if changed:
                 group.sync_members(changed=changed)
 
-    def apply_activity(self, view: ActivityRows) -> None:
-        changed = view.changed_keys(self.names)
-        if changed:
-            view.call_next(view.sync_members, changed)
 
     def apply_navigation(self, sidebar: GroupedSidebar) -> None:
         pass
