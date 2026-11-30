@@ -167,14 +167,15 @@ def test_flash_coordination_held_rows_and_live_revision_are_the_shared_owners():
     from toad.qt.bus_switcher import QtBusSwitcher
     from toad.qt.sidebar_tree import QtSidebarBuses
     from toad.qt.live_turn import QtLiveFragment
-    from toad.qt.prompt_stack import QtFlash, QtSessionDetails
+    from toad.qt.composer_strip import ThreadStrip
+    from toad.qt.prompt_stack import QtFlash
     from toad.screens.bus_choice import ListsBuses
     from toad.status_thread import ObservedActivity
     from toad.widgets.flash import Flash
     from toad.widgets.observed_thread_activity import ObservedThreadActivity
 
     _owned_by(FlashNotice, "settings", Flash, QtFlash)
-    _owned_by(ObservedActivity, "coordination", ObservedThreadActivity, QtSessionDetails)
+    _owned_by(ObservedActivity, "coordination", ObservedThreadActivity, ThreadStrip)
     _owned_by(BusListing, "held_rows", ListsBuses, QtBusSwitcher, QtSidebarBuses)
     _owned_by(GrowsInPlace, "revision", QtLiveFragment, QtLiveToolFragment)
     # The counter, not the event count, keys a live row.

@@ -18,14 +18,12 @@ from typing import TYPE_CHECKING, ClassVar
 from functools import partial
 
 import shiboken6
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QVBoxLayout
+from PySide6.QtWidgets import QDialog, QVBoxLayout
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.widgets.fitted_text import ElidedLine
 from toad.client.model_selection import ModelChoice, merge_provider_model_choices
 from toad.client.session_tracker import SessionDetails
 from toad.transcript_scope import TranscriptScope
-from ui_theme.scheme import ForegroundColour
 
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.threads import ModelChoice as CoreModelChoice
@@ -42,8 +40,8 @@ from toad.qt.conversation import QtConversation
 from toad.qt.goal import QtGoalBar
 from toad.qt.model_selection import QtModelChoiceDialog
 from toad.qt.transcript_fragments import QT_FRAGMENT_CLASSES
-from toad.qt.metrics import UiGap
-from toad.qt.prompt_stack import QtInputDeliveryDetails, QtSessionDetails
+from toad.qt.composer_strip import OperationalThreadStrip
+from toad.qt.prompt_stack import QtInputDeliveryDetails
 from toad.qt.interactive_dialog import QtInteractiveDialog
 from toad.qt.question import QtQuestion
 from toad.qt.transcript_history import QtTranscriptHistory
@@ -81,8 +79,8 @@ class QtThreadView(
 
     identity_line: ElidedLine | None = None
     """The title row every thread view shows at the top of its column."""
-    thread_activity: QtSessionDetails | None = None
-    """Textual's `OperationalSessionDetails`: ``▶ <status> · …`` over its details."""
+    thread_activity: OperationalThreadStrip | None = None
+    """The thread's bar (Textual's `OperationalSessionDetails`): the thread over its status."""
     question: QtQuestion | None = None
     interactive_dialog: QtInteractiveDialog | None = None
     _model_dialog: QtModelChoiceDialog | None = None
@@ -251,7 +249,7 @@ class QtThreadView(
 
         The composer is built once the transcript has painted (`reserve_composer`); its
         slot is reserved here so it lands in order, with the question under it."""
-        self.thread_activity = QtSessionDetails(self, app.renderer)
+        self.thread_activity = OperationalThreadStrip(self, app)
         self.goal_bar = None if incarnation is None else QtGoalBar(
             app, app.renderer, incarnation, root=self.coordination_root
         )

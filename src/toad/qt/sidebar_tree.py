@@ -58,6 +58,7 @@ from toad.client.sidebar_lines import (
     MemberGroupLine,
     RowTree,
     SidebarStatusLine,
+    StripHeadLine,
     TargetLine,
     WelcomeSectionLine,
 )
@@ -275,14 +276,8 @@ class SidebarItem(DetailedLine, PaintedRowTone, QTreeWidgetItem):
         return NoChannel()
 
 
-class SidebarSection(MemberGroupLine, SidebarItem):
-    """A group of rows with a title, such as Threads: the shared `MemberGroupLine`
-    (Textual's `SidebarGroup`), its members the item's children."""
-
-    def __init__(self, title: str) -> None:
-        super().__init__()
-        self.key = title
-        self.draw("", title, "", "")
+class GroupItem(MemberGroupLine, SidebarItem):
+    """The shared `MemberGroupLine` on a tree item: its members are the item's children."""
 
     @property
     def members_open(self) -> bool:
@@ -293,6 +288,15 @@ class SidebarSection(MemberGroupLine, SidebarItem):
 
     def activate(self, window: ClientApplication) -> None:
         self.toggle_members()
+
+
+class SidebarSection(GroupItem):
+    """A group of rows with a title, such as Threads (Textual's `SidebarGroup`)."""
+
+    def __init__(self, title: str) -> None:
+        super().__init__()
+        self.key = title
+        self.draw("", title, "", "")
 
 
 class OpensExpandedItem(SidebarItem):
@@ -335,26 +339,14 @@ class StatusSection(SidebarStatusLine, SidebarSection):
         return True
 
 
-class ConversationRow(QtClockedWave, TargetLine, OpensExpandedItem):
-    """A row that opens its target through the target's own polymorphic `open(context)`.
-
-    `target` is a `NavigationTarget` (not specifically a `HistoryRouted`) because threads
-    open via `KnownThreadTarget` → `thread_navigation.open` → `MailboxTab` → agent-bound
-    view, while channels open via `channel_target()` → `session_navigation.history` →
-    `CommsTab` → wire view. One row class, two destinations; the target picks.
-    """
+class WavingItem(QtClockedWave, SidebarItem):
+    """A line whose name waves on the app's clock while what it names works (`NameWave`); the
+    line is the animation's target."""
 
     busy = False
-    """Whether the line's thread works: the line then waves (`NameWave`)."""
-
-    def __init__(self, target: NavigationTarget) -> None:
-        super().__init__()
-        self.key = target.name
-        self.target = target
+    """Whether what the line names works now."""
 
     def placed(self) -> None:
-        """A new channel line opens as its target opens by default (the feed does), as the
-        Textual sidebar's ChannelGroup does; a working thread's line starts waving."""
         super().placed()
         self.follow_activity(self.busy)
 
@@ -365,8 +357,6 @@ class ConversationRow(QtClockedWave, TargetLine, OpensExpandedItem):
 
     def retired(self) -> None:
         self.stop_wave()
-
-    # NameWave, on the app's clock; the row is the animation's target.
 
     def wave_clock(self):
         return self.treeWidget().window.animation_clock
@@ -391,6 +381,21 @@ class ConversationRow(QtClockedWave, TargetLine, OpensExpandedItem):
         if tree is None:
             return None
         return self.band_cells(self.wave_frame(), tree.line_width(self) // tree.char_width())
+
+
+class ConversationRow(WavingItem, TargetLine, OpensExpandedItem):
+    """A row that opens its target through the target's own polymorphic `open(context)`.
+
+    `target` is a `NavigationTarget` (not specifically a `HistoryRouted`) because threads
+    open via `KnownThreadTarget` → `thread_navigation.open` → `MailboxTab` → agent-bound
+    view, while channels open via `channel_target()` → `session_navigation.history` →
+    `CommsTab` → wire view. One row class, two destinations; the target picks.
+    """
+
+    def __init__(self, target: NavigationTarget) -> None:
+        super().__init__()
+        self.key = target.name
+        self.target = target
 
     def activate(self, window: ClientApplication) -> None:
         window.open_row(self)
@@ -488,16 +493,8 @@ class ChannelLine(ChannelEntry):
             self.header.show_title(label, badge)
 
 
-class SelectedChannelLine(ChannelLine):
-    """The selected channel's row in its active bar under the composer: starts collapsed as
-    one compact row, and tapping it toggles its member tree instead of reopening the tab
-    already open."""
-
-    def opens_expanded(self) -> bool:
-        return False
-
-    def activate(self, window: ClientApplication) -> None:
-        self.setExpanded(not self.isExpanded())
+class SelectedChannelLine(StripHeadLine, GroupItem, ChannelLine):
+    """The selected channel's row, heading the bar under its composer."""
 
 
 class NewSessionRow(NewSessionControl, SidebarItem):

@@ -111,7 +111,7 @@ from toad.client.sidebar_panels import PanelSpec
 from toad.navigation_context import ConversationViewNavigation
 from toad.navigation_target import HistoryRouted, NavigationTarget
 from toad.qt.action_shortcuts import ActionKeys
-from toad.qt.activity import PeerActivity
+from toad.qt.composer_strip import PeerThreadStrip
 from toad.qt.command_form import WindowCommandOrigin
 from toad.qt.composer import ChannelComposer, Composer, ComposerEditor, MessageComposer
 from toad.qt.conversation import QtConversation
@@ -463,12 +463,12 @@ class ConversationView(WireView, QtConversation, ConversationViewNavigation, Ses
     def compose_channel_activity(self) -> Iterator[ChannelActivitySidebar]:
         yield ChannelActivitySidebar(self.app, self.conversation, parent=self)
 
-    def compose_peer_activity(self, peer: ThreadIncarnation) -> Iterator[QtGoalBar | PeerActivity]:
+    def compose_peer_activity(self, peer: ThreadIncarnation) -> Iterator[QtGoalBar | PeerThreadStrip]:
         # The peer's goal sits over its activity and the composer, as the TUI's goal bar
         # sits over its prompt.
         self.goal_bar = QtGoalBar(self.app, self.app.renderer, peer, root=self.coordination_root)
         yield self.goal_bar
-        self.thread_activity = PeerActivity(self.app, self.app.renderer, peer, self.sync_working)
+        self.thread_activity = PeerThreadStrip(self.app, self.sync_working)
         yield self.thread_activity
 
     # Commands the composer offers after a /
