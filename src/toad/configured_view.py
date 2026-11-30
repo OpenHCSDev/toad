@@ -139,7 +139,7 @@ class AgentSettingsProperties(AgentSettingsPanel, FillHeight, SidebarPanelWidget
             (), allow_blank=True, compact=True
         )
         self._scope_select.display = False
-        self._status: Static = Static("Loading agent settings…", markup=False)
+        self._status: Static = Static(self.loading_text, markup=False)
         self._form_host = containers.Vertical()
         self._form_host.display = False
 
@@ -165,47 +165,36 @@ class AgentSettingsProperties(AgentSettingsPanel, FillHeight, SidebarPanelWidget
             event.stop()
             self.select_agent_scope(event.value)
 
-    def finish(self) -> None:
-        self.finish_active_form()
-
     def settings_panel_alive(self) -> bool:
         return self.is_mounted
-
-    async def run_settings_thread(self, work_fn):
-        return await self._settings_app.preparation.run_thread(work_fn)
 
     def schedule_settings_persist(self, coro) -> None:
         self.run_worker(coro, group="agent-settings-save", exclusive=False)
 
-    def finish_active_form(self) -> None:
-        if self._form is not None and self._form.is_mounted:
-            self._form.finish()
+    def form_showing(self, form: ObjectFormView) -> bool:
+        """The form is set before its mount finishes (`_mount_scope_form`) and outlives its
+        host's removal: only a mounted one has editors the user typed into."""
+        return form.is_mounted
 
-    def show_loading(self) -> None:
-        self._scope_select.display = False
-        self._form_host.display = False
-        self._status.update("Loading agent settings…")
-        self._status.display = True
-
-    def show_unavailable(self, text: str) -> None:
+    def show_status(self, text: str) -> None:
         self._scope_select.display = False
         self._form_host.display = False
         self._status.update(text)
         self._status.display = True
 
-    def show_agent_settings_chain(
+    def show_chain_page(
         self,
         scopes: tuple[AgentSettingsScope, ...],
         selected: AgentSettingsScope,
-        state: AgentScopeState,
+        *,
+        choosable: bool,
     ) -> None:
         with self.prevent(Select.Changed):
             self._scope_select.set_options([(item.label, item) for item in scopes])
             self._scope_select.value = selected
-        self._scope_select.display = len(scopes) > 1
+        self._scope_select.display = choosable
         self._status.display = False
         self._form_host.display = True
-        self.show_agent_scope_form(state)
 
     def show_agent_scope_form(self, state: AgentScopeState) -> None:
         self.run_worker(

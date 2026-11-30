@@ -213,7 +213,7 @@ class QtAgentSettingsProperties(AgentSettingsPanel, QWidget, metaclass=PyQtWidge
         self.open_config_window_button.hide()
         layout.addWidget(self.open_config_window_button)
 
-        self.status_label = QLabel("Loading agent settings…", self)
+        self.status_label = QLabel(self.loading_text, self)
         self.status_label.setWordWrap(True)
         self.status_label.setEnabled(False)
         layout.addWidget(self.status_label)
@@ -244,35 +244,27 @@ class QtAgentSettingsProperties(AgentSettingsPanel, QWidget, metaclass=PyQtWidge
     def settings_panel_alive(self) -> bool:
         return self._alive
 
-    async def run_settings_thread(self, work_fn):
-        return await self._settings_app.preparation.run_thread(work_fn)
-
     def schedule_settings_persist(self, coro) -> None:
         self._start_task(coro)
 
-    def finish_active_form(self) -> None:
-        if self._form is not None:
-            self._form.finish()
+    def form_showing(self, form: QtObjectFormView) -> bool:
+        """`show_agent_scope_form` builds the form and sets it into the scroll area in one
+        step, so a set form is always the one on the page."""
+        return True
 
-    def show_loading(self) -> None:
-        self.scope_combo.hide()
-        self.open_config_window_button.hide()
-        self.scroll.hide()
-        self.status_label.setText("Loading agent settings…")
-        self.status_label.show()
-
-    def show_unavailable(self, text: str) -> None:
+    def show_status(self, text: str) -> None:
         self.scope_combo.hide()
         self.open_config_window_button.hide()
         self.scroll.hide()
         self.status_label.setText(text)
         self.status_label.show()
 
-    def show_agent_settings_chain(
+    def show_chain_page(
         self,
         scopes: tuple[AgentSettingsScope, ...],
         selected: AgentSettingsScope,
-        state: AgentScopeState,
+        *,
+        choosable: bool,
     ) -> None:
         self.scope_combo.blockSignals(True)
         self.scope_combo.clear()
@@ -283,11 +275,10 @@ class QtAgentSettingsProperties(AgentSettingsPanel, QWidget, metaclass=PyQtWidge
                 chosen = index
         self.scope_combo.setCurrentIndex(chosen)
         self.scope_combo.blockSignals(False)
-        self.scope_combo.setVisible(len(scopes) > 1)
+        self.scope_combo.setVisible(choosable)
         self.open_config_window_button.show()
         self.status_label.hide()
         self.scroll.show()
-        self.show_agent_scope_form(state)
 
     def open_config_window(self) -> ToadConfigWindow | None:
         """Open the full multi-scope OpenHCS-blueprint ``ConfigWindow`` for this chain."""
@@ -308,9 +299,6 @@ class QtAgentSettingsProperties(AgentSettingsPanel, QWidget, metaclass=PyQtWidge
         self.scroll.setWidget(form.body)
         form.follow_state()
         self._form = form
-
-    def finish(self) -> None:
-        self.finish_active_form()
 
     def release_page(self) -> None:
         self._alive = False
