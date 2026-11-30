@@ -250,11 +250,10 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         self._font_metrics_cache: tuple[QFont, float, int] | None = None
         self._font_spec_cache: tuple[QFont, str, float] | None = None
         self._backing_format_cache: tuple[int, int, QImage.Format] | None = None
-        self._frame_paint: tuple[QWidget | None, QFont, float, QImage.Format, str, QColor, QColor, str, float, int] | None = None
+        self._frame_paint: tuple[QWidget | None, QFont, float, QImage.Format, str, QColor, QColor, int] | None = None
         self._frame_source_mode = False
         self._frame_dirty: tuple[QRegion | None, QRect | None, QRegion | None] = (None, None, None)
         self._tile_paint_context = QAbstractTextDocumentLayout.PaintContext()
-        self._fast_docs: dict[tuple[int, int], tuple[HistoryFragment, int, str, float, QTextDocument]] = {}
 
     @staticmethod
     def _backing_image_format(widget: BackingFormatWidget, painter: QPainter) -> QImage.Format:
@@ -316,7 +315,6 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         with the names they had; rows prepared before are stale."""
         self.renderer = self.app_renderer.with_links(self.renderer.links)
         self.links_revision += 1
-        self._fast_docs.clear()
         self.forget_row_sizes()
 
     def row_key(self, fragment: HistoryFragment):
@@ -556,8 +554,6 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
 
     def _row_prepared(self, key, prepared: RenderedRow) -> None:
         super()._row_prepared(key, prepared)
-        if self._fast_docs:
-            self._fast_docs.clear()
         if key in self._prepared:
             self.last_shown[self.row_identity(key)] = key
             _shown, *look = key
@@ -615,7 +611,6 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         suspending the app, a new width)."""
         super().release_documents()
         self.pictures.clear()
-        self._fast_docs.clear()
         self._backing_format_cache = None
 
     def _paint_tile_document(
@@ -685,7 +680,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
 
     def _resolve_frame_paint(
         self, painter: QPainter, viewport_width: int = 0,
-    ) -> tuple[QWidget | None, QFont, float, QImage.Format, str, QColor, QColor, str, float, int]:
+    ) -> tuple[QWidget | None, QFont, float, QImage.Format, str, QColor, QColor, int]:
         device = self.view.backing_device()
         font = device.font() if device is not None else QFont()
         paint_device = painter.device()
@@ -699,12 +694,8 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
             img_format = self._backing_image_format(BackingFormatWidget.from_optional(device), painter)
             self._backing_format_cache = (dev_id, wid_id, img_format)
         bg_hex, bg_color, fg_color = self._theme_colours()
-        font_family, font_size = self._font_spec(font)
         layout_w = self.layout_width(viewport_width) if viewport_width else 0
-        return (
-            device, font, ratio, img_format, bg_hex, bg_color, fg_color,
-            font_family, font_size, layout_w,
-        )
+        return device, font, ratio, img_format, bg_hex, bg_color, fg_color, layout_w
 
     def begin_paint(
         self,
@@ -777,33 +768,10 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         frame = self._frame_paint
         if frame is None:
             frame = self._resolve_frame_paint(painter)
-        (
-            device, font, ratio, img_format, bg_hex, bg_color, _fg_color,
-            font_family, font_size, layout_w,
-        ) = frame
+        device, font, ratio, img_format, bg_hex, bg_color, _fg_color, layout_w = frame
         palette: QPalette | None = None
         width = layout_w or self.layout_width(rect.width())
-        fast_key = (id(fragment), width)
-        fast = self._fast_docs.get(fast_key)
-        if (
-            fast is not None
-            and fast[0] is fragment
-            and fast[1] == self.links_revision
-            and fast[2] == font_family
-            and fast[3] == font_size
-        ):
-            document = fast[4]
-        else:
-            cache_key = (((fragment.key, fragment.shown, fragment.revision), self.links_revision, font_family, font_size, width), width)
-            document = self._documents.get(cache_key)
-            if document is not None:
-                self._documents.move_to_end(cache_key)
-            else:
-                document = self.final_document_for(fragment, font, width)
-            if document is not None:
-                if len(self._fast_docs) >= self.MAX_DOCUMENTS:
-                    self._fast_docs.clear()
-                self._fast_docs[fast_key] = (fragment, self.links_revision, font_family, font_size, document)
+        document = self.final_document_for(fragment, font, width)
         if document is None and not arrival.active:
             return False
         frame_dirty, frame_dirty_rect, frame_multi = self._frame_dirty
