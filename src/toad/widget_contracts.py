@@ -18,12 +18,23 @@ from __future__ import annotations
 
 from abc import abstractmethod
 
+from toad.core.input_events import UserInputSubmitted
+
 
 class DismissibleContract:
     """A control that can be closed without the native screen result contract."""
 
     @abstractmethod
     def dismiss_control(self) -> None: ...
+
+
+class TakesInputContract:
+    """What a composer's finished text is handed to."""
+
+    @abstractmethod
+    def take_input(self, event: UserInputSubmitted) -> None:
+        """Take the text in this call: the frame that shows the composer cleared already shows
+        what became of it."""
 
 
 class SubmitsContract:

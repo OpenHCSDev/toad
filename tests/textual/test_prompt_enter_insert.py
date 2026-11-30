@@ -110,7 +110,7 @@ async def test_refused_native_transfer_cannot_change_the_next_ordinary_submissio
         await ui.until(lambda: area.text == "kept draft" and area.editing_mode.allows_application_commands,
                        why="the completed draft in real Normal")
         submitted = RecordedEvents()
-        subscription = area.core_publications.subscribe(UserInputSubmitted, submitted.receive)
+        subscription = ui.conversation.core_publications.subscribe(UserInputSubmitted, submitted.receive)
         try:
             await ui.press("d")
             await ui.until(lambda: not area.editing_mode.completed
@@ -149,7 +149,7 @@ async def test_coalesced_prompt_actions_publish_one_owned_intent(workspace, acti
         area.focus()
         await ui.type("one request")
         submitted = RecordedEvents()
-        subscription = area.core_publications.subscribe(UserInputSubmitted, submitted.receive)
+        subscription = ui.conversation.core_publications.subscribe(UserInputSubmitted, submitted.receive)
         try:
             for action in actions:
                 area.schedule_submission(action())

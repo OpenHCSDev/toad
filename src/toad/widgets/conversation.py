@@ -874,11 +874,11 @@ class ConversationSessionBinding(
         if self._initial_prompt is not None:
             prompt = self._initial_prompt
             if prompt.startswith("!"):
-                self.publish_core(
-                    input_events.UserInputSubmitted(prompt[1:], shell=True)
-                )
+                event = input_events.UserInputSubmitted(prompt[1:], shell=True)
             else:
-                self.publish_core(input_events.UserInputSubmitted(prompt, shell=False))
+                event = input_events.UserInputSubmitted(prompt, shell=False)
+            # After the composer holds its restored draft: a refused prompt joins that draft.
+            self.call_later(self.take_input, event)
             self.take_initial_prompt()
 
     @handles(core_events.ConfigurationChanged)
@@ -1511,10 +1511,9 @@ class Conversation(
     async def on_change_model(self, event: ChangeModel) -> None:
         await self.apply_model_change(event)
 
-    @handles(input_events.UserInputSubmitted)
-    async def on_user_input_submitted(self, event: input_events.UserInputSubmitted, message: CoreEventMessage) -> None:
-        message.stop()
-        await self.submissions.received(event)()
+    def take_input(self, event: input_events.UserInputSubmitted) -> None:
+        super().take_input(event)
+        self.publish_core(event)
 
     def queue_controls_changed(self) -> None:
         """The composer's delivery controls moved; the goal bar redraws its separators."""

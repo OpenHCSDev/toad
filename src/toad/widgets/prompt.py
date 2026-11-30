@@ -21,6 +21,7 @@ from textual.view import (
 from toad.settings_scope import SettingsReader
 from toad.visuals.columns import Columns
 from toad.widget_actions import Activates
+from toad.widget_contracts import TakesInputContract
 from textual._paint_state import PaintState
 from textual.actions import SkipAction
 from textual.app import ComposeResult
@@ -667,9 +668,9 @@ See on-screen instructions for details.
                 self.suggestion = ""
             return
         shell = self.shell_mode
-        text = self.text
+        event = action.submission_event(self.text, shell, self.prompt.take_files())
         self.clear()
-        self.publish_core(action.submission_event(text, shell, self.prompt.take_files()))
+        self.query_ancestor(TakesInputContract).take_input(event)
         if shell:
             self.prompt.shell_mode = False
 
