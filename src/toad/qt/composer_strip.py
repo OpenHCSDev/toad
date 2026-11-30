@@ -86,7 +86,7 @@ class PersonalChannelLine(StripLine, ConversationRow, shows=(PersonalChannel,)):
 
 
 class BranchGroupLine(StripLine, GroupItem, shows=(BranchGroup,)):
-    """One kind of thing the thread heads, over what of it is live and what has ended."""
+    """One kind of thing the thread heads, over the members its group lists."""
 
     def __init__(self, node: BranchGroup) -> None:
         super().__init__()
@@ -96,7 +96,7 @@ class BranchGroupLine(StripLine, GroupItem, shows=(BranchGroup,)):
 
     @classmethod
     def shown_in(cls, node: BranchGroup, strip: ThreadStrip) -> bool:
-        return bool(node.live or node.ended_count)
+        return bool(node.members())
 
     @classmethod
     def for_node(cls, node: BranchGroup, strip: ThreadStrip) -> BranchGroupLine:
@@ -104,7 +104,7 @@ class BranchGroupLine(StripLine, GroupItem, shows=(BranchGroup,)):
 
     @classmethod
     def nodes(cls, node: BranchGroup) -> tuple[object, ...]:
-        return (*node.live, *node.ended)
+        return node.members()
 
     def placed(self) -> None:
         super().placed()
