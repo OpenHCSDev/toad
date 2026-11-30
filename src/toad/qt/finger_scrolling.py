@@ -14,7 +14,7 @@ from abc import ABC, abstractmethod
 
 from PySide6.QtCore import QObject, Qt
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QAbstractScrollArea, QApplication, QProxyStyle, QScroller, QWidget
+from PySide6.QtWidgets import QAbstractScrollArea, QApplication, QProxyStyle, QScroller, QScrollerProperties, QWidget
 
 
 class FingerScrollGesture(ABC):
@@ -43,6 +43,18 @@ class FingerScrollGesture(ABC):
 class TouchAsMouse(FingerScrollGesture):
     """A drag scrolls with momentum. QScroller holds a press back until it is clearly not a
     drag, then delivers it, so a tap still presses the row or button under the finger."""
+
+    START = 8 / 160 * 0.0254
+    """How far, in metres, a finger moves before the page follows it: Android's touch slop, 8 dp
+    (1.3 mm). Qt's own 5 mm left the page still under a moving finger and then jumping to it
+    (Tristan's phone, 2026-11-30)."""
+
+    def attach(self, application: QApplication, granted: FingerScrolling) -> None:
+        # A scroller takes the default properties when it is made, so they go first.
+        properties = QScrollerProperties()
+        properties.setScrollMetric(QScrollerProperties.ScrollMetric.DragStartDistance, self.START)
+        QScrollerProperties.setDefaultScrollerProperties(properties)
+        super().attach(application, granted)
 
     def grab(self, viewport: QWidget) -> None:
         """Grab once per viewport: calling `QScroller.grabGesture` again unregisters and

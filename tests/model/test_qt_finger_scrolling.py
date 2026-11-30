@@ -2,8 +2,9 @@
 with zero application-wide event filter overhead (`toad.qt.finger_scrolling`)."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QListWidget, QScrollArea, QScroller, QWidget
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QListWidget, QScrollArea, QScroller, QScrollerProperties, QWidget
 
 from toad.qt.finger_scrolling import FingerScrolling, MouseAndWheel, TouchAsMouse
 
@@ -93,3 +94,58 @@ def test_touch_grab_is_idempotent_across_repolish(monkeypatch):
         QScroller.ungrabGesture(area.viewport())
         area.deleteLater()
         granted.deleteLater()
+
+
+def test_a_page_follows_a_finger_after_androids_touch_slop():
+    """Qt's own 5 mm left the page still under a moving finger, then jumping to it (Tristan's
+    phone, 2026-11-30): 3 mm of drag scrolls it."""
+    application = QApplication.instance() or QApplication([])
+
+    class Held:
+        def setBaseStyle(self, base):
+            pass
+
+        def held(self, widget):
+            pass
+
+    class Application:
+        def allWidgets(self):
+            return []
+
+        def style(self):
+            return None
+
+        def setStyle(self, style):
+            pass
+
+    def dragged(millimetres: float) -> int:
+        rows = QListWidget()
+        rows.addItems([f"row {index}" for index in range(400)])
+        rows.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
+        rows.resize(400, 800)
+        rows.show()
+        application.processEvents()
+        bar, view = rows.verticalScrollBar(), rows.viewport()
+        TouchAsMouse().grab(view)
+        bar.setValue(2000)
+        pixels = round(millimetres / 25.4 * application.primaryScreen().physicalDotsPerInchY())
+        QTest.mousePress(view, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(200, 600))
+        for step in range(1, pixels + 1):
+            QTest.qWait(8)
+            QTest.mouseMove(view, QPoint(200, 600 - step))
+        application.processEvents()
+        moved = bar.value() - 2000
+        QTest.mouseRelease(view, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                           QPoint(200, 600 - pixels))
+        QScroller.scroller(view).stop()
+        rows.deleteLater()
+        application.processEvents()
+        return moved
+
+    QScrollerProperties.unsetDefaultScrollerProperties()
+    try:
+        assert dragged(3) == 0
+        TouchAsMouse().attach(Application(), Held())
+        assert dragged(3) > 0
+    finally:
+        QScrollerProperties.unsetDefaultScrollerProperties()
