@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import asyncio
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from itertools import islice
 from dataclasses import dataclass, replace
 from math import ceil
 from typing import ClassVar
@@ -385,26 +386,39 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtHintTargetSource):
         return max(1, ceil(self.document().size().height()))
 
     def line_height(self) -> int:
-        """One line's height as this document's layout lays it out: a QTextLayout line in the
-        document's font. `fontMetrics().lineSpacing()` is the integer metric, and with a
-        fractional font size it is a pixel shorter than the line Qt draws, which left a
-        one-line editor a pixel short of its own text: a scroll range a touch drag moved by
-        half a line, cutting the text at the box's top."""
+        """One line's height in the document's font, as Qt lays out a line of it: what a line
+        not typed yet will take. A typed line can be taller (a fallback font for Japanese, an
+        emoji), so a typed line's height is read from the layout, never from this."""
         layout = QTextLayout("x", self.document().defaultFont())
         layout.beginLayout()
         line = layout.createLine()
         layout.endLayout()
         return ceil(line.height())
 
+    def laid_out_line_heights(self) -> Iterator[float]:
+        """Each line the document has laid out, in order, soft wraps included."""
+        block = self.document().firstBlock()
+        while block.isValid():
+            layout = block.layout()
+            for index in range(layout.lineCount()):
+                yield layout.lineAt(index).height()
+            block = block.next()
+
     def document_margin(self) -> int:
         return round(self.document().documentMargin())
 
     def height_for(self, lines: int) -> int:
-        """This editor's height showing `lines` lines with no scroll range: the laid-out lines,
-        the document's margins and the widget's own frame, plus the one pixel QPlainTextEdit
-        asks for, since it keeps a scroll range until its viewport is strictly taller than its
-        lines and margin. A box one pixel short has a range a touch drag moves its text along."""
-        return self.line_height() * lines + 2 * self.document_margin() + 2 * self.frameWidth() + 1
+        """This editor's height showing its first `lines` lines with no scroll range: each line
+        as laid out but never shorter than `line_height`, so a taller fallback-font line is held
+        and a shorter one (Arabic) never shrinks the box as it is typed; a line not typed yet at
+        `line_height`; then the document's margins, the
+        widget's own frame, and the one pixel QPlainTextEdit asks for, since it keeps a scroll
+        range until its viewport is strictly taller than its lines and margin. A box one pixel
+        short has a range a touch drag moves its text along."""
+        floor = self.line_height()
+        typed = tuple(max(height, floor) for height in islice(self.laid_out_line_heights(), lines))
+        laid_out = ceil(sum(typed)) + floor * (lines - len(typed))
+        return laid_out + 2 * self.document_margin() + 2 * self.frameWidth() + 1
 
     def _close_attached_mode(self, *_args) -> None:
         previous = self._attached_mode
