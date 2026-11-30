@@ -1,0 +1,188 @@
+From f4a6127f53c58c52d4cb5a2a421c9a758bcad784 Mon Sep 17 00:00:00 2001
+From: toolchain <toolchain@localhost>
+Date: Mon, 30 Nov 2026 02:39:20 -0500
+Subject: [PATCH] Android: start frames on the display's tick
+
+QPlatformWindow::requestUpdate runs a timer of at most 5 ms and the Android
+plugin does not override it, so frames are not paced by the display. They fill
+the surface's queue: on a Pixel 8a most frames reached the screen 20 to 40 ms
+after they were posted, and the GUI thread blocked in eglSwapBuffers.
+
+Frames start on AChoreographer's tick. After a frame that outlived its tick the
+next tick draws nothing, so the queue empties instead of staying one frame deep.
+---
+ src/gui/kernel/qplatformwindow.cpp | 144 +++++++++++++++++++++++++++++
+ 1 file changed, 144 insertions(+)
+
+diff --git a/src/gui/kernel/qplatformwindow.cpp b/src/gui/kernel/qplatformwindow.cpp
+index 32d6faf0..c4275286 100644
+--- a/src/gui/kernel/qplatformwindow.cpp
++++ b/src/gui/kernel/qplatformwindow.cpp
+@@ -13,6 +13,18 @@
+ #include <private/qhighdpiscaling_p.h>
+ #include <private/qwindow_p.h>
+ 
++#if defined(Q_OS_ANDROID)
++#include <QtCore/qpointer.h>
++#include <QtCore/qsemaphore.h>
++#include <QtGui/qscreen.h>
++#include <android/choreographer.h>
++#include <android/looper.h>
++#include <atomic>
++#include <dlfcn.h>
++#include <pthread.h>
++#include <time.h>
++#endif
++
+ 
+ QT_BEGIN_NAMESPACE
+ 
+@@ -762,6 +774,133 @@ bool QPlatformWindow::isSubWindow(const QWindow *window)
+     return window->flags().testFlag(Qt::SubWindow);
+ }
+ 
++#if defined(Q_OS_ANDROID)
++namespace {
++
++// A frame starts on the display's own tick. A timer's frames are not paced by what the display
++// shows: they fill the surface's queue, every one of them waits behind the ones before it, and
++// the thread that draws blocks until a buffer is free.
++class ScreenTicks
++{
++public:
++    ScreenTicks()
++    {
++        pthread_t thread;
++        if (pthread_create(&thread, nullptr, &ScreenTicks::run, this) != 0)
++            return;
++        pthread_detach(thread);
++        started.acquire();
++    }
++
++    // Called on the GUI thread. False where the display's ticks cannot be had.
++    bool request(QWindow *window)
++    {
++        if (!looper)
++            return false;
++        if (!waiting.contains(window))
++            waiting.append(window);
++        if (!armed) {
++            armed = true;
++            wanted.store(true, std::memory_order_release);
++            wake(looper);
++        }
++        return true;
++    }
++
++private:
++    using PostCallback = void (*)(AChoreographer *, void (*)(int64_t, void *), void *);
++
++    static void *run(void *data)
++    {
++        auto *ticks = static_cast<ScreenTicks *>(data);
++        // Gui does not link libandroid.
++        void *android = dlopen("libandroid.so", RTLD_NOW);
++        const auto prepare = reinterpret_cast<decltype(&ALooper_prepare)>(
++                dlsym(android, "ALooper_prepare"));
++        const auto poll = reinterpret_cast<decltype(&ALooper_pollOnce)>(
++                dlsym(android, "ALooper_pollOnce"));
++        const auto instance = reinterpret_cast<AChoreographer *(*)()>(
++                dlsym(android, "AChoreographer_getInstance"));
++        const auto post = reinterpret_cast<PostCallback>(
++                dlsym(android, "AChoreographer_postFrameCallback64"));
++        ticks->wake = reinterpret_cast<decltype(&ALooper_wake)>(dlsym(android, "ALooper_wake"));
++        if (android && prepare && poll && instance && post && ticks->wake) {
++            ALooper *looper = prepare(0);
++            if (AChoreographer *choreographer = instance()) {
++                ticks->looper = looper;
++                ticks->started.release();
++                for (;;) {
++                    poll(-1, nullptr, nullptr, nullptr);
++                    if (ticks->wanted.exchange(false, std::memory_order_acq_rel))
++                        post(choreographer, &ScreenTicks::ticked, ticks);
++                }
++            }
++        }
++        qWarning("No Choreographer: window updates stay on a timer");
++        ticks->started.release();
++        return nullptr;
++    }
++
++    static void ticked(int64_t frameTime, void *data)
++    {
++        auto *ticks = static_cast<ScreenTicks *>(data);
++        QMetaObject::invokeMethod(qApp, [ticks, frameTime] { ticks->deliver(frameTime); },
++                                  Qt::QueuedConnection);
++    }
++
++    static int64_t now()
++    {
++        timespec time;
++        clock_gettime(CLOCK_MONOTONIC, &time);
++        return int64_t(time.tv_sec) * 1000000000 + time.tv_nsec;
++    }
++
++    void deliver(int64_t frameTime)
++    {
++        armed = false;
++        const QList<QPointer<QWindow>> windows = std::exchange(waiting, {});
++        if (std::exchange(missed, false)) {
++            // The last frame reached the queue after its tick and shows on this one. A frame
++            // drawn now would wait behind it, and so would every one after.
++            for (const auto &window : windows) {
++                if (window)
++                    request(window);
++            }
++            return;
++        }
++        qreal rate = 60;
++        for (const auto &window : windows) {
++            if (!window || !window->handle())
++                continue;
++            if (window->screen())
++                rate = qMax(rate, window->screen()->refreshRate());
++            window->handle()->deliverUpdateRequest();
++            // Delivery may be circumvented, or ask for another update.
++            if (window && window->handle() && window->handle()->hasPendingUpdateRequest())
++                request(window);
++        }
++        missed = now() - frameTime > int64_t(1000000000 / rate);
++    }
++
++    QSemaphore started;
++    ALooper *looper = nullptr;
++    decltype(&ALooper_wake) wake = nullptr;
++    std::atomic<bool> wanted = false;
++    QList<QPointer<QWindow>> waiting;
++    bool armed = false;
++    bool missed = false;
++};
++
++ScreenTicks &screenTicks()
++{
++    // Its thread runs for the life of the process.
++    static auto *ticks = new ScreenTicks;
++    return *ticks;
++}
++
++} // namespace
++#endif
++
+ /*!
+     Requests an QEvent::UpdateRequest event. The event will be
+     delivered to the QWindow.
+@@ -795,6 +934,11 @@ void QPlatformWindow::requestUpdate()
+         }
+     }
+ 
++#if defined(Q_OS_ANDROID)
++    if (!customUpdateIntervalValid && screenTicks().request(window()))
++        return;
++#endif
++
+     // Start or restart the timer (in case we're called during update
+     // request delivery).
+     d->updateTimer.start(updateInterval, Qt::PreciseTimer, window());
+-- 
+2.54.0
+
