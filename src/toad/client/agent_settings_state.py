@@ -37,10 +37,17 @@ from agent_comms.transport.tools.sidebar import (
 )
 from metaclass_registry import AbstractHooksMeta
 from objectstate import ObjectState, ObjectStateRegistry, ScopeKey
+
 from pydantic import JsonValue
 from python_introspect import ParameterInfo
 
+from toad.client.connection import Observing
 from toad.client.sidebar_panels import PanelSpec
+from toad.client.thread_settings_layer import (
+    NoThreadLayer,
+    ThreadLayerBuilder,
+    ThreadSettingsLayer,
+)
 from toad.object_configuration import ObjectSettingField
 
 _CHAIN_IDS = itertools.count(1)
@@ -291,13 +298,13 @@ class ThreadConfigScopeState(ObjectState):
         self.off_state_changed(self._state_changed)
 
 
-class AgentSettingsChain:
+class AgentSettingsChain(ThreadLayerBuilder):
     """Linked ``ObjectState`` ancestry hydrated from one Core ``ScopedSettingsProjection``.
 
     Registers a read-only built-in defaults floor followed by one ``AgentScopeState`` per
-    scope in ``projection.ancestry``, plus an optional ``ThreadConfigScopeState`` for the
-    active DM tab's ``Thread`` subclass (``NativeThread`` -> ``ThreadSettings``,
-    ``ExternalThread`` -> ``CliInboxSettings``).
+    scope in ``projection.ancestry``, then whatever its ``ThreadSettingsLayer`` adds: for a DM
+    tab, a ``ThreadConfigScopeState`` over its ``Thread`` subclass's config (``NativeThread`` ->
+    ``ThreadSettings``, ``ExternalThread`` -> ``CliInboxSettings``).
     """
 
     def __init__(
@@ -305,11 +312,11 @@ class AgentSettingsChain:
         projection: ScopedSettingsProjection,
         on_edit: Callable[[AgentSettingsScope, dict[str, JsonValue]], None],
         *,
-        thread_class: type[Thread] | None = None,
+        layer: ThreadSettingsLayer = NoThreadLayer(),
     ) -> None:
         self._on_edit = on_edit
         self._prefix = str(ScopeKey.of("agent_settings", f"chain{next(_CHAIN_IDS)}"))
-        self.thread_class = thread_class
+        self.layer = layer
         self._states: dict[AgentSettingsScope, AgentScopeState] = {}
         self._registry_to_scope: dict[str, AgentSettingsScope] = {}
         self._registered: list[ObjectState] = []
@@ -346,31 +353,32 @@ class AgentSettingsChain:
             self._registry_to_scope[registry_scope] = scope
             parent = state
 
-        self.thread_config_state: ThreadConfigScopeState | None = None
-        if thread_class is not None:
-            group = group_schema_for_config_type(thread_class.config_type)
-            if group is not None:
-                target_scope = self.scopes[-1]
-                parent_for_thread = (
-                    self._states[self.scopes[-2]]
-                    if len(self.scopes) >= 2
-                    else self.defaults_state
-                )
-                thread_scope_key = ScopeKey.SEPARATOR.join(
-                    (parent_for_thread.scope_id, thread_class.config_type.__name__)
-                )
-                self.thread_config_state = ThreadConfigScopeState(
-                    chain=self,
-                    agent_scope=target_scope,
-                    thread_class=thread_class,
-                    group=group,
-                    registry_scope=thread_scope_key,
-                    parent_state=parent_for_thread,
-                )
-                ObjectStateRegistry.register(self.thread_config_state)
-                self._registered.append(self.thread_config_state)
+        self.thread_config_states = tuple(layer.thread_states(self))
 
         self.apply_projection(projection)
+
+    def thread_states(self, thread_class: type[Thread]) -> tuple[ThreadConfigScopeState, ...]:
+        """The thread class's config state under the target scope, inheriting from the scope
+        above it; a thread class whose config no settings group owns adds none."""
+        group = group_schema_for_config_type(thread_class.config_type)
+        if group is None:
+            return ()
+        parent_for_thread = (
+            self._states[self.scopes[-2]] if len(self.scopes) >= 2 else self.defaults_state
+        )
+        state = ThreadConfigScopeState(
+            chain=self,
+            agent_scope=self.scopes[-1],
+            thread_class=thread_class,
+            group=group,
+            registry_scope=ScopeKey.SEPARATOR.join(
+                (parent_for_thread.scope_id, thread_class.config_type.__name__)
+            ),
+            parent_state=parent_for_thread,
+        )
+        ObjectStateRegistry.register(state)
+        self._registered.append(state)
+        return (state,)
 
     def state_for(self, scope: AgentSettingsScope) -> AgentScopeState:
         return self._states[scope]
@@ -379,11 +387,8 @@ class AgentSettingsChain:
         for scope in self.scopes:
             state = self._states[scope]
             state.apply_wire_overrides(projection.layers.get(scope.scope_id, {}))
-        if self.thread_config_state is not None:
-            target_scope = self.scopes[-1]
-            self.thread_config_state.apply_wire_overrides(
-                projection.layers.get(target_scope.scope_id, {})
-            )
+        for state in self.thread_config_states:
+            state.apply_wire_overrides(projection.layers.get(self.scopes[-1].scope_id, {}))
 
     def inherited_text(self, registry_scope: str | None) -> str:
         if not registry_scope or registry_scope == self._prefix:
@@ -407,9 +412,9 @@ class AgentSettingsChain:
         self._on_edit(scope, updates)
 
     def close(self) -> None:
-        if self.thread_config_state is not None:
-            self.thread_config_state.close()
-            self.thread_config_state = None
+        for state in self.thread_config_states:
+            state.close()
+        self.thread_config_states = ()
         for state in self._states.values():
             state.close()
         for state in reversed(self._registered):
@@ -436,7 +441,6 @@ class AgentSettingsPanel(metaclass=AbstractHooksMeta):
     _selected_scope: AgentSettingsScope | None
     _target_scope: AgentSettingsScope
     _channel: str
-    _thread_class: type[Thread] | None
 
     def init_agent_settings(self, app, view) -> None:
         self._settings_app = app
@@ -444,26 +448,29 @@ class AgentSettingsPanel(metaclass=AbstractHooksMeta):
         self._chain = None
         self._selected_scope = None
         self._target_scope, self._channel = view.agent_settings_target()
-        self._thread_class = view.agent_settings_thread_class()
 
-    def _core_access(self) -> CoreAccess:
+    def _observed(self) -> Observing:
         access = self._settings_app.coordination_access
         root = self._settings_view.coordination_root
-        observed = access.observing(root) if root is not None else access.open_current()
-        return observed.core
+        return access.observing(root) if root is not None else access.open_current()
+
+    def _core_access(self) -> CoreAccess:
+        return self._observed().core
+
+    def _read_settings(self) -> tuple[ScopedSettingsProjection, ThreadSettingsLayer]:
+        """The view's scoped projection and the thread layer its identity answers, in one
+        hop off the UI loop: both ask Core."""
+        observed = self._observed()
+        projection = observed.core.call(
+            CommsAgentSettingsTool(scope=self._target_scope.scope_id, channel=self._channel)
+        )
+        return projection, self._settings_view.thread_identity.settings_layer(observed)
 
     async def load_agent_settings(self) -> None:
         """Read the view's scoped projection from Core off the UI loop and hydrate the chain."""
         self.show_loading()
         try:
-            projection = await self.run_settings_thread(
-                lambda: self._core_access().call(
-                    CommsAgentSettingsTool(
-                        scope=self._target_scope.scope_id,
-                        channel=self._channel,
-                    )
-                )
-            )
+            projection, layer = await self.run_settings_thread(self._read_settings)
         except CLI_FAILURES as error:
             if self.settings_panel_alive():
                 self.show_unavailable(f"Agent settings unavailable: {error}")
@@ -474,7 +481,7 @@ class AgentSettingsPanel(metaclass=AbstractHooksMeta):
         self._chain = AgentSettingsChain(
             projection,
             self._on_chain_edit,
-            thread_class=self._thread_class,
+            layer=layer,
         )
         self._selected_scope = AgentSettingsScope.parse(projection.scope)
         self.show_agent_settings_chain(
