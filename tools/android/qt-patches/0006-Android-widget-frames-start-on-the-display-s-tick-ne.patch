@@ -1,23 +1,27 @@
-From 14a2795be067dab50398886e2a333b1dd78920c6 Mon Sep 17 00:00:00 2001
+From d8c4b77bf27684a4bdb131b33a68211c8e0a1f8a Mon Sep 17 00:00:00 2001
 From: toolchain <toolchain@localhost>
 Date: Mon, 30 Nov 2026 02:39:20 -0500
-Subject: [PATCH] Android: start frames on the display's tick, never behind a
- waiting one
+Subject: [PATCH] Android: widget frames start on the display's tick, never
+ behind a waiting one
 
-QPlatformWindow::requestUpdate runs a timer of at most 5 ms and the Android
-plugin does not override it. Frames go into the surface's queue faster than the
-display takes them once, and from then on each waits behind the one before:
-the display takes exactly one per tick, so the line never empties by itself.
-On a Pixel 8a while scrolling, 76% of frames were handed over behind another
-one and showed after 36.6 ms; with nothing ahead of them, 23.6 ms.
+A widget posts its own UpdateRequest, so a window's frames start whenever the
+event loop reaches it. They go into the surface's queue, and once two are in it
+each waits behind the one before: the display takes exactly one per tick, so
+the line never empties by itself. On a Pixel 8a while scrolling, 76% of frames
+were handed over behind another one and showed after 36.6 ms; with nothing
+ahead of them, 23.6 ms.
 
-Frames start on AChoreographer's tick. A frame is not started while one handed
-over earlier still waits; which ones have gone is reckoned from when each was
-handed over (replayed on a recording of 878 ticks: right on 96%).
+A widget's frame is asked of its window, and QPlatformWindow::requestUpdate
+answers on AChoreographer's tick. A frame is not started while one handed over
+earlier still waits; which ones have gone is reckoned from when each was handed
+over (replayed on a recording of 878 ticks: right on 96%).
 ---
  src/gui/kernel/qplatformwindow.cpp            | 180 ++++++++++++++++++
  .../platform/egl/qeglplatformcontext.cpp      |   8 +
- 2 files changed, 188 insertions(+)
+ src/widgets/kernel/qwidgetrepaintmanager.cpp  |  10 +-
+ src/widgets/kernel/qwidgetrepaintmanager_p.h  |   1 +
+ src/widgets/kernel/qwidgetwindow.cpp          |   9 +
+ 5 files changed, 207 insertions(+), 1 deletion(-)
 
 diff --git a/src/gui/kernel/qplatformwindow.cpp b/src/gui/kernel/qplatformwindow.cpp
 index 32d6faf0..bbe7c2f2 100644
@@ -249,6 +253,60 @@ index 3ec5afaf..ee25aa01 100644
 +#endif
      }
  }
+ 
+diff --git a/src/widgets/kernel/qwidgetrepaintmanager.cpp b/src/widgets/kernel/qwidgetrepaintmanager.cpp
+index 90df68d4..b18b3d2f 100644
+--- a/src/widgets/kernel/qwidgetrepaintmanager.cpp
++++ b/src/widgets/kernel/qwidgetrepaintmanager.cpp
+@@ -358,8 +358,16 @@ void QWidgetRepaintManager::sendUpdateRequest(QWidget *widget, UpdateTime update
+         // Prevent redundant update request events, unless it's a
+         // paint on screen widget, as these don't go through the
+         // normal backingstore sync machinery.
+-        if (!widget->d_func()->shouldPaintOnScreen())
++        if (!widget->d_func()->shouldPaintOnScreen()) {
+             updateRequestSent = true;
++#if defined(Q_OS_ANDROID)
++            // The window's frames start on the display's tick (QPlatformWindow::requestUpdate).
++            if (QWindow *window = widget->window()->windowHandle(); window && window->handle()) {
++                window->requestUpdate();
++                break;
++            }
++#endif
++        }
+         QCoreApplication::postEvent(widget, new QEvent(QEvent::UpdateRequest), Qt::LowEventPriority);
+         break;
+     case UpdateNow: {
+diff --git a/src/widgets/kernel/qwidgetrepaintmanager_p.h b/src/widgets/kernel/qwidgetrepaintmanager_p.h
+index 62c13258..91684c81 100644
+--- a/src/widgets/kernel/qwidgetrepaintmanager_p.h
++++ b/src/widgets/kernel/qwidgetrepaintmanager_p.h
+@@ -47,6 +47,7 @@ public:
+     ~QWidgetRepaintManager();
+ 
+     QBackingStore *backingStore() const { return store; }
++    bool hasSentUpdateRequest() const { return updateRequestSent; }
+     void setBackingStore(QBackingStore *backingStore) { store = backingStore; }
+ 
+     template <class T>
+diff --git a/src/widgets/kernel/qwidgetwindow.cpp b/src/widgets/kernel/qwidgetwindow.cpp
+index af691deb..83571e87 100644
+--- a/src/widgets/kernel/qwidgetwindow.cpp
++++ b/src/widgets/kernel/qwidgetwindow.cpp
+@@ -386,6 +386,15 @@ bool QWidgetWindow::event(QEvent *event)
+     case QEvent::UpdateRequest:
+         // This is not the same as an UpdateRequest for a QWidget. That just
+         // syncs the backing store while here we also must mark as dirty.
++#if defined(Q_OS_ANDROID)
++        // Unless the widgets asked for this frame: what changed is marked already.
++        if (QWidgetRepaintManager *manager = QWidgetPrivate::get(m_widget)->maybeRepaintManager();
++                manager && manager->hasSentUpdateRequest()) {
++            QEvent request(QEvent::UpdateRequest);
++            QCoreApplication::sendEvent(m_widget, &request);
++            return true;
++        }
++#endif
+         m_widget->repaint();
+         return true;
  
 -- 
 2.54.0

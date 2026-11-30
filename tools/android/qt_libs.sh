@@ -26,7 +26,7 @@ if [ $# -ne 1 ]; then sed -n '2,9p' "$0"; exit 2; fi
 T=$(realpath "$1")
 # Upstream qtbase commits (branch 6.12) applied on the wheel's version, oldest first.
 COMMITS="f9d9f89b50615d971c4d69b83792636a7cd91324"
-LIBRARIES="Gui"
+LIBRARIES="Gui Widgets"
 NDK_VERSION=27.2.12479018  # r27c: the wheel's libraries name it in their .note.android.ident
 : "${JAVA_HOME:=/usr/lib/jvm/java-17-openjdk}"; export JAVA_HOME
 WHEEL=$(ls "$T"/wheels/pyside6-*-android_aarch64.whl)
