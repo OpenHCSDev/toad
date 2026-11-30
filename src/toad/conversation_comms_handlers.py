@@ -42,7 +42,8 @@ class ConversationCommsHandlers(CoreObserverDispatch):
     def goal_changed_from(self, publisher: object) -> None:
         """Invalidate this view's goal observation if it owns one."""
 
-    model_history_scope: str = ""
+    model_history_scope: str
+    """Whose recently used models this conversation's picker lists first; each frontend's own state."""
 
     def flash_model_changed(self, model_name: str, thinking: str) -> None:
         """Announce a completed model change; Textual overrides for bold markup."""

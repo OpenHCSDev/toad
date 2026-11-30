@@ -129,6 +129,9 @@ class QtConversation(
     (`messages`), the flash (`feedback`), its composer and
     the observing rows under the transcript (`activity`)."""
 
+    model_history_scope = ""
+    """No agent of its own chose a model here; a view with one (`QtAcpSessionView`) names it."""
+
     def workspace_navigation_owner(self, views):
         """A conversation tab navigates as its view (`ConversationView` and `QtThreadView`
         are `NavigationOwner`s, as Textual's views are)."""
