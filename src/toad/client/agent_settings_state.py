@@ -441,6 +441,7 @@ class AgentSettingsPanel(metaclass=AbstractHooksMeta):
 
     _chain: AgentSettingsChain | None
     _form: FieldForm | None
+    """The scope form on the page, once it is there; each toolkit names it only then."""
     _selected_scope: AgentSettingsScope | None
     _target_scope: AgentSettingsScope
     _channel: str
@@ -542,8 +543,8 @@ class AgentSettingsPanel(metaclass=AbstractHooksMeta):
         self.finish_active_form()
 
     def finish_active_form(self) -> None:
-        """Commit what the user typed into the open scope form, once that form is on the page."""
-        if self._form is not None and self.form_showing(self._form):
+        """Commit what the user typed into the scope form on the page."""
+        if self._form is not None:
             self._form.finish()
 
     def show_loading(self) -> None:
@@ -568,10 +569,6 @@ class AgentSettingsPanel(metaclass=AbstractHooksMeta):
 
     @abstractmethod
     def schedule_settings_persist(self, coro: Coroutine) -> None: ...
-
-    @abstractmethod
-    def form_showing(self, form: FieldForm) -> bool:
-        """Whether `form` is on the page, so its editors hold what the user typed."""
 
     @abstractmethod
     def show_status(self, text: str) -> None:

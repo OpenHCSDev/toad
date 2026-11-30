@@ -247,11 +247,6 @@ class QtAgentSettingsProperties(AgentSettingsPanel, QWidget, metaclass=PyQtWidge
     def schedule_settings_persist(self, coro) -> None:
         self._start_task(coro)
 
-    def form_showing(self, form: QtObjectFormView) -> bool:
-        """`show_agent_scope_form` builds the form and sets it into the scroll area in one
-        step, so a set form is always the one on the page."""
-        return True
-
     def show_status(self, text: str) -> None:
         self.scope_combo.hide()
         self.open_config_window_button.hide()

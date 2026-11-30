@@ -157,6 +157,7 @@ class AgentSettingsProperties(AgentSettingsPanel, FillHeight, SidebarPanelWidget
         self.workers.cancel_group(self, "agent-settings-load")
         self.workers.cancel_group(self, "agent-settings-form")
         self.workers.cancel_group(self, "agent-settings-save")
+        self._form = None
         self.close_agent_settings_chain()
 
     @on(Select.Changed)
@@ -170,11 +171,6 @@ class AgentSettingsProperties(AgentSettingsPanel, FillHeight, SidebarPanelWidget
 
     def schedule_settings_persist(self, coro) -> None:
         self.run_worker(coro, group="agent-settings-save", exclusive=False)
-
-    def form_showing(self, form: ObjectFormView) -> bool:
-        """The form is set before its mount finishes (`_mount_scope_form`) and outlives its
-        host's removal: only a mounted one has editors the user typed into."""
-        return form.is_mounted
 
     def show_status(self, text: str) -> None:
         self._scope_select.display = False
@@ -204,11 +200,17 @@ class AgentSettingsProperties(AgentSettingsPanel, FillHeight, SidebarPanelWidget
         )
 
     async def _mount_scope_form(self, state: AgentScopeState) -> None:
+        """`_form` names only a form on the page: the old one is finished and dropped before it
+        leaves, and the new one is named once its mount returns, so a mount the next scope
+        switch cancels (the worker is exclusive) leaves no stale form behind."""
         if not self.is_mounted:
             return
+        self.finish_active_form()
+        self._form = None
         await self._form_host.remove_children()
-        self._form = ObjectFormView.whole(state)
-        await self._form_host.mount(self._form)
+        form = ObjectFormView.whole(state)
+        await self._form_host.mount(form)
+        self._form = form
 
 
 class ObjectConfigurationDialog(FormModal[None], DismissibleScreen[None]):
