@@ -331,12 +331,17 @@ class ReaderPosition(ABC):
         return self
 
     def placed(self, window: ReaderWindow, reached: bool) -> ReaderPosition:
-        """What the window keeps after a layout placed this: itself while the history is still changing.
+        """What the window keeps after a layout placed this position.
+
+        When placed correctly (`reached`), keep this position — it names the
+        message the reader is on. Re-deriving from the viewport (`moved`) at
+        this point reads the new scroll_y against geometry that may not yet
+        reflect the rows a page load added, naming a different message.
 
         A history too short to reach it (its matches or pages are still being
         read) keeps it until one is long enough.
         """
-        return self.moved(window, 0) if reached else self
+        return self
 
     def without_holder(self, window: ReaderWindow) -> ReaderPosition:
         """Keep an unfinished change's destination; otherwise name the currently drawn message."""
