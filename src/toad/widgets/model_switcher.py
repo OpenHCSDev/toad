@@ -9,6 +9,7 @@ from textual.css.scalar import Scalar
 from textual.view import FILL
 from textual.widgets import Button
 
+from toad.client.session_settings import SessionSettingsPanel
 from toad.acp.agent_configuration import (
     AdvertisedChoices,
     AdvertisedSetting,
@@ -106,11 +107,8 @@ class SessionForm(CoreEventReceiver, InlineFormView):
 
     def values_changed(self, paths: set[str]) -> None:
         super().values_changed(paths)
-        for path in paths & self.values.keys():
-            field = self.values[path].field
-            setting = field.metadata(AdvertisedSetting).setting
-            if field.value != setting.current:
-                self.publish_core(setting.selection_event(field.value))
+        for event in SessionSettingsPanel.selections(self.state, paths & self.values.keys()):
+            self.publish_core(event)
 
 
 class PopupSessionForm(StableGutter, SessionForm):

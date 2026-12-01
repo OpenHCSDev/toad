@@ -29,6 +29,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from formbridge.forms.placeholder_wording import DEFAULT_WORDING, PlaceholderWording
+from objectstate import ObjectState
 from pyqt_reactive.forms.parameter_form_manager import FormManagerConfig, ParameterFormManager
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.theming import WidgetTheme
@@ -39,6 +41,8 @@ from toad.client.agent_settings_state import (
     AgentScopeState,
     AgentSettingsPanel,
 )
+from toad.client.session_settings import SessionSettingsPanel
+from toad.core.events import ConfigurationChanged
 from toad.object_configuration import SourcedState, SourcedStateWording
 from toad.qt.config_window import ToadConfigWindow
 from toad.client.context_intent import ContextTreeIntent
@@ -67,17 +71,23 @@ __all__ = [
 ]
 
 
-def sourced_form(state: SourcedState, path: str = "") -> ParameterFormManager:
-    """A settings state's form as OpenHCS draws it (the Config window's form), rooted at
-    ``path``: each label names where its value comes from and an unset field previews the
-    value it inherits. Every edit and reset goes to the state, which decides its scope."""
+def object_form(state: ObjectState, path: str = "",
+                wording: PlaceholderWording = DEFAULT_WORDING) -> ParameterFormManager:
+    """A state's form as OpenHCS draws it (the Config window's form), rooted at ``path``,
+    an unset field worded by ``wording``. Every edit and reset goes to the state."""
     config = FormManagerConfig(
         scope_id=state.scope_id,
         color_scheme=WidgetTheme.from_optional(None).scheme,
-        placeholder_wording=SourcedStateWording(),
+        placeholder_wording=wording,
     )
     config.field_id = path
     return ParameterFormManager(state=state, config=config)
+
+
+def sourced_form(state: SourcedState, path: str = "") -> ParameterFormManager:
+    """A settings state's form whose labels each name where the value comes from, and whose
+    unset fields preview the value they inherit; the state decides each write's scope."""
+    return object_form(state, path, SourcedStateWording())
 
 
 def finish_typing(form: QWidget | None) -> None:
@@ -108,6 +118,71 @@ class QtObjectProperties(ObjectPropertiesPanel, QScrollArea, metaclass=PyQtWidge
 
     def release_page(self) -> None:
         """The view this page edited is no longer bound."""
+        self.deleteLater()
+
+
+class QtSessionProperties(SessionSettingsPanel, QWidget, metaclass=PyQtWidgetMeta):
+    """The bound agent session's advertised settings as a settings-pane page, as Textual's
+    `AgentProperties`: OpenHCS's form over what the agent advertised, each change sent back
+    as the agent's own selection event. The page is rebuilt when the agent advertises again
+    or the view binds another agent."""
+
+    def __init__(self, view, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowFlags(Qt.WindowType.Widget)
+        self.view = view
+        self._column = QVBoxLayout(self)
+        self._column.setContentsMargins(0, 0, 0, 0)
+        self._form: ParameterFormManager | None = None
+        self._state: ObjectState | None = None
+        self._subscription = None
+        self._unwatch = view.on_agent_binding_change(self._binding_changed)
+        self._follow(view.agent_binding)
+        self.build()
+
+    def _follow(self, binding) -> None:
+        if self._subscription is not None:
+            self._subscription.close()
+        self._subscription = binding.events.subscribe(ConfigurationChanged, self._advertised)
+
+    def _binding_changed(self, _before, after) -> None:
+        self._follow(after)
+        self.build()
+
+    def _advertised(self, _event, _subscription) -> None:
+        self.build()
+
+    def build(self) -> None:
+        if self._state is not None:
+            self._state.off_state_changed(self._selected)
+        delete_layout_widgets(self._column)
+        self._state = self.session_state(self.view.agent_binding.configuration)
+        if not self._state.parameters:
+            self._form = None
+            empty = QLabel(self.empty_text, self)
+            empty.setWordWrap(True)
+            empty.setEnabled(False)
+            self._column.addWidget(empty)
+            self._column.addStretch(1)
+            return
+        self._form = object_form(self._state)
+        self._column.addWidget(self._form, 1)
+        self._state.on_state_changed(self._selected)
+
+    def _selected(self, paths: set[str]) -> None:
+        for event in self.selections(self._state, paths):
+            self.view.publish_core(event)
+
+    def finish(self) -> None:
+        finish_typing(self._form)
+
+    def release_page(self) -> None:
+        if self._subscription is not None:
+            self._subscription.close()
+            self._subscription = None
+        if self._state is not None:
+            self._state.off_state_changed(self._selected)
+        self._unwatch()
         self.deleteLater()
 
 
@@ -439,6 +514,10 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
                 AgentSettingsPanel.panel_identity,
             ),
         )
+
+    def session_settings_entry(self, view) -> QtPanelEntry:
+        return QtPanelEntry(SessionSettingsPanel.panel_spec, partial(QtSessionProperties, view), (),
+                            SessionSettingsPanel.panel_identity)
 
     def setting_entries(self, view) -> tuple[QtPanelEntry, ...]:
         return tuple(

@@ -58,6 +58,12 @@ class SessionScope:
     QWidget and native lifecycle.
     """
 
+    def session_settings_entries(self, contents) -> tuple:
+        """The settings-pane entry for this view's agent session, as ``contents`` (a thread
+        sidebar) draws it: none unless the view is bound to an agent session's sources
+        (`BoundSources`). Textual's `ViewSettingsScope` answers the same for its views."""
+        return ()
+
     @property
     def is_current(self) -> bool:
         raise NotImplementedError
@@ -174,6 +180,9 @@ class BoundSources(SessionScope):
     itself)."""
 
     operational_sources: ConversationSources
+
+    def session_settings_entries(self, contents) -> tuple:
+        return self.operational_sources.session_settings_entries(contents, self)
 
     def mailbox_sources(self) -> MailboxSources:
         """The sources of a thread whose input goes to Core's inbox. A frontend whose
