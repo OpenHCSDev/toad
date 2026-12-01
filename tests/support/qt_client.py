@@ -52,6 +52,7 @@ def run(workspace: Workspace, script: Path, scenario: str, *, seconds: float,
         (wal_dir / "colors.json").write_text(_json.dumps({"wallpaper": "", "alpha": "100",
             "special": {"background": "#101010", "foreground": "#e0e0e0", "cursor": "#e0e0e0"},
             "colors": palette}))
+        environment["PYWAL_CACHE_DIR"] = str(wal_dir)
     done = subprocess.run(
         [sys.executable, "-W", "ignore", str(script), scenario, str(out),
          "--comms-root", str(workspace.comms.root)],

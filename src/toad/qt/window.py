@@ -1132,6 +1132,9 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
 
     def _tab_range_changed(self, _minimum: int, _maximum: int) -> None:
         if self._pending_tab_scroll is not None and 0 <= self._pending_tab_scroll < self.tabs.count():
+            print(f"  _tab_range_changed: pending={self._pending_tab_scroll} range=({_minimum},{_maximum}) "
+                  f"bar_width={self.tabs.width()} rect={self.tabs.tabRect(self._pending_tab_scroll).getRect()} "
+                  f"scroll={self.tab_strip.horizontalScrollBar().value()}", flush=True)
             self._ensure_tab_visible(self._pending_tab_scroll)
 
     def _ensure_tab_visible(self, index: int) -> None:
