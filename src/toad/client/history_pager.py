@@ -1035,6 +1035,47 @@ class HistoryPager(ResumesSource):
             if self.state.can_draw:
                 self.window.check_follow()
 
+    async def show_from_head(self, head: HistoryFragment, show: Callable[[], None]) -> None:
+        """Apply `show`, which leaves a message drawing only its head, where that head lies above
+        the drawn range. The rows that then fill the window are prepared first, while the message
+        still shows whole, and drawn in the call that applies it: the window was empty from the
+        collapse until they were prepared."""
+        snapshot = self.source_snapshot()
+        window = snapshot.window
+        page = next((page for page in self.pages if head in page.prepared.fragments), None)
+        if page is None:
+            return show()
+        drawn = page.prepared.fragment_range
+
+        def current() -> bool:
+            return (snapshot.current(self) and page in self.pages
+                    and page.prepared.fragment_range == drawn)
+
+        staged = page.prepared.for_view()
+        boundary = staged.fragments.index(head)
+        staged.set_fragment_range(slice(boundary, boundary))
+        try:
+            await staged.prepare_rows(
+                self, current, target=self, selected=self.selected_categories, end=OLDER_END,
+                boundary=boundary, rows_needed=max(1, window.viewport_rows), limit=self.fragment_limit)
+            await window.history_lock.acquire()
+        except BaseException:
+            # The reader's choice holds whatever became of the rows prepared for it.
+            show()
+            raise
+        try:
+            show()
+            if not current():
+                return
+            staged.set_fragment_range(slice(staged.start, boundary + 1))
+            protected = {fragment.key for fragment in self.visible_fragments()}
+            await self._extend_and_trim(page, OLDER_END, True, protected, staged, current=current)
+            self.rows_published()
+        except _DrawingStopped:
+            return
+        finally:
+            window.history_lock.release()
+
     async def _extend_and_trim(
         self, edge: DrawnPage, end: PageEnd, local: bool,
         protected: set[FragmentKey], prepared: PreparedTranscriptPage, *,

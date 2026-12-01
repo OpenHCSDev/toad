@@ -2083,6 +2083,13 @@ class QtHistoryWindow(
         the top edge: collapsed, its head is all it draws, and where that lay outside the drawn
         range the window drew nothing at all."""
         head = target.message_head(self.toggleable_fragments())
+        show = partial(self._show_toggled, head, changes)
+        if self.message_top(head.key) is None and any(shown.collapsed for _, shown in changes):
+            self.run_link(partial(self.history.show_from_head, head, show))
+        else:
+            show()
+
+    def _show_toggled(self, head: HistoryFragment, changes: list[tuple[HistoryFragment, Shown]]) -> None:
         top = self.message_top(head.key)
         if top is None or top < self.scroll_y:
             self.release_anchor()
