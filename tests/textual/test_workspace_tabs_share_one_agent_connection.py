@@ -58,9 +58,7 @@ async def test_a_second_tab_reuses_the_first_tabs_agent_process_and_closing_it_k
             await ui.select_tab(owner_tab)
             assert source.presentation.operational_binding is first
             await ui.close_tab(details.mode_name)
-            await ui.until(lambda: connection.sessions == {first.session},
-                           why="the closed tab's session to retire from the shared process")
-            assert first.ready
+            assert first.ready and connection.sessions == {first.session}
             assert connection.process is not None and not connection.runner.done()
             assert ui.failure() is None
         assert connection.process is None and not connection.sessions
