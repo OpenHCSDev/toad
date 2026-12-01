@@ -1,6 +1,8 @@
 """Textual-facing: the goal bar mounts one control per declared interaction, paints them, and collapses."""
 
+import pytest
 from support.goal_controls import goal_control
+from agent_comms.errors import GoalRefused
 from agent_comms.planning.goal_actions import PausedGoalAction
 from agent_comms.planning.goal_presentation import RunnableExecution
 
@@ -63,12 +65,8 @@ async def test_a_replaced_goal_session_refuses_the_old_binding(workspace):
         view, _ = await show_goal(ui)
         old = view.goal_controls
         view.goal_controls = GoalSession(view)
-        try:
+        with pytest.raises(GoalRefused, match="presentation changed"):
             await old.change(PausedGoalAction)
-        except ValueError as error:
-            assert "presentation changed" in str(error)
-        else:
-            raise AssertionError("A retired binding may not control the replacement source")
         old.close()
         # The session stays bound to its conversation (dde3b616); closing retires its modal.
         assert old.modal is None
