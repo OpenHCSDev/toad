@@ -12,6 +12,7 @@ import pickle
 import socket
 import ssl
 import threading
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -20,6 +21,8 @@ from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.read_basis import NamedViewer
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import ExternalThread
+import pytest
+from agent_comms.transport.connector_caller import GrantRefusedError, UiReadCaller
 from agent_comms.transport.connector_profile import HttpsMcpEndpoint
 from agent_comms.transport.connector_store import (
     ConnectorStore,
@@ -27,9 +30,11 @@ from agent_comms.transport.connector_store import (
     UiGrantAccess,
     UiReadAccess,
 )
+from agent_comms.transport.held_ui_profiles import HeldUiProfiles, OpenableProfile
 from aiohttp import web
 from yarl import URL
 
+from toad.client.bus_selection import held_profile_path, hold_ui_profile
 from toad.client.connection import RemoteCoreConnection, RemoteObserving
 from toad.render_processes import RenderProcessPool, capture_submitted
 from toad.widgets.comms_sidebar import CommsSidebar
@@ -72,16 +77,25 @@ class ConnectorThread:
         self.loop.close()
 
 
+def connector_store(tmp_path: Path) -> ConnectorStore:
+    return ConnectorStore.at(tmp_path / "auth")
+
+
 @contextmanager
-def remote_core(workspace, tmp_path, monkeypatch, access: type[UiGrantAccess] = UiReadAccess):
-    """The workspace's Core behind a loopback TLS connector, and a profile granted for it."""
+def remote_core(workspace, tmp_path, monkeypatch, access: type[UiGrantAccess] = UiReadAccess,
+                seconds: int = UiGrantAccess.offered_seconds):
+    """The workspace's Core behind a loopback TLS connector, and a profile granted for it,
+    lasting what an offered profile lasts unless a test asks for one already due for renewal.
+
+    HOME is the test's own: a renewal holds profiles where this machine keeps them."""
     monkeypatch.setenv("SSL_CERT_FILE", str(TLS / "loopback-cert.pem"))
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     monkeypatch.setenv("no_proxy", "127.0.0.1")
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
     comms = workspace.comms
-    store = ConnectorStore.at(tmp_path / "auth")
+    store = connector_store(tmp_path)
     granted = store.update(
-        lambda grants: grants.ui_issued(comms.registry.store.privacy().namespace, 600, access))
+        lambda grants: grants.ui_issued(comms.registry.store.privacy().namespace, seconds, access))
     served = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
     served.load_cert_chain(TLS / "loopback-cert.pem", TLS / "loopback-key.pem")
     listener = socket.socket()
@@ -108,6 +122,43 @@ async def test_a_remote_core_shows_its_sidebar_through_the_connector(workspace, 
             tree = sidebar.query_one(CommsSidebar)
             await ui.until(lambda: "#team" in tree.groups, seconds=REMOTE_FIRST_ANSWER,
                            why="the remote Core's channel group")
+
+
+async def test_a_remote_profile_past_half_its_life_renews_and_keeps_observing(
+        workspace, tmp_path, monkeypatch):
+    """The phone was locked out on 2026-11-30 when its week-long grant expired. Past half its
+    lifetime the client trades the grant for a fresh one over the connection it already has,
+    holds the new profile where the old one was, and observes through it without a reader
+    doing anything; the connector ends the old grant once the new one is used."""
+    workspace.thread("remote-peer", "team")
+    with remote_core(workspace, tmp_path, monkeypatch, seconds=600) as connection:
+        old = connection.credential
+        held_old = hold_ui_profile(connection)
+        async with workspace.app(session=False, connect=lambda _: connection) as ui:
+            app, _ = ui.textual
+            access = app.coordination_access
+            await ui.until(lambda: access.connection.credential.grant_id != old.grant_id,
+                           seconds=REMOTE_FIRST_ANSWER, why="the renewed grant")
+            renewed = access.connection.credential
+            assert not renewed.renewal_due(time.time())
+            assert not held_old.exists()
+            held = HeldUiProfiles.entry(held_profile_path(access.connection), time.time())
+            assert held == OpenableProfile(held.path, held.profile)
+            assert held.profile.credential == renewed
+            assert held.profile.endpoint == connection.endpoint
+            sidebar = app.workspace_chrome.channels
+            if sidebar.collapsed:
+                sidebar.toggle()
+            tree = sidebar.query_one(CommsSidebar)
+            await ui.until(lambda: "#team" in tree.groups, seconds=REMOTE_FIRST_ANSWER,
+                           why="the remote Core's channel group through the renewed grant")
+            assert access.observation.connection is access.connection
+            grants = connector_store(tmp_path).read()
+            # One renewal for one due grant: a second asked during the swap is a bearer nobody holds.
+            assert len(grants.access) == 1
+            assert grants.caller_for(renewed.token) == UiReadCaller(renewed.grant_id, old.namespace)
+            with pytest.raises(GrantRefusedError):
+                grants.caller_for(old.token)
 
 
 async def test_a_remote_core_opens_a_thread_and_sends_to_it_through_the_connector(
