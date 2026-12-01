@@ -162,8 +162,8 @@ class QtEditingModeBadge(EditingModeBadge, QLabel, metaclass=PyQtWidgetMeta):
 
 class QtInfoBar(QtSettingVisibility, QWidget, setting="ui.info_bar", metaclass=PyQtWidgetMeta):
     """Under the prompt frame: the composer's directory (a CLI thread's), the status line and
-    the editing-mode badge, in Textual's `InfoBar` order. Collapses to 0 height when none of
-    its children have anything to show."""
+    the editing-mode badge, in Textual's `InfoBar` order. Always present while the setting is
+    on, so the history never moves for content that appears in it (QtQueueHint)."""
 
     def __init__(self, scope, renderer: QtLineRenderer, parent: QWidget) -> None:
         # Parented at construction: a parentless widget shown is a top-level window with its
@@ -185,23 +185,6 @@ class QtInfoBar(QtSettingVisibility, QWidget, setting="ui.info_bar", metaclass=P
         layout.addStretch(0)
         layout.addWidget(self.status)
         layout.addWidget(self.badge)
-
-    def setting_visible(self, configuration_state) -> bool:
-        return super().setting_visible(configuration_state) and self._has_content()
-
-    def _has_content(self) -> bool:
-        if not self.path.isHidden() and bool(self.path.text()):
-            return True
-        if not self.status.isHidden() and bool(self.status.text()):
-            return True
-        if not self.badge.isHidden() and bool(self.badge.text()):
-            return True
-        layout = self.layout()
-        for index in range(layout.count()):
-            widget = layout.itemAt(index).widget()
-            if widget is not None and widget not in (self.path, self.status, self.badge) and not widget.isHidden():
-                return True
-        return False
 
     def sync_visibility(self) -> None:
         self.apply_setting_visibility()
