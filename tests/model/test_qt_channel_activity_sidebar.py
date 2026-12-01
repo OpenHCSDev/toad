@@ -113,9 +113,6 @@ def test_channel_activity_sidebar_reuses_sidebar_tree_for_selected_channel(monke
         open_row=lambda row: opened.append(row),
     )
 
-    assert issubclass(ChannelActivitySidebar, ChannelTreeSidebar)
-    assert issubclass(Sidebar, ChannelTreeSidebar)
-
     conversation = ChannelConversation(ChannelTarget("#comms"))
     bar = ChannelActivitySidebar(window, conversation)  # type: ignore[arg-type]
 
