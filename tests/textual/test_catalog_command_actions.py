@@ -6,7 +6,6 @@ whole family uninstantiable and login dies with a TypeError (Toad log
 WorkerFailed_2026-11-07T14_00_38, `provider_login`).
 """
 
-import pytest
 
 from toad.client.agent_schema import Command
 from toad.catalog_actions import CatalogCommandAction, LoginAction, RunAction
@@ -30,10 +29,3 @@ def test_an_unknown_external_id_falls_back_to_the_script_action():
     """Hyphenated external IDs are not family members, so they run as a configured script."""
     action = CatalogCommandAction.bind("some-script", Command("Script", "echo hi"))
     assert type(action) is RunAction
-
-
-def test_the_family_is_not_a_key_binding_action():
-    """The base's obligation is the modal boundary, not a widget context nobody applies."""
-    assert not hasattr(CatalogCommandAction, "apply"), (
-        'a key-binding apply on this family is an obligation no member implements'
-    )

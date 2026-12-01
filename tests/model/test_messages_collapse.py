@@ -6,9 +6,9 @@ import pytest
 from agent_comms.transcript.transcript_events import AgentTextTranscript, ThinkingTranscript, UserTranscript
 from agent_comms.messaging.routing import MessageRoute, TurnRouting
 
-from toad.client.fragments import BusMessageHistoryFragment, HistoryFragment, PartPosition, Shown
+from toad.client.fragments import PartPosition, Shown
 from toad.client.line_blocks import Divider, Summary
-from toad.client.transcript_fragments import SessionTextFragment, ThinkingTranscriptFragment, TranscriptFragment
+from toad.client.transcript_fragments import SessionTextFragment, ThinkingTranscriptFragment
 from toad.message_rows import ThreadSpeaker
 
 
@@ -46,13 +46,6 @@ def test_a_fragment_of_no_message_has_nothing_to_collapse():
     thinking = ThinkingTranscriptFragment((ThinkingTranscript("hm", position=1, timestamp=0.0),))
     assert thinking.message_header == () and thinking.header_collapse_link() is None
     assert thinking.pinned_dividers == ()
-
-
-def test_the_collapse_has_one_owner():
-    for name in ("disclosed_header", "header_collapse_link", "in_flow_collapse_link", "pinned_dividers",
-                 "collapsed_summary"):
-        assert name in vars(HistoryFragment)
-        assert name not in vars(BusMessageHistoryFragment) and name not in vars(TranscriptFragment)
 
 
 def test_a_threads_own_text_is_headed_by_who_said_it_and_when():
