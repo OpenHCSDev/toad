@@ -1287,11 +1287,15 @@ class Composer(PromptSettingEffects, PromptComposer, MentionEditor, SubmitsContr
         self.editor.editing_mode.insert_text(self.editor, f" {reference} ")
 
     def dismiss_control(self) -> None:
-        """What `DismissAction` calls — hide completion offers, or hand Escape to the active
-        `KeyMode` (`Standard` leaves the composer; `NeovimEditing` sends `<Esc>` to Neovim so
-        Insert/Visual returns to Normal and idle Normal triggers `StandardEditingAction`)."""
+        """What `DismissAction` calls — hide completion offers, clear the unsent draft, or hand
+        Escape to the active `KeyMode` (`Standard` clears the draft; `NeovimEditing` sends
+        `<Esc>` to Neovim so Insert/Visual returns to Normal and idle Normal triggers
+        `StandardEditingAction`)."""
         if self.offers.isVisible():
             self.dismiss()
+            return
+        if self.editor.toPlainText() and isinstance(self.editor.editing_mode, Standard):
+            self.editor.clear()
             return
         self.editor.editing_mode.dismiss_input(self.editor)
 

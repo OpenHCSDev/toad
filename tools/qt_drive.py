@@ -1115,16 +1115,7 @@ class EscapeScenario(Scenario):
             editor.setFocus()
             editor.insertPlainText("draft kept until Escape")
             await asyncio.sleep(0.2)
-            all_esc = [(type(b.action).__name__, b.shortcut.isEnabled(),
-                        b.shortcut.parent() is not None and type(b.shortcut.parent()).__name__,
-                        b.available())
-                       for b in self.app.action_keys.bound.values()
-                       if any(k.toString() == "Esc" for k in b.shortcut.keys())]
-            ran_before = list(self.app.action_keys.ran)
             QTest.keyClick(editor, Qt.Key.Key_Escape)
-            await asyncio.sleep(0.5)
-            ran_after = [type(a).__name__ for a in self.app.action_keys.ran[len(ran_before):]]
-            print(f"  {target} dismiss: all_esc={all_esc} ran={ran_after} draft={editor.toPlainText()!r}", flush=True)
             await until(lambda: editor.toPlainText() == "", f"{target} draft dismissed", tenths=30)
             self.report(f"{step}c-{target}-dismissed", draft=editor.toPlainText(), **self.at_latest())
 
