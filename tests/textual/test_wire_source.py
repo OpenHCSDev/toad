@@ -36,7 +36,7 @@ def channel_source(comms, target, project):
     agents = AppAgents.unrun(project.path, LaunchRoot.from_path(comms.root))
     access = agents.app.coordination_access
     return WireSource(comms, ChannelConversation(ChannelTarget(target)), project, viewer, IrcMessageStyle(),
-                      access=access, fixed_core=access.connection.core, fragments=WireFragment)
+                      access=access, fixed_core=access.open_current().core, fragments=WireFragment)
 
 
 def observed(source):
