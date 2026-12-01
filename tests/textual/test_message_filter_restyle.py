@@ -14,7 +14,7 @@ from support.journals import assistant_entry, user_entry, write_journal
 
 from toad.widgets.transcript_fragments import TEXTUAL_FRAGMENT_CLASSES
 from toad.client.message_file_links import NO_PAGE_FILES
-from toad.message_rows import MarkdownMessageStyle
+from toad.message_rows import IrcMessageStyle, MarkdownMessageStyle
 from toad.transcript_preparation import TranscriptPageRenderTask
 from toad.client.history_state import PreparedReplacementViewportRequest
 from toad.widgets.agent_response import AgentResponse
@@ -140,4 +140,25 @@ async def test_a_style_change_rebuilds_filtered_history_and_its_next_older_read(
         assert all(isinstance(fragment.shown.style, MarkdownMessageStyle)
                    for fragment in (*history.fragments, *projection.fragments))
         assert "# STYLE_ROW_" not in ui.painted(chat.window)
+        assert ui.failure() is None
+
+
+async def test_the_style_setting_restyles_an_open_tab(workspace):
+    """A change to the view's message-style setting switches the open tab's layout. (That a
+    later toggle survives the next layout is held by the filtered-history test above.)"""
+    workspace.thread("sender", "setting")
+    for index in range(40):
+        workspace.comms.messaging.send("sender", "#setting", f"# SETTING_ROW_{index}")
+    async with workspace.app(size=(110, 30)) as ui:
+        await ui.open_channel("#setting", actor=workspace.viewer)
+        chat = ui.app.selected_session.query_one(CommsChatView)
+        await ui.until_shows("# SETTING_ROW_39")
+        history = chat.message_history
+        assert isinstance(history.page_source.loader.style, IrcMessageStyle)
+        chat.configuration_state.update_parameter("ui.message_style", MarkdownMessageStyle)
+        await ui.until(lambda: isinstance(history.page_source.loader.style, MarkdownMessageStyle),
+                       why="the setting's Markdown style drawn in the open tab")
+        await ui.until(lambda: "SETTING_ROW_39" in ui.painted(chat.window)
+                       and "# SETTING_ROW_39" not in ui.painted(chat.window),
+                       why="Markdown headings painted")
         assert ui.failure() is None

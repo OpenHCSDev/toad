@@ -125,6 +125,7 @@ class ReadMarkedHistory(ReadMarking, ResumesSource):
         self.page_source = WirePageBuffer(source, self.page_source.through, self.app.preparation,
                                           revision=UnobservedConversation(),
                                           fragments=source.fragments)
+        self._followed_style = type(self.page_source.loader.style)
 
     @property
     def undrawn(self) -> bool:
@@ -164,11 +165,17 @@ class ReadMarkedHistory(ReadMarking, ResumesSource):
 
     def follow_message_style(self) -> None:
         """Draw the messages in the style the view's settings now name (its override, else
-        the app's), once the history can draw: a change made while it could not is drawn
-        when it next lays out. The drawn style is the source's; nothing else remembers it."""
+        the app's) when that setting changes, once the history can draw: a change made while
+        it could not is drawn when it next lays out. The setting only says how a tab first
+        lays out and what a settings change switches to; the toggle switches the open tab
+        (`ConversationUiSettings.message_style`), so a layout after a toggle compares the
+        setting with the one last followed, never with the drawn style, or it would undo
+        the toggle."""
         style = self.view.configuration_state.fields.ui.message_style
-        if self.can_draw_on_screen and self.page_source.style_differs(style):
-            self.schedule_source_work(partial(self.restyle, style()))
+        if self.can_draw_on_screen and style is not self._followed_style:
+            self._followed_style = style
+            if self.page_source.style_differs(style):
+                self.schedule_source_work(partial(self.restyle, style()))
 
     def source_resumed(self) -> None:
         super().source_resumed()
