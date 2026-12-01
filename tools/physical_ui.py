@@ -33,15 +33,16 @@ from agent_comms.execution.child_process import (
     SpawnedProcess,
 )
 from agent_comms.execution.launch_root import LaunchRoot
-from agent_comms.execution.launch_runtime import LaunchRuntime, ThreadLaunch
+from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.execution.native_arguments import ConfiguredBinary, NativeArguments
 from agent_comms.execution.root_runtime import RootRuntime
 from agent_comms.installer.active_route import (
     ActiveRoute,
     active_route_path,
     resolve_comms_route,
-    route_new_bus,
 )
+from agent_comms.installer.route_publication import route_new_bus
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
 from agent_comms.installer.runtime_home import SuppliedRuntimeHome
 from agent_comms.messaging.bus import Bus
