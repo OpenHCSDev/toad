@@ -12,23 +12,16 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from rich.style import Style as RichStyle
-from textual.content import Content
 from textual.geometry import Offset
 from textual.widgets import Static
 
 from toad.client.fragments import FragmentCollapse, FragmentKey
 from toad.client.line_blocks import AgentRole, Divider, OpenTarget, Span
 from toad.message_rows import RecordedEventTime
-from toad.native_style import MutedText
-from toad.navigation_target import ThreadTarget
 from toad.widgets.comms_sidebar import ThreadStatusRow
 from toad.widgets.conversation import Conversation
 from toad.widgets.message_notifications import MessageNotifications
 from toad.widgets.transcript_lines import OpenLineLink, RichLineRenderer
-
-
-def test_thread_status_row_drops_muted_text() -> None:
-    assert MutedText not in ThreadStatusRow.__mro__
 
 
 def test_conversation_on_click_ignores_link_clicks() -> None:

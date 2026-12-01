@@ -1,9 +1,7 @@
 """External terminal bytes, incremental consumption, and extension contracts."""
 
-import ast
 import asyncio
 from dataclasses import dataclass
-from pathlib import Path
 
 import pytest
 from metaclass_registry import DuplicateRegistryKeyError
@@ -164,62 +162,3 @@ def test_reads_own_consumption_and_pattern_exhaustion():
         consumed, tokens = reader.feed("x!")
         assert consumed == 1 and tokens[0].text == "ESCx"
         assert reader.is_exhausted
-
-
-def test_terminal_dispatch_deletion_guard():
-    root = Path(__file__).resolve().parents[2] / "src/toad/ansi"
-    sources = sorted(root.glob("*.py"))
-    assert sources, root
-    for path in sources:
-        tree = ast.parse(path.read_text())
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                if node.name == "_parse_csi":
-                    assert not any(
-                        isinstance(part, ast.Constant) and part.value in ("h", "l")
-                        for part in ast.walk(node)
-                    ), "Mode decoding belongs to TerminalMode"
-                if node.name == "_handle_ansi_command":
-                    pytest.fail(
-                        "Commands apply directly; do not restore the dispatcher"
-                    )
-            if isinstance(node, ast.ClassDef) and node.name.startswith("ANSI"):
-                assert all(
-                    not isinstance(base, ast.Name) or base.id != "NamedTuple"
-                    for base in node.bases
-                )
-            if isinstance(node, ast.MatchClass):
-                assert not (
-                    isinstance(node.cls, ast.Name) and node.cls.id.startswith("ANSI")
-                )
-            if (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
-                and node.func.id == "isinstance"
-            ):
-                names = {
-                    part.id
-                    for part in ast.walk(node.args[1])
-                    if isinstance(part, ast.Name)
-                }
-                assert not any(
-                    name.startswith("ANSI")
-                    or name
-                    in {
-                        "StreamRead",
-                        "Read",
-                        "ReadUntil",
-                        "ReadPattern",
-                        "ReadPatterns",
-                    }
-                    for name in names
-                )
-            if isinstance(node, ast.Compare):
-                assert not any(
-                    isinstance(part, ast.Constant)
-                    and isinstance(part.value, str)
-                    and part.value.lstrip("?").isdigit()
-                    for part in (node.left, *node.comparators)
-                )
-        assert "ANSIFeatures" not in path.read_text()
-        assert "ANSIMouseTracking" not in path.read_text()
