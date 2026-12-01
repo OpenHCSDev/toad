@@ -23,7 +23,7 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import ExternalThread
 import pytest
 from agent_comms.transport.connector_caller import GrantRefusedError, UiReadCaller
-from agent_comms.transport.connector_profile import HttpsMcpEndpoint
+from agent_comms.transport.connector_profile import HttpsMcpEndpoint, RecordedIssue, UiGrantId
 from agent_comms.transport.connector_store import (
     ConnectorStore,
     UiAccess,
@@ -83,9 +83,10 @@ def connector_store(tmp_path: Path) -> ConnectorStore:
 
 @contextmanager
 def remote_core(workspace, tmp_path, monkeypatch, access: type[UiGrantAccess] = UiReadAccess,
-                seconds: int = UiGrantAccess.offered_seconds):
-    """The workspace's Core behind a loopback TLS connector, and a profile granted for it,
-    lasting what an offered profile lasts unless a test asks for one already due for renewal.
+                seconds: int = UiGrantAccess.offered_seconds, elapsed: float = 0.0):
+    """The workspace's Core behind a loopback TLS connector, and a profile granted for it:
+    issued ``elapsed`` seconds ago with ``seconds`` left, an offered week from now unless a
+    test asks for one already past half its life.
 
     HOME is the test's own: a renewal holds profiles where this machine keeps them."""
     monkeypatch.setenv("SSL_CERT_FILE", str(TLS / "loopback-cert.pem"))
@@ -94,8 +95,10 @@ def remote_core(workspace, tmp_path, monkeypatch, access: type[UiGrantAccess] = 
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     comms = workspace.comms
     store = connector_store(tmp_path)
-    granted = store.update(
-        lambda grants: grants.ui_issued(comms.registry.store.privacy().namespace, seconds, access))
+    now = time.time()
+    granted = store.update(lambda grants: grants.ui_held(access(
+        UiGrantId.mint(), comms.registry.store.privacy().namespace,
+        expires_at=now + seconds, issued=RecordedIssue(now - elapsed))))
     served = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
     served.load_cert_chain(TLS / "loopback-cert.pem", TLS / "loopback-key.pem")
     listener = socket.socket()
@@ -109,8 +112,12 @@ def remote_core(workspace, tmp_path, monkeypatch, access: type[UiGrantAccess] = 
 
 
 async def test_a_remote_core_shows_its_sidebar_through_the_connector(workspace, tmp_path, monkeypatch):
+    """With an hour-long profile, as `grant-ui` mints by default: it is not past half its life,
+    so the client keeps it. Renewed at connect, it became a week and a second process on the
+    same profile met the revoked original (the APK's shipped run)."""
     workspace.thread("remote-peer", "team")
-    with remote_core(workspace, tmp_path, monkeypatch) as connection:
+    with remote_core(workspace, tmp_path, monkeypatch,
+                     seconds=UiGrantAccess.default_seconds) as connection:
         async with workspace.app(session=False, connect=lambda _: connection) as ui:
             app, _ = ui.textual
             observed = app.coordination_access.observation
@@ -122,6 +129,8 @@ async def test_a_remote_core_shows_its_sidebar_through_the_connector(workspace, 
             tree = sidebar.query_one(CommsSidebar)
             await ui.until(lambda: "#team" in tree.groups, seconds=REMOTE_FIRST_ANSWER,
                            why="the remote Core's channel group")
+            assert app.coordination_access.connection.credential == connection.credential
+            assert len(connector_store(tmp_path).read().access) == 1
 
 
 async def test_a_remote_profile_past_half_its_life_renews_and_keeps_observing(
@@ -131,7 +140,7 @@ async def test_a_remote_profile_past_half_its_life_renews_and_keeps_observing(
     holds the new profile where the old one was, and observes through it without a reader
     doing anything; the connector ends the old grant once the new one is used."""
     workspace.thread("remote-peer", "team")
-    with remote_core(workspace, tmp_path, monkeypatch, seconds=600) as connection:
+    with remote_core(workspace, tmp_path, monkeypatch, seconds=600, elapsed=600) as connection:
         old = connection.credential
         held_old = hold_ui_profile(connection)
         async with workspace.app(session=False, connect=lambda _: connection) as ui:
