@@ -20,6 +20,7 @@ from agent_comms.registry.agent_settings_wire import AgentSettingsScope
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QApplication,
     QComboBox,
     QFrame,
     QLabel,
@@ -28,13 +29,16 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from pyqt_reactive.forms.parameter_form_manager import FormManagerConfig, ParameterFormManager
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
+from pyqt_reactive.theming import WidgetTheme
 from ui_theme.scheme import FloatHoverToneColour, MutedColour
 
 from toad.client import platform as toad_platform
 from toad.client.agent_settings_state import (
     AgentScopeState,
     AgentSettingsPanel,
+    ChainSourceWording,
 )
 from toad.qt.config_window import ToadConfigWindow
 from toad.client.context_intent import ContextTreeIntent
@@ -182,7 +186,10 @@ class QtViewActions(ViewActionsPanel, QScrollArea, metaclass=PyQtWidgetMeta):
 
 
 class QtAgentSettingsProperties(AgentSettingsPanel, QWidget, metaclass=PyQtWidgetMeta):
-    """Scoped Core agent settings (Global -> Project -> [Channel] -> Thread) over QtObjectFormView."""
+    """Scoped Core agent settings (Global -> Project -> [Channel] -> Thread), each scope drawn
+    by OpenHCS's `ParameterFormManager`, the form the full Config window draws for the same
+    state, its inherited values worded by the scope that supplies them. An edit changes the
+    scope's state, which the chain sends to Core (`AgentScopeState`)."""
 
     def __init__(self, app, view, renderer, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -192,7 +199,7 @@ class QtAgentSettingsProperties(AgentSettingsPanel, QWidget, metaclass=PyQtWidge
         self._loaded = False
         self._alive = True
         self._tasks: set[asyncio.Task] = set()
-        self._form: QtObjectFormView | None = None
+        self._form: ParameterFormManager | None = None
         self._config_window: ToadConfigWindow | None = None
 
         layout = QVBoxLayout(self)
@@ -286,14 +293,27 @@ class QtAgentSettingsProperties(AgentSettingsPanel, QWidget, metaclass=PyQtWidge
         window.show()
         return window
 
+    @staticmethod
+    def scope_form(state: AgentScopeState) -> ParameterFormManager:
+        """One scope's settings as OpenHCS's form draws them, each field naming its source."""
+        config = FormManagerConfig(
+            scope_id=state.scope_id,
+            color_scheme=WidgetTheme.from_optional(None).scheme,
+            placeholder_wording=ChainSourceWording(),
+        )
+        config.field_id = ""
+        return ParameterFormManager(state=state, config=config)
+
     def show_agent_scope_form(self, state: AgentScopeState) -> None:
-        if self._form is not None:
-            self._form.leave_state()
-        form = QtObjectFormView.whole(state)
-        form.theme(self._renderer)
-        self.scroll.setWidget(form.body)
-        form.follow_state()
-        self._form = form
+        self._form = self.scope_form(state)
+        self.scroll.setWidget(self._form)
+
+    def finish_active_form(self) -> None:
+        """Text still being typed commits as its field loses focus, as each of the form's
+        editors commits."""
+        focused = QApplication.focusWidget()
+        if self._form is not None and focused is not None and self._form.isAncestorOf(focused):
+            focused.clearFocus()
 
     def release_page(self) -> None:
         self._alive = False
@@ -305,9 +325,7 @@ class QtAgentSettingsProperties(AgentSettingsPanel, QWidget, metaclass=PyQtWidge
             if not task.done():
                 task.cancel()
         self._tasks.clear()
-        if self._form is not None:
-            self._form.leave_state()
-            self._form = None
+        self._form = None
         self.close_agent_settings_chain()
         self.deleteLater()
 

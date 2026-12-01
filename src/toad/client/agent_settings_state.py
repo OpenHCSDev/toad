@@ -12,6 +12,7 @@ live inheritance, exact provenance labels, thread-subclass configs (``NativeThre
 from __future__ import annotations
 
 import itertools
+import json
 from abc import abstractmethod
 from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import dataclass, fields
@@ -36,7 +37,8 @@ from agent_comms.transport.tools.sidebar import (
     CommsSetAgentSettingsTool,
 )
 from metaclass_registry import AbstractHooksMeta
-from objectstate import ObjectState, ObjectStateRegistry, ScopeKey
+from formbridge.forms.placeholder_wording import PlaceholderWording
+from objectstate import LazyDefaultPlaceholderService, ObjectState, ObjectStateRegistry, ScopeKey
 
 from pydantic import JsonValue
 from python_introspect import ParameterInfo
@@ -128,9 +130,7 @@ class AgentSettingField(ObjectSettingField):
 
     @property
     def source_text(self) -> str:
-        if self.overridden:
-            return f"Override for {self.state.scope_label}"
-        return self.state.inherited_label(self.path.value)
+        return self.state.source_text(self.path.value)
 
     @property
     def source_detail(self) -> str:
@@ -154,7 +154,40 @@ class AgentSettingField(ObjectSettingField):
         self.state.update_parameter(self.path.value, value)
 
 
-class AgentScopeState(ObjectState):
+class AgentChainState(ObjectState):
+    """A state in an ``AgentSettingsChain``: a value it inherits is worded by the scope
+    that supplies it."""
+
+    chain: AgentSettingsChain
+    scope_label: str
+
+    def inherited_label(self, path: str) -> str:
+        scope_id, _owner = self.get_provenance(path)
+        return self.chain.inherited_text(scope_id)
+
+    def source_text(self, path: str) -> str:
+        """Where the value at ``path`` comes from: this scope, or the scope it inherits from."""
+        if self.parameters[path] is not None:
+            return f"Override for {self.scope_label}"
+        return self.inherited_label(path)
+
+
+class ChainSourceWording(PlaceholderWording):
+    """An agent setting names its source under its label ("Inherited from Project
+    agent-comms", "Override for Thread toad-qt"), the line the TUI draws, and an unset one
+    previews its inherited value in Core's own spelling ("low", not the class)."""
+
+    def text(self, state: AgentChainState, path: str, value: object) -> str:
+        encoded = None if value is None else FieldCodec.encode(value)
+        if encoded is None:
+            return LazyDefaultPlaceholderService._format_placeholder_text(None, "")
+        return encoded if isinstance(encoded, str) else json.dumps(encoded)
+
+    def source(self, state: AgentChainState, path: str) -> str:
+        return state.source_text(path)
+
+
+class AgentScopeState(AgentChainState):
     """One scope layer in a linked ``Global -> Project -> [Channel] -> Thread`` chain."""
 
     def __init__(
@@ -180,10 +213,6 @@ class AgentScopeState(ObjectState):
 
     def field(self, path: str) -> AgentSettingField:
         return AgentSettingField(self, self.parameter_structure.path(path))
-
-    def inherited_label(self, path: str) -> str:
-        scope_id, _owner = self.get_provenance(path)
-        return self.chain.inherited_text(scope_id)
 
     def apply_wire_overrides(self, overrides: Mapping[str, JsonValue]) -> None:
         """Apply Core's authored layer overrides silently without echoing a write back."""
@@ -227,7 +256,7 @@ class AgentScopeState(ObjectState):
         self.off_state_changed(self._state_changed)
 
 
-class ThreadConfigScopeState(ObjectState):
+class ThreadConfigScopeState(AgentChainState):
     """Thread-subclass ``ObjectState`` (``LazyThreadSettings`` / ``LazyCliInboxSettings``).
 
     Inherits live defaults and provenance from the thread scope's parent layer in
