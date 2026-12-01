@@ -137,7 +137,7 @@ class QtMailboxView(QtThreadView, BoundSources):
         initial publication too.
         """
         if self.app.workspace_sessions.selected is self:
-            self.shown(self.app, lambda _identity: None)
+            self.shown(self.app)
 
     # ---- SessionScope lifecycle ----
 

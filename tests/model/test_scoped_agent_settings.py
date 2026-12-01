@@ -31,7 +31,8 @@ from agent_comms.transport.tools.sidebar import (
     CommsSetAgentSettingsTool,
 )
 from objectstate import ObjectStateRegistry, set_base_config_type
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QComboBox, QWidget
+from pyqt_reactive.forms.parameter_form_manager import ParameterFormManager
 
 from toad.client.thread_settings_layer import ThreadLayer
 from toad.client.agent_settings_state import (
@@ -54,15 +55,28 @@ from toad.navigation_target import (
 )
 from toad.preferences import SavedSettings, ToadSettings
 from toad.qt.config_window import ToadConfigWindow
-from toad.qt.forms import (
-    QtChoicesEditor,
-    QtEnumEditor,
-    QtIntEditor,
-    QtObjectFormView,
-    QtStructuredEditor,
-)
-from toad.qt.placement import QtAgentSettingsProperties
+from toad.qt.placement import QtAgentSettingsProperties, sourced_form
 from toad.qt.settings_screen import QtSettingsScreen
+
+
+def scope_field(form: ParameterFormManager, path: str):
+    """The editor and label OpenHCS's form draws for the setting at ``path``. The form builds
+    its nested groups over a few turns of the event loop, so this lets them finish."""
+    for _turn in range(100):
+        for manager in (form, *form.findChildren(ParameterFormManager)):
+            for name, widget in manager.widgets.items():
+                if manager._object_state_path_for_field(name).value == path:
+                    return widget, manager.labels[name]
+        QApplication.processEvents()
+    raise AssertionError(f"the form draws no {path}")
+
+
+def source_line(form: ParameterFormManager, path: str) -> str | None:
+    """The line under the setting's label naming where its value comes from, once the form
+    has redrawn from the latest change (it coalesces a change's redraw to the next turn)."""
+    _editor, label = scope_field(form, path)
+    QApplication.processEvents()
+    return label.source
 
 
 @pytest.fixture(scope="module")
@@ -99,20 +113,9 @@ def test_agent_settings_chain_inheritance_provenance_reset_and_forms(
         assert chain.scopes == (global_scope, project_scope, channel_scope, thread_scope)
         thread_state = chain.state_for(thread_scope)
 
-        # Both Qt and Textual render all 14 GlobalAgentSettings fields (thread + cli_inbox + rule_gate).
-        qt_form = QtObjectFormView.whole(thread_state)
-        qt_form.follow_state()
-        assert len(qt_form.values) == 14
-        assert isinstance(qt_form.values["thread.model"].editor, QtChoicesEditor)
-        assert isinstance(qt_form.values["thread.thinking_level"].editor, QtChoicesEditor)
-        assert isinstance(qt_form.values["thread.service_tier"].editor, QtEnumEditor)
-        assert isinstance(qt_form.values["thread.context_edit_policy"].editor, QtEnumEditor)
-        assert isinstance(qt_form.values["cli_inbox.wake_policy"].editor, QtEnumEditor)
-        assert isinstance(qt_form.values["cli_inbox.transport"].editor, QtEnumEditor)
-        assert isinstance(qt_form.values["rule_gate.mode"].editor, QtChoicesEditor)
-        assert isinstance(qt_form.values["rule_gate.owner_prompts"].editor, QtIntEditor)
-        assert isinstance(qt_form.values["rule_gate.refresh_remaining"].editor, QtStructuredEditor)
-
+        # Both Qt (the sidebar panel's form) and Textual render all 14 GlobalAgentSettings
+        # fields (thread + cli_inbox + rule_gate), each a choice where the TUI offers one.
+        qt_form = sourced_form(thread_state)
         tui_form = ObjectFormView.whole(thread_state)
         assert len(tui_form.values) == 14
         assert isinstance(tui_form.values["thread.model"].editor, ChoicesEditor)
@@ -122,14 +125,17 @@ def test_agent_settings_chain_inheritance_provenance_reset_and_forms(
         assert isinstance(tui_form.values["rule_gate.mode"].editor, ChoicesEditor)
         assert isinstance(tui_form.values["rule_gate.owner_prompts"].editor, IntEditor)
         assert isinstance(tui_form.values["rule_gate.refresh_remaining"].editor, StructuredEditor)
+        for path, view in tui_form.values.items():
+            editor, _label = scope_field(qt_form, path)
+            assert isinstance(editor, QComboBox) == isinstance(view.editor, (ChoicesEditor, EnumEditor)), path
 
         assert thread_state.get_resolved_value("thread.thinking_level") is LowThinkingLevel
         assert thread_state.get_resolved_value("rule_gate.mode") is FullDealMode
         assert thread_state.get_resolved_value("thread.service_tier") is ServiceTier.PRIORITY
-        assert qt_form.values["thread.thinking_level"].source.text() == "Inherited from Project agent-comms"
-        assert qt_form.values["rule_gate.mode"].source.text() == "Inherited from Channel #comms"
-        assert qt_form.values["thread.service_tier"].source.text() == "Override for Thread toad-qt"
-        assert qt_form.values["rule_gate.audit"].source.text() == "Built-in default"
+        assert source_line(qt_form, "thread.thinking_level") == "Inherited from Project agent-comms"
+        assert source_line(qt_form, "rule_gate.mode") == "Inherited from Channel #comms"
+        assert source_line(qt_form, "thread.service_tier") == "Override for Thread toad-qt"
+        assert source_line(qt_form, "rule_gate.audit") == "Built-in default"
 
         # A NativeThread layer binds LazyThreadSettings with live parent provenance.
         (native_cfg_state,) = chain.thread_config_states
@@ -144,13 +150,13 @@ def test_agent_settings_chain_inheritance_provenance_reset_and_forms(
         emitted.clear()
         thread_state.field("thread.model").edit(DeclaredModel("anthropic/claude-opus-4-6"))
         assert emitted == [(thread_scope, {"thread.model": "anthropic/claude-opus-4-6"})]
-        assert qt_form.values["thread.model"].source.text() == "Override for Thread toad-qt"
+        assert source_line(qt_form, "thread.model") == "Override for Thread toad-qt"
 
         # Reset thread.model -> emits None and falls back to built-in default.
         emitted.clear()
         thread_state.field("thread.model").reset()
         assert emitted == [(thread_scope, {"thread.model": None})]
-        assert qt_form.values["thread.model"].source.text() == "Built-in default"
+        assert source_line(qt_form, "thread.model") == "Built-in default"
 
         # Edit Project scope -> emits ONLY Project scope (no spurious child writes) and cascades live.
         emitted.clear()
@@ -158,9 +164,9 @@ def test_agent_settings_chain_inheritance_provenance_reset_and_forms(
         project_state.field("rule_gate.audit").edit(RequiredRuleCheckPolicy)
         assert emitted == [(project_scope, {"rule_gate.audit": "required"})]
         assert thread_state.get_resolved_value("rule_gate.audit") is RequiredRuleCheckPolicy
-        assert qt_form.values["rule_gate.audit"].source.text() == "Inherited from Project agent-comms"
+        assert source_line(qt_form, "rule_gate.audit") == "Inherited from Project agent-comms"
 
-        qt_form.leave_state()
+        qt_form.deleteLater()
     finally:
         prefix = chain._prefix
         chain.close()
@@ -258,7 +264,8 @@ def test_qt_agent_settings_panel_round_trip_config_window_and_scope_switch(
         # Switch to Project scope and edit thinking_level -> persists to Core and cascades to Thread.
         panel.select_agent_scope(ProjectSettingsScope("agent-comms"))
         assert panel._form is not None
-        panel._form.state.field("thread.thinking_level").edit(LowThinkingLevel)
+        thinking, _label = scope_field(panel._form, "thread.thinking_level")
+        thinking.setCurrentIndex(thinking.findText("low"))
         await asyncio.gather(*tuple(panel._tasks))
         assert isinstance(calls[-1], CommsSetAgentSettingsTool)
         assert calls[-1].scope == "project::agent-comms"
@@ -267,7 +274,9 @@ def test_qt_agent_settings_panel_round_trip_config_window_and_scope_switch(
         # Switch back to Thread scope and confirm inherited value + provenance from Core.
         panel.select_agent_scope(ThreadSettingsScope("agent-comms", "toad-qt"))
         assert panel._form.state.get_resolved_value("thread.thinking_level") is LowThinkingLevel
-        assert panel._form.values["thread.thinking_level"].source.text() == "Inherited from Project agent-comms"
+        assert source_line(panel._form, "thread.thinking_level") == "Inherited from Project agent-comms"
+        thinking, _label = scope_field(panel._form, "thread.thinking_level")
+        assert thinking.currentIndex() == -1 and thinking._placeholder == "low"
 
         prefix = panel._chain._prefix
         panel.release_page()

@@ -17,7 +17,33 @@ from toad.client.lazy_pages import LazyPages
 from toad.form_family import FieldForm
 from toad.preferences import SavedSettings
 
-class SettingsEditing(LazyPages[FormPage, FieldForm]):
+class SettingsSession:
+    """A screen editing the app's saved settings: while it is open a save first takes the
+    edits typed on it but not yet left, and discard throws away what is not saved. Qt's
+    `QtSettingsScreen` (OpenHCS's Config window) is this alone; Textual's adds its pages."""
+
+    @property
+    def edited_settings(self) -> SavedSettings:
+        """The settings this screen edits: the app's saved settings."""
+        return self.app.saved_settings
+
+    def start_editing(self) -> None:
+        """While open, a save first takes the edits typed here but not yet left."""
+        self.edited_settings.open_edits.append(self.finish)
+
+    def stop_editing(self) -> None:
+        self.edited_settings.open_edits.remove(self.finish)
+
+    @abstractmethod
+    def finish(self) -> None:
+        """Send every edit typed on the screen but not left yet."""
+
+    def discard(self) -> None:
+        """Throw away the edits not yet saved; the forms repaint from the restored state."""
+        self.edited_settings.discard()
+
+
+class SettingsEditing(SettingsSession, LazyPages[FormPage, FieldForm]):
     """Every setting the user may edit, one form per declared page, searched by label. A
     page's form is built the first time the page is shown (`LazyPages`); edits, search and
     discard reach the pages built so far, and a page built later starts from the search."""
@@ -25,11 +51,6 @@ class SettingsEditing(LazyPages[FormPage, FieldForm]):
     listed: Mapping[FormPage, Callable[[], FieldForm]]
     """Every declared page, in declaration order, and how to build its form."""
     term: str = ""
-
-    @property
-    def edited_settings(self) -> SavedSettings:
-        """The settings this screen edits: the app's saved settings."""
-        return self.app.saved_settings
 
     @classmethod
     @abstractmethod
@@ -51,13 +72,6 @@ class SettingsEditing(LazyPages[FormPage, FieldForm]):
         """A page's form was just built: the frontend draws it in its theme and follows the
         state it edits."""
 
-    def start_editing(self) -> None:
-        """While open, a save first takes the edits typed here but not yet left."""
-        self.edited_settings.open_edits.append(self.finish)
-
-    def stop_editing(self) -> None:
-        self.edited_settings.open_edits.remove(self.finish)
-
     def finish(self) -> None:
         """Send every edit typed on any page but not left yet."""
         for form in self.pages.values():
@@ -67,7 +81,3 @@ class SettingsEditing(LazyPages[FormPage, FieldForm]):
         self.term = term
         for form in self.pages.values():
             form.filter(term)
-
-    def discard(self) -> None:
-        """Throw away the edits not yet saved; the forms repaint from the restored state."""
-        self.edited_settings.discard()

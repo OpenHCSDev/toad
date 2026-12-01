@@ -470,6 +470,11 @@ class ToadApp(DeclaredWidgetActions, WorkspaceSessionShutdown, WorkspaceHost, Cl
         await sidebar.navigation.focus_current()
         return True
 
+    def workspace_takes_keys(self) -> bool:
+        """Only the workspace screen, in idle modal command entry, gives bare keys to the workspace."""
+        return (self.current_mode == "workspace" and self.screen is self.workspace_screen
+                and self.screen.allows_application_commands)
+
     @property
     def selected_mode(self):
         return (self.workspace_sessions.source.identity

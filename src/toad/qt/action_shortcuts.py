@@ -69,7 +69,9 @@ class BoundAction:
     context: Any = None
 
     def available(self) -> bool:
-        return self.context is None or self.action.available(self.context)
+        """Whether the pressed key runs it: the action's keyboard scope, which may be narrower
+        than where its menu entry is offered (`DeclaredAction.key_available`)."""
+        return self.context is None or bool(self.action.key_available(self.context))
 
 
 class ActionKeys:

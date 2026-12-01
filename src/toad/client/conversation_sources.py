@@ -27,6 +27,11 @@ class ConversationSources(QueueSource):
     label, prompt, input decision and submissions, and the hooks for a presented thread and a
     started agent."""
 
+    def session_settings_entries(self, contents, view) -> tuple:
+        """The settings-pane entry for the session these sources present, as ``contents``
+        (a frontend's thread sidebar) draws it: none unless an agent session advertises."""
+        return ()
+
     @abstractmethod
     def status_row(self, conversation: Conversation): ...
 

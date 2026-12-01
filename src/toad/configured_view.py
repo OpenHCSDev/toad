@@ -6,6 +6,7 @@ from textual import containers, events, on, work
 from textual._callback import invoke
 from textual.geometry import Region
 from textual.widgets import OptionList, Select, Static
+from toad.client.session_settings import SessionSettingsPanel
 from toad.client.agent_settings_state import (
     AgentScopeState,
     AgentSettingsPanel,
@@ -53,7 +54,7 @@ class ObjectProperties(ObjectPropertiesPanel, FormSidebarPanel):
         yield self.form
 
 
-class AgentProperties(CoreEventReceiver, FormSidebarPanel):
+class AgentProperties(SessionSettingsPanel, CoreEventReceiver, FormSidebarPanel):
     """The selected native session's advertisements, using its original writer."""
 
     def __init__(self, view):
@@ -63,12 +64,13 @@ class AgentProperties(CoreEventReceiver, FormSidebarPanel):
 
     @classmethod
     def panel(cls, view):
-        return SideBar.Panel(title="Session settings", widget=cls(view), id="agent-settings", flex=True)
+        spec = cls.panel_spec
+        return SideBar.Panel(title=spec.title, widget=cls(view), id=spec.id, flex=spec.flex)
 
     def compose(self):
         self.form = SessionForm.for_prompt(self.view.conversation.prompt)
         if not self.form.values:
-            yield Static("This session has not advertised any settings.", markup=False)
+            yield Static(self.empty_text, markup=False)
         yield self.form
 
     def follow_binding(self):

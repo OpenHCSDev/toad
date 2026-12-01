@@ -4,7 +4,7 @@ Core owns ``GlobalAgentSettings`` (``Global -> Project -> [Channel] -> Thread``)
 exposes each scope's authored ancestor layers via ``CommsAgentSettingsTool`` /
 ``CommsSetAgentSettingsTool``. This module hydrates those ancestor layers into one linked
 ``ObjectState`` chain registered under an isolated ``ScopeKey`` namespace so Textual's
-``ObjectFormView``, Qt's ``QtObjectFormView``, and ``pyqt_reactive.ConfigWindow`` render
+``ObjectFormView`` and Qt's OpenHCS forms (the sidebar's ``sourced_form`` and ``ConfigWindow``) render
 live inheritance, exact provenance labels, thread-subclass configs (``NativeThread`` ->
 ``ThreadSettings`` vs ``ExternalThread`` -> ``CliInboxSettings``), and Reset-to-inherit.
 """
@@ -49,7 +49,7 @@ from toad.client.thread_settings_layer import (
     ThreadSettingsLayer,
 )
 from toad.form_family import FieldForm
-from toad.object_configuration import ObjectSettingField
+from toad.object_configuration import ObjectSettingField, SourcedState
 
 _CHAIN_IDS = itertools.count(1)
 
@@ -127,12 +127,6 @@ class AgentSettingField(ObjectSettingField):
         return self.state.parameters[self.path.value] is not None
 
     @property
-    def source_text(self) -> str:
-        if self.overridden:
-            return f"Override for {self.state.scope_label}"
-        return self.state.inherited_label(self.path.value)
-
-    @property
     def source_detail(self) -> str:
         scope_id, owner = self.state.get_provenance(self.path.value)
         core_scope = self.state.chain.core_scope_for_registry(scope_id)
@@ -146,15 +140,27 @@ class AgentSettingField(ObjectSettingField):
         if not isinstance(value, type):
             super().validate(value)
 
-    def reset(self) -> None:
-        self.state.reset_parameter(self.path.value)
-
-    def edit(self, value: object) -> None:
-        self.validate(value)
-        self.state.update_parameter(self.path.value, value)
 
 
-class AgentScopeState(ObjectState):
+class AgentChainState(SourcedState):
+    """A state in an ``AgentSettingsChain``: a value it inherits is worded by the scope
+    that supplies it."""
+
+    chain: AgentSettingsChain
+    scope_label: str
+
+    def inherited_label(self, path: str) -> str:
+        scope_id, _owner = self.get_provenance(path)
+        return self.chain.inherited_text(scope_id)
+
+    def source_text(self, path: str) -> str:
+        """Where the value at ``path`` comes from: this scope, or the scope it inherits from."""
+        if self.parameters[path] is not None:
+            return f"Override for {self.scope_label}"
+        return self.inherited_label(path)
+
+
+class AgentScopeState(AgentChainState):
     """One scope layer in a linked ``Global -> Project -> [Channel] -> Thread`` chain."""
 
     def __init__(
@@ -180,10 +186,6 @@ class AgentScopeState(ObjectState):
 
     def field(self, path: str) -> AgentSettingField:
         return AgentSettingField(self, self.parameter_structure.path(path))
-
-    def inherited_label(self, path: str) -> str:
-        scope_id, _owner = self.get_provenance(path)
-        return self.chain.inherited_text(scope_id)
 
     def apply_wire_overrides(self, overrides: Mapping[str, JsonValue]) -> None:
         """Apply Core's authored layer overrides silently without echoing a write back."""
@@ -227,7 +229,7 @@ class AgentScopeState(ObjectState):
         self.off_state_changed(self._state_changed)
 
 
-class ThreadConfigScopeState(ObjectState):
+class ThreadConfigScopeState(AgentChainState):
     """Thread-subclass ``ObjectState`` (``LazyThreadSettings`` / ``LazyCliInboxSettings``).
 
     Inherits live defaults and provenance from the thread scope's parent layer in

@@ -444,6 +444,11 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtHintTargetSource):
         self._attached_mode = self._editing_mode
         self._editing_mode.attach_surface(self)
 
+    @property
+    def allows_application_commands(self) -> bool:
+        """Whether a workspace key is the application's here: the modal editor's command entry."""
+        return self._editing_mode.allows_application_commands
+
     def follow_key_mode(self) -> None:
         """Modal input follows `ui.key_mode`, the setting Textual's prompt reads: a modal key
         mode (`VimNormal`, `VimInsert`, `VimVisual`) embeds a real Neovim buffer session on

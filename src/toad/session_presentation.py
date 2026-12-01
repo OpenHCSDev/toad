@@ -17,7 +17,6 @@ from textual.widgets.text_area import TextAreaState
 
 from toad.agent_binding import NoAgentConnection
 from toad.agent_surface import AttachedSurfaceBinding
-from toad.configured_view import AgentProperties
 from toad.input_history import InputHistories
 from toad.native_style import StartsHidden
 from toad.client.resource_release import AsyncResourceRelease
@@ -148,9 +147,6 @@ class EditorSessionSurfaceLifetime(SessionSurfaceLifetime):
 class OperationalSessionSources(SessionSources):
     """Own existing operational resources while the view is detached."""
 
-    def configuration_panels(self, view):
-        yield AgentProperties.panel(view)
-
     def prompt(self, conversation: Conversation):
 
         return Prompt(project=conversation.project_path, submissions=conversation.submissions)
@@ -189,10 +185,6 @@ class OperationalSessionSources(SessionSources):
 
 class MailboxSessionSources(MailboxSources, OperationalSessionSources):
     """CLI execution receives user messages through Core's inbox, not ACP."""
-
-    def configuration_panels(self, view):
-        """A mailbox has no native session configuration to advertise."""
-        return ()
 
     def prompt(self, conversation: Conversation):
         return MailboxPrompt(project=conversation.project_path, submissions=conversation.submissions)

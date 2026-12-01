@@ -31,7 +31,7 @@ from toad.client.session_scope import BoundSources
 from toad.client.tab_identity import SessionTabIdentity
 from toad.client.tab_identity.kinds import CommsTab
 from toad.core import events as core_events
-from toad.core.configuration_events import ChangeModel
+from toad.core.configuration_events import ChangeConfiguration, ChangeModel
 from toad.core.input_events import UserInputSubmitted
 from toad.launch_binding import AgentBinding, AgentConversation, AgentOrigin
 from toad.qt.composer import ProjectComposer
@@ -165,6 +165,17 @@ class QtAcpSessionView(
     ) -> None:
         if after.ready:
             self.apply_bound_agent(after)  # type: ignore[arg-type]
+
+    @handles(ChangeConfiguration)
+    async def on_change_configuration(self, event: ChangeConfiguration) -> None:
+        """A setting picked on the Session settings page (or any picker), as Textual's
+        `Conversation.on_change_configuration`: the agent's own writer applies it."""
+        await self.apply_configuration_change(event)
+
+    @handles(ChangeModel)
+    async def on_change_model(self, event: ChangeModel) -> None:
+        """A model picked on the Session settings page, as Textual's `on_change_model`."""
+        await self.apply_model_change(event)
 
     @handles(core_events.AgentReady)
     async def on_agent_ready(self, event: core_events.AgentReady, message) -> None:

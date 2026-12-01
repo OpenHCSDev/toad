@@ -345,11 +345,6 @@ class MainScreen(
     busy_count = var(0)
     conversation: Conversation = getters.query_one(Conversation)
 
-    @property
-    def configuration_panels(self):
-        yield from super().configuration_panels
-        yield from self.operational_sources.configuration_panels(self)
-
     def keyboard_scopes(self) -> tuple[DeclaredWidgetActions, ...]:
         return self.content.keyboard_scopes(self)
 
