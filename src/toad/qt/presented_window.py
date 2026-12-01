@@ -166,6 +166,11 @@ class PresentedWindow:
             presentation.present(self, host)
         super().setVisible(visible)
 
+    def position_on_show(self) -> None:
+        """OpenHCS's managed windows go near the cursor once shown; a presented window
+        goes where its presentation places it over the app window."""
+        self._presentation.place(self, self._presentation_host)
+
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 (Qt override)
         """The app window resized or turned while this window shows: place it again."""
         if (watched is self._presentation_host and self.isVisible() and self._presentation is not None

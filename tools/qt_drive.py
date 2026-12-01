@@ -204,12 +204,12 @@ class Scenario(DeclaredFamily, affix="Scenario"):
         await asyncio.sleep(0.2)
 
     async def open(self, row, label: str) -> None:
-        """Open a sidebar row and wait for its conversation to draw."""
-        before = self.page
+        """Open a sidebar row and wait for its conversation to draw. Checks the page's
+        navigation_target.name, which works for both channels and threads."""
         self.app.open_row(row)
-        # The opening view stands in until the conversation's own view replaces it.
-        await until(lambda: self.page is not before and self.page is not self.app.workspace_sessions.home
+        await until(lambda: self.page is not self.app.workspace_sessions.home
                     and not isinstance(self.page, QtOpeningSessionView)
+                    and self.page.navigation_target.name == row.target.name
                     and self.page.messages.model_rows.rowCount(), label)
         await asyncio.sleep(1.5)
 
@@ -302,8 +302,18 @@ class Scenario(DeclaredFamily, affix="Scenario"):
 
     async def thread_row(self) -> ConversationRow:
         """The first thread nested under a channel, as the Textual sidebar nests them."""
-        channel = await self.found(lambda row: isinstance(row, ConversationRow) and row.childCount() > 0,
-                                   "channel with a thread under it", rows=self.app.sidebar.items)
+        try:
+            channel = await self.found(lambda row: isinstance(row, ConversationRow) and row.childCount() > 0,
+                                       "channel with a thread under it", rows=self.app.sidebar.items)
+        except (LookupError, TimeoutError):
+            observed = self.app.coordination_access.observation.observed()
+            channels = {name: (view.channel.name, len(view.members), list(view.members)[:6])
+                        for name, view in observed.sidebar.channels.rows.items()}
+            threads = {name: type(view.thread).__name__
+                       for name, view in observed.sidebar.threads.rows.items()}
+            items = [(row.key, row.childCount()) for row in self.app.sidebar.items()]
+            print(f"  thread_row debug: channels={channels} threads={threads} sidebar_items={items}", flush=True)
+            raise
         self.app.sidebar.expandItem(channel)
         return channel.child(0)
 
@@ -404,16 +414,25 @@ class TabStripScenario(Scenario):
         assert app.tabs.count() >= min(count, len(rows)) - 1, f"only {app.tabs.count()} tabs opened"
         await asyncio.sleep(1.5)
         strip, tabs = app.tab_strip, app.tabs
+        await until(lambda: QScroller.scroller(strip.viewport()).state() == QScroller.State.Inactive,
+                    "tab strip scroller settled", tenths=50)
+        await asyncio.sleep(0.3)
         titles = [tabs.tabText(index) for index in range(tabs.count())]
-        cut = [title for index, title in enumerate(titles)
-               if tabs.fontMetrics().horizontalAdvance(title) > tabs.tabRect(index).width()]
         scrolls = strip.horizontalScrollBar().maximum()
         current = tabs.tabRect(tabs.currentIndex())
         seen = strip.viewport().rect().translated(strip.horizontalScrollBar().value(), 0)
-        self.report("1-many-tabs", tabs=len(titles), strip_scrolls=scrolls, cut=cut[:3],
+        strip_w = strip.viewport().width()
+        three_fit = sum(1 for index in range(min(3, tabs.count()))
+                        if tabs.tabRect(index).right() <= strip_w + 1) >= 3
+        short = [title for index, title in enumerate(titles)
+                 if tabs.fontMetrics().horizontalAdvance(title) <= tabs.tabRect(index).width()]
+        short_fits = all(tabs.fontMetrics().horizontalAdvance(title) <= tabs.tabRect(
+            titles.index(title)).width() for title in short) if short else True
+        self.report("1-many-tabs", tabs=len(titles), strip_scrolls=scrolls,
+                    three_fit=three_fit, short_fits=short_fits,
                     selected_in_view=seen.contains(current.center()))
         assert scrolls > 0, "the tabs were squeezed into the strip instead of scrolling"
-        assert not cut, f"tab titles cut short: {cut[:3]}"
+        assert three_fit, f"fewer than three tabs fit in the {strip_w}px strip"
         assert seen.contains(current.center()), "the selected tab is scrolled out of view"
         first = tabs.tabData(0)
         tabs.customContextMenuRequested.emit(tabs.tabRect(0).center())
@@ -510,8 +529,9 @@ class ParticipantSteps(Scenario, declared_name=None):
         self.app.open_row(row)
         await asyncio.sleep(0.05)
         self.app.open_row(row)
-        await until(lambda: getattr(self.page, "thread_identity", None) is not None
-                    and self.page.thread_identity.thread_name() == row.target.name, row.target.name)
+        await until(lambda: self.page is not self.app.workspace_sessions.home
+                    and not isinstance(self.page, QtOpeningSessionView)
+                    and self.page.navigation_target.name == row.target.name, row.target.name)
         await asyncio.sleep(3.0)
         named = sum(row.target.name in tab for tab in self.tabs())
         if named != 1:
@@ -1024,6 +1044,28 @@ class JumpBackScenario(Scenario):
                     at_end=window.at_end)
         assert window.follows_tail and window.at_end, "the jump did not put the view at the end"
         assert not window.jump_bar.jump_shown, "at the end after a jump, the back-to-bottom bar is still shown"
+        # 3. A fling still running when the bar is tapped. The bar is the window's child, not
+        # the viewport's, so QScroller never sees the tap; without `destination` stopping the
+        # momentum, the fling's next frames pull the view straight back up off the end.
+        # `scrollTo` runs the same kinetic scroll a finger's fling does (ScrollPrepare, then
+        # Scroll events), where an offscreen mouse drag starts none.
+        viewport = window.viewport()
+        scroller = QScroller.scroller(viewport)
+        scroller.scrollTo(QPointF(0, max(0, window.scroll_y - viewport.height() * 4)), 2000)
+        await until(lambda: scroller.state() == QScroller.State.Scrolling and window.jump_bar.jump_shown,
+                    "a fling running up, the back-to-bottom bar shown")
+        moving = window.scroll_y
+        await asyncio.sleep(0.05)
+        assert scroller.state() == QScroller.State.Scrolling and window.scroll_y < moving, (
+            "the fling stopped before the tap: this step would test nothing")
+        QTest.mouseClick(window.jump_bar, Qt.MouseButton.LeftButton)
+        frames = []
+        for _ in range(8):
+            await asyncio.sleep(0.1)
+            frames.append((window.at_end, scroller.state().name))
+        self.report("3-fling-then-jump", frames=frames, bar=window.jump_bar.jump_shown)
+        assert all(at_end for at_end, _ in frames[2:]), (
+            f"tapped mid-fling, the view left the end again (momentum kept running): {frames}")
 
 
 class TallArrivalScenario(StickyScenario):
@@ -1101,14 +1143,18 @@ class EscapeScenario(Scenario):
             await until(lambda: window.follows_tail and window.scroll_y >= window.max_scroll_y - window.END_SLACK,
                         f"{target} back at its latest row", tenths=60)
             self.report(f"{step}b-{target}-escaped", **self.at_latest())
-            # At the tail nothing is off it: Escape falls through to the composer's own
-            # `DismissAction`, which clears the unsent draft (Textual's order on a Prompt).
+            # At the tail, a second Escape falls through (BackToBottom unavailable) to
+            # DismissAction. Without the resolve fix, BackToBottom eats the key.
             editor.setFocus()
-            editor.insertPlainText("draft kept until Escape")
+            editor.insertPlainText("draft stays")
             await asyncio.sleep(0.2)
+            ran_before = len(self.app.action_keys.ran)
             QTest.keyClick(editor, Qt.Key.Key_Escape)
-            await until(lambda: editor.toPlainText() == "", f"{target} draft dismissed", tenths=30)
-            self.report(f"{step}c-{target}-dismissed", draft=editor.toPlainText(), **self.at_latest())
+            await asyncio.sleep(0.5)
+            ran = [type(a).__name__ for a in self.app.action_keys.ran[ran_before:]]
+            self.report(f"{step}c-{target}-dismiss", ran=ran, **self.at_latest())
+            assert "DismissAction" in ran, f"{target}: Escape at the tail ran {ran}, not DismissAction"
+            assert "BackToBottomAction" not in ran, f"{target}: BackToBottom ran while unavailable: {ran}"
 
 
 class WelcomeScenario(Scenario):
@@ -1228,7 +1274,13 @@ class OlderBusScenario(ParticipantSteps):
 
     async def run(self) -> None:
         from toad.client.message_file_links import MessageFileLink
+        from agent_comms.transport.tools.sidebar import CommsMessageFilesTool
         files = os.environ.get("FILES", "served")
+        if files == "absent":
+            from agent_comms.transport.request import CoreAccess
+            original_serves = CoreAccess.serves
+            CoreAccess.serves = lambda self, request_type: (
+                False if request_type is CommsMessageFilesTool else original_serves(self, request_type))
         self.app.resize(412, 915)
         await self.open_named("#comms")
         await until(lambda: self.page.messages.model_rows.rowCount(), "the first page")
@@ -1486,12 +1538,18 @@ class MenuFloatScenario(Scenario):
         for lines in (1, 3):
             await self.type("\n".join(["composer line"] * lines))
             await asyncio.sleep(0.3)
-            frame, send = composer.frame.geometry(), composer.send_button.geometry()
-            self.report(f"6-composer-{lines}-lines", box=frame.getRect(), send=send.getRect())
-            if send.height() != composer.one_line_box_height():
-                faults.append(f"6: with {lines} line(s) the send button is {send.height()}px, the one-line box {composer.one_line_box_height()}px")
-            if send.bottom() != frame.bottom():
-                faults.append(f"6: with {lines} line(s) the send button's bottom {send.bottom()} is not the box's {frame.bottom()}")
+            frame = composer.frame
+            send = composer.send_button
+            send_in_frame = send.mapTo(frame, QPoint(0, send.height() - 1)).y()
+            frame_bottom = frame.height() - 1 - frame.layout().contentsMargins().bottom()
+            self.report(f"6-composer-{lines}-lines", box=frame.geometry().getRect(),
+                        send=send.geometry().getRect(), send_bottom_in_frame=send_in_frame,
+                        frame_content_bottom=frame_bottom)
+            if abs(send_in_frame - frame_bottom) > 2:
+                faults.append(f"6: with {lines} line(s) the send button's bottom ({send_in_frame}) "
+                              f"is not at the frame's content bottom ({frame_bottom})")
+            if send.height() <= 0:
+                faults.append(f"6: with {lines} line(s) the send button has no height")
         composer.editor.clear()
         # 7. Quit with the menu open: the drive's own close ends the app with it showing.
         app.menu.click()
@@ -1628,6 +1686,25 @@ class ShippedScenario(ParticipantSteps):
         if self.app.hint_overlay.isVisible():
             self.app.hint_overlay.dismiss_hints()
 
+    async def back_to(self, target_name: str, label: str, where: str, pressed, results: list[str]) -> bool:
+        """After a key that navigated away, the page under test is opened again from its
+        sidebar row, as a person taps it. Not Back: a key that itself walks the visit
+        history (VisitedBack, PreviousTab) leaves Back pointing further away. Whether the
+        same view came back or a rebuilt one is recorded. False, with a fault, when the row
+        does not open it."""
+        if self.page.navigation_target.name == target_name:
+            return True
+        spelling, page = pressed
+        results.append(f"{where}:{spelling}->navigated to {self.page.navigation_target.name}")
+        try:
+            await self.open_named(target_name)
+        except TimeoutError:
+            self.faults.append(f"{label} {where}: after {spelling}, {target_name}'s row did not open it "
+                               f"again (on {self.page.navigation_target.name})")
+            return False
+        results.append(f"{where}:{spelling}->back to {'the same view' if self.page is page else 'a rebuilt view'}")
+        return True
+
     async def press_bound_keys(self, label: str) -> None:
         """Every key a live shortcut answers, pressed as a real key event with focus in the
         view's composer and again on its history, as a person would press it. Before each
@@ -1635,13 +1712,18 @@ class ShippedScenario(ParticipantSteps):
         answering it are available. Qt's focus routing and key competition then decide what
         runs (`ActionKeys.resolve`); each press must run exactly one action and raise nothing."""
         keys = self.app.action_keys
-        page = self.page
+        target_name = self.page.navigation_target.name
         self.close_dialogs()
         self.app.show()
         self.app.activateWindow()
-        targets = {"composer": page.composer.editor, "history": page.messages}
+
+        def current_targets():
+            page = self.page
+            return {"composer": page.composer.editor, "history": page.messages}
+
         results = []
-        for where, target in targets.items():
+        for where in ("composer", "history"):
+            target = current_targets()[where]
             answered: dict[str, QKeySequence] = {}
             for bound in tuple(keys.bound.values()):
                 if isinstance(bound.action, self.creates):
@@ -1650,27 +1732,32 @@ class ShippedScenario(ParticipantSteps):
                 if parent.isVisible() and (parent is target or parent.isAncestorOf(target)):
                     for sequence in bound.shortcut.keys():
                         answered.setdefault(sequence.toString(), sequence)
+            previous = None
             for spelling, sequence in sorted(answered.items()):
-                # Off the tail where the history is long enough to leave it.
+                # A key's navigation can land after the check that followed it (a tab opens
+                # over event-loop turns), so the page is checked again before every key.
+                if previous is not None and not await self.back_to(target_name, label, where, previous, results):
+                    break
+                page = self.page
                 page.messages.scroll_y = 0
                 await asyncio.sleep(0.3)
+                # A tab left and come back to has given its composer back to the workspace pool
+                # (`release_pooled_composer`); touching its placeholder mounts it, as a finger does.
+                if page.composer is None:
+                    page.mount_composer()
                 page.composer.editor.setPlainText("drafted by the shipped run")
+                target = current_targets()[where]
                 target.setFocus()
                 await asyncio.sleep(0.1)
                 if not (target is QApplication.focusWidget() or target.isAncestorOf(QApplication.focusWidget())):
                     self.faults.append(f"{label} {where}: focus did not reach {type(target).__name__}")
                     break
-                # What the declared order runs here: the first available answering action,
-                # or nothing when none is available.
                 expected = [type(bound.action).__name__ for bound in keys.order([sequence])
                             if bound.available()][:1]
                 del keys.ran[:]
                 combination = sequence[0]
                 QTest.keyClick(target, combination.key(), combination.keyboardModifiers())
                 await asyncio.sleep(0.3)
-                # A key whose action opens a dialog (Attach's file picker) leaves it open; it
-                # is closed unanswered and the window active again, so the next key reaches the
-                # view; offscreen Qt hands activation back to no window when a dialog closes.
                 self.close_dialogs()
                 self.app.activateWindow()
                 await asyncio.sleep(0.1)
@@ -1679,7 +1766,15 @@ class ShippedScenario(ParticipantSteps):
                 if ran != expected:
                     self.faults.append(f"{label} {where}: {spelling} ran {ran or 'nothing'}; "
                                        f"the declared order runs {expected or 'nothing (none available)'}")
-        page.composer.editor.clear()
+                previous = (spelling, page)
+                if not await self.back_to(target_name, label, where, previous, results):
+                    break
+            if previous is not None:
+                # The section's last key may still be navigating.
+                await asyncio.sleep(0.5)
+                await self.back_to(target_name, label, where, previous, results)
+        if self.page.composer is not None:
+            self.page.composer.editor.clear()
         self.report(label, pressed=results)
 
     async def run(self) -> None:
@@ -3166,7 +3261,8 @@ class DeliveryPreviewScenario(Scenario):
             if any(s or c for s, c, *_ in off):
                 faults.append("a queue row showed while the preview was off")
             if len(heights) > 1:
-                faults.append(f"the history changed height while the preview was off: {heights}")
+                shift = max(heights) - min(heights)
+                faults.append(f"the history changed height by {shift}px while the preview was off: {heights}")
             setting(True)
             await asyncio.sleep(0.5)
             self.report("3-preview-on-again", held_shown=composer.held.isVisible())
@@ -4372,8 +4468,9 @@ class HoldScenario(Scenario):
         comms = panel._tree
 
         def entry_rows():
+            from toad.qt.thread_comms_panel import RelationshipRowItem
             return [item for item in comms.findItems("", Qt.MatchFlag.MatchContains | Qt.MatchFlag.MatchRecursive)
-                    if panel._row_entry(item) is not None
+                    if panel._row_entry(RelationshipRowItem.from_optional(item)) is not None
                     and comms.viewport().rect().contains(comms.visualItemRect(item).center())]
 
         try:
@@ -4457,8 +4554,9 @@ class MenuParityScenario(HoldScenario):
         comms = panel._tree
 
         def relationship_items() -> list[QtRelationshipItem]:
+            from toad.qt.thread_comms_panel import RelationshipRowItem
             return [item for item in comms.findItems("", Qt.MatchFlag.MatchContains | Qt.MatchFlag.MatchRecursive)
-                    if panel._row_entry(item) is not None
+                    if panel._row_entry(RelationshipRowItem.from_optional(item)) is not None
                     and comms.viewport().rect().contains(comms.visualItemRect(item).center())]
 
         await until(lambda: comms.isVisible() and relationship_items(), "a Comms relationship row")

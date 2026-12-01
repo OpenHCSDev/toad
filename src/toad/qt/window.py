@@ -748,8 +748,11 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         self.tab_scrollbar.hide()
         strip_hbar = self.tab_strip.horizontalScrollBar()
         strip_hbar.rangeChanged.connect(self._sync_tab_scrollbar_range)
+        strip_hbar.rangeChanged.connect(self._tab_range_changed)
         strip_hbar.valueChanged.connect(self.tab_scrollbar.setValue)
         self.tab_scrollbar.valueChanged.connect(strip_hbar.setValue)
+        self._pending_tab_scroll: int | None = None
+        QScroller.scroller(self.tab_strip.viewport()).stateChanged.connect(self._tab_scroller_settled)
         self.tab_column = QWidget(self)
         self.tab_column.setObjectName("toad-tab-column")
         tab_column_layout = QVBoxLayout(self.tab_column)
@@ -1122,12 +1125,42 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         self.tab_strip.setFixedHeight(self.tabs.sizeHint().height())
         strip_hbar = self.tab_strip.horizontalScrollBar()
         self._sync_tab_scrollbar_range(strip_hbar.minimum(), strip_hbar.maximum())
-        scroller = QScroller.scroller(self.tab_strip.viewport())
-        if scroll_to_current and scroller.state() == QScroller.State.Inactive and (index := self.tabs.currentIndex()) >= 0:
-            rect = self.tabs.tabRect(index)
-            self.tab_strip.ensureVisible(rect.center().x(), rect.center().y(), rect.width() // 2 + UiGap.dialog, 0)
+        if scroll_to_current and (index := self.tabs.currentIndex()) >= 0:
+            self._scroll_tab_into_view(index)
         self.present_panes()
         self.input_attention.update()
+
+    def _scroll_tab_into_view(self, index: int) -> None:
+        self._pending_tab_scroll = index
+        scroller = QScroller.scroller(self.tab_strip.viewport())
+        if scroller.state() == QScroller.State.Inactive:
+            self._ensure_tab_visible(index)
+
+    def _tab_scroller_settled(self, state) -> None:
+        if state == QScroller.State.Inactive and self._pending_tab_scroll is not None:
+            self._ensure_tab_visible(self._pending_tab_scroll)
+
+    def _tab_range_changed(self, _minimum: int, _maximum: int) -> None:
+        index = self._pending_tab_scroll
+        if index is None:
+            index = self.tabs.currentIndex()
+        if 0 <= index < self.tabs.count():
+            scroller = QScroller.scroller(self.tab_strip.viewport())
+            if scroller.state() == QScroller.State.Inactive:
+                self._ensure_tab_visible(index)
+
+    def _ensure_tab_visible(self, index: int) -> None:
+        rect = self.tabs.tabRect(index)
+        if rect.width() <= 0:
+            self._pending_tab_scroll = index
+            return
+        self.tab_strip.ensureVisible(rect.center().x(), rect.center().y(), rect.width() // 2 + UiGap.dialog, 0)
+        strip = self.tab_strip
+        seen = strip.viewport().rect().translated(strip.horizontalScrollBar().value(), 0)
+        if seen.contains(rect.center()):
+            self._pending_tab_scroll = None
+        else:
+            self._pending_tab_scroll = index
 
     def paint_chrome_colours(self) -> None:
         """Delegate chrome theming to each widget's inherited colour declarations (`SidebarSurface`,
