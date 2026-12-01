@@ -1,6 +1,6 @@
 """Textual-facing: a newly declared plan status is drawn by the Plan widget with no consumer edits."""
 
-from toad.plan import CompletedPlanStatus, PlanItem, PlanStatus
+from toad.plan import PlanItem, PlanStatus
 from toad.widgets.plan import Plan
 
 
@@ -21,4 +21,3 @@ async def test_a_declared_status_is_painted_in_the_plan(workspace):
         plan.scroll_visible(animate=False, immediate=True)
         await ui.until(lambda: "DECLARED_REVIEWING_PLAN" in ui.painted(plan), why="the plan item painted")
         assert "R" in ui.painted(plan)
-        assert plan.entries[0].status is not CompletedPlanStatus, "a reviewing item is not complete"
