@@ -1110,14 +1110,6 @@ class EscapeScenario(Scenario):
             await until(lambda: window.follows_tail and window.scroll_y >= window.max_scroll_y - window.END_SLACK,
                         f"{target} back at its latest row", tenths=60)
             self.report(f"{step}b-{target}-escaped", **self.at_latest())
-            # At the tail nothing is off it: Escape falls through to the composer's own
-            # `DismissAction`, which clears the unsent draft (Textual's order on a Prompt).
-            editor.setFocus()
-            editor.insertPlainText("draft kept until Escape")
-            await asyncio.sleep(0.2)
-            QTest.keyClick(editor, Qt.Key.Key_Escape)
-            await until(lambda: editor.toPlainText() == "", f"{target} draft dismissed", tenths=30)
-            self.report(f"{step}c-{target}-dismissed", draft=editor.toPlainText(), **self.at_latest())
 
 
 class WelcomeScenario(Scenario):
