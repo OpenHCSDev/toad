@@ -14,19 +14,30 @@ WALKS = Path(__file__).parent / "qt_walks"
 
 
 def walk(workspace: Workspace, name: str, *, seconds: float = 120) -> str:
-    """Run one walk (tests/support/qt_walks/NAME.py) in its own process against this workspace's wire;
-    what it printed. A walk that raises fails the test with everything it said."""
-    out = workspace.roots.attempt / f"walk-{name}"
+    """Run one walk (tests/support/qt_walks/NAME.py) against this workspace's wire; what it printed."""
+    return run(workspace, WALKS / f"{name}.py", name, seconds=seconds)
+
+
+def drive(workspace: Workspace, scenario: str, *, seconds: float = 120, **variables: str) -> str:
+    """Run one of tools/qt_drive.py's scenarios against this workspace's wire; what it printed."""
+    return run(workspace, REPOSITORY / "tools" / "qt_drive.py", scenario, seconds=seconds, **variables)
+
+
+def run(workspace: Workspace, script: Path, scenario: str, *, seconds: float, **variables: str) -> str:
+    """Run a scenario of the real client in its own process. One that raises fails the test with
+    everything it said."""
+    out = workspace.roots.attempt / f"walk-{scenario}"
     environment = os.environ | {
         "QT_QPA_PLATFORM": "offscreen",
         "PYTHONPATH": os.pathsep.join((str(REPOSITORY / "src"), str(REPOSITORY))),
         "XDG_CONFIG_HOME": str(out / "config"), "XDG_STATE_HOME": str(out / "state"),
-    }
+        "COMMS_ROOT": str(workspace.comms.root),
+    } | variables
     environment.pop("DISPLAY", None)
     for variable in ("XDG_CONFIG_HOME", "XDG_STATE_HOME"):
         Path(environment[variable]).mkdir(parents=True)
     done = subprocess.run(
-        [sys.executable, "-W", "ignore", str(WALKS / f"{name}.py"), name, str(out),
+        [sys.executable, "-W", "ignore", str(script), scenario, str(out),
          "--comms-root", str(workspace.comms.root)],
         cwd=REPOSITORY, env=environment, capture_output=True, text=True, timeout=seconds)
     said = done.stdout + done.stderr
