@@ -4464,8 +4464,9 @@ class MenuParityScenario(HoldScenario):
         comms = panel._tree
 
         def relationship_items() -> list[QtRelationshipItem]:
+            from toad.qt.thread_comms_panel import RelationshipRowItem
             return [item for item in comms.findItems("", Qt.MatchFlag.MatchContains | Qt.MatchFlag.MatchRecursive)
-                    if panel._row_entry(item) is not None
+                    if panel._row_entry(RelationshipRowItem.from_optional(item)) is not None
                     and comms.viewport().rect().contains(comms.visualItemRect(item).center())]
 
         await until(lambda: comms.isVisible() and relationship_items(), "a Comms relationship row")
