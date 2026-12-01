@@ -120,6 +120,7 @@ class PresentedWindow:
     _page_header: QWidget | None = None
     _presentation: type[QtWindowPresentation] | None = None
     _presentation_host: QWidget | None = None
+    _placed_by_presentation: bool = False
 
     def presentation_host(self) -> QWidget:
         """The app window this window is opened over: its parent's window. A window is always
@@ -164,7 +165,15 @@ class PresentedWindow:
                 self._presentation_host = host
             self._presentation = presentation
             presentation.present(self, host)
+            self._placed_by_presentation = True
         super().setVisible(visible)
+
+    def showEvent(self, event) -> None:  # noqa: N802 (Qt override)
+        if self._placed_by_presentation:
+            self._placed_by_presentation = False
+            event.accept()
+            return
+        super().showEvent(event)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 (Qt override)
         """The app window resized or turned while this window shows: place it again."""
