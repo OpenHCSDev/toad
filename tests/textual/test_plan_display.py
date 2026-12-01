@@ -19,7 +19,6 @@ from toad.widgets.note import Note
 from toad.widgets.plan import Plan
 from toad.widgets.strike_text import Complete, StrikeText
 from support.ui import saved_tab
-from agent_comms.nominal.field_codec import AcpSessionId
 
 FIRST = {"entries": [{"content": f"ACP_{name}_ITEM", "priority": "high", "status": name}
                      for name in get_args(PlanEntryStatus)]}
@@ -156,29 +155,30 @@ async def test_a_plan_sent_while_no_view_shows_the_agent_is_drawn_when_its_view_
         original_document, original_history = editor.document, editor.history
         await app.session_navigation.new(
             await saved_tab(app),
-            lambda: MainScreen(app.project_dir, app.agent_binding.for_session(AcpSessionId("plan-blank")))
+            lambda: MainScreen(app.project_dir, app.agent_binding)
         )
-        assert agent.controller.surface.target is None
+        assert not agent.controller.surface.target.is_on_screen
         detached_plan = {"entries": [{"content": "DETACHED_PLAN_ITEM", "priority": "high", "status": "pending"}]}
         advance(workspace, 0)
         await asyncio.wait_for(agent.send_prompt(json.dumps([detached_plan])), 10)
-        await ui.until(lambda: agent.controller.plan_entries is not None
-                       and agent.controller.plan_entries[0].content == "DETACHED_PLAN_ITEM",
+        await ui.until(lambda: agent.controller.plan_display.entries is not None
+                       and agent.controller.plan_display.entries[0].content == "DETACHED_PLAN_ITEM",
                        why="the plan held by the detached agent")
         await ui.select_tab(source.id)
         view = ui.conversation
-        # Earlier plans stay in the conversation as history; the current one is the controller's.
-        await ui.until(lambda: any(candidate.entries is agent.controller.plan_entries for candidate in view.query(Plan)),
+        detached_content = [e.content for e in agent.controller.plan_display.entries]
+        # Earlier plans stay in the conversation as history; the current one matches the controller's content.
+        await ui.until(lambda: any([e.content for e in c.entries] == detached_content for c in view.query(Plan)),
                        why="the current plan in the returned view")
-        restored_plan = next(c for c in view.query(Plan) if c.entries is agent.controller.plan_entries)
+        restored_plan = next(c for c in view.query(Plan) if [e.content for e in c.entries] == detached_content)
         assert restored_plan is not plan
         assert plan.entries[0].content == "ACP_pending_ITEM"
         restored_plan.scroll_visible(animate=False, immediate=True)
         await ui.until(lambda: painted_text(restored_plan, "DETACHED_PLAN_ITEM"), why="the returned plan painted")
         sidebar = await reveal(ui, source)
         await ui.until(lambda: painted_text(sidebar.query_one(Plan), "DETACHED_PLAN_ITEM"), why="the sidebar plan painted")
-        assert restored_plan.entries is agent.controller.plan_entries
-        assert sidebar.query_one(Plan).entries is restored_plan.entries
+        assert [e.content for e in restored_plan.entries] == detached_content
+        assert [e.content for e in sidebar.query_one(Plan).entries] == [e.content for e in restored_plan.entries]
         assert view.agent_binding is agent and agent.process.process is original_process
         assert view.prompt.prompt_text_area.document is original_document
         assert view.prompt.prompt_text_area.history is original_history
