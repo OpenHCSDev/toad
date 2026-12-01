@@ -25,12 +25,6 @@ class QtSettingsScreen(SettingsEditing, ToadConfigWindow):
 
     closed = Signal()
 
-    def moveEvent(self, event) -> None:  # noqa: N802
-        import traceback
-        print(f"  QtSettingsScreen.moveEvent: pos=({self.x()},{self.y()}) size=({self.width()},{self.height()})", flush=True)
-        traceback.print_stack(limit=12)
-        super().moveEvent(event)
-
     def __init__(self, app: QtToadApp, parent: QWidget | None = None) -> None:
         self.app = app
         self.pages = {}
