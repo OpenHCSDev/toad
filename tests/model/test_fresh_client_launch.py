@@ -5,7 +5,7 @@ from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.installer import active_route
 
 from toad.cli import main
-from toad.client.local_connection import LocalCoreConnection
+from toad.client.local_connection import ClientLaunch, LocalCoreConnection
 
 
 def test_a_fresh_frontend_selects_the_route_owners_default(tmp_path, monkeypatch):
@@ -13,7 +13,8 @@ def test_a_fresh_frontend_selects_the_route_owners_default(tmp_path, monkeypatch
     monkeypatch.setattr("pathlib.Path.home", classmethod(lambda cls: tmp_path))
     with LaunchRoot.unstarted().selected():
         with main.make_context("toad", ["run", str(tmp_path)]) as context:
-            assert context.obj == LocalCoreConnection(tmp_path / ".agent-comms")
+            assert isinstance(context.obj, ClientLaunch)
+            assert context.obj.connection == LocalCoreConnection(tmp_path / ".agent-comms")
     assert not (tmp_path / "route.json").exists()
 
 
@@ -33,4 +34,5 @@ def test_an_explicit_root_still_selects_that_root(tmp_path, monkeypatch):
         with main.make_context(
             "toad", ["--comms-root", str(requested), "run", str(tmp_path)]
         ) as context:
-            assert context.obj == LocalCoreConnection(requested)
+            assert isinstance(context.obj, ClientLaunch)
+            assert context.obj.connection == LocalCoreConnection(requested)

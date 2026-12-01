@@ -11,8 +11,8 @@ from agent_comms.messaging.page_traversal import LiveCursor
 from agent_comms.nominal.field_codec import TurnId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
-from agent_comms.transport.core_access import LocalCoreAccess
 from support.agents import AppAgents
+from support.context_reads import DirectCoreAccess
 from support.roots import installed_wire
 
 from toad.client.conversation import ChannelConversation
@@ -36,7 +36,7 @@ def channel_source(comms, target, project):
     viewer = comms.messaging.user_identity(project).name
     return WireSource(comms, ChannelConversation(ChannelTarget(target)), project, viewer, IrcMessageStyle(),
                       access=AppAgents.unrun(project.path, LaunchRoot.from_path(comms.root)).app.coordination_access,
-                      fixed_core=LocalCoreAccess(comms), fragments=WireFragment)
+                      fixed_core=DirectCoreAccess(comms), fragments=WireFragment)
 
 
 def observed(source):
