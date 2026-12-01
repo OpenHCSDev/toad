@@ -14,4 +14,5 @@ def test_channel_participants_and_double_tap(workspace):
     populate(workspace, extra_threads=EXTRA)
     for name in EXTRA:
         workspace.comms.messaging.send(name, "#comms", f"message from {name}")
+        workspace.comms.messaging.send("scratch-peer", name, f"direct to {name}")
     drive(workspace, "participants", seconds=180)

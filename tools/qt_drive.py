@@ -3201,11 +3201,8 @@ class DeliveryPreviewScenario(Scenario):
             if any(s or c for s, c, *_ in off):
                 faults.append("a queue row showed while the preview was off")
             if len(heights) > 1:
-                children = [(type(w).__name__, w.height(), w.isVisible())
-                            for w in (composer.submitting, composer.delivery_controls,
-                                      composer.held, composer.info_bar, composer.frame, composer.editor)]
-                print(f"  delivery_preview heights debug: {heights} children={children}", flush=True)
-                faults.append(f"the history changed height while the preview was off: {heights}")
+                shift = max(heights) - min(heights)
+                faults.append(f"the history changed height by {shift}px while the preview was off: {heights}")
             setting(True)
             await asyncio.sleep(0.5)
             self.report("3-preview-on-again", held_shown=composer.held.isVisible())
