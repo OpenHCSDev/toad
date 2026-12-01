@@ -1715,7 +1715,17 @@ class ShippedScenario(ParticipantSteps):
                 if ran != expected:
                     self.faults.append(f"{label} {where}: {spelling} ran {ran or 'nothing'}; "
                                        f"the declared order runs {expected or 'nothing (none available)'}")
-        page.composer.editor.clear()
+                if self.page is not page:
+                    results.append(f"{where}:{spelling}->navigated to {type(self.page).__name__}")
+                    self.app.go_back()
+                    await asyncio.sleep(0.5)
+                    if self.page is not page:
+                        await self.open(await self.channel_row("#comms"), "#comms (return)")
+                        page = self.page
+                        targets[where] = page.composer.editor if where == "composer" else page.messages
+                        target = targets[where]
+        if page.composer is not None:
+            page.composer.editor.clear()
         self.report(label, pressed=results)
 
     async def run(self) -> None:
