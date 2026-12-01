@@ -2,6 +2,7 @@
 moved and released. A frontend's history window supplies the geometry these positions are
 measured in; positions never cross from one window to another."""
 
+import math
 from abc import ABC, abstractmethod
 from collections import deque
 from collections.abc import AsyncIterator, Callable, Iterator
@@ -421,7 +422,7 @@ class OffsetPosition(ReaderPosition):
         """The scroll that shows this position in the layout just made."""
 
     def place(self, window: ReaderWindow) -> bool:
-        destination = self.destination(window)
+        destination = math.floor(self.destination(window))
         if window.follows_tail:
             window.release_anchor()
         window.scroll_y = destination

@@ -45,11 +45,8 @@ async def test_plain_page_keys_scroll_a_quarter_page(workspace):
         await ui.step()
         cursor, text = editor.cursor_location, editor.text
         # Earlier pages load above the reader while it moves, and restoration
-        # keeps the content where it was: travel is measured on a fragment
-        # fully on screen (the second visible, whose top isn't clipped by
-        # a half-row scroll offset).
-        visible = history.visible_fragments()
-        fragment = visible[1] if len(visible) > 1 else visible[0]
+        # keeps the content where it was: travel is measured on the content.
+        fragment = history.visible_fragments()[0]
 
         def row():
             return history.fragment_shown(fragment).top(-1)
