@@ -97,7 +97,9 @@ class LocalCoreConnection(LaunchRoot, CoreConnection):
     def prewarm(self) -> None:
         """Walk local Core storage declarations once before the first frame so a cold tab
         never imports all of `agent_comms` under the GIL on its first wire revision."""
+        from agent_comms.cli_verbs.cli_command import TargetActionCommand
         RootFile.load_declarations()
+        TargetActionCommand.members_with(TargetActionCommand)
 
     @classmethod
     def from_launch(cls, root: LaunchRoot) -> LocalCoreConnection:
