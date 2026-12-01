@@ -100,7 +100,7 @@ class ActionKeys:
         shortcut.setKeys(self.keys(action))
         key = id(shortcut)
         self.bound[key] = BoundAction(shortcut, action, fire, context)
-        shortcut.activated.connect(lambda: self.resolve(shortcut))
+        shortcut.activated.connect(lambda: self.run((self.bound[key],)))
         shortcut.activatedAmbiguously.connect(lambda: self.resolve(shortcut))
         shortcut.destroyed.connect(lambda: self.bound.pop(key))
         return shortcut
