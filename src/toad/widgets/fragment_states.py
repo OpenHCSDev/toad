@@ -72,9 +72,13 @@ class FragmentSpan(BlockSpan, FragmentLocation):
     def laid_out(self, window: HistoryWindow) -> bool:
         return self.page.rows_measured and any(window.placements(self.bodies()))
 
-    def destination(self, window: HistoryWindow, fraction: float) -> float:
-        # A hidden child lands on the next drawn sibling, otherwise the previous.
-        return window.row_of(self.page) + self.first + (fraction * self.height if self.drawn else 0)
+    def destination(self, window: HistoryWindow, fraction: float, captured_height: int = 0) -> float:
+        if self.drawn:
+            return window.row_of(self.page) + self.first + fraction * self.height
+        # A hidden block (e.g. a header that merged into a continuation): keep
+        # the rows the reader had below the vanished block where they were,
+        # using the height the position captured when the block was visible.
+        return window.row_of(self.page) + self.first - (1 - fraction) * captured_height
 
 
 class RowChange(Fold):

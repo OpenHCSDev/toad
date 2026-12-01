@@ -163,7 +163,7 @@ class FragmentLocation(ABC):
     def laid_out(self, window: ReaderWindow) -> bool: ...
 
     @abstractmethod
-    def destination(self, window: ReaderWindow, fraction: float) -> float: ...
+    def destination(self, window: ReaderWindow, fraction: float, captured_height: int = 0) -> float: ...
 
     def find_in(self, pages: Iterator[ReaderPage], position: FragmentPosition) -> FragmentLocation:
         """Already located; `UnloadedFragment` searches the remaining pages."""
@@ -194,7 +194,7 @@ class UnloadedFragment(FragmentLocation):
     def laid_out(self, window: ReaderWindow) -> bool:
         return False
 
-    def destination(self, window: ReaderWindow, fraction: float) -> float:
+    def destination(self, window: ReaderWindow, fraction: float, captured_height: int = 0) -> float:
         raise FragmentNotLoaded("The reader's source fragment has no drawn destination yet")
 
     def find_in(self, pages: Iterator[ReaderPage], position: FragmentPosition) -> FragmentLocation:
@@ -477,7 +477,7 @@ class FragmentPosition(OffsetPosition):
                     super().preparation_start(history))
 
     def destination(self, window: ReaderWindow) -> float:
-        return self.page(window).destination(window, self.fraction)
+        return self.page(window).destination(window, self.fraction, self.height)
 
     def shifted(self, rows: float) -> ReaderPosition:
         return replace(self, fraction=self.fraction + rows / self.height)

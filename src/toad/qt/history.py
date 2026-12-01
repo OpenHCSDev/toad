@@ -1419,7 +1419,7 @@ class QtRowLocation(FragmentLocation):
     def laid_out(self, window: QtHistoryWindow) -> bool:
         return True
 
-    def destination(self, window: QtHistoryWindow, fraction: float) -> float:
+    def destination(self, window: QtHistoryWindow, fraction: float, captured_height: int = 0) -> float:
         rect = window.row_rect(self.row)
         return window.scroll_y + rect.top() + round(fraction * rect.height())
 
