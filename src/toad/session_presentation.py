@@ -461,13 +461,17 @@ class NativeSessionSurface:
                 await owner.evict(screens[owner])
 
     async def dispose(self, screen: MainScreen) -> None:
-        """Finalize a live tree before pruning; a closed tab retains no editor."""
+        """Finalize a live tree before pruning; a closed tab retains no editor. A parked tab
+        keeps its binding on its widget (`park`), so closing one shown or hidden hands that
+        binding to its sources, whose close then stops it: released only for the shown tab,
+        a hidden tab's agent session stayed on a shared process until the app exited."""
         async with self._lock:
             owner = screen.presentation
             async with AsyncResourceRelease() as release:
                 release.push_async_callback(owner.remove_native_tree, screen)
                 if self.view is screen:
                     self.view = None
+                if owner.widget is not None:
                     await owner.release_binding(owner.widget, screen)
 
     async def close(self) -> None:
