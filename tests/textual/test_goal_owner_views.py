@@ -81,7 +81,7 @@ async def shown_goal(workspace, ui):
     view.prompt.text = "Composer draft stays"
     bar = view.query_one(GoalBar)
     status = bar.execution_text
-    await ui.until(lambda: status.is_mounted and status.display, why="the standby row")
+    await ui.until(lambda: status.is_mounted and bar.execution_row.display, why="the standby row")
     return owner, view, bar, status
 
 
@@ -117,17 +117,17 @@ async def test_standby_is_never_inferred_from_the_goal_text_or_a_paused_goal(wor
         standby_execution = owner.execution
         owner.execution = RunnableExecution(owner.goal.id)
         await refresh_goal(ui, view)
-        await ui.until(lambda: not status.display, why="the standby row hidden when the owner says runnable")
+        await ui.until(lambda: not bar.execution_row.display, why="the standby row hidden when the owner says runnable")
         active_goal = owner.goal
         pause = PausedGoal()
         owner.goal = replace(owner.goal, state=pause)
         owner.execution = PausedExecution(owner.goal.id, pause.source)
         await refresh_goal(ui, view)
-        await ui.until(lambda: not status.display, why="the owner's paused execution")
+        await ui.until(lambda: not bar.execution_row.display, why="the owner's paused execution")
         owner.goal = active_goal
         owner.execution = standby_execution
         await refresh_goal(ui, view)
-        await ui.until(lambda: status.display, why="the standby row back")
+        await ui.until(lambda: bar.execution_row.display, why="the standby row back")
 
 
 async def test_rejected_goal_edit_keeps_the_draft_and_the_retry_is_accepted(workspace):
