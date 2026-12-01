@@ -207,14 +207,15 @@ async def test_refused_goal_control_preserves_owner_state_and_composer(workspace
     async with workspace.app(size=(100, 35), notifications=True) as ui:
         owner, view, bar, _status = await shown_goal(workspace, ui)
         original = owner.goal
-        if command:
-            assert await CommandCatalog.execute(command, view)
-        else:
-            clear = goal_control(bar, ClearInteraction)
-            assert await ui.pilot.click(clear), "the real clear control must receive the click"
-        await ui.until(lambda: owner.requests == [("update", expected_action)],
-                       why="one goal-control request at the scripted owner")
-        await ui.until_shows("Goal action failed")
+        async with ui.reporting_error():
+            if command:
+                assert await CommandCatalog.execute(command, view)
+            else:
+                clear = goal_control(bar, ClearInteraction)
+                assert await ui.pilot.click(clear), "the real clear control must receive the click"
+            await ui.until(lambda: owner.requests == [("update", expected_action)],
+                           why="one goal-control request at the scripted owner")
+            await ui.until_shows("Goal action failed")
         assert sum(note.title == "Goal action failed" for note in ui.app._notifications) == 1
         assert owner.goal == original
         assert view.goal_display.snapshot == original
