@@ -1111,15 +1111,17 @@ class EscapeScenario(Scenario):
                         f"{target} back at its latest row", tenths=60)
             self.report(f"{step}b-{target}-escaped", **self.at_latest())
             # At the tail, a second Escape falls through (BackToBottom unavailable) to
-            # DismissAction → Standard.dismiss_input → the editor leaves focus. The draft
-            # stays; leaving the editor is what Escape does here.
+            # DismissAction. Without the resolve fix, BackToBottom eats the key.
             editor.setFocus()
-            editor.insertPlainText("draft stays, focus leaves")
+            editor.insertPlainText("draft stays")
             await asyncio.sleep(0.2)
+            ran_before = len(self.app.action_keys.ran)
             QTest.keyClick(editor, Qt.Key.Key_Escape)
-            await until(lambda: not editor.hasFocus(), f"{target} editor lost focus after Escape at tail", tenths=30)
-            self.report(f"{step}c-{target}-dismiss", draft=editor.toPlainText(),
-                        focus=editor.hasFocus(), **self.at_latest())
+            await asyncio.sleep(0.5)
+            ran = [type(a).__name__ for a in self.app.action_keys.ran[ran_before:]]
+            self.report(f"{step}c-{target}-dismiss", ran=ran, **self.at_latest())
+            assert "DismissAction" in ran, f"{target}: Escape at the tail ran {ran}, not DismissAction"
+            assert "BackToBottomAction" not in ran, f"{target}: BackToBottom ran while unavailable: {ran}"
 
 
 class WelcomeScenario(Scenario):
