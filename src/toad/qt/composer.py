@@ -745,7 +745,8 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtHintTargetSource):
         sends and Shift+Enter starts a line through their declared actions, as Textual's
         prompt bindings beat its text area. Declining the shortcut override lets the
         shortcut fire."""
-        if event.type() == QEvent.Type.ShortcutOverride and self.composer.host.app.action_keys.claims(event):
+        if event.type() == QEvent.Type.ShortcutOverride and self.composer.host.app.action_keys.claims(
+                event, workspace_keys=self.allows_application_commands):
             event.ignore()
             return True
         return super().event(event)

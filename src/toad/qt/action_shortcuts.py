@@ -131,13 +131,17 @@ class ActionKeys:
                       key=lambda bound: depth[id(bound.shortcut.parent())])
         return (*priority, *rest)
 
-    def claims(self, event: QKeyEvent) -> bool:
-        """Whether an available priority action on the focus path answers this key event.
+    def claims(self, event: QKeyEvent, *, workspace_keys: bool = False) -> bool:
+        """Whether an available action on the focus path takes this key event from the editor.
         A text control otherwise takes Enter, Shift+Enter or Ctrl+Y for its own editing before
         any shortcut sees them; Textual's prompt bindings are `priority` and beat its text
-        area, so an editor gives such a key up (`ComposerEditor.event`)."""
+        area, so an editor gives such a key up (`ComposerEditor.event`). An editor whose modal
+        command entry gives bare keys to the workspace (`workspace_keys`: Neovim's idle Normal
+        mode, `QtToadApp.workspace_takes_keys`) gives up every key an available action answers,
+        as Textual's prompt does through `allows_application_commands`: `f` opens hints there."""
         pressed = QKeySequence(event.keyCombination())
-        return any(bound.action.priority and bound.available() for bound in self.order([pressed]))
+        return any((workspace_keys or bound.action.priority) and bound.available()
+                   for bound in self.order([pressed]))
 
     def run(self, candidates: tuple[BoundAction, ...]) -> None:
         """Run the first candidate whose action is available where it is bound. An action

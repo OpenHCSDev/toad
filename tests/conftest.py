@@ -40,6 +40,14 @@ def pytest_addoption(parser):
                      help="Wall seconds one app test may take, once (no retries)")
 
 
+def wall_seconds(item) -> float:
+    """The wall seconds `item` may take: the run's `--test-timeout`, or more where the test
+    declares it needs more (`@pytest.mark.wall_seconds(N)`, a walk that drives the whole app)."""
+    declared = item.get_closest_marker("wall_seconds")
+    given = item.config.getoption("--test-timeout")
+    return max(given, declared.args[0]) if declared else given
+
+
 @pytest.fixture
 def launch_root(tmp_path):
     """The comms root the test's app selects: a private one; a module overrides it to need another."""
@@ -72,6 +80,14 @@ class OwnProcessTest(pytest.Item):
     paths, frozen heap), so two app tests never share an interpreter.
     """
 
+    @classmethod
+    def of(cls, item: pytest.Item) -> OwnProcessTest:
+        """`item` run in its own process, keeping the markers its function declares
+        (`wall_seconds`, `-m` selection)."""
+        own = cls.from_parent(item.parent, name=item.name)
+        own.own_markers.extend(item.own_markers)
+        return own
+
     def runtest(self):
         from support.processes import stop_test_children
         from support.template import AppTestTemplate
@@ -85,7 +101,7 @@ class OwnProcessTest(pytest.Item):
             template = config.stash[TEMPLATE] = AppTestTemplate(config.rootpath)
         try:
             child = template.run(self.nodeid, env=env, attempt=roots.attempt,
-                                 timeout=config.getoption("--test-timeout"))
+                                 timeout=wall_seconds(self))
         finally:
             # Closing the app leaves owners and helpers running; stop the ones this test started.
             asyncio.run(stop_test_children(str(roots.attempt), began))
@@ -109,8 +125,8 @@ def pytest_collection_modifyitems(config, items):
     if not config.args_source == config.ArgsSource.ARGS:
         for test in sorted(set(defects) - {item.nodeid for item in items}):
             warnings.warn(OrphanDefect(f"{defects[test]} Its test {test} no longer exists: the defect needs a new test."))
-    items[:] = [OwnProcessTest.from_parent(item.parent, name=item.name)
-                if "workspace" in getattr(item, "fixturenames", ()) else item for item in items]
+    items[:] = [OwnProcessTest.of(item) if "workspace" in getattr(item, "fixturenames", ()) else item
+                for item in items]
     for item in items:
         if note := defects.get(item.nodeid):
             item.add_report_section("call", "Recorded defect", note)
@@ -139,7 +155,7 @@ def pytest_pyfunc_call(pyfuncitem):
     arguments = {name: pyfuncitem.funcargs[name] for name in pyfuncitem._fixtureinfo.argnames}
 
     async def bounded():
-        async with asyncio.timeout(pyfuncitem.config.getoption("--test-timeout")):
+        async with asyncio.timeout(wall_seconds(pyfuncitem)):
             await pyfuncitem.obj(**arguments)
 
     asyncio.run(bounded())

@@ -100,7 +100,8 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 python_files = ["test_*.py"]
 addopts = "--strict-markers"
-markers = ["refactor_guard: permanent architecture deletion guards"]
+markers = ["refactor_guard: permanent architecture deletion guards",
+           "wall_seconds(n): this test needs n wall seconds, more than --test-timeout gives"]
 
 [tool.mypy]
 follow_untyped_imports = true

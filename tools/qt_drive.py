@@ -1044,25 +1044,28 @@ class JumpBackScenario(Scenario):
                     at_end=window.at_end)
         assert window.follows_tail and window.at_end, "the jump did not put the view at the end"
         assert not window.jump_bar.jump_shown, "at the end after a jump, the back-to-bottom bar is still shown"
-        # 3. Fling the history up (a real finger drag), tap the jump bar mid-fling,
-        # and assert the view settles at the end — scroll momentum is cancelled.
+        # 3. A fling still running when the bar is tapped. The bar is the window's child, not
+        # the viewport's, so QScroller never sees the tap; without `destination` stopping the
+        # momentum, the fling's next frames pull the view straight back up off the end.
+        # `scrollTo` runs the same kinetic scroll a finger's fling does (ScrollPrepare, then
+        # Scroll events), where an offscreen mouse drag starts none.
         viewport = window.viewport()
-        start = QPoint(viewport.width() // 2, int(viewport.height() * 0.3))
-        end = QPoint(viewport.width() // 2, int(viewport.height() * 0.9))
-        QTest.mousePress(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
-        for step in range(1, 7):
-            at = start + (end - start) * step / 6
-            QTest.mouseMove(viewport, QPoint(int(at.x()), int(at.y())))
-            await asyncio.sleep(0.016)
-        QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, end)
-        await asyncio.sleep(0.3)
-        if window.jump_bar.jump_shown:
-            QTest.mouseClick(window.jump_bar, Qt.MouseButton.LeftButton)
-            await asyncio.sleep(1.5)
-            self.report("3-fling-then-jump", bar=window.jump_bar.jump_shown,
-                        following=window.follows_tail, at_end=window.at_end)
-            assert window.follows_tail and window.at_end, (
-                "after a fling then a jump, the view did not settle at the end (momentum not cancelled)")
+        scroller = QScroller.scroller(viewport)
+        scroller.scrollTo(QPointF(0, max(0, window.scroll_y - viewport.height() * 4)), 2000)
+        await until(lambda: scroller.state() == QScroller.State.Scrolling and window.jump_bar.jump_shown,
+                    "a fling running up, the back-to-bottom bar shown")
+        moving = window.scroll_y
+        await asyncio.sleep(0.05)
+        assert scroller.state() == QScroller.State.Scrolling and window.scroll_y < moving, (
+            "the fling stopped before the tap: this step would test nothing")
+        QTest.mouseClick(window.jump_bar, Qt.MouseButton.LeftButton)
+        frames = []
+        for _ in range(8):
+            await asyncio.sleep(0.1)
+            frames.append((window.at_end, scroller.state().name))
+        self.report("3-fling-then-jump", frames=frames, bar=window.jump_bar.jump_shown)
+        assert all(at_end for at_end, _ in frames[2:]), (
+            f"tapped mid-fling, the view left the end again (momentum kept running): {frames}")
 
 
 class TallArrivalScenario(StickyScenario):
@@ -1683,6 +1686,25 @@ class ShippedScenario(ParticipantSteps):
         if self.app.hint_overlay.isVisible():
             self.app.hint_overlay.dismiss_hints()
 
+    async def back_to(self, target_name: str, label: str, where: str, pressed, results: list[str]) -> bool:
+        """After a key that navigated away, the page under test is opened again from its
+        sidebar row, as a person taps it. Not Back: a key that itself walks the visit
+        history (VisitedBack, PreviousTab) leaves Back pointing further away. Whether the
+        same view came back or a rebuilt one is recorded. False, with a fault, when the row
+        does not open it."""
+        if self.page.navigation_target.name == target_name:
+            return True
+        spelling, page = pressed
+        results.append(f"{where}:{spelling}->navigated to {self.page.navigation_target.name}")
+        try:
+            await self.open_named(target_name)
+        except TimeoutError:
+            self.faults.append(f"{label} {where}: after {spelling}, {target_name}'s row did not open it "
+                               f"again (on {self.page.navigation_target.name})")
+            return False
+        results.append(f"{where}:{spelling}->back to {'the same view' if self.page is page else 'a rebuilt view'}")
+        return True
+
     async def press_bound_keys(self, label: str) -> None:
         """Every key a live shortcut answers, pressed as a real key event with focus in the
         view's composer and again on its history, as a person would press it. Before each
@@ -1710,12 +1732,19 @@ class ShippedScenario(ParticipantSteps):
                 if parent.isVisible() and (parent is target or parent.isAncestorOf(target)):
                     for sequence in bound.shortcut.keys():
                         answered.setdefault(sequence.toString(), sequence)
+            previous = None
             for spelling, sequence in sorted(answered.items()):
+                # A key's navigation can land after the check that followed it (a tab opens
+                # over event-loop turns), so the page is checked again before every key.
+                if previous is not None and not await self.back_to(target_name, label, where, previous, results):
+                    break
                 page = self.page
-                assert page.navigation_target.name == target_name, (
-                    f"{label} {where}: page drifted to {page.navigation_target.name}")
                 page.messages.scroll_y = 0
                 await asyncio.sleep(0.3)
+                # A tab left and come back to has given its composer back to the workspace pool
+                # (`release_pooled_composer`); touching its placeholder mounts it, as a finger does.
+                if page.composer is None:
+                    page.mount_composer()
                 page.composer.editor.setPlainText("drafted by the shipped run")
                 target = current_targets()[where]
                 target.setFocus()
@@ -1737,18 +1766,15 @@ class ShippedScenario(ParticipantSteps):
                 if ran != expected:
                     self.faults.append(f"{label} {where}: {spelling} ran {ran or 'nothing'}; "
                                        f"the declared order runs {expected or 'nothing (none available)'}")
-                if self.page.navigation_target.name != target_name:
-                    results.append(f"{where}:{spelling}->navigated to {self.page.navigation_target.name}")
-                    self.app.go_back()
-                    await until(lambda: self.page is not self.app.workspace_sessions.home
-                                and not isinstance(self.page, QtOpeningSessionView)
-                                and self.page.navigation_target.name == target_name
-                                and self.page.composer is not None, f"return to {target_name}", tenths=50)
-                    if self.page.navigation_target.name != target_name:
-                        self.faults.append(f"{label} {where}: {spelling} navigated away and "
-                                           f"go_back did not return to {target_name}")
-                        break
-        self.page.composer.editor.clear()
+                previous = (spelling, page)
+                if not await self.back_to(target_name, label, where, previous, results):
+                    break
+            if previous is not None:
+                # The section's last key may still be navigating.
+                await asyncio.sleep(0.5)
+                await self.back_to(target_name, label, where, previous, results)
+        if self.page.composer is not None:
+            self.page.composer.editor.clear()
         self.report(label, pressed=results)
 
     async def run(self) -> None:
