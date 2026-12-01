@@ -177,7 +177,8 @@ def test_qt_provider_model_dialog_and_unified_thread_view_fork(tmp_path: Path) -
         app = SimpleNamespace(
             coordination_access=SimpleNamespace(
                 open_current=lambda: SimpleNamespace(core=_LocalCore())
-            )
+            ),
+            preparation=SimpleNamespace(run_thread=staticmethod(lambda fn: fn())),
         )
 
         def flash_success(self, text: str) -> None:

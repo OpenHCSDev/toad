@@ -9,6 +9,6 @@ from toad.textual_colours import TextualColours
 
 
 def test_textual_offers_the_terminal_schemes_too():
-    offered = TextualColours(SimpleNamespace()).schemes
+    offered = TextualColours(SimpleNamespace(frame_interval=1 / 60)).schemes
     assert any(scheme.from_terminal for scheme in SCHEMES)
     assert {scheme.name for scheme in SCHEMES} <= offered.keys()
