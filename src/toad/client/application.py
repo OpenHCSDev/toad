@@ -141,6 +141,11 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost):
     input_attention: InputAttention
     """The title that blinks while input is required; each frontend sets its own."""
 
+    @abstractmethod
+    def workspace_takes_keys(self) -> bool:
+        """Whether a bare key is the workspace's, not a text field's: a tab key (J, K, H, L)
+        moves between tabs only then."""
+
     def history_displayed(self) -> None:
         """A view's history was painted, in either frontend: the process's heap hears it
         (`toad.heap`). Only Textual's app told it until 2026-11-22; Qt's heap was never frozen

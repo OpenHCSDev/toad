@@ -398,8 +398,7 @@ class ConversationView(WireView, QtConversation, ConversationViewNavigation, Ses
     def mode(self) -> str:
         return self.entry.mode
 
-    def shown(self, window: QtToadApp, visited: Callable[[CommsTab], object]) -> None:
-        visited(self.entry.identity)
+    def shown(self, window: QtToadApp) -> None:
         self.attach_pooled_composer_if_warm()
         self.reload()
 
@@ -540,7 +539,11 @@ class QtWorkspaceViews(WorkspaceViews):
             QGuiApplication.inputMethod().hide()
         page = self.prepare(mode)
         self.pages.setCurrentWidget(page)
-        page.shown(self.app, visited)
+        page.shown(self.app)
+        # The tab's visit, from the tab itself: a thread opened from the sidebar has no
+        # session details, and each page reporting its own left thread tabs out of history.
+        if (entry := self.app.session_navigation.get(mode)) is not None:
+            visited(entry.identity)
         if not toad_platform.host.auto_focus_composer:
             self.app.clear_focus()
 
@@ -1430,12 +1433,17 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         await self.session_navigation.close_views()
         await self.close_neovim()
 
-    def hints_available(self) -> bool:
-        """Vimium UI hints yield while an IME-enabled text editor/search field owns keys."""
+    def workspace_takes_keys(self) -> bool:
+        """No text field holds the keyboard, or the composer's modal editor is in command entry
+        (Neovim's Normal mode), as Textual's prompt answers `allows_application_commands`."""
         focused = QApplication.focusWidget()
-        if focused is None:
-            return True
-        return not focused.testAttribute(Qt.WidgetAttribute.WA_InputMethodEnabled)
+        if isinstance(focused, ComposerEditor):
+            return focused.allows_application_commands
+        return focused is None or not focused.testAttribute(Qt.WidgetAttribute.WA_InputMethodEnabled)
+
+    def hints_available(self) -> bool:
+        """Vimium UI hints yield while a text field owns keys, as the tab keys do."""
+        return self.workspace_takes_keys()
 
     def action_show_hints(self) -> bool:
         return self.hint_overlay.open_for(PrimaryHint(), self.settings.ui.hint_labels)

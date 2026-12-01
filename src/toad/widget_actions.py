@@ -24,7 +24,7 @@ from formbridge.navigation_commands import SelectCursor
 from textual.navigation import MovesCursor, MovesHorizontalCursor
 
 from toad.app_node import ToadNode
-from toad.client.application_actions import ApplicationAction, DeclaredAction, ReplacesFrameworkAction
+from toad.client.application_actions import DeclaredAction, ReplacesFrameworkAction
 from toad.widget_contracts import (
     ActivatesContract,
     DismissibleContract,
@@ -81,16 +81,6 @@ class ExclusiveKeys:
     def permits_key_overlap(cls, other: KeyDeclarationType) -> bool:
         family = next(base for base in cls.__mro__ if ExclusiveKeys in base.__bases__)
         return issubclass(other, family)
-
-
-class VimWorkspaceAction(ApplicationAction, declared_name=None):
-    """Workspace commands precede editor bindings only in idle modal command entry."""
-
-    def key_available(self, app) -> bool:
-        if app.current_mode != "workspace":
-            return False
-        return (app.screen is app.workspace_screen
-                and app.screen.allows_application_commands)
 
 
 class DeclaredWidgetActions(ToadNode):

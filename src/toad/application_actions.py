@@ -8,19 +8,18 @@ from textual.widgets.text_area import VimMode
 
 from functools import partial
 from collections.abc import Iterator
-from typing import TYPE_CHECKING, Literal, Self
+from typing import TYPE_CHECKING, Self
 from textual.command import DiscoveryHit, Hit, Hits, Provider
 from agent_comms.nominal.field_codec import FieldCodec
 from toad.preferences import SETTINGS
 from toad.client.application_actions import (
+    WorkspaceKeyAction,
     ApplicationAction,
     ReplacesFrameworkAction,
     System,
     YieldingKey,
 )
-from toad.widget_actions import VimWorkspaceAction
 from toad.widgets.comms_transfer import Transfer, Transfers
-from toad.core.session_requests import SessionMove, SessionNavigate
 from toad.sidebar_placement import LeftSidebarEdge, RightSidebarEdge, SidebarEdge
 
 if TYPE_CHECKING:
@@ -100,47 +99,7 @@ class HelpQuitAction(ReplacesFrameworkAction, System, YieldingKey, ApplicationAc
         app.application.confirm_quit()
 
 
-class VimCycleTabAction(VimWorkspaceAction, declared_name=None):
-    direction: Literal[-1, 1]
-
-    async def apply(self, app: ToadApp) -> None:
-        await SessionNavigate(self.direction).apply(app.session_navigation)
-
-
-class VimNextTabAction(VimCycleTabAction):
-    """Select the next tab."""
-
-    keys = {VimMode: ("K",)}
-    direction = +1
-
-
-class VimPreviousTabAction(VimCycleTabAction):
-    """Select the previous tab."""
-
-    keys = {VimMode: ("J",)}
-    direction = -1
-
-
-class VimHistoryAction(VimWorkspaceAction, declared_name=None):
-    direction: Literal[-1, 1]
-
-    async def apply(self, app: ToadApp) -> None:
-        app.tab_order.navigate(self.direction)
-
-
-class VimHistoryBackAction(VimHistoryAction):
-    """Return to the previously visited tab."""
-    keys = {VimMode: ("H",)}
-    direction = -1
-
-
-class VimHistoryForwardAction(VimHistoryAction):
-    """Go forward through visited tabs."""
-    keys = {VimMode: ("L",)}
-    direction = +1
-
-
-class VimSidebarAction(VimWorkspaceAction, declared_name=None):
+class VimSidebarAction(WorkspaceKeyAction, declared_name=None):
     side: type[SidebarEdge]
 
     async def apply(self, app: ToadApp) -> None:
@@ -157,25 +116,6 @@ class VimRightSidebarAction(VimSidebarAction):
     """Toggle the sidebars on the right edge."""
     keys = {VimMode: ("ctrl+shift+l",)}
     side = RightSidebarEdge
-
-
-class VimMoveTabAction(VimWorkspaceAction, declared_name=None):
-    direction: Literal[-1, 1]
-
-    async def apply(self, app: ToadApp) -> None:
-        app.session_navigation.events.publish(SessionMove(app.selected_mode, self.direction))
-
-
-class VimMoveTabLeftAction(VimMoveTabAction):
-    """Move the selected tab left without selecting another tab."""
-    keys = {VimMode: ("ctrl+shift+j",)}
-    direction = -1
-
-
-class VimMoveTabRightAction(VimMoveTabAction):
-    """Move the selected tab right without selecting another tab."""
-    keys = {VimMode: ("ctrl+shift+k",)}
-    direction = +1
 
 
 class ApplicationCommands(Provider):
