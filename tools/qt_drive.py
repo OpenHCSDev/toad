@@ -204,12 +204,13 @@ class Scenario(DeclaredFamily, affix="Scenario"):
         await asyncio.sleep(0.2)
 
     async def open(self, row, label: str) -> None:
-        """Open a sidebar row and wait for its conversation to draw. Reopening the thread
-        that is already showing is a valid tap: the page doesn't change, so the wait
-        accepts it once it has rows."""
+        """Open a sidebar row and wait for its conversation to draw. Accepts the current
+        page when reopening the thread that is already showing (the page doesn't change),
+        and waits for a real switch when opening a different thread."""
         self.app.open_row(row)
         await until(lambda: self.page is not self.app.workspace_sessions.home
                     and not isinstance(self.page, QtOpeningSessionView)
+                    and self.page.thread_identity.thread_name() == row.target.name
                     and self.page.messages.model_rows.rowCount(), label)
         await asyncio.sleep(1.5)
 
