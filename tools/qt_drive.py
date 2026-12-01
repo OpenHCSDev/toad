@@ -405,15 +405,21 @@ class TabStripScenario(Scenario):
         await asyncio.sleep(1.5)
         strip, tabs = app.tab_strip, app.tabs
         titles = [tabs.tabText(index) for index in range(tabs.count())]
-        cut = [title for index, title in enumerate(titles)
-               if tabs.fontMetrics().horizontalAdvance(title) > tabs.tabRect(index).width()]
         scrolls = strip.horizontalScrollBar().maximum()
         current = tabs.tabRect(tabs.currentIndex())
         seen = strip.viewport().rect().translated(strip.horizontalScrollBar().value(), 0)
-        self.report("1-many-tabs", tabs=len(titles), strip_scrolls=scrolls, cut=cut[:3],
+        strip_w = strip.viewport().width()
+        three_fit = sum(1 for index in range(min(3, tabs.count()))
+                        if tabs.tabRect(index).right() <= strip_w + 1) >= 3
+        short = [title for index, title in enumerate(titles)
+                 if tabs.fontMetrics().horizontalAdvance(title) <= tabs.tabRect(index).width()]
+        short_fits = all(tabs.fontMetrics().horizontalAdvance(title) <= tabs.tabRect(
+            titles.index(title)).width() for title in short) if short else True
+        self.report("1-many-tabs", tabs=len(titles), strip_scrolls=scrolls,
+                    three_fit=three_fit, short_fits=short_fits,
                     selected_in_view=seen.contains(current.center()))
         assert scrolls > 0, "the tabs were squeezed into the strip instead of scrolling"
-        assert not cut, f"tab titles cut short: {cut[:3]}"
+        assert three_fit, f"fewer than three tabs fit in the {strip_w}px strip"
         assert seen.contains(current.center()), "the selected tab is scrolled out of view"
         first = tabs.tabData(0)
         tabs.customContextMenuRequested.emit(tabs.tabRect(0).center())

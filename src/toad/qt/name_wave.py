@@ -700,9 +700,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         text = self.tabText(index)
         text_w = ceil(self.title_line(text, bold=True).lineAt(0).naturalTextWidth())
         _btn_w, btn_h, _slot_w = self._close_slot_metrics()
-        chrome = self._tab_chrome_width()
-        char_cap = chrome + self.MAX_TITLE_CHARS * max(1, self.fontMetrics().averageCharWidth())
-        width = min(char_cap, chrome + max(8, text_w))
+        width = min(self._max_tab_width(), self._tab_chrome_width() + max(8, text_w))
         height = max(btn_h + 6, base.height())
         return QSize(width, height)
 
