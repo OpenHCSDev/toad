@@ -156,6 +156,7 @@ class PresentedWindow:
         return self._page_header
 
     def setVisible(self, visible: bool) -> None:  # noqa: N802 (Qt override)
+        placed = False
         if visible and not self.isVisible():
             host = self.presentation_host()
             presentation = QtWindowPresentation.for_width(window_width(host))
@@ -166,7 +167,10 @@ class PresentedWindow:
             presentation.present(self, host)
             if hasattr(self, "_default_size_applied"):
                 self._default_size_applied = True
+            placed = True
         super().setVisible(visible)
+        if placed:
+            self._presentation.place(self, self._presentation_host)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 (Qt override)
         """The app window resized or turned while this window shows: place it again."""
