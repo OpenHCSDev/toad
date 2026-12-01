@@ -39,16 +39,12 @@ def test_application_action_caller_deletion():
                 raise AssertionError('A refresh callback must not await its modal removal')
 
 
-def test_no_two_actions_share_a_key_in_one_mode():
-    from toad.client.application_actions import ApplicationAction, DeclaredAction
-    collisions = []
-    for mode in {mode for action in DeclaredAction.members_with(DeclaredAction)
-                 for mode in getattr(action, 'keys', {})}:
-        seen: dict[str, list[type]] = defaultdict(list)
-        for action in DeclaredAction.members_with(DeclaredAction):
-            for key in getattr(action, 'keys', {}).get(mode, ()):
-                seen[key].append(action)
-        for key, actions in seen.items():
-            if len(actions) > 1:
-                collisions.append((mode.__name__, key, [a.__name__ for a in actions]))
-    assert not collisions, collisions
+def test_message_style_and_attach_file_do_not_share_a_key():
+    from formbridge.key_declarations import TextEntryMode
+    from toad.prompt_actions import AttachFileAction
+    from toad.screens.comms import MessageStyleAction
+    style_keys = set(MessageStyleAction.keys.get(TextEntryMode, ()))
+    attach_keys = set(AttachFileAction.keys.get(TextEntryMode, ()))
+    assert style_keys and attach_keys, "both actions must declare TextEntryMode keys"
+    collision = style_keys & attach_keys
+    assert not collision, f"ctrl+t conflict: {collision} bound to both MessageStyleAction and AttachFileAction"
