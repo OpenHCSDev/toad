@@ -26,16 +26,29 @@ def drive(workspace: Workspace, scenario: str, *, seconds: float = 120, **variab
 def run(workspace: Workspace, script: Path, scenario: str, *, seconds: float, **variables: str) -> str:
     """Run a scenario of the real client in its own process. One that raises fails the test with
     everything it said."""
+    import json as _json
+
     out = workspace.roots.attempt / f"walk-{scenario}"
+    home = out / "home"
     environment = os.environ | {
         "QT_QPA_PLATFORM": "offscreen",
         "PYTHONPATH": os.pathsep.join((str(REPOSITORY / "src"), str(REPOSITORY))),
         "XDG_CONFIG_HOME": str(out / "config"), "XDG_STATE_HOME": str(out / "state"),
+        "HOME": str(home),
         "COMMS_ROOT": str(workspace.comms.root),
     } | variables
     environment.pop("DISPLAY", None)
     for variable in ("XDG_CONFIG_HOME", "XDG_STATE_HOME"):
         Path(environment[variable]).mkdir(parents=True)
+    home.mkdir(parents=True, exist_ok=True)
+    wal = home / ".cache" / "wal"
+    wal.mkdir(parents=True, exist_ok=True)
+    greys = [f"#{level:02x}{level:02x}{level:02x}" for level in range(0x10, 0x100, 0x10)]
+    palette = {f"color{index}": greys[index % len(greys)] for index in range(16)}
+    (wal / "colors.json").write_text(_json.dumps({
+        "wallpaper": "", "alpha": "100",
+        "special": {"background": "#101010", "foreground": "#e0e0e0", "cursor": "#e0e0e0"},
+        "colors": palette}))
     done = subprocess.run(
         [sys.executable, "-W", "ignore", str(script), scenario, str(out),
          "--comms-root", str(workspace.comms.root)],

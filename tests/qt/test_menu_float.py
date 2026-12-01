@@ -22,5 +22,6 @@ def test_menu_text_descenders_are_not_clipped(workspace):
 def test_menu_entries_match_their_declarations(workspace):
     """Right-click on a channel line, thread line, tab, message, and Comms relationship. Each
     draws exactly its declared menu entries."""
-    populate(workspace, extra_threads=("claude-a",))
-    drive(workspace, "menu_parity")
+    populate(workspace, extra_threads=("claude-a", "opus-personal-model"))
+    workspace.comms.messaging.send("scratch-peer", "claude-a", "a direct message")
+    drive(workspace, "menu_parity", seconds=180)

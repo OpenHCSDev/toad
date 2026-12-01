@@ -12,4 +12,6 @@ def test_channel_participants_and_double_tap(workspace):
     double-tap. No warning or error notices appear. Every notice is saved. A double-tap opens
     exactly one tab, not two."""
     populate(workspace, extra_threads=EXTRA)
-    drive(workspace, "participants")
+    for name in EXTRA:
+        workspace.comms.messaging.send("scratch-peer", name, f"message to {name}")
+    drive(workspace, "participants", seconds=180)
