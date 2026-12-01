@@ -22,7 +22,6 @@ def populate(workspace, *, channels: int = 60, directs: int = 40, tall: bool = T
         send("scratch-peer", "scratch-live-pipeline", f"direct message {index}")
     if scratch:
         workspace.thread("scratch-channel-peer", "scratch")
-        send("scratch-peer", "scratch-channel-peer", "a direct message")
         for index in range(scratch):
             send("scratch-channel-peer", "#scratch", f"scratch message {index}")
 

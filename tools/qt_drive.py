@@ -204,11 +204,11 @@ class Scenario(DeclaredFamily, affix="Scenario"):
         await asyncio.sleep(0.2)
 
     async def open(self, row, label: str) -> None:
-        """Open a sidebar row and wait for its conversation to draw."""
-        before = self.page
+        """Open a sidebar row and wait for its conversation to draw. Reopening the thread
+        that is already showing is a valid tap: the page doesn't change, so the wait
+        accepts it once it has rows."""
         self.app.open_row(row)
-        # The opening view stands in until the conversation's own view replaces it.
-        await until(lambda: self.page is not before and self.page is not self.app.workspace_sessions.home
+        await until(lambda: self.page is not self.app.workspace_sessions.home
                     and not isinstance(self.page, QtOpeningSessionView)
                     and self.page.messages.model_rows.rowCount(), label)
         await asyncio.sleep(1.5)
