@@ -2,13 +2,15 @@
 from __future__ import annotations
 
 import json
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 
 from agent_comms.nominal.field_codec import FieldCodec
 from formbridge.forms.declared_fields import DeclaredField
-from objectstate import ObjectState, ObjectStateRegistry, ScopeKey
+from formbridge.forms.placeholder_wording import PlaceholderWording
+from objectstate import LazyDefaultPlaceholderService, ObjectState, ObjectStateRegistry, ScopeKey
 from objectstate.lazy_factory import LazyDataclassFactory
 from pydantic import JsonValue
 
@@ -23,6 +25,29 @@ from toad.setting_declarations import Effect, SettingsDeclaration
 class ObjectSettingsDocument:
     identity: TabIdentity
     values: dict[str, JsonValue]
+
+
+class SourcedState(ObjectState, ABC):
+    """A settings state that says where each of its values comes from: a view's settings
+    over the global ones, or a scope of Core's agent settings over its ancestors."""
+
+    @abstractmethod
+    def source_text(self, path: str) -> str:
+        """Where the value at ``path`` comes from, in the words the TUI's source line uses."""
+
+
+class SourcedStateWording(PlaceholderWording):
+    """A form over a `SourcedState`: each label names its value's source, and an unset field
+    previews the value it inherits in Core's own spelling ("low", not the class)."""
+
+    def text(self, state: SourcedState, path: str, value: object) -> str:
+        encoded = None if value is None else FieldCodec.encode(value)
+        if encoded is None:
+            return LazyDefaultPlaceholderService._format_placeholder_text(None, "")
+        return encoded if isinstance(encoded, str) else json.dumps(encoded)
+
+    def source(self, state: SourcedState, path: str) -> str:
+        return state.source_text(path)
 
 
 class ObjectSettingField(DeclaredField):
@@ -46,9 +71,7 @@ class ObjectSettingField(DeclaredField):
 
     @property
     def source_text(self) -> str:
-        if self.overridden:
-            return "Override for this object"
-        return "Inherited from global defaults" if self.allows_override else "Global setting · applies to every view"
+        return self.state.source_text(self.path.value)
 
     @property
     def source_detail(self) -> str:
@@ -56,22 +79,13 @@ class ObjectSettingField(DeclaredField):
         return f"{owner.__module__}.{owner.__qualname__} · {scope or 'global'}"
 
     def reset(self) -> None:
-        """The writer resets its actual parameter to that parameter's signature default."""
-        state = self.state if self.allows_override else self.state.defaults
-        state.reset_parameter(self.path.value)
-        if state is self.state.defaults:
-            self.state.global_settings.save_sync()
-
-    def edit(self, value):
-        if self.allows_override:
-            return super().edit(value)
-        result = DeclaredField(self.state.defaults, self.path).edit(value)
-        self.state.global_settings.save_sync()
-        return result
+        """Back to the signature default; the state decides which scope that writes to."""
+        self.state.reset_parameter(self.path.value)
 
 
-class ObjectConfiguration(ObjectState):
-    """One view's explicit values; unassigned fields follow its live defaults."""
+class ObjectConfiguration(SourcedState):
+    """One view's explicit values; unassigned fields follow its live defaults. A setting the
+    view may not override is the global one: writing it here writes the global settings."""
 
     def __init__(self, identity: TabIdentity, global_settings: SavedSettings,
                  directory: Path, owner: ViewSettingsOwner) -> None:
@@ -125,10 +139,33 @@ class ObjectConfiguration(ObjectState):
         return (issubclass(owner, SettingsDeclaration)
                 and owner.admits_field(field.path.field_name, self.owner))
 
+    @cached_property
+    def global_paths(self) -> frozenset[str]:
+        """The settings this view shows but may not override: they apply to every view."""
+        return frozenset(path.value for path in self.parameter_structure.leaf_paths()) - self.editable_paths
+
+    def source_text(self, path: str) -> str:
+        if path in self.global_paths:
+            return "Global setting · applies to every view"
+        if self.parameters[path] is not None:
+            return "Override for this object"
+        return "Inherited from global defaults"
+
     def update_parameter(self, param_name: str, value: object) -> set[str]:
+        if param_name in self.global_paths:
+            changed = self.defaults.update_parameter(param_name, value)
+            self.global_settings.save_sync()
+            return changed
         if param_name not in self.editable_paths:
             raise ValueError(f"{param_name} cannot be overridden for {self.identity}")
         return super().update_parameter(param_name, value)
+
+    def reset_parameter(self, param_name: str) -> None:
+        if param_name in self.global_paths:
+            self.defaults.reset_parameter(param_name)
+            self.global_settings.save_sync()
+            return
+        super().reset_parameter(param_name)
 
     def apply_changes(self, paths: set[str]) -> None:
         for path in paths & self.editable_paths:

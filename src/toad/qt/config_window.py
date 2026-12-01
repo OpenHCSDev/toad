@@ -25,7 +25,8 @@ from pyqt_reactive.windows.config_window import (
 
 from formbridge.forms.placeholder_wording import PlaceholderWording
 
-from toad.client.agent_settings_state import AgentSettingsChain, ChainSourceWording
+from toad.client.agent_settings_state import AgentSettingsChain
+from toad.object_configuration import SourcedStateWording
 from toad.qt.presented_window import PresentedWindow
 
 
@@ -45,7 +46,7 @@ class ScopedConfigTabSpec(ConfigWindowTabSpec):
     """``ConfigWindowTabSpec`` for one state of an agent settings chain: labelled by its
     scope, its inherited values worded by the scope that supplies each."""
 
-    placeholder_wording: PlaceholderWording = ChainSourceWording()
+    placeholder_wording: PlaceholderWording = SourcedStateWording()
 
     @property
     def label(self) -> str:

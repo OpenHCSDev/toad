@@ -55,7 +55,7 @@ from toad.navigation_target import (
 )
 from toad.preferences import SavedSettings, ToadSettings
 from toad.qt.config_window import ToadConfigWindow
-from toad.qt.placement import QtAgentSettingsProperties
+from toad.qt.placement import QtAgentSettingsProperties, sourced_form
 from toad.qt.settings_screen import QtSettingsScreen
 
 
@@ -115,7 +115,7 @@ def test_agent_settings_chain_inheritance_provenance_reset_and_forms(
 
         # Both Qt (the sidebar panel's form) and Textual render all 14 GlobalAgentSettings
         # fields (thread + cli_inbox + rule_gate), each a choice where the TUI offers one.
-        qt_form = QtAgentSettingsProperties.scope_form(thread_state)
+        qt_form = sourced_form(thread_state)
         tui_form = ObjectFormView.whole(thread_state)
         assert len(tui_form.values) == 14
         assert isinstance(tui_form.values["thread.model"].editor, ChoicesEditor)

@@ -18,6 +18,7 @@ from agent_comms.registry.agent_settings_wire import (
     ThreadSettingsScope,
 )
 from formbridge.animation.flash_coordinator import FlashCoordinator
+from formbridge.flash_trace import FlashTrace
 from formbridge.managers.abstract_manager import AbstractManager
 from formbridge.managers.item_hooks import AttributeItemIdProjection, ManagerItemHooks
 from formbridge.managers.state_binding import ManagerStateBinding
@@ -25,19 +26,13 @@ from formbridge.managers.workflows import ManagerDeletionWorkflow
 from objectstate import set_base_config_type
 from PySide6.QtWidgets import QApplication
 from textual.app import ComposeResult
-from ui_theme.catalog import SCHEMES
 
 from toad.client.agent_settings_state import AgentSettingsChain
-from toad.client.form_flash import FormFlashSurface
 from toad.forms.abstract_manager import TextualAbstractManagerWidget
 from toad.forms.flash_surface import TextualFlashSurface
 from toad.forms.object_configuration import ObjectFormView
-from toad.markdown_links import LinkContext
-from toad.patch import DiffSettings
 from toad.preferences import ToadSettings
-from toad.qt.flash_surface import QtFlashSurface
-from toad.qt.forms import QtObjectFormView
-from toad.qt.lines import QtLineRenderer
+from toad.qt.placement import sourced_form
 from toad.textual_colours import ThemedApp
 
 
@@ -96,8 +91,10 @@ def _qt_app() -> QApplication:
     return QApplication.instance() or QApplication([])
 
 
-def test_qt_object_form_flashes_through_formbridge_coordinator(tmp_path: Path) -> None:
-    _qt_app()
+def test_qt_agent_scope_form_flashes_the_setting_an_ancestor_changes(tmp_path: Path) -> None:
+    """The sidebar's agent settings form (OpenHCS's) flashes a setting whose inherited value
+    an ancestor scope just changed, and only that setting."""
+    app = _qt_app()
     core_settings = AgentSettings.at(tmp_path)
     project_scope = ProjectSettingsScope("agent-comms")
     channel_scope = ChannelSettingsScope("agent-comms", "#comms")
@@ -108,33 +105,22 @@ def test_qt_object_form_flashes_through_formbridge_coordinator(tmp_path: Path) -
     try:
         thread_state = chain.state_for(thread_scope)
         project_state = chain.state_for(project_scope)
-        form = QtObjectFormView.whole(thread_state)
-        renderer = QtLineRenderer(SCHEMES[0], LinkContext(None, ()), DiffSettings())
-        form.theme(renderer)
-        form.body.show()
-        form.follow_state()
+        form = sourced_form(thread_state)
+        form.show()
+        for _ in range(100):
+            app.processEvents()
+        already = len(FlashTrace.recent())
 
-        assert isinstance(form.flash_surface, QtFlashSurface)
-        assert isinstance(form.flash_surface, FormFlashSurface)
-
-        # Cascade an ancestor edit from Project -> Thread: Thread's QtObjectFormView queues a flash!
         project_state.field("thread.thinking_level").edit(LowThinkingLevel)
-        coordinator = form.flash_surface.coordinator
-        assert coordinator.is_flashing("thread.thinking_level")
-
-        # Advance the shared FlashCoordinator through fade-in, peak admission, hold, fade-out, complete.
-        t0 = coordinator._playbacks["thread.thinking_level"].phase_started_at
-        active = coordinator.step(now=t0 + 0.05)
-        assert "thread.thinking_level" in active
-        assert "rgba(" in form.values["thread.thinking_level"].widget.styleSheet()
-
-        coordinator.step(now=t0 + 0.25)  # peak alpha=255 admitted -> enters HoldPhase
-        coordinator.step(now=t0 + 0.35)  # HoldPhase -> FadeOutPhase
-        coordinator.step(now=t0 + 1.50)  # FadeOutPhase -> CompletePhase
-        assert not coordinator.is_flashing("thread.thinking_level")
-        assert form.values["thread.thinking_level"].widget.styleSheet() == ""
-
-        form.leave_state()
+        for _ in range(20):
+            app.processEvents()
+        flashed = {
+            dict(record.fields)["path"]
+            for record in FlashTrace.recent()[already:]
+            if record.event == "form.leaf_flash.start"
+        }
+        assert flashed == {"thread.thinking_level"}, flashed
+        form.deleteLater()
     finally:
         chain.close()
 
