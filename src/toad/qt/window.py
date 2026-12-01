@@ -1131,19 +1131,24 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         self._ensure_tab_visible(index)
 
     def _tab_range_changed(self, _minimum: int, _maximum: int) -> None:
-        if self._pending_tab_scroll is not None and 0 <= self._pending_tab_scroll < self.tabs.count():
-            print(f"  _tab_range_changed: pending={self._pending_tab_scroll} range=({_minimum},{_maximum}) "
-                  f"bar_width={self.tabs.width()} rect={self.tabs.tabRect(self._pending_tab_scroll).getRect()} "
-                  f"scroll={self.tab_strip.horizontalScrollBar().value()}", flush=True)
-            self._ensure_tab_visible(self._pending_tab_scroll)
+        index = self._pending_tab_scroll
+        if index is None:
+            index = self.tabs.currentIndex()
+        if 0 <= index < self.tabs.count():
+            self._ensure_tab_visible(index)
 
     def _ensure_tab_visible(self, index: int) -> None:
         rect = self.tabs.tabRect(index)
+        if rect.width() <= 0:
+            self._pending_tab_scroll = index
+            return
         self.tab_strip.ensureVisible(rect.center().x(), rect.center().y(), rect.width() // 2 + UiGap.dialog, 0)
         strip = self.tab_strip
         seen = strip.viewport().rect().translated(strip.horizontalScrollBar().value(), 0)
         if seen.contains(rect.center()):
             self._pending_tab_scroll = None
+        else:
+            self._pending_tab_scroll = index
 
     def paint_chrome_colours(self) -> None:
         """Delegate chrome theming to each widget's inherited colour declarations (`SidebarSurface`,
