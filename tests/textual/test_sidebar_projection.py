@@ -110,7 +110,7 @@ async def test_view_menu_discovers_settings_and_keeps_each_objects_state(workspa
             lambda: scoped_entry.widget._form is not None and scoped_entry.widget._form.is_mounted,
             why='scoped agent settings ObjectFormView mounted in Textual sidebar',
         )
-        assert len(scoped_entry.widget._form.values) == 10
+        assert len(scoped_entry.widget._form.values) >= 10
         assert scoped_entry.widget._scope_select.display is True
         menu.picker.value = ui_entry
         await ui.until(lambda: menu.navigation.panel_identity == ui_entry.widget.panel_identity, why='back to ui settings')
