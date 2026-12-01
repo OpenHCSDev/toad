@@ -219,15 +219,13 @@ class QtThreadView(
         difference; mounting, refreshing and publishing remain one inherited lifecycle.
         """
 
-    def shown(self, window, visited) -> None:
+    def shown(self, window) -> None:
         """Attach and publish the selected thread through one nominal lifecycle.
 
         A zero-delay timer cannot represent attachment: on Android it could run before the
         restored widget had a parent, return, and leave history blank until a later message
         caused another publication.  Page selection is the actual attachment boundary.
         """
-        if self.session_details is not None:
-            visited(self.session_details.identity)
         self.attach_pooled_composer_if_warm()
         self._mount_transcript()
         self.activate_selected_thread()

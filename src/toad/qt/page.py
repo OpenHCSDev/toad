@@ -11,10 +11,8 @@ chain so both views can inherit it without the cycle.
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from toad.client.tab_identity.kinds import CommsTab
 from toad.navigation_context import NavigationOwner, NoNavigationOwner
 
 if TYPE_CHECKING:
@@ -49,13 +47,13 @@ class Page:
         """The enclosing window resized or its safe-area margins changed; pages without a
         composer have nothing to refit."""
 
-    def shown(self, window: QtToadApp, visited: Callable[[CommsTab], object]) -> None:
-        """Selected: read again; a tab passes its identity to the visit history."""
+    def shown(self, window: QtToadApp) -> None:
+        """Selected: read again."""
         self.reload()
 
 
 class NonTranscriptPage(Page):
     """Pages whose shown hook marks no transcript active."""
 
-    def shown(self, window: QtToadApp, visited: Callable[[CommsTab], object]) -> None:
+    def shown(self, window: QtToadApp) -> None:
         ...

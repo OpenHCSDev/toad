@@ -9,7 +9,7 @@ import inspect
 from abc import abstractmethod
 from collections.abc import Iterator, Mapping
 from types import MappingProxyType
-from typing import ClassVar, Generic, Self, TypeVar, cast
+from typing import Literal, ClassVar, Generic, Self, TypeVar, cast
 
 from agent_comms.nominal.declared_family import (
     DeclaredFamily,
@@ -20,10 +20,12 @@ from agent_comms.nominal.declared_family import (
 from agent_comms.planning.command import Command
 from formbridge.key_declarations import InputMode, KeyDeclaration, KeyDeclarationType, TextEntryMode
 from formbridge.operations import OperationKind
+from textual.document._editing import VimMode
 
 from toad.client.application import ClientApplication
 from toad.client.pending import ActionRunning, awaited
 from toad.client.transfers import Transfer
+from toad.core.session_requests import SessionMove, SessionNavigate
 from toad.session_navigation import ChannelsReveal
 
 
@@ -440,6 +442,77 @@ class TransferMenuAction(OpensWindow, ApplicationAction):
 
     async def apply(self, app: ClientApplication) -> None:
         app.open_transfer(self.kind)
+
+
+class WorkspaceKeyAction(ApplicationAction, declared_name=None):
+    """A workspace command at a bare key: it precedes the editor's bindings only while the
+    application, not a text field, takes keys (`ClientApplication.workspace_takes_keys`)."""
+
+    def key_available(self, app: ClientApplication) -> bool:
+        return app.workspace_takes_keys()
+
+
+class CycleTabAction(WorkspaceKeyAction, declared_name=None):
+    direction: Literal[-1, 1]
+
+    async def apply(self, app: ClientApplication) -> None:
+        await SessionNavigate(self.direction).apply(app.session_navigation)
+
+
+class NextTabAction(CycleTabAction):
+    """Select the next tab."""
+
+    keys = {VimMode: ("K",)}
+    direction = +1
+
+
+class PreviousTabAction(CycleTabAction):
+    """Select the previous tab."""
+
+    keys = {VimMode: ("J",)}
+    direction = -1
+
+
+class VisitedTabAction(WorkspaceKeyAction, declared_name=None):
+    direction: Literal[-1, 1]
+
+    async def apply(self, app: ClientApplication) -> None:
+        app.tab_order.navigate(self.direction)
+
+
+class VisitedBackAction(VisitedTabAction):
+    """Return to the previously visited tab."""
+
+    keys = {VimMode: ("H",)}
+    direction = -1
+
+
+class VisitedForwardAction(VisitedTabAction):
+    """Go forward through visited tabs."""
+
+    keys = {VimMode: ("L",)}
+    direction = +1
+
+
+class MoveTabAction(WorkspaceKeyAction, declared_name=None):
+    direction: Literal[-1, 1]
+
+    async def apply(self, app: ClientApplication) -> None:
+        app.session_navigation.events.publish(SessionMove(app.selected_mode, self.direction))
+
+
+class MoveTabLeftAction(MoveTabAction):
+    """Move the selected tab left without selecting another tab."""
+
+    keys = {VimMode: ("ctrl+shift+j",)}
+    direction = -1
+
+
+class MoveTabRightAction(MoveTabAction):
+    """Move the selected tab right without selecting another tab."""
+
+    keys = {VimMode: ("ctrl+shift+k",)}
+    direction = +1
 
 
 class QuitAction(LastInMenu, ReplacesFrameworkAction, ApplicationAction):
