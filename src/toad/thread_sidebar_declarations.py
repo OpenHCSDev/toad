@@ -108,10 +108,16 @@ class ThreadSidebarContents[Entry](metaclass=AbstractHooksMeta):
     def setting_entries(self, view) -> Iterable[Entry]:
         """One entry per setting ``view`` lists, as this frontend draws it."""
 
+    @abstractmethod
+    def session_settings_entry(self, view) -> Entry:
+        """The settings ``view``'s agent session advertised (`SessionSettingsPanel`), as this
+        frontend draws them. Listed only for a view whose sources present an agent session."""
+
     def thread_entries(self, view) -> tuple[Entry, ...]:
         return (
             *self.roster_entries(),
             *self.view_action_entries(view),
             *self.agent_settings_entries(view),
             *self.setting_entries(view),
+            *view.session_settings_entries(self),
         )

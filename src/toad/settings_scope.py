@@ -25,6 +25,11 @@ class SettingsScope(SettingsReader):
 class ViewSettingsScope(ViewSettingsOwner, SettingsScope):
     """A file, thread or channel owns its display overrides."""
 
+    def session_settings_entries(self, contents) -> tuple:
+        """A view lists no agent session settings unless it is bound to a session's sources
+        (`BoundSources`, ahead of this class in an agent view's MRO), as `SessionScope`."""
+        return ()
+
     @property
     @abstractmethod
     def configuration_panels(self): ...

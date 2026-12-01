@@ -1424,6 +1424,10 @@ class ThreadSidebar(ThreadSidebarContents[SideBar.Panel], SideBar):
     def setting_entries(self, view):
         return view.configuration_panels
 
+    def session_settings_entry(self, view):
+        from toad.configured_view import AgentProperties
+        return AgentProperties.panel(view)
+
     def _compose_panels(self):
         yield PanelMenu(self.panel_entries(), self.navigation, self.query_ancestor(ViewSettingsScope))
 

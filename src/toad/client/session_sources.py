@@ -50,6 +50,10 @@ class SessionSources(ConversationSources, NativeQueueSource):
     def agent_info(self, conversation) -> str:
         return "shell"
 
+    def session_settings_entries(self, contents, view) -> tuple:
+        """An operational view's agent advertises its settings through ACP."""
+        return (contents.session_settings_entry(view),)
+
     def thread_presented(self, conversation) -> None:
         """A native agent reports its configuration through ACP."""
 
@@ -113,6 +117,10 @@ class MailboxSources(MailboxSent, BusQueueSource, SessionSources):
     def __init__(self) -> None:
         super().__init__()
         self.goal_sources: dict[ThreadIncarnation, CommsGoalSource] = {}
+
+    def session_settings_entries(self, contents, view) -> tuple:
+        """A CLI's inbox has no ACP session to advertise settings."""
+        return ()
 
     def goal_source(self, conversation) -> GoalSource:
         """A CLI has no agent connection: its goal is the one the bus holds for its inbox, read
