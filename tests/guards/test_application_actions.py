@@ -1,5 +1,6 @@
 """Application declarations cannot regress to root actions, stores or rosters."""
 import ast
+from collections import defaultdict
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[2]/'src/toad'
@@ -36,3 +37,14 @@ def test_application_action_caller_deletion():
             case ast.Call(func=ast.Attribute(attr='call_after_refresh'),
                           args=[ast.Attribute(attr='dismiss'), *_]):
                 raise AssertionError('A refresh callback must not await its modal removal')
+
+
+def test_message_style_and_attach_file_do_not_share_a_key():
+    from formbridge.key_declarations import TextEntryMode
+    from toad.prompt_actions import AttachFileAction
+    from toad.screens.comms import MessageStyleAction
+    style_keys = set(MessageStyleAction.keys.get(TextEntryMode, ()))
+    attach_keys = set(AttachFileAction.keys.get(TextEntryMode, ()))
+    assert style_keys and attach_keys, "both actions must declare TextEntryMode keys"
+    collision = style_keys & attach_keys
+    assert not collision, f"ctrl+t conflict: {collision} bound to both MessageStyleAction and AttachFileAction"
