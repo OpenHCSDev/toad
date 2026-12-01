@@ -31,7 +31,7 @@ ONE_COMPLETED = {"entries": [ALL_COMPLETED["entries"][0]]}
 def all_complete(plan: Plan) -> bool:
     """Every entry of a non-empty plan is complete; the plan's entries own this."""
     from toad.plan import CompletedPlanStatus
-    return bool(plan.entries) and all(isinstance(entry.status, CompletedPlanStatus) for entry in plan.entries)
+    return bool(plan.entries) and all(entry.status is CompletedPlanStatus for entry in plan.entries)
 
 
 async def reveal(ui, source):
