@@ -1,5 +1,6 @@
 """Application declarations cannot regress to root actions, stores or rosters."""
 import ast
+from collections import defaultdict
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[2]/'src/toad'
@@ -36,3 +37,18 @@ def test_application_action_caller_deletion():
             case ast.Call(func=ast.Attribute(attr='call_after_refresh'),
                           args=[ast.Attribute(attr='dismiss'), *_]):
                 raise AssertionError('A refresh callback must not await its modal removal')
+
+
+def test_no_two_actions_share_a_key_in_one_mode():
+    from toad.client.application_actions import ApplicationAction, DeclaredAction
+    collisions = []
+    for mode in {mode for action in DeclaredAction.members_with(DeclaredAction)
+                 for mode in getattr(action, 'keys', {})}:
+        seen: dict[str, list[type]] = defaultdict(list)
+        for action in DeclaredAction.members_with(DeclaredAction):
+            for key in getattr(action, 'keys', {}).get(mode, ()):
+                seen[key].append(action)
+        for key, actions in seen.items():
+            if len(actions) > 1:
+                collisions.append((mode.__name__, key, [a.__name__ for a in actions]))
+    assert not collisions, collisions

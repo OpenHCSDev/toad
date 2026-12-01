@@ -61,7 +61,7 @@ class MessageAction(Action, affix="Action"):
 class AttachFileAction(MessageAction):
     """Attach a file to the message: the picker the file picker setting names opens."""
 
-    keys = {TextEntryMode: ("ctrl+t",)}
+    keys = {TextEntryMode: ("ctrl+shift+a",)}
     title = "Attach"
 
     def available(self, editor):

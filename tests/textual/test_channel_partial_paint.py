@@ -1,7 +1,11 @@
 """Textual-facing: read marks follow the message text the viewport has painted; scrolling the window reveals the rest."""
 
 from agent_comms.messaging.read_basis import ChannelConversation
+from formbridge.key_declarations import TextEntryMode
 from support.painted_app import PaintedApp
+from toad.screens.comms import MessageStyleAction
+
+STYLE_KEY = MessageStyleAction.keys[TextEntryMode][0]
 
 
 async def test_partial_viewport_marks_only_painted_text_and_scrolling_marks_the_remaining_messages(workspace):
@@ -72,10 +76,10 @@ async def test_partial_viewport_marks_only_painted_text_and_scrolling_marks_the_
         history.show_fragment(latest)
         await ui.until(lambda: ui.shows("row 7"), why="the newest message head")
         recorded = tuple(fragment.message.view_key for fragment in history.fragments)
-        await ui.press("ctrl+t")
+        await ui.press(STYLE_KEY)
         await ui.until(lambda: isinstance(history.page_source.loader.style, MarkdownMessageStyle), why="the Markdown style")
         assert ui.shows("row 7")
-        await ui.press("ctrl+t")
+        await ui.press(STYLE_KEY)
         await ui.until(lambda: isinstance(history.page_source.loader.style, IrcMessageStyle), why="the IRC style")
         assert tuple(fragment.message.view_key for fragment in history.fragments) == recorded
         cursor = ledger.cursor(viewer, snapshot).for_conversation(channel)
