@@ -185,7 +185,15 @@ class QtInfoBar(QtSettingVisibility, QWidget, setting="ui.info_bar", metaclass=P
         layout.addStretch(0)
         layout.addWidget(self.status)
         layout.addWidget(self.badge)
-        margins = layout.contentsMargins()
+        self._sync_line_height()
+
+    def changeEvent(self, event) -> None:  # noqa: N802
+        super().changeEvent(event)
+        if event.type() == event.Type.FontChange:
+            self._sync_line_height()
+
+    def _sync_line_height(self) -> None:
+        margins = self.layout().contentsMargins()
         self.setFixedHeight(self.fontMetrics().height() + margins.top() + margins.bottom())
 
     def sync_visibility(self) -> None:

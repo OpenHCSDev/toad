@@ -749,6 +749,7 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         strip_hbar.valueChanged.connect(self.tab_scrollbar.setValue)
         self.tab_scrollbar.valueChanged.connect(strip_hbar.setValue)
         self._pending_tab_scroll: int | None = None
+        QScroller.scroller(self.tab_strip.viewport()).stateChanged.connect(self._tab_scroller_settled)
         self.tab_column = QWidget(self)
         self.tab_column.setObjectName("toad-tab-column")
         tab_column_layout = QVBoxLayout(self.tab_column)
@@ -1128,14 +1129,22 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
 
     def _scroll_tab_into_view(self, index: int) -> None:
         self._pending_tab_scroll = index
-        self._ensure_tab_visible(index)
+        scroller = QScroller.scroller(self.tab_strip.viewport())
+        if scroller.state() == QScroller.State.Inactive:
+            self._ensure_tab_visible(index)
+
+    def _tab_scroller_settled(self, state) -> None:
+        if state == QScroller.State.Inactive and self._pending_tab_scroll is not None:
+            self._ensure_tab_visible(self._pending_tab_scroll)
 
     def _tab_range_changed(self, _minimum: int, _maximum: int) -> None:
         index = self._pending_tab_scroll
         if index is None:
             index = self.tabs.currentIndex()
         if 0 <= index < self.tabs.count():
-            self._ensure_tab_visible(index)
+            scroller = QScroller.scroller(self.tab_strip.viewport())
+            if scroller.state() == QScroller.State.Inactive:
+                self._ensure_tab_visible(index)
 
     def _ensure_tab_visible(self, index: int) -> None:
         rect = self.tabs.tabRect(index)
