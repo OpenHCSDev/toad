@@ -45,11 +45,12 @@ async def test_plain_page_keys_scroll_a_quarter_page(workspace):
         await ui.step()
         cursor, text = editor.cursor_location, editor.text
         # Earlier pages load above the reader while it moves, and restoration
-        # keeps the content where it was: travel is measured on the content.
-        fragment = history.visible_fragments()[0]
-
+        # keeps the content where it was: travel is measured on scroll_y,
+        # which tracks the anchor fragment. Using a visible fragment's top
+        # row would break when an older page merges a header into a
+        # continuation of the previous sender.
         def row():
-            return history.fragment_shown(fragment).top(-1)
+            return window.scroll_y
 
         before = row()
         distance = max(1, window.scrollable_content_region.height // 4)
