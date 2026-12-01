@@ -22,7 +22,7 @@ from textual.actions import StyleAction
 from textual.errors import NoWidget
 from textual.geometry import Offset
 
-from support.agents import AppAgents, command
+from support.agents import AppAgents, command, peer
 from toad import paths
 from toad.navigation_context import NavigationContext
 from toad.session_actions import ReturnToViewAction
@@ -38,12 +38,12 @@ if TYPE_CHECKING:
 
 async def saved_tab(app: ToadApp) -> AcpTab:
     """A test-made native session is saved the way launch saves one, with the app's agent;
-    a session with no agent saves an inert one."""
+    a session with no agent saves an inert peer that handles initialize and stays alive."""
     from toad.launch_binding import AgentAttached
 
     binding = app.agent_binding
     agent = (binding.agent if isinstance(binding, AgentAttached)
-             else command("true", name="Test session", identity="test-session"))
+             else peer("echo", name="Test session", identity="test-session"))
     return await app.session_navigation.saved(agent, app.project_dir)
 
 
