@@ -5,7 +5,8 @@ import os
 import signal
 
 from agent_comms.execution.launch_runtime import LaunchRuntime
-from agent_comms.execution.root_runtime import RootRuntime, RootRuntimeStore
+from agent_comms.execution.root_host_store import RootHostStore
+from agent_comms.execution.root_runtime import RootRuntime
 from agent_comms.projects.checkouts import Checkout
 
 from toad.app import ToadApp
@@ -38,7 +39,7 @@ async def test_relaunch_moves_to_the_runtime_that_owns_its_root(workspace, tmp_p
     owner = LaunchRuntime.at_prefix(tmp_path / "installed")
 
     def publish(root) -> None:
-        RootRuntimeStore.at(root).retire_host()
+        RootHostStore.at(root).retire_host()
         RootRuntime.publish(root, owner)
 
     assert await relaunched_onto(workspace, publish) == Succeeded(owner)
