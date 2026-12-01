@@ -21,6 +21,8 @@ from agent_comms.registry.thread_text import ForkedParent
 from agent_comms.registry.threads import NativeThread
 from agent_comms.transport.served_tools.served import ServedRequest
 from agent_comms.transport.tool_caller import HumanCaller
+
+from toad.work_preparation import ThreadScheduler
 from PySide6.QtWidgets import QApplication, QWidget
 
 from toad.client.model_selection import (
@@ -177,7 +179,8 @@ def test_qt_provider_model_dialog_and_unified_thread_view_fork(tmp_path: Path) -
         app = SimpleNamespace(
             coordination_access=SimpleNamespace(
                 open_current=lambda: SimpleNamespace(core=_LocalCore())
-            )
+            ),
+            preparation=ThreadScheduler(),
         )
 
         def flash_success(self, text: str) -> None:
