@@ -1,12 +1,9 @@
 """Menus float and dismiss cleanly, in the real Qt client."""
 
-import pytest
-
 from qt.conftest import populate
 from support.qt_client import drive
 
 
-@pytest.mark.xfail(reason="walk step 6: send button 22px in a 62px box; check assumes button fills the box height")
 def test_menus_float_outside_tap_closes_and_escape_closes(workspace):
     """Open the app menu, a message menu, and the sort menu. Each floats without moving content
     underneath. A tap outside closes it without acting. Escape closes it. The message menu opens

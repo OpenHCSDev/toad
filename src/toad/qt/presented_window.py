@@ -169,11 +169,10 @@ class PresentedWindow:
         super().setVisible(visible)
 
     def showEvent(self, event) -> None:  # noqa: N802 (Qt override)
+        super().showEvent(event)
         if self._placed_by_presentation:
             self._placed_by_presentation = False
-            event.accept()
-            return
-        super().showEvent(event)
+            self._presentation.place(self, self._presentation_host)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 (Qt override)
         """The app window resized or turned while this window shows: place it again."""
