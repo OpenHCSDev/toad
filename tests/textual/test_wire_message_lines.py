@@ -67,7 +67,7 @@ def test_rows_fit_the_width_wrap_on_words_and_keep_drawn_names_clickable_at_ever
             if width >= 80:
                 assert all(name in drawn for name in names), (width, text)
             expected = {OpenLineLink(OpenTarget(name)) for name in names if name in drawn}
-            actual = clicks(rows) - {OpenLineLink(shown.details_link)}
+            actual = clicks(rows) - {OpenLineLink(shown.details_link), OpenLineLink(shown.collapse_link)}
             assert actual == expected, (width, text, actual, expected)
 
 
