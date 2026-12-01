@@ -48,12 +48,9 @@ def run(workspace: Workspace, script: Path, scenario: str, *, seconds: float, **
     wal_data = _json.dumps({"wallpaper": "", "alpha": "100",
         "special": {"background": "#101010", "foreground": "#e0e0e0", "cursor": "#e0e0e0"},
         "colors": palette})
-    wal_dirs = [cache / "wal", home / ".cache" / "wal"]
-    if "XDG_CACHE_HOME" in os.environ:
-        wal_dirs.append(Path(os.environ["XDG_CACHE_HOME"]) / "wal")
-    for wal_dir in wal_dirs:
-        wal_dir.mkdir(parents=True, exist_ok=True)
-        (wal_dir / "colors.json").write_text(wal_data)
+    wal_dir = home / ".cache" / "wal"
+    wal_dir.mkdir(parents=True, exist_ok=True)
+    (wal_dir / "colors.json").write_text(wal_data)
     done = subprocess.run(
         [sys.executable, "-W", "ignore", str(script), scenario, str(out),
          "--comms-root", str(workspace.comms.root)],

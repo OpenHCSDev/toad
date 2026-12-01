@@ -10,7 +10,7 @@ def populate(workspace, *, channels: int = 60, directs: int = 40, tall: bool = T
     workspace.thread("scratch-peer", "comms")
     workspace.thread("scratch-live-pipeline", "comms")
     for name in extra_threads:
-        workspace.thread(name, "comms", "scratch", running=True)
+        workspace.thread(name, "comms", "scratch")
     send = workspace.comms.messaging.send
     for index in range(channels):
         send("scratch-peer", "#comms", f"channel message {index}")
