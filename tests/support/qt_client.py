@@ -10,11 +10,11 @@ from pathlib import Path
 from support.workspace import Workspace
 
 REPOSITORY = Path(__file__).resolve().parents[2]
-WALKS = REPOSITORY / "tests" / "qt" / "walks"
+WALKS = Path(__file__).parent / "qt_walks"
 
 
 def walk(workspace: Workspace, name: str, *, seconds: float = 120) -> str:
-    """Run one walk (tests/qt/walks/NAME.py) in its own process against this workspace's wire;
+    """Run one walk (tests/support/qt_walks/NAME.py) in its own process against this workspace's wire;
     what it printed. A walk that raises fails the test with everything it said."""
     out = workspace.roots.attempt / f"walk-{name}"
     environment = os.environ | {
