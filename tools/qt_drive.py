@@ -1671,13 +1671,18 @@ class ShippedScenario(ParticipantSteps):
         answering it are available. Qt's focus routing and key competition then decide what
         runs (`ActionKeys.resolve`); each press must run exactly one action and raise nothing."""
         keys = self.app.action_keys
-        page = self.page
+        target_name = self.page.navigation_target.name
         self.close_dialogs()
         self.app.show()
         self.app.activateWindow()
-        targets = {"composer": page.composer.editor, "history": page.messages}
+
+        def current_targets():
+            page = self.page
+            return {"composer": page.composer.editor, "history": page.messages}
+
         results = []
-        for where, target in targets.items():
+        for where in ("composer", "history"):
+            target = current_targets()[where]
             answered: dict[str, QKeySequence] = {}
             for bound in tuple(keys.bound.values()):
                 if isinstance(bound.action, self.creates):
@@ -1687,26 +1692,24 @@ class ShippedScenario(ParticipantSteps):
                     for sequence in bound.shortcut.keys():
                         answered.setdefault(sequence.toString(), sequence)
             for spelling, sequence in sorted(answered.items()):
-                # Off the tail where the history is long enough to leave it.
+                page = self.page
+                assert page.navigation_target.name == target_name, (
+                    f"{label} {where}: page drifted to {page.navigation_target.name}")
                 page.messages.scroll_y = 0
                 await asyncio.sleep(0.3)
                 page.composer.editor.setPlainText("drafted by the shipped run")
+                target = current_targets()[where]
                 target.setFocus()
                 await asyncio.sleep(0.1)
                 if not (target is QApplication.focusWidget() or target.isAncestorOf(QApplication.focusWidget())):
                     self.faults.append(f"{label} {where}: focus did not reach {type(target).__name__}")
                     break
-                # What the declared order runs here: the first available answering action,
-                # or nothing when none is available.
                 expected = [type(bound.action).__name__ for bound in keys.order([sequence])
                             if bound.available()][:1]
                 del keys.ran[:]
                 combination = sequence[0]
                 QTest.keyClick(target, combination.key(), combination.keyboardModifiers())
                 await asyncio.sleep(0.3)
-                # A key whose action opens a dialog (Attach's file picker) leaves it open; it
-                # is closed unanswered and the window active again, so the next key reaches the
-                # view; offscreen Qt hands activation back to no window when a dialog closes.
                 self.close_dialogs()
                 self.app.activateWindow()
                 await asyncio.sleep(0.1)
@@ -1715,18 +1718,18 @@ class ShippedScenario(ParticipantSteps):
                 if ran != expected:
                     self.faults.append(f"{label} {where}: {spelling} ran {ran or 'nothing'}; "
                                        f"the declared order runs {expected or 'nothing (none available)'}")
-                if self.page.navigation_target.name != page.navigation_target.name:
+                if self.page.navigation_target.name != target_name:
                     results.append(f"{where}:{spelling}->navigated to {self.page.navigation_target.name}")
                     self.app.go_back()
-                    await asyncio.sleep(0.5)
-                    if self.page.navigation_target.name != page.navigation_target.name:
+                    await until(lambda: self.page is not self.app.workspace_sessions.home
+                                and not isinstance(self.page, QtOpeningSessionView)
+                                and self.page.navigation_target.name == target_name
+                                and self.page.composer is not None, f"return to {target_name}", tenths=50)
+                    if self.page.navigation_target.name != target_name:
                         self.faults.append(f"{label} {where}: {spelling} navigated away and "
-                                           f"go_back did not return to {page.navigation_target.name}")
+                                           f"go_back did not return to {target_name}")
                         break
-                    page = self.page
-                    targets[where] = page.composer.editor if where == "composer" else page.messages
-                    target = targets[where]
-        page.composer.editor.clear()
+        self.page.composer.editor.clear()
         self.report(label, pressed=results)
 
     async def run(self) -> None:
