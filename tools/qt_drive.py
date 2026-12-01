@@ -1044,6 +1044,25 @@ class JumpBackScenario(Scenario):
                     at_end=window.at_end)
         assert window.follows_tail and window.at_end, "the jump did not put the view at the end"
         assert not window.jump_bar.jump_shown, "at the end after a jump, the back-to-bottom bar is still shown"
+        # 3. Fling the history up (a real finger drag), tap the jump bar mid-fling,
+        # and assert the view settles at the end — scroll momentum is cancelled.
+        viewport = window.viewport()
+        start = QPoint(viewport.width() // 2, int(viewport.height() * 0.3))
+        end = QPoint(viewport.width() // 2, int(viewport.height() * 0.9))
+        QTest.mousePress(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
+        for step in range(1, 7):
+            at = start + (end - start) * step / 6
+            QTest.mouseMove(viewport, QPoint(int(at.x()), int(at.y())))
+            await asyncio.sleep(0.016)
+        QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, end)
+        await asyncio.sleep(0.3)
+        if window.jump_bar.jump_shown:
+            QTest.mouseClick(window.jump_bar, Qt.MouseButton.LeftButton)
+            await asyncio.sleep(1.5)
+            self.report("3-fling-then-jump", bar=window.jump_bar.jump_shown,
+                        following=window.follows_tail, at_end=window.at_end)
+            assert window.follows_tail and window.at_end, (
+                "after a fling then a jump, the view did not settle at the end (momentum not cancelled)")
 
 
 class TallArrivalScenario(StickyScenario):

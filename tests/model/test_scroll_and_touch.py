@@ -105,52 +105,6 @@ from toad.history_jump import FollowsTail
 from toad.transcript_publication import SourcePublicationRequests, TranscriptPublication
 
 
-def test_qt_jump_to_latest_cancels_active_scroller_momentum(monkeypatch):
-    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-    _app = QApplication.instance() or QApplication([])
-    from PySide6.QtWidgets import QScroller
-    from toad.qt.history import QtHistoryWindow
-
-    events: list[str] = []
-
-    class _FakeScroller:
-        def state(self):
-            return QScroller.State.Scrolling
-
-        def stop(self):
-            events.append("scroller.stop")
-
-    fake_scroller = _FakeScroller()
-    monkeypatch.setattr(QScroller, "scroller", classmethod(lambda cls, _target: fake_scroller))
-
-    class _FakeHeadReveal:
-        def cancel(self):
-            events.append("head_reveal.cancel")
-
-    from toad.arrivals import AnimatesArrivals
-
-    class _FakeWindow(AnimatesArrivals):
-        head_reveal = _FakeHeadReveal()
-        glide = None
-        _arrived = ("k1",)
-        widget_gone = False
-        _flinging = True
-        _fling_stopped = True
-        _overshoot = -42.0
-        _travel_origin = 128.0
-
-        def viewport(self):
-            return object()
-
-    win = _FakeWindow()
-    QtHistoryWindow._stop_scroll_momentum(win)
-    assert events == ["head_reveal.cancel", "scroller.stop"]
-    assert win._arrived == ()
-    assert win._flinging is False
-    assert win._fling_stopped is False
-    assert win._overshoot == 0.0
-    assert win._travel_origin == 0.0
-
 
 def test_moving_preparation_ignores_touch_jitter_but_flips_on_real_reversal():
     @dataclass
