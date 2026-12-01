@@ -302,8 +302,18 @@ class Scenario(DeclaredFamily, affix="Scenario"):
 
     async def thread_row(self) -> ConversationRow:
         """The first thread nested under a channel, as the Textual sidebar nests them."""
-        channel = await self.found(lambda row: isinstance(row, ConversationRow) and row.childCount() > 0,
-                                   "channel with a thread under it", rows=self.app.sidebar.items)
+        try:
+            channel = await self.found(lambda row: isinstance(row, ConversationRow) and row.childCount() > 0,
+                                       "channel with a thread under it", rows=self.app.sidebar.items)
+        except (LookupError, TimeoutError):
+            observed = self.app.coordination_access.observation.observed()
+            channels = {name: (view.channel.name, len(view.members), list(view.members)[:6])
+                        for name, view in observed.sidebar.channels.rows.items()}
+            threads = {name: type(view.thread).__name__
+                       for name, view in observed.sidebar.threads.rows.items()}
+            items = [(row.key, row.childCount()) for row in self.app.sidebar.items()]
+            print(f"  thread_row debug: channels={channels} threads={threads} sidebar_items={items}", flush=True)
+            raise
         self.app.sidebar.expandItem(channel)
         return channel.child(0)
 
@@ -3191,6 +3201,10 @@ class DeliveryPreviewScenario(Scenario):
             if any(s or c for s, c, *_ in off):
                 faults.append("a queue row showed while the preview was off")
             if len(heights) > 1:
+                children = [(type(w).__name__, w.height(), w.isVisible())
+                            for w in (composer.submitting, composer.delivery_controls,
+                                      composer.held, composer.info_bar, composer.frame, composer.editor)]
+                print(f"  delivery_preview heights debug: {heights} children={children}", flush=True)
                 faults.append(f"the history changed height while the preview was off: {heights}")
             setting(True)
             await asyncio.sleep(0.5)
