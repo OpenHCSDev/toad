@@ -1115,7 +1115,12 @@ class EscapeScenario(Scenario):
             editor.setFocus()
             editor.insertPlainText("draft kept until Escape")
             await asyncio.sleep(0.2)
+            shortcuts = self.escape_shortcuts()
+            print(f"  {target} before dismiss: shortcuts={shortcuts} draft={editor.toPlainText()!r} "
+                  f"following={window.follows_tail} focus={editor.hasFocus()}", flush=True)
             QTest.keyClick(editor, Qt.Key.Key_Escape)
+            await asyncio.sleep(0.5)
+            print(f"  {target} after Escape: draft={editor.toPlainText()!r}", flush=True)
             await until(lambda: editor.toPlainText() == "", f"{target} draft dismissed", tenths=30)
             self.report(f"{step}c-{target}-dismissed", draft=editor.toPlainText(), **self.at_latest())
 
