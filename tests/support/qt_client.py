@@ -18,24 +18,25 @@ def walk(workspace: Workspace, name: str, *, seconds: float = 120) -> str:
     return run(workspace, WALKS / f"{name}.py", name, seconds=seconds)
 
 
-def drive(workspace: Workspace, scenario: str, *, seconds: float = 120, **variables: str) -> str:
+def drive(workspace: Workspace, scenario: str, *, seconds: float = 120,
+          wal: bool = True, **variables: str) -> str:
     """Run one of tools/qt_drive.py's scenarios against this workspace's wire; what it printed."""
-    return run(workspace, REPOSITORY / "tools" / "qt_drive.py", scenario, seconds=seconds, **variables)
+    return run(workspace, REPOSITORY / "tools" / "qt_drive.py", scenario, seconds=seconds,
+               wal=wal, **variables)
 
 
-def run(workspace: Workspace, script: Path, scenario: str, *, seconds: float, **variables: str) -> str:
+def run(workspace: Workspace, script: Path, scenario: str, *, seconds: float,
+        wal: bool = True, **variables: str) -> str:
     """Run a scenario of the real client in its own process. One that raises fails the test with
     everything it said."""
     import json as _json
 
     out = workspace.roots.attempt / f"walk-{scenario}"
     home = out / "home"
-    cache = home / ".cache"
     environment = os.environ | {
         "QT_QPA_PLATFORM": "offscreen",
         "PYTHONPATH": os.pathsep.join((str(REPOSITORY / "src"), str(REPOSITORY))),
         "XDG_CONFIG_HOME": str(out / "config"), "XDG_STATE_HOME": str(out / "state"),
-        "XDG_CACHE_HOME": str(cache),
         "HOME": str(home),
         "COMMS_ROOT": str(workspace.comms.root),
     } | variables
@@ -43,7 +44,7 @@ def run(workspace: Workspace, script: Path, scenario: str, *, seconds: float, **
     for variable in ("XDG_CONFIG_HOME", "XDG_STATE_HOME"):
         Path(environment[variable]).mkdir(parents=True)
     home.mkdir(parents=True, exist_ok=True)
-    if variables.get("_NO_WAL") != "1":
+    if wal:
         greys = [f"#{level:02x}{level:02x}{level:02x}" for level in range(0x10, 0x100, 0x10)]
         palette = {f"color{index}": greys[index % len(greys)] for index in range(16)}
         wal_dir = home / ".cache" / "wal"
@@ -51,7 +52,6 @@ def run(workspace: Workspace, script: Path, scenario: str, *, seconds: float, **
         (wal_dir / "colors.json").write_text(_json.dumps({"wallpaper": "", "alpha": "100",
             "special": {"background": "#101010", "foreground": "#e0e0e0", "cursor": "#e0e0e0"},
             "colors": palette}))
-    variables.pop("_NO_WAL", None)
     done = subprocess.run(
         [sys.executable, "-W", "ignore", str(script), scenario, str(out),
          "--comms-root", str(workspace.comms.root)],

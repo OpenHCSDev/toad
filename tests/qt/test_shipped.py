@@ -12,4 +12,4 @@ def test_every_view_every_key_every_theme_no_exceptions(workspace):
     waving thread. No exceptions, no notices, and each key press runs exactly one action
     matching the declared order."""
     populate(workspace, extra_threads=EXTRA)
-    drive(workspace, "shipped", seconds=300, _NO_WAL="1")
+    drive(workspace, "shipped", seconds=300, wal=False)
