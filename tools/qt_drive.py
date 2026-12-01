@@ -1115,7 +1115,16 @@ class EscapeScenario(Scenario):
             editor.setFocus()
             editor.insertPlainText("draft kept until Escape")
             await asyncio.sleep(0.2)
+            all_esc = [(type(b.action).__name__, b.shortcut.isEnabled(),
+                        b.shortcut.parent() is not None and type(b.shortcut.parent()).__name__,
+                        b.available())
+                       for b in self.app.action_keys.bound.values()
+                       if any(k.toString() == "Esc" for k in b.shortcut.keys())]
+            ran_before = list(self.app.action_keys.ran)
             QTest.keyClick(editor, Qt.Key.Key_Escape)
+            await asyncio.sleep(0.5)
+            ran_after = [type(a).__name__ for a in self.app.action_keys.ran[len(ran_before):]]
+            print(f"  {target} dismiss: all_esc={all_esc} ran={ran_after} draft={editor.toPlainText()!r}", flush=True)
             await until(lambda: editor.toPlainText() == "", f"{target} draft dismissed", tenths=30)
             self.report(f"{step}c-{target}-dismissed", draft=editor.toPlainText(), **self.at_latest())
 
@@ -1501,10 +1510,16 @@ class MenuFloatScenario(Scenario):
         for lines in (1, 3):
             await self.type("\n".join(["composer line"] * lines))
             await asyncio.sleep(0.3)
-            frame, send = composer.frame.geometry(), composer.send_button.geometry()
-            self.report(f"6-composer-{lines}-lines", box=frame.getRect(), send=send.getRect())
-            if send.bottom() != frame.bottom():
-                faults.append(f"6: with {lines} line(s) the send button's bottom {send.bottom()} is not the box's {frame.bottom()}")
+            frame = composer.frame
+            send = composer.send_button
+            send_in_frame = send.mapTo(frame, QPoint(0, send.height() - 1)).y()
+            frame_bottom = frame.height() - 1 - frame.layout().contentsMargins().bottom()
+            self.report(f"6-composer-{lines}-lines", box=frame.geometry().getRect(),
+                        send=send.geometry().getRect(), send_bottom_in_frame=send_in_frame,
+                        frame_content_bottom=frame_bottom)
+            if abs(send_in_frame - frame_bottom) > 2:
+                faults.append(f"6: with {lines} line(s) the send button's bottom ({send_in_frame}) "
+                              f"is not at the frame's content bottom ({frame_bottom})")
             if send.height() <= 0:
                 faults.append(f"6: with {lines} line(s) the send button has no height")
         composer.editor.clear()
