@@ -411,10 +411,6 @@ class TabStripScenario(Scenario):
         scrolls = strip.horizontalScrollBar().maximum()
         current = tabs.tabRect(tabs.currentIndex())
         seen = strip.viewport().rect().translated(strip.horizontalScrollBar().value(), 0)
-        print(f"  tab_strip debug: tab_bar.width={tabs.width()} tab_bar.sizeHint={tabs.sizeHint().width()} "
-              f"viewport={strip.viewport().width()} scroll={strip.horizontalScrollBar().value()}/{scrolls} "
-              f"current_index={tabs.currentIndex()} current_rect={current.getRect()} "
-              f"seen={seen.getRect()} deferred={getattr(app, '_deferred_tab_scroll', 'N/A')}", flush=True)
         strip_w = strip.viewport().width()
         three_fit = sum(1 for index in range(min(3, tabs.count()))
                         if tabs.tabRect(index).right() <= strip_w + 1) >= 3

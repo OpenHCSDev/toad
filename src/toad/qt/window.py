@@ -745,10 +745,10 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         self.tab_scrollbar.hide()
         strip_hbar = self.tab_strip.horizontalScrollBar()
         strip_hbar.rangeChanged.connect(self._sync_tab_scrollbar_range)
+        strip_hbar.rangeChanged.connect(self._tab_range_changed)
         strip_hbar.valueChanged.connect(self.tab_scrollbar.setValue)
         self.tab_scrollbar.valueChanged.connect(strip_hbar.setValue)
-        self._deferred_tab_scroll: int | None = None
-        QScroller.scroller(self.tab_strip.viewport()).stateChanged.connect(self._tab_scroller_settled)
+        self._pending_tab_scroll: int | None = None
         self.tab_column = QWidget(self)
         self.tab_column.setObjectName("toad-tab-column")
         tab_column_layout = QVBoxLayout(self.tab_column)
@@ -1127,23 +1127,20 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         self.input_attention.update()
 
     def _scroll_tab_into_view(self, index: int) -> None:
-        scroller = QScroller.scroller(self.tab_strip.viewport())
-        if scroller.state() == QScroller.State.Inactive:
-            self._ensure_tab_visible(index)
-        else:
-            self._deferred_tab_scroll = index
+        self._pending_tab_scroll = index
+        self._ensure_tab_visible(index)
 
-    def _tab_scroller_settled(self, state) -> None:
-        if state != QScroller.State.Inactive or self._deferred_tab_scroll is None:
-            return
-        index = self._deferred_tab_scroll
-        self._deferred_tab_scroll = None
-        if 0 <= index < self.tabs.count():
-            self._ensure_tab_visible(index)
+    def _tab_range_changed(self, _minimum: int, _maximum: int) -> None:
+        if self._pending_tab_scroll is not None and 0 <= self._pending_tab_scroll < self.tabs.count():
+            self._ensure_tab_visible(self._pending_tab_scroll)
 
     def _ensure_tab_visible(self, index: int) -> None:
         rect = self.tabs.tabRect(index)
         self.tab_strip.ensureVisible(rect.center().x(), rect.center().y(), rect.width() // 2 + UiGap.dialog, 0)
+        strip = self.tab_strip
+        seen = strip.viewport().rect().translated(strip.horizontalScrollBar().value(), 0)
+        if seen.contains(rect.center()):
+            self._pending_tab_scroll = None
 
     def paint_chrome_colours(self) -> None:
         """Delegate chrome theming to each widget's inherited colour declarations (`SidebarSurface`,
