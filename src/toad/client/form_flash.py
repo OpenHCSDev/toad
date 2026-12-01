@@ -1,9 +1,9 @@
 """Toolkit-neutral form and list-row flash surface over ``formbridge.animation``.
 
-Both Textual (``toad.forms.flash_surface.TextualFlashSurface``) and Qt
-(``toad.qt.flash_surface.QtFlashSurface``) inherit ``FormFlashSurface``, sharing
-``FlashCoordinator`` lifecycle, target registration, visibility admission, and
-stale-key cleanup while supplying only native timer and paint hooks.
+Textual's forms (``toad.forms.flash_surface.TextualFlashSurface``) inherit
+``FormFlashSurface`` for the ``FlashCoordinator`` lifecycle, target registration,
+visibility admission and stale-key cleanup, supplying only native timer and paint hooks.
+Qt's forms are OpenHCS's ``ParameterFormManager``, which flashes through pyqt_reactive.
 """
 
 from __future__ import annotations

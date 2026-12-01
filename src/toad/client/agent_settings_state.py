@@ -4,7 +4,7 @@ Core owns ``GlobalAgentSettings`` (``Global -> Project -> [Channel] -> Thread``)
 exposes each scope's authored ancestor layers via ``CommsAgentSettingsTool`` /
 ``CommsSetAgentSettingsTool``. This module hydrates those ancestor layers into one linked
 ``ObjectState`` chain registered under an isolated ``ScopeKey`` namespace so Textual's
-``ObjectFormView``, Qt's ``QtObjectFormView``, and ``pyqt_reactive.ConfigWindow`` render
+``ObjectFormView`` and Qt's OpenHCS forms (the sidebar's ``sourced_form`` and ``ConfigWindow``) render
 live inheritance, exact provenance labels, thread-subclass configs (``NativeThread`` ->
 ``ThreadSettings`` vs ``ExternalThread`` -> ``CliInboxSettings``), and Reset-to-inherit.
 """
@@ -12,7 +12,6 @@ live inheritance, exact provenance labels, thread-subclass configs (``NativeThre
 from __future__ import annotations
 
 import itertools
-import json
 from abc import abstractmethod
 from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import dataclass, fields
@@ -37,8 +36,7 @@ from agent_comms.transport.tools.sidebar import (
     CommsSetAgentSettingsTool,
 )
 from metaclass_registry import AbstractHooksMeta
-from formbridge.forms.placeholder_wording import PlaceholderWording
-from objectstate import LazyDefaultPlaceholderService, ObjectState, ObjectStateRegistry, ScopeKey
+from objectstate import ObjectState, ObjectStateRegistry, ScopeKey
 
 from pydantic import JsonValue
 from python_introspect import ParameterInfo
@@ -51,7 +49,7 @@ from toad.client.thread_settings_layer import (
     ThreadSettingsLayer,
 )
 from toad.form_family import FieldForm
-from toad.object_configuration import ObjectSettingField
+from toad.object_configuration import ObjectSettingField, SourcedState
 
 _CHAIN_IDS = itertools.count(1)
 
@@ -129,10 +127,6 @@ class AgentSettingField(ObjectSettingField):
         return self.state.parameters[self.path.value] is not None
 
     @property
-    def source_text(self) -> str:
-        return self.state.source_text(self.path.value)
-
-    @property
     def source_detail(self) -> str:
         scope_id, owner = self.state.get_provenance(self.path.value)
         core_scope = self.state.chain.core_scope_for_registry(scope_id)
@@ -146,15 +140,9 @@ class AgentSettingField(ObjectSettingField):
         if not isinstance(value, type):
             super().validate(value)
 
-    def reset(self) -> None:
-        self.state.reset_parameter(self.path.value)
-
-    def edit(self, value: object) -> None:
-        self.validate(value)
-        self.state.update_parameter(self.path.value, value)
 
 
-class AgentChainState(ObjectState):
+class AgentChainState(SourcedState):
     """A state in an ``AgentSettingsChain``: a value it inherits is worded by the scope
     that supplies it."""
 
@@ -170,21 +158,6 @@ class AgentChainState(ObjectState):
         if self.parameters[path] is not None:
             return f"Override for {self.scope_label}"
         return self.inherited_label(path)
-
-
-class ChainSourceWording(PlaceholderWording):
-    """An agent setting names its source under its label ("Inherited from Project
-    agent-comms", "Override for Thread toad-qt"), the line the TUI draws, and an unset one
-    previews its inherited value in Core's own spelling ("low", not the class)."""
-
-    def text(self, state: AgentChainState, path: str, value: object) -> str:
-        encoded = None if value is None else FieldCodec.encode(value)
-        if encoded is None:
-            return LazyDefaultPlaceholderService._format_placeholder_text(None, "")
-        return encoded if isinstance(encoded, str) else json.dumps(encoded)
-
-    def source(self, state: AgentChainState, path: str) -> str:
-        return state.source_text(path)
 
 
 class AgentScopeState(AgentChainState):

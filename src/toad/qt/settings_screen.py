@@ -1,8 +1,8 @@
 """Qt settings screen backed directly by ``pyqt_reactive.ConfigWindow`` (OpenHCS blueprint).
 
-Replaces the hand-rolled ``QDialog`` / ``QTabWidget`` / ``QtFormView`` host with
-``ToadConfigWindow``, preserving ``PresentedWindow`` lifecycle and ``SettingsEditing``
-ownership while gaining live hierarchy navigation, reset-to-inherited, Help, and View Code.
+``ToadConfigWindow`` keeps the ``PresentedWindow`` lifecycle; ``SettingsSession`` owns
+taking unfinished edits before a save and discard. Live hierarchy navigation,
+reset-to-inherited, Help and View Code come from OpenHCS's Config window.
 """
 
 from __future__ import annotations
@@ -15,20 +15,18 @@ from toad.qt.config_window import (
     ConfigWindowTabSpec,
     ToadConfigWindow,
 )
-from toad.qt.forms import QtFormView
+from toad.qt.placement import finish_typing
 from toad.qt.window import QtToadApp
-from toad.settings_editing import SettingsEditing
+from toad.settings_editing import SettingsSession
 
 
-class QtSettingsScreen(SettingsEditing, ToadConfigWindow):
+class QtSettingsScreen(SettingsSession, ToadConfigWindow):
     """Modal settings editor hosted by ``pyqt_reactive.ConfigWindow``."""
 
     closed = Signal()
 
     def __init__(self, app: QtToadApp, parent: QWidget | None = None) -> None:
         self.app = app
-        self.pages = {}
-        self.listed = {}
         save_participant = ConfigSaveParticipant(
             apply=lambda _config: self.edited_settings.save_sync(),
             rollback=lambda _config: self.edited_settings.discard(),
@@ -47,9 +45,8 @@ class QtSettingsScreen(SettingsEditing, ToadConfigWindow):
         self.resize(980, 720)
         self.start_editing()
 
-    @classmethod
-    def form_type(cls):
-        return QtFormView
+    def finish(self) -> None:
+        finish_typing(self)
 
     def closeEvent(self, event) -> None:  # noqa: N802 (Qt override)
         self.finish()

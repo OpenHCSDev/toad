@@ -38,8 +38,8 @@ from toad.client import platform as toad_platform
 from toad.client.agent_settings_state import (
     AgentScopeState,
     AgentSettingsPanel,
-    ChainSourceWording,
 )
+from toad.object_configuration import SourcedState, SourcedStateWording
 from toad.qt.config_window import ToadConfigWindow
 from toad.client.context_intent import ContextTreeIntent
 from toad.client.menu_entry import MenuEntry
@@ -54,7 +54,6 @@ from toad.qt.menu import QtMenuRow, platform_input
 from toad.qt.metrics import delete_layout_widgets
 from toad.qt.plan_panel import QtPlan
 from toad.qt.project_panel import QtProjectPanel
-from toad.qt.forms import QtObjectFieldView, QtObjectFormView
 from toad.qt.sidebar_panel import QtPanelEntry, QtPanelMenu, QtSidebarShell
 from toad.qt.thread_comms_panel import QtThreadCommsPanel
 from toad.thread_identity import SessionIdentity
@@ -68,12 +67,32 @@ __all__ = [
 ]
 
 
+def sourced_form(state: SourcedState, path: str = "") -> ParameterFormManager:
+    """A settings state's form as OpenHCS draws it (the Config window's form), rooted at
+    ``path``: each label names where its value comes from and an unset field previews the
+    value it inherits. Every edit and reset goes to the state, which decides its scope."""
+    config = FormManagerConfig(
+        scope_id=state.scope_id,
+        color_scheme=WidgetTheme.from_optional(None).scheme,
+        placeholder_wording=SourcedStateWording(),
+    )
+    config.field_id = path
+    return ParameterFormManager(state=state, config=config)
+
+
+def finish_typing(form: QWidget | None) -> None:
+    """Commit text still being typed into a form: its field loses focus, which is when each
+    of OpenHCS's editors commits."""
+    focused = QApplication.focusWidget()
+    if form is not None and focused is not None and form.isAncestorOf(focused):
+        focused.clearFocus()
+
+
 class QtObjectProperties(ObjectPropertiesPanel, QScrollArea, metaclass=PyQtWidgetMeta):
-    """One setting of the viewed object as a settings-pane page, as Textual's
-    `ObjectProperties`: the object form over that one field (`QtObjectFormView`), so the
-    section heading and description, each field's help, bounds and default, its source
-    line and Reset come from the same shared field contract Textual's page draws. Edits go
-    through the view's configuration. The form scrolls when it outgrows the sidebar."""
+    """One setting group of the viewed object as a settings-pane page, as Textual's
+    `ObjectProperties`: the view configuration's form rooted at that group
+    (`sourced_form`), each field's source line saying whether this view overrides it,
+    inherits it, or it is a global setting. The form scrolls when it outgrows the sidebar."""
 
     def __init__(self, field, renderer, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -81,14 +100,11 @@ class QtObjectProperties(ObjectPropertiesPanel, QScrollArea, metaclass=PyQtWidge
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.field = field
-        self.form = QtObjectFormView(field.state, [QtObjectFieldView.from_field(field)])
-        self.form.theme(renderer)
-        self.setWidget(self.form.body)
-        self.form.follow_state()
-        self.destroyed.connect(self.form.leave_state)
+        self.form = sourced_form(field.state, field.path.value)
+        self.setWidget(self.form)
 
     def finish(self) -> None:
-        self.form.finish()
+        finish_typing(self.form)
 
     def release_page(self) -> None:
         """The view this page edited is no longer bound."""
@@ -293,27 +309,12 @@ class QtAgentSettingsProperties(AgentSettingsPanel, QWidget, metaclass=PyQtWidge
         window.show()
         return window
 
-    @staticmethod
-    def scope_form(state: AgentScopeState) -> ParameterFormManager:
-        """One scope's settings as OpenHCS's form draws them, each field naming its source."""
-        config = FormManagerConfig(
-            scope_id=state.scope_id,
-            color_scheme=WidgetTheme.from_optional(None).scheme,
-            placeholder_wording=ChainSourceWording(),
-        )
-        config.field_id = ""
-        return ParameterFormManager(state=state, config=config)
-
     def show_agent_scope_form(self, state: AgentScopeState) -> None:
-        self._form = self.scope_form(state)
+        self._form = sourced_form(state)
         self.scroll.setWidget(self._form)
 
     def finish_active_form(self) -> None:
-        """Text still being typed commits as its field loses focus, as each of the form's
-        editors commits."""
-        focused = QApplication.focusWidget()
-        if self._form is not None and focused is not None and self._form.isAncestorOf(focused):
-            focused.clearFocus()
+        finish_typing(self._form)
 
     def release_page(self) -> None:
         self._alive = False
