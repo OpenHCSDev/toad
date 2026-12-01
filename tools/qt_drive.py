@@ -1110,6 +1110,16 @@ class EscapeScenario(Scenario):
             await until(lambda: window.follows_tail and window.scroll_y >= window.max_scroll_y - window.END_SLACK,
                         f"{target} back at its latest row", tenths=60)
             self.report(f"{step}b-{target}-escaped", **self.at_latest())
+            # At the tail, a second Escape falls through (BackToBottom unavailable) to
+            # DismissAction → Standard.dismiss_input → the editor leaves focus. The draft
+            # stays; leaving the editor is what Escape does here.
+            editor.setFocus()
+            editor.insertPlainText("draft stays, focus leaves")
+            await asyncio.sleep(0.2)
+            QTest.keyClick(editor, Qt.Key.Key_Escape)
+            await until(lambda: not editor.hasFocus(), f"{target} editor lost focus after Escape at tail", tenths=30)
+            self.report(f"{step}c-{target}-dismiss", draft=editor.toPlainText(),
+                        focus=editor.hasFocus(), **self.at_latest())
 
 
 class WelcomeScenario(Scenario):
