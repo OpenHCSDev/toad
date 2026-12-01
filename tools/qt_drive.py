@@ -1237,7 +1237,13 @@ class OlderBusScenario(ParticipantSteps):
 
     async def run(self) -> None:
         from toad.client.message_file_links import MessageFileLink
+        from agent_comms.transport.tools.sidebar import CommsMessageFilesTool
         files = os.environ.get("FILES", "served")
+        if files == "absent":
+            from agent_comms.transport.request import CoreAccess
+            original_serves = CoreAccess.serves
+            CoreAccess.serves = lambda self, request_type: (
+                False if request_type is CommsMessageFilesTool else original_serves(self, request_type))
         self.app.resize(412, 915)
         await self.open_named("#comms")
         await until(lambda: self.page.messages.model_rows.rowCount(), "the first page")

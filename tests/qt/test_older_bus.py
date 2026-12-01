@@ -1,15 +1,12 @@
-"""The composer's Attach matches the bus's file capability, in the real Qt client."""
+"""An older bus hides the attach button, in the real Qt client."""
 
 from qt.conftest import populate
 from support.qt_client import drive
 
 
-def test_attach_shown_on_a_bus_that_serves_files(workspace):
-    """A local scratch bus serves files (CoreAccess.serves returns True for every tool).
-    The composer offers Attach and takes_files=True. No warning or error notices appear.
-
-    The absent case (an older remote bus) needs a RemoteCoreAccess whose connector
-    doesn't expose CommsMessageFilesTool. A scratch bus with a local connection always
-    serves it, so FILES=absent can't pass here."""
+def test_older_bus_hides_attach_and_file_chips(workspace):
+    """FILES=absent patches CoreAccess.serves to refuse CommsMessageFilesTool, the same
+    answer a RemoteCoreAccess to an older Core gives. The real client path runs: the
+    composer reads serves(), gets False, hides Attach, and draws no file chips."""
     populate(workspace)
-    drive(workspace, "older_bus", FILES="served")
+    drive(workspace, "older_bus", FILES="absent")
