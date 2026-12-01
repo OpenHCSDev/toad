@@ -204,13 +204,12 @@ class Scenario(DeclaredFamily, affix="Scenario"):
         await asyncio.sleep(0.2)
 
     async def open(self, row, label: str) -> None:
-        """Open a sidebar row and wait for its conversation to draw. Accepts the current
-        page when reopening the thread that is already showing (the page doesn't change),
-        and waits for a real switch when opening a different thread."""
+        """Open a sidebar row and wait for its conversation to draw. Checks the page's
+        navigation_target.name, which works for both channels and threads."""
         self.app.open_row(row)
         await until(lambda: self.page is not self.app.workspace_sessions.home
                     and not isinstance(self.page, QtOpeningSessionView)
-                    and self.page.thread_identity.thread_name() == row.target.name
+                    and self.page.navigation_target.name == row.target.name
                     and self.page.messages.model_rows.rowCount(), label)
         await asyncio.sleep(1.5)
 
@@ -530,8 +529,9 @@ class ParticipantSteps(Scenario, declared_name=None):
         self.app.open_row(row)
         await asyncio.sleep(0.05)
         self.app.open_row(row)
-        await until(lambda: getattr(self.page, "thread_identity", None) is not None
-                    and self.page.thread_identity.thread_name() == row.target.name, row.target.name)
+        await until(lambda: self.page is not self.app.workspace_sessions.home
+                    and not isinstance(self.page, QtOpeningSessionView)
+                    and self.page.navigation_target.name == row.target.name, row.target.name)
         await asyncio.sleep(3.0)
         named = sum(row.target.name in tab for tab in self.tabs())
         if named != 1:
