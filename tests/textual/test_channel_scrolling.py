@@ -147,14 +147,11 @@ async def test_a_growing_channel_draws_new_messages_for_a_tail_reader_and_keeps_
             await ui.press("pageup")
         await ui.until(lambda: history.state.accepts_source_work and not window.follows_tail, why="the reader above the tail")
         await ui.step()
-        def message_rows():
-            # Read the message area, excluding sidebar and scrollbar ink.
-            region = window.scrollable_content_region
-            rows = (strip.crop(region.x, region.right).text
-                    for strip in ui.app.screen._compositor.render_strips()[region.y:region.bottom])
-            return [line for line in rows if "Message" in line]
+        def visible_message_positions():
+            return tuple((f.key, history.fragment_shown(f).top(-1))
+                         for f in history.visible_fragments())
 
-        position, top = window.scroll_y, message_rows()
+        position, top_positions = window.scroll_y, visible_message_positions()
         for index in range(60):
             comms.messaging.send("sender", "#scroll", f"GROWN-WHILE-AWAY {index}")
         await refresh_chat(chat)
@@ -163,7 +160,7 @@ async def test_a_growing_channel_draws_new_messages_for_a_tail_reader_and_keeps_
         # The reader's rows did not move and nothing new was drawn over them.
         assert window.scroll_y == position and not window.follows_tail
         assert not ui.shows("GROWN-WHILE-AWAY")
-        assert top and message_rows() == top
+        assert top_positions and visible_message_positions() == top_positions
         await ui.press("end")
         await ui.until(lambda: window.follows_tail and not history.has_more(NEWER_END), why="End to reach the newest message")
         await ui.until_shows("GROWN-WHILE-AWAY 59")
