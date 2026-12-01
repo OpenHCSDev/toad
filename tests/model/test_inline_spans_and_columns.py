@@ -1,13 +1,32 @@
 """Pure function tests for inline span parsing and receipt column wrapping."""
 
 from __future__ import annotations
-
 import os
 from pathlib import Path
-
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+from agent_comms.coordination.errors import CoordinationReadUnavailable
+from agent_comms.transport.remote_core import ConnectorObserverClosed
+from PySide6.QtCore import QRect
+from PySide6.QtGui import QBrush, QColor, QTextDocument
+from PySide6.QtWidgets import QApplication, QTreeWidget, QTreeWidgetItem, QWidget
+from toad.client.fragments import Shown, WireMessage
+from toad.client.history import ObservedViewportRequest, RestyledViewportRequest
+from toad.client.history_state import LatestReplacementViewportRequest
+from toad.key_modes import Standard, VimInsert
 from toad.markdown_links import LinkContext
 from toad.preferences import DiffSettings
+from toad.qt.history import HistoryRowDelegate, QtHistoryWindow, QtJumpBar, RowPictures
+from toad.qt.lines import QtLineRenderer
+from toad.qt.name_wave import QtSessionTabBar, QtTabWave
+from toad.qt.overlay_scrollbar import OverlayScrollBar
+from toad.qt.prompt_stack import QtInfoBar
 from toad.qt.theme import current_scheme
+from toad.qt.virtual_scroll import VirtualRowCanvas
+from toad.qt.sidebar_tree import ConversationRows, SidebarItem, TreeItemRows
+from ui_theme.clock import AnimationClock
+from toad.session_observation import GoalObservation, SessionObservation
+from toad.sidebar_placement import BottomSidebarEdge, HeightSidebarEdge
 
 
 def test_inline_spans_isolates_unmatched_backticks_and_rejects_dotdot_ranges() -> None:

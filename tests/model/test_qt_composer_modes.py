@@ -1,19 +1,42 @@
 """Real widget tests for composer editing modes, Neovim, vimium hints."""
 
 from __future__ import annotations
-
+import asyncio
 import os
-from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock
-
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication
-
-from toad.qt.theme import current_scheme
-from toad.preferences import DiffSettings
-from toad.markdown_links import LinkContext
+import pytest
+import shiboken6
+from PySide6.QtCore import QEvent, QMimeData, QRect, Qt
+from PySide6.QtGui import QBrush, QColor, QGuiApplication, QImage, QKeyEvent, QPainter, QPalette
+from PySide6.QtWidgets import QApplication, QPlainTextEdit, QStyleOptionViewItem, QTreeWidget, QTreeWidgetItem, QWidget
+from pyqt_reactive.widgets.shared.list_item_delegate import LAYOUT_ROLE
+from pyqt_reactive.widgets.shared.styled_text_layout import Segment, StyledTextLayout
+from toad.client.input_modality import KeyboardInput, TouchInput
+from toad.client.message_files import MessagePromptComposer
+from toad.client.prompt_composer import PromptComposer
+from toad.client.sidebar_filter import SidebarFilter, SidebarSearchField
+from toad.client.theme_tones import InputPlaceholderToneColour, ScrollbarTones, SidebarToggleToneColour
 from toad.key_modes import Standard, VimInsert, VimNormal
+from toad.markdown_links import LinkContext
+from toad.message_rows import IrcMessageStyle, MarkdownMessageStyle
+from toad.neovim_editing import HostsNeovim
+from toad.patch import DiffSettings
+from toad.prompt_actions import PasteClipboardAction
+from toad.qt.action_shortcuts import _qt_sequences
+from toad.qt.composer import Composer, ComposerEditor, HeldPasteMimePayload, QtMessageComposer, _qt_key_to_input
+from toad.qt.history import HistoryRowDelegate
+from toad.qt.lines import QtLineRenderer
+from toad.qt.name_wave import PaintedRowTone, QtNameWaveDelegate, QtSessionTabBar
+from toad.qt.prompt_stack import QtEditingModeBadge
+from toad.qt.side_bar import QtSideBar, QtSideBarToggle
+from toad.qt.sidebar_panel import QtSidebarSearch
+from toad.qt.sidebar_tree import _scrollbar_qss
+from toad.sidebar_layout import SidebarLayout, SidebarSurface, SidebarToggleFace
+from toad.sidebar_placement import ChannelsSidebarPlacement
+from toad.terminal_origin import TerminalOrigin
+from toad.widgets.side_bar import SideBar, SideBarToggle, SidebarSearch
+from ui_theme.catalog import SCHEMES
+from ui_theme.scheme import BlockCursorBackgroundColour, BlockCursorForegroundColour, PrimaryColour
 
 
 def test_qt_composer_dismiss_control_dispatches_to_editing_mode() -> None:
@@ -47,6 +70,10 @@ def test_qt_composer_dismiss_control_dispatches_to_editing_mode() -> None:
     assert hidden_offers == [("", ())]
 
 
+def _app() -> QApplication:
+    return QApplication.instance() or QApplication([])
+
+
 def test_qt_vim_ctrl_v_pastes_clipboard_image_in_normal_and_insert_modes() -> None:
     _app()
     assert any(action is PasteClipboardAction for action, _method in Composer.action_methods)
@@ -75,6 +102,10 @@ def test_qt_vim_ctrl_v_pastes_clipboard_image_in_normal_and_insert_modes() -> No
     text_mime.setText("pasted text")
     assert composer.paste_mime_data(HeldPasteMimePayload(text_mime)) is True
     assert inserted == ["pasted text"]
+
+
+def _app() -> QApplication:
+    return QApplication.instance() or QApplication([])
 
 
 def test_qt_composer_embeds_real_neovim_normal_insert_visual_command_and_escape_boundary() -> None:
@@ -185,6 +216,10 @@ def test_qt_composer_embeds_real_neovim_normal_insert_visual_command_and_escape_
     finally:
         loop.close()
         asyncio.set_event_loop(None)
+
+
+def _app() -> QApplication:
+    return QApplication.instance() or QApplication([])
 
 
 def test_qt_vimium_hints_polymorphic_dispatch_and_themed_keymap_screen() -> None:
