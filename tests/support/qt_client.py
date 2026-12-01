@@ -30,10 +30,12 @@ def run(workspace: Workspace, script: Path, scenario: str, *, seconds: float, **
 
     out = workspace.roots.attempt / f"walk-{scenario}"
     home = out / "home"
+    cache = home / ".cache"
     environment = os.environ | {
         "QT_QPA_PLATFORM": "offscreen",
         "PYTHONPATH": os.pathsep.join((str(REPOSITORY / "src"), str(REPOSITORY))),
         "XDG_CONFIG_HOME": str(out / "config"), "XDG_STATE_HOME": str(out / "state"),
+        "XDG_CACHE_HOME": str(cache),
         "HOME": str(home),
         "COMMS_ROOT": str(workspace.comms.root),
     } | variables

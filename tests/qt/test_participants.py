@@ -13,5 +13,5 @@ def test_channel_participants_and_double_tap(workspace):
     exactly one tab, not two."""
     populate(workspace, extra_threads=EXTRA)
     for name in EXTRA:
-        workspace.comms.messaging.send("scratch-peer", name, f"message to {name}")
+        workspace.comms.messaging.send(name, "#comms", f"message from {name}")
     drive(workspace, "participants", seconds=180)
