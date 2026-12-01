@@ -404,6 +404,9 @@ class TabStripScenario(Scenario):
         assert app.tabs.count() >= min(count, len(rows)) - 1, f"only {app.tabs.count()} tabs opened"
         await asyncio.sleep(1.5)
         strip, tabs = app.tab_strip, app.tabs
+        await until(lambda: QScroller.scroller(strip.viewport()).state() == QScroller.State.Inactive,
+                    "tab strip scroller settled", tenths=50)
+        await asyncio.sleep(0.3)
         titles = [tabs.tabText(index) for index in range(tabs.count())]
         scrolls = strip.horizontalScrollBar().maximum()
         current = tabs.tabRect(tabs.currentIndex())

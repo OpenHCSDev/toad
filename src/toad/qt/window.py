@@ -1119,12 +1119,31 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         self.tab_strip.setFixedHeight(self.tabs.sizeHint().height())
         strip_hbar = self.tab_strip.horizontalScrollBar()
         self._sync_tab_scrollbar_range(strip_hbar.minimum(), strip_hbar.maximum())
-        scroller = QScroller.scroller(self.tab_strip.viewport())
-        if scroll_to_current and scroller.state() == QScroller.State.Inactive and (index := self.tabs.currentIndex()) >= 0:
-            rect = self.tabs.tabRect(index)
-            self.tab_strip.ensureVisible(rect.center().x(), rect.center().y(), rect.width() // 2 + UiGap.dialog, 0)
+        if scroll_to_current and (index := self.tabs.currentIndex()) >= 0:
+            self._scroll_tab_into_view(index)
         self.present_panes()
         self.input_attention.update()
+
+    def _scroll_tab_into_view(self, index: int) -> None:
+        scroller = QScroller.scroller(self.tab_strip.viewport())
+        if scroller.state() == QScroller.State.Inactive:
+            self._ensure_tab_visible(index)
+        else:
+            self._deferred_tab_scroll = index
+            scroller.stateChanged.connect(self._tab_scroller_settled)
+
+    def _tab_scroller_settled(self, state) -> None:
+        if state != QScroller.State.Inactive:
+            return
+        scroller = QScroller.scroller(self.tab_strip.viewport())
+        scroller.stateChanged.disconnect(self._tab_scroller_settled)
+        index = getattr(self, "_deferred_tab_scroll", -1)
+        if 0 <= index < self.tabs.count():
+            self._ensure_tab_visible(index)
+
+    def _ensure_tab_visible(self, index: int) -> None:
+        rect = self.tabs.tabRect(index)
+        self.tab_strip.ensureVisible(rect.center().x(), rect.center().y(), rect.width() // 2 + UiGap.dialog, 0)
 
     def paint_chrome_colours(self) -> None:
         """Delegate chrome theming to each widget's inherited colour declarations (`SidebarSurface`,
