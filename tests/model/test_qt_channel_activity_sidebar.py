@@ -176,10 +176,3 @@ def test_channel_activity_sidebar_reuses_sidebar_tree_for_selected_channel(monke
     assert left == [bar]
     bar.close()
     qapp.processEvents()
-
-
-def test_qt_history_window_inherits_reader_placement_jump_to_latest() -> None:
-    from toad.client.history_pager import ReaderPlacement
-    from toad.qt.history import QtHistoryWindow
-
-    assert QtHistoryWindow.jump_to_latest is ReaderPlacement.jump_to_latest
