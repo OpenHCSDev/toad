@@ -2,6 +2,7 @@
 moved and released. A frontend's history window supplies the geometry these positions are
 measured in; positions never cross from one window to another."""
 
+import math
 from abc import ABC, abstractmethod
 from collections import deque
 from collections.abc import AsyncIterator, Callable, Iterator
@@ -331,12 +332,17 @@ class ReaderPosition(ABC):
         return self
 
     def placed(self, window: ReaderWindow, reached: bool) -> ReaderPosition:
-        """What the window keeps after a layout placed this: itself while the history is still changing.
+        """What the window keeps after a layout placed this position.
+
+        When placed correctly (`reached`), keep this position — it names the
+        message the reader is on. Re-deriving from the viewport (`moved`) at
+        this point reads the new scroll_y against geometry that may not yet
+        reflect the rows a page load added, naming a different message.
 
         A history too short to reach it (its matches or pages are still being
         read) keeps it until one is long enough.
         """
-        return self.moved(window, 0) if reached else self
+        return self
 
     def without_holder(self, window: ReaderWindow) -> ReaderPosition:
         """Keep an unfinished change's destination; otherwise name the currently drawn message."""
@@ -416,7 +422,7 @@ class OffsetPosition(ReaderPosition):
         """The scroll that shows this position in the layout just made."""
 
     def place(self, window: ReaderWindow) -> bool:
-        destination = self.destination(window)
+        destination = math.floor(self.destination(window))
         if window.follows_tail:
             window.release_anchor()
         window.scroll_y = destination
