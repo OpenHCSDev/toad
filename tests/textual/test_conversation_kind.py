@@ -13,7 +13,7 @@ from agent_comms.messaging.message_page import PageBounds
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
-from agent_comms.transport.core_access import LocalCoreAccess
+from support.context_reads import DirectCoreAccess
 from support.agents import AppAgents
 from support.roots import installed_wire
 
@@ -37,7 +37,7 @@ class CoreAt(ReferencedCore):
     """The local Core at a root, as a conversation resolves names against it."""
 
     def __init__(self, comms: Comms) -> None:
-        self.core = LocalCoreAccess(comms)
+        self.core = DirectCoreAccess(comms)
         self.root = comms.root
 
 
@@ -72,7 +72,7 @@ def test_conversation_family_resolves_copied_pages_and_current_labels(
     page = conversation.page(
         WireSource(comms.root, conversation, comms.registry.require(viewer).worktree, viewer, IrcMessageStyle(),
                    access=AppAgents.unrun(tmp_path, LaunchRoot.from_path(comms.root)).app.coordination_access,
-                      fixed_core=LocalCoreAccess(comms), fragments=WireFragment),
+                      fixed_core=DirectCoreAccess(comms), fragments=WireFragment),
         PageBounds(limit=8),
     )
     assert body in [message.body for message in page.messages]
