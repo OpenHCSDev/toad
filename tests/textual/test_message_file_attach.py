@@ -14,6 +14,9 @@ from toad.screens.file_picker import FileBrowserScreen, PathSearchScreen
 from toad.widgets.comms_chat import CommsChatView
 from toad.widgets.prompt import FileChip, MessageTextArea, PromptTextArea
 from toad.prompt_actions import AttachFileAction
+from formbridge.key_declarations import TextEntryMode
+
+ATTACH_KEY = AttachFileAction.keys[TextEntryMode][0]
 
 
 def chips(prompt) -> list[str]:
@@ -74,7 +77,7 @@ async def test_the_attach_key_opens_the_named_picker_and_escape_attaches_nothing
         (prompt.project_path.path / "picked-by-search.txt").write_bytes(b"found")
 
         prompt.prompt_text_area.focus()
-        await ui.press("ctrl+t")
+        await ui.press(ATTACH_KEY)
         await ui.until(lambda: isinstance(app.screen, FileBrowserScreen), why="the file browser")
         await ui.press("escape")
         await ui.until(lambda: not isinstance(app.screen, FileBrowserScreen), why="escape closed it")
@@ -82,7 +85,7 @@ async def test_the_attach_key_opens_the_named_picker_and_escape_attaches_nothing
 
         app.saved_settings.set(SETTINGS.ui.input.file_picker, PathSearchFilePicker)
         prompt.prompt_text_area.focus()
-        await ui.press("ctrl+t")
+        await ui.press(ATTACH_KEY)
         await ui.until(lambda: isinstance(app.screen, PathSearchScreen), why="the path search")
         await ui.until(lambda: "picked-by-search.txt" in app.screen.spellings, why="the project listing")
         await ui.type("picked-by")

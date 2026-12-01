@@ -95,6 +95,9 @@ class ReadMarkedHistory(ReadMarking, ResumesSource):
         self._painted_reads: dict[FragmentKey, EvidencedFragment] = {}
         self._last_sent_references: tuple[MessageReference, ...] = ()
         self._read_mark_scheduled: bool = False
+        self._followed_style: type | None = None
+        """The message-style setting last drawn (`follow_message_style`); none until the first
+        follow or the conversation's source is bound (`initialize_source` sets the source's)."""
         super().__init__(*args, **kwargs)
 
     @property
