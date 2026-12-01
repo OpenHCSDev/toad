@@ -111,7 +111,7 @@ class GoalControlsSession[Binding: GoalSource](metaclass=AbstractHooksMeta):
         one hook, so Textual and Qt sessions do not restate this envelope."""
         binding = self.binding
         if not self.owns(binding):
-            return
+            raise GoalRefused("The goal presentation changed; refresh before writing.")
         goal = self.display.snapshot.require()
         with self.reporting_refusals(binding):
             await self.write(binding, self.apply_goal_change(binding, action, goal, text))
