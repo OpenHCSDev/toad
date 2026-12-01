@@ -12,12 +12,14 @@ to that process, awaited here.
 from __future__ import annotations
 
 import asyncio
+import math
 import threading
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from concurrent.futures import Future
 from dataclasses import dataclass, field, fields, replace
+from functools import partial
 from pathlib import Path
 from typing import ClassVar, Never, TypeVar
 from weakref import WeakKeyDictionary, WeakSet
@@ -60,6 +62,7 @@ from agent_comms.registry.registry_document import (
 )
 from agent_comms.registry.threads import Thread
 from agent_comms.transport.request import CoreAccess, ToolRequest
+from agent_comms.transport.tools.ui_grant import CommsRenewUiGrantTool
 from agent_comms.transport.tools.sidebar import (
     CommsHistoricalThreadsTool,
     CommsMarkThreadViewReadTool,
@@ -96,11 +99,12 @@ from agent_comms.ui_model.observation import (
 )
 from agent_comms.ui_model.sidebar import SidebarModel, SidebarObservation
 from agent_comms.ui_model.status import OpenThreadStatus
+from formbridge.operations import OperationKind
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from toad.client.agent_processes import AgentProcesses, NoAgentProcesses
 from toad.client.transcript_reader import CoordinationTranscriptReader
-from toad.client.bus_selection import BusChoice, ProfileArgument
+from toad.client.bus_selection import BusChoice, ProfileArgument, hold_ui_profile, release_ui_grant
 from toad.client.host import CommsHost
 from toad.client.subscribers import NotificationSubscriber, SidebarSubscriber
 from toad.client.context_reads import ContextReads
@@ -223,6 +227,9 @@ class CoreConnection(ABC):
 
     def close(self) -> None:
         """Release connection-owned work after its observations and reads end."""
+
+    def renew_when_due(self, access: CoordinationAccess) -> None:
+        """A local route holds no grant to renew."""
 
     def prewarm(self) -> None:
         """Walk local Core storage declarations when this connection reads them on disk.
@@ -361,6 +368,23 @@ class RemoteCoreConnection(ProfileArgument, ProcessRemoteCoreAccess, CoreConnect
         paying a cold `CommsServedRootTool` HTTPS round-trip first."""
         return access.observe_remote(self, served_root)
 
+    def renew_when_due(self, access: CoordinationAccess) -> None:
+        """Past half its lifetime, this profile's grant is traded for a fresh one while the
+        connector still answers it: an expired grant is refused before any tool runs, which
+        locked the phone out on 2026-11-30."""
+        if self.credential.renewal_due(time.time()):
+            access.renewal.start(access, self)
+
+    def renewed(self) -> RemoteCoreConnection:
+        """This connection on a fresh grant for the same bus and route, held the way any given
+        profile is held; the files holding the grant it replaces go. The connector ends that
+        grant once the new one is first used, so a reply lost on the way leaves the old one
+        answering."""
+        renewed = replace(self, credential=self.call(CommsRenewUiGrantTool()).credential)
+        hold_ui_profile(renewed)
+        release_ui_grant(self.credential.grant_id, time.time())
+        return renewed
+
 
 class FailureSurfaceTitle(ABC):
     """Optional error dialog title deciding whether a failure shows a notice or reports fatally."""
@@ -442,24 +466,14 @@ class UnselectedRoute:
 
 
 @dataclass
-class ObservationRetry:
-    """When a lost observation may open again: one owner for the whole outage.
-
-    Each loss in a row doubles the wait, from FIRST up to LONGEST seconds; the first result
-    an opened observation receives ends the outage, so the next loss waits FIRST again. The
-    route check (once a second) is what reopens. Until the retry is due, reads and interest
-    changes see the failure instead of opening a new connection each, which made a Core that
-    closes every observation flash ConnectorObserverClosed on every call.
-    """
+class Backoff:
+    """When something that failed may be tried again: each loss in a row doubles the wait,
+    from FIRST up to LONGEST seconds, and recovering ends the run of losses."""
 
     FIRST: ClassVar[float] = 1.0
     LONGEST: ClassVar[float] = 30.0
     losses: int = 0
     due: float = 0.0
-    # When the last result reached the UI (monotonic), so an outage can say how long the UI
-    # had gone without one: a relay that ends because its reader took nothing for its write
-    # deadline reads differently from a connector that went away.
-    last_arrival: float | None = None
 
     def lost(self, now: float) -> None:
         self.losses += 1
@@ -475,6 +489,23 @@ class ObservationRetry:
     def recovered(self) -> None:
         self.losses, self.due = 0, 0.0
 
+
+@dataclass
+class ObservationRetry(Backoff):
+    """When a lost observation may open again: one owner for the whole outage.
+
+    The first result an opened observation receives ends the outage, so the next loss waits
+    FIRST again. The route check (once a second) is what reopens. Until the retry is due,
+    reads and interest changes see the failure instead of opening a new connection each,
+    which made a Core that closes every observation flash ConnectorObserverClosed on every
+    call.
+    """
+
+    # When the last result reached the UI (monotonic), so an outage can say how long the UI
+    # had gone without one: a relay that ends because its reader took nothing for its write
+    # deadline reads differently from a connector that went away.
+    last_arrival: float | None = None
+
     def arrived(self, now: float) -> None:
         """A result reached the UI: the outage, if any, is over."""
         self.recovered()
@@ -485,6 +516,46 @@ class ObservationRetry:
         if self.last_arrival is None:
             return "No observation result had reached the UI yet."
         return f"The last observation result reached the UI {now - self.last_arrival:.1f} s before this."
+
+
+class UiGrantRenewal(OperationKind):
+    """Renews the observed profile's UI grant and observes through the renewed one."""
+
+
+@dataclass
+class GrantRenewal(Backoff):
+    """Renewing the observed connection's UI grant, one attempt at a time: while one is in
+    flight nothing is due, so the route check (once a second) starts no second one. A Core
+    without renewal, or one that is unreachable, is asked again after a minute, then up to
+    every hour, instead of every second.
+    """
+
+    FIRST: ClassVar[float] = 60.0
+    LONGEST: ClassVar[float] = 3600.0
+
+    def start(self, access: CoordinationAccess, connection: RemoteCoreConnection) -> None:
+        if self.waiting(time.monotonic()):
+            return
+        self.due = math.inf
+        access.app.run_operation(UiGrantRenewal, partial(self.renew, access, connection))
+
+    async def renew(self, access: CoordinationAccess, connection: RemoteCoreConnection) -> None:
+        """In flight until the renewed connection is observed: the old one stays due until
+        then, and a second renewal asked meanwhile would mint a grant nobody holds."""
+        try:
+            renewed = await access.preparation.run_thread(connection.renewed)
+            await access.renew_connection(connection, renewed)
+        except (OSError, ValueError, RuntimeError) as error:
+            self.lost(time.monotonic())
+            # A dropped connection is logged; a Core without renewal is shown, before the
+            # grant runs out rather than at the 401.
+            OBSERVATION_FAILURE_REPORT.dispatch_sync(error, access.app, "UI grant not renewed")
+            return
+        except BaseException:
+            # Cancelled, or a failure the operation reports: the next attempt waits its turn.
+            self.lost(time.monotonic())
+            raise
+        self.recovered()
 
 
 class PreviousObservedRoot(ABC):
@@ -1138,7 +1209,10 @@ class AnsweringReads(Observing):
 class RemoteObserving(Observing):
     """Core behind the connector: the connection answers requests, its peer carries observation."""
 
-    connection: RemoteCoreConnection = field(kw_only=True, compare=False)
+    connection: RemoteCoreConnection = field(kw_only=True)
+    """Part of which observation this is: a renewed grant reaches the same root and keeps its
+    retained sidebar, and compared without it the new observation equalled the old one, so
+    `adopt` kept the old and its connection's read workers closed under it."""
     served_root: Path = field(kw_only=True)
 
     @property
@@ -1188,6 +1262,7 @@ class CoordinationAccess(MroDispatch):
         self._last_observed_root: Path | None = None
         self._retained_remote: dict[Path, tuple[SidebarModel, RegistryReads]] = {}
         self.retry = ObservationRetry()
+        self.renewal = GrantRenewal()
         self.events = CoreEventStream(self)
         self.revision: ReadState = NoRevision()
         self.route_task: asyncio.Task[None] | None = None
@@ -1557,7 +1632,18 @@ class CoordinationAccess(MroDispatch):
         has joined, as close() orders it, tracked in ``self.retiring`` so opening the new
         bus's saved tabs does not wait on the old bus's teardown."""
         await self.stop_route_check()
-        previous, self.connection = self.connection, connection
+        await self.observe_through(self.connection, connection)
+
+    async def renew_connection(self, connection: CoreConnection, renewed: CoreConnection) -> None:
+        """Observe through ``renewed`` in place of ``connection`` while that is still the
+        connection observed: a bus picked while the renewal was asked keeps its own. The
+        check and the swap run with no await between them."""
+        await self.stop_route_check()
+        if self.connection is connection:
+            await self.observe_through(connection, renewed)
+
+    async def observe_through(self, previous: CoreConnection, connection: CoreConnection) -> None:
+        self.connection = connection
         # Another bus is not the lost one: it opens now, not when the old one's retry is due.
         self.retry.recovered()
         await self.observe_route()
@@ -1574,6 +1660,7 @@ class CoordinationAccess(MroDispatch):
     def check_route(self) -> None:
         if self.route_task is None or self.route_task.done():
             self.route_task = asyncio.create_task(self.observe_route())
+        self.connection.renew_when_due(self)
 
     def focus_returned(self) -> None:
         """The app regained focus without suspending: clear backoff if currently failed."""

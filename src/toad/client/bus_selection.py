@@ -13,7 +13,7 @@ from functools import partial
 from pathlib import Path
 from typing import ClassVar
 
-from agent_comms.transport.connector_profile import UiConnectionProfile
+from agent_comms.transport.connector_profile import UiConnectionProfile, UiGrantId
 from agent_comms.transport.held_ui_profiles import (
     HeldUiProfiles,
     OpenableProfile,
@@ -38,6 +38,14 @@ def hold_ui_profile(profile: UiConnectionProfile) -> Path:
     same filename and atomic private write as ``agent-comms-connector hold-ui``, without
     importing the server-side connector CLI."""
     return profile.write_new(held_profile_path(profile))
+
+
+def release_ui_grant(grant_id: UiGrantId, now: float) -> None:
+    """Delete every held profile carrying ``grant_id``, whichever name it was held under
+    (`hold-ui`'s host and grant, or the peer a tailnet ask named): a renewal replaces it."""
+    for entry in HeldUiProfiles.held(now):
+        if grant_id in entry.replacement_grants():
+            entry.path.unlink(missing_ok=True)
 
 
 def openable_held(now: float) -> tuple[OpenableProfile, ...]:
