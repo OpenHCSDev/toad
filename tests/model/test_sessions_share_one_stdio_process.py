@@ -7,18 +7,26 @@ from acp.exceptions import RequestError
 from acp.schema import (
     AvailableCommand,
     AvailableCommandsUpdate,
-    RequestPermissionResponse,
 )
 from agent_comms.comms import wire
+from agent_comms.execution.questions import (
+    Answer,
+    CancelledAnswer,
+    PermissionOptionId,
+    PermissionQuestion,
+    QuestionOption,
+    RejectOnceOption,
+)
+from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.execution.thread_launch import ThreadLaunch
 from support.shared_stdio import stdio_agent_definition, threads_owned_here
 
 from toad.acp.agent import Agent
 
 
-def cancelled(outcome: dict[str, object]) -> bool:
-    """The runtime answers with the outcome its controller sent; ACP's response type decodes it."""
-    return RequestPermissionResponse.model_validate({'outcome': outcome}).outcome.outcome == 'cancelled'
+def cancelled(answer: Answer) -> bool:
+    """The runtime answers with what its controller sent; a question nobody answered is cancelled."""
+    return answer == CancelledAnswer()
 
 
 @pytest.fixture
@@ -67,9 +75,11 @@ async def test_closing_one_session_leaves_the_others_on_the_shared_process(attac
             identities = {name: comms.registry.require(name).require_process() for name in ('alpha', 'beta')}
             for name in ('alpha', 'beta'):
                 selected = next(iter(owner._runtime.clients[name]))
-                permissions.append(asyncio.create_task(owner._runtime.request_permission(
-                    name, selected, {'toolCallId': f'{name}-owned'},
-                    [{'optionId': 'reject', 'name': 'Reject', 'kind': 'reject_once'}])))
+                permissions.append(asyncio.create_task(owner._runtime.ask(
+                    AcpSessionId(name), selected,
+                    PermissionQuestion(title="Reject", body="{}", call_id=f'{name}-owned', options=(
+                        QuestionOption(id=PermissionOptionId("reject"), label="Reject",
+                                       kind=RejectOnceOption()),)))))
             async with asyncio.timeout(5):
                 while not alpha.permissions.pending or not beta.permissions.pending:
                     await asyncio.sleep(0)

@@ -20,6 +20,9 @@ class ReadAgent(AgentBase):
     async def send_prompt(self, prompt):
         raise AssertionError("observation reads never prompt the agent")
 
+    async def get_goal_snapshot(self):
+        raise AssertionError("observation reads never ask for the goal")
+
 
 class ReadSource:
     is_attached = True
