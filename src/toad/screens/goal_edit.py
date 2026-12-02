@@ -5,7 +5,6 @@ from functools import partial
 
 from agent_comms.coordination.errors import Refused
 from agent_comms.planning.goals import Goal
-from metaclass_registry.mro_dispatch import handles
 from agent_comms.projects.checkouts import Checkout
 from textual import on
 from textual.app import ComposeResult
@@ -13,7 +12,7 @@ from textual.containers import HorizontalGroup
 from textual.events import Mount
 from textual.widgets import Button, Static
 
-from toad.core import events as core_events
+from toad.client.goal_mentions import GoalEditorMentions, GoalMentionRead
 from toad.core.input_events import UserInputSubmitted
 from toad.core_event_carrier import CoreEventReceiver
 from toad.native_style import (
@@ -33,7 +32,6 @@ from toad.screens.modal import (
 from toad.widget_contracts import TakesInputContract
 from toad.widgets.acting_button import ConfirmButton, Confirms, DismissButton
 from toad.widgets.channel_prompt import DraftPrompt
-from toad.widgets.goal_text import goal_mention_candidates
 
 
 class GoalEditPanel(AutoHeight, ModalPanel):
@@ -76,7 +74,8 @@ class GoalCancel(DismissButton, GoalEditButton):
     """Leaves the objective as it was."""
 
 
-class GoalEdit(TakesInputContract, Confirms, ShadedScreen, CenteredScreen, CoreEventReceiver, DismissibleScreen[None]):
+class GoalEdit(TakesInputContract, GoalEditorMentions, Confirms, ShadedScreen, CenteredScreen, CoreEventReceiver,
+               DismissibleScreen[None]):
     AUTO_FOCUS = "ChannelTextArea"
 
     def __init__(
@@ -112,20 +111,11 @@ class GoalEdit(TakesInputContract, Confirms, ShadedScreen, CenteredScreen, CoreE
     @on(Mount)
     def on_mount(self) -> None:
         self.editor.text = self.goal.text
-        self.observe_core(self.app.coordination_access.events)
-        self.run_worker(self.read_mentions(), group="mentions", exclusive=True)
+        self.open_mentions()
 
-    @handles(core_events.SidebarPresented)
-    async def sidebar_presented(self, event: core_events.SidebarPresented) -> None:
-        await self.read_mentions()
-
-    async def read_mentions(self) -> None:
-        """Offer the sidebar's threads after an @, and follow each sidebar answer while the
-        editor is open. A snapshot taken when it opened stayed empty if the sidebar had not
-        answered yet, and the editor offered no completions until it was closed."""
-        app = self.app
-        observed = await app.preparation.run_thread(app.coordination_access.observation.observed)
-        self.editor.set_mention_candidates(goal_mention_candidates(observed))
+    def run_mention_read(self, read: Callable[[], Awaitable[None]]) -> None:
+        """The screen's worker, which ends with the screen."""
+        self.run_worker(read(), group=GoalMentionRead.group, exclusive=GoalMentionRead.exclusive)
 
     def take_input(self, event: UserInputSubmitted) -> None:
         self.run_worker(partial(self.save, event.body), group="submit", exclusive=False)

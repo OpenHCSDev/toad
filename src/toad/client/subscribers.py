@@ -10,6 +10,7 @@ from agent_comms.messaging.message_notification import MessageNotification
 from formbridge.publications import Subscription
 
 from metaclass_registry.mro_dispatch import MroDispatch
+from textual._callback import invoke_sync
 
 from toad.core.events import ThreadChangeSubscription
 from toad.core.link_context_changed import CoreEvent, CoreEventStream
@@ -140,11 +141,25 @@ class CoreObserverDispatch(CoreObserver, MroDispatch):
         return tuple(dict.fromkeys(event for _name, classes in cls._handler_declarations
                                    for event in classes if issubclass(event, CoreEvent)))
 
+    def observe_core(self, stream: CoreEventStream) -> None:
+        """Hear the events of `stream` this receiver declares a handler for, each delivered
+        into the native loop (`post_core_observation`); observing a stream again keeps its
+        subscriptions."""
+        self._observations.setdefault(stream, tuple(
+            stream.subscribe(event, self.post_core_observation) for event in self.consumed_core_events()))
+
+    def post_core_observation(self, event: CoreEvent, subscription: Subscription) -> bool:
+        """Deliver one observed event into the native loop, as an event of a stream heard
+        whole; Textual's receiver keeps it from bubbling past this receiver."""
+        return self.post_core_event(event, subscription)
+
     async def consume_handlers(self, event, handlers, *args, **kwargs):
-        """Default handler loop: each handler is called with the event. Sync or async both
-        work; Textual's override replaces this with its callback-aware `invoke`."""
+        """Default handler loop: each handler is called with the event, and with the carrier
+        after it only when it declares a parameter for it, as Textual's `invoke` calls it (Qt
+        passed the carrier to every handler, so one declared for the event alone raised).
+        Sync or async both work; Textual's override adds its slow-callback warning."""
         for handler in handlers:
-            result = handler(event, *args, **kwargs)
+            result = invoke_sync(partial(handler, **kwargs), event, *args)
             if inspect.isawaitable(result):
                 await result
         return event
