@@ -8,7 +8,6 @@ from functools import cached_property
 from pathlib import Path
 
 from agent_comms.nominal.field_codec import FieldCodec
-from formbridge.forms.declared_fields import DeclaredField
 from formbridge.forms.placeholder_wording import PlaceholderWording
 from objectstate import LazyDefaultPlaceholderService, ObjectState, ObjectStateRegistry, ScopeKey
 from objectstate.lazy_factory import LazyDataclassFactory
@@ -18,7 +17,7 @@ from toad import atomic
 from toad.client.tab_identity import TabIdentity
 from toad.client.view_settings import ViewSettingsOwner
 from toad.preferences import SavedSettings
-from toad.setting_declarations import Effect, SettingsDeclaration
+from toad.setting_declarations import Effect, ObjectSettingField, SettingsDeclaration
 
 
 @dataclass(frozen=True)
@@ -48,39 +47,6 @@ class SourcedStateWording(PlaceholderWording):
 
     def source(self, state: SourcedState, path: str) -> str:
         return state.source_text(path)
-
-
-class ObjectSettingField(DeclaredField):
-    """The original concrete declaration, over a lazy field's actual state."""
-
-    @property
-    def declaration(self):
-        return self.state.defaults.parameter_structure.declarations[self.path.value]
-
-    @property
-    def owner_type(self):
-        return DeclaredField(self.state.defaults, self.path).owner_type
-
-    @property
-    def allows_override(self) -> bool:
-        return self.state.admits(self.path.value)
-
-    @property
-    def overridden(self) -> bool:
-        return self.allows_override and self.state.parameters[self.path.value] is not None
-
-    @property
-    def source_text(self) -> str:
-        return self.state.source_text(self.path.value)
-
-    @property
-    def source_detail(self) -> str:
-        scope, owner = self.state.get_provenance(self.path.value)
-        return f"{owner.__module__}.{owner.__qualname__} · {scope or 'global'}"
-
-    def reset(self) -> None:
-        """Back to the signature default; the state decides which scope that writes to."""
-        self.state.reset_parameter(self.path.value)
 
 
 class ObjectConfiguration(SourcedState):

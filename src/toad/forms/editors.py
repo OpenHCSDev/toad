@@ -7,7 +7,6 @@ from collections.abc import Iterable
 from enum import Enum, StrEnum
 from typing import ClassVar, Optional
 
-from agent_comms.registry.thread_model import ThreadModel
 from formbridge.forms.declared_fields import (
     DeclaredField,
     Multiline,
@@ -38,7 +37,6 @@ from toad.form_family import (
     LineFieldEditing,
     SelectFieldEditing,
     StructuredFieldEditing,
-    ThreadModelFieldEditing,
 )
 from toad.forms.presentation import (
     FormCheckbox,
@@ -152,11 +150,6 @@ class StrEditor(LineEditor, shows=(str,)):
 
 class StructuredEditor(StructuredFieldEditing, LineEditor, shows=(tuple, list, dict)):
     """A JSON value checked against the complete declared collection type."""
-    accepts = "text"
-
-
-class ThreadModelEditor(ThreadModelFieldEditing, LineEditor, shows=(ThreadModel,)):
-    """A ThreadModel edited by its declared wire spelling."""
     accepts = "text"
 
 

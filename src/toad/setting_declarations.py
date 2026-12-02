@@ -11,20 +11,29 @@ from agent_comms.nominal.declared_choice import DeclaredChoice
 from objectstate.lazy_factory import LazyResolutionDataclass
 from python_introspect import AnnotatedDataclassValidationMixin, AnnotationChoices
 
-from toad.client.view_settings import ViewSettingsOwner
+from formbridge.forms.declared_fields import DeclaredField
 
 if TYPE_CHECKING:
-    from formbridge.forms.declared_fields import DeclaredField
-
     from toad.app import ToadApp
+
+
+class SettingsScopeOwner:
+    """Identity of a view that may override settings. The runtime methods live in
+    ``toad.client.view_settings``; this class and its members are the identities
+    that setting declarations name in ``scopes=(...)``, importing nothing from the
+    client package."""
+
+
+class ConversationScopeOwner(SettingsScopeOwner):
+    """A thread or channel additionally owns conversation and composer settings."""
 
 
 class SettingsDeclaration(AnnotatedDataclassValidationMixin, LazyResolutionDataclass):
     """An actual settings record and the scopes its own field declarations admit."""
 
-    configuration_scopes: ClassVar[tuple[type[ViewSettingsOwner], ...]] = ()
+    configuration_scopes: ClassVar[tuple[type[SettingsScopeOwner], ...]] = ()
 
-    def __init_subclass__(cls, *, scopes: tuple[type[ViewSettingsOwner], ...] = (), **kwargs):
+    def __init_subclass__(cls, *, scopes: tuple[type[SettingsScopeOwner], ...] = (), **kwargs):
         super().__init_subclass__(**kwargs)
         cls.configuration_scopes = scopes
 
@@ -34,7 +43,7 @@ class SettingsDeclaration(AnnotatedDataclassValidationMixin, LazyResolutionDatac
                     if name in get_annotations(owner, format=Format.STRING))
 
     @classmethod
-    def admits_field(cls, name: str, scope: ViewSettingsOwner) -> bool:
+    def admits_field(cls, name: str, scope: SettingsScopeOwner) -> bool:
         return any(isinstance(scope, admitted)
                    for admitted in cls.field_source(name).configuration_scopes)
 
@@ -92,3 +101,39 @@ class EachOpenWidget(Effect):
     def on_each_open(self, app: ToadApp, field: DeclaredField) -> None:
         for widget in self.open_widgets(app, self.owner):
             self.method(widget)
+
+
+class ObjectSettingField(DeclaredField):
+    """The original concrete declaration, over a lazy field's actual state.
+
+    Lives on the light side so form_family can import it without pulling in
+    the runtime preferences module. ObjectConfiguration builds instances of it."""
+
+    @property
+    def declaration(self):
+        return self.state.defaults.parameter_structure.declarations[self.path.value]
+
+    @property
+    def owner_type(self):
+        return DeclaredField(self.state.defaults, self.path).owner_type
+
+    @property
+    def allows_override(self) -> bool:
+        return self.state.admits(self.path.value)
+
+    @property
+    def overridden(self) -> bool:
+        return self.allows_override and self.state.parameters[self.path.value] is not None
+
+    @property
+    def source_text(self) -> str:
+        return self.state.source_text(self.path.value)
+
+    @property
+    def source_detail(self) -> str:
+        scope, owner = self.state.get_provenance(self.path.value)
+        return f"{owner.__module__}.{owner.__qualname__} · {scope or 'global'}"
+
+    def reset(self) -> None:
+        """Back to the signature default; the state decides which scope that writes to."""
+        self.state.reset_parameter(self.path.value)

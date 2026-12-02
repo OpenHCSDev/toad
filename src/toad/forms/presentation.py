@@ -16,7 +16,7 @@ from textual.view import (
 )
 from textual.widgets._select import SelectCurrent
 from textual.widgets import Input
-from toad.app_node import FollowsTheme
+from toad.follows_theme import FollowsTheme
 from toad.widget_view import CenteredView
 from toad.window_presentation import BesideApp, FillsApp, WindowPresentation
 from toad.widgets.checkbox import Checkbox

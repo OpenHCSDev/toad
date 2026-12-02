@@ -59,14 +59,14 @@ from toad.setting_choices import (
 from toad.setting_declarations import Effect, FamilyChoices, SettingsDeclaration
 from toad.client.message_files import FilePicker, WindowFilePicker
 from toad.client.prompt_composer import PromptSettingEffects
-from toad.client.view_settings import ConversationSettingsOwner, ViewSettingsOwner
+from toad.setting_declarations import ConversationScopeOwner, SettingsScopeOwner
 from toad.terminal_origin import TerminalLayout
 from toad.version import CheckedVersionMonitor, VersionMonitor
 from toad.client.history_pager import PresentationBudget
 
 
 @dataclass(frozen=True)
-class InputSettings(SettingsDeclaration, scopes=(ConversationSettingsOwner,)):
+class InputSettings(SettingsDeclaration, scopes=(ConversationScopeOwner,)):
     box: Annotated[
         type[InputBox], FieldLabel("Layout"), FamilyChoices(InputBox),
         PromptSettingEffects.apply_input_layout,
@@ -106,7 +106,7 @@ class InputSettings(SettingsDeclaration, scopes=(ConversationSettingsOwner,)):
 
 
 @dataclass(frozen=True)
-class ViewUiSettings(SettingsDeclaration, scopes=(ViewSettingsOwner,)):
+class ViewUiSettings(SettingsDeclaration, scopes=(SettingsScopeOwner,)):
     column: Annotated[bool, FieldLabel("Enable column?"), effects.conversation_layout] = False
     """Enable for a fixed column size. Disable to use the full screen width."""
     column_width: Annotated[
@@ -138,7 +138,7 @@ class ViewUiSettings(SettingsDeclaration, scopes=(ViewSettingsOwner,)):
 
 
 @dataclass(frozen=True)
-class ConversationUiSettings(ViewUiSettings, scopes=(ConversationSettingsOwner,)):
+class ConversationUiSettings(ViewUiSettings, scopes=(ConversationScopeOwner,)):
     history_buffer_viewports: Annotated[
         int,
         FieldLabel("History buffer in message-area heights"),
@@ -290,13 +290,13 @@ class SidebarArrangements(SettingsDeclaration):
 
 
 @dataclass(frozen=True)
-class AgentSettings(SettingsDeclaration, scopes=(ConversationSettingsOwner,)):
+class AgentSettings(SettingsDeclaration, scopes=(ConversationScopeOwner,)):
     thoughts: Annotated[bool, FieldLabel("Agent thoughts"), effects.visibility] = True
     """Show agent's 'thoughts' in the conversation?"""
 
 
 @dataclass(frozen=True)
-class ToolsSettings(SettingsDeclaration, scopes=(ConversationSettingsOwner,)):
+class ToolsSettings(SettingsDeclaration, scopes=(ConversationScopeOwner,)):
     expand: Annotated[
         type[Expansion], FieldLabel("Tool call expand"), FamilyChoices(Expansion)
     ] = FailExpansion
