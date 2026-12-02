@@ -2,6 +2,7 @@
 
 import os
 import base64
+import hashlib
 from pathlib import Path
 import select
 import subprocess
@@ -26,7 +27,13 @@ from toad.acp.status import ToolCallStatus
 from acp.schema import ToolCall as SDKToolCall
 from toad.prompt.extract import extract_paths_from_prompt
 from toad.widgets.project_panel import FilePreview
+from toad.widgets.prompt import FileChip
+from toad.widgets.comms_chat import CommsChatView
 from toad.project_link import DirectProjectFileLink
+
+
+def chips(prompt) -> list[str]:
+    return [str(chip.label) for chip in prompt.query(FileChip)]
 
 
 @dataclass(frozen=True)
@@ -100,38 +107,40 @@ async def test_clipboard_image_sends_to_channel_and_dm_and_opens_its_preview(
         app, _ = ui.textual
 
         async def send_and_preview(tab, target):
+            # A pasted image rides the message as a file and leaves nothing in the text
+            # (MessageFileAttaching.attach_png_bytes): readers on other machines cannot open
+            # a path on this one.
+            name = f"clipboard-{hashlib.sha256(png).hexdigest()[:12]}.png"
+            prompt = app.selected_session.query_one(CommsChatView).prompt
             await ui.write_draft("Look at this")
             await ui.press("ctrl+v")
-            await ui.until(lambda: "clipboard-" in ui.draft(), why="the actual clipboard image attachment")
-            body = ui.draft()
-            path = Path(next(extract_paths_from_prompt(body))[0])
-            assert path.read_bytes() == png
-            assert path.stat().st_mode & 0o777 == 0o600
+            await ui.until(lambda: any(chip.startswith(name) for chip in chips(prompt)),
+                           why="the actual clipboard image attached as a file chip")
+            assert ui.draft() == "Look at this"
             await ui.press("enter")
-            await ui.until(
-                lambda: any(message.target == target and message.body == body
-                            for message in comms.bus.inbox("beta").page.messages),
-                why="the original image reference delivered to the recipient",
-            )
-            await ui.until_shows("clipboard-")
+
+            def delivered():
+                return [message for message in comms.bus.inbox("beta").page.messages
+                        if message.target == target and message.body == "Look at this"]
+
+            await ui.until(delivered, why="the message with its image delivered to the recipient")
+            (stored,) = comms.messaging.files.of((delivered()[-1].reference,))
+            assert (stored.name, stored.size, stored.sha256) == (name, len(png), hashlib.sha256(png).hexdigest())
+            assert chips(prompt) == [] and ui.draft() == ""
+            await ui.until_shows(name)
             await ui.until_delivery_shown()
-            expected = DirectProjectFileLink(path, original_root=workspace.project)
-            await ui.until(lambda: ui.link_at("clipboard-") == OpenLineLink(expected),
-                           why="the complete quoted attachment rendered as a file link")
-            await ui.click("clipboard-")
+            await ui.click(name)
             await ui.until(lambda: ui.selected_tab != tab, why="the image preview tab")
             preview = app.selected_session.query_one(FilePreview)
             await preview.wait_ready()
-            assert preview.path == path and not preview.loading_label.display
+            assert preview.path.read_bytes() == png and not preview.loading_label.display
             preview_tab = ui.selected_tab
             await ui.select_tab(tab)
             assert ui.draft() == ""
             await ui.close_tab(preview_tab)
-            return body
 
         channel = await ui.open_channel("#team", actor="alpha")
-        body = await send_and_preview(channel, "#team")
-        assert any(message.body == body for message in comms.bus.inbox("alpha").page.messages)
+        await send_and_preview(channel, "#team")
         direct = await ui.open_direct("beta", actor="alpha")
         await send_and_preview(direct, "beta")
 
