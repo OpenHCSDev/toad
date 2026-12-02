@@ -27,6 +27,10 @@ async def test_rule_settings_choices_arrive_after_mount_and_apply(workspace):
             editor = dialog.form.values[name].editor
             assert isinstance(editor, ChoicesEditor)
             assert set(label for label, _ in editor.displayed_options()) >= {"off", "required"}
+            # The global default is off (agent-comms 250d59d2fe): choose required through the
+            # editor's own Select, so Apply submits a choice the form received, not a default.
+            editor.value = dict(editor.displayed_options())["required"]
+            await ui.step()
         button = dialog.query_one(ApplyCommandButton)
         button.scroll_visible(animate=False, immediate=True)
         await ui.until_clickable(button, why="the rule settings Apply button")
