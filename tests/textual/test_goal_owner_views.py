@@ -139,6 +139,14 @@ async def test_rejected_goal_edit_keeps_the_draft_and_the_retry_is_accepted(work
         await ui.until(lambda: isinstance(app.screen, GoalEdit), why="the goal editor")
         editor = app.screen
         editor.query_one(GoalSave).active_effect_duration = 0
+        # The editor offers the sidebar's threads when it opens, and follows the sidebar while
+        # it is open: a thread declared now is offered too. (Read once when it opened, the
+        # candidates were empty whenever the sidebar had not answered yet.)
+        def offered() -> set[str]:
+            return {candidate.name for candidate in editor.editor.mention_candidates}
+        await ui.until(lambda: "peer" in offered(), why="the sidebar's threads offered when the editor opens")
+        workspace.thread("latecomer")
+        await ui.until(lambda: "latecomer" in offered(), why="a thread declared after the editor opened")
         editor.editor.text = "Ask @pe"
         editor.editor.prompt_text_area.move_cursor((0, 7))
         editor.editor.refresh_mentions(force=True)
