@@ -36,20 +36,20 @@ class StyledRows(RestylesOnTheme, LinkedRows, ToadNode, Widget):
 
     Styled lines are the block's only height, as they are a transcript fragment's. The worker's
     styled source is independent of width; every reader wraps it at the width it is asked about
-
-    Link hover is owned here, not by Textual's id-based path: Rich mints a fresh
-    _link_id on every Style copy, so render_widget's style_links never matches the
-    hovered frame's id. Instead, each link run's ``meta["drawn"]`` tuple is stable
-    across renders, and render_line applies the hover style to matching segments."""
-
-    auto_links = False
-    _hovered_drawn: tuple | None = None
     (layout) or the widget's own content width (paint), so layout and paint never disagree when
     Textual reuses a cached measurement. Before its first render a block draws no rows;
     afterwards it keeps its last styled source until the next render replaces it, so a restyle
     (theme, link context) recolours without moving a row, and new content changes the height
     once, when its rows arrive.
+
+    Link hover is owned here, not by Textual's id-based path: Rich mints a fresh
+    ``_link_id`` on every Style copy, so ``render_widget``'s ``style_links`` never
+    matches the hovered frame's id. Each link run's ``meta["drawn"]`` tuple is stable
+    across renders, and ``render_line`` applies the hover style to matching segments.
     """
+
+    auto_links = False
+    _hovered_drawn: tuple | None = None
 
     RESTYLE_INTERVAL = 0.25
     _styled: BlockLines = NoStyledLines()
@@ -131,6 +131,7 @@ class StyledRows(RestylesOnTheme, LinkedRows, ToadNode, Widget):
         drawn = current.meta.get("drawn") if current.meta else None
         if drawn != self._hovered_drawn:
             self._hovered_drawn = drawn
+            self.refresh()
 
     def _apply_link_hover(self, strip: Strip) -> Strip:
         drawn = self._hovered_drawn
