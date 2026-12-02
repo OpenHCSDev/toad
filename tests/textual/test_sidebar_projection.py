@@ -52,6 +52,11 @@ async def test_view_menu_shows_one_settings_page_over_the_scope_chain(workspace)
         # section holding Core's agent settings for the same scope.
         titles = [str(section.title) for section in page.query(Collapsible)]
         assert {'User interface settings', 'Sidebar settings', 'Agent', 'Tool call settings'} <= set(titles)
+        # A group with nothing to show (the ui-hidden sidebar layout) has no section.
+        assert 'Layout' not in titles
+        # The channel's agent section holds only what Core reads at a channel: its rule gate.
+        await ui.until(lambda: page.agent_state() is not None, why="Core's agent settings")
+        assert [group.path.value for group in page.agent_groups()] == ['rule_gate']
         assert page._scope_select.display is True
         assert [value for _label, value in page._scope_select._options if value is not Select.NULL] == [
             GlobalSettingsScope(), project, scope]

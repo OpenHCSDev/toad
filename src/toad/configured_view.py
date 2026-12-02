@@ -191,9 +191,10 @@ class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
         state = self.agent_state()
         if state is None:
             return (Static(self.agent_text, markup=False),)
-        form = SectionFormView.whole(state)
-        self._forms.append(form)
-        return (form,)
+        forms = tuple(SectionFormView(state, [ObjectFieldView.from_field(group)])
+                      for group in self.agent_groups())
+        self._forms.extend(forms)
+        return forms
 
     def sections_drawn(self) -> None:
         self._sections.mount_all(SettingsSection(*parts, title=title, collapsed=self.section_collapsed(title))

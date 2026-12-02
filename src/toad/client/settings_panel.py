@@ -27,11 +27,16 @@ from agent_comms.transport.tools.sidebar import CommsAgentSettingsTool, CommsSet
 from formbridge.forms.parameter_form_service import ParameterFormService
 from pydantic import JsonValue
 
-from toad.client.agent_settings_state import AgentScopeState, AgentSettingsChain
+from toad.client.agent_settings_state import (
+    AgentScopeState,
+    AgentSettingField,
+    AgentSettingsChain,
+    CoreGroupReading,
+    agent_group_schemas,
+)
 from toad.client.connection import Observing
 from toad.client.session_tracker import SidebarState
 from toad.client.sidebar_panels import PanelSpec
-from toad.client.thread_settings_layer import ThreadSettingsLayer
 from toad.setting_declarations import SectionDrawing, SectionPart
 from toad.sourced_state import SourcedState
 
@@ -86,7 +91,9 @@ class SettingsPanel(SectionDrawing):
         state = self.settings_state()
         for path, _parameter in ParameterFormService().parameters_for_state(state):
             field = state.field(path.value)
-            yield SettingsSection(field.label, field.annotation.section_parts(field))
+            parts = tuple(part for part in field.annotation.section_parts(field) if part.shown())
+            if parts:
+                yield SettingsSection(field.label, parts)
 
     def show_page(self) -> None:
         """Draw the scope selector and every section of the chosen scope."""
@@ -109,6 +116,13 @@ class SettingsPanel(SectionDrawing):
         """Core's agent settings at the chosen scope, once Core answered."""
         return None if self._chain is None else self._chain.state_for(self._selected)
 
+    def agent_groups(self) -> tuple[AgentSettingField, ...]:
+        """Each group of Core's agent settings Core reads at the chosen scope
+        (`CoreGroupReading`); a value nothing reads is never shown as if it were live."""
+        state = self.agent_state()
+        return tuple(state.field(group.name) for group in agent_group_schemas()
+                     if CoreGroupReading.reads(group.concrete_type, self._selected))
+
     @property
     def agent_text(self) -> str:
         """Why Core's agent settings are not on the page yet."""
@@ -124,18 +138,15 @@ class SettingsPanel(SectionDrawing):
     def _core_access(self) -> CoreAccess:
         return self._observed().core
 
-    def _read_agent_settings(self) -> tuple[ScopedSettingsProjection, ThreadSettingsLayer]:
-        """The view's scoped projection and the thread layer its identity answers, in one
-        hop off the UI loop: both ask Core."""
-        observed = self._observed()
+    def _read_agent_settings(self) -> ScopedSettingsProjection:
+        """The view's scoped projection, read from Core off the UI loop."""
         scope, channel = self._settings_view.settings_target()
-        projection = observed.core.call(CommsAgentSettingsTool(scope=scope.scope_id, channel=channel))
-        return projection, self._settings_view.thread_identity.settings_layer(observed)
+        return self._core_access().call(CommsAgentSettingsTool(scope=scope.scope_id, channel=channel))
 
     async def load_agent_settings(self) -> None:
         """Read the view's scoped projection from Core off the UI loop and hydrate the chain."""
         try:
-            projection, layer = await self.run_settings_thread(self._read_agent_settings)
+            projection = await self.run_settings_thread(self._read_agent_settings)
         except CLI_FAILURES as error:
             if self.settings_panel_alive():
                 self._agent_text = f"Agent settings unavailable: {error}"
@@ -144,7 +155,7 @@ class SettingsPanel(SectionDrawing):
         if not self.settings_panel_alive():
             return
         self.close_agent_settings_chain()
-        self._chain = AgentSettingsChain(projection, self._on_chain_edit, layer=layer)
+        self._chain = AgentSettingsChain(projection, self._on_chain_edit)
         self.agent_settings_changed()
 
     def _on_chain_edit(self, scope: AgentSettingsScope, updates: dict[str, JsonValue]) -> None:

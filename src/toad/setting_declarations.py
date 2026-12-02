@@ -15,6 +15,8 @@ from objectstate.lazy_factory import LazyResolutionDataclass
 from python_introspect import AnnotatedDataclassValidationMixin, AnnotationChoices
 
 from formbridge.forms.declared_fields import DeclaredField
+from formbridge.forms.parameter_form_service import ParameterFormService
+from objectstate import is_ui_hidden_config_type
 
 
 class SettingsDeclaration(AnnotatedDataclassValidationMixin, LazyResolutionDataclass):
@@ -48,6 +50,10 @@ class SectionPart(ABC):
     """One form inside a section of the Settings panel; each frontend draws it."""
 
     @abstractmethod
+    def shown(self) -> bool:
+        """Whether this part holds anything to show; a section with none is left out."""
+
+    @abstractmethod
     def draw(self, page: SectionDrawing) -> None:
         """Draw this part through the frontend's ``page``."""
 
@@ -58,12 +64,24 @@ class TreePart(SectionPart):
 
     field: DeclaredField
 
+    def shown(self) -> bool:
+        """A group the forms hide (`mark_ui_hidden_config`), or one with no field to show,
+        holds nothing."""
+        return (not is_ui_hidden_config_type(self.field.annotation)
+                and any(True for _shown in ParameterFormService().parameters_for_state(
+                    self.field.state, self.field.path.value)))
+
     def draw(self, page: SectionDrawing) -> None:
         page.draw_tree_part(self.field)
 
 
 class AgentPart(SectionPart):
     """Core's agent settings at the page's scope: the layer Core owns for that scope."""
+
+    def shown(self) -> bool:
+        """Core's settings, or why they are not there yet: Core reads its rule gate at every
+        scope, so the part always has something."""
+        return True
 
     def draw(self, page: SectionDrawing) -> None:
         page.draw_agent_part()

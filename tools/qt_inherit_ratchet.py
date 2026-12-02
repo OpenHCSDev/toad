@@ -159,7 +159,6 @@ QT_ONLY = {
     'toad.qt.sidebar_panel.QtPanelEntry': "Qt widget-factory dataclass (spec, build, controls, identity) parametrizing shared SidebarPanelColumn and PanelMenuModel; Textual uses SideBar.Panel",
     'toad.qt.sidebar_panel.QtSidebarShell': "QWidget QVBoxLayout stacking QtSidebarSearch above a sidebar body widget; Textual composes the same shell in SideBar._compose_shell",
     'toad.qt.config_window.ToadConfigDocument': "pyqt_reactive.ConfigDocumentFormat JSON adapter for FieldCodec records inside ToadConfigWindow; Textual renders settings without pyqt_reactive.ConfigWindow",
-    'toad.qt.config_window.ScopedConfigTabSpec': "pyqt_reactive.ConfigWindowTabSpec labelling each tab by ObjectState.scope_label inside ToadConfigWindow; Textual has no ConfigWindow tab specs",
     'toad.qt.config_window.ToadConfigWindow': "pyqt_reactive.ConfigWindow + PresentedWindow host for multi-scope agent settings and QtSettingsScreen; Textual uses its own SettingsScreen",
     'toad.qt.composer.PasteMimePayload': "Qt QMimeData clipboard paste payload family for Composer.paste_mime_data; Textual pastes terminal text directly",
     'toad.qt.composer.AbsentPasteMimePayload': "absent member of PasteMimePayload (no QMimeData on Qt clipboard)",

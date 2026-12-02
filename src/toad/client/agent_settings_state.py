@@ -4,9 +4,8 @@ Core owns ``GlobalAgentSettings`` (``Global -> Project -> [Channel] -> Thread``)
 exposes each scope's authored ancestor layers via ``CommsAgentSettingsTool`` /
 ``CommsSetAgentSettingsTool``. This module hydrates those ancestor layers into one linked
 ``ObjectState`` chain registered under an isolated ``ScopeKey`` namespace so the Settings
-page's agent part (``toad.client.settings_panel``) and Qt's ``ConfigWindow`` render
-live inheritance, exact provenance labels, thread-subclass configs (``NativeThread`` ->
-``ThreadSettings`` vs ``ExternalThread`` -> ``CliInboxSettings``), and Reset-to-inherit.
+page's agent part (``toad.client.settings_panel``) renders live inheritance, exact
+provenance labels and Reset-to-inherit.
 """
 
 from __future__ import annotations
@@ -15,6 +14,7 @@ import itertools
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, fields
 from functools import cache
+from typing import ClassVar
 
 from agent_comms.nominal.field_codec import FieldCodec, FieldPlan
 from agent_comms.registry.agent_settings import (
@@ -22,21 +22,20 @@ from agent_comms.registry.agent_settings import (
     GlobalAgentSettings,
     lazy_config_type_for,
 )
+from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.registry.agent_settings_wire import (
     AgentSettingsScope,
+    GlobalSettingsScope,
+    ProjectSettingsScope,
     ScopedSettingsProjection,
 )
-from agent_comms.registry.threads import Thread
+from agent_comms.registry.thread_settings import ThreadSettings
+from agent_comms.team.rule_deal import RuleGateSettings
 from objectstate import ObjectState, ObjectStateRegistry, ScopeKey
 
 from pydantic import JsonValue
 from python_introspect import ParameterInfo
 
-from toad.client.thread_settings_layer import (
-    NoThreadLayer,
-    ThreadLayerBuilder,
-    ThreadSettingsLayer,
-)
 from toad.sourced_state import ObjectSettingField, WholeState
 
 _CHAIN_IDS = itertools.count(1)
@@ -51,6 +50,35 @@ class AgentGroupSchema:
     lazy_type: type
     plans: dict[str, FieldPlan]
 
+
+
+class CoreGroupReading(DeclaredFamily, affix="GroupReading"):
+    """The scopes at which Core reads one group of its agent settings; a group with no member
+    is read nowhere and is not shown.
+
+    Core does not declare this yet. It belongs on ``GlobalAgentSettings``'s group fields
+    (``agent_comms/registry/agent_settings.py``), beside the readers that decide it:
+    ``AgentSettings.thread_defaults_for`` reads ``thread`` as Global -> Project, the default
+    for a new thread, and ``apply_rule_gate_overrides`` reads ``rule_gate`` at every scope;
+    nothing reads ``cli_inbox``. Once Core declares it there, this family goes."""
+
+    group: ClassVar[type]
+    scopes: ClassVar[tuple[type[AgentSettingsScope], ...]]
+
+    @classmethod
+    def reads(cls, group: type, scope: AgentSettingsScope) -> bool:
+        return any(member.group is group and isinstance(scope, member.scopes)
+                   for member in cls.members_with(cls))
+
+
+class ThreadGroupReading(CoreGroupReading):
+    group = ThreadSettings
+    scopes = (GlobalSettingsScope, ProjectSettingsScope)
+
+
+class RuleGateGroupReading(CoreGroupReading):
+    group = RuleGateSettings
+    scopes = (AgentSettingsScope,)
 
 @cache
 def agent_group_schemas() -> tuple[AgentGroupSchema, ...]:
@@ -71,14 +99,6 @@ def agent_field_plans() -> dict[str, tuple[AgentGroupSchema, FieldPlan]]:
         for group in agent_group_schemas()
         for plan in group.plans.values()
     }
-
-
-def group_schema_for_config_type(config_type: type) -> AgentGroupSchema | None:
-    """Return the ``GlobalAgentSettings`` group owning ``config_type``, if any."""
-    return next(
-        (group for group in agent_group_schemas() if group.concrete_type is config_type),
-        None,
-    )
 
 
 @cache
@@ -217,97 +237,20 @@ class AgentScopeState(AgentChainState):
         self.off_state_changed(self._state_changed)
 
 
-class ThreadConfigScopeState(AgentChainState):
-    """Thread-subclass ``ObjectState`` (``LazyThreadSettings`` / ``LazyCliInboxSettings``).
-
-    Inherits live defaults and provenance from the thread scope's parent layer in
-    ``AgentSettingsChain`` while persisting local overrides back to the thread scope in Core.
-    """
-
-    def __init__(
-        self,
-        *,
-        chain: AgentSettingsChain,
-        agent_scope: AgentSettingsScope,
-        thread_class: type[Thread],
-        group: AgentGroupSchema,
-        registry_scope: str,
-        parent_state: ObjectState,
-    ) -> None:
-        self.chain = chain
-        self.agent_scope = agent_scope
-        self.thread_class = thread_class
-        self.group = group
-        self.scope_label = f"{agent_scope.label} ({thread_class.tab_kind_label})"
-        self._hydrating = False
-        self._authored_raw: dict[str, object] = {}
-        super().__init__(
-            group.lazy_type(),
-            scope_id=registry_scope,
-            parent_state=parent_state,
-        )
-        self._authored_raw = {name: self.parameters.get(name) for name in group.plans}
-        self.on_state_changed(self._state_changed)
-
-    def apply_wire_overrides(self, overrides: Mapping[str, JsonValue]) -> None:
-        """Hydrate only this thread config group's authored overrides without echoing back."""
-        self._hydrating = True
-        try:
-            for field_name, plan in self.group.plans.items():
-                raw_wire = overrides.get(f"{self.group.name}.{field_name}")
-                target_value = (
-                    None
-                    if raw_wire is None
-                    else FieldCodec.decode(plan.annotation, raw_wire)
-                )
-                if self.parameters.get(field_name) != target_value:
-                    self.update_parameter(field_name, target_value)
-                self._authored_raw[field_name] = target_value
-            self.mark_saved()
-        finally:
-            self._hydrating = False
-
-    def _state_changed(self, paths: set[str]) -> None:
-        if self._hydrating or not paths:
-            return
-        updates: dict[str, JsonValue] = {}
-        for field_name in sorted(paths):
-            plan = self.group.plans.get(field_name)
-            if plan is None:
-                continue
-            raw_value = self.parameters.get(field_name)
-            if raw_value == self._authored_raw.get(field_name):
-                continue
-            self._authored_raw[field_name] = raw_value
-            updates[f"{self.group.name}.{field_name}"] = (
-                None if raw_value is None else FieldCodec.encode(raw_value, plan.annotation)
-            )
-        if updates:
-            self.chain.emit_edits(self.agent_scope, updates)
-
-    def close(self) -> None:
-        self.off_state_changed(self._state_changed)
-
-
-class AgentSettingsChain(ThreadLayerBuilder):
+class AgentSettingsChain:
     """Linked ``ObjectState`` ancestry hydrated from one Core ``ScopedSettingsProjection``.
 
     Registers a read-only built-in defaults floor followed by one ``AgentScopeState`` per
-    scope in ``projection.ancestry``, then whatever its ``ThreadSettingsLayer`` adds: for a DM
-    tab, a ``ThreadConfigScopeState`` over its ``Thread`` subclass's config (``NativeThread`` ->
-    ``ThreadSettings``, ``ExternalThread`` -> ``CliInboxSettings``).
+    scope in ``projection.ancestry``.
     """
 
     def __init__(
         self,
         projection: ScopedSettingsProjection,
         on_edit: Callable[[AgentSettingsScope, dict[str, JsonValue]], None],
-        *,
-        layer: ThreadSettingsLayer = NoThreadLayer(),
     ) -> None:
         self._on_edit = on_edit
         self._prefix = str(ScopeKey.of("agent_settings", f"chain{next(_CHAIN_IDS)}"))
-        self.layer = layer
         self._states: dict[AgentSettingsScope, AgentScopeState] = {}
         self._registry_to_scope: dict[str, AgentSettingsScope] = {}
         self._registered: list[ObjectState] = []
@@ -344,32 +287,7 @@ class AgentSettingsChain(ThreadLayerBuilder):
             self._registry_to_scope[registry_scope] = scope
             parent = state
 
-        self.thread_config_states = tuple(layer.thread_states(self))
-
         self.apply_projection(projection)
-
-    def thread_states(self, thread_class: type[Thread]) -> tuple[ThreadConfigScopeState, ...]:
-        """The thread class's config state under the target scope, inheriting from the scope
-        above it; a thread class whose config no settings group owns adds none."""
-        group = group_schema_for_config_type(thread_class.config_type)
-        if group is None:
-            return ()
-        parent_for_thread = (
-            self._states[self.scopes[-2]] if len(self.scopes) >= 2 else self.defaults_state
-        )
-        state = ThreadConfigScopeState(
-            chain=self,
-            agent_scope=self.scopes[-1],
-            thread_class=thread_class,
-            group=group,
-            registry_scope=ScopeKey.SEPARATOR.join(
-                (parent_for_thread.scope_id, thread_class.config_type.__name__)
-            ),
-            parent_state=parent_for_thread,
-        )
-        ObjectStateRegistry.register(state)
-        self._registered.append(state)
-        return (state,)
 
     def state_for(self, scope: AgentSettingsScope) -> AgentScopeState:
         return self._states[scope]
@@ -378,8 +296,6 @@ class AgentSettingsChain(ThreadLayerBuilder):
         for scope in self.scopes:
             state = self._states[scope]
             state.apply_wire_overrides(projection.layers.get(scope.scope_id, {}))
-        for state in self.thread_config_states:
-            state.apply_wire_overrides(projection.layers.get(self.scopes[-1].scope_id, {}))
 
     def inherited_text(self, registry_scope: str | None) -> str:
         if not registry_scope or registry_scope == self._prefix:
@@ -403,9 +319,6 @@ class AgentSettingsChain(ThreadLayerBuilder):
         self._on_edit(scope, updates)
 
     def close(self) -> None:
-        for state in self.thread_config_states:
-            state.close()
-        self.thread_config_states = ()
         for state in self._states.values():
             state.close()
         for state in reversed(self._registered):

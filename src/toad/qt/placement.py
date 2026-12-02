@@ -23,7 +23,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QFrame,
     QLabel,
-    QPushButton,
     QScrollArea,
     QVBoxLayout,
     QWidget,
@@ -40,7 +39,6 @@ from toad.client.settings_panel import SettingsPanel
 from toad.client.session_settings import SessionSettingsPanel
 from toad.core.events import ConfigurationChanged
 from toad.sourced_state import SourcedState, SourcedStateWording
-from toad.qt.config_window import ToadConfigWindow
 from toad.client.context_intent import ContextTreeIntent
 from toad.client.menu_entry import MenuEntry
 from toad.client.session_scope import NoConversationView
@@ -265,7 +263,6 @@ class QtSettingsProperties(SettingsPanel, QWidget, metaclass=PyQtWidgetMeta):
         self._agent_hosts: list[QVBoxLayout] = []
         self._section: tuple[QtSidebarPanelFrame, QVBoxLayout, list] | None = None
         self._unbuilt: list[tuple[QtSidebarPanelFrame, QVBoxLayout, list]] = []
-        self._config_window: ToadConfigWindow | None = None
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -382,12 +379,13 @@ class QtSettingsProperties(SettingsPanel, QWidget, metaclass=PyQtWidgetMeta):
             label.setEnabled(False)
             layout.addWidget(label)
             return
-        window_button = QPushButton("Every scope in a window…")
-        window_button.clicked.connect(self.open_config_window)
-        layout.addWidget(window_button)
-        form = sourced_form(state)
-        self._forms.append(form)
-        layout.addWidget(form)
+        for group in self.agent_groups():
+            heading = QLabel(group.label)
+            heading.setStyleSheet("font-weight: bold")
+            layout.addWidget(heading)
+            form = sourced_form(state, group.path.value)
+            self._forms.append(form)
+            layout.addWidget(form)
 
     def agent_settings_changed(self) -> None:
         for layout in self._agent_hosts:
@@ -396,26 +394,12 @@ class QtSettingsProperties(SettingsPanel, QWidget, metaclass=PyQtWidgetMeta):
             delete_layout_widgets(layout)
             self.fill_agent_part(layout)
 
-    def open_config_window(self) -> ToadConfigWindow | None:
-        """Open the full multi-scope OpenHCS-blueprint ``ConfigWindow`` over Core's chain."""
-        if self._chain is None:
-            return None
-        if self._config_window is not None:
-            self._config_window.close()
-        window = ToadConfigWindow.for_agent_settings(self._chain, parent=self.window())
-        self._config_window = window
-        window.show()
-        return window
-
     def finish(self) -> None:
         for form in self._forms:
             finish_typing(form)
 
     def release_page(self) -> None:
         self._alive = False
-        if self._config_window is not None:
-            self._config_window.close()
-            self._config_window = None
         self.finish()
         for task in tuple(self._tasks):
             if not task.done():

@@ -57,6 +57,7 @@ class ViewSettingsScenario(Scenario):
         page = self.settings_page()
         sections = [section.panel_title for section in page.findChildren(QtSidebarPanelFrame)]
         assert {"User interface settings", "Sidebar settings", "Agent", "Tool call settings"} <= set(sections), sections
+        assert "Layout" not in sections, sections
         scope = state.scope
         assert page.scope_combo.currentText() == scope.label, page.scope_combo.currentText()
         project = scope.ancestry()[1]

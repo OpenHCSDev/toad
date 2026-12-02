@@ -30,17 +30,17 @@ async def test_typed_settings_reach_core_on_scope_switch_and_on_leaving_the_page
         panel = entry.widget
         menu.picker.value = entry
 
-        def agent_form():
+        def agent_forms():
             state = panel.agent_state()
-            return next((form for form in panel._forms if form.state is state and form.is_mounted), None)
+            return [form for form in panel._forms if form.state is state and form.is_mounted]
 
         async def type_owner_prompts(scope, text: str) -> None:
-            await ui.until(lambda: panel.selected_scope == scope and agent_form() is not None,
+            await ui.until(lambda: panel.selected_scope == scope and bool(agent_forms()),
                            why=f'{scope.label} agent form on the page')
             next(section for section in panel.query(Collapsible) if str(section.title) == 'Agent').collapsed = False
 
             def owner_prompts_field():
-                return next((part for part in agent_form().query(ObjectValueView)
+                return next((part for form in agent_forms() for part in form.query(ObjectValueView)
                              if part.field.path.value == 'rule_gate.owner_prompts'), None)
 
             await ui.until(owner_prompts_field, why=f'{scope.label} owner prompts field shown')
