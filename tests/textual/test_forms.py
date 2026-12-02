@@ -3,6 +3,7 @@
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from enum import Enum
+import os
 import subprocess
 import sys
 from typing import Annotated, Optional
@@ -228,7 +229,10 @@ def test_the_form_package_loads_without_qt_or_the_comms_package():
 
     agent_comms.nominal is allowed: it is the declared-family base the setting types
     inherit (DeclaredChoice, FieldCodec). Everything else under agent_comms (transport,
-    messaging, cli_verbs, storage) is the Core stack the forms must not pull in."""
+    messaging, cli_verbs, storage) is the Core stack the forms must not pull in.
+
+    The child imports from this interpreter's path, so it loads the source under test,
+    never an installed copy of toad that happens to sit in site-packages."""
     subprocess.run(
         [sys.executable, "-c",
          "import sys; import toad.forms.form_view, toad.forms.editors; "
@@ -236,4 +240,5 @@ def test_the_form_package_loads_without_qt_or_the_comms_package():
          "core = {n for n in sys.modules if n.startswith('agent_comms.') and not n.startswith('agent_comms.nominal')}; "
          "assert not qt and not core, sorted(qt | core)"],
         check=True, capture_output=True, text=True, timeout=60,
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(path for path in sys.path if path)},
     )
