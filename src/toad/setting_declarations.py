@@ -163,6 +163,6 @@ class EachOpenWidget(Effect):
     def __set_name__(self, owner: type, name: str) -> None:
         self.owner = owner
 
-    def on_each_open(self, app: ToadApp, field: DeclaredField) -> None:
+    def on_each_open(self, app: object, field: DeclaredField) -> None:
         for widget in self.open_widgets(app, self.owner):
             self.method(widget)

@@ -506,8 +506,8 @@ class ScopeSettings(SourcedState):
             for path, encoded in document.values.items():
                 if path not in self.editable_paths:
                     raise ValueError(f"{path} cannot be set for {scope.label}")
-                field = self.field(path)
-                field.edit(FieldCodec.decode(field.annotation, encoded))
+                setting = self.field(path)
+                setting.edit(FieldCodec.decode(setting.annotation, encoded))
         self.mark_saved()
         # Registered under its scope id, a change above it reaches it: Core's scope ids nest
         # ("project::p" holds "project::p::channel::c"), as ObjectState's scopes do.
@@ -568,18 +568,18 @@ class ScopeSettings(SourcedState):
     def changed_fields(self, paths: set[str]):
         """Each changed setting this scope may hold, with the effect its change has."""
         for path in sorted(paths & self.editable_paths):
-            field = self.field(path)
-            if (effect := field.metadata(Effect)) is not None:
-                yield effect, field
+            setting = self.field(path)
+            if (effect := setting.metadata(Effect)) is not None:
+                yield effect, setting
 
     def apply_app_effects(self, paths: set[str]) -> None:
         """A value this scope holds changed: what it does to the whole app happens now,
         whether or not a view of this scope is open."""
         applied: set[object] = set()
-        for effect, field in self.changed_fields(paths):
-            if (key := effect.batch_key(field)) not in applied:
+        for effect, setting in self.changed_fields(paths):
+            if (key := effect.batch_key(setting)) not in applied:
                 applied.add(key)
-                effect.apply_in_scope(field, self.global_settings.applied)
+                effect.apply_in_scope(setting, self.global_settings.applied)
 
     def save_changes(self, paths: set[str]) -> None:
         if not paths:
