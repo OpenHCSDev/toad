@@ -196,7 +196,7 @@ class ValueFields(FollowedValueView, FieldViews):
 
 
 class ObjectFieldViews(FieldViews):
-    """Field views bound to a scoped configuration state (`ObjectConfiguration` or
+    """Field views bound to a scoped configuration state (`ScopeSettings` or
     `AgentScopeState`), delegating field construction to the state itself so each state
     supplies its own `ObjectSettingField` subtype with its own provenance and persistence."""
 

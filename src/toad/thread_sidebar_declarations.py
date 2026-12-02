@@ -87,10 +87,11 @@ class ThreadSidebarPanelBody:
 
 class ThreadSidebarContents[Entry](metaclass=AbstractHooksMeta):
     """What the thread sidebar lists, in order: the roster's panels, the viewed object's
-    right-click actions (`ViewActionsPanel`), then each of the viewed object's own settings
-    (`ViewSettingsOwner.configuration_fields`). Textual's `ThreadSidebar` and Qt's
-    `ThreadSettingsPane` both inherit this, so a setting or action declared once is an entry
-    on both, after the same roster."""
+    right-click actions (`ViewActionsPanel`), its one Settings page (`SettingsPanel`: the
+    settings tree and Core's agent settings at each scope of the view's chain), then the
+    settings its agent session advertised. Textual's `ThreadSidebar` and Qt's
+    `ThreadSettingsPane` both inherit this, so both list the same entries after the same
+    roster."""
 
     @abstractmethod
     def roster_entries(self) -> Iterable[Entry]:
@@ -101,12 +102,8 @@ class ThreadSidebarContents[Entry](metaclass=AbstractHooksMeta):
         """The viewed object's right-click actions panel, as this frontend draws it."""
 
     @abstractmethod
-    def agent_settings_entries(self, view) -> Iterable[Entry]:
-        """The viewed object's scoped Core agent settings panel, as this frontend draws it."""
-
-    @abstractmethod
-    def setting_entries(self, view) -> Iterable[Entry]:
-        """One entry per setting ``view`` lists, as this frontend draws it."""
+    def settings_entry(self, view) -> Entry:
+        """The viewed object's Settings page, as this frontend draws it."""
 
     @abstractmethod
     def session_settings_entry(self, view) -> Entry:
@@ -117,7 +114,6 @@ class ThreadSidebarContents[Entry](metaclass=AbstractHooksMeta):
         return (
             *self.roster_entries(),
             *self.view_action_entries(view),
-            *self.agent_settings_entries(view),
-            *self.setting_entries(view),
+            self.settings_entry(view),
             *view.session_settings_entries(self),
         )

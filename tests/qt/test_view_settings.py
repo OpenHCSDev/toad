@@ -1,11 +1,11 @@
-"""A view's settings pages, in the real Qt client on a real bus."""
+"""A view's Settings page, in the real Qt client on a real bus."""
 
 from support.qt_client import walk
 
 
-def test_a_views_settings_name_their_source_override_reset_and_write_global_settings_globally(workspace):
-    """The sidebar's settings pages draw OpenHCS's form over the view's settings, with the
-    TUI's source line under each label."""
+def test_one_settings_page_shows_sections_scope_sources_override_reset_and_global_writes(workspace):
+    """The sidebar lists one Settings page; it draws OpenHCS's form over each group of the
+    settings tree at the view's scope, with the TUI's source line under each label."""
     workspace.thread("member", "team")
     workspace.comms.messaging.send("member", "#team", "To the channel")
     walk(workspace, "view_settings")

@@ -1407,6 +1407,12 @@ class CoordinationAccess(MroDispatch):
             view.present()
         self.events.publish(SidebarPresented())
 
+    def relist_sidebar(self) -> None:
+        """A channel's filters changed: every channel lists its threads again from the rows
+        already held."""
+        for view in self.showing_sidebar():
+            view.relist()
+
     def take_sidebar_waiters(self, answered: ObserveSidebar) -> list[asyncio.Future[SidebarObservation]]:
         """Retire answered reads once, leaving other interests subscribed."""
         remaining, answered_waiters = [], []
@@ -1499,11 +1505,8 @@ class CoordinationAccess(MroDispatch):
                 view.notifications_reload()
 
     def sidebar_request(self) -> ObserveSidebar:
-        return ObserveSidebar(
-            self.app.project_dir,
-            self.app.sidebar_show_stopped,
-            self.app.sidebar_show_archived,
-        )
+        visibility = self.app.roster_visibility()
+        return ObserveSidebar(self.app.project_dir, visibility.stopped, visibility.archived)
 
     def update_sidebar_interest(self) -> None:
         wanted = self.sidebar_request() if self.showing_sidebar() or self.reference_views or self.sidebar_waiters else None

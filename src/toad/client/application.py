@@ -20,6 +20,8 @@ from functools import cached_property, partial
 from typing import TYPE_CHECKING, ClassVar
 
 from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
+from agent_comms.registry.agent_settings_wire import ChannelSettingsScope
+from agent_comms.registry.roster_visibility import RosterVisibility
 from agent_comms.transport.held_ui_profiles import HeldUiProfiles, OpenableProfile
 from agent_comms.transport.tailnet_buses import PeerBus
 from agent_comms.transport.tailnet_profiles import AskedPeer, HoldingPeerProfile, TailnetProfiles
@@ -55,7 +57,7 @@ from toad.navigation_preparation import NavigationReader
 from toad.render_backend import PreparedRenderer
 from toad.session_host import NavigationHost
 from toad.session_navigation import SessionNavigation
-from toad.setting_declarations import Effect
+from toad.setting_declarations import Effect, SourcedState
 from toad.sidebar_layout import SidebarLayout
 from toad.terminal_origin import TerminalOrigin
 from toad.thread_actions import ThreadActions
@@ -238,15 +240,19 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost):
     def show_session_tabs(self, shown: bool) -> None:
         """Show or hide the session tabs; the open tabs draw with the current unread badge."""
 
-    @property
-    def sidebar_show_stopped(self) -> bool:
-        """The sidebar's stopped filter, from the one `sidebar.show_stopped` setting both
-        frontends read."""
-        return self.settings.sidebar.show_stopped
+    def roster_visibility(self) -> RosterVisibility:
+        """Which threads Core lists for the sidebar: every one the global filters or some
+        project's or channel's own show."""
+        return self.saved_settings.roster_visibility()
 
-    @property
-    def sidebar_show_archived(self) -> bool:
-        return self.settings.sidebar.show_archived
+    def channel_settings(self, channel: str) -> SourcedState:
+        """``channel``'s own settings: Global -> this project -> the channel."""
+        return self.saved_settings.scope_settings(
+            ChannelSettingsScope(self.project_dir.path.name, channel).ancestry())
+
+    def channel_visibility(self, channel: str) -> RosterVisibility:
+        """Which of ``channel``'s threads it lists, by its own filters or those it inherits."""
+        return self.saved_settings.visibility(self.channel_settings(channel))
 
     def _make_render_processes(self):
         """The renderer every frontend submits preparation work to. The default wraps this

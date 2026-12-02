@@ -35,10 +35,8 @@ from PySide6.QtWidgets import QApplication, QComboBox, QWidget
 from pyqt_reactive.forms.parameter_form_manager import ParameterFormManager
 
 from toad.client.thread_settings_layer import ThreadLayer
-from toad.client.agent_settings_state import (
-    AgentSettingsChain,
-    AgentSettingsPanel,
-)
+from toad.client.agent_settings_state import AgentSettingsChain
+from toad.client.settings_panel import SettingsPanel
 from toad.forms.editors import (
     ChoicesEditor,
     EnumEditor,
@@ -55,7 +53,7 @@ from toad.navigation_target import (
 )
 from toad.preferences import SavedSettings, ToadSettings
 from toad.qt.config_window import ToadConfigWindow
-from toad.qt.placement import QtAgentSettingsProperties, sourced_form
+from toad.qt.placement import QtSettingsProperties, sourced_form
 from toad.qt.settings_screen import QtSettingsScreen
 
 
@@ -192,9 +190,10 @@ def test_agent_settings_chain_inheritance_provenance_reset_and_forms(
         cli_chain.close()
 
 
-def test_qt_agent_settings_panel_round_trip_config_window_and_scope_switch(
-    qt_app: QApplication, tmp_path: Path
+def test_qt_settings_panel_round_trip_config_window_and_scope_switch(
+    qt_app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(SavedSettings, "path", classmethod(lambda cls: tmp_path / "toad.json"))
     core_settings = AgentSettings.at(tmp_path)
     calls: list[object] = []
 
@@ -232,20 +231,26 @@ def test_qt_agent_settings_panel_round_trip_config_window_and_scope_switch(
         ),
         preparation=ImmediatePreparation(),
         show_error=lambda error, title: pytest.fail(f"{title}: {error}"),
+        saved_settings=SavedSettings(),
     )
+    target = (ThreadSettingsScope("agent-comms", "toad-qt"), "#comms")
     view = SimpleNamespace(
         coordination_root=str(tmp_path),
-        agent_settings_target=lambda: (ThreadSettingsScope("agent-comms", "toad-qt"), "#comms"),
+        settings_target=lambda: target,
+        settings_scopes=lambda: target[0].ancestry(channel=target[1]),
         thread_identity=SimpleNamespace(settings_layer=lambda _observed: ThreadLayer(NativeThread)),
     )
 
+    def agent_form(panel: QtSettingsProperties) -> ParameterFormManager:
+        return next(form for form in panel._forms if form.state is panel.agent_state())
+
     async def exercise() -> None:
-        panel = QtAgentSettingsProperties(app, view, DummyRenderer())
+        panel = QtSettingsProperties(app, view, DummyRenderer())
         await panel.load_agent_settings()
         assert isinstance(calls[-1], CommsAgentSettingsTool)
         assert panel.scope_combo.count() == 4
         assert panel.scope_combo.currentText() == "Thread toad-qt"
-        assert panel._form is not None
+        assert agent_form(panel) is not None
 
         # Open ConfigWindow from the sidebar panel -> materializes scope + NativeThread tabs.
         config_win = panel.open_config_window()
@@ -262,9 +267,8 @@ def test_qt_agent_settings_panel_round_trip_config_window_and_scope_switch(
         assert config_win._tabs[0].form_manager is not None
 
         # Switch to Project scope and edit thinking_level -> persists to Core and cascades to Thread.
-        panel.select_agent_scope(ProjectSettingsScope("agent-comms"))
-        assert panel._form is not None
-        thinking, _label = scope_field(panel._form, "thread.thinking_level")
+        panel.select_scope(ProjectSettingsScope("agent-comms"))
+        thinking, _label = scope_field(agent_form(panel), "thread.thinking_level")
         thinking.setCurrentIndex(thinking.findText("low"))
         await asyncio.gather(*tuple(panel._tasks))
         assert isinstance(calls[-1], CommsSetAgentSettingsTool)
@@ -272,10 +276,11 @@ def test_qt_agent_settings_panel_round_trip_config_window_and_scope_switch(
         assert calls[-1].values == {"thread.thinking_level": "low"}
 
         # Switch back to Thread scope and confirm inherited value + provenance from Core.
-        panel.select_agent_scope(ThreadSettingsScope("agent-comms", "toad-qt"))
-        assert panel._form.state.get_resolved_value("thread.thinking_level") is LowThinkingLevel
-        assert source_line(panel._form, "thread.thinking_level") == "Inherited from Project agent-comms"
-        thinking, _label = scope_field(panel._form, "thread.thinking_level")
+        panel.select_scope(ThreadSettingsScope("agent-comms", "toad-qt"))
+        form = agent_form(panel)
+        assert form.state.get_resolved_value("thread.thinking_level") is LowThinkingLevel
+        assert source_line(form, "thread.thinking_level") == "Inherited from Project agent-comms"
+        thinking, _label = scope_field(form, "thread.thinking_level")
         assert thinking.currentIndex() == -1 and thinking._placeholder == "low"
 
         prefix = panel._chain._prefix
@@ -306,23 +311,23 @@ def test_qt_settings_screen_hosts_config_window_and_dm_tabs_declare_thread_subcl
         ObjectStateRegistry.unregister(saved.state)
 
 
-def test_navigation_target_agent_settings_scopes_and_labels() -> None:
+def test_navigation_target_settings_scopes_and_labels() -> None:
     view = SimpleNamespace(
         navigation_context=SimpleNamespace(
             project_path=Checkout(Path("/work/projects/agent-comms"))
         )
     )
-    assert NoTarget().agent_settings_target(view) == (GlobalSettingsScope(), "")
-    assert FeedTarget().agent_settings_target(view) == (GlobalSettingsScope(), "")
-    assert ChannelTarget("#comms").agent_settings_target(view) == (
+    assert NoTarget().settings_target(view) == (GlobalSettingsScope(), "")
+    assert FeedTarget().settings_target(view) == (GlobalSettingsScope(), "")
+    assert ChannelTarget("#comms").settings_target(view) == (
         ChannelSettingsScope("agent-comms", "#comms"),
         "",
     )
-    assert ThreadTarget("toad-qt").agent_settings_target(view) == (
+    assert ThreadTarget("toad-qt").settings_target(view) == (
         ThreadSettingsScope("agent-comms", "toad-qt"),
         "",
     )
-    assert DirectTarget("comms-a").agent_settings_target(view) == (
+    assert DirectTarget("comms-a").settings_target(view) == (
         ThreadSettingsScope("agent-comms", "comms-a"),
         "",
     )
@@ -333,5 +338,5 @@ def test_navigation_target_agent_settings_scopes_and_labels() -> None:
     assert ProjectSettingsScope("agent-comms").label == "Project agent-comms"
     assert ChannelSettingsScope("agent-comms", "#comms").label == "Channel #comms"
     assert ThreadSettingsScope("agent-comms", "toad-qt").label == "Thread toad-qt"
-    assert AgentSettingsPanel.panel_spec.title == "Agent settings"
+    assert SettingsPanel.panel_spec.title == "Settings"
 

@@ -195,6 +195,18 @@ class SidebarStateMachine(SidebarSubscriber[Observing, FailedObservation]):
         scoped to one channel."""
         return model.listed_channels()
 
+    def listed_members(self, model: SidebarModel, name: str, channel: ChannelRowModel) -> tuple[str, ...]:
+        """The threads channel ``name`` lists: of the rows Core sent, those its own filters
+        show (`ChannelListSettings`, set for every channel or for this one)."""
+        visibility = self.coordination_access().app.channel_visibility(name)
+        threads = model.observation.require_snapshot().threads
+        return tuple(member for member in channel.members if threads[member].status.in_view(visibility))
+
+    def relist(self) -> None:
+        """Each channel lists its threads again from the rows already shown."""
+        if self.model_state.shows_model():
+            self.sync(change=AllSidebarRows(), reorder=True)
+
     @abstractmethod
     def sync(self, *, change: SidebarChange, reorder: bool = False) -> None:
         """Apply the model's declared row change."""

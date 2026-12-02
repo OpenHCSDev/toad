@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import builtins
 import json
+from functools import cached_property
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -18,10 +19,17 @@ from typing import Annotated
 from uuid import uuid4
 
 from agent_comms.nominal.field_codec import FieldCodec, WireName
+from agent_comms.registry.agent_settings_wire import (
+    AgentSettingsScope,
+    ChannelSettingsScope,
+    ProjectSettingsScope,
+)
+from agent_comms.registry.roster_visibility import RosterVisibility
 from agent_comms.storage.locked_store import FilesRequest
 from agent_comms.storage.typed_table import ExternalStore
 from annotated_types import Ge, Le, MinLen
-from objectstate import DottedFieldPath, ObjectState, mark_ui_hidden_config, set_base_config_type
+from objectstate import DottedFieldPath, ObjectState, ObjectStateRegistry, mark_ui_hidden_config, set_base_config_type
+from objectstate.lazy_factory import LazyDataclassFactory
 from pydantic import JsonValue
 from python_introspect import AnnotatedDataclassValidationMixin, FieldLabel
 
@@ -56,17 +64,23 @@ from toad.setting_choices import (
     UnreadCount,
     TopNavigationBar,
 )
-from toad.setting_declarations import Effect, FamilyChoices, SettingsDeclaration
+from toad.setting_declarations import (
+    AgentLayerSection,
+    Effect,
+    FamilyChoices,
+    SettingsDeclaration,
+    SourcedState,
+    scope_label,
+)
 from toad.client.message_files import FilePicker, WindowFilePicker
 from toad.client.prompt_composer import PromptSettingEffects
-from toad.setting_declarations import ConversationScopeOwner, SettingsScopeOwner
 from toad.terminal_origin import TerminalLayout
 from toad.version import CheckedVersionMonitor, VersionMonitor
 from toad.client.history_pager import PresentationBudget
 
 
 @dataclass(frozen=True)
-class InputSettings(SettingsDeclaration, scopes=(ConversationScopeOwner,)):
+class InputSettings(SettingsDeclaration, scopes=(AgentSettingsScope,)):
     box: Annotated[
         type[InputBox], FieldLabel("Layout"), FamilyChoices(InputBox),
         PromptSettingEffects.apply_input_layout,
@@ -106,7 +120,7 @@ class InputSettings(SettingsDeclaration, scopes=(ConversationScopeOwner,)):
 
 
 @dataclass(frozen=True)
-class ViewUiSettings(SettingsDeclaration, scopes=(SettingsScopeOwner,)):
+class ViewUiSettings(SettingsDeclaration, scopes=(AgentSettingsScope,)):
     column: Annotated[bool, FieldLabel("Enable column?"), effects.conversation_layout] = False
     """Enable for a fixed column size. Disable to use the full screen width."""
     column_width: Annotated[
@@ -138,7 +152,7 @@ class ViewUiSettings(SettingsDeclaration, scopes=(SettingsScopeOwner,)):
 
 
 @dataclass(frozen=True)
-class ConversationUiSettings(ViewUiSettings, scopes=(ConversationScopeOwner,)):
+class ConversationUiSettings(ViewUiSettings, scopes=(AgentSettingsScope,)):
     history_buffer_viewports: Annotated[
         int,
         FieldLabel("History buffer in message-area heights"),
@@ -257,8 +271,9 @@ class NotificationsSettings(SettingsDeclaration):
 
 
 @dataclass(frozen=True)
-class SidebarSettings(SettingsDeclaration):
-    hide: Annotated[bool, FieldLabel("Hide the sidebar when not in use?")] = False
+class ChannelListSettings(SettingsDeclaration, scopes=(ProjectSettingsScope, ChannelSettingsScope)):
+    """Which threads a channel lists. The channel list's menu sets them for every channel; a
+    channel's own menu, or its Settings page, sets them for that channel alone."""
 
     show_stopped: Annotated[
         bool, FieldLabel("Show stopped"), effects.sidebar_filters
@@ -267,6 +282,11 @@ class SidebarSettings(SettingsDeclaration):
     show_archived: Annotated[
         bool, FieldLabel("Show archived"), effects.sidebar_filters
     ] = False
+
+
+@dataclass(frozen=True)
+class SidebarSettings(ChannelListSettings):
+    hide: Annotated[bool, FieldLabel("Hide the sidebar when not in use?")] = False
 
     unread_counts: Annotated[
         type[UnreadCount],
@@ -290,13 +310,13 @@ class SidebarArrangements(SettingsDeclaration):
 
 
 @dataclass(frozen=True)
-class AgentSettings(SettingsDeclaration, scopes=(ConversationScopeOwner,)):
+class AgentSettings(AgentLayerSection, scopes=(AgentSettingsScope,)):
     thoughts: Annotated[bool, FieldLabel("Agent thoughts"), effects.visibility] = True
     """Show agent's 'thoughts' in the conversation?"""
 
 
 @dataclass(frozen=True)
-class ToolsSettings(SettingsDeclaration, scopes=(ConversationScopeOwner,)):
+class ToolsSettings(SettingsDeclaration, scopes=(AgentSettingsScope,)):
     expand: Annotated[
         type[Expansion], FieldLabel("Tool call expand"), FamilyChoices(Expansion)
     ] = FailExpansion
@@ -392,10 +412,10 @@ class ToadSettings(SettingsDeclaration):
     layout: SidebarArrangements = field(default_factory=SidebarArrangements)
     """Sidebar placements saved as they are moved and resized."""
 
-    agent: Annotated[AgentSettings, FieldLabel("Agent settings"), SESSIONS] = field(
+    agent: Annotated[AgentSettings, FieldLabel("Agent"), SESSIONS] = field(
         default_factory=AgentSettings
     )
-    """Customize how you interact with agents"""
+    """How agents show here, then what Core's agent settings hold for the same scope."""
 
     tools: Annotated[ToolsSettings, FieldLabel("Tool call settings"), SESSIONS] = field(
         default_factory=ToolsSettings
@@ -444,6 +464,137 @@ def no_effect(field: DeclaredField) -> None:
     """Settings held outside an app change nothing but themselves."""
 
 
+class GlobalSettingsState(SourcedState):
+    """The global settings: what every project, channel and thread follows until it holds its
+    own value. It is the top of the scope chain the Settings panel draws."""
+
+    @property
+    def defaults(self) -> ObjectState:
+        return self
+
+    def admits(self, path: str) -> bool:
+        return True
+
+    def source_text(self, path: str) -> str:
+        return "Global setting"
+
+
+@dataclass(frozen=True)
+class ScopeSettingsDocument:
+    scope: str
+    values: dict[str, JsonValue]
+
+
+class ScopeSettings(SourcedState):
+    """One scope's explicit values; unassigned fields follow the scope above it. A setting no
+    project, channel or thread may hold is the global one: writing it here writes global."""
+
+    def __init__(self, scope: AgentSettingsScope, parent: ObjectState,
+                 global_settings: SavedSettings) -> None:
+        self.scope, self.global_settings = scope, global_settings
+        self.path = global_settings.path().parent / "scopes" / f"{scope.scope_id.replace(scope.separator, '.')}.json"
+        super().__init__(self.lazy_settings_type(global_settings)(), scope_id=scope.scope_id,
+                         parent_state=parent)
+        if self.path.exists():
+            document = FieldCodec.decode(ScopeSettingsDocument, FieldCodec.parse(self.path.read_text("utf-8")))
+            if document.scope != scope.scope_id:
+                raise ValueError(f"{self.path} holds the settings of {document.scope!r}, not {scope.scope_id!r}")
+            for path, encoded in document.values.items():
+                if path not in self.editable_paths:
+                    raise ValueError(f"{path} cannot be set for {scope.label}")
+                field = self.field(path)
+                field.edit(FieldCodec.decode(field.annotation, encoded))
+        self.mark_saved()
+        # Registered under its scope id, a change above it reaches it: Core's scope ids nest
+        # ("project::p" holds "project::p::channel::c"), as ObjectState's scopes do.
+        ObjectStateRegistry.register(self)
+        self.on_state_changed(self.save_changes)
+        self.on_state_changed(self.apply_app_effects)
+
+    @property
+    def defaults(self) -> ObjectState:
+        return self.global_settings.state
+
+    @staticmethod
+    def lazy_settings_type(global_settings: SavedSettings) -> type:
+        """The settings tree as a scope holds it, every field following the scope above until
+        this one sets it: made once per settings class."""
+        return LazyDataclassFactory.make_lazy_simple(type(global_settings.state.object_instance))
+
+    @cached_property
+    def editable_paths(self) -> frozenset[str]:
+        return frozenset(path.value for path in self.parameter_structure.leaf_paths()
+                         if self.admits(path.value))
+
+    def admits(self, path: str) -> bool:
+        field = self.field(path)
+        owner = field.owner_type
+        return (issubclass(owner, SettingsDeclaration)
+                and owner.admits_field(field.path.field_name, self.scope))
+
+    @cached_property
+    def global_paths(self) -> frozenset[str]:
+        """The settings this scope shows but may not hold: they apply everywhere."""
+        return frozenset(path.value for path in self.parameter_structure.leaf_paths()) - self.editable_paths
+
+    def source_text(self, path: str) -> str:
+        if path in self.global_paths:
+            return "Global setting · applies everywhere"
+        if self.parameters[path] is not None:
+            return f"Override for {self.scope.label}"
+        scope_id, _owner = self.get_provenance(path)
+        return f"Inherited from {scope_label(scope_id)}"
+
+    def update_parameter(self, param_name: str, value: object) -> set[str]:
+        if param_name in self.global_paths:
+            changed = self.defaults.update_parameter(param_name, value)
+            self.global_settings.save_sync()
+            return changed
+        if param_name not in self.editable_paths:
+            raise ValueError(f"{param_name} cannot be set for {self.scope.label}")
+        return super().update_parameter(param_name, value)
+
+    def reset_parameter(self, param_name: str) -> None:
+        if param_name in self.global_paths:
+            self.defaults.reset_parameter(param_name)
+            self.global_settings.save_sync()
+            return
+        super().reset_parameter(param_name)
+
+    def changed_fields(self, paths: set[str]):
+        """Each changed setting this scope may hold, with the effect its change has."""
+        for path in sorted(paths & self.editable_paths):
+            field = self.field(path)
+            if (effect := field.metadata(Effect)) is not None:
+                yield effect, field
+
+    def apply_app_effects(self, paths: set[str]) -> None:
+        """A value this scope holds changed: what it does to the whole app happens now,
+        whether or not a view of this scope is open."""
+        applied: set[object] = set()
+        for effect, field in self.changed_fields(paths):
+            if (key := effect.batch_key(field)) not in applied:
+                applied.add(key)
+                effect.apply_in_scope(field, self.global_settings.applied)
+
+    def save_changes(self, paths: set[str]) -> None:
+        if not paths:
+            return
+        values = {path: FieldCodec.encode(value, self.field(path).annotation)
+                  for path, value in self.get_current_values().items()
+                  if path in self.editable_paths and value is not None}
+        text = json.dumps(FieldCodec.encode(ScopeSettingsDocument(self.scope.scope_id, values)),
+                          indent=2, allow_nan=False)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        atomic.write(str(self.path), text)
+        self.mark_saved()
+
+    def close(self) -> None:
+        self.off_state_changed(self.save_changes)
+        self.off_state_changed(self.apply_app_effects)
+        ObjectStateRegistry.unregister(self)
+
+
 class SavedSettings(ExternalStore):
     """The settings in use, the file they are saved in, and what a change does.
 
@@ -464,7 +615,7 @@ class SavedSettings(ExternalStore):
 
         raw = {} if raw is None else raw
         self.root = FieldPath(root)
-        self.state = ObjectState(FieldCodec.decode(root, raw), scope_id="")
+        self.state = GlobalSettingsState(FieldCodec.decode(root, raw), scope_id="")
         self.in_file = frozenset(self.keys_held("", raw))
         self.user_set = set(self.in_file)
         self.applied, self.report_error = applied, report_error
@@ -487,6 +638,50 @@ class SavedSettings(ExternalStore):
     def toggle(self, path: FieldPath) -> None:
         setting = path.bind(self.state)
         setting.edit(not setting.value)
+
+    # The scope chain: Global is this state; each project, channel and thread is a layer.
+
+    @cached_property
+    def opened_scopes(self) -> dict[AgentSettingsScope, ScopeSettings]:
+        """Each project, channel and thread layer opened, by scope. Every scope whose
+        settings are saved opens with the settings: a listing may need its values before any
+        view of it does (a channel's own filters)."""
+        opened: dict[AgentSettingsScope, ScopeSettings] = {}
+        self.opened_scopes = opened
+        directory = self.path().parent / "scopes"
+        for path in sorted(directory.glob("*.json")) if directory.is_dir() else ():
+            document = FieldCodec.decode(ScopeSettingsDocument, FieldCodec.parse(path.read_text("utf-8")))
+            self.scope_settings(AgentSettingsScope.parse(document.scope).ancestry())
+        return opened
+
+    def prepare_scope_settings(self) -> None:
+        """Set up, once, what every scope's settings are built from: its lazy settings class,
+        each nested one, and their annotations, which the first instance validates against.
+        That is class setup (190 ms on a phone's speed), and unprepared it was paid by the
+        first view the reader opened."""
+        ScopeSettings.lazy_settings_type(self)()
+
+    def scope_settings(self, scopes: tuple[AgentSettingsScope, ...]) -> SourcedState:
+        """The layer of the last scope in a chain from Global down, each layer above it opened
+        first."""
+        state: SourcedState = self.state
+        for scope in scopes[1:]:
+            if (layer := self.opened_scopes.get(scope)) is None:
+                layer = self.opened_scopes[scope] = ScopeSettings(scope, state, self)
+            state = layer
+        return state
+
+    @staticmethod
+    def visibility(state: ObjectState) -> RosterVisibility:
+        """Which threads a channel list resolved at ``state`` shows."""
+        return RosterVisibility(SETTINGS.sidebar.show_stopped.bind(state).value,
+                                SETTINGS.sidebar.show_archived.bind(state).value)
+
+    def roster_visibility(self) -> RosterVisibility:
+        """Which threads Core lists for the sidebar: every one some scope shows, since each
+        channel then lists only what its own filters show."""
+        shown = [self.visibility(state) for state in (self.state, *self.opened_scopes.values())]
+        return RosterVisibility(any(each.stopped for each in shown), any(each.archived for each in shown))
 
     # The sidebar arrangement store (ArrangementStore): one setting owns every terminal's
     # saved sidebar placements, and SidebarLayout reads and writes it only through these.

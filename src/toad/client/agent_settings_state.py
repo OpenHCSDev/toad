@@ -3,8 +3,8 @@
 Core owns ``GlobalAgentSettings`` (``Global -> Project -> [Channel] -> Thread``) and
 exposes each scope's authored ancestor layers via ``CommsAgentSettingsTool`` /
 ``CommsSetAgentSettingsTool``. This module hydrates those ancestor layers into one linked
-``ObjectState`` chain registered under an isolated ``ScopeKey`` namespace so Textual's
-``ObjectFormView`` and Qt's OpenHCS forms (the sidebar's ``sourced_form`` and ``ConfigWindow``) render
+``ObjectState`` chain registered under an isolated ``ScopeKey`` namespace so the Settings
+page's agent part (``toad.client.settings_panel``) and Qt's ``ConfigWindow`` render
 live inheritance, exact provenance labels, thread-subclass configs (``NativeThread`` ->
 ``ThreadSettings`` vs ``ExternalThread`` -> ``CliInboxSettings``), and Reset-to-inherit.
 """
@@ -12,13 +12,10 @@ live inheritance, exact provenance labels, thread-subclass configs (``NativeThre
 from __future__ import annotations
 
 import itertools
-from abc import abstractmethod
-from collections.abc import Callable, Coroutine, Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, fields
 from functools import cache
-from typing import ClassVar
 
-from agent_comms.cli_support.cli_failures import CLI_FAILURES
 from agent_comms.nominal.field_codec import FieldCodec, FieldPlan
 from agent_comms.registry.agent_settings import (
     AgentSettingsConfig,
@@ -30,26 +27,17 @@ from agent_comms.registry.agent_settings_wire import (
     ScopedSettingsProjection,
 )
 from agent_comms.registry.threads import Thread
-from agent_comms.transport.request import CoreAccess
-from agent_comms.transport.tools.sidebar import (
-    CommsAgentSettingsTool,
-    CommsSetAgentSettingsTool,
-)
-from metaclass_registry import AbstractHooksMeta
 from objectstate import ObjectState, ObjectStateRegistry, ScopeKey
 
 from pydantic import JsonValue
 from python_introspect import ParameterInfo
 
-from toad.client.connection import Observing
-from toad.client.sidebar_panels import PanelSpec
 from toad.client.thread_settings_layer import (
     NoThreadLayer,
     ThreadLayerBuilder,
     ThreadSettingsLayer,
 )
-from toad.form_family import FieldForm
-from toad.object_configuration import ObjectSettingField, SourcedState
+from toad.setting_declarations import ObjectSettingField, SourcedState
 
 _CHAIN_IDS = itertools.count(1)
 
@@ -144,7 +132,14 @@ class AgentSettingField(ObjectSettingField):
 
 class AgentChainState(SourcedState):
     """A state in an ``AgentSettingsChain``: a value it inherits is worded by the scope
-    that supplies it."""
+    that supplies it. Every scope may hold every agent setting."""
+
+    @property
+    def defaults(self) -> ObjectState:
+        return self
+
+    def admits(self, path: str) -> bool:
+        return True
 
     chain: AgentSettingsChain
     scope_label: str
@@ -425,168 +420,3 @@ class AgentSettingsChain(ThreadLayerBuilder):
         self._registered.clear()
         self._states.clear()
         self._registry_to_scope.clear()
-
-
-class AgentSettingsPanel(metaclass=AbstractHooksMeta):
-    """Toolkit-neutral controller for the scoped ``Agent settings`` sidebar page.
-
-    Textual's ``AgentSettingsProperties`` and Qt's ``QtAgentSettingsProperties`` inherit
-    this directly, sharing scope resolution, Core load/persist round-trips, and the linked
-    ``AgentSettingsChain`` while supplying only native selector + form/ConfigWindow hosting.
-    """
-
-    panel_spec: ClassVar[PanelSpec] = PanelSpec(
-        title="Agent settings", flex=True, id="scoped-agent-settings"
-    )
-    panel_identity: ClassVar[object] = "scoped-agent-settings"
-    loading_text: ClassVar[str] = "Loading agent settings…"
-
-    _chain: AgentSettingsChain | None
-    _form: FieldForm | None
-    """The scope form on the page, once it is there; each toolkit names it only then."""
-    _selected_scope: AgentSettingsScope | None
-    _target_scope: AgentSettingsScope
-    _channel: str
-
-    def init_agent_settings(self, app, view) -> None:
-        self._settings_app = app
-        self._settings_view = view
-        self._chain = None
-        self._selected_scope = None
-        self._target_scope, self._channel = view.agent_settings_target()
-
-    def _observed(self) -> Observing:
-        access = self._settings_app.coordination_access
-        root = self._settings_view.coordination_root
-        return access.observing(root) if root is not None else access.open_current()
-
-    def _core_access(self) -> CoreAccess:
-        return self._observed().core
-
-    def _read_settings(self) -> tuple[ScopedSettingsProjection, ThreadSettingsLayer]:
-        """The view's scoped projection and the thread layer its identity answers, in one
-        hop off the UI loop: both ask Core."""
-        observed = self._observed()
-        projection = observed.core.call(
-            CommsAgentSettingsTool(scope=self._target_scope.scope_id, channel=self._channel)
-        )
-        return projection, self._settings_view.thread_identity.settings_layer(observed)
-
-    async def load_agent_settings(self) -> None:
-        """Read the view's scoped projection from Core off the UI loop and hydrate the chain."""
-        self.show_loading()
-        try:
-            projection, layer = await self.run_settings_thread(self._read_settings)
-        except CLI_FAILURES as error:
-            if self.settings_panel_alive():
-                self.show_unavailable(f"Agent settings unavailable: {error}")
-            return
-        if not self.settings_panel_alive():
-            return
-        self.close_agent_settings_chain()
-        self._chain = AgentSettingsChain(
-            projection,
-            self._on_chain_edit,
-            layer=layer,
-        )
-        self._selected_scope = AgentSettingsScope.parse(projection.scope)
-        self.show_agent_settings_chain(
-            self._chain.scopes,
-            self._selected_scope,
-            self._chain.state_for(self._selected_scope),
-        )
-
-    def select_agent_scope(self, scope: AgentSettingsScope) -> None:
-        if self._chain is None or scope == self._selected_scope:
-            return
-        self.finish_active_form()
-        self._selected_scope = scope
-        self.show_agent_scope_form(self._chain.state_for(scope))
-
-    def _on_chain_edit(
-        self, scope: AgentSettingsScope, updates: dict[str, JsonValue]
-    ) -> None:
-        self.schedule_settings_persist(self._persist_edits(scope, updates))
-
-    async def _persist_edits(
-        self, scope: AgentSettingsScope, updates: dict[str, JsonValue]
-    ) -> None:
-        try:
-            projection = await self.run_settings_thread(
-                lambda: self._core_access().call(
-                    CommsSetAgentSettingsTool(
-                        scope=scope.scope_id,
-                        values=updates,
-                        channel=self._channel,
-                    )
-                )
-            )
-        except CLI_FAILURES as error:
-            if self.settings_panel_alive():
-                self._settings_app.show_error(error, "Agent settings")
-                await self.load_agent_settings()
-            return
-        if not self.settings_panel_alive() or self._chain is None:
-            return
-        self._chain.apply_projection(projection)
-
-    def close_agent_settings_chain(self) -> None:
-        if self._chain is not None:
-            self._chain.close()
-            self._chain = None
-        self._selected_scope = None
-
-    async def run_settings_thread(self, work):
-        """Core round-trips block, so they run on the app's preparation thread, never the UI loop."""
-        return await self._settings_app.preparation.run_thread(work)
-
-    def finish(self) -> None:
-        """The page's pending edit is the open scope form's."""
-        self.finish_active_form()
-
-    def finish_active_form(self) -> None:
-        """Commit what the user typed into the scope form on the page."""
-        if self._form is not None:
-            self._form.finish()
-
-    def show_loading(self) -> None:
-        self.show_status(self.loading_text)
-
-    def show_unavailable(self, text: str) -> None:
-        self.show_status(text)
-
-    def show_agent_settings_chain(
-        self,
-        scopes: tuple[AgentSettingsScope, ...],
-        selected: AgentSettingsScope,
-        state: AgentScopeState,
-    ) -> None:
-        """The loaded chain: its scopes in the selector (offered only when there is a choice),
-        then the selected scope's form."""
-        self.show_chain_page(scopes, selected, choosable=len(scopes) > 1)
-        self.show_agent_scope_form(state)
-
-    @abstractmethod
-    def settings_panel_alive(self) -> bool: ...
-
-    @abstractmethod
-    def schedule_settings_persist(self, coro: Coroutine) -> None: ...
-
-    @abstractmethod
-    def show_status(self, text: str) -> None:
-        """Show only the status line, reading `text`: no scope selector, no form."""
-
-    @abstractmethod
-    def show_chain_page(
-        self,
-        scopes: tuple[AgentSettingsScope, ...],
-        selected: AgentSettingsScope,
-        *,
-        choosable: bool,
-    ) -> None:
-        """Swap the status line for the chain's page: the scope selector holding `scopes` at
-        `selected`, filled without announcing a change and shown only when `choosable`, and the
-        form area."""
-
-    @abstractmethod
-    def show_agent_scope_form(self, state: AgentScopeState) -> None: ...

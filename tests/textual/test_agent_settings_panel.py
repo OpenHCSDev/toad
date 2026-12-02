@@ -1,14 +1,14 @@
-"""Textual-facing: what the user types into the Agent settings page reaches Core at the scope
-the page showed, when they switch scope and when they leave the page."""
+"""Textual-facing: what the user types into the Settings page's agent section reaches Core at
+the scope the page showed, when they switch scope and when they leave the page."""
 
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import ChannelSettingsScope, ProjectSettingsScope
 
 
 async def test_typed_settings_reach_core_on_scope_switch_and_on_leaving_the_page(workspace):
-    from textual.widgets import Select
+    from textual.widgets import Collapsible, Select
     from textual.widgets._select import SelectOverlay
-    from toad.configured_view import AgentSettingsProperties
+    from toad.configured_view import SettingsProperties
     from toad.forms.object_configuration import ObjectValueView
     from toad.widgets.side_bar import PanelMenu
 
@@ -26,23 +26,28 @@ async def test_typed_settings_reach_core_on_scope_switch_and_on_leaving_the_page
         view = app.workspace_sessions.require(channel)
         bar = await ui.revealed(view.thread_sidebar)
         menu = bar.query_one(PanelMenu)
-        entry = next(e for e in menu.entries if isinstance(e.widget, AgentSettingsProperties))
+        entry = next(e for e in menu.entries if isinstance(e.widget, SettingsProperties))
         panel = entry.widget
         menu.picker.value = entry
 
+        def agent_form():
+            state = panel.agent_state()
+            return next((form for form in panel._forms if form.state is state and form.is_mounted), None)
+
         async def type_owner_prompts(scope, text: str) -> None:
-            await ui.until(lambda: panel._selected_scope == scope and panel._form is not None
-                           and panel._form.state is panel._chain.state_for(scope),
-                           why=f'{scope.label} form on the page')
+            await ui.until(lambda: panel.selected_scope == scope and agent_form() is not None,
+                           why=f'{scope.label} agent form on the page')
+            next(section for section in panel.query(Collapsible) if str(section.title) == 'Agent').collapsed = False
 
             def owner_prompts_field():
-                return next((part for part in panel._form.query(ObjectValueView)
+                return next((part for part in agent_form().query(ObjectValueView)
                              if part.field.path.value == 'rule_gate.owner_prompts'), None)
 
             await ui.until(owner_prompts_field, why=f'{scope.label} owner prompts field shown')
             field = owner_prompts_field()
             assert field.editor.value == ''
-            field.editor.scroll_visible(animate=False, immediate=True)
+            await ui.until(lambda: field.editor.region.height > 0, why='the opened agent section laid out')
+            panel._sections.scroll_to_widget(field.editor, animate=False, immediate=True)
             await pilot.pause()
             await pilot.click(field.editor)
             await pilot.press(*text)

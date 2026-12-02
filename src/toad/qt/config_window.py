@@ -26,7 +26,7 @@ from pyqt_reactive.windows.config_window import (
 from formbridge.forms.placeholder_wording import PlaceholderWording
 
 from toad.client.agent_settings_state import AgentSettingsChain
-from toad.object_configuration import SourcedStateWording
+from toad.setting_declarations import SourcedStateWording
 from toad.qt.presented_window import PresentedWindow
 
 

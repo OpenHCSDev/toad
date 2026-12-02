@@ -87,8 +87,8 @@ class QtSortControl[Order: DisplayOrder](CommsSortWrite[Order], QtSortButton[Ord
         super().__init__(form_type, scope, parent)
         app.renderer.themed(self, lambda: self.apply_text_style(app.renderer, MutedRole.colour))
 
-    def saved_settings(self):
-        return self._app.saved_settings
+    def sort_app(self):
+        return self._app
 
     async def write_picked(self, order: type[Order]) -> None:
         access = self._app.coordination_access
