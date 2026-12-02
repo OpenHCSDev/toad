@@ -61,7 +61,9 @@ class DelayedLoadPeer(Peer):
             field_meta=encode_updates(
                 TranscriptSnapshotUpdate(page, read.identity),
                 CoordinationChangedUpdate(comms.registry.require(session_id).incarnation, root, os.getpid(),
-                                          cwd, None, None, session_id, None))))
+                                          cwd, None, None, session_id, None,
+                                          comms.registry.require(session_id).model,
+                                          comms.threads.connection(session_id)))))
         return LoadSessionResponse()
 
 

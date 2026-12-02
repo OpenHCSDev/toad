@@ -620,13 +620,13 @@ class ConversationSessionBinding(
         return self.operational_sources.goal_source(self)
 
     @property
-    def session_identity(self) -> SessionIdentity:
+    def thread_identity(self) -> SessionIdentity:
         """The thread this view's session is, or that it is bound to none."""
         return self.query_ancestor(SessionScope).thread_identity
 
     def goal_owner(self) -> ThreadIncarnation | None:
         """The thread incarnation whose goal this view shows, once its session names one."""
-        return self.session_identity.optional_thread_incarnation()
+        return self.thread_identity.optional_thread_incarnation()
 
     @property
     def coordination_root(self) -> str | None:
@@ -1611,7 +1611,7 @@ class Conversation(
 
     async def present_started_user_input(self, started) -> None:
         await self.post(UserInput(started.text, claim=StartedInputClaim(started),
-                                  headers=(self.session_identity.speaker().input(time()),)))
+                                  headers=(self.thread_identity.speaker().input(time()),)))
 
     def restore_composer_draft(self, text: str) -> None:
         self.prompt.restore_draft(text)
@@ -1905,11 +1905,11 @@ class Conversation(
         self.call_later(finish)
 
     async def present_user_input(self, text: str) -> None:
-        await self.post(UserInput(text, headers=(self.session_identity.speaker().input(time()),)))
+        await self.post(UserInput(text, headers=(self.thread_identity.speaker().input(time()),)))
 
     def response_block(self, fragment: str, delivery) -> AgentResponse:
         return AgentResponse(fragment, delivery=delivery,
-                             headers=(self.session_identity.speaker().text(time()),))
+                             headers=(self.thread_identity.speaker().text(time()),))
 
     def thought_block(self, fragment: str) -> AgentThought:
         return AgentThought(fragment)
