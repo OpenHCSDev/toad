@@ -108,7 +108,7 @@ async def test_pages_lie_between_cuts_and_a_read_never_passes_its_bound(tmp_path
         assert bodies(earlier) == [f"Message {index}" for index in range(tail_start)]
         assert earlier.page.has_newer and not earlier.page.has_older
         assert bodies(await asyncio.to_thread(source.read, PageRequest(NEWER_END, earlier.page.after), first.through))[:3] == [
-            "Message 0", "Message 1", "Message 2"]
+            f"Message {tail_start}", f"Message {tail_start + 1}", f"Message {tail_start + 2}"]
 
         comms.messaging.send("sender", "#two", "Elsewhere again")
         grown = await asyncio.to_thread(source.observe, first.revision)
