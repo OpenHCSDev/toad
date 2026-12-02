@@ -12,7 +12,8 @@ from PySide6.QtWidgets import QCheckBox, QLineEdit, QStyle, QStyleOptionButton
 from pyqt_reactive.forms.parameter_form_manager import ParameterFormManager
 
 from toad.preferences import SETTINGS
-from toad.qt.placement import QtSettingsProperties, QtSettingsSection
+from toad.qt.placement import QtSettingsProperties
+from toad.qt.sidebar_panel import QtSidebarPanelFrame
 from tools.qt_drive import Scenario, main, until
 
 WIDTH = "ui.column_width"
@@ -33,9 +34,9 @@ class ViewSettingsScenario(Scenario):
                         return widget, manager.labels[name], manager.reset_buttons[name]
         return None
 
-    def section(self, title: str) -> QtSettingsSection:
-        return next(section for section in self.settings_page().findChildren(QtSettingsSection)
-                    if section.header.text() == title)
+    def section(self, title: str) -> QtSidebarPanelFrame:
+        return next(section for section in self.settings_page().findChildren(QtSidebarPanelFrame)
+                    if section.panel_title == title)
 
     async def run(self) -> None:
         app = self.app
@@ -54,13 +55,16 @@ class ViewSettingsScenario(Scenario):
         menu.picker.setCurrentIndex(titles.index("Settings"))
         await until(lambda: isinstance(self.settings_page(), QtSettingsProperties), "the Settings page")
         page = self.settings_page()
-        sections = [section.header.text() for section in page.findChildren(QtSettingsSection)]
+        sections = [section.panel_title for section in page.findChildren(QtSidebarPanelFrame)]
         assert {"User interface settings", "Sidebar settings", "Agent", "Tool call settings"} <= set(sections), sections
         scope = state.scope
         assert page.scope_combo.currentText() == scope.label, page.scope_combo.currentText()
         project = scope.ancestry()[1]
-        self.section("User interface settings").header.setChecked(True)
-        self.section("Notification (toasts) settings").header.setChecked(True)
+        # A person opens a section by its chevron; each opens closed.
+        for title in ("User interface settings", "Notification (toasts) settings"):
+            assert self.section(title).is_collapsed(), title
+            self.section(title)._chevron.click()
+            assert not self.section(title).is_collapsed(), title
         await until(lambda: self.drawn(WIDTH) is not None, WIDTH)
         width, label, reset = self.drawn(WIDTH)
         assert isinstance(width, QLineEdit), type(width)

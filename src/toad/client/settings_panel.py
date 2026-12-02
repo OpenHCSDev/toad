@@ -29,6 +29,7 @@ from pydantic import JsonValue
 
 from toad.client.agent_settings_state import AgentScopeState, AgentSettingsChain
 from toad.client.connection import Observing
+from toad.client.session_tracker import SidebarState
 from toad.client.sidebar_panels import PanelSpec
 from toad.client.thread_settings_layer import ThreadSettingsLayer
 from toad.setting_declarations import SectionDrawing, SectionPart, SourcedState
@@ -59,6 +60,15 @@ class SettingsPanel(SectionDrawing):
         self._selected = self._scopes[-1]
         self._chain = None
         self._agent_text = self.loading_text
+        self.section_state = SidebarState()
+        """Which sections are open, by title: kept while the page switches scope."""
+
+    def section_spec(self, title: str) -> PanelSpec:
+        """The collapsible a section is framed in; a section opens closed."""
+        return PanelSpec(title=title, flex=False, collapsed=True)
+
+    def section_collapsed(self, title: str) -> bool:
+        return self.section_state.is_panel_collapsed(title, True)
 
     # The page.
 

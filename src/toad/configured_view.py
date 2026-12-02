@@ -7,7 +7,7 @@ from textual import containers, events, on, work
 from textual._callback import invoke
 from textual.geometry import Region
 from textual.widget import Widget
-from textual.widgets import Collapsible, OptionList, Select, Static
+from textual.widgets import OptionList, Select, Static
 from textual.widgets.select import NoBlankChoiceSelect
 from toad.client.session_settings import SessionSettingsPanel
 from toad.client.settings_panel import SettingsPanel
@@ -26,6 +26,7 @@ from toad.widgets.comms_menu import ActionMenu, ContextMenuItem
 from toad.widgets.model_switcher import SessionForm
 from toad.widgets.side_bar import (
     SideBar,
+    SideBarCollapsible,
     SidebarPanelWidget,
     ThreadSidebar,
 )
@@ -114,6 +115,14 @@ class ViewActions(ViewActionsPanel, FillHeight, SidebarPanelWidget):
             await invoke(action)
 
 
+class SettingsSection(SideBarCollapsible):
+    """One section of the Settings page: whether it is open is the page's to keep."""
+
+    @property
+    def panel_state(self):
+        return self.query_ancestor(SettingsProperties).section_state
+
+
 class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
     """The Settings page in Textual: the scope selector, then each section of the chosen
     scope as a collapsible holding its forms."""
@@ -187,7 +196,8 @@ class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
         return (form,)
 
     def sections_drawn(self) -> None:
-        self._sections.mount_all(Collapsible(*parts, title=title) for title, parts in self._drawn)
+        self._sections.mount_all(SettingsSection(*parts, title=title, collapsed=self.section_collapsed(title))
+                                 for title, parts in self._drawn)
 
     def agent_settings_changed(self) -> None:
         for host in self._agent_hosts:

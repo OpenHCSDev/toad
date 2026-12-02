@@ -25,8 +25,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QScrollArea,
-    QSizePolicy,
-    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -56,7 +54,7 @@ from toad.qt.menu import QtMenuRow, platform_input
 from toad.qt.metrics import delete_layout_widgets
 from toad.qt.plan_panel import QtPlan
 from toad.qt.project_panel import QtProjectPanel
-from toad.qt.sidebar_panel import QtPanelEntry, QtPanelMenu, QtSidebarShell
+from toad.qt.sidebar_panel import QtPanelEntry, QtPanelMenu, QtSidebarPanelFrame, QtSidebarShell
 from toad.qt.thread_comms_panel import QtThreadCommsPanel
 from toad.thread_identity import SessionIdentity
 from toad.thread_sidebar_declarations import CommsSidebarPanel, ThreadSidebarContents, ThreadSidebarPanel
@@ -250,35 +248,6 @@ class QtViewActions(ViewActionsPanel, QScrollArea, metaclass=PyQtWidgetMeta):
         self.deleteLater()
 
 
-class QtSettingsSection(QWidget):
-    """One section of the Settings page: a header that opens and closes it, then its forms."""
-
-    def __init__(self, title: str, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(2)
-        self.header = QToolButton(self)
-        self.header.setText(title)
-        self.header.setCheckable(True)
-        self.header.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self.header.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.header.toggled.connect(self.set_open)
-        layout.addWidget(self.header)
-        self.body = QWidget(self)
-        self.body_layout = QVBoxLayout(self.body)
-        self.body_layout.setContentsMargins(8, 0, 0, 0)
-        layout.addWidget(self.body)
-        self.set_open(False)
-
-    def set_open(self, opened: bool) -> None:
-        self.header.setArrowType(Qt.ArrowType.DownArrow if opened else Qt.ArrowType.RightArrow)
-        self.body.setVisible(opened)
-
-    def add(self, widget: QWidget) -> None:
-        self.body_layout.addWidget(widget)
-
-
 class QtSettingsProperties(SettingsPanel, QWidget, metaclass=PyQtWidgetMeta):
     """The Settings page in Qt: the scope selector, then each section of the chosen scope,
     each form drawn by OpenHCS's `ParameterFormManager` with the TUI's source line under each
@@ -294,7 +263,7 @@ class QtSettingsProperties(SettingsPanel, QWidget, metaclass=PyQtWidgetMeta):
         self._tasks: set[asyncio.Task] = set()
         self._forms: list[ParameterFormManager] = []
         self._agent_hosts: list[QVBoxLayout] = []
-        self._section: QtSettingsSection | None = None
+        self._section: QVBoxLayout | None = None
         self._config_window: ToadConfigWindow | None = None
 
         layout = QVBoxLayout(self)
@@ -361,21 +330,25 @@ class QtSettingsProperties(SettingsPanel, QWidget, metaclass=PyQtWidgetMeta):
         delete_layout_widgets(self.sections_layout, keep=1)
 
     def open_section(self, title: str) -> None:
-        self._section = QtSettingsSection(title, self.sections_body)
-        self.sections_layout.insertWidget(self.sections_layout.count() - 1, self._section)
+        body = QWidget()
+        self._section = QVBoxLayout(body)
+        self._section.setContentsMargins(0, 0, 0, 0)
+        frame = QtSidebarPanelFrame(self.section_spec(title), body, self.section_state,
+                                    self.section_collapsed(title), self.sections_body)
+        self.sections_layout.insertWidget(self.sections_layout.count() - 1, frame)
 
     def draw_tree_part(self, field) -> None:
         form = sourced_form(field.state, field.path.value)
         self._forms.append(form)
-        self._section.add(form)
+        self._section.addWidget(form)
 
     def draw_agent_part(self) -> None:
-        host = QWidget(self._section)
+        host = QWidget()
         layout = QVBoxLayout(host)
         layout.setContentsMargins(0, 0, 0, 0)
         self._agent_hosts.append(layout)
         self.fill_agent_part(layout)
-        self._section.add(host)
+        self._section.addWidget(host)
 
     def fill_agent_part(self, layout: QVBoxLayout) -> None:
         state = self.agent_state()
