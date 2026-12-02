@@ -430,6 +430,8 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
         bodies = {panel.panel_type: panel for panel in (
             self._coordination_status, self._comms_panel, self._plan_panel,
             self._context_panel, self._project_panel)}
+        for body in bodies.values():
+            body.setVisible(False)
         controls = {CommsSidebarPanel: (self._comms_panel.sort,)}
         # A family member with no Qt body is a missing port: building the pane fails on it.
         self._roster = tuple(
