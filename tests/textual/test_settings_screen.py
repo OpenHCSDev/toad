@@ -13,6 +13,9 @@ from objectstate import is_ui_hidden_config_type
 from ui_theme.colour import Rgb
 from ui_theme.scheme import PrimaryColour
 
+from textual.widgets import Select
+from textual.widgets._select import SelectOverlay
+
 from toad.forms import editors
 from formbridge.forms.declared_fields import DeclaredField, FieldPath
 from toad.forms.form_view import ValueView
@@ -158,6 +161,29 @@ async def test_a_changed_setting_is_marked_and_discarding_puts_the_file_back(wor
         assert editor(app, SETTINGS.ui.column_width).value == str(saved.ui.column_width)
         assert editor(app, SETTINGS.ui.footer).value is saved.ui.footer
         assert app.screen.query_one(ToadFooter).display is saved.ui.footer
+
+
+async def test_a_choice_drop_down_offers_only_real_options_and_home_picks_the_first(workspace):
+    async with settings_screen(workspace) as (ui, app, _file):
+        choice = editor(app, SETTINGS.ui.column_alignment)
+        overlay = choice.query_one(SelectOverlay)
+        real = [label for label, _ in choice.options()]
+
+        async def pick(*keys):
+            choice.scroll_visible(animate=False, immediate=True)
+            choice.focus()
+            await ui.press("enter")
+            await ui.until(lambda: choice.expanded, why="the alignment drop-down to open")
+            assert Select.NULL not in [value for _, value in choice.displayed_options()]
+            assert [str(option.prompt) for option in overlay._options] == real
+            await ui.press(*keys)
+            await ui.until(lambda: not choice.expanded, why="the alignment drop-down to close")
+
+        await pick("end", "enter")
+        assert app.settings.ui.column_alignment.declared_name == "right"
+        await pick("home", "enter")
+        assert app.settings.ui.column_alignment.declared_name == "left"
+        assert app.saved_settings.document()["ui"]["column-alignment"] == "left"
 
 
 async def test_closing_the_form_sends_the_number_still_being_typed(workspace):
