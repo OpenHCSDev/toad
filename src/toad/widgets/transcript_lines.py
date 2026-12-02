@@ -210,7 +210,10 @@ def _each_link_apart(rows: Iterable[Row], place: Hashable) -> tuple[Row, ...]:
                 action = None
             return segment
         if click != action:
-            action, apart = click, Style.from_meta({"drawn": (place, next(runs))})
+            run = next(runs)
+            apart = Style.from_meta({"drawn": (place, run)})
+            apart._link_id = f"toad-{place}-{run}"
+            action = click
         return Segment(segment.text, style + apart, segment.control)
 
     return tuple(tuple(map(placed, row)) for row in rows)
