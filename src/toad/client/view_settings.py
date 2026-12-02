@@ -22,6 +22,7 @@ from toad.client.menu_entry import MenuEntry
 from toad.client.sidebar_panels import PanelSpec
 from toad.client.tab_identity import TabIdentity
 from toad.command_catalog import CommandCatalog
+from toad.setting_declarations import ConversationScopeOwner, SettingsScopeOwner
 
 if TYPE_CHECKING:
     from toad.object_configuration import ObjectConfiguration, ObjectSettingField
@@ -44,7 +45,7 @@ class SettingsReading:
         return self.configuration_state.fields
 
 
-class ViewSettingsOwner:
+class ViewSettingsOwner(SettingsScopeOwner):
     """A file, thread or channel owns its display overrides.
 
     A plain parent, as `SessionScope` is: ABCMeta would conflict with each toolkit's widget
@@ -128,7 +129,7 @@ class ViewSettingsOwner:
             self.configuration_state.close()
 
 
-class ConversationSettingsOwner(ViewSettingsOwner):
+class ConversationSettingsOwner(ViewSettingsOwner, ConversationScopeOwner):
     """A thread or channel additionally owns conversation and composer settings."""
 
 
