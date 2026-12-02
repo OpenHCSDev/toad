@@ -7,7 +7,7 @@ import shlex
 from abc import ABC, abstractmethod
 from contextlib import suppress
 from dataclasses import dataclass
-from functools import cached_property
+from functools import cached_property, partial
 from itertools import filterfalse
 from operator import attrgetter
 from pathlib import Path
@@ -93,6 +93,8 @@ from toad.client.conversation_sources import ConversationSources
 from toad.client.submission import SubmissionStart
 from toad.category_filter import CategoryFilterView
 from toad.command_catalog import AddressesItsThread, ReadsCommandCatalog
+from toad.client.model_selection import ThreadModelPicking, ThreadModelState
+from toad.widgets.comms_command_dialog import ThreadModelChoiceDialog
 from toad.command_target_scope import CommandTargetScope
 from toad.conversation_actions import ConversationAction, WindowAction
 from toad.conversation_comms_handlers import ConversationCommsHandlers
@@ -655,7 +657,7 @@ class ConversationSessionBinding(
 
     def apply_bound_agent(self, agent: AgentBase) -> None:
         self._update_model_info()
-        self.thread_status = agent.context_measurement.status()
+        self.thread_status = agent.status_text()
         if agent.ready:
             self.session_ready()
             self.call_later(self.goal_observation.invalidate)
@@ -1002,6 +1004,7 @@ class Conversation(
     ConversationSessionBinding,
     MenuConversation,
     ReadsCommandCatalog,
+    ThreadModelPicking,
     AddressesItsThread,
     AgentConversationCommands,
     SourcedConversation,
@@ -1704,8 +1707,13 @@ class Conversation(
     def open_team(self, teammate: str) -> None:
         self.app.push_screen(TeamPage(teammate))
 
-    def focus_model_choice(self) -> None:
-        self.prompt.model_switcher.focus()
+    def open_model_picker(self, state: ThreadModelState) -> None:
+        self.run_worker(partial(self.choose_thread_model, state), group="model-pick", exclusive=True)
+
+    async def choose_thread_model(self, state: ThreadModelState) -> None:
+        chosen = await self.app.push_screen_wait(ThreadModelChoiceDialog(state, self.model_history_scope))
+        if chosen is not None and self.is_attached:
+            await self.apply_thread_model_choice(chosen)
 
     async def change_project(self, path: Path) -> None:
         await self.agent_binding.change_project(self, path)

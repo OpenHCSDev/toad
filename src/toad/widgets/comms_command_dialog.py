@@ -14,7 +14,12 @@ from toad.screens.keymap import ThreeRowMaxHeight
 from formbridge.key_declarations import TextEntryMode
 from toad.client.command_draft import CommandFormCore, CommandText, PreparedChoices
 from toad.client.host import CommandOrigin
-from toad.client.model_selection import CatalogChoiceSelection, CatalogModelField
+from toad.client.model_selection import (
+    CatalogChoiceSelection,
+    CatalogModelField,
+    ThreadModelSelection,
+    ThreadModelState,
+)
 from textual import on, work
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
@@ -114,6 +119,42 @@ class CatalogChoiceDialog(ShadedScreen, CenteredScreen, ModalScreen[str]):
 
     def compose(self):
         yield CatalogFieldSelection(self.editor)
+
+
+class ThreadModelPicker(ThreadModelSelection, ModelSelection):
+    """The thread tab's model picker on Textual, over Core's state for the thread: the same
+    binding Qt's `QtThreadModelSelection` draws."""
+
+    def __init__(self, model_state: ThreadModelState, history_scope: str):
+        self.model_state = model_state
+        super().__init__()
+        self.history_scope = history_scope
+
+    def compose(self):
+        yield from self.compose_content()
+
+    @on(Mount)
+    def on_mount(self):
+        self.focus_content(False)
+
+    def select_model(self, model_id: str):
+        self.screen.dismiss(model_id)
+
+    def dismiss_control(self) -> None:
+        self.screen.dismiss(None)
+
+    def connect_provider(self) -> None:
+        self.app.notify("Run provider login from a terminal to connect a provider",
+                        title="Provider login", markup=False)
+
+
+class ThreadModelChoiceDialog(ShadedScreen, CenteredScreen, ModalScreen[str]):
+    def __init__(self, model_state: ThreadModelState, history_scope: str):
+        super().__init__()
+        self.model_state, self.history_scope = model_state, history_scope
+
+    def compose(self):
+        yield ThreadModelPicker(self.model_state, self.history_scope)
 
 
 class ViewAction(WidgetAction, affix="Action"):

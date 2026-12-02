@@ -94,6 +94,9 @@ from toad.sidebar_placement import (
 from toad.client.history import ChannelDestination, WirePageBuffer
 from toad.qt.command_form import QtCommandDialog
 from toad.qt.keymap_screen import QtKeymapScreen
+from toad.command_catalog import CommandCatalog
+from toad.qt.coordination_panel import QtCoordinationStatus
+from toad.qt.model_selection import QtModelChoiceDialog
 from toad.qt.opening_view import QtOpeningSessionView
 from toad.thread_sidebar_declarations import ThreadSidebarPanel
 from toad.client.bus_submission import ConversationSubmission
@@ -2121,6 +2124,53 @@ class CommandScenario(Scenario):
         answer = await form.answer
         await asyncio.sleep(0.5)
         self.report("6-cancelled", answer=answer, open_forms=len(self.forms()))
+
+
+class ModelScenario(Scenario):
+    summary = ("open a CLI inbox thread whose Claude Code bridge reported its model, then a native "
+               "thread: each status line names the model Core says it runs, the Coordination panel "
+               "names the CLI's harness and model, and /model is offered and opens the picker with "
+               "the thread's pick marked current")
+
+    def pickers(self) -> list[QtModelChoiceDialog]:
+        return [dialog for dialog in self.app.findChildren(QtModelChoiceDialog) if dialog.isVisible()]
+
+    def panel(self) -> QtCoordinationStatus:
+        return self.app.thread_pane._coordination_status
+
+    async def model_step(self, thread: str, step: str, status: str, current: str, panel: str) -> None:
+        await self.open_named(thread)
+        if self.app.thread_side.collapsed:
+            self.app.thread_side.toggle_pane()
+        line = self.page.composer.info_bar.status
+        await until(lambda: line.text().startswith(status), f"{thread}'s status line")
+        try:
+            await until(lambda: panel in self.panel().toolTip(), f"{thread}'s Coordination panel")
+        except TimeoutError:
+            raise AssertionError(f"{thread}'s Coordination panel reads {self.panel()._label.text()!r}, "
+                                 f"tooltip {self.panel().toolTip()!r}") from None
+        self.report(f"{step}-status", status=line.text(), panel=self.panel().toolTip().splitlines())
+        await self.type("/mod")
+        await until(lambda: "/model" in self.offered(20), "/model offered", tenths=300)
+        self.page.composer.editor.clear()
+        await CommandCatalog.execute("/model", self.page)
+        await until(self.pickers, f"{thread}'s model picker", tenths=150)
+        picker = self.pickers()[0]
+        rows = [picker.selection.option_list.item(index).text()
+                for index in range(picker.selection.option_list.count())]
+        marked = [row for row in rows if row.startswith("✓ ")]
+        self.report(f"{step}-picker", marked=marked)
+        if marked != [current]:
+            raise AssertionError(f"{thread}'s picker marks {marked}, not {current!r}")
+        picker.reject()
+        await until(lambda: not self.pickers(), "picker closed")
+
+    async def run(self) -> None:
+        await self.listed()
+        await self.model_step("model-cli", "1-cli", "claude-opus-4-6 (Claude Code)",
+                              "✓ CLI inbox · cli-inbox", "Model: claude-opus-4-6 (Claude Code)")
+        await self.model_step("model-native", "2-native", "anthropic/claude-opus-4-6",
+                              "✓ anthropic/claude-opus-4-6", "Backend: Pi Native")
 
 
 class PhoneScenario(Scenario):

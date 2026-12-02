@@ -326,8 +326,14 @@ class CoordinationStatus(
     SidebarPanelWidget,
     Static,
 ):
-    """Compact diagnostics for the persistent coordination wire."""
+    """Compact diagnostics for the persistent coordination wire and the bound thread."""
 
+    @property
+    def coordination_access(self):
+        return self.app.coordination_access
+
+    def start_read(self, read) -> None:
+        self.run_worker(read, group="coordination", exclusive=True)
 
     def show_report(self, report: CoordinationStateReport) -> None:
         # Textual adds colour to the wire root and the persistence label; both renderers
@@ -338,7 +344,7 @@ class CoordinationStatus(
                 (report.wire_root, "$text"),
                 (" · persistent", "$success"),
                 f"\nThread: {report.thread_name}",
-                f"\nACP/session · {report.backend_name}",
+                f"\n{report.runtime}",
             )
         )
         self.tooltip = report.tooltip_text()

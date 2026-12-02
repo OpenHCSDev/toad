@@ -2,10 +2,12 @@
 
 `ModelSelectionCore` owns fuzzy subsequence scoring, recent-first / current-first ranking,
 highlight placement across refilters, status-line formatting, and recent-choice generation
-fencing. `CatalogModelField` and `CatalogChoiceSelection` own the binding between a
-`ModelConfigOption` form field (`PreparedChoices`) and the picker. Textual's
-`ModelSelection` / `CatalogField` and Qt's `QtModelSelection` / `QtCatalogField` inherit
-these bases and supply only native widgets.
+fencing. `ThreadModelSelection` is the picker a thread tab opens in both frontends: Core's
+one model catalog for the thread, its configuration marking the current pick, and Core's
+fork rule badging a pick that would fork. `CatalogModelField` and `CatalogChoiceSelection`
+own the binding between a `ModelConfigOption` form field (`PreparedChoices`) and the picker.
+Textual's `ModelSelection` / `CatalogField` and Qt's `QtModelSelection` / `QtCatalogField`
+inherit these bases and supply only native widgets.
 """
 
 from __future__ import annotations
@@ -13,12 +15,20 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import partial
+from time import time_ns
 from typing import Protocol
 
-from agent_comms.registry.thread_model import ModelSelection
+from agent_comms.acp_extension import CoordinationChangedUpdate
+from agent_comms.nominal.field_codec import FieldCodec
+from agent_comms.registry.threads import ModelChoice as CoreModelChoice
+from agent_comms.transport.tools.commands import CommsModelTool, ModelChanged, NamedSubject
+from agent_comms.transport.tools.sidebar import CommsModelCatalogTool, CommsThreadConfigurationTool
 
 from toad.acp.agent_configuration import ModelConfigurationSetting
 from toad.client.command_draft import PreparedChoices
+from toad.client.commands import ThreadConversationCommands
+from toad.client.db import DB
 
 
 def match_score(query: str, candidate: str) -> float:
@@ -116,6 +126,10 @@ class ModelSelectionCore:
     @abstractmethod
     def select_model(self, model_id: str) -> None: ...
 
+    def forks(self, model_id: str) -> bool:
+        """Whether picking ``model_id`` forks the thread; a picker with no thread forks none."""
+        return False
+
     @abstractmethod
     def connect_provider(self) -> None: ...
 
@@ -194,7 +208,7 @@ class ModelSelectionCore:
                 choice=model,
                 is_current=model.value == current,
                 is_recent=model.value in recent,
-                will_fork=ModelSelection.crosses_provider_values(current, model.value),
+                will_fork=self.forks(model.value),
             )
             for *_, model in scored
         ]
@@ -264,32 +278,83 @@ class SessionChoiceSelection(ModelSelectionCore):
         return self.model_setting().current
 
 
-def merge_provider_model_choices(
-    advertised: Sequence[ModelChoice] = (),
-) -> tuple[ModelChoice, ...]:
-    """Combine live advertised choices with Core's generic ``ModelProvider`` catalog."""
-    seen: dict[str, ModelChoice] = {}
-    for choice in advertised:
-        if choice.value:
-            seen.setdefault(choice.value, choice)
-    for choice in ModelSelection.provider_catalog_choices():
-        seen.setdefault(choice.value, choice)
-    return tuple(seen.values())
+@dataclass(frozen=True)
+class ThreadModelState:
+    """Core's model catalog and configuration for one thread: what its picker lists, which
+    pick it marks current, and which picks it badges as forking."""
 
+    choices: tuple[ModelChoice, ...]
+    configuration: CoordinationChangedUpdate
 
-class ProviderChoiceSelection(ModelSelectionCore):
-    """Generic provider-driven model selection shared by native and CLI-inbox thread tabs."""
-
-    @abstractmethod
-    def provider_choices(self) -> Sequence[ModelChoice]: ...
-
-    @abstractmethod
-    def provider_current(self) -> str: ...
-
-    @property
-    def choices(self) -> Sequence[ModelChoice]:
-        return self.provider_choices()
+    @classmethod
+    def read(cls, core, thread: str) -> ThreadModelState:
+        """Both reads Core answers for any thread, native or CLI inbox (blocking: call it off
+        the frontend's loop)."""
+        catalog = core.call(CommsModelCatalogTool(thread=thread))
+        return cls(
+            tuple(choice for choice in catalog.choices if choice.value is not None),
+            core.call(CommsThreadConfigurationTool(thread=thread)),
+        )
 
     @property
     def current(self) -> str:
-        return self.provider_current()
+        return self.configuration.model
+
+    def forks(self, model_id: str) -> bool:
+        """Core's one fork rule, asked of the thread's declared model."""
+        return FieldCodec.decode(CoreModelChoice, model_id).crosses_provider_from(
+            self.configuration.declared_model)
+
+
+class ThreadModelSelection(ModelSelectionCore):
+    """The model picker a thread tab opens, in every frontend, over a `ThreadModelState`."""
+
+    model_state: ThreadModelState
+
+    @property
+    def choices(self) -> tuple[ModelChoice, ...]:
+        return self.model_state.choices
+
+    @property
+    def current(self) -> str:
+        return self.model_state.current
+
+    def forks(self, model_id: str) -> bool:
+        return self.model_state.forks(model_id)
+
+
+class ThreadModelPicking(ThreadConversationCommands):
+    """A thread tab's model pick, the same in every frontend and for every thread, native or
+    CLI inbox: the picker opens on Core's state for the thread, and a pick goes through
+    Core's comms_model, which forks a pick that crosses providers."""
+
+    model_history_scope: str
+
+    def focus_model_choice(self) -> None:
+        """`/model` and a click on the footer's model."""
+        self.thread_identity.navigation_target(
+            lambda thread: self.run_worker(partial(self.read_model_state, thread), group="model"),
+            lambda: self.flash_error("This tab has no thread to choose a model for"))
+
+    async def read_model_state(self, thread: str) -> None:
+        state = await self.app.preparation.run_thread(
+            lambda: ThreadModelState.read(self.app.coordination_access.open_current().core, thread))
+        self.open_model_picker(state)
+
+    @abstractmethod
+    def open_model_picker(self, state: ThreadModelState) -> None:
+        """Show this frontend's picker over ``state``; a pick calls `apply_thread_model_choice`."""
+
+    async def apply_thread_model_choice(self, model_id: str) -> ModelChanged:
+        thread = self.thread_identity.thread_name()
+        choice = FieldCodec.decode(CoreModelChoice, model_id)
+        result = await self.app.preparation.run_thread(
+            lambda: self.app.coordination_access.open_current().core.call(
+                CommsModelTool(thread=NamedSubject(thread), model=choice)))
+        self.run_worker(partial(
+            DB().record_model_usage, self.model_history_scope, model_id, last_used=time_ns()))
+        if result.forked_from is not None:
+            self.flash_success(f"Forked {result.forked_from} → {result.thread} ({result.model})")
+        else:
+            self.flash_success(f"Model {result.model}")
+        return result

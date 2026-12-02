@@ -120,7 +120,13 @@ class TranscriptLocalCommand(LocalCommand):
     """Needs only a conversation that draws its own transcript and team view."""
 
 
-class ViewLocalCommand(TranscriptLocalCommand):
+class ThreadLocalCommand(TranscriptLocalCommand):
+    """Needs only a conversation bound to one thread (`AddressesItsThread`): it acts on that
+    thread through Core, whether an agent session runs behind the view or a CLI reads its
+    inbox."""
+
+
+class ViewLocalCommand(ThreadLocalCommand):
     """Needs only a conversation view: it acts on the view's targets or the host."""
 
 
@@ -144,6 +150,9 @@ class ConversationCommands(FlashHost, metaclass=AbstractHooksMeta):
     app: CommsHost
     local_commands: ClassVar[type[LocalCommand]] = ViewLocalCommand
 
+    def open_status(self) -> None:
+        """A click on the status line; a view with no thread of its own does nothing."""
+
     @abstractmethod
     async def command_target_context(self) -> CommandContext: ...
 
@@ -155,7 +164,21 @@ class ConversationCommands(FlashHost, metaclass=AbstractHooksMeta):
     def update_slash_commands(self) -> None: ...
 
 
-class TranscriptConversationCommands(ConversationCommands):
+class ThreadConversationCommands(ConversationCommands):
+    """A conversation bound to one thread runs the commands that act on that thread."""
+
+    local_commands = ThreadLocalCommand
+
+    def open_status(self) -> None:
+        """The status line names the thread's model: a click on it opens the model picker."""
+        self.focus_model_choice()
+
+    @abstractmethod
+    def focus_model_choice(self) -> None:
+        """Open this thread's model picker."""
+
+
+class TranscriptConversationCommands(ThreadConversationCommands):
     """A conversation that draws its own transcript, so it can add notes to it and clear
     it, and that can open the team view."""
 
@@ -198,10 +221,6 @@ class AgentConversationCommands(TranscriptConversationCommands):
     @abstractmethod
     def turn_busy(self) -> bool:
         """Whether an agent turn is running."""
-
-    @abstractmethod
-    def focus_model_choice(self) -> None:
-        """Move focus to this thread's model chooser."""
 
     @abstractmethod
     def provider_login(self) -> object:

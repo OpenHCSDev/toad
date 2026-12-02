@@ -85,8 +85,12 @@ class AgentBase(AgentConnection):
         if (session_pk := self.session.pk) is not None:
             await DB().session_update_project(session_pk, path)
 
+    def status_text(self):
+        """The thread's status line: an agent with no thread shows its context use."""
+        return self.context_measurement.status()
+
     def refresh_context(self, view: Conversation) -> None:
-        view.thread_status = self.context_measurement.status()
+        view.thread_status = self.status_text()
 
     async def compact_context(self, instructions) -> None:
         await self.controller.compact_context(instructions)
@@ -98,7 +102,7 @@ class AgentBase(AgentConnection):
         return message.publisher is self and message.event.session_id == self.session_id
 
     def refresh_projection(self, view: ConversationSessionBinding) -> None:
-        view.thread_status = self.context_measurement.status()
+        view.thread_status = self.status_text()
         view.turns.bound()
         view.submissions.publish_pending()
         view.delivery_observation.invalidate()

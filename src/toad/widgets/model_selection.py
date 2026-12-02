@@ -213,6 +213,8 @@ class ModelSelection(
             )
             if model.value != model.name:
                 label += Content.styled(f" · {model.value}", "dim")
+            if entry.will_fork:
+                label += Content.styled(" · ↪ forks", "$text-warning")
             options.append(Option(label, id=model.value))
         # Only the user moves the highlight with an OptionHighlighted; see on_option_highlighted.
         with self.option_list.prevent(OptionList.OptionHighlighted):

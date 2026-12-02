@@ -17,15 +17,12 @@ from operator import attrgetter
 from typing import TYPE_CHECKING
 
 from agent_comms.nominal.field_codec import NoAcpSessionId
-from agent_comms.registry.thread_model import ModelSelection
-from agent_comms.transport.tools.commands import ModelChanged
 from metaclass_registry.mro_dispatch import handles
 from PySide6.QtCore import QTimer
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 
 from toad.agent import AgentBase
 from toad.agent_binding import AgentConnection
-from toad.client.model_selection import ModelChoice, merge_provider_model_choices
 from toad.client.session_entry import NativeSessionEntry
 from toad.client.session_scope import BoundSources
 from toad.client.tab_identity import SessionTabIdentity
@@ -136,23 +133,6 @@ class QtAcpSessionView(
     def model_history_scope(self) -> str:
         return self.launch.selected_agent("", attrgetter("identity"))
 
-    def model_picker_choices(self) -> tuple[ModelChoice, ...]:
-        """Merge live ACP advertised models with Core's generic ``ModelProvider`` catalog."""
-        return merge_provider_model_choices(self.agent_binding.configuration.model.choices)
-
-    def current_model_value(self) -> str:
-        return self.agent_binding.configuration.model.current
-
-    async def apply_thread_model_choice(self, model_id: str) -> ModelChanged | None:
-        """Convert cross-provider switches into Core forks; keep same-provider switches in place."""
-        if (
-            ModelSelection.crosses_provider_values(self.current_model_value(), model_id)
-            and self.thread_identity.optional_thread_incarnation() is not None
-        ):
-            return await super().apply_thread_model_choice(model_id)
-        await self.apply_model_change(ChangeModel(model_id))
-        return None
-
     # ---- The bound agent ----
 
     @property
@@ -194,7 +174,7 @@ class QtAcpSessionView(
         measurement as the info bar's status."""
         super().apply_bound_agent(agent)
         self.show_agent_info(agent.get_info())
-        self.thread_status = agent.context_measurement.status()
+        self.thread_status = agent.status_text()
 
     def agent_connected(self, agent: AgentBase) -> None:
         """Flash the connected notice, as Textual's `Conversation.agent_connected`. Qt sends
