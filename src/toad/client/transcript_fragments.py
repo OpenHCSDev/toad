@@ -639,6 +639,7 @@ def transcript_file_readers(
     files are listed under: what one page's file read asks before the page is drawn."""
     plan = FragmentPlan.read(events, resolve_sent=resolve_sent, classes=classes, files=NO_PAGE_FILES,
                              owner=owner)
-    return tuple((row.message.reference, row.file_reader)
+    return tuple((reference, row.file_reader)
                  for drawn in (*events, *plan.resolved.values())
-                 for row in BUS_MESSAGE_ROW.project_value(drawn))
+                 for row in BUS_MESSAGE_ROW.project_value(drawn)
+                 for reference in row.message.live_references())

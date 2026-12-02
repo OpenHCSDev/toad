@@ -9,7 +9,7 @@ from typing import ClassVar
 
 from agent_comms.execution.turn_item import NativeItemId
 from agent_comms.messaging.display_references import NoHistorySource
-from agent_comms.messaging.historical_views import HistorySource
+from agent_comms.messaging.history_source import HistorySource
 from agent_comms.messaging.message_page import MessagePage
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message

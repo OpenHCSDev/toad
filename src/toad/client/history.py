@@ -664,8 +664,11 @@ class WireSource(BusQueueSource, ConversationSource):
         # "Checking": the answer that follows then changes nothing it has to redraw.
         scope = ReadNotifications(str(self.root), LiveNotificationRead(()),
                                   display=page.selection.notification_identity)
+        # A message an attached history recorded is not on the live bus, so it lists no
+        # reference whose files Core could read; asking with one refused the whole page.
         files = PageFiles.read(str(self.root), self.core, (
-            (message.reference, MessageRow(message, self.me).file_reader) for message in page.messages))
+            (reference, MessageRow(message, self.me).file_reader)
+            for message in page.messages for reference in message.live_references()))
         fragments = tuple(
             self.fragments.of(message, shown=MessageShown(
                 style=self.style,
