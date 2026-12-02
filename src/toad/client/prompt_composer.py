@@ -45,18 +45,12 @@ class PromptSettingEffects:
         self.sync_queue()
 
 
-class PromptComposer(RebindableComposer, metaclass=AbstractHooksMeta):
-    """A conversation's composer: its submission owner, queue and leading glyph."""
+class InputBox(metaclass=AbstractHooksMeta):
+    """The box a prompt is typed into, whether or not it delivers what is typed: the settings
+    it reads, its tones, how many lines it shows before it scrolls, and the glyph that leads
+    it. Every composer has one, and so does a draft (Textual's `DraftPrompt`, Qt's
+    `DraftComposer`), which hands its text to its owner instead of a conversation."""
 
-    submissions: object | None
-    kept_delivery_preview: bool | None = None
-    """The delivery-preview setting as this prompt last read it, until it changes
-    (`PromptSettingEffects.apply_delivery_preview`): a queue sync reads it several times, and
-    each read resolved it through the settings scope again (~8% of the phone's main thread
-    during a burst of arrivals, 2026-11-18)."""
-    queue_summary_lines: ClassVar[int] = 3
-    """The queue summary's most lines; a longer one is cut there, so its wrapping never
-    pushes the history further."""
     maximum_editor_viewport_percent: ClassVar[int] = 50
     """The visible viewport the editor may occupy before its own scrolling takes over.
 
@@ -66,9 +60,8 @@ class PromptComposer(RebindableComposer, metaclass=AbstractHooksMeta):
     """
     # The surface the composer's area is painted on, a tier off the transcript above it.
     area_tone: ClassVar[type[ThemeColour]] = PromptToneColour
-    # The delivery and queue lines' band over that area, and the field typed into, a tier off
-    # both: each interactive part of the composer is its own surface, in both frontends.
-    queue_tone: ClassVar[type[ThemeColour]] = TurnBandColour
+    # The field typed into, a tier off that area: each interactive part of the composer is its
+    # own surface, in both frontends.
     input_tone: ClassVar[type[ThemeColour]] = InputToneColour
     text_colour: ClassVar[type[ThemeColour]] = ForegroundColour
     placeholder_colour: ClassVar[type[ThemeColour]] = InputPlaceholderToneColour
@@ -91,6 +84,33 @@ class PromptComposer(RebindableComposer, metaclass=AbstractHooksMeta):
         available = viewport_height * cls.maximum_editor_viewport_percent // 100 - vertical_room
         limit = max(1, available // max(1, line_height))
         return min(max(1, typed_lines), limit)
+
+    def prompt_symbol(self, text: str, shell_mode: bool) -> str:
+        """The glyph that leads the input: shell, multiline or the agent prompt (``❯``)."""
+        symbols = self.settings.ui.input
+        if shell_mode:
+            return symbols.shell_symbol
+        return symbols.multiline_symbol if "\n" in text or "```" in text else symbols.agent_symbol
+
+    @abstractmethod
+    def show_failure(self, text: str) -> None:
+        """Say, under the input, why something typed or attached did not go."""
+
+
+class PromptComposer(InputBox, RebindableComposer):
+    """A conversation's composer: its submission owner, queue and leading glyph."""
+
+    submissions: object | None
+    kept_delivery_preview: bool | None = None
+    """The delivery-preview setting as this prompt last read it, until it changes
+    (`PromptSettingEffects.apply_delivery_preview`): a queue sync reads it several times, and
+    each read resolved it through the settings scope again (~8% of the phone's main thread
+    during a burst of arrivals, 2026-11-18)."""
+    queue_summary_lines: ClassVar[int] = 3
+    """The queue summary's most lines; a longer one is cut there, so its wrapping never
+    pushes the history further."""
+    # The delivery and queue lines' band over the composer's area.
+    queue_tone: ClassVar[type[ThemeColour]] = TurnBandColour
 
     @property
     def operational_submissions(self):
@@ -152,20 +172,9 @@ class PromptComposer(RebindableComposer, metaclass=AbstractHooksMeta):
     def sync_queue(self) -> None:
         """Show the queue rows, the delivery controls and the held count as the shared answers say."""
 
-    def prompt_symbol(self, text: str, shell_mode: bool) -> str:
-        """The glyph that leads the input: shell, multiline or the agent prompt (``❯``)."""
-        symbols = self.settings.ui.input
-        if shell_mode:
-            return symbols.shell_symbol
-        return symbols.multiline_symbol if "\n" in text or "```" in text else symbols.agent_symbol
-
     def offer_files(self, takes_files: bool) -> None:
         """Whether this composer's bus takes files. A prompt to an agent attaches none, so it
         offers none either way; a message composer offers Attach while its bus takes them."""
-
-    @abstractmethod
-    def show_failure(self, text: str) -> None:
-        """Say, under the input, why something typed or attached did not go."""
 
     def restore_draft(self, text: str) -> None:
         """Join returned text to what is typed (`restored_suffix`)."""

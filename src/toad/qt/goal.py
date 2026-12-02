@@ -10,6 +10,7 @@ the owner path a viewer with no ACP session uses.
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from functools import partial
 from weakref import ReferenceType, ref
 
@@ -27,7 +28,6 @@ from PySide6.QtWidgets import (
     QFrame,
     QDialogButtonBox,
     QHBoxLayout,
-    QPlainTextEdit,
     QScrollArea,
     QVBoxLayout,
     QWidget,
@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 from toad.client.pending import ActionRunning, awaited
 from toad.client.application import ClientApplication
 from toad.client.connection import CoordinationAccess
+from toad.client.goal_mentions import GoalEditorMentions, GoalMentionRead
 from toad.client.goal_source import CommsGoalSource
 from toad.client.line_blocks import MutedRole
 from toad.client.subscribers import ThreadCallbackSubscription
@@ -48,6 +49,9 @@ from toad.goal_controls import (
     GoalInteractionControl,
     GoalPress,
 )
+from toad.client.view_settings import SettingsReading
+from toad.core.input_events import UserInputSubmitted
+from toad.qt.composer import DraftComposer, DraftComposerHost
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.lines import QtLineRenderer
 from toad.session_observation import GoalObservation
@@ -332,37 +336,66 @@ class QtGoalHistory(PresentedWindow, QDialog, DismissibleContract):
         layout.addWidget(buttons)
 
 
-class QtGoalEdit(PresentedWindow, QDialog, DismissibleContract, SubmitsContract):
-    """The goal's objective in an editor; Save writes it through the session's settle-by-read."""
+class QtGoalEdit(QtCoreObserver, GoalEditorMentions, SettingsReading, DraftComposerHost, PresentedWindow, QDialog,
+                 DismissibleContract, SubmitsContract, metaclass=PyQtWidgetMeta):
+    """The goal's objective in a draft composer that offers the sidebar's threads after an @,
+    as Textual's `GoalEdit` does; Save (or Enter in the editor) writes it through the session's
+    settle-by-read. It reads the app's settings, as Textual's modal screen does."""
 
     dismiss_control = QDialog.reject
 
-    def submit(self) -> None:
-        self.save()
-
     def __init__(self, bar: QtGoalBar, goal, on_save) -> None:
         super().__init__(bar.window())
+        self.app = self.configuration_scope = bar.app
         self.bar, self.goal, self.on_save = bar, goal, on_save
         self.setWindowTitle("Edit objective")
-        self.editor = QPlainTextEdit(goal.text)
+        self.editor = DraftComposer(self, bar.app.renderer, "")
+        self.editor.editor.setPlainText(goal.text)
         self.error = WrappedText()
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel,
             self,
         )
-        buttons.accepted.connect(self.save)
+        buttons.accepted.connect(self.submit)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
-        layout.addWidget(self.editor, 1)
+        layout.addWidget(self.editor)
         if goal.progress:
             layout.addWidget(WrappedText(f"Progress (read-only): {goal.progress}"))
         layout.addWidget(self.error)
+        layout.addStretch(1)
         layout.addWidget(buttons)
+        self.finished.connect(self.close_mentions)
 
-    def save(self) -> None:
-        text = self.editor.toPlainText().strip()
+    def showEvent(self, event) -> None:  # type: ignore[override]
+        super().showEvent(event)
+        self.open_mentions()
+
+    def run_mention_read(self, read: Callable[[], Awaitable[None]]) -> None:
+        """The app's operation; closing the editor cancels it."""
+        self.app.run_operation(GoalMentionRead, read)
+
+    def leave_composer(self) -> None:
+        """Escape in the editor closes it, as Cancel does."""
+        self.reject()
+
+    def close_mentions(self) -> None:
+        """The editor closed: stop following the sidebar."""
+        self.app.cancel_operations(GoalMentionRead)
+        self.close_activity()
+
+    def submit(self) -> None:
+        """What Save does: write what is typed."""
+        self.save(self.editor.text)
+
+    def take_input(self, event: UserInputSubmitted) -> None:
+        """What Enter in the editor does: write what it handed over."""
+        self.save(event.body)
+
+    def save(self, text: str) -> None:
+        text = text.strip()
         if text:
-            self.bar.app.run_operation(GoalPress, partial(self.write, text))
+            self.app.run_operation(GoalPress, partial(self.write, text))
 
     async def write(self, text: str) -> None:
         try:

@@ -92,6 +92,8 @@ EXPLICIT_PAIRS = {
     "toad.qt.model_selection.QtSessionModelSelection": "toad.widgets.model_switcher.SessionModelEditor",
     "toad.qt.activity.ActivitySweep": "toad.widgets.throbber.Throbber",
     "toad.qt.team_board_screen.QtTeamMemberView": "toad.screens.team.TeamFrameView",
+    # mention-enabled editing with no delivery (the goal editor's)
+    "toad.qt.composer.DraftComposer": "toad.widgets.channel_prompt.DraftPrompt",
 }
 
 # Same name, different concept: not a frontend pair. Each entry says what the sibling really is.

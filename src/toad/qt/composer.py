@@ -16,6 +16,7 @@ from typing import ClassVar
 import shiboken6
 
 from agent_comms.messaging.mentions import MentionCandidate
+from objectstate import ObjectState
 from agent_comms.messaging.message_files import FileUpload
 from PySide6.QtCore import QBuffer, QEvent, QIODevice, QMimeData, QPoint, QRectF, Qt, QTimer, Slot
 from PySide6.QtGui import (
@@ -54,7 +55,7 @@ from textual.document._document import Document, DocumentBase, Location, RangedE
 from toad.clipboard_image import save_clipboard_png
 
 from toad.client.application import ClientApplication
-from toad.client.bus_submission import BusSubmissions, TypedText
+from toad.client.bus_submission import BusSubmissions
 from toad.client.commands import ConversationCommands
 from toad.client.composer_pool import ComposerDraft, ComposerPoolHost
 from toad.client.line_blocks import FailureRole, LineRole, MutedRole
@@ -62,6 +63,7 @@ from toad.client.mention_completion import MentionCompletion, MentionEditor
 from toad.client.message_files import AttachedFileChip, ImageCompressionControl, MessagePromptComposer
 from toad.client.prompt_composer import (
     ComposerOffer,
+    InputBox,
     MentionCandidateOffer,
     PromptComposer,
     PromptSettingEffects,
@@ -89,6 +91,7 @@ from toad.widget_contracts import (
     OpensSelectedContract,
     SelectsContract,
     SubmitsContract,
+    TakesInputContract,
 )
 from toad.qt.file_pickers import compress_image_bytes, open_file_dialog, open_path_search
 from toad.qt.hints import QtCallbackHintTarget, QtHintTargetSource
@@ -101,34 +104,44 @@ from toad.qt.metrics import UiGap, delete_layout_widgets
 from toad.qt.tap_flash import QtPushButton
 
 
-def _bind_composer_shortcuts(composer: Composer):
+def _bind_composer_shortcuts(composer: DraftComposer):
     """One `QShortcut` per composer action on the editor, answering the action's keys in
     the current key mode and keymap (`ActionKeys`) and running the composer's own method
     while the editor (or a child) has focus. Textual reaches these methods through its own
-    PromptTextArea action system — the keys live in one place.
+    PromptTextArea action system — the keys live in one place. The method is looked up on
+    the composer, so a kind's override answers the key (a message composer's Enter sends
+    attached files with no text, as its Send button does).
 
     `SubmitAction` checks `composer.editor.submission_allowed` so Enter in Vim Normal/Visual/
     Command mode reaches the real embedded Neovim buffer instead of submitting."""
     return [
-        composer.host.app.action_keys.bind(
+        composer.app.action_keys.bind(
             composer.editor,
             action_cls(),
-            method.__get__(composer),
+            getattr(composer, method.__name__),
             context=action_cls.composer_shortcut_context(composer),
         )
         for action_cls, method in composer.action_methods
     ]
 
 
-class ComposerHost(ConversationCommands):
-    """What a composer asks of the conversation view it sits in: the commands it offers
-    after a /, and where a typed message goes."""
+class DraftComposerHost(TakesInputContract):
+    """What a draft composer asks of what it sits in: the application it draws with, the
+    settings it reads, who takes its finished text (`take_input`) and where Escape goes."""
 
     app: ClientApplication
-    submissions: BusSubmissions
+    configuration_state: ObjectState
 
-    def submit(self, text: TypedText, action: SubmitInputAction) -> None:
-        raise NotImplementedError
+    @abstractmethod
+    def leave_composer(self) -> None:
+        """Escape left the editor (Standard, or idle Neovim Normal); the draft stays."""
+
+
+class ComposerHost(ConversationCommands, DraftComposerHost):
+    """What a composer asks of the conversation view it sits in: the commands it offers
+    after a /, and the submissions its sends join."""
+
+    submissions: BusSubmissions
 
 
 class Offer(ComposerOffer):
@@ -139,7 +152,7 @@ class Offer(ComposerOffer):
         return StyledTextLayout(name=Segment(self.offer_label))
 
     @abstractmethod
-    def accept(self, composer: Composer) -> None: ...
+    def accept(self, composer: DraftComposer) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -169,7 +182,7 @@ class MentionOffer(MentionCandidateOffer, Offer):
     completion: MentionCompletion
     candidate: MentionCandidate
 
-    def accept(self, composer: Composer) -> None:
+    def accept(self, composer: DraftComposer) -> None:
         self.completion.accept(composer, self.candidate.name)
 
 
@@ -178,7 +191,7 @@ class OfferList(QListWidget, SelectsContract, OpensSelectedContract):
 
     rows = 7
 
-    def __init__(self, composer: Composer) -> None:
+    def __init__(self, composer: DraftComposer) -> None:
         super().__init__()
         self.composer = composer
         self.offers: tuple[Offer, ...] = ()
@@ -189,7 +202,7 @@ class OfferList(QListWidget, SelectsContract, OpensSelectedContract):
 
     def paint_colours(self) -> None:
         """Offer lines in the current scheme's text colours."""
-        scheme = self.composer.host.app.theme.color_scheme
+        scheme = self.composer.app.theme.color_scheme
         previous = self.itemDelegate()
         self.setItemDelegate(MultilinePreviewItemDelegate(
             scheme.to_qcolor(scheme.text_primary), scheme.to_qcolor(scheme.text_secondary),
@@ -338,7 +351,7 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtHintTargetSource):
         x, y = self.hint_anchor(self, host)
         return (QtCallbackHintTarget(self, x, y, lambda: self.setFocus(Qt.FocusReason.ShortcutFocusReason)),)
 
-    def __init__(self, composer: Composer) -> None:
+    def __init__(self, composer: DraftComposer) -> None:
         super().__init__()
         self.composer = composer
         self._engine_document: DocumentBase = Document("")
@@ -371,7 +384,7 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtHintTargetSource):
 
     @property
     def app(self):
-        return self.composer.host.app
+        return self.composer.app
 
     @property
     def prompt(self):
@@ -616,7 +629,7 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtHintTargetSource):
             if self.extraSelections():
                 self.setExtraSelections([])
             return
-        scheme = self.composer.host.app.theme.color_scheme
+        scheme = self.composer.app.theme.color_scheme
         fmt = QTextCharFormat()
         fmt.setBackground(scheme.to_qcolor(scheme.selection_bg))
         fmt.setForeground(scheme.to_qcolor(scheme.selection_text))
@@ -649,16 +662,12 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtHintTargetSource):
         self.composer.refresh_editing_mode()
 
     def neovim_notify(self, message: str, *, title: str, severity: str, timeout: float | None = None) -> None:
-        self.composer.host.app.notify(message, title=title, severity=severity)
+        self.composer.app.notify(message, title=title, severity=severity)
 
     def leave_modal_editor(self) -> None:
-        """Move focus out of the composer to the conversation's history window, keeping the draft."""
+        """Move focus out of the composer, keeping the draft."""
         self.composer.offers.show_offers("", ())
-        messages = getattr(self.composer.host, "messages", None)
-        if messages is not None:
-            messages.setFocus()
-        else:
-            self.clearFocus()
+        self.composer.host.leave_composer()
 
     # ---- Native `Standard` text-mutation hooks called polymorphically by `KeyMode` ----
 
@@ -745,7 +754,7 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtHintTargetSource):
         sends and Shift+Enter starts a line through their declared actions, as Textual's
         prompt bindings beat its text area. Declining the shortcut override lets the
         shortcut fire."""
-        if event.type() == QEvent.Type.ShortcutOverride and self.composer.host.app.action_keys.claims(
+        if event.type() == QEvent.Type.ShortcutOverride and self.composer.app.action_keys.claims(
                 event, workspace_keys=self.allows_application_commands):
             event.ignore()
             return True
@@ -776,7 +785,7 @@ class PasteMimePayload(ABC):
     """MIME payload offered to the composer for pasting."""
 
     @abstractmethod
-    def paste_mime_data(self, owner: Composer) -> bool:
+    def paste_mime_data(self, owner: DraftComposer) -> bool:
         ...
 
     @classmethod
@@ -788,7 +797,7 @@ class PasteMimePayload(ABC):
 class AbsentPasteMimePayload(PasteMimePayload):
     """Absent `PasteMimePayload` carrying no value."""
 
-    def paste_mime_data(self, owner: Composer) -> bool:
+    def paste_mime_data(self, owner: DraftComposer) -> bool:
         return False
 
 
@@ -798,7 +807,7 @@ class HeldPasteMimePayload(PasteMimePayload):
 
     value: QMimeData
 
-    def paste_mime_data(self, owner: Composer) -> bool:
+    def paste_mime_data(self, owner: DraftComposer) -> bool:
         if owner.editor.isReadOnly():
             return False
         if self.value.hasImage():
@@ -815,18 +824,12 @@ class HeldPasteMimePayload(PasteMimePayload):
         return False
 
 
-class Composer(PromptSettingEffects, PromptComposer, MentionEditor, SubmitsContract, DismissibleContract, QWidget,
-               metaclass=PyQtWidgetMeta):
-    """A conversation's composer, Textual's prompt drawn natively: the offer list,
-    the queue summary and delivery controls, the framed ``❯`` editor, then its info bar
-    and what is still submitting, the last send's failure and your last message's delivery.
-
-    `PromptComposer` (Textual's `Prompt`) owns the submission owner, queue answers, glyph and
-    draft rejoin; message composers add `MessagePromptComposer`. This class makes the Qt calls.
-    Enter sends (`SubmitAction`), as in the TUI. A touch keyboard's Enter is committed as a
-    newline in a multi-line field, so the frame also carries a `SubmitAction.title` button whose
-    tap runs `submit`: one send path, two triggers. The shared action families bind to it
-    through `SubmitsContract` + `DismissibleContract`."""
+class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContract, QWidget, metaclass=PyQtWidgetMeta):
+    """Mention-enabled editing without a conversation or delivery authority, Textual's
+    `DraftPrompt` drawn natively: the offer list over the framed editor, the keys that move
+    through and take an offer, and under it why a paste did not go. Enter hands what is typed
+    to the host (`take_input`), which decides what becomes of it; the draft stays as typed.
+    Every conversation composer is one of these with delivery added (`Composer`)."""
 
     # The declared TextEntryMode key spellings each prompt action exposes drive the Qt
     # composer's QShortcuts. Keeping the composer method as the callback (not the action's
@@ -835,7 +838,7 @@ class Composer(PromptSettingEffects, PromptComposer, MentionEditor, SubmitsContr
     # of composer adds the actions only it answers.
     action_methods: ClassVar[tuple[tuple[type[PromptAction | MessageAction], Callable[..., None]], ...]]
 
-    def __init__(self, host: ComposerHost, renderer: QtLineRenderer, placeholder: str) -> None:
+    def __init__(self, host: DraftComposerHost, renderer: QtLineRenderer, placeholder: str) -> None:
         super().__init__()
         self.host, self.renderer = host, renderer
         # The composer's area is its own surface (`area_tone`), as Textual's prompt area is.
@@ -843,8 +846,6 @@ class Composer(PromptSettingEffects, PromptComposer, MentionEditor, SubmitsContr
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.given_placeholder = placeholder
         self.mention_candidates: tuple[MentionCandidate, ...] = ()
-        self.commands: list[SlashCommand] = []
-        self.ranking = SlashCommandResults(case_sensitive=False)
         self.dismissed_text = ""
         self.offers = OfferList(self)
         self.editor = ComposerEditor(self)
@@ -875,36 +876,13 @@ class Composer(PromptSettingEffects, PromptComposer, MentionEditor, SubmitsContr
         self.button_row.addStretch(1)
         frame_layout.addLayout(editor_row)
         frame_layout.addWidget(self.button_box)
-        self.info_bar = QtInfoBar(host, renderer, self)
-        renderer.themed(self, self.paint_colours)
-        # Textual's QueueSummary + DeliveryControls, reading the shared submissions owner.
-        self.submitting = QtQueueSummary(self)
-        self.submitting.setObjectName("composer-queue")
-        self.delivery_controls = QtDeliveryControls(self)
-        self.delivery_controls.setObjectName("composer-delivery")
-        for line in (self.submitting, self.delivery_controls):
-            line.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        # Textual's `QueueHint`: the info bar's held count while the delivery preview is off,
-        # before the status line as Textual composes it.
-        self.held = QtQueueHint(self)
-        self.info_bar.layout().insertWidget(self.info_bar.layout().indexOf(self.info_bar.status), self.held)
         self.failure = self.line(FailureRole)
-        self.send_button = QtPushButton("➤", self.button_box)
-        self.send_button.setToolTip(SubmitAction.title)
-        self.send_button.setAccessibleName(SubmitAction.title)
-        self.send_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # tapping keeps the keyboard up
-        self.send_button.clicked.connect(self.submit)
         # Reusable single-shot timers avoid per-call PySide QMetaObject::normalizedSignature
         # allocations from QTimer.singleShot(0, self, slot).
         self._fit_height_timer = QTimer(self)
         self._fit_height_timer.setSingleShot(True)
         self._fit_height_timer.setInterval(0)
         self._fit_height_timer.timeout.connect(self._run_scheduled_fit_height)
-        self._sync_queue_timer = QTimer(self)
-        self._sync_queue_timer.setSingleShot(True)
-        self._sync_queue_timer.setInterval(0)
-        self._sync_queue_timer.timeout.connect(self._sync_queue)
-        self._last_queue_state: tuple[str, bool, str] | None = None
         # The top-level window is the shared layout viewport. Android can keep that native
         # window at the physical screen size while occluding its bottom with the IME, even
         # under ADJUST_RESIZE, so the input method's own rectangle is the authority for the
@@ -925,29 +903,33 @@ class Composer(PromptSettingEffects, PromptComposer, MentionEditor, SubmitsContr
         self.frame_row = frame_row = QHBoxLayout()
         frame_row.setSpacing(0)
         frame_row.addWidget(self.frame, 1)
-        self.add_box_button(self.send_button)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-        # Textual's compose order: completions, delivery controls, the prompt container,
-        # its info bar (`widgets/prompt.py` `Prompt.compose`).
+        # Textual's compose order: completions, the prompt container, then (a conversation
+        # composer's) info bar (`widgets/prompt.py` `Prompt.compose`).
         layout.addWidget(self.offers)
-        layout.addWidget(self.submitting)
-        layout.addWidget(self.delivery_controls)
         layout.addLayout(frame_row)
-        layout.addWidget(self.info_bar)
         layout.addWidget(self.failure)
-        # The declared prompt-action keys as QShortcuts: Enter, Ctrl+Enter, Shift+Enter, Escape.
+        self.compose_delivery(layout)
+        renderer.themed(self, self.paint_colours)
+        # The declared prompt-action keys as QShortcuts: Enter, Shift+Enter, Escape, Ctrl+V.
         self._shortcuts = _bind_composer_shortcuts(self)
         self.place_input_box()
         self._frame_ready = True
         self.refresh_glyph()
         self.fit_height()
-        self.sync_queue()
+
+    def compose_delivery(self, layout: QVBoxLayout) -> None:
+        """A draft delivers nothing: it has no queue rows, delivery controls, info bar or Send."""
+
+    @property
+    def app(self) -> ClientApplication:
+        return self.host.app
 
     @property
     def settings(self):
-        """The settings of the view this composer sits in: its override, else the app's."""
+        """The settings of the place this composer sits in: a view's override, else the app's."""
         return self.host.configuration_state.fields
 
     def place_input_box(self) -> None:
@@ -1023,21 +1005,14 @@ class Composer(PromptSettingEffects, PromptComposer, MentionEditor, SubmitsContr
         """What the empty editor shows: the placeholder this composer's kind gave it."""
         return self.given_placeholder
 
-    @property
-    def submissions(self) -> BusSubmissions:
-        return self.host.submissions
+    def area_sheet(self) -> str:
+        """The area's tone: the composer's own surface (Textual paints it through TonePaint)."""
+        return f"#composer {{ background: {self.renderer.theme(self.area_tone)} }}"
 
     def paint_colours(self) -> None:
         """The area's tone, inherited text/placeholder ink, the offer list, the glyph and
         the frame's border, under the renderer's current scheme."""
-        # The area, the band its delivery and queue lines sit on, and the field typed into: the
-        # shared composer's tones (Textual paints the same ones through TonePaint).
-        queue = self.renderer.theme(self.queue_tone)
-        self.renderer.apply_sheet(
-            self,
-            f"#composer {{ background: {self.renderer.theme(self.area_tone)} }}"
-            f" #composer-queue, #composer-delivery {{ background: {queue} }}",
-        )
+        self.renderer.apply_sheet(self, self.area_sheet())
         fg = self.renderer.theme(self.text_colour)
         placeholder = self.renderer.theme(self.placeholder_colour)
         # Qt's QStyleSheetStyle ignores QPalette.PlaceholderText once a stylesheet is set on
@@ -1053,37 +1028,24 @@ class Composer(PromptSettingEffects, PromptComposer, MentionEditor, SubmitsContr
         self.editor.setPalette(palette)
         self.renderer.apply_sheet(
             self.offers,
-            self.host.app.theme.color_scheme.styles.generate_list_widget_style(),
+            self.app.theme.color_scheme.styles.generate_list_widget_style(),
         )
         self.renderer.apply_sheet(self.glyph, f"color: {self.renderer.theme(SecondaryColour)}")
         self.focus_changed(self.editor.hasFocus())
 
     def focus_changed(self, focused: bool) -> None:
         """The frame's border follows focus (Textual's `PromptContainer.border`), and the
-        badge and cursor shape follow the active editing mode."""
+        cursor shape follows the active editing mode."""
         colour = self.renderer.theme(PrimaryColour if focused else MutedColour)
         field = self.renderer.theme(self.input_tone)
         self.renderer.apply_sheet(self.frame, self.settings.ui.input.box.qt_frame_sheet(field, colour))
         self.editor.sync_cursor_shape()
-        self.info_bar.badge.present_editing_mode(self.editor.editing_mode, focused)
 
     def refresh_editing_mode(self) -> None:
         self.editor.sync_cursor_shape()
-        self.info_bar.badge.present_editing_mode(self.editor.editing_mode, self.editor.hasFocus())
-        RowReveal.toggle(self.delivery_controls, self.shows_delivery_controls, self)
-
-    @property
-    def offers_send_now(self) -> bool:
-        """Textual's `SubmitNowAction.available`: the editor takes text (vim Normal does not)
-        with no offer list open (`PromptTextArea.submission_allowed`), and the shared answer."""
-        return (self.editor.editing_mode.accepts_text and not self.offers.isVisible()
-                and super().offers_send_now)
 
     def refresh_glyph(self) -> None:
         self.glyph.setText(self.prompt_symbol(self.text, False))
-
-    def show_status(self, status) -> None:
-        self.info_bar.status.present_status(status)
 
     def line(self, role: type[LineRole]) -> WrappedText:
         label = WrappedText()
@@ -1172,9 +1134,6 @@ class Composer(PromptSettingEffects, PromptComposer, MentionEditor, SubmitsContr
         if event.type() == QEvent.Type.FontChange and self._frame_ready:
             self.place_input_box()
 
-    TOUCH_ROOM: ClassVar[int] = 16
-    """Room the box adds around its text for a finger, split evenly above and below."""
-
     @property
     def text(self) -> str:
         return self.editor.toPlainText()
@@ -1184,30 +1143,19 @@ class Composer(PromptSettingEffects, PromptComposer, MentionEditor, SubmitsContr
     def mention_candidates_changed(self) -> None:
         self.refresh_offers()
 
-    def set_commands(self, commands: list[SlashCommand]) -> None:
-        self.commands = commands
-        self.refresh_offers()
-
-    def typing_command(self) -> bool:
-        """The message is still its first word and that word starts a command, as Textual's
-        slash completion opens on a leading /."""
-        text = self.text
-        return text.startswith("/") and not any(character.isspace() for character in text)
-
     def refresh_offers(self) -> None:
         cursor = self.editor.textCursor()
         if cursor.hasSelection() or self.text == self.dismissed_text:
             self.offers.show_offers("", ())
-        elif self.typing_command():
-            if not self.commands:
-                self.host.update_slash_commands()
-            self.offers.show_offers("Slash commands", tuple(
-                CommandOffer(match) for match in self.ranking.ranked(self.text, self.commands)))
         else:
-            block = cursor.block()
-            mention = MentionCompletion.at_cursor(block.text(), block.blockNumber(), cursor.positionInBlock())
-            self.offers.show_offers(MentionCompletion.title, tuple(
-                MentionOffer(mention, candidate) for candidate in mention.options(self.mention_candidates)))
+            self.offer_at(cursor)
+
+    def offer_at(self, cursor: QTextCursor) -> None:
+        """What the cursor is typing offers: the threads an @ there names."""
+        block = cursor.block()
+        mention = MentionCompletion.at_cursor(block.text(), block.blockNumber(), cursor.positionInBlock())
+        self.offers.show_offers(MentionCompletion.title, tuple(
+            MentionOffer(mention, candidate) for candidate in mention.options(self.mention_candidates)))
 
     def dismiss(self) -> None:
         self.dismissed_text = self.text
@@ -1216,37 +1164,11 @@ class Composer(PromptSettingEffects, PromptComposer, MentionEditor, SubmitsContr
     def replace_span(self, row: int, start: int, end: int, text: str) -> None:
         self.editor.editing_mode.replace_span(self.editor, row, start, end, text)
 
-    # Sending
-
-    def send(self, action: SubmitInputAction = SubmitAction()) -> None:
-        """Hand what is typed to the view with the action that sends it; the action owns
-        the event it becomes, as Textual's `SubmitInputAction.submission_event` does."""
-        text = self.text
-        self.editor.clear()
-        self.dismissed_text = ""
-        self.failure.hide()
-        self.host.submit(TypedText(text, self.take_files()), action)
-        # The view listed the message in that call: draw its preview row with the cleared
-        # editor, in one frame, rather than on the next turn.
-        if self.queue_sync_pending:
-            self._sync_queue()
-
-    # Toolkit-neutral action-family contract: Textual's Prompt inherits Submits +
-    # DismissibleControl from widget_actions.py; the mixin lift itself is fork
-    # a28441d7743dc4abb's work. These methods expose the same contract on Qt so the
-    # neutral family, once lifted, binds without changing this widget again.
+    # Handing the text over
 
     def submit(self) -> None:
-        """What `SubmitAction` (Enter) calls: an empty prompt sends nothing."""
-        if self.text.strip():
-            self.send(SubmitAction())
-
-    def submit_now(self) -> None:
-        """What `SubmitNowAction` (Ctrl+Enter, Ctrl+Y) calls: the typed text, or with an
-        empty prompt the held queue, is sent ahead (`UserInputSubmitted(immediate=True)`;
-        the backend's `QueueNowInputSubmission` flushes an empty immediate submit)."""
-        if self.offers_send_now:
-            self.send(SubmitNowAction())
+        """What `SubmitAction` (Enter) calls: the host takes what is typed, and the draft stays."""
+        self.host.take_input(SubmitAction().submission_event(self.text, False, ()))
 
     def _insert_newline(self) -> None:
         """What `NewlineAction` (Shift+Enter, Ctrl+J) calls — a real `\\n`, not a submit."""
@@ -1308,6 +1230,147 @@ class Composer(PromptSettingEffects, PromptComposer, MentionEditor, SubmitsContr
     def show_failure(self, text: str) -> None:
         self.failure.setText(text)
         self.failure.show()
+
+
+DraftComposer.action_methods = (
+    (SubmitAction, DraftComposer.submit),
+    (DismissAction, DraftComposer.dismiss_control),
+    (NewlineAction, DraftComposer._insert_newline),
+    (PasteClipboardAction, DraftComposer.paste_clipboard),
+)
+
+
+class Composer(PromptSettingEffects, DraftComposer, PromptComposer, metaclass=PyQtWidgetMeta):
+    """A conversation's composer, Textual's prompt drawn natively: the draft's offer list
+    and framed ``❯`` editor, with the queue summary and delivery controls over the frame,
+    then its info bar and what is still submitting, the last send's failure and your last
+    message's delivery.
+
+    `PromptComposer` (Textual's `Prompt`) owns the submission owner, queue answers, glyph and
+    draft rejoin; message composers add `MessagePromptComposer`. This class makes the Qt calls.
+    Enter sends (`SubmitAction`), as in the TUI. A touch keyboard's Enter is committed as a
+    newline in a multi-line field, so the frame also carries a `SubmitAction.title` button whose
+    tap runs `submit`: one send path, two triggers. The shared action families bind to it
+    through `SubmitsContract` + `DismissibleContract`."""
+
+    host: ComposerHost
+
+    def __init__(self, host: ComposerHost, renderer: QtLineRenderer, placeholder: str) -> None:
+        self.commands: list[SlashCommand] = []
+        self.ranking = SlashCommandResults(case_sensitive=False)
+        super().__init__(host, renderer, placeholder)
+        self.sync_queue()
+
+    def compose_delivery(self, layout: QVBoxLayout) -> None:
+        """The info bar under the frame, and over it the queue summary and the delivery
+        controls, in Textual's compose order (`widgets/prompt.py` `Prompt.compose`); Send
+        docked in the frame."""
+        self.info_bar = QtInfoBar(self.host, self.renderer, self)
+        # Textual's QueueSummary + DeliveryControls, reading the shared submissions owner.
+        self.submitting = QtQueueSummary(self)
+        self.submitting.setObjectName("composer-queue")
+        self.delivery_controls = QtDeliveryControls(self)
+        self.delivery_controls.setObjectName("composer-delivery")
+        for line in (self.submitting, self.delivery_controls):
+            line.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        # Textual's `QueueHint`: the info bar's held count while the delivery preview is off,
+        # before the status line as Textual composes it.
+        self.held = QtQueueHint(self)
+        self.info_bar.layout().insertWidget(self.info_bar.layout().indexOf(self.info_bar.status), self.held)
+        self.send_button = QtPushButton("➤", self.button_box)
+        self.send_button.setToolTip(SubmitAction.title)
+        self.send_button.setAccessibleName(SubmitAction.title)
+        self.send_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # tapping keeps the keyboard up
+        self.send_button.clicked.connect(self.submit)
+        self._sync_queue_timer = QTimer(self)
+        self._sync_queue_timer.setSingleShot(True)
+        self._sync_queue_timer.setInterval(0)
+        self._sync_queue_timer.timeout.connect(self._sync_queue)
+        self._last_queue_state: tuple[str, bool, str] | None = None
+        self.add_box_button(self.send_button)
+        layout.insertWidget(layout.indexOf(self.frame_row), self.submitting)
+        layout.insertWidget(layout.indexOf(self.frame_row), self.delivery_controls)
+        layout.insertWidget(layout.indexOf(self.frame_row) + 1, self.info_bar)
+
+    @property
+    def submissions(self) -> BusSubmissions:
+        return self.host.submissions
+
+    def area_sheet(self) -> str:
+        """The area, and the band its delivery and queue lines sit on: the shared composer's
+        tones (Textual paints the same ones through TonePaint)."""
+        queue = self.renderer.theme(self.queue_tone)
+        return f"{super().area_sheet()} #composer-queue, #composer-delivery {{ background: {queue} }}"
+
+    def focus_changed(self, focused: bool) -> None:
+        """The draft's frame and cursor, and the badge following the active editing mode."""
+        super().focus_changed(focused)
+        self.info_bar.badge.present_editing_mode(self.editor.editing_mode, focused)
+
+    def refresh_editing_mode(self) -> None:
+        super().refresh_editing_mode()
+        self.info_bar.badge.present_editing_mode(self.editor.editing_mode, self.editor.hasFocus())
+        RowReveal.toggle(self.delivery_controls, self.shows_delivery_controls, self)
+
+    @property
+    def offers_send_now(self) -> bool:
+        """Textual's `SubmitNowAction.available`: the editor takes text (vim Normal does not)
+        with no offer list open (`PromptTextArea.submission_allowed`), and the shared answer."""
+        return (self.editor.editing_mode.accepts_text and not self.offers.isVisible()
+                and super().offers_send_now)
+
+    def show_status(self, status) -> None:
+        self.info_bar.status.present_status(status)
+
+    # Offers
+
+    def set_commands(self, commands: list[SlashCommand]) -> None:
+        self.commands = commands
+        self.refresh_offers()
+
+    def typing_command(self) -> bool:
+        """The message is still its first word and that word starts a command, as Textual's
+        slash completion opens on a leading /."""
+        text = self.text
+        return text.startswith("/") and not any(character.isspace() for character in text)
+
+    def offer_at(self, cursor: QTextCursor) -> None:
+        """A leading / offers the conversation's commands; anything else, the draft's mentions."""
+        if self.typing_command():
+            if not self.commands:
+                self.host.update_slash_commands()
+            self.offers.show_offers("Slash commands", tuple(
+                CommandOffer(match) for match in self.ranking.ranked(self.text, self.commands)))
+        else:
+            super().offer_at(cursor)
+
+    # Sending
+
+    def send(self, action: SubmitInputAction = SubmitAction()) -> None:
+        """Hand what is typed to the view with the action that sends it; the action owns
+        the event it becomes, as Textual's `SubmitInputAction.submission_event` does. No Qt
+        view runs a shell, so typed input is never a shell command."""
+        text = self.text
+        self.editor.clear()
+        self.dismissed_text = ""
+        self.failure.hide()
+        self.host.take_input(action.submission_event(text, False, self.take_files()))
+        # The view listed the message in that call: draw its preview row with the cleared
+        # editor, in one frame, rather than on the next turn.
+        if self.queue_sync_pending:
+            self._sync_queue()
+
+    def submit(self) -> None:
+        """What `SubmitAction` (Enter) calls: an empty prompt sends nothing."""
+        if self.text.strip():
+            self.send(SubmitAction())
+
+    def submit_now(self) -> None:
+        """What `SubmitNowAction` (Ctrl+Enter, Ctrl+Y) calls: the typed text, or with an
+        empty prompt the held queue, is sent ahead (`UserInputSubmitted(immediate=True)`;
+        the backend's `QueueNowInputSubmission` flushes an empty immediate submit)."""
+        if self.offers_send_now:
+            self.send(SubmitNowAction())
 
     queue_sync_pending: bool = False
 
@@ -1399,11 +1462,8 @@ class Composer(PromptSettingEffects, PromptComposer, MentionEditor, SubmitsContr
 
 
 Composer.action_methods = (
-    (SubmitAction, Composer.submit),
+    *DraftComposer.action_methods,
     (SubmitNowAction, Composer.submit_now),
-    (DismissAction, Composer.dismiss_control),
-    (NewlineAction, Composer._insert_newline),
-    (PasteClipboardAction, Composer.paste_clipboard),
 )
 
 

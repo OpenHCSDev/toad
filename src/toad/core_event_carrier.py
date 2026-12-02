@@ -56,12 +56,6 @@ class CoreEventReceiver(CoreObserverDispatch, DOMNode):
             await invoke(partial(handler, **kwargs), event, *args)
         return event
 
-    def observe_core(self, stream: CoreEventStream) -> None:
-        """Observe the events this receiver handles; observing a stream again keeps its subscriptions.
-        Broadcast observations terminate at their original native recipient."""
-        self._observations.setdefault(stream, tuple(
-            stream.subscribe(event, self.post_core_observation) for event in self.consumed_core_events()))
-
     def post_core_callback(self, event: CoreEvent, subscription: CallbackSubscription) -> bool:
         message = CoreEventMessage(event, subscription, subscription.consume)
         message.bubble = False
@@ -77,6 +71,7 @@ class CoreEventReceiver(CoreObserverDispatch, DOMNode):
         return self.post_message(message)
 
     def post_core_observation(self, event: CoreEvent, subscription: Subscription) -> bool:
+        """Broadcast observations terminate at their original native recipient."""
         message = CoreEventMessage(event, subscription)
         message.bubble = False
         return self.post_message(message)

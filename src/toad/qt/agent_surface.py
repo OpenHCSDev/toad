@@ -9,7 +9,6 @@ The shared handlers (`AgentTurnEvents`) decide what each event does; this module
 
 from __future__ import annotations
 
-import inspect
 from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING
@@ -22,7 +21,7 @@ from metaclass_registry.mro_dispatch import handles
 from toad.acp.permission_controller import PermissionRequest
 from toad.acp.status import ToolCallStatus
 from toad.client.fragments import GrowsInPlace, Shown
-from toad.client.subscribers import CallbackSubscription, CoreObserver
+from toad.client.subscribers import CallbackSubscription, CoreObserverDispatch
 from toad.commit_claims import CAPTURED_CLAIM, CapturedClaim, SnapshotPresentation
 from toad.core.link_context_changed import CoreEvent, CoreEventStream, Publication
 from toad.permission_presentation import (
@@ -40,29 +39,15 @@ if TYPE_CHECKING:
     from toad.qt.conversation import QtConversation
 
 
-def _accepts_publication(handler) -> bool:
-    """Whether a handler declares the publication beside the event, as Textual's `invoke`
-    decides from the handler's own parameters."""
-    parameters = [
-        parameter for parameter in inspect.signature(handler).parameters.values()
-        if parameter.kind in (parameter.POSITIONAL_ONLY, parameter.POSITIONAL_OR_KEYWORD)
-    ]
-    return len(parameters) >= 2
-
-
 @dataclass(eq=False)
 class AgentEventSubscription(CallbackSubscription):
     """The agent's stream, delivered to the view's own declared handlers: each receives the
     event, and the publication when it declares it."""
 
-    async def consume(self, receiver: CoreObserver, message: Publication) -> None:
+    async def consume(self, receiver: CoreObserverDispatch, message: Publication) -> None:
         if not message.subscription.active or not receiver.accepts(message):
             return
-        for handler in tuple(receiver.handlers_for(message.event)):
-            arguments = (message.event, message) if _accepts_publication(handler) else (message.event,)
-            result = handler(*arguments)
-            if inspect.isawaitable(result):
-                await result
+        await receiver.dispatch(message.event, message)
 
 
 @dataclass(kw_only=True)
