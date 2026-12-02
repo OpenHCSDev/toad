@@ -108,8 +108,6 @@ def test_channel_activity_sidebar_reuses_sidebar_tree_for_selected_channel(monke
         observation=SimpleNamespace(observed=lambda: observed),
         leave_sidebar=lambda view: (sidebar_views.discard(view), left.append(view)),
         update_sidebar_interest=lambda: None,
-        # Each channel lists what its own filters show; this one shows every row Core sent.
-        app=SimpleNamespace(channel_visibility=lambda channel: RosterVisibility(stopped=True, archived=True)),
     )
 
     scheme = next(iter(offered_schemes(os.environ).values()))
@@ -125,6 +123,8 @@ def test_channel_activity_sidebar_reuses_sidebar_tree_for_selected_channel(monke
         animation_clock=AnimationClock(lambda _interval: None),
         coordination_access=access,
         open_row=lambda row: opened.append(row),
+        # Each channel lists what its own filters show; these show every row Core sent.
+        channel_visibility=lambda channel: RosterVisibility(stopped=True, archived=True),
     )
 
     conversation = ChannelConversation(ChannelTarget("#comms"))
