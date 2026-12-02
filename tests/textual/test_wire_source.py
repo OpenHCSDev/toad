@@ -1,5 +1,6 @@
 """Textual-facing: the presentation window; a wire source pages one conversation and notices when Core replaces its reading."""
 
+import asyncio
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -48,11 +49,11 @@ async def channel_source(comms, target, project):
         await process.close()
 
 
-def observed(source):
+async def observed(source):
     """What a view that just drew the newest page remembers of it."""
-    first = source.observe(UnobservedConversation())
+    first = await asyncio.to_thread(source.observe, UnobservedConversation())
     assert isinstance(first, ReplacedWireObservation)
-    newest = source.read(PageRequest(OLDER_END, first.through), first.through)
+    newest = await asyncio.to_thread(source.read, PageRequest(OLDER_END, first.through), first.through)
     return first, newest
 
 
@@ -63,7 +64,7 @@ async def test_empty_first_read_keeps_its_real_identity_after_the_unread_placeho
         placeholder = PreparedWirePage.empty(WirePage.unread())
         assert placeholder.page.after.requires_read() and not placeholder.page.source.selection.has_evidence
         initial = NothingRead()
-        prepared = source.read(PageRequest(OLDER_END, initial), initial)
+        prepared = await asyncio.to_thread(source.read, PageRequest(OLDER_END, initial), initial)
         assert not prepared.fragments and not prepared.page.after.requires_read()
         identity = prepared.page.source.selection.notification_identity
         assert identity.viewer == comms.messaging.user_identity(Checkout(comms.root)).incarnation
@@ -91,7 +92,7 @@ async def test_pages_lie_between_cuts_and_a_read_never_passes_its_bound(tmp_path
         comms.messaging.send("sender", "#one", f"Message {index}")
         comms.messaging.send("sender", "#two", f"Elsewhere {index}")
     async with channel_source(comms, "#one", tmp_path) as source:
-        first, newest = observed(source)
+        first, newest = await observed(source)
 
         def bodies(prepared):
             return [fragment.message.body for fragment in prepared.fragments]
@@ -102,26 +103,26 @@ async def test_pages_lie_between_cuts_and_a_read_never_passes_its_bound(tmp_path
                    for fragment in newest.fragments)
         assert all(fragment.notification_identity == newest.page.source.selection.notification_identity
                    for fragment in newest.fragments)
-        earlier = source.read(PageRequest(OLDER_END, newest.page.before), first.through)
+        earlier = await asyncio.to_thread(source.read, PageRequest(OLDER_END, newest.page.before), first.through)
         assert bodies(earlier) == [f"Message {index}" for index in range(12, 52)]
         assert earlier.page.has_newer and earlier.page.has_older
-        oldest = source.read(PageRequest(OLDER_END, earlier.page.before), first.through)
+        oldest = await asyncio.to_thread(source.read, PageRequest(OLDER_END, earlier.page.before), first.through)
         assert bodies(oldest) == [f"Message {index}" for index in range(12)] and not oldest.page.has_older
-        assert bodies(source.read(PageRequest(NEWER_END, oldest.page.after), first.through))[:3] == [
+        assert bodies(await asyncio.to_thread(source.read, PageRequest(NEWER_END, oldest.page.after), first.through))[:3] == [
             "Message 12", "Message 13", "Message 14"]
 
         comms.messaging.send("sender", "#two", "Elsewhere again")
-        grown = source.observe(first.revision)
+        grown = await asyncio.to_thread(source.observe, first.revision)
         assert grown.through.cursor.sequence > first.through.cursor.sequence and isinstance(grown, GrowingWireObservation)
-        nothing = source.read(PageRequest(NEWER_END, first.through), grown.through)
+        nothing = await asyncio.to_thread(source.read, PageRequest(NEWER_END, first.through), grown.through)
         assert not nothing.fragments and nothing.page.after == grown.through
         comms.messaging.send("sender", "#one", "arrived later")
         comms.messaging.send("sender", "#one", "arrived after the bound")
         later = AfterSequence(LiveCursor(grown.through.cursor.sequence + 1))
-        bounded = source.read(PageRequest(NEWER_END, grown.through), later)
+        bounded = await asyncio.to_thread(source.read, PageRequest(NEWER_END, grown.through), later)
         assert bodies(bounded) == ["arrived later"] and bounded.page.after == later and not bounded.page.has_newer
-        current = source.observe(grown.revision)
-        assert isinstance(source.observe(current.revision), Unchanged)
+        current = await asyncio.to_thread(source.observe, grown.revision)
+        assert isinstance(await asyncio.to_thread(source.observe, current.revision), Unchanged)
 
 
 async def test_any_mode_expansion_replaces_the_reading_without_new_bus_rows(tmp_path):
@@ -132,13 +133,13 @@ async def test_any_mode_expansion_replaces_the_reading_without_new_bus_rows(tmp_
     comms.messaging.send("carol", "dave", "older DM")
     comms.messaging.send("alice", "#team", "channel message")
     async with channel_source(comms, "#team", tmp_path) as source:
-        first, newest = observed(source)
+        first, newest = await observed(source)
         assert [fragment.message.body for fragment in newest.fragments] == ["channel message"]
         comms.channels.set_channel_any_mode("#team", True)
         assert comms.bus.bus.revision() == first.through.cursor.sequence
-        expanded = source.observe(first.revision)
+        expanded = await asyncio.to_thread(source.observe, first.revision)
         assert isinstance(expanded, ReplacedWireObservation) and expanded.through == first.through
-        again = source.read(PageRequest(OLDER_END, expanded.through), expanded.through)
+        again = await asyncio.to_thread(source.read, PageRequest(OLDER_END, expanded.through), expanded.through)
         assert [fragment.message.body for fragment in again.fragments] == ["older DM", "channel message"]
 
 
@@ -149,15 +150,15 @@ async def test_attaching_or_detaching_history_replaces_the_reading_without_new_l
         bus.registry.declare(NativeThread("alice", frozenset({"team"}), Checkout(tmp_path)))
         bus.messaging.send("alice", "#team", bus.root.name)
     async with channel_source(comms, "#team", tmp_path) as source:
-        first, _newest = observed(source)
+        first, _newest = await observed(source)
         comms.views.attach_history(old.root)
-        attached = source.observe(first.revision)
+        attached = await asyncio.to_thread(source.observe, first.revision)
         assert isinstance(attached, ReplacedWireObservation) and attached.through == first.through
-        page = source.read(PageRequest(OLDER_END, attached.through), attached.through)
+        page = await asyncio.to_thread(source.read, PageRequest(OLDER_END, attached.through), attached.through)
         assert [message.body for message in page.page.events] == ["old", "live"]
         comms.bus.history.path.unlink()
-        detached = source.observe(attached.revision)
+        detached = await asyncio.to_thread(source.observe, attached.revision)
         assert isinstance(detached, ReplacedWireObservation)
-        remaining = source.read(PageRequest(OLDER_END, detached.through), detached.through)
+        remaining = await asyncio.to_thread(source.read, PageRequest(OLDER_END, detached.through), detached.through)
         assert [message.body for message in remaining.page.events] == ["live"]
         assert not remaining.page.has_older
