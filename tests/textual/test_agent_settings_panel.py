@@ -6,6 +6,8 @@ from agent_comms.registry.agent_settings_wire import ChannelSettingsScope, Proje
 
 
 async def test_typed_settings_reach_core_on_scope_switch_and_on_leaving_the_page(workspace):
+    from textual.widgets import Select
+    from textual.widgets._select import SelectOverlay
     from toad.configured_view import AgentSettingsProperties
     from toad.forms.object_configuration import ObjectValueView
     from toad.widgets.side_bar import PanelMenu
@@ -48,6 +50,11 @@ async def test_typed_settings_reach_core_on_scope_switch_and_on_leaving_the_page
 
         # Typed at the channel scope, then the scope switches: the channel's layer keeps it.
         await type_owner_prompts(channel_scope, '7')
+        # While a scope is chosen, the scope picker's drop-down lists exactly the scopes: no
+        # dead blank row that picks nothing.
+        scope_select = panel._scope_select
+        scopes = [value for _, value in scope_select._options if value is not Select.NULL]
+        assert scopes and scope_select.query_one(SelectOverlay).option_count == len(scopes)
         panel._scope_select.value = project_scope
         await ui.until(lambda: owner_prompts(channel_scope) == 7, why='channel edit persisted to Core')
 

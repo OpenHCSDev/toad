@@ -6,6 +6,7 @@ from textual import containers, events, on, work
 from textual._callback import invoke
 from textual.geometry import Region
 from textual.widgets import OptionList, Select, Static
+from textual.widgets.select import NoBlankChoiceSelect
 from toad.client.session_settings import SessionSettingsPanel
 from toad.client.agent_settings_state import (
     AgentScopeState,
@@ -137,9 +138,9 @@ class AgentSettingsProperties(AgentSettingsPanel, FillHeight, SidebarPanelWidget
         super().__init__()
         self.init_agent_settings(view.app, view)
         self._form: ObjectFormView | None = None
-        self._scope_select: Select[AgentSettingsScope] = Select(
-            (), allow_blank=True, compact=True
-        )
+        # The blank state stays legal (no scopes before the chain loads), but is never
+        # offered as a choice while a scope is selected.
+        self._scope_select: NoBlankChoiceSelect[AgentSettingsScope] = NoBlankChoiceSelect((), compact=True)
         self._scope_select.display = False
         self._status: Static = Static(self.loading_text, markup=False)
         self._form_host = containers.Vertical()
