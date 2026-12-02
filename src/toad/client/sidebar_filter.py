@@ -21,6 +21,7 @@ from abc import abstractmethod
 from collections.abc import Callable, Collection, Iterable
 from typing import ClassVar
 
+from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel
 from metaclass_registry import AbstractHooksMeta
 from ui_theme.scheme import ForegroundColour, PrimaryColour, ThemeColour
 
@@ -103,6 +104,14 @@ class SearchedChannels:
 
     def keeps_channel(self, name: str, matching_members: Collection[str]) -> bool:
         return self.filter.matches(name) or bool(matching_members)
+
+    def listed_members(self, model: SidebarModel, name: str, channel: ChannelRowModel) -> tuple[str, ...]:
+        """The threads channel ``name`` lists: of the rows Core sent, those its own filters
+        show (`ChannelListSettings`, set for every channel or for this one). Every tree that
+        draws channels belongs to an app (``self.app``) that answers them."""
+        visibility = self.app.channel_visibility(name)
+        threads = model.observation.require_snapshot().threads
+        return tuple(member for member in channel.members if threads[member].status.in_view(visibility))
 
 
 class SidebarSearchField(metaclass=AbstractHooksMeta):

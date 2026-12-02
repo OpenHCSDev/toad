@@ -106,6 +106,7 @@ from toad.client.agent_processes import AgentProcesses, NoAgentProcesses
 from toad.client.transcript_reader import CoordinationTranscriptReader
 from toad.client.bus_selection import BusChoice, ProfileArgument, hold_ui_profile, release_ui_grant
 from toad.client.host import CommsHost
+from toad.sidebar_changes import AllSidebarRows
 from toad.client.subscribers import NotificationSubscriber, SidebarSubscriber
 from toad.client.context_reads import ContextReads
 from toad.core.events import (
@@ -1411,7 +1412,7 @@ class CoordinationAccess(MroDispatch):
         """A channel's filters changed: every channel lists its threads again from the rows
         already held."""
         for view in self.showing_sidebar():
-            view.relist()
+            view.present(change=AllSidebarRows(), reorder=True)
 
     def take_sidebar_waiters(self, answered: ObserveSidebar) -> list[asyncio.Future[SidebarObservation]]:
         """Retire answered reads once, leaving other interests subscribed."""

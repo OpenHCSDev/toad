@@ -391,6 +391,8 @@ class QtSettingsProperties(SettingsPanel, QWidget, metaclass=PyQtWidgetMeta):
 
     def agent_settings_changed(self) -> None:
         for layout in self._agent_hosts:
+            replaced = {layout.itemAt(index).widget() for index in range(layout.count())}
+            self._forms = [form for form in self._forms if form not in replaced]
             delete_layout_widgets(layout)
             self.fill_agent_part(layout)
 

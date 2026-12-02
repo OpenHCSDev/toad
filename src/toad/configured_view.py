@@ -201,6 +201,8 @@ class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
 
     def agent_settings_changed(self) -> None:
         for host in self._agent_hosts:
+            replaced = set(host.children)
+            self._forms = [form for form in self._forms if form not in replaced]
             host.remove_children()
             host.mount_all(self.agent_widgets())
 
