@@ -24,6 +24,7 @@ from toad.form_family import SchemeChoosing
 from toad.settings_editing import SettingsEditing
 from toad.forms.editors import SelectEditor
 from toad.forms.form_view import FormView, ValueView
+import toad.forms.thread_model_editor as _thread_model_registration  # noqa: F401
 from toad.forms.presentation import FormInput, FormModal
 from toad.screens.modal import DismissibleScreen
 from toad.widget_actions import DismissAction, PriorityActions, WidgetAction
