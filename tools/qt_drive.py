@@ -1243,6 +1243,34 @@ class SoleSidebarScenario(Scenario):
         assert not again["over_tree"] and again["bus_seen"], again
 
 
+class UnadoptedPanelsScenario(Scenario):
+    summary = ("at phone size, a conversation's thread sidebar shows only the selected panel: no "
+               "panel body the menu has not adopted draws over the band")
+
+    async def run(self) -> None:
+        from toad.qt.placement import ThreadSettingsPane
+        app = self.app
+        app.resize(412, 915)
+        await self.listed()
+        await self.expand("#comms")
+        home = app.workspace_sessions.home
+        app.open_row(await self.channel_row("#comms"))
+        await until(lambda: self.page is not home and self.page.content_ready.is_set(), "#comms")
+        if app.thread_side.collapsed:
+            app.thread_side.toggle_pane()
+        await asyncio.sleep(1.0)
+        panes = [pane for pane in app.findChildren(ThreadSettingsPane) if pane.isVisibleTo(app)]
+        def bodies(pane):
+            return (pane._coordination_status, pane._comms_panel, pane._plan_panel,
+                    pane._context_panel, pane._project_panel)
+        stray = {str(index): [type(body).__name__ for body in bodies(pane)
+                              if body.parent() is pane and body.isVisibleTo(app)]
+                 for index, pane in enumerate(panes)}
+        self.report("1-thread-sidebar", panes=len(panes), stray=stray)
+        assert panes, "no thread sidebar shown"
+        assert not any(stray.values()), f"panel bodies drawn outside the menu: {stray}"
+
+
 class MenuScenario(Scenario):
     summary = "list the menu's actions and run each one but Quit"
 

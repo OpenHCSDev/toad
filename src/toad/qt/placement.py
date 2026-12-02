@@ -430,6 +430,11 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
         bodies = {panel.panel_type: panel for panel in (
             self._coordination_status, self._comms_panel, self._plan_panel,
             self._context_panel, self._project_panel)}
+        # Each body is parented to this pane but no layout holds it until the menu adopts it
+        # as a page; a shown child with no layout draws at the pane's top-left over the band
+        # (the Project file tree did, on the phone). The menu shows a body when it adopts it.
+        for body in bodies.values():
+            body.setVisible(False)
         controls = {CommsSidebarPanel: (self._comms_panel.sort,)}
         # A family member with no Qt body is a missing port: building the pane fails on it.
         self._roster = tuple(
