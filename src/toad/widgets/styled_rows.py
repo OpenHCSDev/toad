@@ -6,6 +6,9 @@ import asyncio
 from abc import abstractmethod
 from functools import partial
 
+from rich.segment import Segment
+from rich.style import Style
+
 from textual._measurement import INDEPENDENT_HEIGHT, height_dependency
 from textual._paint_state import PaintState
 from textual.geometry import Size
@@ -33,6 +36,14 @@ class StyledRows(RestylesOnTheme, LinkedRows, ToadNode, Widget):
 
     Styled lines are the block's only height, as they are a transcript fragment's. The worker's
     styled source is independent of width; every reader wraps it at the width it is asked about
+
+    Link hover is owned here, not by Textual's id-based path: Rich mints a fresh
+    _link_id on every Style copy, so render_widget's style_links never matches the
+    hovered frame's id. Instead, each link run's ``meta["drawn"]`` tuple is stable
+    across renders, and render_line applies the hover style to matching segments."""
+
+    auto_links = False
+    _hovered_drawn: tuple | None = None
     (layout) or the widget's own content width (paint), so layout and paint never disagree when
     Textual reuses a cached measurement. Before its first render a block draws no rows;
     afterwards it keeps its last styled source until the next render replaces it, so a restyle
@@ -116,10 +127,30 @@ class StyledRows(RestylesOnTheme, LinkedRows, ToadNode, Widget):
     def painted_row(self, strip: Strip, y: int) -> Strip:
         return strip
 
+    def watch_hover_style(self, previous: Style, current: Style) -> None:
+        drawn = current.meta.get("drawn") if current.meta else None
+        if drawn != self._hovered_drawn:
+            self._hovered_drawn = drawn
+
+    def _apply_link_hover(self, strip: Strip) -> Strip:
+        drawn = self._hovered_drawn
+        if drawn is None:
+            return strip
+        hover_style = self.link_style_hover
+        if not hover_style:
+            return strip
+        return Strip([
+            Segment(seg.text, seg.style + hover_style, seg.control)
+            if seg.style and seg.style.meta.get("drawn") == drawn
+            else seg
+            for seg in strip
+        ])
+
     def render_line(self, y: int, paint: PaintState) -> Strip:
         width = self.content_size.width
         strips = self._lines(width).strips_at(self.link_place) if width else ()
         if y >= len(strips):
             return self.blank_row(width, paint)
-        # Prepared rows span exactly this width (Lines.strips_at).
-        return self.painted_row(self.on_background(strips[y], paint, y), y)
+        strip = self.on_background(strips[y], paint, y)
+        strip = self._apply_link_hover(strip)
+        return self.painted_row(strip, y)
