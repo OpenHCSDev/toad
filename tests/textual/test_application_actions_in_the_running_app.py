@@ -269,9 +269,7 @@ async def test_column_alignment_moves_the_whole_conversation_and_is_saved(worksp
                     and conversation.region.x == available.x + int((available.width - 60) * fraction))
 
         await ui.until(lambda: positioned(0), why="default left-aligned column")
-        for name, keys, fraction in (("center", ("home", "down"), .5),
-                                     ("right", ("end",), 1),
-                                     ("left", ("home",), 0)):
+        for name, fraction in (("center", .5), ("right", 1), ("left", 0)):
             await ui.press('ctrl+comma')
             await ui.until(lambda: isinstance(app.screen, SettingsScreen), why="settings")
             assert await ui.textual[1].click(app.screen.search)
@@ -282,7 +280,9 @@ async def test_column_alignment_moves_the_whole_conversation_and_is_saved(worksp
             selector.scroll_visible(animate=False, immediate=True)
             await ui.step()
             selector.focus()
-            await ui.press('enter', *keys, 'enter', 'escape')
+            # Move to the choice by its place in the list the selector actually offers.
+            labels = [label for label, _ in selector.displayed_options()]
+            await ui.press('enter', 'home', *(['down'] * labels.index(name.title())), 'enter', 'escape')
             await ui.until(lambda: app.screen is app.workspace_screen, why="return to conversation")
             await ui.until(lambda: positioned(fraction), why=f"{name}-aligned actual column")
             assert app.settings.ui.column_alignment.declared_name == name
