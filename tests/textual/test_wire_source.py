@@ -97,19 +97,18 @@ async def test_pages_lie_between_cuts_and_a_read_never_passes_its_bound(tmp_path
         def bodies(prepared):
             return [fragment.message.body for fragment in prepared.fragments]
 
-        assert bodies(newest) == [f"Message {index}" for index in range(52, 60)]
+        tail_start = 60 - source.tail_limit
+        assert bodies(newest) == [f"Message {index}" for index in range(tail_start, 60)]
         assert newest.page.after == first.through and not newest.page.has_newer and newest.page.has_older
         assert all(isinstance(fragment, MessageFragment) and not fragment.outgoing_sources
                    for fragment in newest.fragments)
         assert all(fragment.notification_identity == newest.page.source.selection.notification_identity
                    for fragment in newest.fragments)
         earlier = await asyncio.to_thread(source.read, PageRequest(OLDER_END, newest.page.before), first.through)
-        assert bodies(earlier) == [f"Message {index}" for index in range(12, 52)]
-        assert earlier.page.has_newer and earlier.page.has_older
-        oldest = await asyncio.to_thread(source.read, PageRequest(OLDER_END, earlier.page.before), first.through)
-        assert bodies(oldest) == [f"Message {index}" for index in range(12)] and not oldest.page.has_older
-        assert bodies(await asyncio.to_thread(source.read, PageRequest(NEWER_END, oldest.page.after), first.through))[:3] == [
-            "Message 12", "Message 13", "Message 14"]
+        assert bodies(earlier) == [f"Message {index}" for index in range(tail_start)]
+        assert earlier.page.has_newer and not earlier.page.has_older
+        assert bodies(await asyncio.to_thread(source.read, PageRequest(NEWER_END, earlier.page.after), first.through))[:3] == [
+            "Message 0", "Message 1", "Message 2"]
 
         comms.messaging.send("sender", "#two", "Elsewhere again")
         grown = await asyncio.to_thread(source.observe, first.revision)
