@@ -20,7 +20,8 @@ from objectstate import ObjectState, ObjectStateRegistry
 from toad.client.menu_entry import MenuEntry
 from toad.client.sidebar_panels import PanelSpec
 from toad.command_catalog import CommandCatalog
-from toad.setting_declarations import Effect, SourcedState
+from toad.setting_declarations import Effect
+from toad.sourced_state import SourcedState
 
 if TYPE_CHECKING:
     from toad.preferences import SavedSettings, ToadSettings

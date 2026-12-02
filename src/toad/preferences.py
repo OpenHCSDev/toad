@@ -69,9 +69,8 @@ from toad.setting_declarations import (
     Effect,
     FamilyChoices,
     SettingsDeclaration,
-    SourcedState,
-    scope_label,
 )
+from toad.sourced_state import SourcedState
 from toad.client.message_files import FilePicker, WindowFilePicker
 from toad.client.prompt_composer import PromptSettingEffects
 from toad.terminal_origin import TerminalLayout
@@ -462,6 +461,11 @@ def raise_save_error(error: atomic.AtomicWriteError) -> None:
 
 def no_effect(field: DeclaredField) -> None:
     """Settings held outside an app change nothing but themselves."""
+
+
+def scope_label(scope_id: str | None) -> str:
+    """The plain name of the scope a provenance answer names."""
+    return AgentSettingsScope.parse(scope_id or "").label
 
 
 class GlobalSettingsState(SourcedState):

@@ -39,7 +39,7 @@ from toad.client import platform as toad_platform
 from toad.client.settings_panel import SettingsPanel
 from toad.client.session_settings import SessionSettingsPanel
 from toad.core.events import ConfigurationChanged
-from toad.setting_declarations import SourcedState, SourcedStateWording
+from toad.sourced_state import SourcedState, SourcedStateWording
 from toad.qt.config_window import ToadConfigWindow
 from toad.client.context_intent import ContextTreeIntent
 from toad.client.menu_entry import MenuEntry
@@ -263,7 +263,8 @@ class QtSettingsProperties(SettingsPanel, QWidget, metaclass=PyQtWidgetMeta):
         self._tasks: set[asyncio.Task] = set()
         self._forms: list[ParameterFormManager] = []
         self._agent_hosts: list[QVBoxLayout] = []
-        self._section: QVBoxLayout | None = None
+        self._section: tuple[QtSidebarPanelFrame, QVBoxLayout, list] | None = None
+        self._unbuilt: list[tuple[QtSidebarPanelFrame, QVBoxLayout, list]] = []
         self._config_window: ToadConfigWindow | None = None
 
         layout = QVBoxLayout(self)
@@ -277,10 +278,6 @@ class QtSettingsProperties(SettingsPanel, QWidget, metaclass=PyQtWidgetMeta):
         self.scope_combo.setMinimumContentsLength(8)
         self.scope_combo.activated.connect(self._scope_activated)
         layout.addWidget(self.scope_combo)
-
-        self.open_config_window_button = QPushButton("Open agent settings window…", self)
-        self.open_config_window_button.clicked.connect(self.open_config_window)
-        layout.addWidget(self.open_config_window_button)
 
         self.scroll = QScrollArea(self)
         self.scroll.setWidgetResizable(True)
@@ -326,29 +323,56 @@ class QtSettingsProperties(SettingsPanel, QWidget, metaclass=PyQtWidgetMeta):
         self.scope_combo.setVisible(choosable)
 
     def clear_sections(self) -> None:
-        self._forms, self._agent_hosts = [], []
+        self._forms, self._agent_hosts, self._unbuilt = [], [], []
         delete_layout_widgets(self.sections_layout, keep=1)
 
     def open_section(self, title: str) -> None:
         body = QWidget()
-        self._section = QVBoxLayout(body)
-        self._section.setContentsMargins(0, 0, 0, 0)
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(0, 0, 0, 0)
         frame = QtSidebarPanelFrame(self.section_spec(title), body, self.section_state,
                                     self.section_collapsed(title), self.sections_body)
         self.sections_layout.insertWidget(self.sections_layout.count() - 1, frame)
+        self._section = (frame, layout, [])
+        self._unbuilt.append(self._section)
 
     def draw_tree_part(self, field) -> None:
-        form = sourced_form(field.state, field.path.value)
-        self._forms.append(form)
-        self._section.addWidget(form)
+        self._section[2].append(partial(self.build_tree_part, field))
 
     def draw_agent_part(self) -> None:
+        self._section[2].append(self.build_agent_part)
+
+    def sections_drawn(self) -> None:
+        """A section's forms are built when it first opens, at the width the page has then:
+        built hidden, a form lays its rows out for a wide page and never narrows."""
+        for section in self._unbuilt:
+            frame = section[0]
+            frame.collapse_changed.connect(partial(self.section_toggled, section))
+            if not frame.is_collapsed():
+                self.build_section(section)
+
+    def section_toggled(self, section, collapsed: bool) -> None:
+        if not collapsed and section in self._unbuilt:
+            self.build_section(section)
+
+    def build_section(self, section) -> None:
+        self._unbuilt.remove(section)
+        _frame, layout, builders = section
+        for build in builders:
+            layout.addWidget(build())
+
+    def build_tree_part(self, field) -> QWidget:
+        form = sourced_form(field.state, field.path.value)
+        self._forms.append(form)
+        return form
+
+    def build_agent_part(self) -> QWidget:
         host = QWidget()
         layout = QVBoxLayout(host)
         layout.setContentsMargins(0, 0, 0, 0)
         self._agent_hosts.append(layout)
         self.fill_agent_part(layout)
-        self._section.addWidget(host)
+        return host
 
     def fill_agent_part(self, layout: QVBoxLayout) -> None:
         state = self.agent_state()
@@ -358,6 +382,9 @@ class QtSettingsProperties(SettingsPanel, QWidget, metaclass=PyQtWidgetMeta):
             label.setEnabled(False)
             layout.addWidget(label)
             return
+        window_button = QPushButton("Every scope in a window…")
+        window_button.clicked.connect(self.open_config_window)
+        layout.addWidget(window_button)
         form = sourced_form(state)
         self._forms.append(form)
         layout.addWidget(form)

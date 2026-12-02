@@ -57,7 +57,8 @@ from toad.navigation_preparation import NavigationReader
 from toad.render_backend import PreparedRenderer
 from toad.session_host import NavigationHost
 from toad.session_navigation import SessionNavigation
-from toad.setting_declarations import Effect, SourcedState
+from toad.setting_declarations import Effect
+from toad.sourced_state import SourcedState
 from toad.sidebar_layout import SidebarLayout
 from toad.terminal_origin import TerminalOrigin
 from toad.thread_actions import ThreadActions

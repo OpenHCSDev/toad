@@ -32,7 +32,8 @@ from toad.client.connection import Observing
 from toad.client.session_tracker import SidebarState
 from toad.client.sidebar_panels import PanelSpec
 from toad.client.thread_settings_layer import ThreadSettingsLayer
-from toad.setting_declarations import SectionDrawing, SectionPart, SourcedState
+from toad.setting_declarations import SectionDrawing, SectionPart
+from toad.sourced_state import SourcedState
 
 
 @dataclass(frozen=True)

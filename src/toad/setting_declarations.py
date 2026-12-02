@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from abc import ABC, abstractmethod
 from annotationlib import Format, get_annotations
 from collections.abc import Callable
@@ -12,14 +11,10 @@ from typing import ClassVar, cast
 from agent_comms.nominal.declared_choice import DeclaredChoice
 from metaclass_registry import AbstractHooksMeta
 from agent_comms.registry.agent_settings_wire import AgentSettingsScope
-from objectstate import ObjectState
 from objectstate.lazy_factory import LazyResolutionDataclass
 from python_introspect import AnnotatedDataclassValidationMixin, AnnotationChoices
 
-from agent_comms.nominal.field_codec import FieldCodec
 from formbridge.forms.declared_fields import DeclaredField
-from formbridge.forms.placeholder_wording import PlaceholderWording
-from objectstate import LazyDefaultPlaceholderService
 
 
 class SettingsDeclaration(AnnotatedDataclassValidationMixin, LazyResolutionDataclass):
@@ -94,27 +89,6 @@ class AgentLayerSection(SettingsDeclaration):
     @classmethod
     def section_parts(cls, field: DeclaredField) -> tuple[SectionPart, ...]:
         return (TreePart(field), AgentPart())
-
-
-class SourcedState(ObjectState, ABC):
-    """A settings state that says where each of its values comes from: a scope's settings over
-    the scopes above it, or a scope of Core's agent settings over its ancestors."""
-
-    @abstractmethod
-    def source_text(self, path: str) -> str:
-        """Where the value at ``path`` comes from, in the words the TUI's source line uses."""
-
-    @abstractmethod
-    def admits(self, path: str) -> bool:
-        """Whether this state may hold its own value at ``path``."""
-
-    @property
-    @abstractmethod
-    def defaults(self) -> ObjectState:
-        """The global settings state, whose concrete declarations every layer's fields show."""
-
-    def field(self, path: str) -> ObjectSettingField:
-        return ObjectSettingField(self, self.parameter_structure.path(path))
 
 
 @dataclass(frozen=True)
@@ -192,58 +166,3 @@ class EachOpenWidget(Effect):
     def on_each_open(self, app: ToadApp, field: DeclaredField) -> None:
         for widget in self.open_widgets(app, self.owner):
             self.method(widget)
-
-
-class ObjectSettingField(DeclaredField):
-    """The original concrete declaration, over a lazy field's actual state.
-
-    Lives on the light side so form_family can import it without pulling in
-    the runtime preferences module. Every `SourcedState` builds instances of it."""
-
-    @property
-    def declaration(self):
-        return self.state.defaults.parameter_structure.declarations[self.path.value]
-
-    @property
-    def owner_type(self):
-        return DeclaredField(self.state.defaults, self.path).owner_type
-
-    @property
-    def allows_override(self) -> bool:
-        return self.state.admits(self.path.value)
-
-    @property
-    def overridden(self) -> bool:
-        return self.allows_override and self.state.parameters[self.path.value] is not None
-
-    @property
-    def source_text(self) -> str:
-        return self.state.source_text(self.path.value)
-
-    @property
-    def source_detail(self) -> str:
-        scope, owner = self.state.get_provenance(self.path.value)
-        return f"{owner.__module__}.{owner.__qualname__} · {scope or 'global'}"
-
-    def reset(self) -> None:
-        """Back to the signature default; the state decides which scope that writes to."""
-        self.state.reset_parameter(self.path.value)
-
-
-class SourcedStateWording(PlaceholderWording):
-    """A form over a `SourcedState`: each label names its value's source, and an unset field
-    previews the value it inherits in Core's own spelling ("low", not the class)."""
-
-    def text(self, state: SourcedState, path: str, value: object) -> str:
-        encoded = None if value is None else FieldCodec.encode(value)
-        if encoded is None:
-            return LazyDefaultPlaceholderService._format_placeholder_text(None, "")
-        return encoded if isinstance(encoded, str) else json.dumps(encoded)
-
-    def source(self, state: SourcedState, path: str) -> str:
-        return state.source_text(path)
-
-
-def scope_label(scope_id: str | None) -> str:
-    """The plain name of the scope a provenance answer names."""
-    return AgentSettingsScope.parse(scope_id or "").label

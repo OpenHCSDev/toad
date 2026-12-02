@@ -13,7 +13,7 @@ from functools import partial
 from typing import ClassVar
 
 from agent_comms.nominal.field_codec import FieldCodec
-from toad.setting_declarations import ObjectSettingField
+from toad.sourced_state import ObjectSettingField
 
 from formbridge.forms.declared_fields import DeclaredField, DeclaredViews, FormPage, form_pages
 from formbridge.forms.form_following import FollowedFieldView, FollowedValueView, FollowingForm

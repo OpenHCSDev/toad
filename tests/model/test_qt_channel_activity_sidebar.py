@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from collections import defaultdict
 from types import SimpleNamespace
+
+from agent_comms.registry.roster_visibility import RosterVisibility
+from agent_comms.registry.thread_status import IdleThreadStatus
 from weakref import WeakSet
 
 from agent_comms.display_order import LastActivityThreadSort
@@ -80,6 +84,14 @@ def test_channel_activity_sidebar_reuses_sidebar_tree_for_selected_channel(monke
         "#comms": _channel_row("#comms", ("comms-a", "toad-qt"), working=1),
         "#other": _channel_row("#other", ("other-agent",), working=0),
     }
+    # Each listed thread's registry status, which a channel's filters ask.
+    statuses = SimpleNamespace(threads=defaultdict(lambda: SimpleNamespace(status=IdleThreadStatus())))
+
+    class _Waiting(type(sidebar_model.observation)):
+        def require_snapshot(self):
+            return statuses
+
+    sidebar_model.observation = _Waiting()
 
     class _Observed:
         root = Path("/tmp/test-bus")
@@ -96,6 +108,8 @@ def test_channel_activity_sidebar_reuses_sidebar_tree_for_selected_channel(monke
         observation=SimpleNamespace(observed=lambda: observed),
         leave_sidebar=lambda view: (sidebar_views.discard(view), left.append(view)),
         update_sidebar_interest=lambda: None,
+        # Each channel lists what its own filters show; this one shows every row Core sent.
+        app=SimpleNamespace(channel_visibility=lambda channel: RosterVisibility(stopped=True, archived=True)),
     )
 
     scheme = next(iter(offered_schemes(os.environ).values()))

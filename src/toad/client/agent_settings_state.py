@@ -37,7 +37,7 @@ from toad.client.thread_settings_layer import (
     ThreadLayerBuilder,
     ThreadSettingsLayer,
 )
-from toad.setting_declarations import ObjectSettingField, SourcedState
+from toad.sourced_state import ObjectSettingField, SourcedState
 
 _CHAIN_IDS = itertools.count(1)
 

@@ -54,6 +54,7 @@ from toad.navigation_target import (
 from toad.preferences import SavedSettings, ToadSettings
 from toad.qt.config_window import ToadConfigWindow
 from toad.qt.placement import QtSettingsProperties, sourced_form
+from toad.qt.sidebar_panel import QtSidebarPanelFrame
 from toad.qt.settings_screen import QtSettingsScreen
 
 
@@ -247,6 +248,8 @@ def test_qt_settings_panel_round_trip_config_window_and_scope_switch(
     async def exercise() -> None:
         panel = QtSettingsProperties(app, view, DummyRenderer())
         await panel.load_agent_settings()
+        # A section's forms are built when it opens; the page keeps it open across scopes.
+        next(frame for frame in panel.findChildren(QtSidebarPanelFrame) if frame.panel_title == "Agent")._chevron.click()
         assert isinstance(calls[-1], CommsAgentSettingsTool)
         assert panel.scope_combo.count() == 4
         assert panel.scope_combo.currentText() == "Thread toad-qt"
