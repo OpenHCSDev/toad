@@ -422,11 +422,18 @@ class OffsetPosition(ReaderPosition):
         """The scroll that shows this position in the layout just made."""
 
     def place(self, window: ReaderWindow) -> bool:
-        destination = math.floor(self.destination(window))
+        """Show the destination's whole row. Textual draws ``round(scroll_y)`` (half to even),
+        so a half-row destination drew one row off after an insert (PageUp jumped a row): a
+        moved window lands on the destination's floor. A window already within a row of its
+        destination is left where it is: while the reader scrolls, the position follows the
+        scroll, and flooring it every frame snapped a smooth scroll back (scrolling down after
+        paging up stuck at the top)."""
+        destination = self.destination(window)
         if window.follows_tail:
             window.release_anchor()
-        window.scroll_y = destination
-        return window.scroll_y == destination
+        if abs(window.scroll_y - destination) >= 1:
+            window.scroll_y = math.floor(destination)
+        return abs(window.scroll_y - destination) < 1
 
     def shifted(self, rows: float) -> ReaderPosition:
         return replace(self, y=self.y + rows)
