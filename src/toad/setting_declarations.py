@@ -88,7 +88,7 @@ class AgentLayerSection(SettingsDeclaration):
 
     @classmethod
     def section_parts(cls, field: DeclaredField) -> tuple[SectionPart, ...]:
-        return (TreePart(field), AgentPart())
+        return (*super().section_parts(field), AgentPart())
 
 
 @dataclass(frozen=True)

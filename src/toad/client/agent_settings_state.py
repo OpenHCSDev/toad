@@ -37,7 +37,7 @@ from toad.client.thread_settings_layer import (
     ThreadLayerBuilder,
     ThreadSettingsLayer,
 )
-from toad.sourced_state import ObjectSettingField, SourcedState
+from toad.sourced_state import ObjectSettingField, WholeState
 
 _CHAIN_IDS = itertools.count(1)
 
@@ -130,16 +130,9 @@ class AgentSettingField(ObjectSettingField):
 
 
 
-class AgentChainState(SourcedState):
+class AgentChainState(WholeState):
     """A state in an ``AgentSettingsChain``: a value it inherits is worded by the scope
     that supplies it. Every scope may hold every agent setting."""
-
-    @property
-    def defaults(self) -> ObjectState:
-        return self
-
-    def admits(self, path: str) -> bool:
-        return True
 
     chain: AgentSettingsChain
     scope_label: str

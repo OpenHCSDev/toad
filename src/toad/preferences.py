@@ -70,7 +70,7 @@ from toad.setting_declarations import (
     FamilyChoices,
     SettingsDeclaration,
 )
-from toad.sourced_state import SourcedState
+from toad.sourced_state import SourcedState, WholeState
 from toad.client.message_files import FilePicker, WindowFilePicker
 from toad.client.prompt_composer import PromptSettingEffects
 from toad.terminal_origin import TerminalLayout
@@ -468,16 +468,9 @@ def scope_label(scope_id: str | None) -> str:
     return AgentSettingsScope.parse(scope_id or "").label
 
 
-class GlobalSettingsState(SourcedState):
+class GlobalSettingsState(WholeState):
     """The global settings: what every project, channel and thread follows until it holds its
     own value. It is the top of the scope chain the Settings panel draws."""
-
-    @property
-    def defaults(self) -> ObjectState:
-        return self
-
-    def admits(self, path: str) -> bool:
-        return True
 
     def source_text(self, path: str) -> str:
         return "Global setting"
@@ -653,7 +646,7 @@ class SavedSettings(ExternalStore):
         opened: dict[AgentSettingsScope, ScopeSettings] = {}
         self.opened_scopes = opened
         directory = self.path().parent / "scopes"
-        for path in sorted(directory.glob("*.json")) if directory.is_dir() else ():
+        for path in sorted(directory.glob("*.json")):
             document = FieldCodec.decode(ScopeSettingsDocument, FieldCodec.parse(path.read_text("utf-8")))
             self.scope_settings(AgentSettingsScope.parse(document.scope).ancestry())
         return opened

@@ -36,6 +36,18 @@ class SourcedState(ObjectState, ABC):
         return ObjectSettingField(self, self.parameter_structure.path(path))
 
 
+
+class WholeState(SourcedState):
+    """A state whose own declarations are the ones its fields show, and which may hold every
+    one of them: the global settings, and each scope of Core's agent settings."""
+
+    @property
+    def defaults(self) -> ObjectState:
+        return self
+
+    def admits(self, path: str) -> bool:
+        return True
+
 class ObjectSettingField(DeclaredField):
     """The original concrete declaration, over a lazy field's actual state.
 
