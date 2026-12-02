@@ -56,7 +56,8 @@ async def test_older_page_is_published_only_when_the_source_did_not_change_durin
                 async def replacement(**bounds):
                     return await loader(**bounds)
                 previous = history.page_source
-                history.page_source = SavedTranscript(replacement, previous.through, ui.app.preparation)
+                history.page_source = SavedTranscript(replacement, previous.through, ui.app.preparation,
+                                                       fragments=previous.fragments)
                 previous.close()
             release.set()
             result = (await asyncio.wait_for(asyncio.gather(task, return_exceptions=True), 10))[0]
