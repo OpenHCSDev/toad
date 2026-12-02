@@ -22,7 +22,7 @@ from textual.visual import Visual
 from textual.widget import Widget
 from textual.widgets._markdown import OpensMarkdownLinks
 
-from toad.app_node import FollowsTheme
+from toad.follows_theme import FollowsTheme
 from toad.arrivals import AnimatesArrivals
 from toad.block_navigation import ConversationEntry
 from toad.core.input_events import SelectHistoricalIdentity
