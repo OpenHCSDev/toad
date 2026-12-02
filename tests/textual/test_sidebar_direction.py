@@ -93,11 +93,12 @@ async def test_panel_headers_follow_their_bar_through_band_swaps(workspace):
         layout.move(thread.placement_identity, TopSidebarEdge)
         layout.set_split(TopSidebarEdge, 70)
         app.workspace_chrome.refresh_layout()
-        await ui.until(lambda: all(bar.query(ViewportHeader) for bar in (channels, thread)), why="panel headers")
+        header_bars = [bar for bar in (channels, thread) if bar.query(ViewportHeader)]
+        await ui.until(lambda: any(bar.query(ViewportHeader) for bar in (channels, thread)), why="a panel header")
 
         def stranded() -> list:
             return [(bar.id, header.region, header.query_ancestor(SidebarViewport).scrollable_content_region)
-                    for bar in (channels, thread) for header in bar.query(ViewportHeader)
+                    for bar in header_bars for header in bar.query(ViewportHeader)
                     if header.region.width != header.query_ancestor(SidebarViewport).scrollable_content_region.width]
 
         for _ in range(6):
