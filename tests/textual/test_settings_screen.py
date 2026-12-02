@@ -164,7 +164,7 @@ async def test_a_changed_setting_is_marked_and_discarding_puts_the_file_back(wor
 
 
 async def test_a_choice_drop_down_offers_only_real_options_and_home_picks_the_first(workspace):
-    async with settings_screen(workspace) as (ui, app, settings_file):
+    async with settings_screen(workspace) as (ui, app, _file):
         choice = editor(app, SETTINGS.ui.column_alignment)
         overlay = choice.query_one(SelectOverlay)
         real = [label for label, _ in choice.options()]
