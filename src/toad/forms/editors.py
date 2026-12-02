@@ -29,6 +29,7 @@ from textual.validation import Function
 from textual.view import WidgetView
 from textual.widget import Widget
 from textual.widgets import Checkbox, Input, Select, TextArea
+from textual.widgets.select import NoBlankChoiceSelect
 from textual.widgets._input import InputType
 from ui_theme.scheme import MutedColour
 
@@ -180,8 +181,9 @@ class MultilineEditor(MultilineEditing, ValueEditor, UntintedTonePaint, FramedCo
                 self.load_text(value)
 
 
-class SelectEditor(SelectFieldEditing, ValueEditor, WidgetView, Select[object]):
-    """One of a list of values. A value that is not on the list shows as its own text."""
+class SelectEditor(SelectFieldEditing, ValueEditor, WidgetView, NoBlankChoiceSelect[object]):
+    """One of a list of values. A value that is not on the list shows as its own text, and
+    the drop-down offers that text as a row only while it is the value shown."""
 
     CURRENT = FormSelectCurrent
 
@@ -206,7 +208,7 @@ class SelectEditor(SelectFieldEditing, ValueEditor, WidgetView, Select[object]):
         self.listen(Select.Changed, self.changed)
 
     def displayed_options(self) -> Iterable[tuple[str, object]]:
-        return self._options
+        return self._overlay_entries()
 
     def changed(self, message: Select.Changed) -> None:
         message.stop()
