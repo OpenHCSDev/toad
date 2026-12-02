@@ -62,7 +62,7 @@ async def test_empty_first_read_keeps_its_real_identity_after_the_unread_placeho
     comms.registry.declare(NativeThread('peer', frozenset({'team'}), Checkout(tmp_path)))
     async with channel_source(comms, '#team', tmp_path) as source:
         placeholder = PreparedWirePage.empty(WirePage.unread())
-        assert placeholder.page.after.requires_read() and not placeholder.page.source.selection.has_evidence
+        assert placeholder.page.after.requires_read() and not placeholder.page.source.selection.has_evidence()
         initial = NothingRead()
         prepared = await asyncio.to_thread(source.read, PageRequest(OLDER_END, initial), initial)
         assert not prepared.fragments and not prepared.page.after.requires_read()
