@@ -1,0 +1,35 @@
+"""A thread's model, in the real Qt client: its status line, its Coordination panel, /model."""
+
+import os
+
+from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.runtime_observations import TranscriptModelUsage
+from agent_comms.installer.harness_install import ClaudeCodeHarness
+from agent_comms.pi_counts import ReportedCount
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.thread_model import DeclaredModel, ThreadModel
+from agent_comms.registry.threads import ExternalThread, NativeThread
+
+from support.qt_client import drive
+
+
+def test_status_line_panel_and_picker_name_the_model_a_thread_runs(workspace, monkeypatch):
+    """A CLI inbox thread whose Claude Code bridge saw claude-opus-4-6 answer, and a native
+    thread on anthropic/claude-opus-4-6: open each. Its status line names that model, the
+    Coordination panel names the harness and model (the CLI) or the backend (native), and /model
+    is offered and opens the picker with the thread's pick marked current."""
+    # The client's Core lists this declared catalog instead of asking Pi.
+    monkeypatch.setenv("AGENT_COMMS_AGENT_MODELS", "anthropic/claude-opus-4-6,openai-codex/gpt-5.6-sol")
+    comms = workspace.comms
+    comms.registry.declare(ExternalThread(
+        "model-cli", frozenset({"comms"}), Checkout(workspace.project),
+        process_identity=ProcessIdentity.capture(os.getpid())))
+    comms.agents.observe_runtime_info("model-cli", TranscriptModelUsage(
+        model=ThreadModel.reported_by(ClaudeCodeHarness, "claude-opus-4-6"),
+        context_used=ReportedCount(1200)))
+    comms.registry.declare(NativeThread(
+        "model-native", frozenset({"comms"}), Checkout(workspace.project),
+        model=DeclaredModel("anthropic/claude-opus-4-6")))
+    comms.messaging.send("model-cli", "model-native", "the CLI is here")
+    comms.messaging.send("model-native", "model-cli", "the native thread is here")
+    drive(workspace, "model")

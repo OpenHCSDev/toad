@@ -8,6 +8,7 @@ from agent_comms.errors import UnregisteredThreadError
 from agent_comms.messaging.channel_targets import CommandTarget
 from formbridge.operations import ExclusiveKind, OperationKind
 from toad.client.commands import (CommandContext, CommandContextChanged, CommandRefused, ConversationCommands,
+                                  ThreadConversationCommands,
                                   LocalCommand, NoTargetContext, ViewLocalCommand)
 from toad.client.menu_entry import MenuEntry
 from toad.slash_command import AgentAdvertisedCommand, CommandPresentation, SlashCommand
@@ -145,7 +146,7 @@ class ReadsCommandCatalog(ConversationCommands):
         """The navigation context this conversation's commands run in, read while attached."""
 
 
-class AddressesItsThread(ConversationCommands):
+class AddressesItsThread(ThreadConversationCommands):
     """A conversation bound to one thread: its commands address that thread. A wire view's
     address whatever its page source reads (`WireView.command_target_context`), so it is
     not one of these."""

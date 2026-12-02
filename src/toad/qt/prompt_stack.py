@@ -122,6 +122,7 @@ class QtStatusLine(QtSettingVisibility, ElidedLine, setting="ui.status_line", me
         self.configuration_scope = scope
         self._info_bar = info_bar
         self.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
         renderer.themed(self, lambda: self.setStyleSheet(f"color: {renderer.theme(SecondaryColour)}"))
 
     def present_status(self, status) -> None:
@@ -129,6 +130,12 @@ class QtStatusLine(QtSettingVisibility, ElidedLine, setting="ui.status_line", me
         self.setText(text)
         self.setToolTip(text)
         self._info_bar.sync_visibility()
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802
+        """The status names the thread's model; a click opens its picker, as Textual's info
+        bar does."""
+        self.configuration_scope.open_status()
+        event.accept()
 
 
 class QtEditingModeBadge(EditingModeBadge, QLabel, metaclass=PyQtWidgetMeta):

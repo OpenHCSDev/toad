@@ -86,10 +86,10 @@ EXPLICIT_PAIRS = {
     "toad.qt.sidebar_tree.BusRow": "toad.screens.bus_choice.BusOption",
     "toad.qt.window.BusLabel": "toad.widgets.channels_sidebar.SidebarLocationNote",
     "toad.qt.banner.Banner": "toad.widgets.channels_sidebar.SidebarBanner",
-    # searchable model pickers (command forms and ACP session /model)
+    # searchable model pickers (command forms and the thread /model picker)
     "toad.qt.model_selection.QtModelSelection": "toad.widgets.model_selection.ModelSelection",
     "toad.qt.model_selection.QtCatalogFieldSelection": "toad.widgets.comms_command_dialog.CatalogFieldSelection",
-    "toad.qt.model_selection.QtSessionModelSelection": "toad.widgets.model_switcher.SessionModelEditor",
+    "toad.qt.model_selection.QtThreadModelSelection": "toad.widgets.comms_command_dialog.ThreadModelPicker",
     "toad.qt.activity.ActivitySweep": "toad.widgets.throbber.Throbber",
     "toad.qt.team_board_screen.QtTeamMemberView": "toad.screens.team.TeamFrameView",
     # mention-enabled editing with no delivery (the goal editor's)

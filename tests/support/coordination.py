@@ -17,9 +17,11 @@ def coordination_fact(comms, thread, *, owner=ProcessIdentity(1, 1), model="fixt
     """The fact Core carries for a thread declared on `comms`, with the registry's own incarnation:
     an invented one names a thread Core never declared, and every source check refuses it."""
     # Core declares model a str and context usage a ContextReading (7c5fdc279, 3e7aabe09).
+    declared = comms.registry.require(thread)
     return CoordinationChangedUpdate(
-        comms.registry.require(thread).incarnation, str(comms.root), owner,
-        Checkout(Path(worktree or comms.root)), model, thinking_level, title or thread, context_usage)
+        declared.incarnation, str(comms.root), owner,
+        Checkout(Path(worktree or comms.root)), model, thinking_level, title or thread, context_usage,
+        declared.model, comms.threads.connection(thread))
 
 
 def carrying(*facts) -> dict:
