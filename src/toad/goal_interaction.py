@@ -12,7 +12,6 @@ from toad.screens.goal_details import GoalDetails
 from toad.screens.goal_edit import GoalEdit
 from toad.screens.modal import ModalScreen
 from toad.goal_view import GoalView
-from toad.widgets.goal_text import goal_mention_candidates
 
 
 class GoalSession(GoalControlsSession[GoalSource]):
@@ -67,10 +66,8 @@ class GoalSession(GoalControlsSession[GoalSource]):
         return GoalDetails(self.view, history=page.history)
 
     async def edit_view(self, goal: Goal, on_save: Callable[[str], Awaitable[None]]) -> GoalEdit:
-        """Build the goal's editor over its owner's mention candidates."""
-        view = self.view
-        observed = await view.app.preparation.run_thread(view.app.coordination_access.observation.observed)
-        return GoalEdit(goal, goal_mention_candidates(observed), project=view.project_path, on_save=on_save)
+        """Build the goal's editor; it reads its own mention candidates from the sidebar."""
+        return GoalEdit(goal, project=self.view.project_path, on_save=on_save)
 
     def toggle_collapsed(self) -> None:
         bar = self.view.goal_bar
