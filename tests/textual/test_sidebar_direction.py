@@ -80,7 +80,15 @@ async def test_panel_headers_follow_their_bar_through_band_swaps(workspace):
     other bar's width, stranding its Sort control. Every swap re-measures each header to
     its own scrollport, however the first arrangement after the resize was timed."""
     from toad.sidebar_placement import TopSidebarEdge
+    from toad.widgets.side_bar import PanelPicker
     from toad.widgets.sidebar_viewport import SidebarViewport, ViewportHeader
+
+    def header_rows(bar):
+        """The bar's header rows: ViewportHeader for stacked panels, PanelPicker for the menu."""
+        headers = list(bar.query(ViewportHeader))
+        if not headers:
+            headers = list(bar.query(PanelPicker))
+        return headers
 
     async with workspace.app(size=(140, 40)) as ui:
         app, _ = ui.textual
@@ -93,12 +101,17 @@ async def test_panel_headers_follow_their_bar_through_band_swaps(workspace):
         layout.move(thread.placement_identity, TopSidebarEdge)
         layout.set_split(TopSidebarEdge, 70)
         app.workspace_chrome.refresh_layout()
-        await ui.until(lambda: all(bar.query(ViewportHeader) for bar in (channels, thread)), why="panel headers")
+        await ui.until(lambda: all(header_rows(bar) for bar in (channels, thread)), why="panel headers")
 
         def stranded() -> list:
-            return [(bar.id, header.region, header.query_ancestor(SidebarViewport).scrollable_content_region)
-                    for bar in (channels, thread) for header in bar.query(ViewportHeader)
-                    if header.region.width != header.query_ancestor(SidebarViewport).scrollable_content_region.width]
+            result = []
+            for bar in (channels, thread):
+                viewport = bar.query_one(SidebarViewport)
+                expected_width = viewport.scrollable_content_region.width
+                for header in header_rows(bar):
+                    if header.region.width != expected_width:
+                        result.append((bar.id, header.region, viewport.scrollable_content_region))
+            return result
 
         for _ in range(6):
             layout.swap(channels.placement_identity)
