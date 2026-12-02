@@ -10,7 +10,6 @@ from agent_comms.messaging.message_notification import MessageNotification
 from formbridge.publications import Subscription
 
 from metaclass_registry.mro_dispatch import MroDispatch
-from textual._callback import invoke_sync
 
 from toad.core.events import ThreadChangeSubscription
 from toad.core.link_context_changed import CoreEvent, CoreEventStream
@@ -154,15 +153,22 @@ class CoreObserverDispatch(CoreObserver, MroDispatch):
         return self.post_core_event(event, subscription)
 
     async def consume_handlers(self, event, handlers, *args, **kwargs):
-        """Default handler loop: each handler is called with the event, and with the carrier
-        after it only when it declares a parameter for it, as Textual's `invoke` calls it (Qt
-        passed the carrier to every handler, so one declared for the event alone raised).
-        Sync or async both work; Textual's override adds its slow-callback warning."""
+        """Default handler loop: each handler is called with the event, and with the values
+        after it (the publication) only as far as it declares parameters for them, as
+        Textual's `invoke` decides from the handler's own parameters. Qt passed the
+        publication to every handler, so one declared for the event alone raised. Sync or
+        async both work; Textual's override adds its slow-callback warning."""
         for handler in handlers:
-            result = invoke_sync(partial(handler, **kwargs), event, *args)
+            result = handler(event, *args[:self.declared_after_event(handler)], **kwargs)
             if inspect.isawaitable(result):
                 await result
         return event
+
+    @staticmethod
+    def declared_after_event(handler) -> int:
+        """How many positional values after the event `handler` declares."""
+        return sum(parameter.kind in (parameter.POSITIONAL_ONLY, parameter.POSITIONAL_OR_KEYWORD)
+                   for parameter in inspect.signature(handler).parameters.values()) - 1
 
 
 class SidebarSubscriber[Source, Failure]:

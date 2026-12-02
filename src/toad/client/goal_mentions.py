@@ -12,7 +12,6 @@ from agent_comms.messaging.mentions import MentionCandidate
 from formbridge.operations import ExclusiveKind, OperationKind
 from metaclass_registry.mro_dispatch import handles
 
-from toad.app_node import AppScoped
 from toad.client.mention_completion import MentionEditor
 from toad.client.subscribers import CoreObserverDispatch
 from toad.core import events as core_events
@@ -22,10 +21,11 @@ class GoalMentionRead(OperationKind, ExclusiveKind):
     """Reads the sidebar's threads for the goal editor; a newer read supersedes it."""
 
 
-class GoalEditorMentions(CoreObserverDispatch, AppScoped):
+class GoalEditorMentions(CoreObserverDispatch):
     """Offer the sidebar's threads after an @ in the goal editor, and follow each sidebar
     answer while the editor is open. A snapshot taken when it opened stayed empty if the
-    sidebar had not answered yet, and the editor offered no completions until it was closed."""
+    sidebar had not answered yet, and the editor offered no completions until it was closed.
+    The frontend's editor is a view of its application (`self.app`), which reads the sidebar."""
 
     editor: MentionEditor
 
