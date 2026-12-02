@@ -564,6 +564,9 @@ See on-screen instructions for details.
 
         self.prompt.conversation.window.focus(scroll_visible=False)
 
+    def move_native_cursor_to_end(self) -> None:
+        self.move_cursor(self.document.end)
+
     def clear_suggestions(self) -> None:
         self.suggestions = None
         self.suggestion = ""

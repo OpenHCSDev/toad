@@ -683,6 +683,9 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtHintTargetSource):
     def move_cursor(self, location: Location) -> None:
         self._move_qt_cursor(location)
 
+    def move_native_cursor_to_end(self) -> None:
+        self.moveCursor(QTextCursor.MoveOperation.End)
+
     def replace_native_span(self, row: int, start: int, end: int, text: str) -> None:
         block = self.document().findBlockByNumber(row)
         cursor = QTextCursor(block)
