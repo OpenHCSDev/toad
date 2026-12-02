@@ -320,3 +320,27 @@ def test_qt_vimium_hints_polymorphic_dispatch_and_themed_keymap_screen() -> None
         assert scheme_renderer.theme(FloatToneColour) in themed_dialog.styleSheet()
         themed_dialog.close()
     host.close()
+
+
+def test_qt_standard_mode_moves_to_the_end_of_the_text() -> None:
+    """Accepting a slash command and restoring a failed send's draft put the cursor at the end
+    of the text through the key mode. Standard's move read a Textual document's end, and on Qt
+    `document` is a method: it raised AttributeError instead."""
+    QApplication.instance() or QApplication([])
+    composer = SimpleNamespace(
+        settings=SimpleNamespace(ui=SimpleNamespace(key_mode=Standard)),
+        offers=SimpleNamespace(isVisible=lambda: False, show_offers=lambda _t, _o: None),
+        host=SimpleNamespace(leave_composer=lambda: None),
+        refresh_editing_mode=lambda: None,
+    )
+    editor = ComposerEditor(composer)
+    try:
+        assert isinstance(editor.editing_mode, Standard)
+        editor.setPlainText("/model \nsecond line")
+        cursor = editor.textCursor()
+        cursor.setPosition(0)
+        editor.setTextCursor(cursor)
+        editor.editing_mode.move_to_end(editor)
+        assert editor.textCursor().position() == len("/model \nsecond line")
+    finally:
+        shiboken6.delete(editor)
