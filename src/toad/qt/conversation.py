@@ -395,7 +395,11 @@ class QtConversation(
         """Withdraw `spec` if it is still the active dialog."""
         self.interactive_dialog.withdraw_dialog(spec)
 
-    # ---- ComposerHost: the commands offered after a / ----
+    # ---- ComposerHost: where Escape leaves the composer for, the commands offered after a / ----
+
+    def leave_composer(self) -> None:
+        """Focus moves to the history window, keeping the draft."""
+        self.messages.setFocus()
 
     def update_slash_commands(self) -> None:
         """The composer asks for the commands it offers after a /."""

@@ -139,7 +139,7 @@ def test_qt_composer_embeds_real_neovim_normal_insert_visual_command_and_escape_
             settings=SimpleNamespace(ui=SimpleNamespace(key_mode=VimNormal)),
             offers=SimpleNamespace(isVisible=lambda: False, show_offers=lambda _t, _o: None),
             app=nv_host,
-            leave_editor=lambda: focused_messages.append(True),
+            host=SimpleNamespace(leave_composer=lambda: focused_messages.append(True)),
             refresh_editing_mode=lambda: refreshed_labels.append(editor.editing_mode.label),
         )
         editor = ComposerEditor(fake_composer)

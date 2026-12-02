@@ -127,18 +127,21 @@ def _bind_composer_shortcuts(composer: DraftComposer):
 
 class DraftComposerHost(TakesInputContract):
     """What a draft composer asks of what it sits in: the application it draws with, the
-    settings it reads, and who takes its finished text (`take_input`)."""
+    settings it reads, who takes its finished text (`take_input`) and where Escape goes."""
 
     app: ClientApplication
     configuration_state: ObjectState
 
+    @abstractmethod
+    def leave_composer(self) -> None:
+        """Escape left the editor (Standard, or idle Neovim Normal); the draft stays."""
+
 
 class ComposerHost(ConversationCommands, DraftComposerHost):
     """What a composer asks of the conversation view it sits in: the commands it offers
-    after a /, the submissions its sends join, and the history Escape leaves the editor for."""
+    after a /, and the submissions its sends join."""
 
     submissions: BusSubmissions
-    messages: QWidget
 
 
 class Offer(ComposerOffer):
@@ -664,7 +667,7 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtHintTargetSource):
     def leave_modal_editor(self) -> None:
         """Move focus out of the composer, keeping the draft."""
         self.composer.offers.show_offers("", ())
-        self.composer.leave_editor()
+        self.composer.host.leave_composer()
 
     # ---- Native `Standard` text-mutation hooks called polymorphically by `KeyMode` ----
 
@@ -1041,10 +1044,6 @@ class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContrac
     def refresh_editing_mode(self) -> None:
         self.editor.sync_cursor_shape()
 
-    def leave_editor(self) -> None:
-        """What Escape from idle Neovim Normal does: focus leaves the editor, keeping the draft."""
-        self.editor.clearFocus()
-
     def refresh_glyph(self) -> None:
         self.glyph.setText(self.prompt_symbol(self.text, False))
 
@@ -1312,10 +1311,6 @@ class Composer(PromptSettingEffects, DraftComposer, PromptComposer, metaclass=Py
         super().refresh_editing_mode()
         self.info_bar.badge.present_editing_mode(self.editor.editing_mode, self.editor.hasFocus())
         RowReveal.toggle(self.delivery_controls, self.shows_delivery_controls, self)
-
-    def leave_editor(self) -> None:
-        """Focus moves to the conversation's history window, keeping the draft."""
-        self.host.messages.setFocus()
 
     @property
     def offers_send_now(self) -> bool:

@@ -375,6 +375,10 @@ class QtGoalEdit(QtCoreObserver, GoalEditorMentions, SettingsReading, DraftCompo
         """The app's operation; closing the editor cancels it."""
         self.app.run_operation(GoalMentionRead, read)
 
+    def leave_composer(self) -> None:
+        """Escape in the editor closes it, as Cancel does."""
+        self.reject()
+
     def close_mentions(self) -> None:
         """The editor closed: stop following the sidebar."""
         self.app.cancel_operations(GoalMentionRead)
