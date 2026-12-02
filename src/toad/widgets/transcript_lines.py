@@ -199,10 +199,10 @@ def _each_link_apart(rows: Iterable[Row], place: Hashable) -> tuple[Row, ...]:
     again by the same owner (restyled text, another width) keeps its mark,
     so it stays highlighted under a pointer that has not moved.
     """
-    action, apart, runs = None, Style.null(), count()
+    action, apart, stable_id, runs = None, Style.null(), "", count()
 
     def placed(segment: Segment) -> Segment:
-        nonlocal action, apart
+        nonlocal action, apart, stable_id
         style = segment.style
         click = style.meta.get("@click") if style is not None else None
         if click is None:
@@ -210,8 +210,12 @@ def _each_link_apart(rows: Iterable[Row], place: Hashable) -> tuple[Row, ...]:
                 action = None
             return segment
         if click != action:
-            action, apart = click, Style.from_meta({"drawn": (place, next(runs))})
-        return Segment(segment.text, style + apart, segment.control)
+            run = next(runs)
+            apart = Style.from_meta({"drawn": (place, run)})
+            action, stable_id = click, f"toad-{place}-{run}"
+        combined = style + apart
+        combined._link_id = stable_id
+        return Segment(segment.text, combined, segment.control)
 
     return tuple(tuple(map(placed, row)) for row in rows)
 
