@@ -21,11 +21,11 @@ from ui_theme.scheme import (
 
 from toad.client.model_selection import (
     KeepsHighlight,
-    ModelChoice,
     ModelSelectionCore,
+    PickerRow,
     RankedModel,
     ResetsHighlight,
-    match_score,
+    RowPresenter,
 )
 from toad.core_event_carrier import CoreEventReceiver
 from toad.native_style import (
@@ -119,6 +119,29 @@ class ModelOptionList(
         self.styles.max_height = "45vh"
 
 
+class ModelOptionRows(RowPresenter):
+    """A picker's rows as Textual options: a model row picks its model, a heading picks nothing."""
+
+    def __init__(self) -> None:
+        self.options: list[Option] = []
+
+    def model_row(self, entry: RankedModel) -> None:
+        model = entry.choice
+        label = Content.assemble(
+            ("✓ " if entry.is_current else "  ", "$text-success"),
+            (model.name, "bold"),
+            (" · recent" if entry.is_recent else "", "dim"),
+        )
+        if model.value != model.name:
+            label += Content.styled(f" · {model.value}", "dim")
+        if entry.will_fork:
+            label += Content.styled(" · ↪ forks", "$text-warning")
+        self.options.append(Option(label, id=model.value))
+
+    def heading_row(self, text: str) -> None:
+        self.options.append(Option(Content.styled(text, "bold $text-primary"), disabled=True))
+
+
 class SelectionBounds:
     def apply_native_layout(self) -> None:
             super().apply_native_layout()
@@ -193,32 +216,26 @@ class ModelSelection(
     def search_query(self) -> str:
         return self.search_input.value
 
+    def clear_search(self) -> None:
+        with self.search_input.prevent(Input.Changed):
+            self.search_input.value = ""
+
     def highlighted_model_id(self) -> str | None:
         highlighted = self.option_list.highlighted_option
         return highlighted.id if highlighted is not None else None
 
     def present_filtered_models(
         self,
-        ranked: list[RankedModel],
+        rows: list[PickerRow],
         highlighted_index: int | None,
         summary: str,
     ) -> None:
-        options = []
-        for entry in ranked:
-            model = entry.choice
-            label = Content.assemble(
-                ("✓ " if entry.is_current else "  ", "$text-success"),
-                (model.name, "bold"),
-                (" · recent" if entry.is_recent else "", "dim"),
-            )
-            if model.value != model.name:
-                label += Content.styled(f" · {model.value}", "dim")
-            if entry.will_fork:
-                label += Content.styled(" · ↪ forks", "$text-warning")
-            options.append(Option(label, id=model.value))
+        presenter = ModelOptionRows()
+        for row in rows:
+            row.present(presenter)
         # Only the user moves the highlight with an OptionHighlighted; see on_option_highlighted.
         with self.option_list.prevent(OptionList.OptionHighlighted):
-            self.option_list.set_options(options)
+            self.option_list.set_options(presenter.options)
             self.option_list.highlighted = highlighted_index
         self.query_one(ModelCount).update(summary)
 

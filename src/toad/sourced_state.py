@@ -89,7 +89,7 @@ class SourcedStateWording(PlaceholderWording):
     previews the value it inherits in Core's own spelling ("low", not the class)."""
 
     def text(self, state: SourcedState, path: str, value: object) -> str:
-        encoded = None if value is None else FieldCodec.encode(value)
+        encoded = None if value is None else FieldCodec.encode(value, state.field(path).annotation)
         if encoded is None:
             return LazyDefaultPlaceholderService._format_placeholder_text(None, "")
         return encoded if isinstance(encoded, str) else json.dumps(encoded)

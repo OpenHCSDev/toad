@@ -17,6 +17,7 @@ from toad.client.host import CommandOrigin
 from toad.client.model_selection import (
     CatalogChoiceSelection,
     CatalogModelField,
+    ThreadModelPick,
     ThreadModelSelection,
     ThreadModelState,
 )
@@ -137,8 +138,8 @@ class ThreadModelPicker(ThreadModelSelection, ModelSelection):
     def on_mount(self):
         self.focus_content(False)
 
-    def select_model(self, model_id: str):
-        self.screen.dismiss(model_id)
+    def choose_pick(self, pick: ThreadModelPick) -> None:
+        self.screen.dismiss(pick)
 
     def dismiss_control(self) -> None:
         self.screen.dismiss(None)
@@ -148,7 +149,7 @@ class ThreadModelPicker(ThreadModelSelection, ModelSelection):
                         title="Provider login", markup=False)
 
 
-class ThreadModelChoiceDialog(ShadedScreen, CenteredScreen, ModalScreen[str]):
+class ThreadModelChoiceDialog(ShadedScreen, CenteredScreen, ModalScreen[ThreadModelPick]):
     def __init__(self, model_state: ThreadModelState, history_scope: str):
         super().__init__()
         self.model_state, self.history_scope = model_state, history_scope

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from agent_comms.comms import Comms
 from agent_comms.installer.active_route import CommsRoute
-from agent_comms.installer.harness_install import OpenCodeHarness
+from agent_comms.installer.harness_install import InstalledHarness
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.thread_status import NoBridgeThreadStatus, StoppedThreadStatus
@@ -16,7 +16,7 @@ from agent_comms.transport.tool_caller import HumanCaller
 from PySide6.QtWidgets import QApplication, QWidget
 
 from toad.client.model_selection import ThreadModelState
-from toad.qt.model_selection import QtModelChoiceDialog
+from toad.qt.model_selection import QtThreadModelChoiceDialog
 
 
 class LocalCore:
@@ -32,7 +32,7 @@ class LocalCore:
 def picker_labels(state: ThreadModelState) -> list[str]:
     QApplication.instance() or QApplication([])
     host = QWidget()
-    dialog = QtModelChoiceDialog.for_thread(state, "test-scope", host)
+    dialog = QtThreadModelChoiceDialog(state, "test-scope", host)
     dialog.selection.open_selection()
     labels = [dialog.selection.option_list.item(i).text()
               for i in range(dialog.selection.option_list.count())]
@@ -50,7 +50,7 @@ def test_a_threads_picker_lists_cores_catalog_marks_its_pick_and_badges_a_fork(
         "AGENT_COMMS_AGENT_MODELS",
         "anthropic/claude-sonnet-4-5,anthropic/claude-opus-4-6,openai-codex/gpt-5.6-sol",
     )
-    monkeypatch.setattr(OpenCodeHarness, "found", classmethod(lambda cls: False))
+    monkeypatch.setattr(InstalledHarness, "installed", classmethod(lambda cls: False))
     comms = Comms(CommsRoute(tmp_path / "comms"))
     comms.registry.declare(
         NativeThread("architect", frozenset({"comms"}), Checkout(tmp_path),

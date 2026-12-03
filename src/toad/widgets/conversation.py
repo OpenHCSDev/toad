@@ -1711,9 +1711,9 @@ class Conversation(
         self.run_worker(partial(self.choose_thread_model, state), group="model-pick", exclusive=True)
 
     async def choose_thread_model(self, state: ThreadModelState) -> None:
-        chosen = await self.app.push_screen_wait(ThreadModelChoiceDialog(state, self.model_history_scope))
-        if chosen is not None and self.is_attached:
-            await self.apply_thread_model_choice(chosen)
+        picked = await self.app.push_screen_wait(ThreadModelChoiceDialog(state, self.model_history_scope))
+        if picked is not None and self.is_attached:
+            await self.apply_thread_model_choice(picked)
 
     async def change_project(self, path: Path) -> None:
         await self.agent_binding.change_project(self, path)
