@@ -4,7 +4,6 @@ import asyncio
 import io
 import os.path
 import shlex
-import subprocess
 from abc import ABC, abstractmethod
 from contextlib import suppress
 from dataclasses import dataclass
@@ -1721,7 +1720,7 @@ class Conversation(
     async def run_sign_in(self, command: tuple[str, ...]) -> int:
         """The sign-in takes the terminal while it runs, then the app comes back."""
         with self.app.suspend():
-            return await asyncio.to_thread(subprocess.call, command)
+            return await self.run_program(command)
 
     async def change_project(self, path: Path) -> None:
         await self.agent_binding.change_project(self, path)

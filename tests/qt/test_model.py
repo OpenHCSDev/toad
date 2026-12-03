@@ -1,7 +1,6 @@
 """A thread's model, in the real Qt client: its status line, its Coordination panel, /model."""
 
 import os
-import sys
 
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.runtime_observations import TranscriptModelUsage
@@ -26,7 +25,7 @@ for line in sys.stdin:
 """
 
 
-def test_status_line_panel_and_picker_name_the_model_a_thread_runs(workspace, monkeypatch, tmp_path):
+def test_status_line_panel_and_picker_name_the_model_a_thread_runs(workspace, monkeypatch):
     """A CLI inbox thread whose Claude Code bridge saw claude-opus-4-6 answer, and a native
     thread on anthropic/claude-opus-4-6: open each. Its status line names that model, the
     Coordination panel names the harness and model (the CLI) or the backend (native), and /model
@@ -46,9 +45,5 @@ def test_status_line_panel_and_picker_name_the_model_a_thread_runs(workspace, mo
         model=DeclaredModel("anthropic/claude-opus-4-6")))
     comms.messaging.send("model-cli", "model-native", "the CLI is here")
     comms.messaging.send("model-native", "model-cli", "the native thread is here")
-    programs = tmp_path / "bin"
-    programs.mkdir()
-    claude = programs / "claude"
-    claude.write_text(f"#!{sys.executable}\n{CLAUDE}")
-    claude.chmod(0o755)
-    drive(workspace, "model", PATH=f"{programs}{os.pathsep}{os.environ['PATH']}")
+    workspace.roots.tailnet.install_program("claude", CLAUDE)
+    drive(workspace, "model")

@@ -68,6 +68,14 @@ class FakeTailnet:
                                + source.format(state=str(self.state), held=str(self.held)))
             program.chmod(0o755)
 
+    def install_program(self, name: str, source: str) -> None:
+        """One more program, written as Python ``source``, that every process of the test
+        finds first on PATH beside the fake tailscale and ssh: a CLI the app asks, so the
+        host's own never answers a test."""
+        program = self.directory / name
+        program.write_text(f"#!{sys.executable}\n{source}")
+        program.chmod(0o755)
+
     def path(self, inherited: str) -> str:
         """``inherited`` with these programs ahead of the real ones."""
         return f"{self.directory}:{inherited}"

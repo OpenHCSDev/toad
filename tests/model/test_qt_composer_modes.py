@@ -34,7 +34,6 @@ from toad.qt.sidebar_tree import _scrollbar_qss
 from toad.sidebar_layout import SidebarLayout, SidebarSurface, SidebarToggleFace
 from toad.sidebar_placement import ChannelsSidebarPlacement
 from toad.terminal_origin import TerminalOrigin
-from toad.widgets.side_bar import SideBar, SideBarToggle, SidebarSearch
 from ui_theme.catalog import SCHEMES
 from ui_theme.scheme import BlockCursorBackgroundColour, BlockCursorForegroundColour, PrimaryColour
 

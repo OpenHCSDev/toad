@@ -1104,9 +1104,17 @@ def test_conversation_comms_handlers_are_shared_across_frontends_and_filter_publ
     assert heard == []
 
 
-def test_model_selection_and_catalog_field_share_one_core_across_frontends():
+def test_model_selection_and_catalog_field_share_one_core_across_frontends(tmp_path):
+    import os
     from dataclasses import dataclass, field as dc_field, make_dataclass
     from typing import Annotated
+
+    from agent_comms.messaging.display_references import ProjectReferences
+    from toad.markdown_links import LinkContext
+    from toad.preferences import DiffSettings
+    from toad.qt.lines import QtLineRenderer
+    from toad.qt.menu import QtMenu
+    from toad.qt.theme import current_scheme
 
     from agent_comms.cli_verbs.target_fields import CatalogChoice
     from agent_comms.config_options import ModelConfigOption
@@ -1154,6 +1162,9 @@ def test_model_selection_and_catalog_field_share_one_core_across_frontends():
     declared = DeclaredField(state, DottedFieldPath("model"))
 
     host = QWidget()
+    # The window a dialog opens over has the window's own menu, as QtToadApp has (#2472).
+    QtMenu(host, QtLineRenderer(current_scheme(os.environ), LinkContext(tmp_path, ProjectReferences()),
+                                DiffSettings()))
     host.resize(800, 600)
     host.show()
     editor = QtValueEditor.declared_for(declared)
