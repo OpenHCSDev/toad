@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from agent_comms.execution.pi_vocabulary import LowThinkingLevel
+from agent_comms.messaging.display_references import ProjectReferences
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import (
@@ -43,11 +45,15 @@ from toad.navigation_target import (
     NoTarget,
     ThreadTarget,
 )
-from toad.preferences import SavedSettings, ToadSettings
+from toad.markdown_links import LinkContext
+from toad.preferences import DiffSettings, SavedSettings, ToadSettings
 from toad.qt.config_window import ToadConfigWindow
+from toad.qt.lines import QtLineRenderer
+from toad.qt.menu import QtMenu
 from toad.qt.placement import QtSettingsProperties, sourced_form
 from toad.qt.sidebar_panel import QtSidebarPanelFrame
 from toad.qt.settings_screen import QtSettingsScreen
+from toad.qt.theme import current_scheme
 
 
 def scope_field(form: ParameterFormManager, path: str):
@@ -252,6 +258,10 @@ def test_qt_settings_screen_hosts_config_window_and_dm_tabs_declare_thread_subcl
     saved = SavedSettings()
     app = SimpleNamespace(saved_settings=saved)
     owner_widget = QWidget()
+    # The app window it opens over has the window's pop-up menu, as QtToadApp has; the
+    # Settings window's own menu is drawn as that one is.
+    QtMenu(owner_widget, QtLineRenderer(current_scheme(os.environ), LinkContext(tmp_path, ProjectReferences()),
+                                        DiffSettings()))
     ObjectStateRegistry.register(saved.state)
     try:
         screen = QtSettingsScreen(app, parent=owner_widget)  # type: ignore[arg-type]
