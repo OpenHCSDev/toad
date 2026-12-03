@@ -107,11 +107,24 @@ class SearchedChannels:
 
     def listed_members(self, model: SidebarModel, name: str, channel: ChannelRowModel) -> tuple[str, ...]:
         """The threads channel ``name`` lists: of the rows Core sent, those its own filters
-        show (`ChannelListSettings`, set for every channel or for this one). Every tree that
-        draws channels belongs to an app (``self.app``) that answers them."""
-        visibility = self.app.channel_visibility(name)
-        threads = model.observation.require_snapshot().threads
-        return tuple(member for member in channel.members if threads[member].status.in_view(visibility))
+        show (`ChannelListSettings`, set for every channel or for this one), ordered by its
+        resolved `thread_sort` with pinned members first. Every tree that draws channels
+        belongs to an app (``self.app``) that answers them."""
+        snapshot = model.observation.require_snapshot()
+        app = self.app
+        visibility = app.channel_visibility(name)
+        threads = snapshot.threads
+        order = app.channel_thread_sort(name)
+        pins = channel.pinned_members
+        sent = snapshot.last_sent
+        members = [member for member in channel.members if threads[member].status.in_view(visibility)]
+        members.sort(key=lambda member: (
+            member not in pins,
+            order.key(member, threads[member].thread.created_at,
+                      threads[member].activity.timestamp,
+                      sent.get(member, 0)),
+        ))
+        return tuple(members)
 
 
 class SidebarSearchField(metaclass=AbstractHooksMeta):

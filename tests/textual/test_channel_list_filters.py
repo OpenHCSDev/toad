@@ -44,10 +44,10 @@ async def test_a_channels_own_filter_changes_only_its_listing(workspace):
         assert 'sleeper' not in listed('#alpha')
         assert app.coordination_access.sidebar_interest.show_stopped
 
-        # Reset gives alpha the global value back.
+        # Reset gives alpha the global value back; Core keeps observing stopped threads so
+        # toggling filters stays client-side without a Core round-trip.
         alpha.field('sidebar.show_stopped').reset()
         assert alpha.source_text('sidebar.show_stopped') == 'Inherited from Global'
         beta.field('sidebar.show_stopped').reset()
-        await ui.until(lambda: not app.coordination_access.sidebar_interest.show_stopped,
-                       why='no scope shows stopped threads, so Core stops listing them')
         await ui.until(lambda: 'sleeper' not in listed('#beta'), why='beta follows the global filter again')
+        assert app.coordination_access.sidebar_interest.show_stopped

@@ -79,7 +79,7 @@ def test_hoisted_frontend_owners_for_mentions_sidebars_context_and_agent_turns()
     from toad.widgets.comms_sidebar import ChannelSortChoice
     from toad.widgets.session_sort import ChannelListSort
 
-    for member in ("visibility_fields", "visibility_toggle_label", "_toggle_visibility"):
+    for member in ("settings_menu_items", "_toggle_field", "_reset_field"):
         _owned_by(ChannelFilterToggles, member, QtChannelListSort, QtChannelSortControl,
                   ChannelListSort, ChannelSortChoice)
 

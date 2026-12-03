@@ -79,6 +79,8 @@ from toad.sidebar_layout import (
     SidebarSurface,
     SidebarToggleFace,
 )
+from textual.timer import Timer
+from toad.no_worker import NO_TIMER, NoTimer
 from toad.pointer_gesture import NO_GESTURE, Gesture, GestureControl, PressedGesture
 from toad.sidebar_placement import HeightSidebarEdge, SidebarEdge, SidebarPlacement, ThreadSidebarPlacement
 from toad.widgets.sidebar_viewport import SidebarViewport, ViewportHeader
@@ -1168,7 +1170,7 @@ class SideBar(
             handle = self.resize_handle
             edge.size_handle(handle)
             handle.styles.dock = edge.opposite().dock
-            handle.display = not self.collapsed and not alone
+            handle.display = False
             self.split_handle.display = current.presentation.leads_band
             if self.panels_loaded:
                 self.present_extent_track(slider)
@@ -1255,11 +1257,32 @@ class SideBar(
         event.stop()
         self.toggle(focus=event.focus)
 
+    _hold_timer: Timer | NoTimer = NO_TIMER
+
     @on(events.MouseDown)
     def on_strip_press(self, event: events.MouseDown) -> None:
         """A press that reaches the bar itself: no captured control (slider, handle, strip)
-        owned it. Only such a press, on a folded bar, opens it when it clicks."""
+        owned it. Only such a press, on a folded bar, opens it when it clicks.
+        A 1-second hold reveals the layout controls (slider + placement buttons)."""
         self._pressed_folded = self.collapsed and event.button == 1
+        if event.button == 1 and not self.collapsed:
+            self._hold_timer.stop()
+            self._hold_timer = self.set_timer(1.0, self._hold_elapsed)
+
+    def _hold_elapsed(self) -> None:
+        self._hold_timer = NO_TIMER
+        self.toggle_controls()
+
+    @on(events.MouseUp)
+    def on_strip_release(self, event: events.MouseUp) -> None:
+        self._hold_timer.stop()
+        self._hold_timer = NO_TIMER
+
+    @on(events.MouseMove)
+    def on_strip_move(self, event: events.MouseMove) -> None:
+        if abs(event.delta_x) > 2 or abs(event.delta_y) > 2:
+            self._hold_timer.stop()
+            self._hold_timer = NO_TIMER
 
     @on(Click)
     def on_click(self, event: Click) -> None:

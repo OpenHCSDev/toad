@@ -21,8 +21,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import QPoint, QRect, Qt
-from PySide6.QtGui import QColor, QPainter, QPalette
+from PySide6.QtCore import QPoint, QPointF, QRect, QTimer, Qt
+from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPalette
 from PySide6.QtWidgets import QGridLayout, QLabel, QStyle, QStyleOption, QVBoxLayout, QWidget
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from textual.geometry import Offset, Region, Size
@@ -370,6 +370,10 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
         self.handle = QtSidebarResizeHandle(self)
         self.toggle = QtSideBarToggle(self)
         self._cells = Size(1, 1)
+        self._hold_timer = QTimer(self)
+        self._hold_timer.setSingleShot(True)
+        self._hold_timer.timeout.connect(self.toggle_controls)
+        self._hold_origin = QPointF()
 
     def paint_theme(
         self, renderer: QtLineRenderer, *, scrollbar_qss: str = "", scale: int = 100
@@ -397,6 +401,21 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
     @property
     def client(self) -> ClientApplication:
         return self._client
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:  # type: ignore[override]
+        if event.button() == Qt.MouseButton.LeftButton and not self.collapsed:
+            self._hold_origin = event.position()
+            self._hold_timer.start(1000)
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # type: ignore[override]
+        self._hold_timer.stop()
+        super().mouseReleaseEvent(event)
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:  # type: ignore[override]
+        if self._hold_timer.isActive() and (event.position() - self._hold_origin).manhattanLength() > 6:
+            self._hold_timer.stop()
+        super().mouseMoveEvent(event)
 
     def lay_out(self) -> None:
         self._laid_out()
@@ -426,7 +445,7 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
         # grip: only its content shows.
         alone = self.holds_alone
         self.toggle.setVisible(not alone)
-        self.handle.setVisible(not folded and not alone)
+        self.handle.setVisible(False)
         self.controls.setVisible(self.controls_wanted and not alone)
 
     def place(self, rect: QRect, cells: Size) -> None:

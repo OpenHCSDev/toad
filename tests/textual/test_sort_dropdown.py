@@ -2,8 +2,7 @@
 
 import json
 
-from agent_comms.comms import wire
-from agent_comms.display_order import CreatedThreadSort
+from agent_comms.display_order import LastMessageThreadSort
 from support.textual_steps import channel_roster
 from toad.widgets.comms_menu import ContextMenu
 from toad.widgets.comms_sidebar import CHANNEL_SORT
@@ -44,17 +43,17 @@ async def test_sort_dropdown_is_anchored_persists_and_dismisses(workspace):
         await pilot.press('enter')
         await ui.until(lambda: isinstance(app.screen, ContextMenu) and app.screen is not menu,
                        why='the sort dropdown from the row menu')
-        await pilot.press('home', 'down', 'enter')
-        await ui.until(lambda: group.sort_choice.order is CreatedThreadSort, why='the observed saved order')
-        assert wire(workspace.roots.wire).bus.require_channel('#sorting').order is CreatedThreadSort
-        assert 'Created ▾' in row.render().plain
+        await pilot.press('home', 'enter')
+        await ui.until(lambda: group.sort_choice.order is LastMessageThreadSort, why='the observed saved order')
+        assert app.channel_thread_sort('#sorting') is LastMessageThreadSort
+        assert 'Sent ▾' in row.render().plain
 
         assert await pilot.click(offset=row.segment_region(CHANNEL_SORT).offset)
         await ui.until(lambda: isinstance(app.screen, ContextMenu), why='dropdown before outside click')
         menu = app.screen
         await pilot.click(offset=(110, 38))
         await ui.until(lambda: app.screen is not menu, why='outside-click dismissal')
-        assert group.sort_choice.order is CreatedThreadSort
+        assert group.sort_choice.order is LastMessageThreadSort
 
         filters = app.workspace_chrome.channels.query_one(ChannelListSort)
         filters.scroll_visible(animate=False)

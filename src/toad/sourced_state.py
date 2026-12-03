@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from abc import ABC, abstractmethod
+from typing import ClassVar
 
 from agent_comms.nominal.field_codec import FieldCodec
 from formbridge.forms.declared_fields import DeclaredField
@@ -18,6 +19,8 @@ from objectstate import LazyDefaultPlaceholderService, ObjectState
 class SourcedState(ObjectState, ABC):
     """A settings state that says where each of its values comes from: a scope's settings over
     the scopes above it, or a scope of Core's agent settings over its ancestors."""
+
+    inherits_from_parent: ClassVar[bool] = True
 
     @abstractmethod
     def source_text(self, path: str) -> str:
@@ -36,10 +39,11 @@ class SourcedState(ObjectState, ABC):
         return ObjectSettingField(self, self.parameter_structure.path(path))
 
 
-
 class WholeState(SourcedState):
     """A state whose own declarations are the ones its fields show, and which may hold every
     one of them: the global settings, and each scope of Core's agent settings."""
+
+    inherits_from_parent = False
 
     @property
     def defaults(self) -> ObjectState:
