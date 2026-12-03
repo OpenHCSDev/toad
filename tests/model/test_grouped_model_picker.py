@@ -6,6 +6,7 @@ same list, and the pick is Core's one model pick, which forks a thread on anothe
 from __future__ import annotations
 
 import asyncio
+import os
 import threading
 from pathlib import Path
 
@@ -25,10 +26,16 @@ from agent_comms.registry.thread_status import StoppedThreadStatus
 from agent_comms.registry.threads import NativeThread
 from agent_comms.transport.served_tools.served import ServedRequest
 from agent_comms.transport.tool_caller import HumanCaller
+from agent_comms.messaging.display_references import ProjectReferences
 from PySide6.QtWidgets import QApplication, QWidget
 
 from toad.client.model_selection import ThreadModelPick, ThreadModelSelection, ThreadModelState
+from toad.markdown_links import LinkContext
+from toad.preferences import DiffSettings
+from toad.qt.lines import QtLineRenderer
+from toad.qt.menu import QtMenu
 from toad.qt.model_selection import QtThreadModelChoiceDialog
+from toad.qt.theme import current_scheme
 from toad.widgets.comms_command_dialog import ThreadModelChoiceDialog, ThreadModelPicker
 from toad.widgets.model_selection import ConnectProvider
 
@@ -139,6 +146,9 @@ def test_the_qt_picker_groups_each_clis_models_and_picks_one_with_its_option(
     core = two_installed_clis(tmp_path, monkeypatch)
     QApplication.instance() or QApplication([])
     host = QWidget()
+    # The window it opens over has the window's own menu, as QtToadApp has.
+    QtMenu(host, QtLineRenderer(current_scheme(os.environ), LinkContext(tmp_path, ProjectReferences()),
+                                DiffSettings()))
     dialog = QtThreadModelChoiceDialog(core.answered_but_codex(), "test-scope", host)
     selection = dialog.selection
     selection.picking = signing_in = RecordedSignIn()
