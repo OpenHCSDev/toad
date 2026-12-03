@@ -65,12 +65,7 @@ class SortChoice[Order: DisplayOrder](SortControlBase[Order]):
         orders = tuple(choices.choices())
         items = [(partial(self._choose_order, order, write), choices.label(order))
                  for order in orders]
-        for path in self.visibility_fields():
-            items.append((partial(self._toggle_visibility, path),
-                          self.visibility_toggle_label(path)))
-            if self._can_reset_visibility(path):
-                items.append((partial(self._reset_visibility, path),
-                              f"↩ Reset {path.bind(self.visibility_state()).label}"))
+        items.extend(self.settings_menu_items())
 
         def choose(action):
             if action:

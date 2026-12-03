@@ -130,17 +130,12 @@ class SortControlBase[Order: "DisplayOrder"]:
 
 
 class ChannelFilterToggles:
-    """A channel menu's stopped/archived/disconnected toggles beside its orders
-    (`ChannelListSettings`). Each frontend's sort control supplies `sort_app` (and
-    `schedule_settings_save`), after this in the MRO, so neither is restated abstract
-    here: an abstract stub ahead of them would shadow both."""
+    """A channel menu's toggles and sort, derived from `ChannelListSettings`'s declared fields.
+    The declaration is the roster — adding a boolean field to `ChannelListSettings` automatically
+    adds a toggle here, with its label, scope source, and reset.  No hand-written list to update.
 
-    def visibility_fields(self) -> "tuple[FieldPath, ...]":
-        return (
-            SETTINGS.sidebar.show_stopped,
-            SETTINGS.sidebar.show_archived,
-            SETTINGS.sidebar.show_disconnected,
-        )
+    Each frontend's sort control supplies `sort_app` (and `schedule_settings_save`), after
+    this in the MRO, so neither is restated abstract here."""
 
     @abstractmethod
     def visibility_state(self):
@@ -149,29 +144,32 @@ class ChannelFilterToggles:
     def visibility_toggled(self) -> None:
         """A toggle was written to `visibility_state`."""
 
-    def visibility_toggle_label(self, path: "FieldPath") -> str:
+    def settings_menu_items(self) -> "list[tuple[Callable[[], None], str]]":
+        """Every `ChannelListSettings` field as a menu item, introspected from the declaration.
+        Booleans become toggles; each shows its scope source and reset when overridden."""
         state = self.visibility_state()
-        field = path.bind(state)
-        mark = '✓' if field.value else '○'
+        from toad.preferences import ChannelListSettings
         from toad.sourced_state import SourcedState
-        if isinstance(state, SourcedState):
-            source = state.source_text(path.path)
-            return f"{mark} {field.label} ({source})"
-        return f"{mark} {field.label}"
+        items: list[tuple[Callable[[], None], str]] = []
+        for name in ChannelListSettings.__dataclass_fields__:
+            path = SETTINGS.sidebar.path(name)
+            field = path.bind(state)
+            if isinstance(field.value, bool):
+                mark = '✓' if field.value else '○'
+                source = ""
+                if isinstance(state, SourcedState):
+                    source = f" ({state.source_text(path.path)})"
+                items.append((partial(self._toggle_field, path), f"{mark} {field.label}{source}"))
+                if isinstance(state, SourcedState) and state.parameters[path.path] is not None:
+                    items.append((partial(self._reset_field, path), f"↩ Reset {field.label}"))
+        return items
 
-    def _toggle_visibility(self, path: "FieldPath") -> None:
+    def _toggle_field(self, path: "FieldPath") -> None:
         field = path.bind(self.visibility_state())
         field.edit(not field.value)
         self.visibility_toggled()
 
-    def _can_reset_visibility(self, path: "FieldPath") -> bool:
-        state = self.visibility_state()
-        from toad.sourced_state import SourcedState
-        if isinstance(state, SourcedState):
-            return state.parameters[path.path] is not None
-        return False
-
-    def _reset_visibility(self, path: "FieldPath") -> None:
+    def _reset_field(self, path: "FieldPath") -> None:
         state = self.visibility_state()
         from toad.sourced_state import SourcedState
         if isinstance(state, SourcedState) and state.parameters[path.path] is not None:
