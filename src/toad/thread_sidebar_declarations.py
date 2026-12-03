@@ -43,11 +43,10 @@ class DmSidebarPanel(ThreadSidebarPanel, declared_name=None):
     """Panels shown in DM / conversation views as well as session views."""
 
 
-class CoordinationSidebarPanel(DmSidebarPanel):
-    heading = "Coordination"
-
-
 class CommsSidebarPanel(DmSidebarPanel):
+    """The thread's comms: its head says which bus, which thread and what runs it
+    (`toad.client.coordination_panel`), then the thread's relationships."""
+
     heading = "Comms"
 
 

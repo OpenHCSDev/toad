@@ -1,4 +1,4 @@
-"""A thread's model, in the real Qt client: its status line, its Coordination panel, /model."""
+"""A thread's model, in the real Qt client: its status line, its Comms panel head, /model."""
 
 import os
 
@@ -16,7 +16,7 @@ from support.qt_client import drive
 def test_status_line_panel_and_picker_name_the_model_a_thread_runs(workspace, monkeypatch):
     """A CLI inbox thread whose Claude Code bridge saw claude-opus-4-6 answer, and a native
     thread on anthropic/claude-opus-4-6: open each. Its status line names that model, the
-    Coordination panel names the harness and model (the CLI) or the backend (native), and /model
+    Comms panel's head names the harness and model (the CLI) or the backend (native), and /model
     is offered and opens the picker with the thread's pick marked current."""
     # The client's Core lists this declared catalog instead of asking Pi.
     monkeypatch.setenv("AGENT_COMMS_AGENT_MODELS", "anthropic/claude-opus-4-6,openai-codex/gpt-5.6-sol")

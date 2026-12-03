@@ -1,10 +1,10 @@
-"""The coordination status panel's toolkit-neutral owner.
+"""The Comms panel's head, toolkit-neutral: which bus, which thread and what runs it.
 
-The panel shows the bound thread's own answer from Core (`CoordinationChangedUpdate`): what
+The head shows the bound thread's own answer from Core (`CoordinationChangedUpdate`): what
 runs it and how it is connected — a native backend and its owner, or a CLI inbox's harness,
 the model its bridge saw, the bridge process, the CLI's version, session and directory.
-Textual's `CoordinationStatus` widget and Qt's `QtCoordinationStatus` widget both render the
-same `CoordinationStateReport`, so the panel's facts are decoded once, in one place.
+Textual's `CoordinationStatus` and Qt's `QtCoordinationStatus` (the heads of each frontend's
+Comms panel) both render the same `CoordinationStateReport`, so its facts are decoded once.
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ class CoordinationStateReport:
 
     @classmethod
     def unread(cls, identity: SessionIdentity) -> CoordinationStateReport:
-        """What the panel shows before Core answers for the thread."""
+        """What the head shows before Core answers for the thread."""
         return cls(identity.display_root(), identity.display_thread(), "Reading the thread…")
 
     @classmethod
@@ -44,11 +44,11 @@ class CoordinationStateReport:
         )
 
     def summary_text(self) -> str:
-        """Plain three-line summary — what the panel says, without renderer-specific styling.
+        """Plain three-line summary — what the head says, without renderer-specific styling.
 
         A renderer that adds colour (Textual's `$text` / `$success`) assembles its styled
         version from the component fields; the plain string lives here so both frontends
-        agree on what the panel reads as text.
+        agree on what the head reads as text.
         """
         return (
             f"Wire: {self.wire_root} · persistent\n"
@@ -83,7 +83,7 @@ async def _no_thread(identity: SessionIdentity) -> CoordinationStateReport:
 
 
 class CoordinationStatusView:
-    """The coordination panel as a frontend draws it: Textual's `CoordinationStatus` and Qt's
+    """The Comms panel's head as a frontend draws it: Textual's `CoordinationStatus` and Qt's
     `QtCoordinationStatus` both inherit this. A new thread identity shows its names at once,
     then the thread's answer from Core when it arrives."""
 

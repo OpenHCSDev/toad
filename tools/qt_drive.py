@@ -96,7 +96,6 @@ from toad.client.history import ChannelDestination, WirePageBuffer
 from toad.qt.command_form import QtCommandDialog
 from toad.qt.keymap_screen import QtKeymapScreen
 from toad.command_catalog import CommandCatalog
-from toad.qt.coordination_panel import QtCoordinationStatus
 from toad.qt.model_selection import QtModelChoiceDialog
 from toad.qt.opening_view import QtOpeningSessionView
 from toad.thread_sidebar_declarations import ThreadSidebarPanel
@@ -109,7 +108,10 @@ from toad.client.menu_entry import strip_menu_markup
 from toad.qt.menu import QtMenu, QtMenuRow
 from toad import paths
 from toad.client.settings_panel import SettingsPanel
-from toad.qt.thread_comms_panel import QtRelationshipItem, QtThreadCommsPanel
+from toad.client.coordination_panel import CoordinationStatusView
+from toad.format_path import format_path
+from agent_comms.transport.tools.sidebar import CommsThreadConfigurationTool
+from toad.qt.thread_comms_panel import QtCoordinationStatus, QtRelationshipItem, QtThreadCommsPanel
 from toad.qt.channel_sort import QtChannelListSort
 from toad.qt.placement import QtSettingsProperties
 from toad.qt.sidebar_panel import QtSidebarPanelFrame
@@ -1272,8 +1274,7 @@ class UnadoptedPanelsScenario(Scenario):
         await asyncio.sleep(1.0)
         panes = [pane for pane in app.findChildren(ThreadSettingsPane) if pane.isVisibleTo(app)]
         def bodies(pane):
-            return (pane._coordination_status, pane._comms_panel, pane._plan_panel,
-                    pane._context_panel, pane._project_panel)
+            return (pane._comms_panel, pane._plan_panel, pane._context_panel, pane._project_panel)
         stray = {str(index): [type(body).__name__ for body in bodies(pane)
                               if body.parent() is pane and body.isVisibleTo(app)]
                  for index, pane in enumerate(panes)}
@@ -2136,7 +2137,7 @@ class CommandScenario(Scenario):
 
 class ModelScenario(Scenario):
     summary = ("open a CLI inbox thread whose Claude Code bridge reported its model, then a native "
-               "thread: each status line names the model Core says it runs, the Coordination panel "
+               "thread: each status line names the model Core says it runs, the Comms panel's head "
                "names the CLI's harness and model, and /model is offered and opens the picker with "
                "the thread's pick marked current")
 
@@ -2144,7 +2145,7 @@ class ModelScenario(Scenario):
         return [dialog for dialog in self.app.findChildren(QtModelChoiceDialog) if dialog.isVisible()]
 
     def panel(self) -> QtCoordinationStatus:
-        return self.app.thread_pane._coordination_status
+        return self.app.thread_pane._comms_panel.head
 
     async def model_step(self, thread: str, step: str, status: str, current: str, panel: str) -> None:
         await self.open_named(thread)
@@ -2153,9 +2154,9 @@ class ModelScenario(Scenario):
         line = self.page.composer.info_bar.status
         await until(lambda: line.text().startswith(status), f"{thread}'s status line")
         try:
-            await until(lambda: panel in self.panel().toolTip(), f"{thread}'s Coordination panel")
+            await until(lambda: panel in self.panel().toolTip(), f"{thread}'s Comms panel head")
         except TimeoutError:
-            raise AssertionError(f"{thread}'s Coordination panel reads {self.panel()._label.text()!r}, "
+            raise AssertionError(f"{thread}'s Comms panel head reads {self.panel()._label.text()!r}, "
                                  f"tooltip {self.panel().toolTip()!r}") from None
         self.report(f"{step}-status", status=line.text(), panel=self.panel().toolTip().splitlines())
         await self.type("/mod")
@@ -2179,6 +2180,45 @@ class ModelScenario(Scenario):
                               "✓ CLI inbox · cli-inbox", "Model: claude-opus-4-6 (Claude Code)")
         await self.model_step("model-native", "2-native", "anthropic/claude-opus-4-6",
                               "✓ anthropic/claude-opus-4-6", "Backend: Pi Native")
+
+
+class CommsHeadScenario(Scenario):
+    summary = ("on a phone, open a thread with its sidebar up: no sidebar panel draws the thread's "
+               "coordination report on its own, and the Comms panel's head names the bus, the "
+               "thread and what runs it as Core answers for that thread")
+
+    thread: ClassVar[str] = "scratch-peer"
+
+    async def run(self) -> None:
+        app = self.app
+        app.resize(PhoneScenario.width, 915)
+        await self.open_named(self.thread)
+        if app.thread_side.collapsed:
+            app.thread_side.toggle_pane()
+        pane = app.thread_pane
+        reports = [entry.spec.title for entry in pane._roster
+                   if isinstance(entry.widget, CoordinationStatusView)]
+        assert reports == [], f"panels drawing the coordination report on their own: {reports}"
+        comms = pane._comms_panel
+        pane.menu.picker.setCurrentIndex(
+            next(index for index, entry in enumerate(pane.menu.entries) if entry.widget is comms))
+        configuration = await app.preparation.run_thread(
+            lambda: app.coordination_access.open_current().core.call(
+                CommsThreadConfigurationTool(thread=self.thread)))
+        expected = (f"Wire: {format_path(app.source().root)} · persistent\n"
+                    f"Thread: @{self.thread}\n"
+                    f"{configuration.connection.summary()}")
+        head = comms.head
+        try:
+            await until(lambda: head._label.text() == expected, "the Comms panel head", tenths=150)
+        except TimeoutError:
+            raise AssertionError(f"the Comms panel head reads {head._label.text()!r}, "
+                                 f"not {expected!r}") from None
+        await asyncio.sleep(0.5)
+        self.report("1-comms-head", head=head._label.text().splitlines(),
+                    panels=[entry.spec.title for entry in pane.menu.entries])
+        assert comms.layout().itemAt(0).widget() is head and head.isVisibleTo(app), \
+            "the Comms panel does not draw the report at its head"
 
 
 class PhoneScenario(Scenario):

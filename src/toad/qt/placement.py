@@ -46,7 +46,6 @@ from toad.client.sidebar_filter import SidebarFilter
 from toad.client.sidebar_panels import ActionPropertiesPanel, ViewActionsPanel
 from toad.qt.command_form import QtCommandForm
 from toad.qt.context_panel import QtContextExplorer
-from toad.qt.coordination_panel import QtCoordinationStatus
 from toad.qt.menu import QtChoiceBox, QtMenuRow, platform_input
 from toad.qt.metrics import delete_layout_widgets
 from toad.qt.plan_panel import QtPlan
@@ -410,7 +409,6 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
         search = SidebarFilter()
         self.menu = QtPanelMenu(SidebarState())
         super().__init__(search, self.menu, app.action_keys, parent)
-        self._coordination_status = QtCoordinationStatus(self.app, self)
         self._comms_panel = QtThreadCommsPanel(app, search, self)
         self._plan_panel = QtPlan(self)
         self._project_panel = QtProjectPanel(project_path, parent=self)
@@ -419,8 +417,7 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
         self._context_intents: dict[SessionIdentity, ContextTreeIntent] = {}
         self._context_panel = QtContextExplorer(app, self._context_intents, self)
         bodies = {panel.panel_type: panel for panel in (
-            self._coordination_status, self._comms_panel, self._plan_panel,
-            self._context_panel, self._project_panel)}
+            self._comms_panel, self._plan_panel, self._context_panel, self._project_panel)}
         # Each body is parented to this pane but no layout holds it until the menu adopts it
         # as a page; a shown child with no layout draws at the pane's top-left over the band
         # (the Project file tree did, on the phone). The menu shows a body when it adopts it.
@@ -452,7 +449,6 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
             return
         listed = view is self._view
         self._view, self._shown_revision = view, revision
-        self._coordination_status.identity_changed(view.thread_identity)
         self._comms_panel.bind(view)
         self._plan_panel.bind(view)
         self._context_panel.bind(view)
