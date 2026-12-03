@@ -68,6 +68,9 @@ class SortChoice[Order: DisplayOrder](SortControlBase[Order]):
         for path in self.visibility_fields():
             items.append((partial(self._toggle_visibility, path),
                           self.visibility_toggle_label(path)))
+            if self._can_reset_visibility(path):
+                items.append((partial(self._reset_visibility, path),
+                              f"↩ Reset {path.bind(self.visibility_state()).label}"))
 
         def choose(action):
             if action:

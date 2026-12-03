@@ -53,11 +53,16 @@ class QtSortButton[Order: DisplayOrder](SortControlBase[Order], QtTextButton, me
         choices = self._form_type.choices
         orders = tuple(MenuEntry(label=choices.label(order), run=partial(self._picked, order))
                        for order in choices.choices())
-        toggles = tuple(
-            MenuEntry(label=self.visibility_toggle_label(path),
-                      run=partial(self._toggle_visibility, path))
-            for path in self.visibility_fields())
-        return orders + toggles
+        toggles: list[MenuEntry] = []
+        for path in self.visibility_fields():
+            toggles.append(MenuEntry(
+                label=self.visibility_toggle_label(path),
+                run=partial(self._toggle_visibility, path)))
+            if self._can_reset_visibility(path):
+                toggles.append(MenuEntry(
+                    label=f"↩ Reset {path.bind(self.visibility_state()).label}",
+                    run=partial(self._reset_visibility, path)))
+        return orders + tuple(toggles)
 
     def open_choices(self) -> None:
         QtMenu.of(self).show_entries(self.choice_entries(), QtMenu.anchor_of(self))
