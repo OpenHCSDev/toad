@@ -728,7 +728,7 @@ def test_surface_settings_goal_workspace_and_history_sequences_live_on_their_sha
         (ViewSurfaceBinding, "owns_publication", (AttachedSurfaceBinding, QtSurfaceBinding)),
         (ViewSurfaceBinding, "present_tool", (AttachedSurfaceBinding, QtSurfaceBinding)),
         (ViewSurfaceBinding, "present_permission", (AttachedSurfaceBinding, QtSurfaceBinding)),
-        (ViewSettingsOwner, "configuration_identity", (ConfiguredView, QtConversation)),
+        (ViewSettingsOwner, "settings_target", (ConfiguredView, QtConversation)),
         (GoalControlsSession, "unavailable", (GoalSession, QtGoalSession)),
         (GoalControlsSession, "show_history", (GoalSession, QtGoalSession)),
         (GoalControlsSession, "open_edit", (GoalSession, QtGoalSession)),

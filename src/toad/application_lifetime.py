@@ -212,9 +212,7 @@ class ApplicationLifetime:
         """The class setup every view's configuration needs, done once the first frame and
         the restored tabs are up, before the heap settles (so it is frozen with them), and
         not on the reader's first tap of a view."""
-        from toad.object_configuration import ObjectConfiguration
-
-        ObjectConfiguration.prepare_settings_type(self.app.saved_settings)
+        self.app.saved_settings.prepare_scope_settings()
 
     async def restore_workspace(self) -> None:
         """The session the launch asked to resume, else the saved tabs; home when neither."""

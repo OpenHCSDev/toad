@@ -1,6 +1,7 @@
 """The same declared form in an object's sidebar and its context editor."""
 from formbridge.forms.parameter_info_types import DirectDataclassInfo, ParameterInfo
 from textual import events
+from textual.view import AUTO
 from textual.widgets import Static
 from toad.form_family import ObjectFieldViews, ObjectValueFields
 from toad.forms.form_view import FieldView, ValueView, GroupView, FormView
@@ -50,3 +51,10 @@ class ObjectGroupView(GroupView, ObjectFieldView, shows=(DirectDataclassInfo,)):
 
 class ObjectFormView(FormView):
     field_family = ObjectFieldView
+
+
+class SectionFormView(ObjectFormView):
+    """One section's form on the Settings page: as tall as its fields, the page scrolls."""
+
+    height = AUTO
+    overflow_y = "hidden"

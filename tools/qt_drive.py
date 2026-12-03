@@ -2712,8 +2712,7 @@ class ChromeScenario(Scenario):
         # The view's configuration operations load after its settings, as Textual's picker
         # adds them: the last entry is the thread's next-turn model form, an embedded page.
         if native:
-            roster = len(ThreadSidebarPanel.members_with(ThreadSidebarPanel)) + len(tuple(self.page.configuration_fields()))
-            await until(lambda: picker.count() > roster, "configuration actions", tenths=150)
+            await until(lambda: picker.count() > len(entries), "configuration actions", tenths=150)
             picker.setCurrentIndex(picker.count() - 1)
             await asyncio.sleep(1.0)
             self.report("7-action-page", entries=picker.count(), shown=picker.currentText())
@@ -3492,7 +3491,7 @@ class FrameScenario(Scenario):
             timed(qt_window.Sidebar, "sync", "sidebar.sync")
             timed(type(app), "paint_tabs", "paint_tabs")
             timed(type(app.thread_pane), "bind", "thread_pane.bind")
-            timed(type(app.thread_pane), "setting_entries", "thread_pane.setting_entries")
+            timed(type(app.thread_pane), "settings_entry", "thread_pane.settings_entry")
             timed(type(app), "present_panes", "present_panes")
             timed(type(app), "mark_current", "mark_current")
         if os.environ.get("FRAME_TIME_HISTORY"):
@@ -3516,7 +3515,7 @@ class FrameScenario(Scenario):
             # What opening a page costs, by owner (tools only).
             from objectstate.lazy_factory import LazyDataclassFactory
             from pyqt_reactive.widgets import virtual_rows
-            from toad import object_configuration
+            from toad.preferences import ScopeSettings
             from toad.qt import history as qt_history
             def timed_open(owner, attribute, label):
                 original = owner.__dict__[attribute]
@@ -3529,7 +3528,7 @@ class FrameScenario(Scenario):
                     finally:
                         timings.setdefault(label, []).append((time.perf_counter() - started) * 1000)
                 setattr(owner, attribute, wrap(wrapper) if wrap else wrapper)
-            timed_open(object_configuration.ObjectConfiguration, "__init__", "open.view_configuration")
+            timed_open(ScopeSettings, "__init__", "open.scope_settings")
             timed_open(LazyDataclassFactory, "make_lazy_simple", "open.lazy_type")
             # A settings write, and its two registry-wide parts.
             from objectstate import ObjectStateRegistry

@@ -24,6 +24,7 @@ from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.transport.request import CoreAccess
 from agent_comms.ui_model.retired_views import RetiredViews
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.roster_visibility import RosterVisibility
 
 from agent_comms_hooks import ToolRefusedError
 from formbridge.operations import OperationKind
@@ -258,14 +259,12 @@ class CommsHost(NoticeHost):
         """Notify the session navigation that views were retired for this root."""
         raise NotImplementedError
 
-    @property
-    def sidebar_show_stopped(self) -> bool:
-        """Whether the sidebar shows stopped sessions."""
+    def roster_visibility(self) -> RosterVisibility:
+        """Which threads Core lists for the sidebar."""
         raise NotImplementedError
 
-    @property
-    def sidebar_show_archived(self) -> bool:
-        """Whether the sidebar shows archived sessions."""
+    def channel_visibility(self, channel: str) -> RosterVisibility:
+        """Which of ``channel``'s threads it lists."""
         raise NotImplementedError
 
     def open_direct_messages(self, target: str) -> None:

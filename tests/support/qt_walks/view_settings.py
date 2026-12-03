@@ -1,6 +1,7 @@
-"""A view's settings pages in the Qt client: each setting names where its value comes from, an
-unset one previews the global value, a typed value overrides it for this view and Reset gives
-it back, and a setting no view may override writes the global settings."""
+"""A view's Settings page in the Qt client: the picker lists one Settings entry, the page shows
+each settings group as a section, every value names the scope it comes from, an unset one
+previews what it inherits, a typed value overrides it for the view's scope and Reset gives it
+back, and a setting no scope may hold writes the global settings."""
 
 import asyncio
 import sys
@@ -11,39 +12,31 @@ from PySide6.QtWidgets import QCheckBox, QLineEdit, QStyle, QStyleOptionButton
 from pyqt_reactive.forms.parameter_form_manager import ParameterFormManager
 
 from toad.preferences import SETTINGS
+from toad.qt.placement import QtSettingsProperties
+from toad.qt.sidebar_panel import QtSidebarPanelFrame
 from tools.qt_drive import Scenario, main, until
 
 WIDTH = "ui.column_width"
 
 
 class ViewSettingsScenario(Scenario):
-    summary = "a view's settings page names each value's source, overrides, resets, and writes global-only settings globally"
+    summary = "one Settings page: sections, each value's scope, override, reset, global-only writes"
+
+    def settings_page(self) -> QtSettingsProperties:
+        return self.app.thread_pane.menu.entries[self.app.thread_pane.menu.picker.currentIndex()].widget
 
     def drawn(self, path: str):
-        """The editor, label and Reset button the shown page draws for ``path``, once built."""
-        form = self.shown_form()
-        for manager in (form, *form.findChildren(ParameterFormManager)):
-            for name, widget in manager.widgets.items():
-                if manager._object_state_path_for_field(name).value == path:
-                    return widget, manager.labels[name], manager.reset_buttons[name]
+        """The editor, label and Reset button the page draws for ``path``, once built."""
+        for form in self.settings_page()._forms:
+            for manager in (form, *form.findChildren(ParameterFormManager)):
+                for name, widget in manager.widgets.items():
+                    if manager._object_state_path_for_field(name).value == path:
+                        return widget, manager.labels[name], manager.reset_buttons[name]
         return None
 
-    def shown_form(self) -> ParameterFormManager:
-        """The form of the settings page the pane's picker shows."""
-        menu = self.app.thread_pane.menu
-        return menu.entries[menu.picker.currentIndex()].widget.form
-
-    async def show_page(self, group: str) -> None:
-        """Pick the settings page of one top-level group, as a person picks it."""
-        menu = self.app.thread_pane.menu
-        state = self.page.configuration_state
-        index = next(i for i, entry in enumerate(menu.entries) if entry.identity == state.field(group).path)
-        menu.picker.setCurrentIndex(index)
-        await until(self.page_drawn, f"the {group} page's form")
-
-    def page_drawn(self) -> bool:
-        form = self.shown_form()
-        return any(manager.widgets for manager in (form, *form.findChildren(ParameterFormManager)))
+    def section(self, title: str) -> QtSidebarPanelFrame:
+        return next(section for section in self.settings_page().findChildren(QtSidebarPanelFrame)
+                    if section.panel_title == title)
 
     async def run(self) -> None:
         app = self.app
@@ -54,45 +47,62 @@ class ViewSettingsScenario(Scenario):
         app.thread_side.toggle_pane()
         await asyncio.sleep(1.0)
 
-        # An unset setting previews the global value and says it inherits it.
-        await self.show_page("ui")
+        menu = app.thread_pane.menu
+        titles = [entry.spec.title for entry in menu.entries]
+        assert titles.count("Settings") == 1, titles
+        assert "Agent settings" not in titles, titles
+        assert not any(title.endswith(" settings") for title in titles), titles
+        menu.picker.setCurrentIndex(titles.index("Settings"))
+        await until(lambda: isinstance(self.settings_page(), QtSettingsProperties), "the Settings page")
+        page = self.settings_page()
+        sections = [section.panel_title for section in page.findChildren(QtSidebarPanelFrame)]
+        assert {"User interface settings", "Sidebar settings", "Agent", "Tool call settings"} <= set(sections), sections
+        assert "Layout" not in sections, sections
+        scope = state.scope
+        assert page.scope_combo.currentText() == scope.label, page.scope_combo.currentText()
+        project = scope.ancestry()[1]
+        # A person opens a section by its chevron; each opens closed.
+        for title in ("User interface settings", "Notification (toasts) settings"):
+            assert self.section(title).is_collapsed(), title
+            self.section(title)._chevron.click()
+            assert not self.section(title).is_collapsed(), title
         await until(lambda: self.drawn(WIDTH) is not None, WIDTH)
         width, label, reset = self.drawn(WIDTH)
         assert isinstance(width, QLineEdit), type(width)
+
+        # An unset setting previews the global value and says it inherits it.
         app.saved_settings.set(SETTINGS.ui.column_width, 83)
         await until(lambda: width.placeholderText() == "83", f"the inherited width preview, not {width.placeholderText()!r}")
         assert width.text() == "", width.text()
-        assert label.source == "Inherited from global defaults", f"the source line reads {label.source!r}"
+        assert label.source == "Inherited from Global", f"the source line reads {label.source!r}"
 
-        # A typed value is this view's own; the global one stays.
+        # The project's value reaches the channel, worded by the project.
+        project_state = app.saved_settings.scope_settings(project.ancestry())
+        project_state.field(WIDTH).edit(77)
+        await until(lambda: width.placeholderText() == "77", f"the project width, not {width.placeholderText()!r}")
+        await until(lambda: label.source == f"Inherited from {project.label}", f"the project source, not {label.source!r}")
+
+        # A typed value is this scope's own; the scopes above keep theirs.
         width.setFocus()
         QTest.keyClicks(width, "91")
         QTest.keyClick(width, Qt.Key.Key_Return)
         await until(lambda: state.parameters[WIDTH] == 91, "the typed width")
-        await until(lambda: label.source == "Override for this object", f"the override's source line, not {label.source!r}")
-        assert globals_.parameters[WIDTH] == 83, globals_.parameters[WIDTH]
+        await until(lambda: label.source == f"Override for {scope.label}", f"the override's source line, not {label.source!r}")
+        assert project_state.parameters[WIDTH] == 77 and globals_.parameters[WIDTH] == 83
 
-        # Reset gives the setting back to the global value.
+        # Reset gives the setting back to the inherited value.
         QTest.mouseClick(reset, Qt.MouseButton.LeftButton)
         await until(lambda: state.parameters[WIDTH] is None, "the reset width")
-        await until(lambda: label.source == "Inherited from global defaults", f"the reset source line, not {label.source!r}")
-        await until(lambda: width.placeholderText() == "83", f"the preview after reset, not {width.placeholderText()!r}")
+        await until(lambda: label.source == f"Inherited from {project.label}", f"the reset source line, not {label.source!r}")
+        await until(lambda: width.placeholderText() == "77", f"the preview after reset, not {width.placeholderText()!r}")
+        project_state.field(WIDTH).reset()
 
-        # A setting no view may override is the global one: toggling it here writes it there.
-        toggle = None
-        paged = {entry.identity for entry in self.app.thread_pane.menu.entries}
-        for path in sorted(state.global_paths):
-            if state.field(path.split(".")[0]).path not in paged:
-                continue
-            await self.show_page(path.split(".")[0])
-            await asyncio.sleep(0.3)
-            drawn = self.drawn(path)
-            if drawn is not None and isinstance(drawn[0], QCheckBox):
-                toggle = (path, *drawn)
-                break
-        assert toggle is not None, f"no global-only setting drawn as a checkbox among {sorted(state.global_paths)}"
-        path, box, label, _reset = toggle
-        assert label.source == "Global setting · applies to every view", f"the source line reads {label.source!r}"
+        # A setting no scope may hold is the global one: toggling it here writes it there.
+        path = "notifications.enable_sounds"
+        await until(lambda: self.drawn(path) is not None, path)
+        box, label, _reset = self.drawn(path)
+        assert isinstance(box, QCheckBox), type(box)
+        assert label.source == "Global setting · applies everywhere", f"the source line reads {label.source!r}"
         before = state.get_resolved_value(path)
         # A person taps the box itself: the form stretches the checkbox across its row, and
         # Qt's checkbox takes a press only on its indicator and text.
@@ -101,12 +111,10 @@ class ViewSettingsScenario(Scenario):
         indicator = box.style().subElementRect(QStyle.SubElement.SE_CheckBoxIndicator, option, box)
         QTest.mouseClick(box, Qt.MouseButton.LeftButton, pos=indicator.center())
         await asyncio.sleep(0.5)
-        written = globals_.parameters[path] == (not before)
-        assert written, (f"{path}: clicked a box showing {before}; it now shows {box.isChecked()}, "
-                         f"the global setting holds {globals_.parameters[path]!r}, this view's {state.parameters[path]!r}")
-        assert state.parameters[path] is None, f"{path} became this view's own: {state.parameters[path]!r}"
-        assert label.source == "Global setting · applies to every view", f"the source line reads {label.source!r}"
-        self.report("done", global_setting=path, width_global=globals_.parameters[WIDTH])
+        assert globals_.parameters[path] == (not before), (
+            f"{path}: clicked a box showing {before}; the global setting holds {globals_.parameters[path]!r}")
+        assert state.parameters[path] is None, f"{path} became this scope's own: {state.parameters[path]!r}"
+        self.report("done", sections=sections, scope=scope.label)
 
 
 if __name__ == "__main__":

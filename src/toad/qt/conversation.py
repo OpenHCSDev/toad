@@ -41,7 +41,7 @@ from toad.client.observed_field import ObservedField
 from toad.client.prompt_composer import ComposerStatus
 from toad.client.session_sources import SessionSources, SourcedConversation
 from toad.client.thread_binding_dispatch import ThreadBindingDispatch
-from toad.client.view_settings import ConversationSettingsOwner
+from toad.client.view_settings import ViewSettingsOwner
 from toad.command_catalog import CommandRead, ReadsCommandCatalog
 from toad.commit_claims import StartedInputClaim
 from toad.conversation_comms_handlers import ConversationCommsHandlers
@@ -101,7 +101,7 @@ class QtConversation(
     CategorySelection,
     WorkingStatusOwner,
     ComposerStatus,
-    ConversationSettingsOwner,
+    ViewSettingsOwner,
     ObservedAgentBinding,
     ConversationThreadReadMixin,
     ThreadBindingDispatch,

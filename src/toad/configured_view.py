@@ -1,39 +1,35 @@
 """A viewed object's state and its two presentations, inherited by files and conversations."""
 from functools import cached_property
 from agent_comms.registry.agent_settings_wire import AgentSettingsScope
+from formbridge.forms.declared_fields import DeclaredField
 from metaclass_registry.mro_dispatch import handles
 from textual import containers, events, on, work
 from textual._callback import invoke
 from textual.geometry import Region
+from textual.widget import Widget
 from textual.widgets import OptionList, Select, Static
 from textual.widgets.select import NoBlankChoiceSelect
 from toad.client.session_settings import SessionSettingsPanel
-from toad.client.agent_settings_state import (
-    AgentScopeState,
-    AgentSettingsPanel,
-)
+from toad.client.settings_panel import SettingsPanel
 from toad.core.events import ConfigurationChanged
 from toad.core_event_carrier import CoreEventReceiver
-from toad.forms.object_configuration import ObjectFieldView, ObjectFormView
+from toad.forms.object_configuration import ObjectFieldView, SectionFormView
 from toad.native_style import FillHeight
 from toad.screens.modal import DismissibleScreen, ModalPanel
 from toad.forms.presentation import FormModal
 from toad.client.session_tracker import SidebarState
-from toad.client.sidebar_panels import ActionPropertiesPanel, ObjectPropertiesPanel, ViewActionsPanel
+from toad.client.sidebar_panels import ActionPropertiesPanel, ViewActionsPanel
 from toad.settings_scope import ViewSettingsScope
 from toad.widgets.acting_button import DismissButton
 from toad.widgets.comms_command_dialog import CommandForm
 from toad.widgets.comms_menu import ActionMenu, ContextMenuItem
 from toad.widgets.model_switcher import SessionForm
 from toad.widgets.side_bar import (
-    PanelMenu,
     SideBar,
+    SideBarCollapsible,
     SidebarPanelWidget,
     ThreadSidebar,
 )
-
-
-
 
 
 class FormSidebarPanel(FillHeight, SidebarPanelWidget):
@@ -41,18 +37,6 @@ class FormSidebarPanel(FillHeight, SidebarPanelWidget):
 
     def finish(self):
         self.form.finish()
-
-
-class ObjectProperties(ObjectPropertiesPanel, FormSidebarPanel):
-    """One declared settings entry; its form is built when that entry is opened."""
-
-    def __init__(self, field):
-        super().__init__()
-        self.field = field
-
-    def compose(self):
-        self.form = ObjectFormView(self.field.state, [ObjectFieldView.from_field(self.field)])
-        yield self.form
 
 
 class AgentProperties(SessionSettingsPanel, CoreEventReceiver, FormSidebarPanel):
@@ -131,95 +115,110 @@ class ViewActions(ViewActionsPanel, FillHeight, SidebarPanelWidget):
             await invoke(action)
 
 
-class AgentSettingsProperties(AgentSettingsPanel, FillHeight, SidebarPanelWidget):
-    """Scoped Core agent settings (Global -> Project -> [Channel] -> Thread) over ObjectFormView."""
+class SettingsSection(SideBarCollapsible):
+    """One section of the Settings page: whether it is open is the page's to keep."""
+
+    @property
+    def panel_state(self):
+        return self.query_ancestor(SettingsProperties).section_state
+
+
+class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
+    """The Settings page in Textual: the scope selector, then each section of the chosen
+    scope as a collapsible holding its forms."""
 
     def __init__(self, view) -> None:
         super().__init__()
-        self.init_agent_settings(view.app, view)
-        self._form: ObjectFormView | None = None
-        # The blank state stays legal (no scopes before the chain loads), but is never
-        # offered as a choice while a scope is selected.
+        self.init_settings(view.app, view)
+        # The blank state stays legal, but is never offered as a choice.
         self._scope_select: NoBlankChoiceSelect[AgentSettingsScope] = NoBlankChoiceSelect((), compact=True)
-        self._scope_select.display = False
-        self._status: Static = Static(self.loading_text, markup=False)
-        self._form_host = containers.Vertical()
-        self._form_host.display = False
+        self._sections = containers.VerticalScroll()
+        self._drawn: list[tuple[str, list[Widget]]] = []
+        self._forms: list[SectionFormView] = []
+        self._agent_hosts: list[containers.VerticalGroup] = []
 
     def compose(self):
         yield self._scope_select
-        yield self._status
-        yield self._form_host
+        yield self._sections
 
     @on(events.Mount)
-    def start_load(self) -> None:
-        self.run_worker(self.load_agent_settings(), group="agent-settings-load", exclusive=True)
+    def open_page(self) -> None:
+        self.show_page()
+        self.run_worker(self.load_agent_settings(), group="settings-load", exclusive=True)
 
     @on(events.Unmount)
-    def stop_agent_settings(self) -> None:
-        self.workers.cancel_group(self, "agent-settings-load")
-        self.workers.cancel_group(self, "agent-settings-form")
-        self.workers.cancel_group(self, "agent-settings-save")
-        self._form = None
+    def stop_settings(self) -> None:
+        for group in ("settings-load", "settings-save"):
+            self.workers.cancel_group(self, group)
         self.close_agent_settings_chain()
 
     @on(Select.Changed)
     def scope_selected(self, event: Select.Changed) -> None:
         if event.select is self._scope_select and event.value is not Select.NULL:
             event.stop()
-            self.select_agent_scope(event.value)
+            self.select_scope(event.value)
 
     def settings_panel_alive(self) -> bool:
         return self.is_mounted
 
     def schedule_settings_persist(self, coro) -> None:
-        self.run_worker(coro, group="agent-settings-save", exclusive=False)
+        self.run_worker(coro, group="settings-save", exclusive=False)
 
-    def show_status(self, text: str) -> None:
-        self._scope_select.display = False
-        self._form_host.display = False
-        self._status.update(text)
-        self._status.display = True
-
-    def show_chain_page(
-        self,
-        scopes: tuple[AgentSettingsScope, ...],
-        selected: AgentSettingsScope,
-        *,
-        choosable: bool,
-    ) -> None:
+    def show_scopes(self, scopes, selected, *, choosable: bool) -> None:
         with self.prevent(Select.Changed):
-            self._scope_select.set_options([(item.label, item) for item in scopes])
+            self._scope_select.set_options([(scope.label, scope) for scope in scopes])
             self._scope_select.value = selected
         self._scope_select.display = choosable
-        self._status.display = False
-        self._form_host.display = True
 
-    def show_agent_scope_form(self, state: AgentScopeState) -> None:
-        self.run_worker(
-            self._mount_scope_form(state),
-            group="agent-settings-form",
-            exclusive=True,
-        )
+    def clear_sections(self) -> None:
+        self._drawn, self._forms, self._agent_hosts = [], [], []
+        self._sections.remove_children()
 
-    async def _mount_scope_form(self, state: AgentScopeState) -> None:
-        """`_form` names only a form on the page: the old one is finished and dropped before it
-        leaves, and the new one is named once its mount returns, so a mount the next scope
-        switch cancels (the worker is exclusive) leaves no stale form behind."""
-        if not self.is_mounted:
-            return
-        self.finish_active_form()
-        self._form = None
-        await self._form_host.remove_children()
-        form = ObjectFormView.whole(state)
-        await self._form_host.mount(form)
-        self._form = form
+    def open_section(self, title: str) -> None:
+        self._drawn.append((title, []))
+
+    def draw_tree_part(self, field: DeclaredField) -> None:
+        form = SectionFormView(field.state, ObjectFieldView.of(field.state, field.path.value))
+        self._forms.append(form)
+        self._drawn[-1][1].append(form)
+
+    def draw_agent_part(self) -> None:
+        host = containers.VerticalGroup(*self.agent_widgets())
+        self._agent_hosts.append(host)
+        self._drawn[-1][1].append(host)
+
+    def agent_widgets(self) -> tuple[Widget, ...]:
+        state = self.agent_state()
+        if state is None:
+            return (Static(self.agent_text, markup=False),)
+        forms = tuple(SectionFormView(state, [ObjectFieldView.from_field(group)])
+                      for group in self.agent_groups())
+        self._forms.extend(forms)
+        return forms
+
+    def sections_drawn(self) -> None:
+        self._sections.mount_all(SettingsSection(*parts, title=title, collapsed=self.section_collapsed(title))
+                                 for title, parts in self._drawn)
+
+    def agent_settings_changed(self) -> None:
+        for host in self._agent_hosts:
+            replaced = set(host.children)
+            self._forms = [form for form in self._forms if form not in replaced]
+            host.remove_children()
+            host.mount_all(self.agent_widgets())
+
+    def finish(self) -> None:
+        for form in self._forms:
+            if form.is_mounted:
+                form.finish()
 
 
 class ObjectConfigurationDialog(FormModal[None], DismissibleScreen[None]):
+    """The right-click Properties: the view's Settings page in a dialog."""
+
     def __init__(self, view):
         super().__init__()
-        self.form = PanelMenu(view.configuration_panels, SidebarState(), view)
+        self.form = SettingsProperties(view)
 
     def compose(self):
         with ModalPanel():
@@ -244,23 +243,13 @@ class ConfiguredView(ViewSettingsScope):
         return (SideBar.Panel(title=panel.title, widget=ViewActions(self), id=panel.id, flex=panel.flex),)
 
     @property
-    def agent_settings_panels(self):
-        panel = AgentSettingsPanel.panel_spec
-        return (
-            SideBar.Panel(
-                title=panel.title,
-                widget=AgentSettingsProperties(self),
-                id=panel.id,
-                flex=panel.flex,
-            ),
-        )
+    def session_settings_panel(self):
+        return AgentProperties.panel(self)
 
     @property
-    def configuration_panels(self):
-        for field in self.configuration_fields():
-            panel = self.field_panel(field)
-            yield SideBar.Panel(title=panel.title, widget=ObjectProperties(field),
-                                id=panel.id, flex=panel.flex)
+    def settings_panel(self):
+        panel = SettingsPanel.panel_spec
+        return SideBar.Panel(title=panel.title, widget=SettingsProperties(self), id=panel.id, flex=panel.flex)
 
     @cached_property
     def _thread_sidebar_state(self):
@@ -277,8 +266,8 @@ class ConfiguredView(ViewSettingsScope):
         return (self.thread_sidebar,)
 
     @on(events.Unmount)
-    def close_configuration(self):
-        self.configuration_state.close()
+    def stop_following_settings(self):
+        self.close_configuration()
 
     @on(events.Click)
     def configuration_menu(self, event):

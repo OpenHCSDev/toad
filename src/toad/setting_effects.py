@@ -12,7 +12,7 @@ from toad.client.history_pager import PagingWindow
 from toad.client.prompt_composer import PromptSettingEffects
 from toad.client.prompt_stack import SettingVisible
 from toad.client.view_layout import LayoutFollower
-from toad.setting_declarations import Effect, PerFieldEffect
+from toad.setting_declarations import AppEffect, Effect, PerFieldEffect
 
 
 @PerFieldEffect
@@ -43,9 +43,11 @@ def conversation_layout(app: ToadApp, field: DeclaredField) -> None:
         widget.apply_layout_preferences()
 
 
-@Effect
+@AppEffect
 def sidebar_filters(app: ToadApp, field: DeclaredField) -> None:
+    # Core lists every thread any channel shows; each channel then lists its own.
     app.coordination_access.update_sidebar_interest()
+    app.coordination_access.relist_sidebar()
     # The session tabs append the unread badge `sidebar.unread_counts` draws (`show_session_tabs`).
     app.update_show_sessions()
 

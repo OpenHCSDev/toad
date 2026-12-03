@@ -9,8 +9,10 @@ from toad.app import ToadApp
 from toad.widgets.side_bar import SideBar
 
 
-async def test_view_menu_discovers_settings_and_keeps_each_objects_state(workspace):
-    from toad.configured_view import AgentSettingsProperties, ObjectProperties, ViewActions
+async def test_view_menu_shows_one_settings_page_over_the_scope_chain(workspace):
+    from agent_comms.registry.agent_settings_wire import ChannelSettingsScope, GlobalSettingsScope, ProjectSettingsScope
+    from textual.widgets import Collapsible, Select
+    from toad.configured_view import SettingsProperties, ViewActions
     from toad.forms.object_configuration import ObjectValueView
     from toad.preferences import SETTINGS
     from toad.widgets.side_bar import PanelMenu
@@ -31,99 +33,93 @@ async def test_view_menu_discovers_settings_and_keeps_each_objects_state(workspa
         bar = await ui.revealed(view.thread_sidebar)
         menu = bar.query_one(PanelMenu)
         assert not bar.query(ThreadCommsSidebar)
-        assert len(menu.entries) > 2
-        assert isinstance(menu.entries[0].widget, ViewActions)
-        assert isinstance(menu.entries[1].widget, AgentSettingsProperties)
-        assert all(isinstance(entry.widget, ObjectProperties) for entry in menu.entries[2:])
-        assert len(menu.pages) == 1
+        # One Settings page; no page per settings group, no second Agent settings page.
+        assert [type(entry.widget) for entry in menu.entries[:2]] == [ViewActions, SettingsProperties]
+        assert [entry.title for entry in menu.entries].count('Settings') == 1
+        assert 'Agent settings' not in [entry.title for entry in menu.entries]
+        assert not any(entry.title.endswith(' settings') for entry in menu.entries)
         actions_widget = menu.entries[0].widget
         await ui.until(lambda: actions_widget._options.option_count > 0, why='channel right-click actions loaded')
+        project = ProjectSettingsScope(workspace.project.name)
+        scope = ChannelSettingsScope(project.project, '#settings')
         state = view.configuration_state
-        assert state.identity == app.session_navigation.get(channel).identity
-        ui_entry = next(entry for entry in menu.entries[2:] if entry.widget.field.path.value == 'ui')
-        menu.picker.value = ui_entry
-        await ui.until(lambda: bool(menu.query(ObjectValueView)), why='selected settings fields')
-        assert 'ui.column_width' in {part.field.path.value for part in menu.query(ObjectValueView)}
-        assert menu.region.width and menu.query_one(ObjectValueView).region.height
-        other = next(entry for entry in menu.entries[2:] if entry is not ui_entry)
-        menu.picker.value = other
-        await ui.until(lambda: menu.navigation.panel_identity == other.widget.panel_identity, why='dropdown selection')
-        menu.picker.value = ui_entry
-        await ui.until(lambda: menu.navigation.panel_identity == ui_entry.widget.panel_identity, why='returning to settings')
+        assert state.scope == scope
+        settings_entry = menu.entries[1]
+        page = settings_entry.widget
+        menu.picker.value = settings_entry
+        await ui.until(lambda: bool(page.query(Collapsible)), why='the settings sections')
+        # The page is the settings tree at the view's scope: each group a section, the agent
+        # section holding Core's agent settings for the same scope.
+        titles = [str(section.title) for section in page.query(Collapsible)]
+        assert {'User interface settings', 'Sidebar settings', 'Agent', 'Tool call settings'} <= set(titles)
+        # A group with nothing to show (the ui-hidden sidebar layout) has no section.
+        assert 'Layout' not in titles
+        # The channel's agent section holds only what Core reads at a channel: its rule gate.
+        await ui.until(lambda: page.agent_state() is not None, why="Core's agent settings")
+        assert [group.path.value for group in page.agent_groups()] == ['rule_gate']
+        assert page._scope_select.display is True
+        assert [value for _label, value in page._scope_select._options if value is not Select.NULL] == [
+            GlobalSettingsScope(), project, scope]
+        ui_section = next(section for section in page.query(Collapsible) if str(section.title) == 'User interface settings')
+        ui_section.collapsed = False
+        await ui.until(lambda: any(part.field.path.value == 'ui.column_width' for part in ui_section.query(ObjectValueView)),
+                       why='the user interface fields')
+
+        def width():
+            return next(part for part in ui_section.query(ObjectValueView) if part.field.path.value == 'ui.column_width')
+
         app.saved_settings.set(SETTINGS.ui.column_width, 83)
-        assert state.fields.ui.column_width == 83
-        width = next(part for part in menu.query(ObjectValueView)
-                     if part.field.path.value == 'ui.column_width')
-        await ui.until(lambda: width.editor.placeholder == '83', why='inherited width preview')
-        assert width.editor.value == '' and width.editor.previewing
-        width.editor.value = '83'
-        width.editor.finish()
-        assert state.parameters['ui.column_width'] == 83
-        assert not width.editor.previewing
-        state.field('ui.column_width').edit(91)
-        app.saved_settings.set(SETTINGS.ui.column_width, 85)
-        assert state.fields.ui.column_width == 91
-        await width.reset.act()
+        await ui.until(lambda: width().editor.placeholder == '83', why='inherited width preview')
+        assert width().editor.previewing
+        assert str(width().source.render()) == 'Inherited from Global'
+        # The project's value reaches the channel, worded by the project.
+        project_state = app.saved_settings.scope_settings(project.ancestry())
+        project_state.field('ui.column_width').edit(77)
+        await ui.until(lambda: width().editor.placeholder == '77', why='the project value inherited')
+        assert str(width().source.render()) == f'Inherited from Project {project.project}'
+        # An override at the channel scope is marked as the channel's own.
+        width().editor.value = '91'
+        width().editor.finish()
+        assert state.parameters['ui.column_width'] == 91
+        await ui.until(lambda: str(width().source.render()) == 'Override for Channel #settings', why='override marked')
+        assert not width().editor.previewing
+        assert project_state.get_resolved_value('ui.column_width') == 77
+        # Reset falls back to the inherited value, previewed again.
+        await width().reset.act()
         assert state.parameters['ui.column_width'] is None
-        assert state.fields.ui.column_width == 85
-        await ui.until(lambda: width.editor.placeholder == '85', why='reset restores lazy preview')
-        assert width.editor.value == '' and width.editor.previewing
-        file_mode = await ui.open_preview(preview)
-        file_view = app.workspace_sessions.require(file_mode)
-        file_bar = await ui.revealed(file_view.thread_sidebar)
-        file_menu = file_bar.query_one(PanelMenu)
-        assert file_view.configuration_state.identity == app.session_navigation.get(file_mode).identity
-        assert file_view.configuration_state is not state
-        assert not file_bar.query(ThreadCommsSidebar)
-        assert isinstance(file_menu.entries[0].widget, ViewActions)
-        assert isinstance(file_menu.entries[1].widget, AgentSettingsProperties)
-        file_actions = file_menu.entries[0].widget
-        await ui.until(lambda: file_actions._options.option_count > 0, why='file tab right-click actions loaded')
-        assert tuple(entry.widget.field.path for entry in file_menu.entries[2:]) == tuple(
-            entry.widget.field.path for entry in menu.entries[2:])
-        # The same declarations remain discoverable; the declaring scope owns writes.
-        global_field = file_view.configuration_state.field('notifications.enable_sounds')
+        await ui.until(lambda: width().editor.placeholder == '77', why='reset restores the inherited preview')
+        assert str(width().source.render()) == f'Inherited from Project {project.project}'
+        project_state.field('ui.column_width').reset()
+        # The scope selector shows another scope's layer on the same page.
+        page._scope_select.value = project
+        await ui.until(lambda: page.settings_state() is project_state, why='project scope on the page')
+        page._scope_select.value = scope
+        await ui.until(lambda: page.settings_state() is state, why='channel scope on the page')
+        # A setting no scope may hold is the global one.
+        global_field = state.field('notifications.enable_sounds')
         assert not global_field.allows_override
         before = app.saved_settings.state.fields.notifications.enable_sounds
         global_field.edit(not before)
         assert app.saved_settings.state.fields.notifications.enable_sounds is not before
-        assert state.fields.notifications.enable_sounds is not before
-        assert file_view.configuration_state.fields.notifications.enable_sounds is not before
-        assert file_view.configuration_state.parameters['notifications.enable_sounds'] is None
+        assert state.parameters['notifications.enable_sounds'] is None
+        assert state.source_text('notifications.enable_sounds') == 'Global setting · applies everywhere'
         assert app.saved_settings.path().is_file()
-        assert len(file_menu.entries) > 3
-        notifications = next(entry for entry in file_menu.entries[2:]
-                             if entry.widget.field.path.value == 'notifications')
-        file_menu.picker.value = notifications
-        await ui.until(lambda: notifications.widget.is_mounted, why='discovered notifications form')
-        await ui.until(lambda: bool(notifications.widget.query(ObjectValueView)), why='global field controls')
-        field_view = next(part for part in notifications.widget.query(ObjectValueView)
-                          if part.field.path.value == 'notifications.enable_sounds')
-        assert str(field_view.reset.label) == 'Reset'
-        assert 'Global setting' in str(field_view.source.render())
+        # A file view has no scope of its own: its page shows the global settings.
+        file_mode = await ui.open_preview(preview)
+        file_view = app.workspace_sessions.require(file_mode)
+        file_bar = await ui.revealed(file_view.thread_sidebar)
+        file_menu = file_bar.query_one(PanelMenu)
+        assert file_view.configuration_state is app.saved_settings.state
+        assert file_view.settings_scopes() == (GlobalSettingsScope(),)
+        assert [type(entry.widget) for entry in file_menu.entries[:2]] == [ViewActions, SettingsProperties]
         await ui.select_tab(channel)
         assert view.thread_sidebar is bar and bar.query_one(PanelMenu) is menu
-        assert menu.picker.value is ui_entry
-        scoped_entry = menu.entries[1]
-        menu.picker.value = scoped_entry
-        await ui.until(
-            lambda: scoped_entry.widget._form is not None and scoped_entry.widget._form.is_mounted,
-            why='scoped agent settings ObjectFormView mounted in Textual sidebar',
-        )
-        from dataclasses import fields
-        from typing import get_type_hints
-        from agent_comms.registry.agent_settings import AgentSettingsConfig
-        hints = get_type_hints(AgentSettingsConfig)
-        declared = {f"{section.name}.{leaf.name}" for section in fields(AgentSettingsConfig) for leaf in fields(hints[section.name])}
-        assert set(scoped_entry.widget._form.values) == declared
-        assert scoped_entry.widget._scope_select.display is True
-        menu.picker.value = ui_entry
-        await ui.until(lambda: menu.navigation.panel_identity == ui_entry.widget.panel_identity, why='back to ui settings')
+        assert menu.picker.value is settings_entry
         view.open_configuration()
         await ui.step()
         dialog = app.screen
-        assert all(entry.widget.field.state is state for entry in dialog.form.entries)
-        await ui.until(lambda: bool(dialog.query(ObjectValueView)), why='the shared context editor')
+        assert isinstance(dialog.form, SettingsProperties)
+        await ui.until(lambda: bool(dialog.query(Collapsible)), why='the shared context editor')
         dialog.dismiss_control()
         await ui.step()
         await ui.select_tab(original)
@@ -193,9 +189,9 @@ async def test_view_menu_discovers_settings_and_keeps_each_objects_state(workspa
         assert dm_relationships.widget.thread_identity.thread_incarnation() == peer.incarnation
         assert dm_view.thread_identity.thread_name() == workspace.viewer
         await ui.select_tab(original)
-        settings_entry = next(entry for entry in native_menu.entries
-                              if isinstance(entry.widget, ObjectProperties))
-        native_menu.picker.value = settings_entry
+        native_settings = next(entry for entry in native_menu.entries
+                               if isinstance(entry.widget, SettingsProperties))
+        native_menu.picker.value = native_settings
         await ui.until(lambda: not relationships.widget.panel_visible, why='the hidden native panel')
 
 

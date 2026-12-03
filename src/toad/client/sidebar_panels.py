@@ -19,14 +19,10 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
 from metaclass_registry import AbstractHooksMeta
 from ui_theme.scheme import ForegroundColour, SidebarToneColour, ThemeColour
-
-if TYPE_CHECKING:
-    from formbridge.forms.declared_fields import DeclaredField
-
 
 from toad.client.lazy_pages import LazyPages
 from toad.client.menu_entry import MenuRowDisplay
@@ -66,17 +62,6 @@ class PanelMenuModel[Entry](LazyPages[Entry, object]):
 
     def remember_entry(self, entry: Entry) -> None:
         self.navigation.panel_identity = self.entry_identity(entry)
-
-
-class ObjectPropertiesPanel:
-    """One setting of the viewed object as a settings-pane entry: Textual's `ObjectProperties`
-    and Qt's `QtObjectProperties` both inherit this. The field's path names the entry."""
-
-    field: DeclaredField
-
-    @property
-    def panel_identity(self) -> object:
-        return self.field.path
 
 
 class SidebarPanelCollapse(metaclass=AbstractHooksMeta):

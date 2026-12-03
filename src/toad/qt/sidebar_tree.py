@@ -1026,7 +1026,8 @@ class QtChannelGroup(ChannelGroupRows, TreeItemRows[str]):
         if not model_state.shows_model():
             return ()
         channel_row = model_state.shown.channels.rows.get(self.name)
-        return self.sidebar.filter.matching(channel_row.members) if channel_row is not None else ()
+        return (self.sidebar.filter.matching(self.sidebar.listed_members(model_state.shown, self.name, channel_row))
+                if channel_row is not None else ())
 
     @property
     def unread_counts(self):
@@ -1129,7 +1130,7 @@ class DrawsChannels(SearchedChannels):
         pending = self.window.thread_actions.pending
         counts = self.window.settings.sidebar.unread_counts
         for name, channel in self.shown_channels(model).items():
-            members = self.filter.matching(channel.members)
+            members = self.filter.matching(self.listed_members(model, name, channel))
             if not self.keeps_channel(name, members):
                 continue
             with lines.group(self.channel_line(name, channel, counts)) as group:
