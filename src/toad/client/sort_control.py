@@ -130,13 +130,17 @@ class SortControlBase[Order: "DisplayOrder"]:
 
 
 class ChannelFilterToggles:
-    """A channel menu's stopped/archived toggles beside its orders (`ChannelListSettings`).
-    Each frontend's sort control supplies `sort_app` (and `schedule_settings_save`), after
-    this in the MRO, so neither is restated abstract here: an abstract stub ahead of them
-    would shadow both."""
+    """A channel menu's stopped/archived/disconnected toggles beside its orders
+    (`ChannelListSettings`). Each frontend's sort control supplies `sort_app` (and
+    `schedule_settings_save`), after this in the MRO, so neither is restated abstract
+    here: an abstract stub ahead of them would shadow both."""
 
     def visibility_fields(self) -> "tuple[FieldPath, ...]":
-        return SETTINGS.sidebar.show_stopped, SETTINGS.sidebar.show_archived
+        return (
+            SETTINGS.sidebar.show_stopped,
+            SETTINGS.sidebar.show_archived,
+            SETTINGS.sidebar.show_disconnected,
+        )
 
     @abstractmethod
     def visibility_state(self):

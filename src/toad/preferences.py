@@ -282,6 +282,10 @@ class ChannelListSettings(SettingsDeclaration, scopes=(ProjectSettingsScope, Cha
         bool, FieldLabel("Show archived"), effects.sidebar_filters
     ] = False
 
+    show_disconnected: Annotated[
+        bool, FieldLabel("Show disconnected"), effects.sidebar_filters
+    ] = True
+
 
 @dataclass(frozen=True)
 class SidebarSettings(ChannelListSettings):
@@ -671,14 +675,21 @@ class SavedSettings(ExternalStore):
     @staticmethod
     def visibility(state: ObjectState) -> RosterVisibility:
         """Which threads a channel list resolved at ``state`` shows."""
-        return RosterVisibility(SETTINGS.sidebar.show_stopped.bind(state).value,
-                                SETTINGS.sidebar.show_archived.bind(state).value)
+        return RosterVisibility(
+            SETTINGS.sidebar.show_stopped.bind(state).value,
+            SETTINGS.sidebar.show_archived.bind(state).value,
+            SETTINGS.sidebar.show_disconnected.bind(state).value,
+        )
 
     def roster_visibility(self) -> RosterVisibility:
         """Which threads Core lists for the sidebar: every one some scope shows, since each
         channel then lists only what its own filters show."""
         shown = [self.visibility(state) for state in (self.state, *self.opened_scopes.values())]
-        return RosterVisibility(any(each.stopped for each in shown), any(each.archived for each in shown))
+        return RosterVisibility(
+            any(each.stopped for each in shown),
+            any(each.archived for each in shown),
+            any(each.disconnected for each in shown),
+        )
 
     # The sidebar arrangement store (ArrangementStore): one setting owns every terminal's
     # saved sidebar placements, and SidebarLayout reads and writes it only through these.
