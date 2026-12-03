@@ -135,7 +135,7 @@ class SidebarSearchField(metaclass=AbstractHooksMeta):
     def show_search(self, text: str) -> None:
         """Put ``text`` in the field."""
 
-    def restart_search(self) -> None:
+    def clear_search(self) -> None:
         self.show_search("")
 
 
@@ -157,5 +157,5 @@ class MemberSearchField(SidebarSearchField):
     def follow_channel(self) -> None:
         shown = self.channel_open
         if not shown:
-            self.restart_search()
+            self.clear_search()
         self.show_field(shown)

@@ -15,4 +15,4 @@ class ClearSidebarSearchAction(WidgetAction):
         return bool(context.search_text)
 
     def apply(self, context: SidebarSearchField) -> None:
-        context.restart_search()
+        context.clear_search()
