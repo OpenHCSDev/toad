@@ -34,13 +34,39 @@ from toad.client.model_selection import (
     CatalogChoiceSelection,
     CatalogModelField,
     ModelSelectionCore,
+    PickerRow,
     RankedModel,
     ResetsHighlight,
+    RowPresenter,
+    ThreadModelPick,
     ThreadModelSelection,
     ThreadModelState,
 )
 from toad.qt.presented_window import PresentedWindow
 from toad.widget_contracts import DismissibleContract, SubmitsContract
+
+
+class ModelListRows(RowPresenter):
+    """A picker's rows as list items: a model row picks its model, a heading picks nothing."""
+
+    def __init__(self, option_list: QListWidget, role: Qt.ItemDataRole) -> None:
+        self.option_list = option_list
+        self.role = role
+
+    def model_row(self, entry: RankedModel) -> None:
+        item = QListWidgetItem(entry.plain_label)
+        item.setData(self.role, entry.choice.value)
+        if entry.choice.description:
+            item.setToolTip(entry.choice.description)
+        self.option_list.addItem(item)
+
+    def heading_row(self, text: str) -> None:
+        item = QListWidgetItem(text)
+        item.setFlags(Qt.ItemFlag.NoItemFlags)
+        font = item.font()
+        font.setBold(True)
+        item.setFont(font)
+        self.option_list.addItem(item)
 
 
 class QtModelSelection(
@@ -123,24 +149,27 @@ class QtModelSelection(
     def search_query(self) -> str:
         return self.search_input.text()
 
+    def restart_search(self) -> None:
+        self.search_input.blockSignals(True)
+        self.search_input.clear()
+        self.search_input.blockSignals(False)
+        self.search_input.setFocus()
+
     def highlighted_model_id(self) -> str | None:
         current_item = self.option_list.currentItem()
         return current_item.data(self.MODEL_ID_ROLE) if current_item is not None else None
 
     def present_filtered_models(
         self,
-        ranked: list[RankedModel],
+        rows: list[PickerRow],
         highlighted_index: int | None,
         summary: str,
     ) -> None:
         self.option_list.blockSignals(True)
         self.option_list.clear()
-        for entry in ranked:
-            item = QListWidgetItem(entry.plain_label)
-            item.setData(self.MODEL_ID_ROLE, entry.choice.value)
-            if entry.choice.description:
-                item.setToolTip(entry.choice.description)
-            self.option_list.addItem(item)
+        presenter = ModelListRows(self.option_list, self.MODEL_ID_ROLE)
+        for row in rows:
+            row.present(presenter)
         self.option_list.setCurrentRow(highlighted_index if highlighted_index is not None else -1)
         self.option_list.blockSignals(False)
         self.count_label.setText(summary)
@@ -159,20 +188,26 @@ class QtModelSelection(
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # type: ignore[override]
         if watched is self.search_input and event.type() == QEvent.Type.KeyPress:
             key = event.key()
-            count = self.option_list.count()
-            if key == Qt.Key.Key_Down and count:
-                row = min(count - 1, self.option_list.currentRow() + 1)
-                self.option_list.setCurrentRow(row)
+            if key == Qt.Key.Key_Down:
+                self._step_highlight(1)
                 return True
-            if key == Qt.Key.Key_Up and count:
-                row = max(0, self.option_list.currentRow() - 1)
-                self.option_list.setCurrentRow(row)
+            if key == Qt.Key.Key_Up:
+                self._step_highlight(-1)
                 return True
             if key == Qt.Key.Key_Escape:
                 self.dismiss_control()
                 return True
         return super().eventFilter(watched, event)
 
+
+    def _step_highlight(self, step: int) -> None:
+        """Move to the next row a pick can take, over headings, staying put at either end."""
+        end = -1 if step < 0 else self.option_list.count()
+        rows = range(self.option_list.currentRow() + step, end, step)
+        for row in rows:
+            if self.option_list.item(row).flags() & Qt.ItemFlag.ItemIsSelectable:
+                self.option_list.setCurrentRow(row)
+                return
 
     def select_model(self, model_id: str) -> None:
         self._on_selected(model_id)
@@ -213,19 +248,22 @@ class QtThreadModelSelection(ThreadModelSelection, QtModelSelection):
         model_state: ThreadModelState,
         history_scope: str,
         *,
-        on_selected: Callable[[str], None],
+        on_picked: Callable[[ThreadModelPick], None],
         on_dismiss: Callable[[], None],
-        on_connect: Callable[[], None],
         parent: QWidget | None = None,
     ) -> None:
         self.model_state = model_state
         self.history_scope = history_scope
+        self._on_picked = on_picked
         super().__init__(
-            on_selected=on_selected,
+            on_selected=self.select_model,
             on_dismiss=on_dismiss,
-            on_connect=on_connect,
+            on_connect=self.connect_provider,
             parent=parent,
         )
+
+    def choose_pick(self, pick: ThreadModelPick) -> None:
+        self._on_picked(pick)
 
 
 class QtModelChoiceDialog(PresentedWindow, QDialog, DismissibleContract, metaclass=PyQtWidgetMeta):
@@ -259,22 +297,6 @@ class QtModelChoiceDialog(PresentedWindow, QDialog, DismissibleContract, metacla
             parent,
         )
 
-    @classmethod
-    def for_thread(
-        cls, model_state: ThreadModelState, history_scope: str, parent: QWidget | None = None,
-    ) -> QtModelChoiceDialog:
-        return cls(
-            lambda dialog: QtThreadModelSelection(
-                model_state,
-                history_scope,
-                on_selected=dialog._accept_model,
-                on_dismiss=dialog.reject,
-                on_connect=dialog._connect_provider,
-                parent=dialog,
-            ),
-            parent,
-        )
-
     def _accept_model(self, model_id: str) -> None:
         self.chosen = model_id
         self.accept()
@@ -285,6 +307,29 @@ class QtModelChoiceDialog(PresentedWindow, QDialog, DismissibleContract, metacla
     def open_picker(self) -> None:
         self.open()
         self.selection.open_selection()
+
+
+class QtThreadModelChoiceDialog(QtModelChoiceDialog):
+    """The thread tab's picker dialog: it closes on a pick, the model with its options."""
+
+    def __init__(
+        self, model_state: ThreadModelState, history_scope: str, parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(
+            lambda dialog: QtThreadModelSelection(
+                model_state,
+                history_scope,
+                on_picked=self._accept_pick,
+                on_dismiss=self.reject,
+                parent=dialog,
+            ),
+            parent,
+        )
+        self.picked: ThreadModelPick | None = None
+
+    def _accept_pick(self, pick: ThreadModelPick) -> None:
+        self.picked = pick
+        self.accept()
 
 
 class QtCatalogFieldBase(CatalogModelField, ControlConstruction, QtValueEditor):

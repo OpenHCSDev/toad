@@ -9,9 +9,10 @@ from types import SimpleNamespace
 
 import pytest
 from agent_comms.execution.pi_vocabulary import LowThinkingLevel
+from agent_comms.installer.harness_install import InstalledHarness
 from agent_comms.messaging.display_references import ProjectReferences
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.agent_settings import AgentSettings
+from agent_comms.registry.agent_settings import AgentSettings, setting_paths
 from agent_comms.registry.agent_settings_wire import (
     AgentSettingsScope,
     ChannelSettingsScope,
@@ -54,6 +55,10 @@ from toad.qt.placement import QtSettingsProperties, sourced_form
 from toad.qt.sidebar_panel import QtSidebarPanelFrame
 from toad.qt.settings_screen import QtSettingsScreen
 from toad.qt.theme import current_scheme
+
+# Each installed CLI's model group on the agent-settings root, which Core reads where the
+# model catalogue reads it (Global, Project, Thread).
+CLI_GROUPS = [harness.declared_name for harness in InstalledHarness.members_with(InstalledHarness)]
 
 
 def scope_field(form: ParameterFormManager, path: str):
@@ -102,11 +107,12 @@ def test_agent_settings_chain_inheritance_provenance_reset_and_forms(
         assert chain.scopes == (global_scope, project_scope, channel_scope, thread_scope)
         thread_state = chain.state_for(thread_scope)
 
-        # Both Qt (the sidebar panel's form) and Textual render all 14 GlobalAgentSettings
-        # fields (thread + cli_inbox + rule_gate), each a choice where the TUI offers one.
+        # Both Qt (the sidebar panel's form) and Textual render every GlobalAgentSettings
+        # field (thread + cli_inbox + rule_gate + each installed CLI's model group), each a
+        # choice where the TUI offers one.
         qt_form = sourced_form(thread_state)
         tui_form = ObjectFormView.whole(thread_state)
-        assert len(tui_form.values) == 14
+        assert len(tui_form.values) == len(setting_paths())
         assert isinstance(tui_form.values["thread.model"].editor, ChoicesEditor)
         assert isinstance(tui_form.values["thread.thinking_level"].editor, ChoicesEditor)
         assert isinstance(tui_form.values["thread.service_tier"].editor, EnumEditor)
@@ -216,9 +222,10 @@ def test_qt_settings_panel_shows_the_agent_groups_core_reads_and_round_trips_sco
         assert panel.scope_combo.currentText() == "Thread toad-qt"
         assert agent_form(panel) is not None
 
-        # At the thread scope Core reads only its rule gate: the thread group (read as
+        # At the thread scope Core reads its rule gate and each installed CLI's model group
+        # (the catalogue a picker on the thread reads): the thread group (read as
         # Global -> Project, the default for a new thread) and cli_inbox (read nowhere) stay off.
-        assert [group.path.value for group in panel.agent_groups()] == ["rule_gate"]
+        assert [group.path.value for group in panel.agent_groups()] == ["rule_gate", *CLI_GROUPS]
         assert [form.state for form in panel._forms if form.state is panel.agent_state()]
 
         # A thread can sit in several channels, so Core reads none of these groups at one.
@@ -227,7 +234,8 @@ def test_qt_settings_panel_shows_the_agent_groups_core_reads_and_round_trips_sco
 
         # Switch to Project scope and edit thinking_level -> persists to Core and cascades to Thread.
         panel.select_scope(ProjectSettingsScope("agent-comms"))
-        assert [group.path.value for group in panel.agent_groups()] == ["thread", "rule_gate"]
+        assert [group.path.value for group in panel.agent_groups()] == [
+            "thread", "rule_gate", *CLI_GROUPS]
         thinking, _label = scope_field(agent_form(panel), "thread.thinking_level")
         thinking.setCurrentIndex(thinking.findText("low"))
         await asyncio.gather(*tuple(panel._tasks))

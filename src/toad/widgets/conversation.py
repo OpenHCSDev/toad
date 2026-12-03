@@ -4,6 +4,7 @@ import asyncio
 import io
 import os.path
 import shlex
+import subprocess
 from abc import ABC, abstractmethod
 from contextlib import suppress
 from dataclasses import dataclass
@@ -94,7 +95,7 @@ from toad.client.submission import SubmissionStart
 from toad.category_filter import CategoryFilterView
 from toad.command_catalog import AddressesItsThread, ReadsCommandCatalog
 from toad.client.model_selection import ThreadModelPicking, ThreadModelState
-from toad.widgets.comms_command_dialog import ThreadModelChoiceDialog
+from toad.widgets.comms_command_dialog import ThreadModelChoiceDialog, ThreadModelPicker
 from toad.command_target_scope import CommandTargetScope
 from toad.conversation_actions import ConversationAction, WindowAction
 from toad.conversation_comms_handlers import ConversationCommsHandlers
@@ -1707,13 +1708,20 @@ class Conversation(
     def open_team(self, teammate: str) -> None:
         self.app.push_screen(TeamPage(teammate))
 
-    def open_model_picker(self, state: ThreadModelState) -> None:
-        self.run_worker(partial(self.choose_thread_model, state), group="model-pick", exclusive=True)
+    def open_model_picker(self, state: ThreadModelState) -> ThreadModelPicker:
+        dialog = ThreadModelChoiceDialog(state, self.model_history_scope)
+        self.run_worker(partial(self.choose_thread_model, dialog), group="model-pick", exclusive=True)
+        return dialog.picker
 
-    async def choose_thread_model(self, state: ThreadModelState) -> None:
-        chosen = await self.app.push_screen_wait(ThreadModelChoiceDialog(state, self.model_history_scope))
-        if chosen is not None and self.is_attached:
-            await self.apply_thread_model_choice(chosen)
+    async def choose_thread_model(self, dialog: ThreadModelChoiceDialog) -> None:
+        picked = await self.app.push_screen_wait(dialog)
+        if picked is not None and self.is_attached:
+            await self.apply_thread_model_choice(picked)
+
+    async def run_sign_in(self, command: tuple[str, ...]) -> int:
+        """The sign-in takes the terminal while it runs, then the app comes back."""
+        with self.app.suspend():
+            return await asyncio.to_thread(subprocess.call, command)
 
     async def change_project(self, path: Path) -> None:
         await self.agent_binding.change_project(self, path)

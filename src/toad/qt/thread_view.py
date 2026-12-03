@@ -10,6 +10,9 @@ transcript.
 """
 from __future__ import annotations
 
+import asyncio
+import os
+import subprocess
 from abc import abstractmethod
 from collections.abc import Awaitable, Iterable, Sequence
 from typing import TYPE_CHECKING, ClassVar
@@ -34,7 +37,7 @@ from toad.qt.bound_view import QtBoundViewHost
 from toad.qt.composer import Composer
 from toad.qt.conversation import QtConversation
 from toad.qt.goal import QtGoalBar
-from toad.qt.model_selection import QtModelChoiceDialog
+from toad.qt.model_selection import QtThreadModelChoiceDialog, QtThreadModelSelection
 from toad.qt.transcript_fragments import QT_FRAGMENT_CLASSES
 from toad.qt.composer_strip import OperationalThreadStrip
 from toad.qt.prompt_stack import QtInputDeliveryDetails
@@ -78,27 +81,33 @@ class QtThreadView(
     """The title row every thread view shows at the top of its column."""
     question: QtQuestion | None = None
     interactive_dialog: QtInteractiveDialog | None = None
-    _model_dialog: QtModelChoiceDialog | None = None
+    _model_dialog: QtThreadModelChoiceDialog | None = None
 
-    def open_model_picker(self, state: ThreadModelState) -> None:
+    def open_model_picker(self, state: ThreadModelState) -> QtThreadModelSelection:
         """Qt's picker over Core's state for this thread: one dialog at a time."""
         if self._model_dialog is not None and shiboken6.isValid(self._model_dialog):
             self._model_dialog.raise_()
             self._model_dialog.activateWindow()
-            return
-        dialog = QtModelChoiceDialog.for_thread(state, self.model_history_scope, self.app)
+            return self._model_dialog.selection
+        dialog = QtThreadModelChoiceDialog(state, self.model_history_scope, self.app)
         self._model_dialog = dialog
         dialog.finished.connect(self._model_dialog_finished)
         dialog.open_picker()
+        return dialog.selection
+
+    async def run_sign_in(self, command: tuple[str, ...]) -> int:
+        """A window has no terminal of its own: the sign-in runs in this desktop's terminal
+        (`$TERMINAL`), and the picker reads every CLI's models again once it closes."""
+        return await asyncio.to_thread(subprocess.call, (os.environ["TERMINAL"], "-e", *command))
 
     def _model_dialog_finished(self, result: int) -> None:
         dialog, self._model_dialog = self._model_dialog, None
         if dialog is None:
             return
-        chosen = dialog.chosen
+        picked = dialog.picked
         dialog.deleteLater()
-        if result == int(QDialog.DialogCode.Accepted) and chosen is not None and shiboken6.isValid(self):
-            self.run_worker(partial(self.apply_thread_model_choice, chosen), group="model")
+        if result == int(QDialog.DialogCode.Accepted) and picked is not None and shiboken6.isValid(self):
+            self.run_worker(partial(self.apply_thread_model_choice, picked), group="model")
 
     @abstractmethod
     def composer_class(self) -> type[Composer]:

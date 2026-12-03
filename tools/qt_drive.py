@@ -2138,7 +2138,7 @@ class ModelScenario(Scenario):
     summary = ("open a CLI inbox thread whose Claude Code bridge reported its model, then a native "
                "thread: each status line names the model Core says it runs, the Coordination panel "
                "names the CLI's harness and model, and /model is offered and opens the picker with "
-               "the thread's pick marked current")
+               "the model the thread runs marked current, in its CLI's group once that CLI answers")
 
     def pickers(self) -> list[QtModelChoiceDialog]:
         return [dialog for dialog in self.app.findChildren(QtModelChoiceDialog) if dialog.isVisible()]
@@ -2164,19 +2164,26 @@ class ModelScenario(Scenario):
         await CommandCatalog.execute("/model", self.page)
         await until(self.pickers, f"{thread}'s model picker", tenths=150)
         picker = self.pickers()[0]
-        rows = [picker.selection.option_list.item(index).text()
-                for index in range(picker.selection.option_list.count())]
-        marked = [row for row in rows if row.startswith("✓ ")]
-        self.report(f"{step}-picker", marked=marked)
-        if marked != [current]:
-            raise AssertionError(f"{thread}'s picker marks {marked}, not {current!r}")
+
+        def marked() -> list[str]:
+            rows = (picker.selection.option_list.item(index).text()
+                    for index in range(picker.selection.option_list.count()))
+            return [row for row in rows if row.startswith("✓ ")]
+
+        try:
+            await until(lambda: marked() == [current], f"{thread}'s picker marking its model",
+                        tenths=150)
+        except TimeoutError:
+            raise AssertionError(f"{thread}'s picker marks {marked()}, not {current!r}") from None
+        self.report(f"{step}-picker", marked=marked())
         picker.reject()
         await until(lambda: not self.pickers(), "picker closed")
 
     async def run(self) -> None:
         await self.listed()
         await self.model_step("model-cli", "1-cli", "claude-opus-4-6 (Claude Code)",
-                              "✓ CLI inbox · cli-inbox", "Model: claude-opus-4-6 (Claude Code)")
+                              "✓ Opus 4.6 · claude_code:claude-opus-4-6",
+                              "Model: claude-opus-4-6 (Claude Code)")
         await self.model_step("model-native", "2-native", "anthropic/claude-opus-4-6",
                               "✓ anthropic/claude-opus-4-6", "Backend: Pi Native")
 
