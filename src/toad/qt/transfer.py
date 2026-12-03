@@ -13,7 +13,6 @@ from abc import abstractmethod
 from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import (
-    QComboBox,
     QDialog,
     QDialogButtonBox,
     QLabel,
@@ -25,6 +24,7 @@ from PySide6.QtWidgets import (
 from toad.client.connection import CapturedSource
 from toad.client.transfer_forms import ExportFormatInput, ExportScopeInput, ThreadImportForm, TransferForm, WireExportForm
 from toad.client.transfers import Transfer, TransferHost
+from toad.qt.menu import QtChoiceBox
 from toad.qt.metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
 
@@ -39,8 +39,8 @@ def _line(text: str = "", placeholder: str = "") -> QLineEdit:
     return line
 
 
-def _choices(options) -> QComboBox:
-    combo = QComboBox()
+def _choices(options) -> QtChoiceBox:
+    combo = QtChoiceBox()
     for label, value in options:
         combo.addItem(label, value)
     return combo

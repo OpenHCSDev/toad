@@ -10,17 +10,28 @@ It floats: a child of the window placed over the window's content and outside ev
 so opening or closing it moves nothing underneath. It is not a top-level window (a QMenu or
 a `Qt.Popup`): on Qt for Android every QWindow needs its own EGL surface, and a second one
 deadlocks the compositor.
+
+Every window Toad opens has one (the app window's, and each `PresentedWindow`'s), and every
+pick-one-of-N in Toad Qt lists its choices in it: `QtMenuChoice` opens a combo box's list
+here instead of in QComboBox's own pop-up window, and pyqt-reactive's forms build it
+too (`QtChoiceBox`, and the declared editors `QtMenuChoicesEditor` and `QtMenuEnumEditor`).
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+from enum import Enum
 from functools import partial
 
+from pyqt_reactive.forms.declared_editors import QtChoicesEditor, QtEnumEditor
+from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
+from pyqt_reactive.widgets.fitted_text import ElidedLine
+from pyqt_reactive.widgets.no_scroll_spinbox import NoScrollComboBox
 from PySide6.QtCore import QEvent, QObject, QRect, Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QApplication,
+    QComboBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -29,13 +40,15 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from python_introspect import AnnotationChoices
+from ui_theme.scheme import (
+    FloatHoverToneColour,
+    FloatToneColour,
+    MutedColour,
+    RuleColour,
+)
 
-from ui_theme.scheme import FloatHoverToneColour, FloatToneColour, MutedColour, RuleColour
-
-from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
-from pyqt_reactive.widgets.fitted_text import ElidedLine
 from toad.client import platform as toad_platform
-
 from toad.client.block_menu import BlockMenu
 from toad.client.input_modality import InputModality
 from toad.client.menu_entry import MenuEntry, MenuRowDisplay
@@ -124,13 +137,17 @@ class QtMenu(BlockMenu, QFrame):
     #: the rows elide within whichever is narrower.
     WIDEST = 420
 
-    def __init__(self, window: QWidget) -> None:
+    def __init__(self, window: QWidget, renderer: QtLineRenderer) -> None:
         super().__init__(window)
         self.setWindowFlags(Qt.WindowType.Widget)
         self.setObjectName("toad-menu")
         self.input_modality = platform_input()
+        self.renderer = renderer
         self._anchor = QRect()
         self._eating_release = False
+        # The combo box whose choices the rows are (`show_choices`); the menu itself while
+        # they are anything else.
+        self._choices_of: QWidget = self
         self._rows = QWidget()
         self._rows.setObjectName("toad-menu-rows")
         self._layout = QVBoxLayout(self._rows)
@@ -146,6 +163,7 @@ class QtMenu(BlockMenu, QFrame):
         outer.setSpacing(0)
         outer.addWidget(self._scroll)
         self.hide()
+        renderer.themed(self, partial(self.paint, renderer))
 
     @classmethod
     def of(cls, widget: QWidget) -> QtMenu:
@@ -177,6 +195,7 @@ class QtMenu(BlockMenu, QFrame):
         the window's coordinates: the button or the pressed point that asked for it), or at
         the top of the window with none. A selection runs the entry's action and dismisses
         the menu."""
+        self._choices_of = self
         delete_layout_widgets(self._layout)
         for entry in entries:
             self._layout.addWidget(QtMenuRow(entry, self, self._chose, parent=self._rows))
@@ -196,6 +215,7 @@ class QtMenu(BlockMenu, QFrame):
     ) -> None:
         """Show a nested inline control panel inside this same floating menu surface (with an
         optional Back row returning to the parent menu)."""
+        self._choices_of = self
         delete_layout_widgets(self._layout)
         if back is not None:
             back_entry = MenuEntry(label=f"← {title}", run=back, description="Back to menu")
@@ -207,6 +227,20 @@ class QtMenu(BlockMenu, QFrame):
         self.show()
         self.raise_()
         QApplication.instance().installEventFilter(self)
+
+    def show_choices(self, box: QComboBox, entries: Iterable[MenuEntry]) -> None:
+        """List `box`'s choices as `entries`, under it."""
+        self.show_entries(entries, self.anchor_of(box))
+        self._choices_of = box
+
+    @classmethod
+    def close_choices(cls, box: QComboBox) -> None:
+        """Close the menu of `box`'s window if it lists `box`'s choices; whatever else it shows
+        stays. A box hidden outside any window with a menu (before it is laid out, or as its
+        window goes) has no list open anywhere."""
+        for menu in QWidget.window(box).findChildren(cls, "toad-menu", Qt.FindChildOption.FindDirectChildrenOnly):
+            if menu._choices_of is box:
+                menu.hide()
 
     def place(self) -> None:
         """Under the anchor (or above it, where there is more room there and too little
@@ -271,3 +305,67 @@ class QtMenu(BlockMenu, QFrame):
     def _chose(self, entry: MenuEntry) -> None:
         self.hide()
         entry.run()
+
+
+class QtMenuChoice:
+    """Pick one of several choices: listed before a QComboBox class, it opens the combo box's
+    list in its window's pop-up menu (`QtMenu`), never in a window of its own, on every
+    platform. Every pick-one-of-N in Toad Qt is a member: `QtChoiceBox`, and pyqt-reactive's
+    declared editors `QtMenuChoicesEditor` and `QtMenuEnumEditor`.
+
+    QComboBox opens its list in a top-level pop-up window. On Qt for Android every window
+    gets its own EGL surface, and the first paint of one aborts the app ("Failed to acquire
+    deadlock protector for QAndroidPlatformOpenGLWindow::eglSurface()": Tristan's Pixel 8a,
+    2026-12-02, opening a settings drop-down). The window's menu opens inside the window, so
+    nothing makes a surface, and its rows scroll by finger like every scroll area.
+
+    A tap opens the list when the finger lifts, as Toad's buttons act, so a drag that starts
+    on the box scrolls the page under it instead of opening it. A pick sets the current index
+    and emits `activated`, as QComboBox's own list does; the keys that open QComboBox's list
+    (F4, Alt+Down, Space) open this one through `showPopup`.
+
+    It is a mixin, not a QComboBox subclass: a class with two Python subclasses of QComboBox
+    among its bases has its `paintEvent` entered while it is already painting (Shiboken's
+    diamond; "QPainter::begin: A paint device can only be painted by one painter at a time",
+    then a crash in `QWindowsStyle::drawComplexControl` for pyqt-reactive's placeholder)."""
+
+    def choice_entries(self) -> tuple[MenuEntry, ...]:
+        """One row per item, its text as the label."""
+        return tuple(MenuEntry(label=self.itemText(index), run=partial(self.pick, index))
+                     for index in range(self.count()))
+
+    def pick(self, index: int) -> None:
+        """Choose item `index`, as a tap on it in QComboBox's own list does."""
+        self.setCurrentIndex(index)
+        self.activated.emit(index)
+        self.textActivated.emit(self.itemText(index))
+
+    def showPopup(self) -> None:
+        QtMenu.of(self).show_choices(self, self.choice_entries())
+
+    def hidePopup(self) -> None:
+        QtMenu.close_choices(self)
+
+    def mousePressEvent(self, event) -> None:
+        """QComboBox opens its list on the press; this one waits for the tap to end."""
+        event.accept()
+
+    def mouseReleaseEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.showPopup()
+        event.accept()
+
+
+class QtChoiceBox(QtMenuChoice, NoScrollComboBox):
+    """Toad's combo box: every choice Toad builds itself (the panel picker, the Settings
+    scope, the transfer forms), and every pyqt-reactive form's choice field (`ChoiceBox`),
+    with pyqt-reactive's placeholder and inherited-value preview."""
+
+
+class QtMenuChoicesEditor(QtMenuChoice, QtChoicesEditor, shows=(AnnotationChoices,)):
+    """A declared form's choice editor, its list in the window's menu. Shown below
+    pyqt-reactive's editor for the same declaration, it is the one the form builds."""
+
+
+class QtMenuEnumEditor(QtMenuChoice, QtEnumEditor, shows=(Enum,)):
+    """A declared form's enum editor, its list in the window's menu."""

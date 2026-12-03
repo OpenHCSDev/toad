@@ -20,7 +20,6 @@ from agent_comms.cli_support.cli_failures import CLI_FAILURES
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QApplication,
-    QComboBox,
     QFrame,
     QLabel,
     QScrollArea,
@@ -48,10 +47,11 @@ from toad.client.sidebar_panels import ActionPropertiesPanel, ViewActionsPanel
 from toad.qt.command_form import QtCommandForm
 from toad.qt.context_panel import QtContextExplorer
 from toad.qt.coordination_panel import QtCoordinationStatus
-from toad.qt.menu import QtMenuRow, platform_input
+from toad.qt.menu import QtChoiceBox, QtMenuRow, platform_input
 from toad.qt.metrics import delete_layout_widgets
 from toad.qt.plan_panel import QtPlan
 from toad.qt.project_panel import QtProjectPanel
+from toad.qt.scrolled_page import QtScrolledPage
 from toad.qt.sidebar_panel import QtPanelEntry, QtPanelMenu, QtSidebarPanelFrame, QtSidebarShell
 from toad.qt.thread_comms_panel import QtThreadCommsPanel
 from toad.thread_identity import SessionIdentity
@@ -91,18 +91,15 @@ def finish_typing(form: QWidget | None) -> None:
         focused.clearFocus()
 
 
-class QtSessionProperties(SessionSettingsPanel, QWidget, metaclass=PyQtWidgetMeta):
+class QtSessionProperties(SessionSettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMeta):
     """The bound agent session's advertised settings as a settings-pane page, as Textual's
     `AgentProperties`: OpenHCS's form over what the agent advertised, each change sent back
-    as the agent's own selection event. The page is rebuilt when the agent advertises again
-    or the view binds another agent."""
+    as the agent's own selection event, the page scrolling as one (`QtScrolledPage`). The
+    page is rebuilt when the agent advertises again or the view binds another agent."""
 
     def __init__(self, view, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowFlags(Qt.WindowType.Widget)
         self.view = view
-        self._column = QVBoxLayout(self)
-        self._column.setContentsMargins(0, 0, 0, 0)
         self._form: ParameterFormManager | None = None
         self._state: ObjectState | None = None
         self._subscription = None
@@ -125,18 +122,18 @@ class QtSessionProperties(SessionSettingsPanel, QWidget, metaclass=PyQtWidgetMet
     def build(self) -> None:
         if self._state is not None:
             self._state.off_state_changed(self._selected)
-        delete_layout_widgets(self._column)
+        delete_layout_widgets(self.column)
         self._state = self.session_state(self.view.agent_binding.configuration)
         if not self._state.parameters:
             self._form = None
-            empty = QLabel(self.empty_text, self)
+            empty = QLabel(self.empty_text, self.widget())
             empty.setWordWrap(True)
             empty.setEnabled(False)
-            self._column.addWidget(empty)
-            self._column.addStretch(1)
+            self.column.addWidget(empty)
+            self.column.addStretch(1)
             return
         self._form = object_form(self._state)
-        self._column.addWidget(self._form, 1)
+        self.column.addWidget(self._form, 1)
         self._state.on_state_changed(self._selected)
 
     def _selected(self, paths: set[str]) -> None:
@@ -246,14 +243,13 @@ class QtViewActions(ViewActionsPanel, QScrollArea, metaclass=PyQtWidgetMeta):
         self.deleteLater()
 
 
-class QtSettingsProperties(SettingsPanel, QWidget, metaclass=PyQtWidgetMeta):
+class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMeta):
     """The Settings page in Qt: the scope selector, then each section of the chosen scope,
     each form drawn by OpenHCS's `ParameterFormManager` with the TUI's source line under each
-    label. The page scrolls when it outgrows the sidebar."""
+    label. The whole page scrolls as one (`QtScrolledPage`), the scope selector with it."""
 
     def __init__(self, app, view, renderer, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowFlags(Qt.WindowType.Widget)
         self.init_settings(app, view)
         self._renderer = renderer
         self._loaded = False
@@ -264,27 +260,18 @@ class QtSettingsProperties(SettingsPanel, QWidget, metaclass=PyQtWidgetMeta):
         self._section: tuple[QtSidebarPanelFrame, QVBoxLayout, list] | None = None
         self._unbuilt: list[tuple[QtSidebarPanelFrame, QVBoxLayout, list]] = []
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(6)
-
-        self.scope_combo = QComboBox(self)
+        self.column.setSpacing(6)
+        self.scope_combo = QtChoiceBox(self.widget())
         self.scope_combo.setSizeAdjustPolicy(
-            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+            QtChoiceBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
         self.scope_combo.setMinimumContentsLength(8)
         self.scope_combo.activated.connect(self._scope_activated)
-        layout.addWidget(self.scope_combo)
-
-        self.scroll = QScrollArea(self)
-        self.scroll.setWidgetResizable(True)
-        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
-        self.sections_body = QWidget()
-        self.sections_layout = QVBoxLayout(self.sections_body)
+        self.column.addWidget(self.scope_combo)
+        self.sections_layout = QVBoxLayout()
         self.sections_layout.setContentsMargins(0, 0, 0, 0)
         self.sections_layout.addStretch(1)
-        self.scroll.setWidget(self.sections_body)
-        layout.addWidget(self.scroll, 1)
+        self.column.addLayout(self.sections_layout, 1)
         self.show_page()
 
     def showEvent(self, event) -> None:  # type: ignore[override]
@@ -328,7 +315,7 @@ class QtSettingsProperties(SettingsPanel, QWidget, metaclass=PyQtWidgetMeta):
         layout = QVBoxLayout(body)
         layout.setContentsMargins(0, 0, 0, 0)
         frame = QtSidebarPanelFrame(self.section_spec(title), body, self.section_state,
-                                    self.section_collapsed(title), self.sections_body)
+                                    self.section_collapsed(title), self.widget())
         self.sections_layout.insertWidget(self.sections_layout.count() - 1, frame)
         self._section = (frame, layout, [])
         self._unbuilt.append(self._section)
