@@ -10,9 +10,6 @@ transcript.
 """
 from __future__ import annotations
 
-import asyncio
-import os
-import subprocess
 from abc import abstractmethod
 from collections.abc import Awaitable, Iterable, Sequence
 from typing import TYPE_CHECKING, ClassVar
@@ -24,6 +21,7 @@ from PySide6.QtWidgets import QDialog, QVBoxLayout
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.widgets.fitted_text import ElidedLine
 from toad.client.model_selection import ThreadModelPicking, ThreadModelState
+from toad.client.platform import host
 from toad.client.session_tracker import SessionDetails
 from toad.transcript_scope import TranscriptScope
 
@@ -96,9 +94,10 @@ class QtThreadView(
         return dialog.selection
 
     async def run_sign_in(self, command: tuple[str, ...]) -> int:
-        """A window has no terminal of its own: the sign-in runs in this desktop's terminal
-        (`$TERMINAL`), and the picker reads every CLI's models again once it closes."""
-        return await asyncio.to_thread(subprocess.call, (os.environ["TERMINAL"], "-e", *command))
+        """A window has no terminal of its own: the sign-in runs in the terminal the platform
+        opens (`Platform.in_terminal`), and the picker reads every CLI's models again once it
+        closes."""
+        return await self.run_program(host.in_terminal(command))
 
     def _model_dialog_finished(self, result: int) -> None:
         dialog, self._model_dialog = self._model_dialog, None

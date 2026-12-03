@@ -625,6 +625,13 @@ class ThreadModelPicking(ThreadConversationCommands):
         """Run a sign-in program on this machine, where Core runs, for the person to answer;
         its exit status."""
 
+    @staticmethod
+    async def run_program(command: tuple[str, ...]) -> int:
+        """``command`` as a child of this process, awaited without holding a thread: a sign-in
+        waits on a person for minutes, and the shared executor's workers deliver Core's answers."""
+        child = await asyncio.create_subprocess_exec(*command)
+        return await child.wait()
+
     async def apply_thread_model_choice(self, pick: ThreadModelPick) -> ModelChanged:
         request = pick.request(self.thread_identity.thread_name())
         result = await self.app.preparation.run_thread(
