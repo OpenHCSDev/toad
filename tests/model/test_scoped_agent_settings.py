@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from agent_comms.execution.pi_vocabulary import LowThinkingLevel, ServiceTier
+from agent_comms.execution.pi_vocabulary import LowThinkingLevel
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import (
@@ -86,12 +86,9 @@ def test_agent_settings_chain_inheritance_provenance_reset_and_forms(
     channel_scope = ChannelSettingsScope("agent-comms", "#comms")
     thread_scope = ThreadSettingsScope("agent-comms", "toad-qt")
 
-    core_settings.update_scope(
-        project_scope,
-        {"thread.thinking_level": "low", "cli_inbox.transport": "zmq_tcp"},
-    )
+    core_settings.update_scope(project_scope, {"thread.thinking_level": "low"})
     core_settings.update_scope(channel_scope, {"rule_gate.mode": "full"})
-    core_settings.update_scope(thread_scope, {"thread.service_tier": "priority"})
+    core_settings.update_scope(thread_scope, {"rule_gate.owner_prompts": 3})
 
     projection = core_settings.projection(thread_scope, channel="#comms")
     emitted: list[tuple[AgentSettingsScope, dict[str, object]]] = []
@@ -118,10 +115,10 @@ def test_agent_settings_chain_inheritance_provenance_reset_and_forms(
 
         assert thread_state.get_resolved_value("thread.thinking_level") is LowThinkingLevel
         assert thread_state.get_resolved_value("rule_gate.mode") is FullDealMode
-        assert thread_state.get_resolved_value("thread.service_tier") is ServiceTier.PRIORITY
+        assert thread_state.get_resolved_value("rule_gate.owner_prompts") == 3
         assert source_line(qt_form, "thread.thinking_level") == "Inherited from Project agent-comms"
         assert source_line(qt_form, "rule_gate.mode") == "Inherited from Channel #comms"
-        assert source_line(qt_form, "thread.service_tier") == "Override for Thread toad-qt"
+        assert source_line(qt_form, "rule_gate.owner_prompts") == "Override for Thread toad-qt"
         assert source_line(qt_form, "rule_gate.audit") == "Built-in default"
 
         # Edit thread.model -> emits only thread scope and updates provenance live.
