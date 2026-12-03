@@ -86,8 +86,7 @@ def test_agent_settings_chain_inheritance_provenance_reset_and_forms(
     channel_scope = ChannelSettingsScope("agent-comms", "#comms")
     thread_scope = ThreadSettingsScope("agent-comms", "toad-qt")
 
-    core_settings.update_scope(project_scope, {"thread.thinking_level": "low"})
-    core_settings.update_scope(channel_scope, {"rule_gate.mode": "full"})
+    core_settings.update_scope(project_scope, {"thread.thinking_level": "low", "rule_gate.mode": "full"})
     core_settings.update_scope(thread_scope, {"rule_gate.required_reads": "off"})
 
     projection = core_settings.projection(thread_scope, channel="#comms")
@@ -117,7 +116,7 @@ def test_agent_settings_chain_inheritance_provenance_reset_and_forms(
         assert thread_state.get_resolved_value("rule_gate.mode") is FullDealMode
         assert thread_state.get_resolved_value("rule_gate.required_reads") is OffRuleCheckPolicy
         assert source_line(qt_form, "thread.thinking_level") == "Inherited from Project agent-comms"
-        assert source_line(qt_form, "rule_gate.mode") == "Inherited from Channel #comms"
+        assert source_line(qt_form, "rule_gate.mode") == "Inherited from Project agent-comms"
         assert source_line(qt_form, "rule_gate.required_reads") == "Override for Thread toad-qt"
         assert source_line(qt_form, "rule_gate.audit") == "Built-in default"
 
@@ -215,6 +214,10 @@ def test_qt_settings_panel_shows_the_agent_groups_core_reads_and_round_trips_sco
         # Global -> Project, the default for a new thread) and cli_inbox (read nowhere) stay off.
         assert [group.path.value for group in panel.agent_groups()] == ["rule_gate"]
         assert [form.state for form in panel._forms if form.state is panel.agent_state()]
+
+        # A thread can sit in several channels, so Core reads none of these groups at one.
+        panel.select_scope(ChannelSettingsScope("agent-comms", "#comms"))
+        assert [group.path.value for group in panel.agent_groups()] == []
 
         # Switch to Project scope and edit thinking_level -> persists to Core and cascades to Thread.
         panel.select_scope(ProjectSettingsScope("agent-comms"))
