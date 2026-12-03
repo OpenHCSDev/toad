@@ -149,10 +149,11 @@ class QtModelSelection(
     def search_query(self) -> str:
         return self.search_input.text()
 
-    def clear_search(self) -> None:
+    def restart_search(self) -> None:
         self.search_input.blockSignals(True)
         self.search_input.clear()
         self.search_input.blockSignals(False)
+        self.search_input.setFocus()
 
     def highlighted_model_id(self) -> str | None:
         current_item = self.option_list.currentItem()
@@ -249,7 +250,6 @@ class QtThreadModelSelection(ThreadModelSelection, QtModelSelection):
         *,
         on_picked: Callable[[ThreadModelPick], None],
         on_dismiss: Callable[[], None],
-        on_connect: Callable[[], None],
         parent: QWidget | None = None,
     ) -> None:
         self.model_state = model_state
@@ -258,7 +258,7 @@ class QtThreadModelSelection(ThreadModelSelection, QtModelSelection):
         super().__init__(
             on_selected=self.select_model,
             on_dismiss=on_dismiss,
-            on_connect=on_connect,
+            on_connect=self.connect_provider,
             parent=parent,
         )
 
@@ -321,7 +321,6 @@ class QtThreadModelChoiceDialog(QtModelChoiceDialog):
                 history_scope,
                 on_picked=self._accept_pick,
                 on_dismiss=self.reject,
-                on_connect=self._connect_provider,
                 parent=dialog,
             ),
             parent,

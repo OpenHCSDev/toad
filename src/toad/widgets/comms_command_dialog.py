@@ -144,18 +144,14 @@ class ThreadModelPicker(ThreadModelSelection, ModelSelection):
     def dismiss_control(self) -> None:
         self.screen.dismiss(None)
 
-    def connect_provider(self) -> None:
-        self.app.notify("Run provider login from a terminal to connect a provider",
-                        title="Provider login", markup=False)
-
 
 class ThreadModelChoiceDialog(ShadedScreen, CenteredScreen, ModalScreen[ThreadModelPick]):
     def __init__(self, model_state: ThreadModelState, history_scope: str):
         super().__init__()
-        self.model_state, self.history_scope = model_state, history_scope
+        self.picker = ThreadModelPicker(model_state, history_scope)
 
     def compose(self):
-        yield ThreadModelPicker(self.model_state, self.history_scope)
+        yield self.picker
 
 
 class ViewAction(WidgetAction, affix="Action"):

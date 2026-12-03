@@ -15,16 +15,18 @@ inherit these bases and supply only native widgets.
 
 from __future__ import annotations
 
+import asyncio
+import shlex
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cached_property, partial
 from itertools import pairwise
 from time import time_ns
-from typing import Protocol
+from typing import ClassVar, Protocol
 
 from agent_comms.acp_extension import CoordinationChangedUpdate
-from agent_comms.installer.model_listing import CatalogModel, CliModels, ModelOption
+from agent_comms.installer.model_listing import CatalogChoice, CatalogModel, CliModels, ModelOption
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.threads import ModelChoice as CoreModelChoice
 from agent_comms.transport.tools.commands import CommsModelTool, ModelChanged, NamedSubject
@@ -176,8 +178,8 @@ class ModelSelectionCore:
     def search_query(self) -> str: ...
 
     @abstractmethod
-    def clear_search(self) -> None:
-        """Empty the search text without announcing a change."""
+    def restart_search(self) -> None:
+        """Empty the search text, without announcing a change, and type there next."""
 
     @abstractmethod
     def highlighted_model_id(self) -> str | None: ...
@@ -341,13 +343,22 @@ class ThreadModelState:
     configuration: CoordinationChangedUpdate
 
     @classmethod
-    def read(cls, core, thread: str) -> ThreadModelState:
+    def read(cls, core, thread: str, *, refresh: bool = False) -> ThreadModelState:
         """Both reads Core answers for any thread, native or CLI inbox (blocking: call it off
-        the frontend's loop)."""
+        the frontend's loop). Core answers at once, each CLI as far as it has answered;
+        ``refresh`` asks every CLI again."""
         return cls(
-            core.call(CommsModelCatalogTool(thread=thread)).instances,
+            core.call(CommsModelCatalogTool(thread=thread, refresh=refresh)).instances,
             core.call(CommsThreadConfigurationTool(thread=thread)),
         )
+
+    @property
+    def pending(self) -> bool:
+        """Whether some CLI has not answered yet, so the picker reads again."""
+        return any(cli.listing.pending() for cli in self.instances)
+
+    def instance(self, name: str) -> CliModels:
+        return next(cli for cli in self.instances if cli.name == name)
 
     @property
     def choices(self) -> tuple[CatalogModel, ...]:
@@ -371,10 +382,15 @@ class ThreadModelState:
     def current(self) -> str:
         return self.configuration.model
 
+    @cached_property
+    def forking(self) -> frozenset[str]:
+        """The picks Core's one fork rule forks, asked once per model of this catalogue."""
+        return frozenset(value for value in self.models
+                         if FieldCodec.decode(CoreModelChoice, value).crosses_provider_from(
+                             self.configuration.declared_model))
+
     def forks(self, model_id: str) -> bool:
-        """Core's one fork rule, asked of the thread's declared model."""
-        return FieldCodec.decode(CoreModelChoice, model_id).crosses_provider_from(
-            self.configuration.declared_model)
+        return model_id in self.forking
 
 
 @dataclass(frozen=True)
@@ -441,8 +457,8 @@ class PickingModel(PickStep):
             rows.extend(HeadingRow(cli.name) for cli in state.instances[group:group + 1]
                         if group != before)
             rows.append(ModelRow(entry))
-        rows.extend(HeadingRow(f"{cli.name} · {reason}") for cli in state.instances
-                    for reason in cli.listing.unlisted_reasons())
+        rows.extend(HeadingRow(f"{cli.name} · {note}") for cli in state.instances
+                    for note in cli.listing.notes())
         return rows
 
     def select(self, selection: ThreadModelSelection, value: str) -> None:
@@ -466,9 +482,7 @@ class PickingOption(PickStep):
         if not self.remaining:
             selection.choose_pick(self.pick)
             return
-        selection.step = self
-        selection.clear_search()
-        selection.filter_models(ResetsHighlight())
+        selection.show_step(self)
 
     def choices(self, state: ThreadModelState) -> tuple[ModelChoice, ...]:
         return self.option.choices
@@ -486,11 +500,46 @@ class PickingOption(PickStep):
                       self.remaining[1:]).advance(selection)
 
 
+class PickingSignIn(PickStep):
+    """Connect a provider: each installed CLI, by the program that signs in to the provider
+    its picks run on. The program runs where Core runs."""
+
+    def choices(self, state: ThreadModelState) -> tuple[ModelChoice, ...]:
+        return tuple(CatalogChoice(name=cli.name, value=cli.name, description=shlex.join(cli.login))
+                     for cli in state.instances)
+
+    def current(self, state: ThreadModelState) -> str:
+        return ""
+
+    def rows(self, state: ThreadModelState, ranked: list[RankedModel]) -> list[PickerRow]:
+        return [HeadingRow("Connect a provider"), *(ModelRow(entry) for entry in ranked)]
+
+    def select(self, selection: ThreadModelSelection, value: str) -> None:
+        selection.show_step(PickingModel())
+        selection.picking.sign_in_from(selection, selection.model_state.instance(value))
+
+
 class ThreadModelSelection(ModelSelectionCore):
     """The model picker a thread tab opens, in every frontend, over a `ThreadModelState`."""
 
     model_state: ThreadModelState
     step: PickStep = PickingModel()
+    # The thread tab that opened this picker: it reads Core, signs in and applies the pick.
+    picking: ThreadModelPicking
+
+    def catalogue_changed(self, state: ThreadModelState) -> None:
+        """Core's catalogue as read again: each CLI that answered since fills in."""
+        self.model_state = state
+        if self.selection_active:
+            self.filter_models(KeepsHighlight())
+
+    def show_step(self, step: PickStep) -> None:
+        self.step = step
+        self.restart_search()
+        self.filter_models(ResetsHighlight())
+
+    def connect_provider(self) -> None:
+        self.show_step(PickingSignIn())
 
     @property
     def choices(self) -> tuple[ModelChoice, ...]:
@@ -523,6 +572,8 @@ class ThreadModelPicking(ThreadConversationCommands):
     Core's comms_model, which forks a pick that crosses providers."""
 
     model_history_scope: str
+    # How often an open picker reads Core again while some CLI has not answered.
+    catalogue_follow_seconds: ClassVar[float] = 0.25
 
     def focus_model_choice(self) -> None:
         """`/model` and a click on the footer's model."""
@@ -530,14 +581,49 @@ class ThreadModelPicking(ThreadConversationCommands):
             lambda thread: self.run_worker(partial(self.read_model_state, thread), group="model"),
             lambda: self.flash_error("This tab has no thread to choose a model for"))
 
+    async def catalogue(self, thread: str, *, refresh: bool = False) -> ThreadModelState:
+        return await self.app.preparation.run_thread(lambda: ThreadModelState.read(
+            self.app.coordination_access.open_current().core, thread, refresh=refresh))
+
     async def read_model_state(self, thread: str) -> None:
-        state = await self.app.preparation.run_thread(
-            lambda: ThreadModelState.read(self.app.coordination_access.open_current().core, thread))
-        self.open_model_picker(state)
+        """Open on Core's catalogue as it stands, then fill each CLI in as it answers."""
+        picker = self.open_model_picker(await self.catalogue(thread))
+        picker.picking = self
+        await self.follow_catalogue(thread, picker)
+
+    async def follow_catalogue(self, thread: str, picker: ThreadModelSelection) -> None:
+        while picker.model_state.pending and picker.selection_active:
+            await asyncio.sleep(self.catalogue_follow_seconds)
+            picker.catalogue_changed(await self.catalogue(thread))
 
     @abstractmethod
-    def open_model_picker(self, state: ThreadModelState) -> None:
+    def open_model_picker(self, state: ThreadModelState) -> ThreadModelSelection:
         """Show this frontend's picker over ``state``; a pick calls `apply_thread_model_choice`."""
+
+    def sign_in_from(self, picker: ThreadModelSelection, cli: CliModels) -> None:
+        self.run_worker(partial(self.sign_in, picker, cli), group="model-sign-in")
+
+    async def sign_in(self, picker: ThreadModelSelection, cli: CliModels) -> None:
+        """Run ``cli``'s sign-in where Core runs, then ask every CLI for its models again. A
+        client that reaches Core from another machine cannot run it, and says where to."""
+        command = shlex.join(cli.login)
+        code = await self.app.coordination_access.connection.agent_processes.start(
+            partial(self.run_sign_in, cli.login),
+            partial(self.signed_in_elsewhere, command))
+        if code:
+            self.flash_error(f"{cli.name} sign-in ended with status {code}: {command}")
+        thread = self.thread_identity.thread_name()
+        picker.catalogue_changed(await self.catalogue(thread, refresh=True))
+        await self.follow_catalogue(thread, picker)
+
+    async def signed_in_elsewhere(self, command: str, reason: str) -> int:
+        self.flash_error(f"{reason} Sign in there: {command}")
+        return 0
+
+    @abstractmethod
+    async def run_sign_in(self, command: tuple[str, ...]) -> int:
+        """Run a sign-in program on this machine, where Core runs, for the person to answer;
+        its exit status."""
 
     async def apply_thread_model_choice(self, pick: ThreadModelPick) -> ModelChanged:
         request = pick.request(self.thread_identity.thread_name())

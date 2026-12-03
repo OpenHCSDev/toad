@@ -216,9 +216,10 @@ class ModelSelection(
     def search_query(self) -> str:
         return self.search_input.value
 
-    def clear_search(self) -> None:
+    def restart_search(self) -> None:
         with self.search_input.prevent(Input.Changed):
             self.search_input.value = ""
+        self.search_input.focus(scroll_visible=False)
 
     def highlighted_model_id(self) -> str | None:
         highlighted = self.option_list.highlighted_option
