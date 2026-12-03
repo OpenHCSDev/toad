@@ -28,7 +28,7 @@ dependencies = [
     "typing-extensions>=4.15.0",
     "format-currency>=0.0.10",
     "agent-comms",
-    "metaclass-registry @ git+https://github.com/OpenHCSDev/metaclass-registry@main",
+    "metaclass-registry",
     "agent-client-protocol==0.12.1",
     "ui-theme",
     "formbridge",
@@ -52,6 +52,7 @@ pyqt-reactive = { git = "https://github.com/OpenHCSDev/PyQT-reactive.git", branc
 textual-image = { git = "https://github.com/OpenHCSDev/textual-image.git", branch = "main" }
 textual-diff-view = { git = "https://github.com/OpenHCSDev/textual-diff-view.git", branch = "main" }
 objectstate = { git = "https://github.com/OpenHCSDev/objectstate.git", branch = "main" }
+metaclass-registry = { git = "https://github.com/OpenHCSDev/metaclass-registry.git", branch = "main" }
 
 [project.scripts]
 toad = "toad.cli:main"
