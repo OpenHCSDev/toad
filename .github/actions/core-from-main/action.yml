@@ -1,8 +1,8 @@
 name: Core from main
 description: >-
-  Toad tracks sibling branches declared in pyproject.toml. This refreshes those sources,
-  syncs the environment from that lock, and checks Core out at the commit the lock
-  resolved, so one run has one answer to which Core it runs.
+  Toad tracks sibling branches declared in pyproject.toml and uv.lock. This refreshes every
+  branch-tracking git source, syncs the environment from that lock, and checks Core out at
+  the commit the lock resolved, so one run has one answer to which Core it runs.
 inputs:
   path:
     description: Where to check Core out
@@ -12,15 +12,28 @@ runs:
   steps:
     - shell: bash
       run: |
-        python -m pip install uv==0.12.0
+        python - <<'PY'
+        import pathlib, subprocess, sys, tomllib
+        dev = tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']['optional-dependencies']['dev']
+        uv_req, = (r for r in dev if r.startswith('uv=='))
+        subprocess.run([sys.executable, '-m', 'pip', 'install', uv_req], check=True)
+        PY
     - id: core
       shell: bash
       run: |
         python - <<'PY'
-        import os, pathlib, subprocess, sys, tomllib
+        import os, pathlib, re, subprocess, sys, tomllib
+        from urllib.parse import parse_qs, urlsplit
+        lock = tomllib.loads(pathlib.Path('uv.lock').read_text())
         sources = tomllib.loads(pathlib.Path('pyproject.toml').read_text())['tool']['uv']['sources']
-        updates = [argument for name, source in sources.items() if 'branch' in source
-                   for argument in ('--upgrade-package', name)]
+        sha = re.compile(r'^[0-9a-f]{40}$')
+        tracked = dict.fromkeys(
+            [p['name'] for p in lock.get('package', [])
+             if (q := parse_qs(urlsplit(p.get('source', {}).get('git', '')).query))
+             and ('branch' in q or any(not sha.match(r) for r in q.get('rev', ())))]
+            + [name for name, source in sources.items() if 'branch' in source]
+        )
+        updates = [arg for name in tracked for arg in ('--upgrade-package', name, '--refresh-package', name)]
         subprocess.run(['uv', 'lock', '--python', sys.executable, *updates], check=True)
         subprocess.run(['uv', 'sync', '--python', sys.executable,
                         '--locked', '--all-extras', '--no-editable'], check=True)
