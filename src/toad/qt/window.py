@@ -782,8 +782,7 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         # QtMenu is the window's one pop-up menu (the application menu, the held/right-click
         # row menus, the bus-connect choices, a sort choice). It floats over the content as
         # a child of the window, in no layout, so opening it moves nothing (`QtMenu`).
-        self.menu_panel = QtMenu(self)
-        self.renderer.themed(self.menu_panel, lambda: self.menu_panel.paint(self.renderer))
+        self.menu_panel = QtMenu(self, self.renderer)
         # Bus switcher: inline overlay panel for the hamburger "Switch bus" entry.
         # Registered as a `BusListing` so `tailnet_answered` routes answers to it
         # while shown (same shape as Welcome, which is always registered).
