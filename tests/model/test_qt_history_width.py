@@ -229,7 +229,7 @@ def test_qt_summary_expands_to_fill_wider_viewport_and_thinking_is_not_capped_at
                                   RenderProcessPool(CoreConnection.helper_start))
     view = VirtualRowCanvas(delegate)
     view.setFont(font)
-    long_arg = " " + "/home/ts/wt/openhcs-sac-ci/openhcs/processing/backends/" * 4
+    long_arg = " " + "/workspace/project/processing/backends/" * 4
     tool_summary = Summary(
         (Span("· 🔧 ", MutedRole), Span("Run", ToolVerbRole), Span(long_arg, ToolArgumentRole)),
         kept=(Span(" · running", MutedRole),),
