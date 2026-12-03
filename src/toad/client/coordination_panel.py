@@ -99,9 +99,9 @@ class CoordinationStatusView:
         self.show_report(report)
 
     @property
-    @abstractmethod
     def coordination_access(self):
-        """The app's Core access."""
+        """The app's Core access; both heads hold their app as ``self.app``."""
+        return self.app.coordination_access
 
     @abstractmethod
     def start_read(self, read: Awaitable[None]) -> None:
