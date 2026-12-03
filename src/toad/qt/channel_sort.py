@@ -49,20 +49,15 @@ class QtSortButton[Order: DisplayOrder](SortControlBase[Order], QtTextButton, me
         self.sort_changed()
 
     def choice_entries(self) -> tuple[MenuEntry, ...]:
-        """The orders, then the settings this choice toggles, each with its current mark."""
+        """The orders, then the settings fields introspected from the declaration."""
         choices = self._form_type.choices
         orders = tuple(MenuEntry(label=choices.label(order), run=partial(self._picked, order))
                        for order in choices.choices())
-        toggles: list[MenuEntry] = []
-        for path in self.visibility_fields():
-            toggles.append(MenuEntry(
-                label=self.visibility_toggle_label(path),
-                run=partial(self._toggle_visibility, path)))
-            if self._can_reset_visibility(path):
-                toggles.append(MenuEntry(
-                    label=f"↩ Reset {path.bind(self.visibility_state()).label}",
-                    run=partial(self._reset_visibility, path)))
-        return orders + tuple(toggles)
+        toggles = tuple(
+            MenuEntry(label=label, run=action)
+            for action, label in self.settings_menu_items()
+        )
+        return orders + toggles
 
     def open_choices(self) -> None:
         QtMenu.of(self).show_entries(self.choice_entries(), QtMenu.anchor_of(self))
