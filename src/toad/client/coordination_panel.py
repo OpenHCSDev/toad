@@ -43,18 +43,17 @@ class CoordinationStateReport:
             configuration.connection.summary(), configuration.connection_lines(),
         )
 
-    def summary_text(self) -> str:
-        """Plain three-line summary — what the head says, without renderer-specific styling.
+    def wire_line(self) -> tuple[str, str, str]:
+        """The first line's label, bus root and persistence note; Textual colours the last two."""
+        return "Wire: ", self.wire_root, " · persistent"
 
-        A renderer that adds colour (Textual's `$text` / `$success`) assembles its styled
-        version from the component fields; the plain string lives here so both frontends
-        agree on what the head reads as text.
-        """
-        return (
-            f"Wire: {self.wire_root} · persistent\n"
-            f"Thread: {self.thread_name}\n"
-            f"{self.runtime}"
-        )
+    def detail_lines(self) -> str:
+        """The lines under the wire: the thread, then what runs it."""
+        return f"Thread: {self.thread_name}\n{self.runtime}"
+
+    def summary_text(self) -> str:
+        """The plain three-line summary both frontends read; Qt draws it as it is."""
+        return "".join(self.wire_line()) + "\n" + self.detail_lines()
 
     def tooltip_text(self) -> str:
         """The full-detail tooltip; identical on every frontend, so it lives here."""

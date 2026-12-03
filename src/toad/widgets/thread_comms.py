@@ -192,16 +192,9 @@ class CoordinationStatus(CoordinationStatusView, MutedText, NoPadding, ShowsThre
         self.run_worker(read, group="coordination", exclusive=True)
 
     def show_report(self, report: CoordinationStateReport) -> None:
-        # Textual colours the wire root and the persistence label; the words are the report's.
-        self.update(
-            Content.assemble(
-                "Wire: ",
-                (report.wire_root, "$text"),
-                (" · persistent", "$success"),
-                f"\nThread: {report.thread_name}",
-                f"\n{report.runtime}",
-            )
-        )
+        label, root, persistence = report.wire_line()
+        self.update(Content.assemble(
+            label, (root, "$text"), (persistence, "$success"), "\n" + report.detail_lines()))
         self.tooltip = report.tooltip_text()
 
 
