@@ -27,7 +27,6 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
     QDialogButtonBox,
-    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -39,6 +38,7 @@ from toad.qt.host import QtCommsHost
 import toad.qt.model_selection  # noqa: F401 - registers QtCatalogField for ModelConfigOption
 from toad.widget_contracts import DismissibleContract, SubmitsContract
 from toad.qt.presented_window import PresentedWindow
+from toad.qt.scrolled_page import QtScrolledPage
 
 
 class QtCommandForm(CommandFormCore, QWidget, DismissibleContract, SubmitsContract,
@@ -65,9 +65,8 @@ class QtCommandForm(CommandFormCore, QWidget, DismissibleContract, SubmitsContra
         self.confirmation.set_result(None)
         title = WrappedText(f"{definition.label} — {target}")
         self.form = DeclaredForm(self.state, host.theme.color_scheme)
-        scroll = QScrollArea(self)
-        scroll.setWidgetResizable(True)
-        scroll.setWidget(self.form)
+        scroll = QtScrolledPage(self)
+        scroll.column.addWidget(self.form)
         self.confirmation_text = WrappedText()
         self.confirmed = QCheckBox("I confirm this operation", self)
         self.confirmed.hide()

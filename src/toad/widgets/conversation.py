@@ -4,10 +4,11 @@ import asyncio
 import io
 import os.path
 import shlex
+import subprocess
 from abc import ABC, abstractmethod
 from contextlib import suppress
 from dataclasses import dataclass
-from functools import cached_property
+from functools import cached_property, partial
 from itertools import filterfalse
 from operator import attrgetter
 from pathlib import Path
@@ -93,6 +94,8 @@ from toad.client.conversation_sources import ConversationSources
 from toad.client.submission import SubmissionStart
 from toad.category_filter import CategoryFilterView
 from toad.command_catalog import AddressesItsThread, ReadsCommandCatalog
+from toad.client.model_selection import ThreadModelPicking, ThreadModelState
+from toad.widgets.comms_command_dialog import ThreadModelChoiceDialog, ThreadModelPicker
 from toad.command_target_scope import CommandTargetScope
 from toad.conversation_actions import ConversationAction, WindowAction
 from toad.conversation_comms_handlers import ConversationCommsHandlers
@@ -618,13 +621,13 @@ class ConversationSessionBinding(
         return self.operational_sources.goal_source(self)
 
     @property
-    def session_identity(self) -> SessionIdentity:
+    def thread_identity(self) -> SessionIdentity:
         """The thread this view's session is, or that it is bound to none."""
         return self.query_ancestor(SessionScope).thread_identity
 
     def goal_owner(self) -> ThreadIncarnation | None:
         """The thread incarnation whose goal this view shows, once its session names one."""
-        return self.session_identity.optional_thread_incarnation()
+        return self.thread_identity.optional_thread_incarnation()
 
     @property
     def coordination_root(self) -> str | None:
@@ -655,7 +658,7 @@ class ConversationSessionBinding(
 
     def apply_bound_agent(self, agent: AgentBase) -> None:
         self._update_model_info()
-        self.thread_status = agent.context_measurement.status()
+        self.thread_status = agent.status_text()
         if agent.ready:
             self.session_ready()
             self.call_later(self.goal_observation.invalidate)
@@ -1002,6 +1005,7 @@ class Conversation(
     ConversationSessionBinding,
     MenuConversation,
     ReadsCommandCatalog,
+    ThreadModelPicking,
     AddressesItsThread,
     AgentConversationCommands,
     SourcedConversation,
@@ -1608,7 +1612,7 @@ class Conversation(
 
     async def present_started_user_input(self, started) -> None:
         await self.post(UserInput(started.text, claim=StartedInputClaim(started),
-                                  headers=(self.session_identity.speaker().input(time()),)))
+                                  headers=(self.thread_identity.speaker().input(time()),)))
 
     def restore_composer_draft(self, text: str) -> None:
         self.prompt.restore_draft(text)
@@ -1704,8 +1708,20 @@ class Conversation(
     def open_team(self, teammate: str) -> None:
         self.app.push_screen(TeamPage(teammate))
 
-    def focus_model_choice(self) -> None:
-        self.prompt.model_switcher.focus()
+    def open_model_picker(self, state: ThreadModelState) -> ThreadModelPicker:
+        dialog = ThreadModelChoiceDialog(state, self.model_history_scope)
+        self.run_worker(partial(self.choose_thread_model, dialog), group="model-pick", exclusive=True)
+        return dialog.picker
+
+    async def choose_thread_model(self, dialog: ThreadModelChoiceDialog) -> None:
+        picked = await self.app.push_screen_wait(dialog)
+        if picked is not None and self.is_attached:
+            await self.apply_thread_model_choice(picked)
+
+    async def run_sign_in(self, command: tuple[str, ...]) -> int:
+        """The sign-in takes the terminal while it runs, then the app comes back."""
+        with self.app.suspend():
+            return await asyncio.to_thread(subprocess.call, command)
 
     async def change_project(self, path: Path) -> None:
         await self.agent_binding.change_project(self, path)
@@ -1897,11 +1913,11 @@ class Conversation(
         self.call_later(finish)
 
     async def present_user_input(self, text: str) -> None:
-        await self.post(UserInput(text, headers=(self.session_identity.speaker().input(time()),)))
+        await self.post(UserInput(text, headers=(self.thread_identity.speaker().input(time()),)))
 
     def response_block(self, fragment: str, delivery) -> AgentResponse:
         return AgentResponse(fragment, delivery=delivery,
-                             headers=(self.session_identity.speaker().text(time()),))
+                             headers=(self.thread_identity.speaker().text(time()),))
 
     def thought_block(self, fragment: str) -> AgentThought:
         return AgentThought(fragment)

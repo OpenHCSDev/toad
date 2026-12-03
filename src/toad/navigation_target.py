@@ -66,8 +66,8 @@ class NavigationTarget(DeclaredFamily, NavigationDestination, affix="Target"):
         """A destination without a configurable subject supplies no command context."""
         return ()
 
-    def agent_settings_target(self, view) -> tuple[AgentSettingsScope, str]:
-        """The Core agent-settings scope for this destination (Global by default)."""
+    def settings_target(self, view) -> tuple[AgentSettingsScope, str]:
+        """The settings scope for this destination (Global by default)."""
         return (GlobalSettingsScope(), "")
 
     def matches(self, target: NavigationTarget) -> bool:
@@ -130,7 +130,7 @@ class ThreadScopedSettings:
 
     name: str
 
-    def agent_settings_target(self, view) -> tuple[AgentSettingsScope, str]:
+    def settings_target(self, view) -> tuple[AgentSettingsScope, str]:
         project = Path(view.navigation_context.project_path).name
         scope: AgentSettingsScope = (
             ThreadSettingsScope(project, self.name)
@@ -235,7 +235,7 @@ class FeedTarget(ChannelLike, HistoryRouted):
 class ChannelTarget(ChannelLike, HistoryRouted):
     history_kind = ChannelConversation
 
-    def agent_settings_target(self, view) -> tuple[AgentSettingsScope, str]:
+    def settings_target(self, view) -> tuple[AgentSettingsScope, str]:
         project = Path(view.navigation_context.project_path).name
         if not project:
             return (GlobalSettingsScope(), "")

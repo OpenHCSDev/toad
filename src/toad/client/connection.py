@@ -106,6 +106,7 @@ from toad.client.agent_processes import AgentProcesses, NoAgentProcesses
 from toad.client.transcript_reader import CoordinationTranscriptReader
 from toad.client.bus_selection import BusChoice, ProfileArgument, hold_ui_profile, release_ui_grant
 from toad.client.host import CommsHost
+from toad.sidebar_changes import AllSidebarRows
 from toad.client.subscribers import NotificationSubscriber, SidebarSubscriber
 from toad.client.context_reads import ContextReads
 from toad.core.events import (
@@ -1407,6 +1408,12 @@ class CoordinationAccess(MroDispatch):
             view.present()
         self.events.publish(SidebarPresented())
 
+    def relist_sidebar(self) -> None:
+        """A channel's filters changed: every channel lists its threads again from the rows
+        already held."""
+        for view in self.showing_sidebar():
+            view.present(change=AllSidebarRows(), reorder=True)
+
     def take_sidebar_waiters(self, answered: ObserveSidebar) -> list[asyncio.Future[SidebarObservation]]:
         """Retire answered reads once, leaving other interests subscribed."""
         remaining, answered_waiters = [], []
@@ -1499,11 +1506,8 @@ class CoordinationAccess(MroDispatch):
                 view.notifications_reload()
 
     def sidebar_request(self) -> ObserveSidebar:
-        return ObserveSidebar(
-            self.app.project_dir,
-            self.app.sidebar_show_stopped,
-            self.app.sidebar_show_archived,
-        )
+        visibility = self.app.roster_visibility()
+        return ObserveSidebar(self.app.project_dir, visibility.stopped, visibility.archived)
 
     def update_sidebar_interest(self) -> None:
         wanted = self.sidebar_request() if self.showing_sidebar() or self.reference_views or self.sidebar_waiters else None

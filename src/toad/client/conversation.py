@@ -7,7 +7,7 @@ activity strip and prompt their view draws; each toolkit's view draws them.
 
 from __future__ import annotations
 
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from dataclasses import dataclass
 from functools import partial
@@ -23,8 +23,8 @@ from agent_comms.messaging.channel_targets import (
 )
 from agent_comms.messaging.channels import AllChannel
 from agent_comms.messaging.display_references import (
-    RetiredThreadReference,
-    ThreadDisplayReference,
+    ChannelReferenceReader,
+    DisplayReference,
     ThreadNames,
     ThreadReferenceReader,
 )
@@ -119,8 +119,8 @@ class ConversationKind(MessageDestination, DeclaredFamily, affix="Conversation")
     def historical_sessions(self, create_view: partial, references: ThreadNames):
         return create_view()
 
-    def unread(self, observation: SidebarObservation):
-        return observation.channel_unread(self.retained_target().name)
+    @abstractmethod
+    def unread(self, observation: SidebarObservation): ...
 
     def send_target(self) -> NamedTarget:
         return self.retained_target()
@@ -223,9 +223,38 @@ class ChannelHistory(ConversationKind, declared_name=None):
         return snapshot.mention_candidates(self.destination(snapshot.references).name)
 
 
+class ConversationLabel(ABC):
+    """A conversation tab's label: its formatted current name, or that name marked gone."""
+
+    @abstractmethod
+    def format(self, name: str) -> str: ...
+
+    def current(self, reference: DisplayReference) -> str:
+        return self.format(reference.name)
+
+    def retired(self, reference: DisplayReference) -> str:
+        return f"{self.format(reference.name)} (gone)"
+
+
+class ChannelLabel(ConversationLabel, ChannelReferenceReader[str]):
+    """A listed #channel tab: its name while declared, marked gone once retired."""
+
+    def format(self, name: str) -> str:
+        return name
+
+
+CHANNEL_LABEL = ChannelLabel()
+
+
 @dataclass(frozen=True)
 class ChannelConversation(ChannelHistory):
     target: ChannelTarget
+
+    def label(self, references: ThreadNames) -> str:
+        return references.channel(self.target.name).read(CHANNEL_LABEL)
+
+    def unread(self, observation: SidebarObservation):
+        return observation.listed_channel_unread(self.target)
 
     @classmethod
     def resolve(cls, source: ReferencedCore, me: str, name: str) -> ResolvedConversation:
@@ -236,14 +265,11 @@ class ChannelConversation(ChannelHistory):
         return ResolvedConversation(source.registry_for(me).canonical_name(me), cls(ChannelTarget(channel.name)))
 
 
-class PeerLabel(ThreadReferenceReader[str]):
+class PeerLabel(ConversationLabel, ThreadReferenceReader[str]):
     """A DM tab names its peer; a retired birth keeps its recorded name, marked gone."""
 
-    def current(self, reference: ThreadDisplayReference) -> str:
-        return f"@{reference.name}"
-
-    def retired(self, reference: RetiredThreadReference) -> str:
-        return f"@{reference.name} (gone)"
+    def format(self, name: str) -> str:
+        return f"@{name}"
 
 
 PEER_LABEL = PeerLabel()
@@ -314,14 +340,11 @@ class DmConversation(ConversationKind):
         return source.core.call(CommsThreadConfigurationTool(thread=thread)).status_label
 
 
-class PersonalChannelLabel(ThreadReferenceReader[str]):
+class PersonalChannelLabel(ConversationLabel, ThreadReferenceReader[str]):
     """A thread's own channel is named by its owner; a retired birth's is marked gone."""
 
-    def current(self, reference: ThreadDisplayReference) -> str:
-        return PersonalChannelTarget.address(reference.name)
-
-    def retired(self, reference: RetiredThreadReference) -> str:
-        return f"{PersonalChannelTarget.address(reference.name)} (gone)"
+    def format(self, name: str) -> str:
+        return PersonalChannelTarget.address(name)
 
 
 PERSONAL_CHANNEL_LABEL = PersonalChannelLabel()
@@ -337,6 +360,12 @@ class PersonalConversation(ChannelHistory):
     @property
     def target(self) -> IncarnationPersonalChannelTarget:
         return IncarnationPersonalChannelTarget(self.owner)
+
+    def threads_needed(self, source: ReferencedCore, me: str):
+        return (self.owner,)
+
+    def channels_needed(self, root: str):
+        return ()
 
     def destination(self, references: ThreadNames) -> ChannelTarget:
         return PersonalChannelTarget(PersonalChannelTarget.address(references.thread(self.owner).name))

@@ -25,6 +25,8 @@ from toad.client.commands import (
     CommandRefused,
     ConversationCommands,
     LocalCommand,
+    ThreadConversationCommands,
+    ThreadLocalCommand,
     TranscriptConversationCommands,
     TranscriptLocalCommand,
 )
@@ -239,10 +241,10 @@ class CompactCommand(SlashCommand, LocalCommand):
         return True
 
 
-class ModelCommand(NoArgumentsCommand, LocalCommand):
+class ModelCommand(NoArgumentsCommand, ThreadLocalCommand):
     help = "Choose this thread's model"
 
-    async def apply(self, conversation: AgentConversationCommands) -> bool:
+    async def apply(self, conversation: ThreadConversationCommands) -> bool:
         conversation.focus_model_choice()
         return True
 

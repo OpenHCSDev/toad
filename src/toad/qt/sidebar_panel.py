@@ -26,7 +26,6 @@ from pyqt_reactive.widgets.fitted_text import ElidedLine
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
-    QComboBox,
     QFrame,
     QHBoxLayout,
     QLineEdit,
@@ -44,6 +43,7 @@ from toad.client.sidebar_panels import PanelMenuModel, PanelSpec, SidebarPanelCo
 from toad.qt.action_shortcuts import ActionKeys
 from toad.qt.hints import QtCallbackHintTarget, QtHintTargetSource
 from toad.qt.lines import QtLineRenderer
+from toad.qt.menu import QtChoiceBox
 from toad.qt.metrics import UiGap, scaled_px
 from toad.qt.tap_flash import QtTextButton
 from toad.search_actions import ClearSidebarSearchAction
@@ -357,7 +357,7 @@ class QtPanelMenu(PanelMenuModel[QtPanelEntry], QWidget, metaclass=PyQtWidgetMet
         self.navigation = navigation
         self.entries = ()
         self.pages = {}
-        self.picker = QComboBox(self)
+        self.picker = QtChoiceBox(self)
         self.picker.setObjectName("QtPanelMenuPicker")
         self.picker.currentIndexChanged.connect(self._picked)
         self.stack = QStackedWidget(self)

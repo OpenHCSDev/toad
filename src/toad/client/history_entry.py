@@ -12,6 +12,7 @@ from agent_comms.messaging.display_references import (
     ReferenceContext,
 )
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.transport.tools.sidebar import CommsRetiredViewsTool
 from metaclass_registry.mro_dispatch import handles
 
 from toad.client.connection import Observing
@@ -46,8 +47,18 @@ class HistorySessionEntry(SessionEntry, MroProjection[OpenTab], declared_name=No
         if not observed.observes(identity.root):
             raise TabTargetGone(identity, f"History belongs to another bus: {identity.root}")
         viewer = observed.user_identity(project).name
-        return CommsNavigation(CommsViewKey(identity.root, identity.key), viewer,
-                               identity.key.threads_needed(observed, viewer))
+        participants = identity.key.threads_needed(observed, viewer)
+        channels = tuple(target for _, target in identity.key.channels_needed(identity.root))
+        retired = observed.core.call(CommsRetiredViewsTool(
+            threads=frozenset(participants),
+            channels=frozenset(channels),
+        ))
+        if retired.threads or retired.channels:
+            raise TabTargetGone(
+                identity,
+                f"Conversation is no longer on {identity.root}: {identity.key.initial_label}",
+            )
+        return CommsNavigation(CommsViewKey(identity.root, identity.key), viewer, participants)
 
     def original_threads(self, sessions):
         return tuple((self.key.root, participant) for participant in self.participants)

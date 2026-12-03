@@ -1,32 +1,47 @@
 """The coordination status panel's toolkit-neutral owner.
 
-One reader decodes a `SessionIdentity` and the process-wide agent binary configuration into
-a `CoordinationStateReport`. Textual's `CoordinationStatus` widget and Qt's
-`QtCoordinationStatus` widget both render from the same report, so the panel's data is
-decoded once, in one place, with no per-frontend duplication.
+The panel shows the bound thread's own answer from Core (`CoordinationChangedUpdate`): what
+runs it and how it is connected — a native backend and its owner, or a CLI inbox's harness,
+the model its bridge saw, the bridge process, the CLI's version, session and directory.
+Textual's `CoordinationStatus` widget and Qt's `QtCoordinationStatus` widget both render the
+same `CoordinationStateReport`, so the panel's facts are decoded once, in one place.
 """
 from __future__ import annotations
 
-import shlex
 from abc import abstractmethod
+from collections.abc import Awaitable
 from dataclasses import dataclass
-from pathlib import Path
 
-from agent_comms.execution.native_arguments import ConfiguredBinary, InheritedArguments
+from agent_comms.acp_extension import CoordinationChangedUpdate
+from agent_comms.coordination.errors import CoordinationReadUnavailable, ReadAgain
+from agent_comms.errors import UnregisteredThreadError
+from agent_comms.transport.tools.sidebar import CommsThreadConfigurationTool
 
 from toad.thread_identity import SessionIdentity
 
 
 @dataclass(frozen=True)
 class CoordinationStateReport:
-    """One snapshot of the coordination wire's identity and the ACP backend it runs under."""
+    """One snapshot of the wire, the bound thread and what runs it."""
 
     wire_root: str
     thread_name: str
-    backend_name: str
-    backend_path: str
-    agent_args: str
-    root_path: str
+    runtime: str
+    details: tuple[str, ...] = ()
+
+    @classmethod
+    def unread(cls, identity: SessionIdentity) -> CoordinationStateReport:
+        """What the panel shows before Core answers for the thread."""
+        return cls(identity.display_root(), identity.display_thread(), "Reading the thread…")
+
+    @classmethod
+    def answered(
+        cls, identity: SessionIdentity, configuration: CoordinationChangedUpdate,
+    ) -> CoordinationStateReport:
+        return cls(
+            identity.display_root(), identity.display_thread(),
+            configuration.connection.summary(), configuration.connection_lines(),
+        )
 
     def summary_text(self) -> str:
         """Plain three-line summary — what the panel says, without renderer-specific styling.
@@ -38,46 +53,60 @@ class CoordinationStateReport:
         return (
             f"Wire: {self.wire_root} · persistent\n"
             f"Thread: {self.thread_name}\n"
-            f"ACP/session · {self.backend_name}"
+            f"{self.runtime}"
         )
 
     def tooltip_text(self) -> str:
         """The full-detail tooltip; identical on every frontend, so it lives here."""
-        return (
-            "Messages and threads live on the bus and outlast this window. "
-            "This agent runs inside this Toad and stops when it closes.\n\n"
-            f"AGENT_COMMS_ROOT={self.root_path}\n"
-            f"AGENT_COMMS_AGENT_BIN={self.backend_path}\n"
-            f"AGENT_COMMS_AGENT_ARGS={self.agent_args}"
-        )
+        return "\n".join((
+            "Messages and threads live on the bus and outlast this window.",
+            "",
+            *self.details,
+        ))
 
 
-def read_coordination_state(identity: SessionIdentity) -> CoordinationStateReport:
-    """Read the three things the coordination panel shows: wire root, open thread, ACP backend.
+async def read_coordination_state(identity: SessionIdentity, access) -> CoordinationStateReport:
+    """Core's answer for the identity's thread, read off the frontend's loop; a view with no
+    thread has nothing to read."""
+    return await identity.navigation_target(
+        lambda thread: _answered(identity, access, thread), lambda: _no_thread(identity))
 
-    `ConfiguredBinary` and `InheritedArguments` are process-wide: the backend binary and its
-    arguments were captured when the Toad process started, so they do not change per session
-    and are safe to read on every refresh.
-    """
-    backend = ConfiguredBinary().configured()
-    root = identity.root_path
-    return CoordinationStateReport(
-        wire_root=identity.display_root(),
-        thread_name=identity.display_thread(),
-        backend_name=Path(backend).name,
-        backend_path=backend,
-        agent_args=shlex.join(InheritedArguments().configured().argv),
-        root_path=str(root) if root is not None else "",
-    )
+
+async def _answered(identity: SessionIdentity, access, thread: str) -> CoordinationStateReport:
+    configuration = await access.preparation.run_thread(
+        lambda: access.open_current().core.call(CommsThreadConfigurationTool(thread=thread)))
+    return CoordinationStateReport.answered(identity, configuration)
+
+
+async def _no_thread(identity: SessionIdentity) -> CoordinationStateReport:
+    return CoordinationStateReport(identity.display_root(), identity.display_thread(), "No thread")
 
 
 class CoordinationStatusView:
     """The coordination panel as a frontend draws it: Textual's `CoordinationStatus` and Qt's
-    `QtCoordinationStatus` both inherit this. A new thread identity reads the one report and
-    the frontend draws it."""
+    `QtCoordinationStatus` both inherit this. A new thread identity shows its names at once,
+    then the thread's answer from Core when it arrives."""
 
     def identity_changed(self, identity: SessionIdentity) -> None:
-        self.show_report(read_coordination_state(identity))
+        self.show_report(CoordinationStateReport.unread(identity))
+        self.start_read(self.read_and_show(identity))
+
+    async def read_and_show(self, identity: SessionIdentity) -> None:
+        try:
+            report = await read_coordination_state(identity, self.coordination_access)
+        except (CoordinationReadUnavailable, ReadAgain, UnregisteredThreadError) as error:
+            report = CoordinationStateReport(
+                identity.display_root(), identity.display_thread(), f"Core has not answered: {error}")
+        self.show_report(report)
+
+    @property
+    @abstractmethod
+    def coordination_access(self):
+        """The app's Core access."""
+
+    @abstractmethod
+    def start_read(self, read: Awaitable[None]) -> None:
+        """Run ``read`` on this frontend's loop, replacing an earlier one."""
 
     @abstractmethod
     def show_report(self, report: CoordinationStateReport) -> None:

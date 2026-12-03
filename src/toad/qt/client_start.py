@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 import qasync
 from agent_comms.projects.checkouts import Checkout
 from objectstate import set_base_config_type
+from pyqt_reactive.widgets.no_scroll_spinbox import ChoiceBox
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 from ui_theme.scheme import ColourScheme
@@ -27,6 +28,7 @@ from toad.preferences import ToadSettings
 from toad.qt.finger_press import FingerPress
 from toad.qt.finger_scrolling import FingerScrollGesture, FingerScrolling
 from toad.qt.frame_probe import FrameProbe
+from toad.qt.menu import QtChoiceBox
 from toad.qt.window import QtToadApp
 from toad.render_processes import RenderProcessPool
 from toad.work_preparation import PreparationRuntime
@@ -44,6 +46,7 @@ async def open_app(connection: CoreConnection, project: Checkout, scheme: Colour
     set_base_config_type(ToadSettings)
     FingerScrolling.install(QApplication.instance(), FingerScrollGesture.of_platform())
     FingerPress.install(QApplication.instance())
+    ChoiceBox.use(QtChoiceBox)
     FrameProbe.start_if_requested(QApplication.instance())
     launch = await AgentBinding.launched(agent, connection.agent_processes)
     app = QtToadApp(connection, project, PreparationRuntime(RenderProcessPool(connection.helper_start)), scheme,

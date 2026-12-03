@@ -16,15 +16,12 @@ from functools import partial
 from pathlib import Path
 
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
-from agent_comms.registry.agent_settings_wire import AgentSettingsScope
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QApplication,
-    QComboBox,
     QFrame,
     QLabel,
-    QPushButton,
     QScrollArea,
     QVBoxLayout,
     QWidget,
@@ -37,35 +34,31 @@ from pyqt_reactive.theming import WidgetTheme
 from ui_theme.scheme import FloatHoverToneColour, MutedColour
 
 from toad.client import platform as toad_platform
-from toad.client.agent_settings_state import (
-    AgentScopeState,
-    AgentSettingsPanel,
-)
+from toad.client.settings_panel import SettingsPanel
 from toad.client.session_settings import SessionSettingsPanel
 from toad.core.events import ConfigurationChanged
-from toad.object_configuration import SourcedState, SourcedStateWording
-from toad.qt.config_window import ToadConfigWindow
+from toad.sourced_state import SourcedState, SourcedStateWording
 from toad.client.context_intent import ContextTreeIntent
 from toad.client.menu_entry import MenuEntry
 from toad.client.session_scope import NoConversationView
 from toad.client.session_tracker import SidebarState
 from toad.client.sidebar_filter import SidebarFilter
-from toad.client.sidebar_panels import ActionPropertiesPanel, ObjectPropertiesPanel, ViewActionsPanel
+from toad.client.sidebar_panels import ActionPropertiesPanel, ViewActionsPanel
 from toad.qt.command_form import QtCommandForm
 from toad.qt.context_panel import QtContextExplorer
 from toad.qt.coordination_panel import QtCoordinationStatus
-from toad.qt.menu import QtMenuRow, platform_input
+from toad.qt.menu import QtChoiceBox, QtMenuRow, platform_input
 from toad.qt.metrics import delete_layout_widgets
 from toad.qt.plan_panel import QtPlan
 from toad.qt.project_panel import QtProjectPanel
-from toad.qt.sidebar_panel import QtPanelEntry, QtPanelMenu, QtSidebarShell
+from toad.qt.scrolled_page import QtScrolledPage
+from toad.qt.sidebar_panel import QtPanelEntry, QtPanelMenu, QtSidebarPanelFrame, QtSidebarShell
 from toad.qt.thread_comms_panel import QtThreadCommsPanel
 from toad.thread_identity import SessionIdentity
 from toad.thread_sidebar_declarations import CommsSidebarPanel, ThreadSidebarContents, ThreadSidebarPanel
 
 __all__ = [
-    "QtAgentSettingsProperties",
-    "QtObjectProperties",
+    "QtSettingsProperties",
     "QtViewActions",
     "ThreadSettingsPane",
 ]
@@ -98,41 +91,15 @@ def finish_typing(form: QWidget | None) -> None:
         focused.clearFocus()
 
 
-class QtObjectProperties(ObjectPropertiesPanel, QScrollArea, metaclass=PyQtWidgetMeta):
-    """One setting group of the viewed object as a settings-pane page, as Textual's
-    `ObjectProperties`: the view configuration's form rooted at that group
-    (`sourced_form`), each field's source line saying whether this view overrides it,
-    inherits it, or it is a global setting. The form scrolls when it outgrows the sidebar."""
-
-    def __init__(self, field, renderer, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.setWindowFlags(Qt.WindowType.Widget)
-        self.setWidgetResizable(True)
-        self.setFrameShape(QFrame.Shape.NoFrame)
-        self.field = field
-        self.form = sourced_form(field.state, field.path.value)
-        self.setWidget(self.form)
-
-    def finish(self) -> None:
-        finish_typing(self.form)
-
-    def release_page(self) -> None:
-        """The view this page edited is no longer bound."""
-        self.deleteLater()
-
-
-class QtSessionProperties(SessionSettingsPanel, QWidget, metaclass=PyQtWidgetMeta):
+class QtSessionProperties(SessionSettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMeta):
     """The bound agent session's advertised settings as a settings-pane page, as Textual's
     `AgentProperties`: OpenHCS's form over what the agent advertised, each change sent back
-    as the agent's own selection event. The page is rebuilt when the agent advertises again
-    or the view binds another agent."""
+    as the agent's own selection event, the page scrolling as one (`QtScrolledPage`). The
+    page is rebuilt when the agent advertises again or the view binds another agent."""
 
     def __init__(self, view, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowFlags(Qt.WindowType.Widget)
         self.view = view
-        self._column = QVBoxLayout(self)
-        self._column.setContentsMargins(0, 0, 0, 0)
         self._form: ParameterFormManager | None = None
         self._state: ObjectState | None = None
         self._subscription = None
@@ -155,18 +122,18 @@ class QtSessionProperties(SessionSettingsPanel, QWidget, metaclass=PyQtWidgetMet
     def build(self) -> None:
         if self._state is not None:
             self._state.off_state_changed(self._selected)
-        delete_layout_widgets(self._column)
+        delete_layout_widgets(self.column)
         self._state = self.session_state(self.view.agent_binding.configuration)
         if not self._state.parameters:
             self._form = None
-            empty = QLabel(self.empty_text, self)
+            empty = QLabel(self.empty_text, self.widget())
             empty.setWordWrap(True)
             empty.setEnabled(False)
-            self._column.addWidget(empty)
-            self._column.addStretch(1)
+            self.column.addWidget(empty)
+            self.column.addStretch(1)
             return
         self._form = object_form(self._state)
-        self._column.addWidget(self._form, 1)
+        self.column.addWidget(self._form, 1)
         self._state.on_state_changed(self._selected)
 
     def _selected(self, paths: set[str]) -> None:
@@ -276,51 +243,36 @@ class QtViewActions(ViewActionsPanel, QScrollArea, metaclass=PyQtWidgetMeta):
         self.deleteLater()
 
 
-class QtAgentSettingsProperties(AgentSettingsPanel, QWidget, metaclass=PyQtWidgetMeta):
-    """Scoped Core agent settings (Global -> Project -> [Channel] -> Thread), each scope drawn
-    by OpenHCS's `ParameterFormManager`, the form the full Config window draws for the same
-    state, its inherited values worded by the scope that supplies them. An edit changes the
-    scope's state, which the chain sends to Core (`AgentScopeState`)."""
+class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMeta):
+    """The Settings page in Qt: the scope selector, then each section of the chosen scope,
+    each form drawn by OpenHCS's `ParameterFormManager` with the TUI's source line under each
+    label. The whole page scrolls as one (`QtScrolledPage`), the scope selector with it."""
 
     def __init__(self, app, view, renderer, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowFlags(Qt.WindowType.Widget)
-        self.init_agent_settings(app, view)
+        self.init_settings(app, view)
         self._renderer = renderer
         self._loaded = False
         self._alive = True
         self._tasks: set[asyncio.Task] = set()
-        self._form: ParameterFormManager | None = None
-        self._config_window: ToadConfigWindow | None = None
+        self._forms: list[ParameterFormManager] = []
+        self._agent_hosts: list[QVBoxLayout] = []
+        self._section: tuple[QtSidebarPanelFrame, QVBoxLayout, list] | None = None
+        self._unbuilt: list[tuple[QtSidebarPanelFrame, QVBoxLayout, list]] = []
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(6)
-
-        self.scope_combo = QComboBox(self)
+        self.column.setSpacing(6)
+        self.scope_combo = QtChoiceBox(self.widget())
         self.scope_combo.setSizeAdjustPolicy(
-            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+            QtChoiceBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
         self.scope_combo.setMinimumContentsLength(8)
         self.scope_combo.activated.connect(self._scope_activated)
-        self.scope_combo.hide()
-        layout.addWidget(self.scope_combo)
-
-        self.open_config_window_button = QPushButton("Open Config Window…", self)
-        self.open_config_window_button.clicked.connect(self.open_config_window)
-        self.open_config_window_button.hide()
-        layout.addWidget(self.open_config_window_button)
-
-        self.status_label = QLabel(self.loading_text, self)
-        self.status_label.setWordWrap(True)
-        self.status_label.setEnabled(False)
-        layout.addWidget(self.status_label)
-
-        self.scroll = QScrollArea(self)
-        self.scroll.setWidgetResizable(True)
-        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
-        self.scroll.hide()
-        layout.addWidget(self.scroll, 1)
+        self.column.addWidget(self.scope_combo)
+        self.sections_layout = QVBoxLayout()
+        self.sections_layout.setContentsMargins(0, 0, 0, 0)
+        self.sections_layout.addStretch(1)
+        self.column.addLayout(self.sections_layout, 1)
+        self.show_page()
 
     def showEvent(self, event) -> None:  # type: ignore[override]
         super().showEvent(event)
@@ -337,7 +289,7 @@ class QtAgentSettingsProperties(AgentSettingsPanel, QWidget, metaclass=PyQtWidge
     def _scope_activated(self, index: int) -> None:
         scope = self.scope_combo.itemData(index)
         if scope is not None:
-            self.select_agent_scope(scope)
+            self.select_scope(scope)
 
     def settings_panel_alive(self) -> bool:
         return self._alive
@@ -345,63 +297,102 @@ class QtAgentSettingsProperties(AgentSettingsPanel, QWidget, metaclass=PyQtWidge
     def schedule_settings_persist(self, coro) -> None:
         self._start_task(coro)
 
-    def show_status(self, text: str) -> None:
-        self.scope_combo.hide()
-        self.open_config_window_button.hide()
-        self.scroll.hide()
-        self.status_label.setText(text)
-        self.status_label.show()
-
-    def show_chain_page(
-        self,
-        scopes: tuple[AgentSettingsScope, ...],
-        selected: AgentSettingsScope,
-        *,
-        choosable: bool,
-    ) -> None:
+    def show_scopes(self, scopes, selected, *, choosable: bool) -> None:
         self.scope_combo.blockSignals(True)
         self.scope_combo.clear()
-        chosen = 0
-        for index, scope in enumerate(scopes):
+        for scope in scopes:
             self.scope_combo.addItem(scope.label, scope)
-            if scope == selected:
-                chosen = index
-        self.scope_combo.setCurrentIndex(chosen)
+        self.scope_combo.setCurrentIndex(scopes.index(selected))
         self.scope_combo.blockSignals(False)
         self.scope_combo.setVisible(choosable)
-        self.open_config_window_button.show()
-        self.status_label.hide()
-        self.scroll.show()
 
-    def open_config_window(self) -> ToadConfigWindow | None:
-        """Open the full multi-scope OpenHCS-blueprint ``ConfigWindow`` for this chain."""
-        if self._chain is None:
-            return None
-        if self._config_window is not None:
-            self._config_window.close()
-        window = ToadConfigWindow.for_agent_settings(self._chain, parent=self.window())
-        self._config_window = window
-        window.show()
-        return window
+    def clear_sections(self) -> None:
+        self._forms, self._agent_hosts, self._unbuilt = [], [], []
+        delete_layout_widgets(self.sections_layout, keep=1)
 
-    def show_agent_scope_form(self, state: AgentScopeState) -> None:
-        self._form = sourced_form(state)
-        self.scroll.setWidget(self._form)
+    def open_section(self, title: str) -> None:
+        body = QWidget()
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(0, 0, 0, 0)
+        frame = QtSidebarPanelFrame(self.section_spec(title), body, self.section_state,
+                                    self.section_collapsed(title), self.widget())
+        self.sections_layout.insertWidget(self.sections_layout.count() - 1, frame)
+        self._section = (frame, layout, [])
+        self._unbuilt.append(self._section)
 
-    def finish_active_form(self) -> None:
-        finish_typing(self._form)
+    def draw_tree_part(self, field) -> None:
+        self._section[2].append(partial(self.build_tree_part, field))
+
+    def draw_agent_part(self) -> None:
+        self._section[2].append(self.build_agent_part)
+
+    def sections_drawn(self) -> None:
+        """A section's forms are built when it first opens, at the width the page has then:
+        built hidden, a form lays its rows out for a wide page and never narrows."""
+        for section in self._unbuilt:
+            frame = section[0]
+            frame.collapse_changed.connect(partial(self.section_toggled, section))
+            if not frame.is_collapsed():
+                self.build_section(section)
+
+    def section_toggled(self, section, collapsed: bool) -> None:
+        if not collapsed and section in self._unbuilt:
+            self.build_section(section)
+
+    def build_section(self, section) -> None:
+        self._unbuilt.remove(section)
+        _frame, layout, builders = section
+        for build in builders:
+            layout.addWidget(build())
+
+    def build_tree_part(self, field) -> QWidget:
+        form = sourced_form(field.state, field.path.value)
+        self._forms.append(form)
+        return form
+
+    def build_agent_part(self) -> QWidget:
+        host = QWidget()
+        layout = QVBoxLayout(host)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self._agent_hosts.append(layout)
+        self.fill_agent_part(layout)
+        return host
+
+    def fill_agent_part(self, layout: QVBoxLayout) -> None:
+        state = self.agent_state()
+        if state is None:
+            label = QLabel(self.agent_text)
+            label.setWordWrap(True)
+            label.setEnabled(False)
+            layout.addWidget(label)
+            return
+        for group in self.agent_groups():
+            heading = QLabel(group.label)
+            heading.setStyleSheet("font-weight: bold")
+            layout.addWidget(heading)
+            form = sourced_form(state, group.path.value)
+            self._forms.append(form)
+            layout.addWidget(form)
+
+    def agent_settings_changed(self) -> None:
+        for layout in self._agent_hosts:
+            replaced = {layout.itemAt(index).widget() for index in range(layout.count())}
+            self._forms = [form for form in self._forms if form not in replaced]
+            delete_layout_widgets(layout)
+            self.fill_agent_part(layout)
+
+    def finish(self) -> None:
+        for form in self._forms:
+            finish_typing(form)
 
     def release_page(self) -> None:
         self._alive = False
-        if self._config_window is not None:
-            self._config_window.close()
-            self._config_window = None
-        self.finish_active_form()
+        self.finish()
         for task in tuple(self._tasks):
             if not task.done():
                 task.cancel()
         self._tasks.clear()
-        self._form = None
+        self._forms = []
         self.close_agent_settings_chain()
         self.deleteLater()
 
@@ -410,7 +401,7 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
     """The open view's sidebar content, as Textual's `ThreadSidebar`: the search over its
     panels, one picked at a time (`QtPanelMenu`). The entries come from the shared
     `ThreadSidebarPanel` family (each drawn by the Qt panel whose `panel_type` names it) and
-    then each of the view's own settings (`ViewSettingsOwner.configuration_fields`), as
+    then the view's Settings page (`SettingsPanel`), as
     `ThreadSidebar.panel_entries` lists them: a setting declared once shows on both frontends
     with no Qt code. The search filters the panels' rows (the Comms relationships)."""
 
@@ -419,7 +410,7 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
         search = SidebarFilter()
         self.menu = QtPanelMenu(SidebarState())
         super().__init__(search, self.menu, app.action_keys, parent)
-        self._coordination_status = QtCoordinationStatus(self)
+        self._coordination_status = QtCoordinationStatus(self.app, self)
         self._comms_panel = QtThreadCommsPanel(app, search, self)
         self._plan_panel = QtPlan(self)
         self._project_panel = QtProjectPanel(project_path, parent=self)
@@ -507,25 +498,14 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
             ),
         )
 
-    def agent_settings_entries(self, view) -> tuple[QtPanelEntry, ...]:
-        return (
-            QtPanelEntry(
-                AgentSettingsPanel.panel_spec,
-                partial(QtAgentSettingsProperties, self.app, view, self.app.renderer),
-                (),
-                AgentSettingsPanel.panel_identity,
-            ),
-        )
+    def settings_entry(self, view) -> QtPanelEntry:
+        return QtPanelEntry(SettingsPanel.panel_spec,
+                            partial(QtSettingsProperties, self.app, view, self.app.renderer),
+                            (), SettingsPanel.panel_identity)
 
     def session_settings_entry(self, view) -> QtPanelEntry:
         return QtPanelEntry(SessionSettingsPanel.panel_spec, partial(QtSessionProperties, view), (),
                             SessionSettingsPanel.panel_identity)
-
-    def setting_entries(self, view) -> tuple[QtPanelEntry, ...]:
-        return tuple(
-            QtPanelEntry(view.field_panel(field), partial(QtObjectProperties, field, self.app.renderer),
-                         (), field.path)
-            for field in view.configuration_fields())
 
     def present(self) -> None:
         self._comms_panel.present()

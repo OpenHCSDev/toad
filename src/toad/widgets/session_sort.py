@@ -84,8 +84,8 @@ class SortChoice[Order: DisplayOrder](SortControlBase[Order]):
             # Only the backend observation updates the displayed order.
             self.sort_host.run_worker(write(order), group="sort-order")
 
-    def saved_settings(self):
-        return self.sort_host.app.saved_settings
+    def sort_app(self):
+        return self.sort_host.app
 
     def schedule_settings_save(self, settings) -> None:
         self.sort_host.run_worker(settings.save(), group="channel-visibility")

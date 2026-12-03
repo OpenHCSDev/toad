@@ -6,6 +6,8 @@ from dataclasses import replace
 from functools import cache, partial
 from pathlib import Path
 
+from rich.text import Text as RichText
+
 from agent_comms.acp_extension import (
     CoordinationChangedUpdate,
     GoalSnapshotReply,
@@ -166,6 +168,14 @@ class CoordinationIdentity(SessionAgent):
     @property
     def source_title(self) -> str:
         return self.coordination.title
+
+    def status_text(self):
+        """The model Core says the thread runs, then this session's live context use: the
+        status line a CLI thread shows from the same answer (`status_label`)."""
+        return RichText(" · ").join((
+            RichText(self.coordination.connection.running_model.picker_label()),
+            self.context_measurement.status(),
+        ))
 
     @property
     def tool_scope(self) -> AssignedSourceIdentity | None:

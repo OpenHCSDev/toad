@@ -36,6 +36,11 @@ class KeyMode(EditingMode, DeclaredChoice, affix=""):
     def replace_span(self, editor, row: int, start: int, end: int, text: str) -> None:
         editor.replace_native_span(row, start, end, text)
 
+    def move_to_end(self, editor) -> None:
+        """The editor's own end of text: Textual's document end and Qt's text cursor differ,
+        so each editor answers it (EditingMode's version reads a TextArea's document)."""
+        editor.move_native_cursor_to_end()
+
     def engine_regions(self) -> tuple[Selection, ...]:
         """Visual selection regions reported by an attached modal engine (none in Standard)."""
         return ()

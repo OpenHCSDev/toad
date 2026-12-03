@@ -20,7 +20,6 @@ from toad.message_rows import Speaker, ThreadSpeaker, UnboundSpeaker
 from toad.transcript_scope import KnownTranscript, NoTranscript, TranscriptScope
 from toad.client.history_state import UnboundTranscript, UnreadTranscript
 from toad.client.connection import Observing
-from toad.client.thread_settings_layer import NoThreadLayer, ThreadLayer, ThreadSettingsLayer
 from toad.client.session_tracker import SessionDetails
 from agent_comms.nominal.field_codec import AcpSessionId
 
@@ -58,11 +57,6 @@ class SessionIdentity(ABC):
     def belongs_to_wire(self, root: Path) -> bool:
         """A session without a managed wire may project whichever wire is selected."""
         return True
-
-    def settings_layer(self, observed: Observing) -> ThreadSettingsLayer:
-        """The thread-subclass settings this view shows beside its scopes: a view bound to
-        no Core thread has none."""
-        return NoThreadLayer()
 
     def transcript_scope(self) -> TranscriptScope:
         return NoTranscript()
@@ -185,11 +179,6 @@ class ThreadIdentity(NamedThreadIdentity):
     def resolve_thread(self, observed: Observing, project: Path) -> str:
         """A bound view requires its original name; it never discovers a replacement."""
         return observed.registry_for(self.owner.name).require(self.owner.name).name
-
-    def settings_layer(self, observed: Observing) -> ThreadSettingsLayer:
-        """The settings its `Thread` subclass declares, read from the thread Core registers
-        under this name: a native thread opened through Core's inbox is still native."""
-        return ThreadLayer(type(observed.registry_for(self.owner.name).require(self.owner.name)))
 
     def with_thread(self, thread: str):
         return ThreadIdentity(self.owner.renamed(thread), self.root)

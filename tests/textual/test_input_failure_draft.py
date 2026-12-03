@@ -81,7 +81,7 @@ async def test_a_provider_error_fails_its_turn_and_keeps_the_thread_and_model_se
             await ui.step()
         assert receiver.session.disposition is disposition
         assert receiver.configuration.model.available
-        await CommandCatalog.execute("/model", ui.conversation)
+        ui.conversation.prompt.on_agent_info_click()
         await ui.until(lambda: ui.conversation.prompt.model_switcher.is_open, why="model selection after provider failure")
         await receiver.stop()
 

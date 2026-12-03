@@ -54,7 +54,7 @@ EXPLICIT_PAIRS = {
     "toad.qt.sidebar_panel.QtPanelMenu": "toad.widgets.side_bar.PanelMenu",
     "toad.qt.sidebar_panel.QtSidebarPanelFrame": "toad.widgets.side_bar.SideBarCollapsible",
     "toad.qt.sidebar_panel.QtSidebarPanels": "toad.widgets.sidebar_viewport.SidebarViewport",
-    "toad.qt.placement.QtObjectProperties": "toad.configured_view.ObjectProperties",
+    "toad.qt.placement.QtSettingsProperties": "toad.configured_view.SettingsProperties",
     "toad.qt.coordination_panel.QtCoordinationStatus": "toad.widgets.comms_sidebar.CoordinationStatus",
     "toad.qt.thread_comms_panel.QtThreadCommsPanel": "toad.widgets.thread_comms.ThreadCommsSidebar",
     "toad.qt.thread_comms_panel.QtRelationshipSort": "toad.widgets.thread_comms.RelationshipSort",
@@ -86,12 +86,14 @@ EXPLICIT_PAIRS = {
     "toad.qt.sidebar_tree.BusRow": "toad.screens.bus_choice.BusOption",
     "toad.qt.window.BusLabel": "toad.widgets.channels_sidebar.SidebarLocationNote",
     "toad.qt.banner.Banner": "toad.widgets.channels_sidebar.SidebarBanner",
-    # searchable model pickers (command forms and ACP session /model)
+    # searchable model pickers (command forms and the thread /model picker)
     "toad.qt.model_selection.QtModelSelection": "toad.widgets.model_selection.ModelSelection",
     "toad.qt.model_selection.QtCatalogFieldSelection": "toad.widgets.comms_command_dialog.CatalogFieldSelection",
-    "toad.qt.model_selection.QtSessionModelSelection": "toad.widgets.model_switcher.SessionModelEditor",
+    "toad.qt.model_selection.QtThreadModelSelection": "toad.widgets.comms_command_dialog.ThreadModelPicker",
     "toad.qt.activity.ActivitySweep": "toad.widgets.throbber.Throbber",
     "toad.qt.team_board_screen.QtTeamMemberView": "toad.screens.team.TeamFrameView",
+    # mention-enabled editing with no delivery (the goal editor's)
+    "toad.qt.composer.DraftComposer": "toad.widgets.channel_prompt.DraftPrompt",
 }
 
 # Same name, different concept: not a frontend pair. Each entry says what the sibling really is.
@@ -145,6 +147,11 @@ QT_ONLY = {
     'toad.qt.history.RenderedRow': "a pyqt-reactive HtmlRow as a render process returns it, with the rich text of the blocks Qt's pin lays out as documents of their own; Textual's worker returns styled lines, whose blocks are counted in cells with no second layout",
     'toad.qt.history.PreparedOnFill': "a pyqt-reactive RowFormatting that fills a QTextDocument only when Qt lays a row out; Textual draws line blocks, not documents",
     'toad.qt.history.SourceTask': "an asyncio.Task on qasync's Qt event loop with the pager's wait() join; Textual runs workers",
+    'toad.qt.menu.QtMenuChoice': "opens a QComboBox's list in the Qt window's own menu instead of QComboBox's top-level pop-up window, whose EGL surface aborts Qt for Android; Textual's Select opens inside the terminal's screen",
+    'toad.qt.menu.QtChoiceBox': "QtMenuChoice over pyqt-reactive's NoScrollComboBox, the Qt combo box Toad builds and registers as pyqt-reactive's ChoiceBox; Textual uses its own Select",
+    'toad.qt.menu.QtMenuChoicesEditor': "QtMenuChoice over pyqt-reactive's declared choices editor (a QComboBox); Textual's declared form has its own SelectEditor",
+    'toad.qt.menu.QtMenuEnumEditor': "QtMenuChoice over pyqt-reactive's declared enum editor (a QComboBox); Textual's declared form has its own SelectEditor",
+    'toad.qt.scrolled_page.QtScrolledPage': "a QScrollArea whose one viewport holds a form page's column at the viewport's width, so QScroller's finger drag only scrolls it vertically; Textual's pages scroll in the terminal",
     'toad.qt.float_layer.QtNoticeCard': "one notice drawn as a Qt frame over the page; Textual draws the same notice with its framework's own toast (textual.widgets._toast), and the text, severity and seconds come from the shared host's notify",
     'toad.qt.host.ScreenWideWindow': "a Qt top-level window clamped to the Android screen's available width (screen less system bars)",
     'toad.qt.metrics.UiGap': 'Qt pixel spacing tokens; Textual spaces in cells through its CSS',
@@ -157,7 +164,6 @@ QT_ONLY = {
     'toad.qt.sidebar_panel.QtPanelEntry': "Qt widget-factory dataclass (spec, build, controls, identity) parametrizing shared SidebarPanelColumn and PanelMenuModel; Textual uses SideBar.Panel",
     'toad.qt.sidebar_panel.QtSidebarShell': "QWidget QVBoxLayout stacking QtSidebarSearch above a sidebar body widget; Textual composes the same shell in SideBar._compose_shell",
     'toad.qt.config_window.ToadConfigDocument': "pyqt_reactive.ConfigDocumentFormat JSON adapter for FieldCodec records inside ToadConfigWindow; Textual renders settings without pyqt_reactive.ConfigWindow",
-    'toad.qt.config_window.ScopedConfigTabSpec': "pyqt_reactive.ConfigWindowTabSpec labelling each tab by ObjectState.scope_label inside ToadConfigWindow; Textual has no ConfigWindow tab specs",
     'toad.qt.config_window.ToadConfigWindow': "pyqt_reactive.ConfigWindow + PresentedWindow host for multi-scope agent settings and QtSettingsScreen; Textual uses its own SettingsScreen",
     'toad.qt.composer.PasteMimePayload': "Qt QMimeData clipboard paste payload family for Composer.paste_mime_data; Textual pastes terminal text directly",
     'toad.qt.composer.AbsentPasteMimePayload': "absent member of PasteMimePayload (no QMimeData on Qt clipboard)",

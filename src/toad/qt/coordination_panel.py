@@ -1,10 +1,13 @@
 """Qt rendering of the coordination status panel.
 
-Reads the same `CoordinationStateReport` that Textual's `CoordinationStatus` reads
-(`toad.client.coordination_panel.read_coordination_state`); renders it with a Qt label and
-a tooltip. One fact owner, two renderers.
+Draws the same `CoordinationStateReport` Textual's `CoordinationStatus` draws: the bound
+thread's own answer from Core (`toad.client.coordination_panel`), with a Qt label and a
+tooltip. One fact owner, two renderers.
 """
 from __future__ import annotations
+
+import asyncio
+from collections.abc import Awaitable
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
@@ -19,10 +22,12 @@ from toad.qt.metrics import UiGap
 class QtCoordinationStatus(CoordinationStatusView, ThreadSidebarPanelBody, QWidget, metaclass=PyQtWidgetMeta):
     panel_type = CoordinationSidebarPanel
 
-    """Compact 3-line summary of the coordination wire's identity and the ACP backend."""
+    """Compact 3-line summary of the wire, the bound thread and what runs it."""
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, app, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.app = app
+        self._read: asyncio.Future[None] | None = None
         self.setWindowFlags(Qt.WindowType.Widget)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(UiGap.frame, UiGap.normal, UiGap.frame, UiGap.frame)
@@ -33,6 +38,20 @@ class QtCoordinationStatus(CoordinationStatusView, ThreadSidebarPanelBody, QWidg
         self._label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         layout.addWidget(self._label)
         self.identity_changed(NoThreadIdentity())
+
+    @property
+    def coordination_access(self):
+        return self.app.coordination_access
+
+    def start_read(self, read: Awaitable[None]) -> None:
+        if self._read is not None:
+            self._read.cancel()
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            read.close()
+            return
+        self._read = asyncio.ensure_future(read)
 
     def show_report(self, report: CoordinationStateReport) -> None:
         self._label.setText(report.summary_text())

@@ -114,11 +114,6 @@ class SessionScope:
     def sidebar_thread_identity(self) -> object:
         return self.thread_identity
 
-    def configuration_fields(self):
-        """The settings this view's settings pane lists: none for a view without its own
-        (the welcome, an opening view); a `ViewSettingsOwner` lists its configuration's."""
-        return ()
-
     def close_configuration(self) -> None:
         """A view without its own settings holds no configuration to close."""
 
@@ -126,9 +121,15 @@ class SessionScope:
         """A view without a configurable subject offers no configuration operations."""
         return ()
 
-    def agent_settings_target(self) -> tuple[AgentSettingsScope, str]:
-        """The Core agent-settings scope and optional channel for this view."""
+    def settings_target(self) -> tuple[AgentSettingsScope, str]:
+        """This view's settings scope and the channel a thread scope sits under: a view with
+        no subject (the welcome, an opening view) shows the global settings."""
         return (GlobalSettingsScope(), "")
+
+    def settings_scopes(self) -> tuple[AgentSettingsScope, ...]:
+        """This view's scope chain, from Global down to its own scope."""
+        scope, channel = self.settings_target()
+        return scope.ancestry(channel=channel)
 
     async def view_menu_entries(self) -> tuple:
         """A view without a subject or tab offers no right-click menu options."""

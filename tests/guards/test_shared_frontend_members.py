@@ -74,13 +74,14 @@ def test_hoisted_frontend_owners_for_mentions_sidebars_context_and_agent_turns()
     for member in ("agent_turn_over", "submission_request_failed"):
         _owned_by(AgentConversation, member, QtAcpSessionView, Conversation)
 
-    from toad.client.sort_control import SortControlBase
-    from toad.qt.channel_sort import QtSortButton
-    from toad.widgets.session_sort import SortChoice
+    from toad.client.sort_control import ChannelFilterToggles
+    from toad.qt.channel_sort import QtChannelListSort, QtChannelSortControl
+    from toad.widgets.comms_sidebar import ChannelSortChoice
+    from toad.widgets.session_sort import ChannelListSort
 
     for member in ("visibility_fields", "visibility_toggle_label", "_toggle_visibility"):
-        _owned_by(SortControlBase, member, QtSortButton, SortChoice)
-    _owned_by(SortControlBase, "saved_settings", QtSortButton)
+        _owned_by(ChannelFilterToggles, member, QtChannelListSort, QtChannelSortControl,
+                  ChannelListSort, ChannelSortChoice)
 
     # Exercise ContextInspectionReader._change_page directly through older_requests.
     events: list[tuple] = []
@@ -142,7 +143,7 @@ def test_settings_agentless_presentation_and_source_refresh_are_the_shared_owner
     from toad.widgets.conversation import Conversation
     from toad.widgets.wire_history import WireHistory
 
-    _owned_by(ViewSettingsOwner, "configuration_settings", QtConversation)
+    _owned_by(ViewSettingsOwner, "configuration_state", QtConversation)
     _owned_by(AgentConversation, "present_without_agent", Conversation, QtAcpSessionView)
     _owned_by(ReadMarkedHistory, "refresh_source", WireHistory, QtConversationHistory)
     _owned_by(SettingsEditing, "edited_settings", SettingsScreen, QtSettingsScreen)

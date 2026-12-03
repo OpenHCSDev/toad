@@ -32,7 +32,6 @@ from toad.answer import Ask
 from toad.qt.agent_surface import QtSurfaceBinding, subscribe_agent
 from toad.qt.metrics import UiGap
 from toad.client.agent_bound import ObservedAgentBinding
-from toad.client.bus_submission import TypedText
 from toad.client.category_selection import CategorySelection
 from toad.client.composer_pool import ComposerDraft, ComposerPoolHost
 from toad.client.conversation_session_binding import ConversationThreadReadMixin
@@ -42,7 +41,7 @@ from toad.client.observed_field import ObservedField
 from toad.client.prompt_composer import ComposerStatus
 from toad.client.session_sources import SessionSources, SourcedConversation
 from toad.client.thread_binding_dispatch import ThreadBindingDispatch
-from toad.client.view_settings import ConversationSettingsOwner
+from toad.client.view_settings import ViewSettingsOwner
 from toad.command_catalog import CommandRead, ReadsCommandCatalog
 from toad.commit_claims import StartedInputClaim
 from toad.conversation_comms_handlers import ConversationCommsHandlers
@@ -50,7 +49,6 @@ from toad.conversation_submission import ConversationSubmissions
 from toad.conversation_turn import ConversationTurn
 from toad.history_jump import JumpsHistory, JumpsToLatest
 from toad.menus import MenuCommand, MenuConversation
-from toad.prompt_actions import SubmitInputAction
 from toad.qt.composer import Composer, ComposerHost
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.history import QtHistoryNotifications, QtHistoryWindow
@@ -103,7 +101,7 @@ class QtConversation(
     CategorySelection,
     WorkingStatusOwner,
     ComposerStatus,
-    ConversationSettingsOwner,
+    ViewSettingsOwner,
     ObservedAgentBinding,
     ConversationThreadReadMixin,
     ThreadBindingDispatch,
@@ -397,12 +395,11 @@ class QtConversation(
         """Withdraw `spec` if it is still the active dialog."""
         self.interactive_dialog.withdraw_dialog(spec)
 
-    # ---- ComposerHost: where typed input goes, and the commands offered after a / ----
+    # ---- ComposerHost: where Escape leaves the composer for, the commands offered after a / ----
 
-    def submit(self, text: TypedText, action: SubmitInputAction) -> None:
-        """The composer's input enters the view's submissions, as Textual's prompt's does. No Qt
-        view runs a shell, so typed input is never a shell command."""
-        self.take_input(action.submission_event(text.text, False, text.files))
+    def leave_composer(self) -> None:
+        """Focus moves to the history window, keeping the draft."""
+        self.messages.setFocus()
 
     def update_slash_commands(self) -> None:
         """The composer asks for the commands it offers after a /."""

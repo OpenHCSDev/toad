@@ -128,23 +128,34 @@ class SortControlBase[Order: "DisplayOrder"]:
         """Settings the menu toggles beside the orders."""
         return ()
 
-    def saved_settings(self):
-        raise NotImplementedError(f"{type(self).__name__} toggles no settings")
 
-    def schedule_settings_save(self, settings) -> None:
-        raise NotImplementedError
+class ChannelFilterToggles:
+    """A channel menu's stopped/archived toggles beside its orders (`ChannelListSettings`).
+    Each frontend's sort control supplies `sort_app` (and `schedule_settings_save`), after
+    this in the MRO, so neither is restated abstract here: an abstract stub ahead of them
+    would shadow both."""
+
+    def visibility_fields(self) -> "tuple[FieldPath, ...]":
+        return SETTINGS.sidebar.show_stopped, SETTINGS.sidebar.show_archived
+
+    @abstractmethod
+    def visibility_state(self):
+        """The settings state the menu's toggles write."""
+
+    def visibility_toggled(self) -> None:
+        """A toggle was written to `visibility_state`."""
 
     def visibility_toggle_label(self, path: "FieldPath") -> str:
-        field = path.bind(self.saved_settings().state)
+        field = path.bind(self.visibility_state())
         return f"{'✓' if field.value else '○'} {field.label}"
 
     def _toggle_visibility(self, path: "FieldPath") -> None:
-        settings = self.saved_settings()
-        settings.toggle(path)
-        self.schedule_settings_save(settings)
+        field = path.bind(self.visibility_state())
+        field.edit(not field.value)
+        self.visibility_toggled()
 
 
-class ChannelListOrder(CommsSortWrite["ChannelSort"]):
+class ChannelListOrder(ChannelFilterToggles, CommsSortWrite["ChannelSort"]):
     """The Channels panel header's order: the channel list's order, stored by
     `CommsSortChannelsTool`, with the stopped/archived filters beside it in its menu.
     Textual's `ChannelListSort` and Qt's `QtChannelListSort` both inherit it."""
@@ -153,16 +164,24 @@ class ChannelListOrder(CommsSortWrite["ChannelSort"]):
         from agent_comms.transport.tools.sidebar import CommsSortChannelsTool
         return CommsSortChannelsTool(order=order)
 
-    def visibility_fields(self) -> "tuple[FieldPath, ...]":
-        return SETTINGS.sidebar.show_stopped, SETTINGS.sidebar.show_archived
+    def visibility_state(self):
+        """The global filters: every channel's, unless a channel holds its own."""
+        return self.sort_app().saved_settings.state
+
+    def visibility_toggled(self) -> None:
+        self.schedule_settings_save(self.sort_app().saved_settings)
 
 
-class ChannelMemberOrder(CommsSortWrite["ThreadSort"]):
+class ChannelMemberOrder(ChannelFilterToggles, CommsSortWrite["ThreadSort"]):
     """One channel's member order, stored by `CommsSortChannelTool` under the channel's name
-    (the control's scope). Textual's `ChannelSortChoice` and Qt's `QtChannelSortControl`
-    both inherit it."""
+    (the control's scope), with the channel's own stopped/archived filters beside it: each
+    toggle writes this channel's settings, which save themselves. Textual's
+    `ChannelSortChoice` and Qt's `QtChannelSortControl` both inherit it."""
 
     scope: str
+
+    def visibility_state(self):
+        return self.sort_app().channel_settings(self.scope)
 
     def order_request(self, order: "type[ThreadSort]") -> "ToolRequest":
         from agent_comms.transport.tools.sidebar import CommsSortChannelTool

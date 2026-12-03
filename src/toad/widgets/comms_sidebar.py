@@ -185,7 +185,9 @@ class ChannelGroup(ChannelGroupRows, SidebarGroup["ThreadRow"]):
 
     @property
     def member_keys(self):
-        return self.sidebar.model_state.shown.channels.rows[self.row.target_name].members
+        shown = self.sidebar.model_state.shown
+        name = self.row.target_name
+        return self.sidebar.listed_members(shown, name, shown.channels.rows[name])
 
     def sync_members(self, changed: frozenset[str]) -> None:
         if not self.member_container.is_attached:
@@ -326,8 +328,14 @@ class CoordinationStatus(
     SidebarPanelWidget,
     Static,
 ):
-    """Compact diagnostics for the persistent coordination wire."""
+    """Compact diagnostics for the persistent coordination wire and the bound thread."""
 
+    @property
+    def coordination_access(self):
+        return self.app.coordination_access
+
+    def start_read(self, read) -> None:
+        self.run_worker(read, group="coordination", exclusive=True)
 
     def show_report(self, report: CoordinationStateReport) -> None:
         # Textual adds colour to the wire root and the persistence label; both renderers
@@ -338,7 +346,7 @@ class CoordinationStatus(
                 (report.wire_root, "$text"),
                 (" · persistent", "$success"),
                 f"\nThread: {report.thread_name}",
-                f"\nACP/session · {report.backend_name}",
+                f"\n{report.runtime}",
             )
         )
         self.tooltip = report.tooltip_text()
@@ -461,7 +469,9 @@ class ChannelTree(
 
     @property
     def member_keys(self):
-        return (key for channel in self.shown_channels(self.model_state.shown).values() for key in channel.members)
+        shown = self.model_state.shown
+        return (key for name, channel in self.shown_channels(shown).items()
+                for key in self.listed_members(shown, name, channel))
 
     def order_groups(self) -> None:
         """Order the groups admitted by sync; removed channels retire before member work."""

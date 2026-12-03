@@ -728,7 +728,7 @@ def test_surface_settings_goal_workspace_and_history_sequences_live_on_their_sha
         (ViewSurfaceBinding, "owns_publication", (AttachedSurfaceBinding, QtSurfaceBinding)),
         (ViewSurfaceBinding, "present_tool", (AttachedSurfaceBinding, QtSurfaceBinding)),
         (ViewSurfaceBinding, "present_permission", (AttachedSurfaceBinding, QtSurfaceBinding)),
-        (ViewSettingsOwner, "configuration_identity", (ConfiguredView, QtConversation)),
+        (ViewSettingsOwner, "settings_target", (ConfiguredView, QtConversation)),
         (GoalControlsSession, "unavailable", (GoalSession, QtGoalSession)),
         (GoalControlsSession, "show_history", (GoalSession, QtGoalSession)),
         (GoalControlsSession, "open_edit", (GoalSession, QtGoalSession)),
@@ -1117,22 +1117,7 @@ def test_model_selection_and_catalog_field_share_one_core_across_frontends():
 
     import toad.qt.command_form  # noqa: F401
     from toad.client.command_draft import PreparedChoices
-    from toad.client.model_selection import (
-        CatalogChoiceSelection,
-        CatalogModelField,
-        ModelSelectionCore,
-    )
-    from toad.qt.model_selection import QtCatalogField, QtCatalogFieldSelection, QtModelChoiceDialog, QtModelSelection
-    from toad.widgets.comms_command_dialog import CatalogField, CatalogFieldSelection
-    from toad.widgets.model_selection import ModelSelection
-
-    # Shared inheritance across Textual and Qt.
-    assert issubclass(ModelSelection, ModelSelectionCore)
-    assert issubclass(QtModelSelection, ModelSelectionCore)
-    assert issubclass(CatalogField, CatalogModelField)
-    assert issubclass(QtCatalogField, CatalogModelField)
-    assert issubclass(CatalogFieldSelection, CatalogChoiceSelection)
-    assert issubclass(QtCatalogFieldSelection, CatalogChoiceSelection)
+    from toad.qt.model_selection import QtCatalogField, QtModelChoiceDialog, QtModelSelection
 
     app = QApplication.instance() or QApplication([])
 
@@ -1203,49 +1188,7 @@ def test_model_selection_and_catalog_field_share_one_core_across_frontends():
     dialog.deleteLater()
     editor.deleteLater()
 
-    # Session model selection (/model on ACP tabs) shares SessionChoiceSelection + ModelSelectionCore.
-    from acp import schema
-    from toad.acp.agent_configuration import ModelConfigurationSetting
-    from toad.client.commands import AgentConversationCommands
-    from toad.client.model_selection import SessionChoiceSelection
-    from toad.conversation_comms_handlers import ConversationCommsHandlers
-    from toad.qt.acp_tab import QtAcpSessionView
-    from toad.qt.model_selection import QtSessionModelSelection
-    from toad.widgets.conversation import Conversation
-    from toad.widgets.model_switcher import SessionModelEditor
-
-    assert issubclass(SessionModelEditor, SessionChoiceSelection)
-    assert issubclass(QtSessionModelSelection, SessionChoiceSelection)
-    assert Conversation.apply_model_change is ConversationCommsHandlers.apply_model_change
-    assert QtAcpSessionView.apply_model_change is ConversationCommsHandlers.apply_model_change
-    assert QtAcpSessionView.focus_model_choice is not AgentConversationCommands.focus_model_choice
-
-    setting = ModelConfigurationSetting(
-        option=schema.SessionConfigOptionSelect(
-            id="model",
-            name="Model",
-            category="model",
-            type="select",
-            current_value="google/gemini-2.5-pro",
-            options=[
-                schema.SessionConfigSelectOption(value="anthropic/claude-opus-4-6", name="Claude Opus 4.6"),
-                schema.SessionConfigSelectOption(value="google/gemini-2.5-pro", name="Gemini 2.5 Pro"),
-            ],
-        )
-    )
-    session_dialog = QtModelChoiceDialog.for_session(lambda: setting, "pi-agent", host)
-    session_dialog.open_picker()
-    app.processEvents()
-    assert isinstance(session_dialog.selection, QtSessionModelSelection)
-    assert session_dialog.selection.history_scope == "pi-agent"
-    assert session_dialog.selection.option_list.count() == 2
-    assert session_dialog.selection.option_list.item(0).data(QtModelSelection.MODEL_ID_ROLE) == "google/gemini-2.5-pro"
-    session_dialog.selection.search_input.setText("opus")
-    session_dialog.selection.submit()
-    assert session_dialog.chosen == "anthropic/claude-opus-4-6"
-    session_dialog.close()
     host.close()
-    session_dialog.deleteLater()
     host.deleteLater()
 
 

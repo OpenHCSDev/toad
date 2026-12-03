@@ -5,7 +5,6 @@ from textual.view import FILL, WidgetView
 from textual.color import Color
 from textual.layout import Layout
 from toad.configured_view import ActionProperties, ConfiguredView
-from toad.settings_scope import ConversationSettingsScope
 from toad.widgets.history_anchor import HistoryWindow
 from ui_theme.scheme import BackgroundColour
 from textual.reactive import reactive
@@ -179,7 +178,7 @@ class SessionContents(WidgetView, FollowsLayoutPreferences, ToadNode, Vertical):
         self.refresh(layout=True)
 
 
-class SidebarSessionView[SidebarT: ThreadSidebar](ConfiguredView, ConversationSettingsScope, WidgetView, NavigationOwner, SessionView):
+class SidebarSessionView[SidebarT: ThreadSidebar](ConfiguredView, WidgetView, NavigationOwner, SessionView):
     """One session-owned sidebar survives construction, mounting and retirement.
 
     Composition mounts this resource; it does not create its identity. Chrome

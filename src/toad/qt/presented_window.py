@@ -21,6 +21,7 @@ from abc import abstractmethod
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt
 from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QLabel, QLayout, QToolButton, QWidget
 
+from toad.qt.menu import QtMenu
 from toad.qt.metrics import UiGap
 from toad.qt.tap_flash import QtTextButton
 from toad.screen_width import ScreenWidth
@@ -162,6 +163,9 @@ class PresentedWindow:
             if self._presentation_host is not host:
                 host.installEventFilter(self)
                 self._presentation_host = host
+                # The window's own pop-up menu, drawn as the app window's is: a choice in
+                # this window lists in it, inside this window (`QtMenuChoice`).
+                QtMenu(self, QtMenu.of(host).renderer)
             self._presentation = presentation
             presentation.present(self, host)
         super().setVisible(visible)

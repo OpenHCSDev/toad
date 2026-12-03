@@ -44,7 +44,7 @@ from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRect, QTimer, Qt
 from PySide6.QtGui import QContextMenuEvent, QImage, QInputMethodEvent, QKeyEvent, QKeySequence, QMouseEvent, QPainter, QTextDocument
 
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QAbstractButton, QAbstractScrollArea, QDialog, QFileDialog, QLabel, QLineEdit, QScroller, QStyleOptionViewItem, QApplication, QPushButton, QWidget
+from PySide6.QtWidgets import QAbstractButton, QAbstractScrollArea, QComboBox, QDialog, QFileDialog, QLabel, QLineEdit, QScroller, QStyleOptionViewItem, QApplication, QPushButton, QWidget
 
 from agent_comms.messaging.channel_targets import ChannelTarget
 from agent_comms.registry.thread_presentation import LiveThreadOwnerBinding
@@ -70,6 +70,7 @@ from toad.qt.theme import current_scheme, offered_schemes
 from toad.qt.finger_press import FingerPress
 from toad.qt.finger_scrolling import FingerScrollGesture, FingerScrolling, TouchAsMouse
 from toad.goal_interactions.controls import CollapseInteraction, HistoryInteraction
+from pyqt_reactive.forms.parameter_form_manager import ParameterFormManager
 from pyqt_reactive.widgets.fitted_text import WrappedText
 from toad.qt.goal import QtGoalBar, QtGoalHistory
 from toad.qt.prompt_stack import QtInputDeliveryDetails, QtStatusLine
@@ -94,6 +95,9 @@ from toad.sidebar_placement import (
 from toad.client.history import ChannelDestination, WirePageBuffer
 from toad.qt.command_form import QtCommandDialog
 from toad.qt.keymap_screen import QtKeymapScreen
+from toad.command_catalog import CommandCatalog
+from toad.qt.coordination_panel import QtCoordinationStatus
+from toad.qt.model_selection import QtModelChoiceDialog
 from toad.qt.opening_view import QtOpeningSessionView
 from toad.thread_sidebar_declarations import ThreadSidebarPanel
 from toad.client.bus_submission import ConversationSubmission
@@ -104,8 +108,11 @@ from toad.qt.float_layer import QtFloatLayer, QtNoticeCard
 from toad.client.menu_entry import strip_menu_markup
 from toad.qt.menu import QtMenu, QtMenuRow
 from toad import paths
+from toad.client.settings_panel import SettingsPanel
 from toad.qt.thread_comms_panel import QtRelationshipItem, QtThreadCommsPanel
 from toad.qt.channel_sort import QtChannelListSort
+from toad.qt.placement import QtSettingsProperties
+from toad.qt.sidebar_panel import QtSidebarPanelFrame
 from toad.qt.sidebar_tree import ChannelActivitySidebar, ChannelLine, ConversationRow
 from toad.qt.window import ConversationView, MenuActionRun, QtTabAt, QtToadApp
 from toad.conversation_turn import LocalTurnBinding
@@ -127,20 +134,24 @@ async def until(check, label: str, tenths: int = 200) -> None:
 
 
 class StrayWindows(QObject):
-    """Every widget shown as its own top-level window, other than the app window and real
-    popups/dialogs. On Android each one gets its own native window and EGL surface, which
-    deadlocks against the accessibility bridge (SIGABRT "Failed to acquire deadlock
-    protector … eglSurface()"). A widget made visible before it has a parent becomes one,
-    even if a layout reparents it a moment later — so this watches Show as it happens; the
-    desktop never crashes on it, and the drive fails loudly instead."""
+    """Every widget shown as its own top-level window, other than the app window and the
+    dialogs Toad opens over it. On Android each one gets its own native window and EGL
+    surface, whose first paint aborts the app (SIGABRT "Failed to acquire deadlock protector
+    … eglSurface()"). A widget made visible before it has a parent becomes one, even if a
+    layout reparents it a moment later, and so does a pop-up: QComboBox's list opens in a
+    `Qt.Popup` window (a settings drop-down crashed Tristan's Pixel 8a, 2026-12-02), where
+    Toad lists choices in the window's own menu (`QtMenuChoice`). This watches Show as it
+    happens; the desktop never crashes on it, and the drive fails loudly instead, naming
+    each window's Qt class (`QComboBoxPrivateContainer` for a combo box's own list)."""
 
-    ALLOWED = (Qt.WindowType.Popup, Qt.WindowType.ToolTip, Qt.WindowType.Dialog, Qt.WindowType.Sheet)
+    ALLOWED = (Qt.WindowType.ToolTip, Qt.WindowType.Dialog, Qt.WindowType.Sheet)
     seen: ClassVar[list[str]] = []
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if (event.type() == QEvent.Type.Show and isinstance(watched, QWidget) and watched.isWindow()
                 and type(watched).__name__ != "QtToadApp" and watched.windowType() not in self.ALLOWED):
-            StrayWindows.seen.append(f"{type(watched).__module__}.{type(watched).__qualname__}")
+            StrayWindows.seen.append(f"{type(watched).__module__}.{type(watched).__qualname__}"
+                                     f" ({watched.metaObject().className()})")
         return False
 
     @classmethod
@@ -1243,6 +1254,34 @@ class SoleSidebarScenario(Scenario):
         assert not again["over_tree"] and again["bus_seen"], again
 
 
+class UnadoptedPanelsScenario(Scenario):
+    summary = ("at phone size, a conversation's thread sidebar shows only the selected panel: no "
+               "panel body the menu has not adopted draws over the band")
+
+    async def run(self) -> None:
+        from toad.qt.placement import ThreadSettingsPane
+        app = self.app
+        app.resize(412, 915)
+        await self.listed()
+        await self.expand("#comms")
+        home = app.workspace_sessions.home
+        app.open_row(await self.channel_row("#comms"))
+        await until(lambda: self.page is not home and self.page.content_ready.is_set(), "#comms")
+        if app.thread_side.collapsed:
+            app.thread_side.toggle_pane()
+        await asyncio.sleep(1.0)
+        panes = [pane for pane in app.findChildren(ThreadSettingsPane) if pane.isVisibleTo(app)]
+        def bodies(pane):
+            return (pane._coordination_status, pane._comms_panel, pane._plan_panel,
+                    pane._context_panel, pane._project_panel)
+        stray = {str(index): [type(body).__name__ for body in bodies(pane)
+                              if body.parent() is pane and body.isVisibleTo(app)]
+                 for index, pane in enumerate(panes)}
+        self.report("1-thread-sidebar", panes=len(panes), stray=stray)
+        assert panes, "no thread sidebar shown"
+        assert not any(stray.values()), f"panel bodies drawn outside the menu: {stray}"
+
+
 class MenuScenario(Scenario):
     summary = "list the menu's actions and run each one but Quit"
 
@@ -2095,6 +2134,60 @@ class CommandScenario(Scenario):
         self.report("6-cancelled", answer=answer, open_forms=len(self.forms()))
 
 
+class ModelScenario(Scenario):
+    summary = ("open a CLI inbox thread whose Claude Code bridge reported its model, then a native "
+               "thread: each status line names the model Core says it runs, the Coordination panel "
+               "names the CLI's harness and model, and /model is offered and opens the picker with "
+               "the model the thread runs marked current, in its CLI's group once that CLI answers")
+
+    def pickers(self) -> list[QtModelChoiceDialog]:
+        return [dialog for dialog in self.app.findChildren(QtModelChoiceDialog) if dialog.isVisible()]
+
+    def panel(self) -> QtCoordinationStatus:
+        return self.app.thread_pane._coordination_status
+
+    async def model_step(self, thread: str, step: str, status: str, current: str, panel: str) -> None:
+        await self.open_named(thread)
+        if self.app.thread_side.collapsed:
+            self.app.thread_side.toggle_pane()
+        line = self.page.composer.info_bar.status
+        await until(lambda: line.text().startswith(status), f"{thread}'s status line")
+        try:
+            await until(lambda: panel in self.panel().toolTip(), f"{thread}'s Coordination panel")
+        except TimeoutError:
+            raise AssertionError(f"{thread}'s Coordination panel reads {self.panel()._label.text()!r}, "
+                                 f"tooltip {self.panel().toolTip()!r}") from None
+        self.report(f"{step}-status", status=line.text(), panel=self.panel().toolTip().splitlines())
+        await self.type("/mod")
+        await until(lambda: "/model" in self.offered(20), "/model offered", tenths=300)
+        self.page.composer.editor.clear()
+        await CommandCatalog.execute("/model", self.page)
+        await until(self.pickers, f"{thread}'s model picker", tenths=150)
+        picker = self.pickers()[0]
+
+        def marked() -> list[str]:
+            rows = (picker.selection.option_list.item(index).text()
+                    for index in range(picker.selection.option_list.count()))
+            return [row for row in rows if row.startswith("✓ ")]
+
+        try:
+            await until(lambda: marked() == [current], f"{thread}'s picker marking its model",
+                        tenths=150)
+        except TimeoutError:
+            raise AssertionError(f"{thread}'s picker marks {marked()}, not {current!r}") from None
+        self.report(f"{step}-picker", marked=marked())
+        picker.reject()
+        await until(lambda: not self.pickers(), "picker closed")
+
+    async def run(self) -> None:
+        await self.listed()
+        await self.model_step("model-cli", "1-cli", "claude-opus-4-6 (Claude Code)",
+                              "✓ Opus 4.6 · claude_code:claude-opus-4-6",
+                              "Model: claude-opus-4-6 (Claude Code)")
+        await self.model_step("model-native", "2-native", "anthropic/claude-opus-4-6",
+                              "✓ anthropic/claude-opus-4-6", "Backend: Pi Native")
+
+
 class PhoneScenario(Scenario):
     summary = "list every widget too wide for a Pixel 8a, on the welcome and with the sidebar up"
 
@@ -2634,8 +2727,7 @@ class ChromeScenario(Scenario):
         # The view's configuration operations load after its settings, as Textual's picker
         # adds them: the last entry is the thread's next-turn model form, an embedded page.
         if native:
-            roster = len(ThreadSidebarPanel.members_with(ThreadSidebarPanel)) + len(tuple(self.page.configuration_fields()))
-            await until(lambda: picker.count() > roster, "configuration actions", tenths=150)
+            await until(lambda: picker.count() > len(entries), "configuration actions", tenths=150)
             picker.setCurrentIndex(picker.count() - 1)
             await asyncio.sleep(1.0)
             self.report("7-action-page", entries=picker.count(), shown=picker.currentText())
@@ -3414,7 +3506,7 @@ class FrameScenario(Scenario):
             timed(qt_window.Sidebar, "sync", "sidebar.sync")
             timed(type(app), "paint_tabs", "paint_tabs")
             timed(type(app.thread_pane), "bind", "thread_pane.bind")
-            timed(type(app.thread_pane), "setting_entries", "thread_pane.setting_entries")
+            timed(type(app.thread_pane), "settings_entry", "thread_pane.settings_entry")
             timed(type(app), "present_panes", "present_panes")
             timed(type(app), "mark_current", "mark_current")
         if os.environ.get("FRAME_TIME_HISTORY"):
@@ -3438,7 +3530,7 @@ class FrameScenario(Scenario):
             # What opening a page costs, by owner (tools only).
             from objectstate.lazy_factory import LazyDataclassFactory
             from pyqt_reactive.widgets import virtual_rows
-            from toad import object_configuration
+            from toad.preferences import ScopeSettings
             from toad.qt import history as qt_history
             def timed_open(owner, attribute, label):
                 original = owner.__dict__[attribute]
@@ -3451,7 +3543,7 @@ class FrameScenario(Scenario):
                     finally:
                         timings.setdefault(label, []).append((time.perf_counter() - started) * 1000)
                 setattr(owner, attribute, wrap(wrapper) if wrap else wrapper)
-            timed_open(object_configuration.ObjectConfiguration, "__init__", "open.view_configuration")
+            timed_open(ScopeSettings, "__init__", "open.scope_settings")
             timed_open(LazyDataclassFactory, "make_lazy_simple", "open.lazy_type")
             # A settings write, and its two registry-wide parts.
             from objectstate import ObjectStateRegistry
@@ -4753,6 +4845,150 @@ class FingerScenario(Scenario):
                   f"clicked signals {clicks}", flush=True)
             return
         print("  no checkable button visible in a scrolled form", flush=True)
+
+
+class SettingsPageSteps(FingerScenario, declared_name=None):
+    """At a Pixel 8a's size with the phone's touch-as-mouse gesture, the thread sidebar's
+    Settings page, opened as a finger opens it: a tap on the panel picker, a tap on Settings."""
+
+    async def open_settings(self) -> QtSettingsProperties:
+        app = self.app
+        app.resize(412, 915)
+        await self.open_named("#comms")
+        app.thread_side.toggle_pane()
+        await asyncio.sleep(1.0)
+        menu = app.thread_pane.menu
+        await self.pick(menu.picker, SettingsPanel.panel_spec.title, "1-panel-picker")
+        page = menu.page(next(entry for entry in menu.entries if entry.identity is SettingsPanel.panel_identity))
+        settings = page.findChild(QtSettingsProperties)
+        await until(lambda: settings.isVisible() and settings.findChildren(QtSidebarPanelFrame), "the Settings page")
+        await asyncio.sleep(1.0)
+        return settings
+
+    async def finger_tap(self, widget: QWidget) -> None:
+        """A finger's tap on the middle of `widget`, through the window."""
+        await self.window_tap(widget, widget.rect().center())
+        await asyncio.sleep(0.4)
+
+    async def pick(self, box: QComboBox, label: str, step: str) -> None:
+        """Tap `box`, then the row reading `label` in the list it opens. The list is the box's
+        window's own menu, a child of that window and never a window of its own (`report`
+        fails the drive on any widget shown as its own window); the row tapped is the box's
+        current choice once the list closes."""
+        await self.finger_tap(box)
+        menu = QtMenu.of(box)
+        rows = [row for row in menu.findChildren(QtMenuRow) if row.isVisible()]
+        self.report(f"{step}-open", box=type(box).__name__, listed=[row.label.text() for row in rows],
+                    menu_in=type(menu.parentWidget()).__name__, menu_window=menu.isWindow())
+        if not menu.isVisible() or menu.isWindow() or menu.parentWidget() is not QWidget.window(box):
+            raise AssertionError(f"{step}: the list did not open in its window's menu "
+                                 f"(shown={menu.isVisible()} window={menu.isWindow()})")
+        row = next((row for row in rows if row.label.text() == label), None)
+        if row is None:
+            raise AssertionError(f"{step}: the list has no {label!r}: {[row.label.text() for row in rows]}")
+        await self.finger_tap(row)
+        self.report(f"{step}-picked", current=box.currentText(), menu_shown=menu.isVisible())
+        if box.currentText() != label or menu.isVisible():
+            raise AssertionError(f"{step}: tapping {label!r} left {box.currentText()!r} chosen "
+                                 f"(menu shown={menu.isVisible()})")
+
+
+class SettingsPickersScenario(SettingsPageSteps):
+    summary = ("at a Pixel 8a's size with the phone's touch: tap each drop-down of the Settings page (the "
+               "panel picker, the scope selector, a choice field in a section); each lists in the window's "
+               "own menu, never a window of its own, and the row tapped is applied")
+
+    async def run(self) -> None:
+        settings = await self.open_settings()
+        # 2. The scope selector: another scope of the view's chain, then the view's own again.
+        scopes = settings.scope_combo
+        own = scopes.currentText()
+        other = next(scopes.itemText(index) for index in range(scopes.count()) if scopes.itemText(index) != own)
+        settings.ensureWidgetVisible(scopes)
+        await self.pick(scopes, other, "2-scope")
+        if settings.selected_scope.label != other:
+            raise AssertionError(f"2-scope: picked {other!r}, the page shows {settings.selected_scope.label!r}")
+        await self.pick(scopes, own, "2-scope-back")
+        # 3. A choice field in the first section, opened by a tap on its header.
+        frame = next(frame for frame in settings.findChildren(QtSidebarPanelFrame) if frame.isVisible())
+        await self.finger_tap(frame._header)
+        await asyncio.sleep(1.0)
+        box = next(box for box in frame.findChildren(QComboBox) if box.isVisible())
+        form = box.parentWidget()
+        while not isinstance(form, ParameterFormManager):
+            form = form.parentWidget()
+        name = next(name for name, widget in form.widgets.items() if widget is box)
+        path = f"{form.field_id}.{name}" if form.field_id else name
+        before = form.state.get_resolved_value(path)
+        choice = next(box.itemText(index) for index in range(box.count())
+                      if box.itemData(index) is not None and box.itemData(index) != before)
+        settings.ensureWidgetVisible(box)
+        await asyncio.sleep(0.3)
+        await self.pick(box, choice, "3-field")
+        after = form.state.get_resolved_value(path)
+        self.report("3-field-applied", path=path, before=shown(before), after=shown(after))
+        if after == before:
+            raise AssertionError(f"3-field: picked {choice!r} for {path}, which still holds {shown(before)!r}")
+        # 4. A choice field in the Settings window the app menu opens: it lists in that window's
+        # own menu, inside that window.
+        await SettingsAction().apply(self.app)
+        await until(lambda: any(window.isVisible() for window in self.app.findChildren(QtSettingsScreen)),
+                    "the Settings window")
+        await asyncio.sleep(2.0)
+        window = next(window for window in self.app.findChildren(QtSettingsScreen) if window.isVisible())
+        box = next(box for box in window.findChildren(QComboBox) if box.isVisible())
+        area = box.parentWidget()
+        while not isinstance(area, QAbstractScrollArea):
+            area = area.parentWidget()
+        area.ensureWidgetVisible(box)
+        await asyncio.sleep(0.3)
+        choice = next(box.itemText(index) for index in range(box.count())
+                      if box.itemData(index) is not None and index != box.currentIndex())
+        await self.pick(box, choice, "4-settings-window")
+        window.close()
+
+
+class SettingsScrollScenario(SettingsPageSteps):
+    summary = ("at a Pixel 8a's size with the phone's touch: the Settings page, every section open, scrolls "
+               "as one viewport (no other scroll area in it, nothing to scroll sideways), and a finger's drag "
+               "over a section's header and over a field scrolls the page")
+
+    async def run(self) -> None:
+        settings = await self.open_settings()
+        # Every section open, as its header's tap opens it (taps beyond the offscreen screen's
+        # 800 px reach no widget, so the drive opens them directly).
+        for frame in settings.findChildren(QtSidebarPanelFrame):
+            if frame.is_collapsed():
+                frame._toggle()
+        await asyncio.sleep(1.5)
+        viewports = [area for area in (settings, *settings.findChildren(QAbstractScrollArea)) if area.isVisible()]
+        bar = settings.verticalScrollBar()
+        self.report("2-viewports", viewports=[type(area).__name__ for area in viewports],
+                    height=bar.maximum(), sideways=settings.horizontalScrollBar().maximum())
+        if viewports != [settings]:
+            raise AssertionError(f"the Settings page has {len(viewports)} scrolling viewports: "
+                                 f"{[f'{type(area).__name__} {area.objectName()}' for area in viewports]}")
+        if settings.horizontalScrollBar().maximum():
+            raise AssertionError(f"the Settings page scrolls {settings.horizontalScrollBar().maximum()} px sideways")
+        if bar.maximum() < settings.viewport().height():
+            raise AssertionError(f"the open Settings page is too short to drag ({bar.maximum()} px)")
+        viewport = settings.viewport()
+        headers = [frame._header for frame in settings.findChildren(QtSidebarPanelFrame) if frame.isVisible()]
+        field = next(label for label in headers[0].parentWidget().findChildren(QLabel)
+                     if label.isVisible() and label.parentWidget() is not headers[0])
+        for step, widget in (("3-drag-on-header", headers[len(headers) // 2]), ("4-drag-on-field", field)):
+            # The finger starts on `widget` with the page placed so it sits mid-screen, and
+            # drags half a screen toward the end the page has more room toward.
+            settings.ensureWidgetVisible(widget, 0, viewport.height() // 2)
+            await asyncio.sleep(0.3)
+            before = bar.value()
+            point = widget.rect().center()
+            toward = -1 if before < bar.maximum() - before else 1
+            await self.drag(widget, point, point + QPoint(0, toward * viewport.height() // 2))
+            await self.settled(lambda: QScroller.scroller(viewport).state() == QScroller.State.Inactive)
+            self.report(step, on=type(widget).__name__, before=before, after=bar.value())
+            if bar.value() == before:
+                raise AssertionError(f"{step}: a finger's drag on a {type(widget).__name__} left the page at {before}")
 
 
 async def drive(scenario: type[Scenario], connection: CoreConnection, out: Path) -> None:

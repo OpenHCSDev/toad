@@ -1750,7 +1750,7 @@ class QtHistoryWindow(
         self.histories: WeakSet = WeakSet()
         self.history_lock = asyncio.Lock()
         self.presentation_budget = PresentationBudget(
-            buffer_viewports=scope.configuration_settings.current.ui.history_buffer_viewports,
+            buffer_viewports=scope.app.saved_settings.current.ui.history_buffer_viewports,
         )
         self.lookahead = DirectionalPreparation(self)
         self.reader_position = TailPosition()

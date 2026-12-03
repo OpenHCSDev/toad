@@ -24,7 +24,6 @@ from toad.acp.agent_configuration import (
     ThinkingConfigurationSetting,
 )
 from toad.acp.status import EndTurnStopReason
-from toad.command_catalog import CommandCatalog
 from toad.client.db import DB
 from toad.forms.editors import ChoicesEditor
 from toad.widgets.model_selection import ClearModelSearchAction
@@ -137,8 +136,10 @@ class Picker:
         options = self.selection.option_list
         return [options.get_option_at_index(i).id for i in range(options.option_count)]
 
-    async def open_with_command(self):
-        await CommandCatalog.execute("/model", self.conversation)
+    async def open_session_settings(self):
+        """The info bar's agent name opens the session's settings, its model among them;
+        `/model` opens the thread's model picker instead (`ThreadModelPicking`)."""
+        self.prompt.on_agent_info_click()
         await self.ui.until(lambda: self.widget.is_open, why="the picker to open")
         await self.ui.step()
 
@@ -193,7 +194,7 @@ async def picker_session(workspace):
 
 
 async def choose_gpt(picker):
-    await picker.open_with_command()
+    await picker.open_session_settings()
     assert picker.selection.search_input.has_focus and not picker.selection.search_input.value
     await picker.ui.press(*"gpt 5.4")
     assert picker.ids()[0] == GPT
@@ -266,7 +267,7 @@ async def test_typing_filters_models_fuzzily_and_escape_closes_without_a_change(
 
 async def test_choosing_the_current_model_does_not_reapply_it(workspace):
     async with picker_session(workspace) as picker:
-        await picker.open_with_command()
+        await picker.open_session_settings()
         await picker.ui.press(*"glm")
         assert await picker.pilot.click(picker.selection.option_list, offset=(2, 0))
         await picker.ui.step()
@@ -279,7 +280,7 @@ async def test_choosing_another_model_applies_it_and_makes_it_the_most_recent(wo
     async with picker_session(workspace) as picker:
         await choose_gpt(picker)
         assert picker.prompt.text == "Keep this unfinished draft"
-        await picker.open_with_command()
+        await picker.open_session_settings()
         await picker.ui.until(lambda: picker.selection.recent_ids[0] == GPT, why="the chosen model first in the picker")
         assert picker.ids()[0] == GPT
 
@@ -287,7 +288,7 @@ async def test_choosing_another_model_applies_it_and_makes_it_the_most_recent(wo
 async def test_model_settings_remain_reachable_after_scrolling_the_catalogue(workspace):
     async with picker_session(workspace) as picker:
         await picker.ui.resize(80, 18)
-        await picker.open_with_command()
+        await picker.open_session_settings()
         assert len(picker.ids()) == 444
         configuration = picker.agent.configuration
         assert SessionForm.settings(configuration) == PopupSessionForm.settings(configuration)
@@ -385,7 +386,7 @@ async def test_model_settings_remain_reachable_after_scrolling_the_catalogue(wor
         await picker.ui.press("enter")
         await picker.ui.until(lambda: not picker.widget.is_open, why="keyboard Done")
 
-        await picker.open_with_command()
+        await picker.open_session_settings()
         await picker.ui.until(
             lambda: any(picker.ui.clickable(done, (4, 1)) and done.accepts_press
                         for done in picker.widget.query(FinishSessionSettings)),
@@ -401,7 +402,7 @@ async def test_model_settings_remain_reachable_after_scrolling_the_catalogue(wor
 
 async def test_the_picker_stays_inside_the_screen_when_it_is_resized(workspace):
     async with picker_session(workspace) as picker:
-        await picker.open_with_command()
+        await picker.open_session_settings()
         for width, height in ((80, 24), (96, 18), (120, 40)):
             await picker.ui.resize(width, height)
             widget = picker.widget
@@ -418,7 +419,7 @@ async def test_the_picker_stays_inside_the_screen_when_it_is_resized(workspace):
 async def test_a_model_the_agent_refuses_is_not_applied_or_recorded(workspace):
     async with picker_session(workspace) as picker:
         await choose_gpt(picker)
-        await picker.open_with_command()
+        await picker.open_session_settings()
         async with picker.ui.reporting_error():
             await picker.ui.press(*"unavailable", "enter")
         await picker.ui.until(lambda: picker.agent.calls[-1] == "test/unavailable", why="the refused request")
