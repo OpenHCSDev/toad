@@ -26,7 +26,6 @@ from toad.sidebar_rows import (
     ThreadRowFace,
 )
 from toad.client.sidebar_filter import SearchedChannels
-from toad.client.coordination_panel import CoordinationStateReport, CoordinationStatusView
 from toad.widget_actions import ActivationKeys
 from textual.content import Content
 from agent_comms.display_order import ThreadSort
@@ -39,7 +38,6 @@ from textual.widgets import Static
 
 from metaclass_registry.mro_dispatch import handles
 from toad.core.events import SessionChangedEvent, ThreadIdentityChanged
-from toad.widgets.thread_identity import ShowsThreadIdentity
 from toad.navigation_target import (
     KnownThreadTarget,
     ThreadTarget,
@@ -62,7 +60,7 @@ from toad.widgets.sidebar_tree import (
     SearchFollower,
     TargetTreeMember,
 )
-from toad.widgets.side_bar import SideBar, SideBarCollapsible, SidebarPanelWidget, SidebarVisibilityObserver
+from toad.widgets.side_bar import SideBar, SideBarCollapsible, SidebarVisibilityObserver
 from textual import on
 from toad.native_style import (
     AutoHeight,
@@ -319,40 +317,6 @@ class NewSessionButton(
 
     async def create(self) -> None:
         await self.start_session(self.app)
-
-class CoordinationStatus(
-    CoordinationStatusView,
-    MutedText,
-    NoPadding,
-    ShowsThreadIdentity,
-    SidebarPanelWidget,
-    Static,
-):
-    """Compact diagnostics for the persistent coordination wire and the bound thread."""
-
-    @property
-    def coordination_access(self):
-        return self.app.coordination_access
-
-    def start_read(self, read) -> None:
-        self.run_worker(read, group="coordination", exclusive=True)
-
-    def show_report(self, report: CoordinationStateReport) -> None:
-        # Textual adds colour to the wire root and the persistence label; both renderers
-        # assemble from the same report so the facts are owned once, in one place.
-        self.update(
-            Content.assemble(
-                "Wire: ",
-                (report.wire_root, "$text"),
-                (" · persistent", "$success"),
-                f"\nThread: {report.thread_name}",
-                f"\n{report.runtime}",
-            )
-        )
-        self.tooltip = report.tooltip_text()
-
-
-
 
 class ChannelTree(
     SearchedChannels,

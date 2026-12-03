@@ -1,10 +1,10 @@
-"""The coordination status panel's toolkit-neutral owner.
+"""The Comms panel's head, toolkit-neutral: which bus, which thread and what runs it.
 
-The panel shows the bound thread's own answer from Core (`CoordinationChangedUpdate`): what
+The head shows the bound thread's own answer from Core (`CoordinationChangedUpdate`): what
 runs it and how it is connected — a native backend and its owner, or a CLI inbox's harness,
 the model its bridge saw, the bridge process, the CLI's version, session and directory.
-Textual's `CoordinationStatus` widget and Qt's `QtCoordinationStatus` widget both render the
-same `CoordinationStateReport`, so the panel's facts are decoded once, in one place.
+Textual's `CoordinationStatus` and Qt's `QtCoordinationStatus` (the heads of each frontend's
+Comms panel) both render the same `CoordinationStateReport`, so its facts are decoded once.
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ class CoordinationStateReport:
 
     @classmethod
     def unread(cls, identity: SessionIdentity) -> CoordinationStateReport:
-        """What the panel shows before Core answers for the thread."""
+        """What the head shows before Core answers for the thread."""
         return cls(identity.display_root(), identity.display_thread(), "Reading the thread…")
 
     @classmethod
@@ -43,18 +43,17 @@ class CoordinationStateReport:
             configuration.connection.summary(), configuration.connection_lines(),
         )
 
-    def summary_text(self) -> str:
-        """Plain three-line summary — what the panel says, without renderer-specific styling.
+    def wire_line(self) -> tuple[str, str, str]:
+        """The first line's label, bus root and persistence note; Textual colours the last two."""
+        return "Wire: ", self.wire_root, " · persistent"
 
-        A renderer that adds colour (Textual's `$text` / `$success`) assembles its styled
-        version from the component fields; the plain string lives here so both frontends
-        agree on what the panel reads as text.
-        """
-        return (
-            f"Wire: {self.wire_root} · persistent\n"
-            f"Thread: {self.thread_name}\n"
-            f"{self.runtime}"
-        )
+    def detail_lines(self) -> str:
+        """The lines under the wire: the thread, then what runs it."""
+        return f"Thread: {self.thread_name}\n{self.runtime}"
+
+    def summary_text(self) -> str:
+        """The plain three-line summary both frontends read; Qt draws it as it is."""
+        return "".join(self.wire_line()) + "\n" + self.detail_lines()
 
     def tooltip_text(self) -> str:
         """The full-detail tooltip; identical on every frontend, so it lives here."""
@@ -83,7 +82,7 @@ async def _no_thread(identity: SessionIdentity) -> CoordinationStateReport:
 
 
 class CoordinationStatusView:
-    """The coordination panel as a frontend draws it: Textual's `CoordinationStatus` and Qt's
+    """The Comms panel's head as a frontend draws it: Textual's `CoordinationStatus` and Qt's
     `QtCoordinationStatus` both inherit this. A new thread identity shows its names at once,
     then the thread's answer from Core when it arrives."""
 
@@ -100,9 +99,9 @@ class CoordinationStatusView:
         self.show_report(report)
 
     @property
-    @abstractmethod
     def coordination_access(self):
-        """The app's Core access."""
+        """The app's Core access; both heads hold their app as ``self.app``."""
+        return self.app.coordination_access
 
     @abstractmethod
     def start_read(self, read: Awaitable[None]) -> None:

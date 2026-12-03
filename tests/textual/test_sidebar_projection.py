@@ -7,6 +7,7 @@ from agent_comms.messaging.channel_targets import CommandTarget
 
 from toad.app import ToadApp
 from toad.widgets.side_bar import SideBar
+from support.textual_steps import select_thread_panel
 
 
 async def test_view_menu_shows_one_settings_page_over_the_scope_chain(workspace):
@@ -155,8 +156,9 @@ async def test_view_menu_shows_one_settings_page_over_the_scope_chain(workspace)
         assert 'New setting' in {row.field.label for row in agent_entry.widget.form.values.values()}
         relationships = next(entry for entry in native_menu.entries
                              if isinstance(entry.widget, ThreadCommsSidebar))
-        native_menu.picker.value = relationships
-        await ui.until(lambda: relationships.widget.is_mounted, why='the native relationship panel')
+        # Comms is the first panel, so it was mounted when the sidebar opened: wait for its page
+        # to show again, not for a mount that already happened.
+        await select_thread_panel(ui, native_bar, ThreadCommsSidebar)
         assert relationships.widget.panel_visible
         relationships.widget._visible()
         from toad.widgets.session_thread_panels import SessionPanel

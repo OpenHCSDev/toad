@@ -25,6 +25,7 @@ from textual.widgets import Static
 
 from toad.category_filter import CategoryFilterView
 from toad.client.connection import Observing
+from toad.client.coordination_panel import CoordinationStateReport, CoordinationStatusView
 from toad.client.relationship_row_menu import entry_target
 from toad.client.sidebar_lines import RelationshipLine
 from toad.core import events as core_events
@@ -179,8 +180,22 @@ class RelationshipEmpty(MutedText, OneRow, Static):
     """An expanded group's explanation that it lists nobody."""
 
 
+class CoordinationStatus(CoordinationStatusView, MutedText, NoPadding, ShowsThreadIdentity, Static):
+    """The Comms panel's head: which bus, which thread and what runs it, refreshed when the
+    sidebar's thread identity changes."""
+
+    def start_read(self, read) -> None:
+        self.run_worker(read, group="coordination", exclusive=True)
+
+    def show_report(self, report: CoordinationStateReport) -> None:
+        label, root, persistence = report.wire_line()
+        self.update(Content.assemble(
+            label, (root, "$text"), (persistence, "$success"), "\n" + report.detail_lines()))
+        self.tooltip = report.tooltip_text()
+
+
 class RelationshipContext(ClipOverflow, MutedText, NoWrap, Static):
-    """Whose relationships the panel lists, clipped to one line."""
+    """What the relationship rows were read from, clipped to one line."""
 
 
 
@@ -301,10 +316,8 @@ class ThreadCommsSidebar(
 
 
     def compose(self):
-        yield RelationshipContext(
-            self.thread_identity.display_thread(),
-            markup=False,
-        )
+        yield CoordinationStatus()
+        yield RelationshipContext(markup=False)
         self._filter_controls.clear()
         for category in MessageCategory.members_with(MessageCategory):
             checkbox = MessageFilter(
@@ -342,9 +355,7 @@ class ThreadCommsSidebar(
         self._reset_relationships()
         selected = self.view_state.selected
         self.selected = selected[1] if selected is not None else None
-        self.query_one(RelationshipContext).update(
-            Content(f"For {identity.display_thread()}"), layout=False
-        )
+        self.query_one(RelationshipContext).update(Content(), layout=False)
         self.refresh_relationships(force=True)
 
     def _reset_relationships(self) -> None:
@@ -461,13 +472,7 @@ class ThreadCommsSidebar(
             absent = self.groups.keys() - models.keys()
             self._snapshot, self._revision = snapshot, revision
             context = self.query_one(RelationshipContext)
-            context.update(
-                Content.assemble(
-                    (self.context_title(snapshot), "bold"),
-                    self.context_note(snapshot),
-                ),
-                layout=False,
-            )
+            context.update(Content(self.context_line(snapshot)), layout=False)
             context.tooltip = self.context_tooltip(snapshot)
             control = self.query_ancestor(SidebarPanelHost).query_one_optional(
                 RelationshipSort
