@@ -3,8 +3,9 @@ in the same roles and the same theme colours, through the same `LineBlockPainter
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from html import escape
 
 from markdown_it import MarkdownIt
@@ -63,6 +64,35 @@ class QtLinkMarkup(LinkPresentation[tuple[str, str]]):
 QT_LINK_MARKUP = QtLinkMarkup()
 
 
+class SummaryFit(ABC):
+    """How `QtLineRenderer.summary` fits a `Summary` block to the viewport width."""
+
+    @abstractmethod
+    def fit(self, block: Summary, cells: int) -> tuple[Span, ...]: ...
+
+
+class CellSummaryFit(SummaryFit):
+    """Fit in monospace display cells (worker-safe, without live Qt font metrics)."""
+
+    def fit(self, block: Summary, cells: int) -> tuple[Span, ...]:
+        return block.fitted(cells)
+
+
+CELL_SUMMARY_FIT = CellSummaryFit()
+
+
+@dataclass(frozen=True)
+class MeasuredSummaryFit(SummaryFit):
+    """Fit directly against live Qt font glyph advances in pixels."""
+
+    pixel_width: float
+    measure: Callable[[str], float]
+
+    def fit(self, block: Summary, cells: int) -> tuple[Span, ...]:
+        del cells
+        return block.fitted_by(self.pixel_width, self.measure)
+
+
 class QtLineRenderer(LineBlockPainter[str]):
     """Each shared block as a fragment of Qt rich text; Markdown through the shared parser."""
 
@@ -75,6 +105,7 @@ class QtLineRenderer(LineBlockPainter[str]):
         self.markdown.renderer.rules["link_open"] = self.link_open
         self._bind_palette(scheme, diff)
         self.width = 1
+        self.summary_fit: SummaryFit = CELL_SUMMARY_FIT
 
     def _bind_palette(self, scheme: ColourScheme, diff: DiffSettings) -> None:
         self.scheme = scheme
@@ -126,9 +157,9 @@ class QtLineRenderer(LineBlockPainter[str]):
         bound.__dict__.update(fields)
         return bound
 
-    def at_width(self, width: int) -> QtLineRenderer:
-        """Draw at this many monospace cells, the same width authority Textual uses."""
-        return self.bound(width=max(1, width))
+    def at_width(self, width: int, *, summary_fit: SummaryFit = CELL_SUMMARY_FIT) -> QtLineRenderer:
+        """Draw at this many monospace cells, optionally fitting `Summary` rows to exact pixels."""
+        return self.bound(width=max(1, width), summary_fit=summary_fit)
 
     def with_links(self, links: LinkContext) -> QtLineRenderer:
         return self.bound(links=links)
@@ -265,7 +296,7 @@ class QtLineRenderer(LineBlockPainter[str]):
     def summary(self, block: Summary) -> str:
         """One row: the kept spans' room is reserved and the rest elides at the row's end."""
         return ('<p style="white-space:pre">'
-                + "".join(self.span(span, span.role) for span in block.fitted(self.width))
+                + "".join(self.span(span, span.role) for span in self.summary_fit.fit(block, self.width))
                 + "</p>")
 
     @handles(SpanColumns)

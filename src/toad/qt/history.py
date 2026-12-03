@@ -85,7 +85,7 @@ from toad.qt.workspace_frame import QtWorkspaceHosted
 from toad.markdown_links import LinkContext
 from toad.qt.float_layer import QtFloatLayer
 from toad.qt.hints import QtCallbackHintTarget, QtHintTargetSource
-from toad.qt.lines import QtLineRenderer
+from toad.qt.lines import MeasuredSummaryFit, QtLineRenderer
 from toad.patch import PREFORMATTED, DiffSettings
 from toad.reader_actions import ReaderAction
 from toad.view_actions import LatestJumpBar, ShowsLatestJumpBar
@@ -247,7 +247,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         restyles: a preparation already on the pool keeps the binding it was handed."""
         self.links_revision = 0
         self._colour_cache: tuple[ColourScheme, str, QColor, QColor] | None = None
-        self._font_metrics_cache: tuple[QFont, float, int] | None = None
+        self._font_metrics_cache: dict[str, tuple[float, int, QFontMetricsF]] = {}
         self._font_spec_cache: tuple[QFont, str, float] | None = None
         self._backing_format_cache: tuple[int, int, QImage.Format] | None = None
         self._frame_paint: tuple[QWidget | None, QFont, float, QImage.Format, str, QColor, QColor, int] | None = None
@@ -266,15 +266,24 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
             return device.format()
         return widget.backing_image_format()
 
-    def _font_metrics(self, font: QFont) -> tuple[float, int]:
-        """Cached ``(averageCharWidth, lineSpacing)`` for ``font``, avoiding per-row and
-        per-scroll-frame `QFontMetrics` / `QFontMetricsF` allocations."""
-        cached = self._font_metrics_cache
-        if cached is not None and cached[0] == font:
-            return cached[1], cached[2]
-        cell = max(1.0, QFontMetricsF(font).averageCharWidth())
+    def _font_measurement(self, font: QFont) -> tuple[float, int, QFontMetricsF]:
+        """Cached ``(cell_width, lineSpacing, QFontMetricsF)`` for ``font``. Uses
+        `horizontalAdvance("0")` rather than `averageCharWidth()` so monospace faces
+        measure their actual glyph cell instead of an inflated OS/2 average."""
+        font_key = font.key()
+        if font_key in self._font_metrics_cache:
+            return self._font_metrics_cache[font_key]
+        metrics = QFontMetricsF(font)
+        cell = max(1.0, metrics.horizontalAdvance("0") or metrics.averageCharWidth())
         line = QFontMetrics(font).lineSpacing() or 1
-        self._font_metrics_cache = (QFont(font), cell, line)
+        result = (cell, line, metrics)
+        self._font_metrics_cache = {font_key: result}
+        return result
+
+    def _font_metrics(self, font: QFont) -> tuple[float, int]:
+        """Cached ``(cell_width, lineSpacing)`` for ``font``, avoiding per-row and
+        per-scroll-frame `QFontMetrics` / `QFontMetricsF` allocations."""
+        cell, line, _metrics = self._font_measurement(font)
         return cell, line
 
     def _theme_colours(self) -> tuple[str, QColor, QColor]:
@@ -582,9 +591,10 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         key = self.fragment_key(fragment, font, width) if key is None else key
         if key in self._prepared:
             return True
-        cell, _line = self._font_metrics(font)
+        cell, _line, metrics = self._font_measurement(font)
         cols = max(1, int((width - 8) / cell))
-        html = self.renderer.at_width(cols).html
+        fit = MeasuredSummaryFit(max(1.0, width - 8.0), metrics.horizontalAdvance)
+        html = self.renderer.at_width(cols, summary_fit=fit).html
         headed = fragment.header_blocks + 1
         pinned = fragment.pinned_dividers
         rendered = RenderedRow(
@@ -2066,7 +2076,7 @@ class QtHistoryWindow(
         if event.type() == QEvent.Type.FontChange and not self.widget_gone:
             self._cached_font_line_spacing = None
             self._layout_font_key = ""
-            self.rows.release_documents()
+            self.rows.width_changed()
             self.rows_changed()
             self.repin_header()
 

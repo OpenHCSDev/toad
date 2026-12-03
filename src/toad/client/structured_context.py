@@ -197,6 +197,14 @@ class ThinkingPart(RawTextPart):
         return f"{self.summary_title} · {preview}" if preview else self.summary_title
 
     @property
+    def summary_preview(self) -> str:
+        """One-line preview left long enough for `Summary` to clip to the active viewport width."""
+        if self.claims or self.confidence:
+            return self.summary_title
+        preview = compact_preview(self.raw_text, 512)
+        return f"{self.summary_title} · {preview}" if preview else self.summary_title
+
+    @property
     def children(self) -> tuple[StructuredPart, ...]:
         return self.claims
 

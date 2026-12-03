@@ -286,6 +286,15 @@ class ToolTranscriptFragment(TranscriptFragment):
     def source_identity(self) -> ToolCallId:
         return self.events[0].tool_call_id
 
+    @cached_property
+    def revision(self):
+        return (
+            type(self.tool_call),
+            self.tool_call.title,
+            len(self.events),
+            tuple(event.position for event in self.events),
+        )
+
     @property
     def has_details(self) -> bool:
         return AgentActivityPresentation.tool_has_details(

@@ -333,7 +333,7 @@ class HistoryFragment(CursorRest):
 
     def collapsed_summary(self) -> tuple[LineBlock, ...]:
         """What a collapsed message's first part draws under its header."""
-        preview = compact_preview(self.collapsed_text, 72)
+        preview = compact_preview(self.collapsed_text, 512)
         return (Summary((Span(preview, MutedRole, self.collapse_link),)),) if preview else ()
 
     def header_collapse_link(self) -> FragmentCollapse | None:

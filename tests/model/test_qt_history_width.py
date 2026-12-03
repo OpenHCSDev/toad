@@ -212,3 +212,106 @@ def test_intrinsic_tool_output_gives_the_shared_history_a_horizontal_range(monke
 
     asyncio.run(shown())
     app.quit()
+
+
+def test_qt_summary_expands_to_fill_wider_viewport_and_thinking_is_not_capped_at_56(monkeypatch) -> None:
+    """Inline Summary rows (tool calls and collapsed thinking) fit exact Qt font pixel widths
+    and expand as the viewport widens without leaving a wide dead gap on the right."""
+    from toad.client.agent_activity import AgentActivityPresentation
+    from toad.qt.glyph_fonts import install_glyph_fonts
+
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    app = QApplication.instance() or QApplication([])
+    install_glyph_fonts(app)
+    font = QFont(app.font())
+    font.setPointSizeF(font.pointSizeF() * 1.35)
+    delegate = HistoryRowDelegate(renderer(DiffSettings()), RowPictures(2 ** 20),
+                                  RenderProcessPool(CoreConnection.helper_start))
+    view = VirtualRowCanvas(delegate)
+    view.setFont(font)
+    long_arg = " " + "/workspace/project/processing/backends/" * 4
+    tool_summary = Summary(
+        (Span("· 🔧 ", MutedRole), Span("Run", ToolVerbRole), Span(long_arg, ToolArgumentRole)),
+        kept=(Span(" · running", MutedRole),),
+    )
+    thinking_blocks = AgentActivityPresentation.thinking_blocks(
+        "Investigating why long thinking previews stopped expanding once the window widened " * 4,
+        details_open=False,
+    )
+    tool_frag = SimpleNamespace(
+        key="tool-wide", shown=Shown(), revision=1, has_blocks=True,
+        line_blocks=(tool_summary,), row_text="plain", header_blocks=0, pinned_dividers=(),
+    )
+    think_frag = SimpleNamespace(
+        key="think-wide", shown=Shown(), revision=1, has_blocks=True,
+        line_blocks=thinking_blocks, row_text="plain", header_blocks=0, pinned_dividers=(),
+    )
+    try:
+        doc_narrow = delegate.final_document_for(tool_frag, font, 500)
+        doc_wide = delegate.final_document_for(tool_frag, font, 1200)
+        assert doc_narrow is not None and doc_wide is not None
+        assert len(doc_wide.toPlainText()) > len(doc_narrow.toPlainText()) + 50
+        assert doc_wide.idealWidth() <= 1200
+        assert 1200 - doc_wide.idealWidth() < 32
+
+        think_wide = delegate.final_document_for(think_frag, font, 1200)
+        assert think_wide is not None
+        assert len(think_wide.toPlainText()) > 90
+    finally:
+        delegate.cleanup()
+        view.deleteLater()
+        app.quit()
+
+
+def test_virtual_canvas_skips_scroll_blit_when_geometry_or_arrivals_are_dirty(monkeypatch) -> None:
+    """scrollContentsBy only bit-blits viewport pixels after a clean full-viewport paint of
+    the current geometry revision with no active arrival slides."""
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    app = QApplication.instance() or QApplication([])
+    delegate = HistoryRowDelegate(renderer(DiffSettings()), RowPictures(2 ** 20),
+                                  RenderProcessPool(CoreConnection.helper_start))
+    view = VirtualRowCanvas(delegate)
+    scrolled: list[tuple[int, int]] = []
+    monkeypatch.setattr(view.viewport(), "scroll", lambda dx, dy, *_a: scrolled.append((dx, dy)))
+    try:
+        # Before any clean full paint, scrollContentsBy must repaint instead of blitting.
+        view.scrollContentsBy(0, -24)
+        assert scrolled == []
+
+        # After a clean settled full paint matching _geometry_revision, blitting is allowed.
+        view._painted_geometry_revision = view._geometry_revision
+        view.scrollContentsBy(0, -24)
+        assert scrolled == [(0, -24)]
+
+        # Active arrivals disable bit-blitting so shifted/fading rows never smear.
+        scrolled.clear()
+        view.has_active_arrivals = True
+        view.scrollContentsBy(0, -12)
+        assert scrolled == []
+
+        # Splicing rows advances _geometry_revision, disabling blitting until the next clean paint.
+        view.has_active_arrivals = False
+        view._rows_spliced(0, 0, 1, 0)
+        view.scrollContentsBy(0, -12)
+        assert scrolled == []
+    finally:
+        delegate.cleanup()
+        view.deleteLater()
+        app.quit()
+
+
+def test_tool_transcript_fragment_revision_distinguishes_start_from_end() -> None:
+    """Split tool_start and tool_end fragments sharing a tool_call_id must not share a
+    row-cache revision."""
+    from agent_comms.nominal.field_codec import ToolCallId
+    from agent_comms.transcript.transcript_events import ToolEndTranscript, ToolStartTranscript
+    from toad.acp.status import ToolCallStatus
+    from toad.client.transcript_fragments import ToolTranscriptFragment
+
+    cid = ToolCallId("call-1")
+    start = ToolStartTranscript(position=1, timestamp=1.0, tool_call_id=cid, tool_name="bash", raw_input={"command": "echo hi"})
+    end = ToolEndTranscript(position=2, timestamp=2.0, tool_call_id=cid, tool_name="bash", text="hi", ok=True)
+    frag_start = ToolTranscriptFragment((start,), tool_call=ToolCallStatus.from_transcript((start,)), output_parts=())
+    frag_end = ToolTranscriptFragment((end,), tool_call=ToolCallStatus.from_transcript((end,)), output_parts=())
+    assert frag_start.revision != frag_end.revision
+

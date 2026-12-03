@@ -975,6 +975,7 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
         self._layout_pending = False
         self._layouts = 0
         self._geometry_revision = 0
+        self._painted_geometry_revision = -1
         self._estimating = False
         self._scroll_cover_cache: tuple[QRect, list[QRect], list[QRect], QRect, QRegion | None] | None = None
         self.viewport().setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
@@ -1044,6 +1045,7 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
         if 0 <= row < len(self._heights):
             if self._heights[row] != height:
                 self._heights[row] = height
+                self._geometry_revision += 1
                 if row < self._dirty_offset_from:
                     self._dirty_offset_from = row
             self._extents[row] = extent
@@ -1079,6 +1081,7 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
             self._dirty_offset_from = head
         self._geometry_revision += 1
         self._layout_pending = True
+        self.viewport().update()
 
     def _rows_data_changed(self, indices: list[int]) -> None:
         self.rows.mark_rows_changed(iter(indices))
@@ -1092,6 +1095,7 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
                     self._dirty_offset_from = row
         self._geometry_revision += 1
         self._layout_pending = True
+        self.viewport().update()
 
     def row_at_y(self, content_y: int) -> int:
         """Index of the row spanning `content_y` (content coordinates), or -1 when empty."""
@@ -1241,6 +1245,7 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
             self._max_extent = width
             self._layout_width_measured = width
             self._layout_font_key = font_key
+            self._geometry_revision += 1
         elif self._dirty_heights:
             dirty = self._dirty_heights
             self._dirty_heights = set()
@@ -1342,6 +1347,9 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
 
     def scrollContentsBy(self, dx: int, dy: int) -> None:  # noqa: N802 - Qt virtual method name
         viewport = self.viewport()
+        if self._painted_geometry_revision != self._geometry_revision or self.has_active_arrivals:
+            viewport.update()
+            return
         vp_rect = viewport.rect()
         covers, opaque = self.floating_covers()
         if not covers or dx:
@@ -1387,6 +1395,7 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
         if clip.isEmpty():
             return
         painter = QPainter(viewport)
+        animating = self.has_active_arrivals
         try:
             bg_color = self.rows.background_qcolor()
             fragments = self.model_rows.fragments
@@ -1401,7 +1410,6 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
             total_h = self._offsets[count]
             top_y = scroll_y + clip.top()
             bot_y = scroll_y + clip.bottom()
-            animating = self.has_active_arrivals
             slide_pad = int(math.ceil(self.arrival_slide_distance)) if animating else 0
             if top_y >= total_h + slide_pad:
                 painter.fillRect(clip, bg_color)
@@ -1439,14 +1447,21 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
                     painter.fillRect(clip, bg_color)
         finally:
             painter.end()
+        if animating:
+            self._painted_geometry_revision = -1
+        elif clip.contains(vp_rect):
+            self._painted_geometry_revision = self._geometry_revision
 
     def resizeEvent(self, event) -> None:  # type: ignore[override]
-        if event.size().width() != event.oldSize().width():
+        width_changed = event.size().width() != event.oldSize().width()
+        if width_changed:
             self.rows.width_changed()
             self._layout_width_measured = 0
             self._layout_pending = True
         super().resizeEvent(event)
         if self._layout_pending:
             self.do_layout()
+            if width_changed:
+                self.viewport().update()
         else:
             self._sync_scrollbars()
