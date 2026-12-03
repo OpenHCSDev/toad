@@ -150,13 +150,33 @@ class ChannelFilterToggles:
         """A toggle was written to `visibility_state`."""
 
     def visibility_toggle_label(self, path: "FieldPath") -> str:
-        field = path.bind(self.visibility_state())
-        return f"{'✓' if field.value else '○'} {field.label}"
+        state = self.visibility_state()
+        field = path.bind(state)
+        mark = '✓' if field.value else '○'
+        from toad.sourced_state import SourcedState
+        if isinstance(state, SourcedState):
+            source = state.source_text(path.path)
+            return f"{mark} {field.label} ({source})"
+        return f"{mark} {field.label}"
 
     def _toggle_visibility(self, path: "FieldPath") -> None:
         field = path.bind(self.visibility_state())
         field.edit(not field.value)
         self.visibility_toggled()
+
+    def _can_reset_visibility(self, path: "FieldPath") -> bool:
+        state = self.visibility_state()
+        from toad.sourced_state import SourcedState
+        if isinstance(state, SourcedState):
+            return state.parameters[path.path] is not None
+        return False
+
+    def _reset_visibility(self, path: "FieldPath") -> None:
+        state = self.visibility_state()
+        from toad.sourced_state import SourcedState
+        if isinstance(state, SourcedState) and state.parameters[path.path] is not None:
+            state.parameters[path.path] = None
+            self.visibility_toggled()
 
 
 class ChannelListOrder(ChannelFilterToggles, CommsSortWrite["ChannelSort"]):
