@@ -40,7 +40,7 @@ class AgentActivityPresentation:
         if not part.raw_text:
             return ()
         marker = "▼ " if details_open else "▶ "
-        title = part.summary_title if details_open else part.label
+        title = part.summary_title if details_open else part.summary_preview
         header = Summary((Span(f"{marker}{title}", ThinkingRole, details_link),))
         if not details_open:
             return (header,)

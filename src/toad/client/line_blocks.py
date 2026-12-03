@@ -486,6 +486,27 @@ class Summary(SpanText):
             return flattened
         return set_cell_size(flattened, width - 1) + "…"
 
+    @staticmethod
+    def _clipped_by(text: str, width: float, measure: Callable[[str], float]) -> str:
+        """One source value flattened and clipped so ``measure(result) <= width``."""
+        flattened = " ".join(line.expandtabs(4) for line in text.splitlines() or [""])
+        if width <= 0:
+            return ""
+        if measure(flattened) <= width:
+            return flattened
+        ellipsis = "…"
+        budget = width - measure(ellipsis)
+        if budget <= 0:
+            return ellipsis if measure(ellipsis) <= width else ""
+        low, high = 0, len(flattened)
+        while low < high:
+            mid = (low + high + 1) // 2
+            if measure(flattened[:mid]) <= budget:
+                low = mid
+            else:
+                high = mid - 1
+        return flattened[:low] + ellipsis
+
     def fitted(self, width: int) -> tuple[Span, ...]:
         """The row at a monospace viewport width, with ``kept`` space reserved.
 
@@ -498,6 +519,17 @@ class Summary(SpanText):
         for span in self.spans:
             text = self._clipped(span.text, room)
             room -= cell_len(text)
+            fitted.append(replace(span, text=text))
+        return (*fitted, *self.kept)
+
+    def fitted_by(self, width: float, measure: Callable[[str], float]) -> tuple[Span, ...]:
+        """The row fitted against a caller-supplied width measurer (e.g. Qt font pixels),
+        with ``kept`` space reserved first."""
+        room = max(0.0, width - sum(measure(span.text) for span in self.kept))
+        fitted: list[Span] = []
+        for span in self.spans:
+            text = self._clipped_by(span.text, room, measure)
+            room = max(0.0, room - measure(text))
             fitted.append(replace(span, text=text))
         return (*fitted, *self.kept)
 
