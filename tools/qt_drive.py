@@ -2228,6 +2228,62 @@ class CommsHeadScenario(Scenario):
             "the Comms panel does not draw the report at its head"
 
 
+class SidebarHoldScenario(Scenario):
+    summary = ("on a phone, a press held a second on the open thread sidebar's bar reveals its size "
+               "slider and placement actions; a shorter press, or a press that moves, does not")
+
+    async def window_hold(self, widget: QWidget, point: QPoint, seconds: float, *,
+                          moved: QPoint | None = None) -> None:
+        """A press held at ``point`` for ``seconds``, delivered to the window as the system
+        delivers a finger's, optionally moving to ``moved`` before the release."""
+        window = widget.window()
+        handle = window.windowHandle()
+
+        def send(kind: QEvent.Type, at: QPoint, held: bool) -> None:
+            QApplication.sendEvent(handle, QMouseEvent(
+                kind, QPointF(widget.mapTo(window, at)), QPointF(widget.mapToGlobal(at)),
+                Qt.MouseButton.LeftButton if kind is not QEvent.Type.MouseMove else Qt.MouseButton.NoButton,
+                Qt.MouseButton.LeftButton if held else Qt.MouseButton.NoButton,
+                Qt.KeyboardModifier.NoModifier))
+
+        send(QEvent.Type.MouseButtonPress, point, True)
+        await asyncio.sleep(seconds / 2)
+        release_at = point
+        if moved is not None:
+            send(QEvent.Type.MouseMove, moved, True)
+            release_at = moved
+        await asyncio.sleep(seconds / 2)
+        send(QEvent.Type.MouseButtonRelease, release_at, False)
+        await asyncio.sleep(0.3)
+
+    async def run(self) -> None:
+        app = self.app
+        app.resize(PhoneScenario.width, 915)
+        await self.open_named("scratch-peer")
+        side = app.thread_side
+        if side.collapsed:
+            side.toggle_pane()
+        await asyncio.sleep(0.5)
+        # The bar itself: a point of the open sidebar no child control (toggle strip, content,
+        # slider) takes the press from.
+        bare = [QPoint(x, y) for x in range(side.width()) for y in range(0, side.height(), 40)
+                if side.childAt(QPoint(x, y)) is None]
+        assert bare, "no point of the open sidebar reaches its bar: every press goes to a control"
+        point = bare[len(bare) // 2]
+        assert not side.controls.isVisible(), "the slider shows before any hold"
+        await self.window_hold(side, point, 0.4)
+        self.report("1-short-press", controls=side.controls.isVisible(), at=(point.x(), point.y()),
+                    bare_columns=sorted({each.x() for each in bare}))
+        assert not side.controls.isVisible(), "a 0.4 s press revealed the slider"
+        await self.window_hold(side, point, 1.4, moved=point + QPoint(0, 40))
+        self.report("2-moved-press", controls=side.controls.isVisible())
+        assert not side.controls.isVisible(), "a press that moved revealed the slider"
+        await self.window_hold(side, point, 1.4)
+        self.report("3-held-press", controls=side.controls.isVisible(), folded=side.collapsed)
+        assert side.controls.isVisible(), "a 1.4 s hold on the sidebar's bar did not reveal the slider"
+        assert not side.collapsed, "the hold that revealed the slider also folded the sidebar"
+
+
 class PhoneScenario(Scenario):
     summary = "list every widget too wide for a Pixel 8a, on the welcome and with the sidebar up"
 
