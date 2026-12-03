@@ -40,7 +40,7 @@ class ChannelGroupRows(MemberRows[str]):
         and the frontend does what is its own with what changed (`header_presented`)."""
         previous, self.channel = self.channel, channel
         self.row.present_channel(channel, counts=self.unread_counts)
-        self.sort_choice.update_order(channel.order)
+        self.sort_choice.update_order(self.sort_choice.resolved_order(channel.order))
         self.header_presented(previous, channel)
         return previous.pinned_members ^ channel.pinned_members
 

@@ -197,10 +197,10 @@ class ChannelListOrder(ChannelFilterToggles, CommsSortWrite["ChannelSort"]):
 
 
 class ChannelMemberOrder(ChannelFilterToggles, CommsSortWrite["ThreadSort"]):
-    """One channel's member order, stored by `CommsSortChannelTool` under the channel's name
-    (the control's scope), with the channel's own stopped/archived filters beside it: each
-    toggle writes this channel's settings, which save themselves. Textual's
-    `ChannelSortChoice` and Qt's `QtChannelSortControl` both inherit it."""
+    """One channel's member order on the settings scope chain: Global → Project → Channel.
+    Writing the sort edits this channel's settings field and saves; the sidebar re-lists
+    from the effect. Textual's `ChannelSortChoice` and Qt's `QtChannelSortControl` both
+    inherit it."""
 
     scope: str
 
@@ -210,6 +210,18 @@ class ChannelMemberOrder(ChannelFilterToggles, CommsSortWrite["ThreadSort"]):
     def order_request(self, order: "type[ThreadSort]") -> "ToolRequest":
         from agent_comms.transport.tools.sidebar import CommsSortChannelTool
         return CommsSortChannelTool(name=self.scope, order=order)
+
+    def resolved_order(self, observation_order: "type[ThreadSort] | None") -> "type[ThreadSort] | None":
+        """The sort order for this channel: settings if set, else the observation's."""
+        settings_order = SETTINGS.sidebar.thread_sort.bind(self.visibility_state()).value
+        return settings_order if settings_order is not None else observation_order
+
+    async def write_order(self, observed, access, root, order: "type[ThreadSort]") -> None:
+        """Write the sort to this channel's settings field instead of the bus tool.
+        The scope chain resolves it; the sidebar_reorder effect re-lists."""
+        state = self.visibility_state()
+        SETTINGS.sidebar.thread_sort.bind(state).edit(order)
+        self.schedule_settings_save(self.sort_app().saved_settings)
 
 
 class RelationshipOrder(SortControlBase["ThreadSort"]):

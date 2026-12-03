@@ -19,6 +19,7 @@ from collections.abc import Awaitable, Iterable
 from functools import cached_property, partial
 from typing import TYPE_CHECKING, ClassVar
 
+from agent_comms.display_order import ThreadSort
 from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
 from agent_comms.registry.agent_settings_wire import ChannelSettingsScope
 from agent_comms.registry.roster_visibility import RosterVisibility
@@ -254,6 +255,10 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost):
     def channel_visibility(self, channel: str) -> RosterVisibility:
         """Which of ``channel``'s threads it lists, by its own filters or those it inherits."""
         return self.saved_settings.visibility(self.channel_settings(channel))
+
+    def channel_thread_sort(self, channel: str) -> type[ThreadSort] | None:
+        """The thread sort order for ``channel``, resolved through the scope chain."""
+        return self.saved_settings.thread_sort_order(self.channel_settings(channel))
 
     def _make_render_processes(self):
         """The renderer every frontend submits preparation work to. The default wraps this

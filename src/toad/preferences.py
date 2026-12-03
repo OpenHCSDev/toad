@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
 
+from agent_comms.display_order import ThreadSort
 from agent_comms.nominal.field_codec import FieldCodec, WireName
 from agent_comms.registry.agent_settings_wire import (
     AgentSettingsScope,
@@ -285,6 +286,13 @@ class ChannelListSettings(SettingsDeclaration, scopes=(ProjectSettingsScope, Cha
     show_disconnected: Annotated[
         bool, FieldLabel("Show disconnected"), effects.sidebar_filters
     ] = True
+
+    thread_sort: Annotated[
+        type[ThreadSort] | None,
+        FieldLabel("Thread sort order"),
+        FamilyChoices(ThreadSort),
+        effects.sidebar_reorder,
+    ] = None
 
 
 @dataclass(frozen=True)
@@ -690,6 +698,11 @@ class SavedSettings(ExternalStore):
             any(each.archived for each in shown),
             any(each.disconnected for each in shown),
         )
+
+    @staticmethod
+    def thread_sort_order(state: ObjectState) -> type[ThreadSort] | None:
+        """The thread sort order resolved at ``state``, or None for the default."""
+        return SETTINGS.sidebar.thread_sort.bind(state).value
 
     # The sidebar arrangement store (ArrangementStore): one setting owns every terminal's
     # saved sidebar placements, and SidebarLayout reads and writes it only through these.

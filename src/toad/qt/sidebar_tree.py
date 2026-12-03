@@ -500,7 +500,7 @@ class ChannelLine(ChannelEntry):
         super().placed()
         tree = self.treeWidget()
         self.sort_choice = QtChannelSortControl(tree.window, self.target_name)
-        self.sort_choice.update_order(self.order)
+        self.sort_choice.update_order(self.sort_choice.resolved_order(self.order))
         self.header = HeaderLineControl(self.sort_choice)
         tree.setItemWidget(self, 0, self.header)
         self.draw(*self.drawn)
@@ -508,7 +508,7 @@ class ChannelLine(ChannelEntry):
     def take(self, line: ChannelLine) -> None:
         super().take(line)
         self.order = line.order
-        self.sort_choice.update_order(line.order)
+        self.sort_choice.update_order(self.sort_choice.resolved_order(line.order))
 
     @property
     def narrows_members(self) -> bool:

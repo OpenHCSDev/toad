@@ -19,6 +19,7 @@ from typing import ClassVar, Generic, Literal, Never, TypeVar
 
 from agent_comms.cli_verbs.cli_result import ResultShower
 from agent_comms.cli_verbs.cli_command import TargetAction
+from agent_comms.display_order import ThreadSort
 from agent_comms.cli_verbs.target_fields import TargetField
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.transport.request import CoreAccess
@@ -265,6 +266,10 @@ class CommsHost(NoticeHost):
 
     def channel_visibility(self, channel: str) -> RosterVisibility:
         """Which of ``channel``'s threads it lists."""
+        raise NotImplementedError
+
+    def channel_thread_sort(self, channel: str) -> type[ThreadSort] | None:
+        """The thread sort order for ``channel``, from the scope chain."""
         raise NotImplementedError
 
     def open_direct_messages(self, target: str) -> None:
