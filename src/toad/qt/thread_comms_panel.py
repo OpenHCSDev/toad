@@ -83,10 +83,6 @@ class QtCoordinationStatus(CoordinationStatusView, QWidget, metaclass=PyQtWidget
         layout.addWidget(self._label)
         self.identity_changed(NoThreadIdentity())
 
-    @property
-    def coordination_access(self):
-        return self.app.coordination_access
-
     def start_read(self, read: Awaitable[None]) -> None:
         if self._read is not None:
             self._read.cancel()

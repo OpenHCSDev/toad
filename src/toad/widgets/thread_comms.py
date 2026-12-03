@@ -184,10 +184,6 @@ class CoordinationStatus(CoordinationStatusView, MutedText, NoPadding, ShowsThre
     """The Comms panel's head: which bus, which thread and what runs it, refreshed when the
     sidebar's thread identity changes."""
 
-    @property
-    def coordination_access(self):
-        return self.app.coordination_access
-
     def start_read(self, read) -> None:
         self.run_worker(read, group="coordination", exclusive=True)
 
