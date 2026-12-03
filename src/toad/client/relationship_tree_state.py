@@ -23,7 +23,7 @@ class RelationshipTreeState:
 class RelationshipPanel(PanelSource):
     """The thread sidebar's Comms panel as both frontends hold it: Textual's
     `ThreadCommsSidebar` and Qt's `QtThreadCommsPanel` inherit this. It keeps each thread's
-    tree state across binds, says whose relationships these are, re-reads relationships before
+    tree state across binds, says what the rows were read from, re-reads relationships before
     opening a row, and warns on a stale entry or wrong bus."""
 
     wrong_bus_warning = "This view is on a different bus — switch to that bus to open it."
@@ -36,16 +36,14 @@ class RelationshipPanel(PanelSource):
         return self._states.setdefault(self.thread_identity, RelationshipTreeState())
 
     @staticmethod
-    def context_title(snapshot) -> str:
-        return f"For @{snapshot.owner}"
-
-    @staticmethod
-    def context_note(snapshot) -> str:
-        return " · recent window" if snapshot.history_limited else ""
+    def context_line(snapshot) -> str:
+        """What the rows were read from. The panel's head already names the thread."""
+        window = f"From the last {snapshot.history_messages} messages"
+        return f"{window} · recent window" if snapshot.history_limited else window
 
     @staticmethod
     def context_tooltip(snapshot) -> str:
-        return f"{snapshot.incoming_basis}\nLatest {snapshot.history_messages} messages"
+        return snapshot.incoming_basis
 
     def notify_comms_warning(self, message: str) -> None:
         raise NotImplementedError

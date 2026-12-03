@@ -12,12 +12,10 @@ from textual.widget import Widget
 from toad.thread_sidebar_declarations import (
     CommsSidebarPanel,
     ContextSidebarPanel,
-    CoordinationSidebarPanel,
     PlanSidebarPanel,
     ProjectSidebarPanel,
     ThreadSidebarPanelBody,
 )
-from toad.widgets.comms_sidebar import CoordinationStatus
 from toad.plan import PlanItem
 from toad.widgets.context_explorer import ContextExplorer
 from toad.widgets.plan import Plan
@@ -65,14 +63,7 @@ class SessionPanel[W: SidebarPanelWidget](ThreadSidebarPanelBody, DeclaredFamily
 
 
 class ThreadDetailsPanel(SessionPanel, declared_name=None):
-    """The original thread diagnostics shared by session and DM views."""
-
-
-class ThreadSessionPanel(ThreadDetailsPanel, SessionPanel[CoordinationStatus]):
-    panel_type = CoordinationSidebarPanel
-
-    def make_widget(self, screen: MainScreen) -> CoordinationStatus:
-        return CoordinationStatus()
+    """The panels a DM or conversation view shows as well as a session view."""
 
 
 class CommsSessionPanel(ThreadDetailsPanel, SessionPanel[ThreadCommsSidebar]):

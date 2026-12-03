@@ -55,7 +55,7 @@ EXPLICIT_PAIRS = {
     "toad.qt.sidebar_panel.QtSidebarPanelFrame": "toad.widgets.side_bar.SideBarCollapsible",
     "toad.qt.sidebar_panel.QtSidebarPanels": "toad.widgets.sidebar_viewport.SidebarViewport",
     "toad.qt.placement.QtSettingsProperties": "toad.configured_view.SettingsProperties",
-    "toad.qt.coordination_panel.QtCoordinationStatus": "toad.widgets.comms_sidebar.CoordinationStatus",
+    "toad.qt.thread_comms_panel.QtCoordinationStatus": "toad.widgets.thread_comms.CoordinationStatus",
     "toad.qt.thread_comms_panel.QtThreadCommsPanel": "toad.widgets.thread_comms.ThreadCommsSidebar",
     "toad.qt.thread_comms_panel.QtRelationshipSort": "toad.widgets.thread_comms.RelationshipSort",
     "toad.qt.plan_panel.QtPlan": "toad.widgets.plan.Plan",

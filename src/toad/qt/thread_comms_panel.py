@@ -1,5 +1,6 @@
-"""Qt rendering of the thread-comms sidebar panel: relationship rows grouped by their
-`RelationshipGroup` family, plus a header control for `ThreadSort`.
+"""Qt rendering of the thread-comms sidebar panel: a head naming the bus, the thread and what
+runs it (`QtCoordinationStatus`, as Textual's `CoordinationStatus`), then relationship rows
+grouped by their `RelationshipGroup` family, plus a header control for `ThreadSort`.
 
 Reads the same `ThreadCommsSnapshot` that Textual's `ThreadCommsSidebar` reads (via
 `toad.client.thread_comms_source.RelationshipReads.relationships`), and writes the sort
@@ -12,9 +13,9 @@ from __future__ import annotations
 
 import asyncio
 from abc import ABC
+from collections.abc import Awaitable
 from dataclasses import dataclass
 from functools import partial
-from typing import ClassVar
 
 from agent_comms.display_order import ThreadSort
 from agent_comms.ui_model.message_category import MessageCategory
@@ -23,20 +24,18 @@ from agent_comms.registry.relationships import (
     RelationshipGroup,
     ThreadCommsSnapshot,
 )
-from agent_comms.registry.relationships import SortableRelationshipGroup
 from PySide6.QtCore import Qt
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from PySide6.QtWidgets import (
     QCheckBox,
-    QHBoxLayout,
     QLabel,
-    QToolButton,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
+from toad.client.coordination_panel import CoordinationStateReport, CoordinationStatusView
 from toad.qt.session_panel import SessionPanel
 from toad.thread_sidebar_declarations import CommsSidebarPanel
 from toad.client.category_selection import CategorySelection
@@ -45,7 +44,7 @@ from toad.client.sidebar_filter import SidebarFilter
 from toad.client.sort_control import RelationshipOrder
 from toad.qt.channel_sort import QtSortButton
 from toad.client.sort_control import ThreadSortForm
-from toad.thread_identity import SessionIdentity
+from toad.thread_identity import NoThreadIdentity, SessionIdentity
 from toad.qt.metrics import UiGap
 from toad.client.relationship_row_menu import entry_target
 from toad.client.sidebar_lines import LineMenuTree, RelationshipLine
@@ -64,6 +63,43 @@ class QtRelationshipSort(RelationshipOrder, QtSortButton[ThreadSort]):
 
     async def write_picked(self, order: type[ThreadSort]) -> None:
         await self._panel.write_order(order)
+
+
+class QtCoordinationStatus(CoordinationStatusView, QWidget, metaclass=PyQtWidgetMeta):
+    """The Comms panel's head, as Textual's `CoordinationStatus`: which bus, which thread and
+    what runs it, with the report's tooltip. Its panel follows each bound view's identity."""
+
+    def __init__(self, app, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.app = app
+        self._read: asyncio.Future[None] | None = None
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        self._label = QLabel("", self)
+        self._label.setWordWrap(True)
+        self._label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        self._label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        layout.addWidget(self._label)
+        self.identity_changed(NoThreadIdentity())
+
+    @property
+    def coordination_access(self):
+        return self.app.coordination_access
+
+    def start_read(self, read: Awaitable[None]) -> None:
+        if self._read is not None:
+            self._read.cancel()
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            read.close()
+            return
+        self._read = asyncio.ensure_future(read)
+
+    def show_report(self, report: CoordinationStateReport) -> None:
+        self._label.setText(report.summary_text())
+        self.setToolTip(report.tooltip_text())
 
 
 class QtRelationshipItem(RelationshipLine, QTreeWidgetItem):
@@ -132,6 +168,8 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QWidget,
         column = QVBoxLayout(self)
         column.setContentsMargins(UiGap.frame, UiGap.normal, UiGap.frame, UiGap.normal)
         column.setSpacing(UiGap.normal)
+        self.head = QtCoordinationStatus(app, self)
+        column.addWidget(self.head)
         self._context = QLabel("", self)
         self._context.setWordWrap(True)
         self._context.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -159,6 +197,11 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QWidget,
         self._tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self._tree.customContextMenuRequested.connect(self._offer_row_menu)
         column.addWidget(self._tree, 1)
+
+    def bind(self, view) -> None:
+        """Follow ``view``: the head reads its thread again, then the rows repaint."""
+        self.head.identity_changed(view.thread_identity)
+        super().bind(view)
 
     @property
     def _categories(self) -> CategorySelection:
@@ -224,7 +267,7 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QWidget,
 
     def _apply(self, snapshot: ThreadCommsSnapshot) -> None:
         self._snapshot = snapshot
-        self._context.setText(self.context_title(snapshot) + self.context_note(snapshot))
+        self._context.setText(self.context_line(snapshot))
         self._context.setToolTip(self.context_tooltip(snapshot))
         self.sort.update_groups(snapshot.sortable_groups)
         self._tree.clear()
