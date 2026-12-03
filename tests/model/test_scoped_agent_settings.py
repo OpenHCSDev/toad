@@ -18,7 +18,7 @@ from agent_comms.registry.agent_settings_wire import (
     ThreadSettingsScope,
 )
 from agent_comms.registry.thread_model import DeclaredModel
-from agent_comms.team.rule_deal import FullDealMode, RequiredRuleCheckPolicy
+from agent_comms.team.rule_deal import FullDealMode, OffRuleCheckPolicy, RequiredRuleCheckPolicy
 from agent_comms.transport.tools.sidebar import (
     CommsAgentSettingsTool,
     CommsSetAgentSettingsTool,
@@ -88,7 +88,7 @@ def test_agent_settings_chain_inheritance_provenance_reset_and_forms(
 
     core_settings.update_scope(project_scope, {"thread.thinking_level": "low"})
     core_settings.update_scope(channel_scope, {"rule_gate.mode": "full"})
-    core_settings.update_scope(thread_scope, {"rule_gate.owner_prompts": 3})
+    core_settings.update_scope(thread_scope, {"rule_gate.required_reads": "off"})
 
     projection = core_settings.projection(thread_scope, channel="#comms")
     emitted: list[tuple[AgentSettingsScope, dict[str, object]]] = []
@@ -115,10 +115,10 @@ def test_agent_settings_chain_inheritance_provenance_reset_and_forms(
 
         assert thread_state.get_resolved_value("thread.thinking_level") is LowThinkingLevel
         assert thread_state.get_resolved_value("rule_gate.mode") is FullDealMode
-        assert thread_state.get_resolved_value("rule_gate.owner_prompts") == 3
+        assert thread_state.get_resolved_value("rule_gate.required_reads") is OffRuleCheckPolicy
         assert source_line(qt_form, "thread.thinking_level") == "Inherited from Project agent-comms"
         assert source_line(qt_form, "rule_gate.mode") == "Inherited from Channel #comms"
-        assert source_line(qt_form, "rule_gate.owner_prompts") == "Override for Thread toad-qt"
+        assert source_line(qt_form, "rule_gate.required_reads") == "Override for Thread toad-qt"
         assert source_line(qt_form, "rule_gate.audit") == "Built-in default"
 
         # Edit thread.model -> emits only thread scope and updates provenance live.
