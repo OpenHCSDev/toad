@@ -1506,8 +1506,7 @@ class CoordinationAccess(MroDispatch):
                 view.notifications_reload()
 
     def sidebar_request(self) -> ObserveSidebar:
-        visibility = self.app.roster_visibility()
-        return ObserveSidebar(self.app.project_dir, visibility.stopped, visibility.archived)
+        return ObserveSidebar(self.app.project_dir, show_stopped=True, show_archived=True)
 
     def update_sidebar_interest(self) -> None:
         wanted = self.sidebar_request() if self.showing_sidebar() or self.reference_views or self.sidebar_waiters else None
