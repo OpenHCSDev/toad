@@ -265,10 +265,10 @@ class SidebarSurface(SidebarControlsOwner, metaclass=AbstractHooksMeta):
         """A click on the strip: open a folded pane, fold an open one."""
         self.fold(not self.collapsed)
 
-    controls_wanted = True
+    controls_wanted = False
     """Whether the reader shows the extent slider and placement actions (`toggle_controls`);
-    they are hidden while the surface holds the window alone, and come back as the reader
-    left them."""
+    start hidden — a 1-second hold on the bar reveals them. They stay hidden while the
+    surface holds the window alone."""
 
     @property
     def holds_alone(self) -> bool:
