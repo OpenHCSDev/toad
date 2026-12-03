@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
+from agent_comms.registry.agent_settings import setting_groups
 from agent_comms.registry.agent_settings_wire import AgentSettingsScope, ScopedSettingsProjection
 from agent_comms.transport.request import CoreAccess
 from agent_comms.transport.tools.sidebar import CommsAgentSettingsTool, CommsSetAgentSettingsTool
@@ -31,8 +32,6 @@ from toad.client.agent_settings_state import (
     AgentScopeState,
     AgentSettingField,
     AgentSettingsChain,
-    CoreGroupReading,
-    agent_group_schemas,
 )
 from toad.client.connection import Observing
 from toad.client.session_tracker import SidebarState
@@ -117,11 +116,11 @@ class SettingsPanel(SectionDrawing):
         return None if self._chain is None else self._chain.state_for(self._selected)
 
     def agent_groups(self) -> tuple[AgentSettingField, ...]:
-        """Each group of Core's agent settings Core reads at the chosen scope
-        (`CoreGroupReading`); a value nothing reads is never shown as if it were live."""
+        """Each group of Core's agent settings Core reads at the chosen scope (the group's
+        `ReadAt`); a value nothing reads is never shown as if it were live."""
         state = self.agent_state()
-        return tuple(state.field(group.name) for group in agent_group_schemas()
-                     if CoreGroupReading.reads(group.concrete_type, self._selected))
+        return tuple(state.field(group.name) for group in setting_groups()
+                     if group.read_at.reads(self._selected))
 
     @property
     def agent_text(self) -> str:

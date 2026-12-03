@@ -12,25 +12,19 @@ from __future__ import annotations
 
 import itertools
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, fields
 from functools import cache
-from typing import ClassVar
 
-from agent_comms.nominal.field_codec import FieldCodec, FieldPlan
+from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.agent_settings import (
     AgentSettingsConfig,
     GlobalAgentSettings,
-    lazy_config_type_for,
+    setting_groups,
+    setting_paths,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.registry.agent_settings_wire import (
     AgentSettingsScope,
-    GlobalSettingsScope,
-    ProjectSettingsScope,
     ScopedSettingsProjection,
 )
-from agent_comms.registry.thread_settings import ThreadSettings
-from agent_comms.team.rule_deal import RuleGateSettings
 from objectstate import ObjectState, ObjectStateRegistry, ScopeKey
 
 from pydantic import JsonValue
@@ -41,72 +35,12 @@ from toad.sourced_state import ObjectSettingField, WholeState
 _CHAIN_IDS = itertools.count(1)
 
 
-@dataclass(frozen=True, slots=True)
-class AgentGroupSchema:
-    """One top-level dataclass group declared on ``GlobalAgentSettings``."""
-
-    name: str
-    concrete_type: type
-    lazy_type: type
-    plans: dict[str, FieldPlan]
-
-
-
-class CoreGroupReading(DeclaredFamily, affix="GroupReading"):
-    """The scopes at which Core reads one group of its agent settings; a group with no member
-    is read nowhere and is not shown.
-
-    Core does not declare this yet. It belongs on ``GlobalAgentSettings``'s group fields
-    (``agent_comms/registry/agent_settings.py``), beside the readers that decide it:
-    ``AgentSettings.thread_defaults_for`` reads ``thread`` as Global -> Project, the default
-    for a new thread, and ``apply_rule_gate_overrides`` reads ``rule_gate`` at every scope;
-    nothing reads ``cli_inbox``. Once Core declares it there, this family goes."""
-
-    group: ClassVar[type]
-    scopes: ClassVar[tuple[type[AgentSettingsScope], ...]]
-
-    @classmethod
-    def reads(cls, group: type, scope: AgentSettingsScope) -> bool:
-        return any(member.group is group and isinstance(scope, member.scopes)
-                   for member in cls.members_with(cls))
-
-
-class ThreadGroupReading(CoreGroupReading):
-    group = ThreadSettings
-    scopes = (GlobalSettingsScope, ProjectSettingsScope)
-
-
-class RuleGateGroupReading(CoreGroupReading):
-    group = RuleGateSettings
-    scopes = (AgentSettingsScope,)
-
-@cache
-def agent_group_schemas() -> tuple[AgentGroupSchema, ...]:
-    defaults = GlobalAgentSettings()
-    groups: list[AgentGroupSchema] = []
-    for item in fields(GlobalAgentSettings):
-        concrete_type = type(getattr(defaults, item.name))
-        lazy_type = lazy_config_type_for(concrete_type)
-        plans = {plan.name: plan for plan in FieldCodec.field_plans(concrete_type)}
-        groups.append(AgentGroupSchema(item.name, concrete_type, lazy_type, plans))
-    return tuple(groups)
-
-
-@cache
-def agent_field_plans() -> dict[str, tuple[AgentGroupSchema, FieldPlan]]:
-    return {
-        f"{group.name}.{plan.name}": (group, plan)
-        for group in agent_group_schemas()
-        for plan in group.plans.values()
-    }
-
-
 @cache
 def _concrete_declarations() -> tuple[dict[str, ParameterInfo], dict[str, type]]:
     """Concrete ``ParameterInfo`` and owning group type per path on ``GlobalAgentSettings``."""
     probe = ObjectState(GlobalAgentSettings(), scope_id="")
     owners: dict[str, type] = {}
-    for group in agent_group_schemas():
+    for group in setting_groups():
         owners[group.name] = GlobalAgentSettings
         for field_name in group.plans:
             owners[f"{group.name}.{field_name}"] = group.concrete_type
@@ -142,7 +76,7 @@ class AgentSettingField(ObjectSettingField):
 
     def validate(self, value: object) -> None:
         """Validate through Core's FieldCodec round-trip plus annotated bounds."""
-        _group, plan = agent_field_plans()[self.path.value]
+        _group, plan = setting_paths()[self.path.value]
         encoded = FieldCodec.encode(value, plan.annotation)
         FieldCodec.decode(plan.annotation, encoded)
         if not isinstance(value, type):
@@ -189,7 +123,7 @@ class AgentScopeState(AgentChainState):
             scope_id=registry_scope,
             parent_state=parent_state,
         )
-        self._authored_raw = {path: self.parameters.get(path) for path in agent_field_plans()}
+        self._authored_raw = {path: self.parameters.get(path) for path in setting_paths()}
         self.on_state_changed(self._state_changed)
 
     def field(self, path: str) -> AgentSettingField:
@@ -197,7 +131,7 @@ class AgentScopeState(AgentChainState):
 
     def apply_wire_overrides(self, overrides: Mapping[str, JsonValue]) -> None:
         """Apply Core's authored layer overrides silently without echoing a write back."""
-        plans = agent_field_plans()
+        plans = setting_paths()
         self._hydrating = True
         try:
             for dotted_path, (_group, plan) in plans.items():
@@ -217,7 +151,7 @@ class AgentScopeState(AgentChainState):
     def _state_changed(self, paths: set[str]) -> None:
         if self._hydrating or not paths:
             return
-        plans = agent_field_plans()
+        plans = setting_paths()
         updates: dict[str, JsonValue] = {}
         for dotted_path in sorted(paths):
             if dotted_path not in plans:
@@ -257,7 +191,7 @@ class AgentSettingsChain:
 
         defaults = GlobalAgentSettings()
         self.defaults_state = ObjectState(AgentSettingsConfig(), scope_id=self._prefix)
-        for group in agent_group_schemas():
+        for group in setting_groups():
             group_value = getattr(defaults, group.name)
             for field_name in group.plans:
                 self.defaults_state.update_parameter(
