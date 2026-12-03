@@ -268,7 +268,7 @@ class CommsHost(NoticeHost):
         """Which of ``channel``'s threads it lists."""
         raise NotImplementedError
 
-    def channel_thread_sort(self, channel: str) -> type[ThreadSort] | None:
+    def channel_thread_sort(self, channel: str) -> type[ThreadSort]:
         """The thread sort order for ``channel``, from the scope chain."""
         raise NotImplementedError
 

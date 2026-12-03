@@ -22,7 +22,7 @@ from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from agent_comms.display_order import ChannelSort, DisplayOrder, ThreadSort
 from toad.client.line_blocks import MutedRole
 from toad.client.menu_entry import MenuEntry
-from toad.client.sort_control import ChannelListOrder, ChannelMemberOrder, ChannelSortForm, CommsSortWrite, SortControlBase, ThreadSortForm
+from toad.client.sort_control import ChannelListOrder, ChannelMemberOrder, ChannelSortForm, SortControlBase, ThreadSortForm
 
 from toad.qt.menu import QtMenu
 from toad.qt.tap_flash import QtTextButton
@@ -78,9 +78,8 @@ class QtSortButton[Order: DisplayOrder](SortControlBase[Order], QtTextButton, me
         """Store the picked order where its owner keeps it."""
 
 
-class QtSortControl[Order: DisplayOrder](CommsSortWrite[Order], QtSortButton[Order]):
-    """A channel sort choice: written through the Core that supplies the observed rows
-    (`CommsSortWrite`). Its plate keeps the label legible over a long line's text."""
+class QtSortControl[Order: DisplayOrder](QtSortButton[Order]):
+    """A channel sort choice whose plate keeps the label legible over a long line's text."""
 
     def __init__(self, app: QtToadApp, form_type, scope: str, parent: QWidget | None = None) -> None:
         self._app = app
@@ -90,11 +89,6 @@ class QtSortControl[Order: DisplayOrder](CommsSortWrite[Order], QtSortButton[Ord
     def sort_app(self):
         return self._app
 
-    async def write_picked(self, order: type[Order]) -> None:
-        access = self._app.coordination_access
-        observed = await access.preparation.run_thread(access.observation.observed)
-        await self.write_order(observed, access, str(observed.root), order)
-
 
 class QtChannelListSort(ChannelListOrder, QtSortControl[ChannelSort]):
     """The Channels panel header's channel order, as Textual's `ChannelListSort`."""
@@ -102,9 +96,17 @@ class QtChannelListSort(ChannelListOrder, QtSortControl[ChannelSort]):
     def __init__(self, app: QtToadApp, parent: QWidget | None = None) -> None:
         super().__init__(app, ChannelSortForm, "channels", parent)
 
+    async def write_picked(self, order: type[ChannelSort]) -> None:
+        access = self._app.coordination_access
+        observed = await access.preparation.run_thread(access.observation.observed)
+        await self.write_order(observed, access, str(observed.root), order)
+
 
 class QtChannelSortControl(ChannelMemberOrder, QtSortControl[ThreadSort]):
     """One channel's member order, as Textual's `ChannelSortChoice`."""
 
     def __init__(self, app: QtToadApp, channel_name: str, parent: QWidget | None = None) -> None:
         super().__init__(app, ThreadSortForm, channel_name, parent)
+
+    async def write_picked(self, order: type[ThreadSort]) -> None:
+        await self.write_order(order)

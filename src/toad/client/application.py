@@ -252,13 +252,17 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost):
         return self.saved_settings.scope_settings(
             ChannelSettingsScope(self.project_dir.path.name, channel).ancestry())
 
+    def _channel_resolved_settings(self, channel: str) -> SourcedState:
+        return self.saved_settings.resolved_scope_settings(
+            ChannelSettingsScope(self.project_dir.path.name, channel).ancestry())
+
     def channel_visibility(self, channel: str) -> RosterVisibility:
         """Which of ``channel``'s threads it lists, by its own filters or those it inherits."""
-        return self.saved_settings.visibility(self.channel_settings(channel))
+        return self.saved_settings.visibility(self._channel_resolved_settings(channel))
 
-    def channel_thread_sort(self, channel: str) -> type[ThreadSort] | None:
+    def channel_thread_sort(self, channel: str) -> type[ThreadSort]:
         """The thread sort order for ``channel``, resolved through the scope chain."""
-        return self.saved_settings.thread_sort_order(self.channel_settings(channel))
+        return self.saved_settings.thread_sort_order(self._channel_resolved_settings(channel))
 
     def _make_render_processes(self):
         """The renderer every frontend submits preparation work to. The default wraps this

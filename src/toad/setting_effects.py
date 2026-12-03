@@ -52,13 +52,6 @@ def sidebar_filters(app: ToadApp, field: DeclaredField) -> None:
     app.update_show_sessions()
 
 
-
-
-@AppEffect
-def sidebar_reorder(app: ToadApp, field: DeclaredField) -> None:
-    app.coordination_access.relist_sidebar()
-
-
 @Effect
 def theme(app: ToadApp, field: DeclaredField) -> None:
     app.follow_theme()

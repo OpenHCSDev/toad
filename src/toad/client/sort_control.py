@@ -14,20 +14,20 @@ one authority per concept, two renderings.
 from __future__ import annotations
 
 from abc import abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Annotated, ClassVar
+from functools import partial
+from typing import Annotated, ClassVar
 
-from agent_comms.display_order import ChannelSort, ThreadSort
+from agent_comms.display_order import ChannelSort, DisplayOrder, ThreadSort
+from agent_comms.transport.request import ToolRequest
 from formbridge.forms.declared_fields import Placeholder
 from python_introspect import FieldLabel
 
+from toad.client.application import ClientApplication
 from toad.preferences import SETTINGS
 from toad.setting_declarations import FamilyChoices
-
-if TYPE_CHECKING:
-    from agent_comms.display_order import DisplayOrder
-    from formbridge.forms.declared_fields import FieldPath
-    from agent_comms.transport.request import ToolRequest
+from toad.sourced_state import ObjectSettingField, SourcedState
 
 
 @dataclass(frozen=True)
@@ -56,19 +56,19 @@ SortForm = ThreadSortForm | ChannelSortForm
 SortFormType = type[ThreadSortForm] | type[ChannelSortForm]
 
 
-class CommsSortWrite[Order: "DisplayOrder"]:
+class CommsSortWrite[Order: DisplayOrder]:
     """A sort control whose order the Core stores: each names the request its order is
     stored by, and the write goes through the observed Core. Textual's `CommsSortChoice`
-    and Qt's `QtSortControl` both inherit it."""
+    and Qt's `QtChannelListSort` both inherit it."""
 
     @abstractmethod
-    def order_request(self, order: "type[Order]") -> "ToolRequest": ...
+    def order_request(self, order: type[Order]) -> ToolRequest: ...
 
-    async def write_order(self, observed, access, root, order: "type[Order]") -> object:
+    async def write_order(self, observed, access, root, order: type[Order]) -> object:
         return await observed.write_order(access, root, self.order_request(order))
 
 
-class SortControlBase[Order: "DisplayOrder"]:
+class SortControlBase[Order: DisplayOrder]:
     """State owner for an ordering choice; both frontends inherit and render.
 
     Holds the current `form` (the `ThreadSortForm`/`ChannelSortForm` the Textual
@@ -124,13 +124,21 @@ class SortControlBase[Order: "DisplayOrder"]:
             else f"Choose how to sort {self.scope}"
         )
 
-    def visibility_fields(self) -> "tuple[FieldPath, ...]":
-        """Settings the menu toggles beside the orders."""
-        return ()
+    def sort_app(self) -> ClientApplication:
+        """The application owning settings and coordination; supplied by each frontend subclass."""
+        raise NotImplementedError
+
+    def schedule_settings_save(self, settings: object) -> None:
+        """Persist updated settings asynchronously; supplied by each frontend subclass."""
+        raise NotImplementedError
+
+    def settings_menu_items(self) -> list[tuple[Callable[[], None], str]]:
+        """Settings items shown beside the order choices; empty unless a subclass adds them."""
+        return []
 
 
 class ChannelFilterToggles:
-    """A channel menu's toggles and sort, derived from `ChannelListSettings`'s declared fields.
+    """A channel menu's toggles and resets, derived from `ChannelListSettings`'s declared fields.
     The declaration is the roster — adding a boolean field to `ChannelListSettings` automatically
     adds a toggle here, with its label, scope source, and reset.  No hand-written list to update.
 
@@ -138,55 +146,46 @@ class ChannelFilterToggles:
     this in the MRO, so neither is restated abstract here."""
 
     @abstractmethod
-    def visibility_state(self):
+    def visibility_state(self) -> SourcedState:
         """The settings state the menu's toggles write."""
 
     def visibility_toggled(self) -> None:
         """A toggle was written to `visibility_state`."""
 
-    def settings_menu_items(self) -> "list[tuple[Callable[[], None], str]]":
+    def settings_menu_items(self) -> list[tuple[Callable[[], None], str]]:
         """Every `ChannelListSettings` field as a menu item, introspected from the declaration.
-        Booleans become toggles; each shows its scope source and reset when overridden."""
+        Booleans become toggles; overridden scoped fields offer reset-to-inherited."""
         state = self.visibility_state()
         from toad.preferences import ChannelListSettings
-        from toad.sourced_state import SourcedState
         items: list[tuple[Callable[[], None], str]] = []
         for name in ChannelListSettings.__dataclass_fields__:
-            path = SETTINGS.sidebar.path(name)
-            field = path.bind(state)
+            field = state.field(f"sidebar.{name}")
             if isinstance(field.value, bool):
-                mark = '✓' if field.value else '○'
-                source = ""
-                if isinstance(state, SourcedState):
-                    source = f" ({state.source_text(path.path)})"
-                items.append((partial(self._toggle_field, path), f"{mark} {field.label}{source}"))
-                if isinstance(state, SourcedState) and state.parameters[path.path] is not None:
-                    items.append((partial(self._reset_field, path), f"↩ Reset {field.label}"))
+                mark = "✓" if field.value else "○"
+                items.append((partial(self._toggle_field, field), f"{mark} {field.label} ({field.source_text})"))
+            if state.inherits_from_parent and field.overridden:
+                items.append((partial(self._reset_field, field), f"↩ Reset {field.label}"))
         return items
 
-    def _toggle_field(self, path: "FieldPath") -> None:
-        field = path.bind(self.visibility_state())
+    def _toggle_field(self, field: ObjectSettingField) -> None:
         field.edit(not field.value)
         self.visibility_toggled()
 
-    def _reset_field(self, path: "FieldPath") -> None:
-        state = self.visibility_state()
-        from toad.sourced_state import SourcedState
-        if isinstance(state, SourcedState) and state.parameters[path.path] is not None:
-            state.parameters[path.path] = None
-            self.visibility_toggled()
+    def _reset_field(self, field: ObjectSettingField) -> None:
+        field.reset()
+        self.visibility_toggled()
 
 
-class ChannelListOrder(ChannelFilterToggles, CommsSortWrite["ChannelSort"]):
+class ChannelListOrder(ChannelFilterToggles, CommsSortWrite[ChannelSort], SortControlBase[ChannelSort]):
     """The Channels panel header's order: the channel list's order, stored by
-    `CommsSortChannelsTool`, with the stopped/archived filters beside it in its menu.
+    `CommsSortChannelsTool`, with the stopped/archived/disconnected filters beside it in its menu.
     Textual's `ChannelListSort` and Qt's `QtChannelListSort` both inherit it."""
 
-    def order_request(self, order: "type[ChannelSort]") -> "ToolRequest":
+    def order_request(self, order: type[ChannelSort]) -> ToolRequest:
         from agent_comms.transport.tools.sidebar import CommsSortChannelsTool
         return CommsSortChannelsTool(order=order)
 
-    def visibility_state(self):
+    def visibility_state(self) -> SourcedState:
         """The global filters: every channel's, unless a channel holds its own."""
         return self.sort_app().saved_settings.state
 
@@ -194,32 +193,24 @@ class ChannelListOrder(ChannelFilterToggles, CommsSortWrite["ChannelSort"]):
         self.schedule_settings_save(self.sort_app().saved_settings)
 
 
-class ChannelMemberOrder(ChannelFilterToggles, CommsSortWrite["ThreadSort"]):
+class ChannelMemberOrder(ChannelFilterToggles, SortControlBase[ThreadSort]):
     """One channel's member order on the settings scope chain: Global → Project → Channel.
-    Writing the sort edits this channel's settings field and saves; the sidebar re-lists
-    from the effect. Textual's `ChannelSortChoice` and Qt's `QtChannelSortControl` both
-    inherit it."""
+    Writing the sort edits this channel's settings field (which saves itself and re-lists the
+    sidebar through `sidebar_filters`). Textual's `ChannelSortChoice` and Qt's
+    `QtChannelSortControl` both inherit it."""
 
     scope: str
 
-    def visibility_state(self):
+    def visibility_state(self) -> SourcedState:
         return self.sort_app().channel_settings(self.scope)
 
-    def order_request(self, order: "type[ThreadSort]") -> "ToolRequest":
-        from agent_comms.transport.tools.sidebar import CommsSortChannelTool
-        return CommsSortChannelTool(name=self.scope, order=order)
+    def update_order(self, order: object) -> None:  # type: ignore[override]
+        super().update_order(self.sort_app().channel_thread_sort(self.scope))
 
-    def resolved_order(self, observation_order: "type[ThreadSort] | None") -> "type[ThreadSort] | None":
-        """The sort order for this channel: settings if set, else the observation's."""
-        settings_order = SETTINGS.sidebar.thread_sort.bind(self.visibility_state()).value
-        return settings_order if settings_order is not None else observation_order
-
-    async def write_order(self, observed, access, root, order: "type[ThreadSort]") -> None:
-        """Write the sort to this channel's settings field instead of the bus tool.
-        The scope chain resolves it; the sidebar_reorder effect re-lists."""
-        state = self.visibility_state()
-        SETTINGS.sidebar.thread_sort.bind(state).edit(order)
-        self.schedule_settings_save(self.sort_app().saved_settings)
+    async def write_order(self, order: type[ThreadSort]) -> None:
+        """Write the sort to this channel's settings field; `ScopeSettings` persists it and
+        triggers `sidebar_filters` to re-list the sidebar."""
+        SETTINGS.sidebar.thread_sort.bind(self.visibility_state()).edit(order)
 
 
 class RelationshipOrder(SortControlBase["ThreadSort"]):

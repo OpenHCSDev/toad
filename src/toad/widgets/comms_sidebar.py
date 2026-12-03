@@ -48,7 +48,7 @@ from toad.widgets.selection import HoverSelection
 from toad.client.application_actions import NewSessionControl
 from toad.widget_actions import OpensSelected
 from toad.client.sort_control import ThreadSortForm
-from toad.widgets.session_sort import ChannelListSort, CommsSortChoice
+from toad.widgets.session_sort import ChannelListSort, SortChoice
 from toad.widgets.sidebar_tree import (
     ActiveSegment,
     DetailedRow,
@@ -107,7 +107,7 @@ class ChannelSortSegment(ActiveSegment):
 CHANNEL_SORT = ChannelSortSegment()
 
 
-class ChannelSortChoice(ChannelMemberOrder, CommsSortChoice[ThreadSort]):
+class ChannelSortChoice(ChannelMemberOrder, SortChoice[ThreadSort]):
     """A channel's member order, presented by its header line's order stretch."""
 
     def __init__(self, row: ChannelHeaderRow):
@@ -121,6 +121,13 @@ class ChannelSortChoice(ChannelMemberOrder, CommsSortChoice[ThreadSort]):
     @property
     def sort_anchor(self) -> Region:
         return self.row.segment_region(CHANNEL_SORT)
+
+    def sort_changed(self) -> None:
+        if self.row.is_mounted:
+            self.row.refresh(layout=False)
+
+    async def order_writer(self):
+        return self.write_order
 
 
 

@@ -15,10 +15,10 @@ from functools import cached_property
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, cast
 from uuid import uuid4
 
-from agent_comms.display_order import ThreadSort
+from agent_comms.display_order import CreatedThreadSort, ThreadSort
 from agent_comms.nominal.field_codec import FieldCodec, WireName
 from agent_comms.registry.agent_settings_wire import (
     AgentSettingsScope,
@@ -288,11 +288,11 @@ class ChannelListSettings(SettingsDeclaration, scopes=(ProjectSettingsScope, Cha
     ] = True
 
     thread_sort: Annotated[
-        type[ThreadSort] | None,
+        type[ThreadSort],
         FieldLabel("Thread sort order"),
         FamilyChoices(ThreadSort),
-        effects.sidebar_reorder,
-    ] = None
+        effects.sidebar_filters,
+    ] = CreatedThreadSort
 
 
 @dataclass(frozen=True)
@@ -680,13 +680,21 @@ class SavedSettings(ExternalStore):
             state = layer
         return state
 
+    def resolved_scope_settings(self, scopes: tuple[AgentSettingsScope, ...]) -> SourcedState:
+        """The deepest opened layer in ``scopes``, falling back to Global without allocating."""
+        opened = self.opened_scopes
+        for scope in reversed(scopes[1:]):
+            if scope in opened:
+                return opened[scope]
+        return self.state
+
     @staticmethod
     def visibility(state: ObjectState) -> RosterVisibility:
         """Which threads a channel list resolved at ``state`` shows."""
         return RosterVisibility(
-            SETTINGS.sidebar.show_stopped.bind(state).value,
-            SETTINGS.sidebar.show_archived.bind(state).value,
-            SETTINGS.sidebar.show_disconnected.bind(state).value,
+            bool(SETTINGS.sidebar.show_stopped.bind(state).value),
+            bool(SETTINGS.sidebar.show_archived.bind(state).value),
+            bool(SETTINGS.sidebar.show_disconnected.bind(state).value),
         )
 
     def roster_visibility(self) -> RosterVisibility:
@@ -700,9 +708,9 @@ class SavedSettings(ExternalStore):
         )
 
     @staticmethod
-    def thread_sort_order(state: ObjectState) -> type[ThreadSort] | None:
-        """The thread sort order resolved at ``state``, or None for the default."""
-        return SETTINGS.sidebar.thread_sort.bind(state).value
+    def thread_sort_order(state: ObjectState) -> type[ThreadSort]:
+        """The thread sort order resolved at ``state``."""
+        return cast(type[ThreadSort], SETTINGS.sidebar.thread_sort.bind(state).value)
 
     # The sidebar arrangement store (ArrangementStore): one setting owns every terminal's
     # saved sidebar placements, and SidebarLayout reads and writes it only through these.

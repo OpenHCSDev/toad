@@ -21,8 +21,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import QPoint, QRect, QTimer, Qt
-from PySide6.QtGui import QColor, QPainter, QPalette
+from PySide6.QtCore import QPoint, QPointF, QRect, QTimer, Qt
+from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPalette
 from PySide6.QtWidgets import QGridLayout, QLabel, QStyle, QStyleOption, QVBoxLayout, QWidget
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from textual.geometry import Offset, Region, Size
@@ -370,6 +370,10 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
         self.handle = QtSidebarResizeHandle(self)
         self.toggle = QtSideBarToggle(self)
         self._cells = Size(1, 1)
+        self._hold_timer = QTimer(self)
+        self._hold_timer.setSingleShot(True)
+        self._hold_timer.timeout.connect(self.toggle_controls)
+        self._hold_origin = QPointF()
 
     def paint_theme(
         self, renderer: QtLineRenderer, *, scrollbar_qss: str = "", scale: int = 100
@@ -398,26 +402,19 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
     def client(self) -> ClientApplication:
         return self._client
 
-    _hold_timer: QTimer | None = None
-
-    def mousePressEvent(self, event) -> None:  # type: ignore[override]
+    def mousePressEvent(self, event: QMouseEvent) -> None:  # type: ignore[override]
         if event.button() == Qt.MouseButton.LeftButton and not self.collapsed:
-            self._hold_timer = QTimer(self)
-            self._hold_timer.setSingleShot(True)
-            self._hold_timer.timeout.connect(self.toggle_controls)
+            self._hold_origin = event.position()
             self._hold_timer.start(1000)
         super().mousePressEvent(event)
 
-    def mouseReleaseEvent(self, event) -> None:  # type: ignore[override]
-        if self._hold_timer is not None:
-            self._hold_timer.stop()
-            self._hold_timer = None
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # type: ignore[override]
+        self._hold_timer.stop()
         super().mouseReleaseEvent(event)
 
-    def mouseMoveEvent(self, event) -> None:  # type: ignore[override]
-        if self._hold_timer is not None:
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:  # type: ignore[override]
+        if self._hold_timer.isActive() and (event.position() - self._hold_origin).manhattanLength() > 6:
             self._hold_timer.stop()
-            self._hold_timer = None
         super().mouseMoveEvent(event)
 
     def lay_out(self) -> None:
