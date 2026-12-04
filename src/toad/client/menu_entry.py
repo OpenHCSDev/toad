@@ -16,15 +16,32 @@ from toad.client.input_modality import InputModality, KeyboardInput
 
 
 @dataclass(frozen=True)
+class MenuInlineAction:
+    """Compact inline action drawn on the right edge of a menu row (e.g. ``↺`` reset)."""
+
+    label: str
+    run: Callable[[], object]
+    tooltip: str = ""
+
+
+@dataclass(frozen=True)
 class MenuEntry:
     """One row in a menu: a bold keyboard shortcut (or empty), its label/description,
     and the action a selection runs. Qt's menu widget draws these fields as a two-column
-    row; a plain-label menu passes `key_display=""`."""
+    row; a plain-label menu passes `key_display=""`.
+
+    ``inherited`` visually marks a scoped value coming from an ancestor (dim/italic
+    placeholder semantics instead of verbose parenthetical provenance text); ``tooltip``
+    holds the provenance wording on hover; ``inline_action`` places a compact secondary
+    button (such as ``↺`` reset) on the same row instead of a separate menu line."""
 
     label: str
     run: Callable[[], object]
     key_display: str = ""
     description: str = ""
+    inherited: bool = False
+    tooltip: str = ""
+    inline_action: MenuInlineAction | None = None
 
 
 class MenuRowDisplay:

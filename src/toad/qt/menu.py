@@ -91,7 +91,7 @@ class QtMenuRow(QtHintTargetSource, QWidget, metaclass=PyQtWidgetMeta):
         outer = QHBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
-        outer.addWidget(self._button)
+        outer.addWidget(self._button, 1)
         inner = QHBoxLayout(self._button)
         self._inner = inner
         inner.setContentsMargins(UiGap.dialog, UiGap.tight, UiGap.dialog, UiGap.tight)
@@ -105,6 +105,8 @@ class QtMenuRow(QtHintTargetSource, QWidget, metaclass=PyQtWidgetMeta):
         text.setSpacing(0)
         self.label = ElidedLine(menu.row_text(entry))
         self.label.setParent(self._button)
+        if entry.inherited:
+            self.label.setObjectName("toad-menu-inherited")
         text.addWidget(self.label)
         if subtext := menu.row_subtext(entry):
             description = ElidedLine(subtext)
@@ -112,24 +114,43 @@ class QtMenuRow(QtHintTargetSource, QWidget, metaclass=PyQtWidgetMeta):
             description.setObjectName("toad-menu-description")  # muted (`QtMenu.paint`)
             text.addWidget(description)
         inner.addLayout(text, 1)
+        if entry.tooltip:
+            self.setToolTip(entry.tooltip)
         # The row is as tall as its lines need, as the layout measures them (each line's own
         # minimum, margins included), never less than a touch target. An explicit minimum
         # overrides the layout's own: one summed from line spacing gave each line 12 px of a
         # 17 px font and cut every descender on the phone (`qt_drive menu_text`).
         height = inner.totalMinimumSize().height()
-        self._button.setMinimumHeight(max(menu.input_modality.row_height, height))
+        row_height = max(menu.input_modality.row_height, height)
+        self._button.setMinimumHeight(row_height)
+        self.inline_button: QPushButton | None = None
+        if entry.inline_action is not None:
+            inline = entry.inline_action
+            btn = QPushButton(inline.label, self)
+            btn.setObjectName("toad-menu-inline-action")
+            btn.setFlat(True)
+            if inline.tooltip:
+                btn.setToolTip(inline.tooltip)
+            btn.setFixedSize(row_height, row_height)
+            btn.clicked.connect(partial(self._fire_inline, inline))
+            outer.addWidget(btn)
+            self.inline_button = btn
 
     def sizeHint(self) -> QSize:  # noqa: N802 - Qt virtual method name
         """Report the inner layout's width (`QPushButton.sizeHint` ignores child layouts,
         which otherwise clamped `QtMenu.place` to its minimum width and truncated desktop rows)."""
         inner = self._inner.sizeHint()
+        inline_w = self.inline_button.sizeHint().width() if self.inline_button is not None else 0
         return QSize(
-            inner.width(),
+            inner.width() + inline_w,
             max(super().sizeHint().height(), self._button.minimumHeight(), inner.height()),
         )
 
     def _fire(self) -> None:
         self._chosen(self._entry)
+
+    def _fire_inline(self, inline) -> None:
+        self._chosen(MenuEntry(label=inline.label, run=inline.run))
 
 
 class QtMenu(BlockMenu, QFrame):
@@ -197,8 +218,10 @@ class QtMenu(BlockMenu, QFrame):
             "#toad-menu QScrollArea, #toad-menu-rows { background: transparent; border: none; }"
             "#toad-menu QPushButton { background: transparent; border: none; border-radius: 0; padding: 0;"
             " text-align: left; }"
+            "#toad-menu QPushButton#toad-menu-inline-action { text-align: center; padding: 0px 6px; }"
             + modality.hover_or_pressed("#toad-menu QPushButton", f"background: {hover};")
-            + f"#toad-menu-description {{ color: {renderer.theme(MutedColour)}; }}")
+            + f"#toad-menu-description {{ color: {renderer.theme(MutedColour)}; }}"
+            + f"#toad-menu-inherited {{ color: {renderer.theme(MutedColour)}; font-style: italic; }}")
 
     def show_entries(self, entries: Iterable[MenuEntry], anchor: QRect | None = None) -> None:
         """Replace the rows with ``entries`` and show the menu at ``anchor`` (a rectangle in

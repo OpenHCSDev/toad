@@ -63,9 +63,15 @@ class SortChoice[Order: DisplayOrder](SortControlBase[Order]):
 
         choices = form.choices
         orders = tuple(choices.choices())
-        items = [(partial(self._choose_order, order, write), choices.label(order))
-                 for order in orders]
-        items.extend(self.settings_menu_items())
+        entries = [
+            self.order_menu_entry(order, choices.label(order), partial(self._choose_order, order, write))
+            for order in orders
+        ]
+        entries.extend(self.settings_menu_items())
+        items = [
+            (entry.run, f"[dim italic]{entry.label}[/]" if entry.inherited else entry.label)
+            for entry in entries
+        ]
 
         def choose(action):
             if action:

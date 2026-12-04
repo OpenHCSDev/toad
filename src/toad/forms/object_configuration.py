@@ -52,7 +52,6 @@ class ObjectValueView(ObjectValueFields, ValueView, ObjectFieldView, shows=(Para
         super().mark(overridden)
         if self.editor.is_mounted:
             self.editor.paint_value()
-        self.reset.display = overridden
         self.title.tooltip = self.source_text() if overridden else f"{self.source_text()} ({self.source_detail()})"
 
 

@@ -51,12 +51,11 @@ class QtSortButton[Order: DisplayOrder](SortControlBase[Order], QtTextButton, me
     def choice_entries(self) -> tuple[MenuEntry, ...]:
         """The orders, then the settings fields introspected from the declaration."""
         choices = self._form_type.choices
-        orders = tuple(MenuEntry(label=choices.label(order), run=partial(self._picked, order))
-                       for order in choices.choices())
-        toggles = tuple(
-            MenuEntry(label=label, run=action)
-            for action, label in self.settings_menu_items()
+        orders = tuple(
+            self.order_menu_entry(order, choices.label(order), partial(self._picked, order))
+            for order in choices.choices()
         )
+        toggles = tuple(self.settings_menu_items())
         return orders + toggles
 
     def open_choices(self) -> None:
