@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Never
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.nominal.field_codec import AcpSessionId
+from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.agent_settings_wire import AgentSettingsScope, GlobalSettingsScope
 from metaclass_registry import AbstractHooksMeta
 
@@ -81,6 +82,10 @@ class SessionScope:
         """The session this view belongs to. A view of a conversation, a mailbox or an agent
         tab belongs to none, and says so by its mode; a session's own view is its origin."""
         return NoSessionOrigin(self.mode)
+
+    def view_project(self) -> Checkout | None:
+        """The checkout this view belongs to, or ``None`` when the view has none of its own."""
+        return None
 
     @property
     def operational_binding(self):
@@ -209,6 +214,9 @@ class ProjectSessionOrigin(SessionOrigin, SessionScope, CheckoutRoot):
     @property
     def origin(self) -> SessionOrigin:
         return self
+
+    def view_project(self) -> Checkout:
+        return self.project_path
 
     def transcript_scope(self) -> TranscriptScope:
         return self.thread_identity.transcript_scope()

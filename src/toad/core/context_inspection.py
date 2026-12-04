@@ -863,7 +863,7 @@ class InspectionState(DeclaredFamily, affix="Inspection"):
     def with_native(self, inspection: ContextInspection, native: NativeContextData) -> InspectionState:
         return self
 
-    def native_failed(self, inspection: ContextInspection, error: Refused) -> InspectionState:
+    def native_failed(self, inspection: ContextInspection, error: Exception) -> InspectionState:
         return self
 
     def prepare_native[Result](self, consumer: Callable[[HoldingInspection], Result]) -> None:
@@ -964,7 +964,7 @@ class HoldingInspection(RevisionedInspection):
     def with_native(self, inspection: ContextInspection, native: NativeContextData) -> InspectionState:
         return NativeInspection(self.inspection, self.revision, native) if self.same_source(inspection) else self
 
-    def native_failed(self, inspection: ContextInspection, error: Refused) -> InspectionState:
+    def native_failed(self, inspection: ContextInspection, error: Exception) -> InspectionState:
         return UnavailableNativeInspection(self.inspection, self.revision, str(error)) if self.same_source(inspection) else self
 
     def current_roots(self):
@@ -1051,13 +1051,16 @@ class NativeInspection(SettledInspection):
 
 
 @dataclass(frozen=True)
-class UnavailableNativeInspection(HoldingInspection):
+class UnavailableNativeInspection(SettledInspection):
     error: str
 
     def receive_inspection(self, acquired) -> InspectionState:
         if self.same_source(acquired.inspection):
             return UnavailableNativeInspection(acquired.inspection, acquired.revision, self.error)
         return acquired
+
+    def needs_native(self, inspection: ContextInspection, force: bool) -> bool:
+        return force or not self.same_source(inspection)
 
     def _status_step(self, thread_name) -> str:
         return f"{thread_name} · {self.inspection.core.status}\nNative detail unavailable: {self.error}"

@@ -79,11 +79,15 @@ class QtNoticeCard(QFrame):
         layout.setContentsMargins(UiGap.tight, UiGap.tight, UiGap.tight, UiGap.tight)
         line = NoticeLine(scheme)
         line.setParent(self)
+        line.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         policy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         policy.setHeightForWidth(True)
         line.setSizePolicy(policy)
         line.show_status(text, role)
         layout.addWidget(line)
+        card_policy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        card_policy.setHeightForWidth(True)
+        self.setSizePolicy(card_policy)
         self.expiry = QTimer(self)
         self.expiry.setSingleShot(True)
         self.expiry.timeout.connect(self.dismiss)
@@ -149,6 +153,7 @@ class QtFloatLayer(ShowsPending, QWidget, metaclass=PyQtWidgetMeta):
         card = QtNoticeCard(self.scheme, float_bg, text, role, seconds, self)
         card.destroyed.connect(self.follow_content)
         self.notices.addWidget(card)
+        card.show()
         self.follow_content()
 
     def shown_notices(self) -> tuple[str, ...]:
@@ -171,8 +176,8 @@ class QtFloatLayer(ShowsPending, QWidget, metaclass=PyQtWidgetMeta):
         if not holding:
             self.hide()
             return
-        self.place()
         self.show()
+        self.place()
         self.raise_()
 
     def place(self) -> None:
@@ -181,6 +186,7 @@ class QtFloatLayer(ShowsPending, QWidget, metaclass=PyQtWidgetMeta):
         width = max(1, window.width() - margins.left() - margins.right())
         self.setFixedWidth(width)
         layout = self.layout()
+        layout.invalidate()
         layout.activate()
         height = layout.totalHeightForWidth(width)
         if height <= 0:

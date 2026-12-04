@@ -1550,11 +1550,14 @@ class QtMessageComposer(MessagePromptComposer, Composer):
     def show_compression_summary(self, text: str) -> None:
         self.host.app.show_info(text)
 
+    def _active_project_dir(self) -> Path:
+        return (self.host.view_project() or self.host.app.project_dir).path
+
     def pick_in_window(self) -> None:
-        open_file_dialog(self, self)
+        open_file_dialog(self, self, directory=self._active_project_dir())
 
     def pick_by_path_search(self) -> None:
-        open_path_search(self, self, self.host.app.project_dir.path, self.host.app.run_operation)
+        open_path_search(self, self, self._active_project_dir(), self.host.app.run_operation)
 
     def show_files_offered(self) -> None:
         self.attach_button.setVisible(self.takes_files)

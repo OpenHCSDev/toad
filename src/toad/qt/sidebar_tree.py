@@ -976,6 +976,7 @@ class HeaderLineControl(HeaderLine, QWidget):
         # header line draws the title, then `ChannelUnreadSegment`, then the order.
         self.title = ElidedLine("")
         self.badge = QLabel("")
+        self._control = control
         # The badge follows the title one cell after it (`HeaderLine.badge_stretch`); one
         # gap separates them from the order.
         row = QHBoxLayout(self)
@@ -988,10 +989,23 @@ class HeaderLineControl(HeaderLine, QWidget):
         for label in (self.title, self.badge):
             label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 
+    def _fit_control(self) -> None:
+        """Keep the channel name readable when the sidebar is narrow by hiding the trailing
+        sort pill whenever showing it would leave fewer than ~8 characters for the title."""
+        min_title = self.title.fontMetrics().averageCharWidth() * 8
+        badge_w = self.badge.sizeHint().width() if self.badge.isVisible() else 0
+        needed = min_title + badge_w + UiGap.tight + self._control.sizeHint().width()
+        self._control.setVisible(self.width() >= needed)
+
+    def resizeEvent(self, event) -> None:  # type: ignore[override]
+        super().resizeEvent(event)
+        self._fit_control()
+
     def show_title(self, label: str, badge: str) -> None:
         self.title.setText(label)
         self.badge.setText(self.badge_stretch(badge))
         self.badge.setVisible(bool(badge))
+        self._fit_control()
 
     def mousePressEvent(self, event) -> None:  # type: ignore[override]
         event.ignore()
