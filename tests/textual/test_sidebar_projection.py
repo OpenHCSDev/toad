@@ -150,23 +150,38 @@ async def test_view_menu_shows_one_settings_page_over_the_scope_chain(workspace)
         assert set(SessionPanel.members_with(SessionPanel)) == {
             type(owner) for owner in native_bar._panel_owners}
         from agent_comms.cli_verbs.configure_rule_gate import ThreadRuleGateCliCommand
-        from toad.configured_view import ActionProperties
-        await ui.until(lambda: any(isinstance(entry.widget, ActionProperties)
-                                  and entry.widget.definition.declaration is ThreadRuleGateCliCommand
-                                  for entry in native_menu.entries), why='original rule-gate configuration')
-        gate_entry = next(entry for entry in native_menu.entries
-                          if isinstance(entry.widget, ActionProperties)
-                          and entry.widget.definition.declaration is ThreadRuleGateCliCommand)
-        native_menu.picker.value = gate_entry
-        await ui.until(lambda: gate_entry.widget.is_mounted and bool(gate_entry.widget.form.values),
-                       why='original backend rule-gate form')
-        assert set(gate_entry.widget.form.values) == {
-            field.name for field in gate_entry.widget.definition.editable_fields}
-        from toad.widgets.comms_command_dialog import CommandPreparation
-        await ui.until(lambda: not CommandPreparation.running_on(gate_entry.widget), why='gate choices loaded')
-        gate_entry.widget.form.values['owner_prompts'].editor.value = '7'
-        await gate_entry.widget.confirm()
-        await ui.until(lambda: deal.current().owner_prompts == 7, why='original gate writer saves settings')
+        from textual.widgets import Collapsible
+        from toad.configured_view import ActionProperties, SettingsProperties
+        from toad.forms.object_configuration import ObjectValueView
+        assert not any(
+            isinstance(entry.widget, ActionProperties)
+            and entry.widget.definition.declaration is ThreadRuleGateCliCommand
+            for entry in native_menu.entries
+        ), "Rule gate belongs inside Settings, not as a separate sidebar tab"
+        settings_entry = next(entry for entry in native_menu.entries
+                              if isinstance(entry.widget, SettingsProperties))
+        native_menu.picker.value = settings_entry
+        settings_panel = settings_entry.widget
+
+        def agent_forms():
+            state = settings_panel.agent_state()
+            return [form for form in settings_panel._forms if form.state is state and form.is_mounted]
+
+        await ui.until(lambda: settings_panel.is_mounted and bool(agent_forms()),
+                       why="thread Settings panel agent forms")
+        next(section for section in settings_panel.query(Collapsible)
+             if str(section.title) == "Agent").collapsed = False
+
+        def owner_prompts_field():
+            return next((part for form in agent_forms() for part in form.query(ObjectValueView)
+                         if part.field.path.value == "rule_gate.owner_prompts"), None)
+
+        await ui.until(owner_prompts_field, why="rule_gate.owner_prompts in Settings -> Agent")
+        field = owner_prompts_field()
+        field.editor.value = "7"
+        native_menu.picker.value = relationships
+        await ui.until(lambda: deal.current().owner_prompts == 7,
+                       why="Settings rule_gate edit syncs live dealt thread gate")
         dm = await ui.open_direct('panel-owner', actor=workspace.viewer)
         dm_view = app.workspace_sessions.require(dm)
         dm_bar = await ui.revealed(dm_view.thread_sidebar)

@@ -23,13 +23,16 @@ from PySide6.QtWidgets import (
     QApplication,
     QFrame,
     QLabel,
+    QPushButton,
     QScrollArea,
     QVBoxLayout,
     QWidget,
 )
+from formbridge.forms.layout_constants import CURRENT_LAYOUT
 from formbridge.forms.placeholder_wording import DEFAULT_WORDING, PlaceholderWording
 from objectstate import ObjectState
 from pyqt_reactive.forms.parameter_form_manager import FormManagerConfig, ParameterFormManager
+from pyqt_reactive.forms.widget_creation_config import ResetButtonStyler
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.theming import ColorScheme, WidgetTheme
 from pyqt_reactive.widgets.shared.clickable_help_components import GroupBoxWithHelp
@@ -284,8 +287,8 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
         self._tasks: set[asyncio.Task] = set()
         self._forms: list[ParameterFormManager] = []
         self._agent_hosts: list[QVBoxLayout] = []
-        self._section: tuple[QtSidebarPanelFrame, QVBoxLayout, list] | None = None
-        self._unbuilt: list[tuple[QtSidebarPanelFrame, QVBoxLayout, list]] = []
+        self._section: tuple[QtSidebarPanelFrame, QVBoxLayout, list, list] | None = None
+        self._unbuilt: list[tuple[QtSidebarPanelFrame, QVBoxLayout, list, list]] = []
 
         self.column.setSpacing(6)
         self.scope_header = QLabel(self.widget())
@@ -342,26 +345,64 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
         self._forms, self._agent_hosts, self._unbuilt = [], [], []
         delete_layout_widgets(self.sections_layout, keep=1)
 
+    def _make_reset_all_button(self, label: str, callback, parent: QWidget | None = None) -> QPushButton:
+        button = QPushButton("Reset All", parent)
+        button.setMaximumWidth(80)
+        button.setFixedHeight(CURRENT_LAYOUT.button_height)
+        button.setToolTip(f"Reset all parameters in {label} to defaults")
+        ResetButtonStyler.apply(button, self._color_scheme())
+        button.clicked.connect(lambda _checked=False: callback())
+        return button
+
     def open_section(self, title: str) -> None:
         body = QWidget()
         layout = QVBoxLayout(body)
         layout.setContentsMargins(0, 4, 0, 0)
         layout.setSpacing(6)
+        resetters: list = []
+        reset_all = self._make_reset_all_button(
+            title, partial(self._reset_section, resetters), self.widget()
+        )
         frame = QtSidebarPanelFrame(
             self.section_spec(title), body, self.section_state,
             self.section_collapsed(title), self.widget(),
+            header_controls=(reset_all,),
         )
         if self._renderer is not None:
             self._renderer.themed(frame, partial(frame.paint_theme, self._renderer))
         self.sections_layout.insertWidget(self.sections_layout.count() - 1, frame)
-        self._section = (frame, layout, [])
+        self._section = (frame, layout, [], resetters)
         self._unbuilt.append(self._section)
+
+    def _reset_section(self, resetters: list) -> None:
+        self.finish()
+        for reset in resetters:
+            reset()
+
+    def _reset_tree_field(self, field) -> None:
+        state = field.state
+        prefix = f"{field.path.value}."
+        for leaf in state.parameter_structure.leaf_paths():
+            if (leaf.value == field.path.value or leaf.value.startswith(prefix)) and state.admits(leaf.value):
+                state.reset_parameter(leaf.value)
+
+    def _reset_agent_groups(self) -> None:
+        state = self.agent_state()
+        if state is None:
+            return
+        for group in self.agent_groups():
+            prefix = f"{group.path.value}."
+            for leaf in state.parameter_structure.leaf_paths():
+                if leaf.value == group.path.value or leaf.value.startswith(prefix):
+                    state.reset_parameter(leaf.value)
 
     def draw_tree_part(self, field) -> None:
         self._section[2].append(partial(self.build_tree_part, field))
+        self._section[3].append(partial(self._reset_tree_field, field))
 
     def draw_agent_part(self) -> None:
         self._section[2].append(self.build_agent_part)
+        self._section[3].append(self._reset_agent_groups)
 
     def sections_drawn(self) -> None:
         """A section's forms are built when it first opens, at the width the page has then:
@@ -378,7 +419,7 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
 
     def build_section(self, section) -> None:
         self._unbuilt.remove(section)
-        _frame, layout, builders = section
+        _frame, layout, builders, _resetters = section
         for build in builders:
             layout.addWidget(build())
 
@@ -423,6 +464,8 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
                 color_scheme=color_scheme,
             )
             self._forms.append(form)
+            reset_all = self._make_reset_all_button(group.label, form.reset_all_parameters, group_box)
+            group_box.addResetAllTitleWidget(reset_all)
             group_box.content_layout.addWidget(form)
             layout.addWidget(group_box)
 

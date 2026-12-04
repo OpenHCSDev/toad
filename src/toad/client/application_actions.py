@@ -8,6 +8,7 @@ from __future__ import annotations
 import inspect
 from abc import abstractmethod
 from collections.abc import Iterator, Mapping
+from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Literal, ClassVar, Generic, Self, TypeVar, cast
 
@@ -242,6 +243,49 @@ class LastInMenu(MenuPlace):
     """After every other member, wherever it is declared."""
 
 
+class MenuBranch:
+    """Mixin declaring which nested submenu an ``ApplicationAction`` belongs to.
+
+    Actions inheriting a ``MenuBranch`` subclass are automatically discovered and
+    grouped under that submenu by ``ApplicationAction.menu_tree`` — never manually
+    listed at the top level of the hamburger menu."""
+
+    branch_title: ClassVar[str] = ""
+
+    @classmethod
+    def menu_branch(cls) -> type[MenuBranch] | None:
+        return next(
+            (base for base in cls.__mro__
+             if base is not MenuBranch and issubclass(base, MenuBranch)
+             and base.__dict__.get("branch_title")),
+            None,
+        )
+
+
+class NavigateMenu(MenuBranch):
+    branch_title = "Navigate"
+
+
+class ViewMenu(MenuBranch):
+    branch_title = "View"
+
+
+class BusMenu(MenuBranch):
+    branch_title = "Bus"
+
+
+class TransferMenu(MenuBranch):
+    branch_title = "Import / Export"
+
+
+@dataclass(frozen=True)
+class ApplicationMenuBranch:
+    """One auto-discovered nested submenu in ``ApplicationAction.menu_tree``."""
+
+    title: str
+    items: tuple[tuple[ApplicationAction, str], ...]
+
+
 class ApplicationAction(DeclaredAction[ClientApplication], InMenu, affix="Action"):
     """Declared application shortcuts resolve before an editor takes the key."""
 
@@ -271,6 +315,30 @@ class ApplicationAction(DeclaredAction[ClientApplication], InMenu, affix="Action
         poke-actions never leak into the user menu."""
         return tuple((command, label) for command, label in cls.palette(app) if command.show)
 
+    @classmethod
+    def menu_tree(
+        cls, app: ClientApplication
+    ) -> tuple[tuple[ApplicationAction, str] | ApplicationMenuBranch, ...]:
+        """Structured hamburger menu: top-level actions plus auto-discovered nested
+        ``MenuBranch`` submenus, ordered by first appearance."""
+        grouped: dict[type[MenuBranch], list[tuple[ApplicationAction, str]]] = {}
+        order: list[tuple[ApplicationAction, str] | type[MenuBranch]] = []
+        for command, label in cls.menu(app):
+            branch = MenuBranch.menu_branch.__func__(type(command))
+            if branch is None:
+                order.append((command, label))
+            else:
+                if branch not in grouped:
+                    grouped[branch] = []
+                    order.append(branch)
+                grouped[branch].append((command, label))
+        return tuple(
+            ApplicationMenuBranch(item.branch_title, tuple(grouped[item]))
+            if isinstance(item, type) and issubclass(item, MenuBranch)
+            else item
+            for item in order
+        )
+
 
 
 class OpensWindow:
@@ -284,10 +352,9 @@ class OpensWindow:
 class NewSessionAction(ApplicationAction):
     """Start this launch's session: its attached agent's, or a native thread."""
 
-    # The docstring is the text every menu and palette shows the reader. Both frontends fire
-    # it from the comms sidebar's New Session row while no tab is shown
-    # (`NewSessionControl.action`), and Textual's `n` key there (`SoleNewSessionAction`).
-    show = True
+    # Used by NewSessionControl while no tab is shown and Textual's SoleNewSessionAction;
+    # omitted from the hamburger menu so New thread is the single creation entry.
+    show = False
 
     async def apply(self, app: ClientApplication) -> None:
         navigation = app.session_navigation
@@ -304,7 +371,7 @@ class NewThreadAction(ApplicationAction):
         navigation.open_thread_form(navigation.selected_project())
 
 
-class ChannelsAction(ApplicationAction):
+class ChannelsAction(NavigateMenu, ApplicationAction):
     """Reveal channels and focus the selected session."""
 
     keys = {InputMode: ("ctrl+s",)}
@@ -314,7 +381,7 @@ class ChannelsAction(ApplicationAction):
         app.run_operation(ChannelsReveal, app.session_navigation.reveal)
 
 
-class DirectMessagesAction(ApplicationAction):
+class DirectMessagesAction(NavigateMenu, ApplicationAction):
     """Open the most recently selected direct conversation."""
 
     keys = {InputMode: ("ctrl+shift+d",)}
@@ -324,10 +391,10 @@ class DirectMessagesAction(ApplicationAction):
         app.session_navigation.direct_messages()
 
 
-class OpenBusAction(OpensWindow, ApplicationAction):
+class OpenBusAction(BusMenu, OpensWindow, ApplicationAction):
     """Connect to this machine's bus or choose another machine."""
 
-    title = "Switch bus (local or remote)"
+    title = "Switch bus"
     keys = {TextEntryMode: ("ctrl+shift+b",)}
     show = True
 
@@ -335,17 +402,7 @@ class OpenBusAction(OpensWindow, ApplicationAction):
         app.open_bus_switcher()
 
 
-class SettingsAction(OpensWindow, ApplicationAction):
-    """Edit persistent application preferences."""
-
-    keys = {TextEntryMode: ("ctrl+comma",)}
-    show = True
-
-    async def apply(self, app: ClientApplication) -> None:
-        await app.edit_settings()
-
-
-class TextSizeAction(ApplicationAction):
+class TextSizeAction(ViewMenu, ApplicationAction):
     """Open the nested message text size control (50-200%, 5% steps or exact value)."""
 
     title = "Text size"
@@ -358,42 +415,43 @@ class TextSizeAction(ApplicationAction):
         app.open_text_size_control()
 
 
-class ZoomInAction(ApplicationAction):
+class ZoomInAction(ViewMenu, ApplicationAction):
     """Increase message text size by 5%."""
 
     title = "Zoom in text"
     keys = {TextEntryMode: ("ctrl+=", "ctrl+plus")}
-    show = False
+    show = True
 
     async def apply(self, app: ClientApplication) -> None:
         app.adjust_message_font_scale(5)
 
 
-class ZoomOutAction(ApplicationAction):
+class ZoomOutAction(ViewMenu, ApplicationAction):
     """Decrease message text size by 5%."""
 
     title = "Zoom out text"
     keys = {TextEntryMode: ("ctrl+-",)}
-    show = False
+    show = True
 
     async def apply(self, app: ClientApplication) -> None:
         app.adjust_message_font_scale(-5)
 
 
-class ResetZoomAction(ApplicationAction):
+class ResetZoomAction(ViewMenu, ApplicationAction):
     """Reset message text size to 100%."""
 
     title = "Reset text size"
     keys = {TextEntryMode: ("ctrl+0",)}
-    show = False
+    show = True
 
     async def apply(self, app: ClientApplication) -> None:
         app.reset_message_font_scale()
 
 
-class TeamAction(OpensWindow, ApplicationAction, declared_name="team"):
+class TeamAction(BusMenu, OpensWindow, ApplicationAction, declared_name="team"):
     """Open the live team board, including teammates' orders and original evidence."""
 
+    title = "Team board"
     keys = {TextEntryMode: ("f2",)}
     show = True
 
@@ -401,27 +459,17 @@ class TeamAction(OpensWindow, ApplicationAction, declared_name="team"):
         await app.open_team_board()
 
 
-class CommsServersAction(OpensWindow, ApplicationAction, declared_name="comms_servers"):
+class CommsServersAction(BusMenu, OpensWindow, ApplicationAction, declared_name="comms_servers"):
     """Open the live ZMQ comms server browser showing server status and connected CLIs."""
 
-    title = "Comms ZMQ servers"
+    title = "ZMQ servers"
     show = True
 
     async def apply(self, app: ClientApplication) -> None:
         await app.open_comms_servers()
 
 
-class KeymapAction(OpensWindow, ApplicationAction):
-    """Browse keyboard shortcuts and change their keys for each editing mode."""
-
-    keys = {TextEntryMode: ("f1",)}
-    show = True
-
-    async def apply(self, app: ClientApplication) -> None:
-        await app.open_keymap_browser()
-
-
-class TransferMenuAction(OpensWindow, ApplicationAction):
+class TransferMenuAction(TransferMenu, OpensWindow, ApplicationAction):
     """Export wire history or import a thread through Core."""
 
     show = True
@@ -450,6 +498,26 @@ class TransferMenuAction(OpensWindow, ApplicationAction):
         app.open_transfer(self.kind)
 
 
+class SettingsAction(OpensWindow, ApplicationAction):
+    """Edit persistent application preferences."""
+
+    keys = {TextEntryMode: ("ctrl+comma",)}
+    show = True
+
+    async def apply(self, app: ClientApplication) -> None:
+        await app.edit_settings()
+
+
+class KeymapAction(OpensWindow, ApplicationAction):
+    """Browse keyboard shortcuts and change their keys for each editing mode."""
+
+    keys = {TextEntryMode: ("f1",)}
+    show = True
+
+    async def apply(self, app: ClientApplication) -> None:
+        await app.open_keymap_browser()
+
+
 class WorkspaceKeyAction(ApplicationAction, declared_name=None):
     """A workspace command at a bare key: it precedes the editor's bindings only while the
     application, not a text field, takes keys (`ClientApplication.workspace_takes_keys`)."""
@@ -458,8 +526,9 @@ class WorkspaceKeyAction(ApplicationAction, declared_name=None):
         return app.workspace_takes_keys()
 
 
-class CycleTabAction(WorkspaceKeyAction, declared_name=None):
+class CycleTabAction(NavigateMenu, WorkspaceKeyAction, declared_name=None):
     direction: Literal[-1, 1]
+    show = True
 
     async def apply(self, app: ClientApplication) -> None:
         await SessionNavigate(self.direction).apply(app.session_navigation)
@@ -479,8 +548,9 @@ class PreviousTabAction(CycleTabAction):
     direction = -1
 
 
-class VisitedTabAction(WorkspaceKeyAction, declared_name=None):
+class VisitedTabAction(NavigateMenu, WorkspaceKeyAction, declared_name=None):
     direction: Literal[-1, 1]
+    show = True
 
     async def apply(self, app: ClientApplication) -> None:
         app.tab_order.navigate(self.direction)
@@ -500,8 +570,9 @@ class VisitedForwardAction(VisitedTabAction):
     direction = +1
 
 
-class MoveTabAction(WorkspaceKeyAction, declared_name=None):
+class MoveTabAction(NavigateMenu, WorkspaceKeyAction, declared_name=None):
     direction: Literal[-1, 1]
+    show = True
 
     async def apply(self, app: ClientApplication) -> None:
         app.session_navigation.events.publish(SessionMove(app.selected_mode, self.direction))

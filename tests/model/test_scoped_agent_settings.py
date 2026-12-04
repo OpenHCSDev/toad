@@ -491,3 +491,209 @@ def test_qt_settings_panel_respects_app_theme_color_scheme(
     finally:
         panel.release_page()
 
+
+def test_application_menu_tree_nests_branches_and_omits_duplicate_new_session() -> None:
+    from toad.client.application_actions import (
+        ApplicationAction,
+        ApplicationMenuBranch,
+        ChannelsAction,
+        CycleTabAction,
+        DirectMessagesAction,
+        MoveTabAction,
+        NewSessionAction,
+        NewThreadAction,
+        OpenBusAction,
+        QuitAction,
+        VisitedTabAction,
+        ZoomInAction,
+        ZoomOutAction,
+    )
+    from toad.client.input_modality import KeyboardInput
+
+    app = SimpleNamespace(
+        settings=SimpleNamespace(ui=SimpleNamespace(message_font_scale=100, footer=True)),
+        transfers_offered=lambda: (),
+    )
+    tree = ApplicationAction.menu_tree(app)
+    flat_commands = [type(command) for command, _ in ApplicationAction.menu(app)]
+    assert NewSessionAction not in flat_commands
+    assert NewThreadAction in flat_commands
+    # Desktop row_text stays compact (label only, no paragraph suffix).
+    assert KeyboardInput.row_text("New thread", "Start a thread in the selected project.") == "New thread"
+
+    top_labels = [
+        item.title if isinstance(item, ApplicationMenuBranch) else item[1]
+        for item in tree
+    ]
+    assert top_labels[0] == "New thread"
+    assert top_labels[-1] == QuitAction.title
+    assert "Navigate" in top_labels
+    assert "View" in top_labels
+    assert "Bus" in top_labels
+    assert "Channels" not in top_labels
+    assert "Direct messages" not in top_labels
+
+    branches = {item.title: item for item in tree if isinstance(item, ApplicationMenuBranch)}
+    nav_types = [type(cmd) for cmd, _ in branches["Navigate"].items]
+    assert ChannelsAction in nav_types
+    assert DirectMessagesAction in nav_types
+    assert any(issubclass(t, CycleTabAction) for t in nav_types)
+    assert any(issubclass(t, VisitedTabAction) for t in nav_types)
+    assert any(issubclass(t, MoveTabAction) for t in nav_types)
+    assert top_labels.count("Navigate") == 1
+    assert top_labels.count("View") == 1
+    assert top_labels.count("Bus") == 1
+    view_types = [type(cmd) for cmd, _ in branches["View"].items]
+    assert ZoomInAction in view_types and ZoomOutAction in view_types
+    bus_types = [type(cmd) for cmd, _ in branches["Bus"].items]
+    assert OpenBusAction in bus_types
+
+
+def test_qt_menu_nested_submenu_drilldown_and_compact_rows(qt_app: QApplication) -> None:
+    from PySide6.QtCore import QEvent, QRect, Qt
+    from PySide6.QtGui import QKeyEvent
+    from PySide6.QtWidgets import QLabel, QWidget
+    from toad.client.menu_entry import MenuEntry
+    from toad.qt.menu import QtMenu, QtMenuRow
+
+    class DummyRenderer:
+        def themed(self, _widget, callback) -> None:
+            callback()
+
+        def theme(self, _colour) -> str:
+            return "#88c0d0"
+
+    ran: list[str] = []
+    parent_widget = QWidget()
+    parent_widget.resize(640, 480)
+    parent_widget.show()
+    menu = QtMenu(parent_widget, DummyRenderer())
+    entries = (
+        MenuEntry("New thread", lambda: ran.append("new"), description="Start a thread."),
+        MenuEntry(
+            "Navigate",
+            lambda: None,
+            children=(
+                MenuEntry("Channels", lambda: ran.append("channels"), key_display="ctrl+s", description="Reveal channels."),
+                MenuEntry("Next tab", lambda: ran.append("next"), key_display="ctrl+tab"),
+            ),
+        ),
+        MenuEntry("Quit", lambda: ran.append("quit")),
+    )
+    menu.show_entries(entries, QRect(10, 10, 24, 24))
+    top_rows = menu.findChildren(QtMenuRow)
+    assert [row.label.text() for row in top_rows] == ["New thread", "Navigate", "Quit"]
+    assert top_rows[0].toolTip() == "Start a thread."
+    arrow = top_rows[1].findChild(QLabel, "toad-menu-submenu-arrow")
+    assert arrow is not None and arrow.text() == "▸"
+
+    # Clicking the branch drills into its children in place with a back row and full height.
+    top_rows[1]._button.click()
+    sub_rows = menu.findChildren(QtMenuRow)
+    assert [row.label.text() for row in sub_rows] == ["← Navigate", "Channels", "Next tab"]
+    assert menu.height() >= 60, f"submenu collapsed to {menu.height()}px"
+    assert any(lbl.text() == "ctrl+s" for lbl in sub_rows[1].findChildren(QLabel))
+    assert sub_rows[1].toolTip() == "Reveal channels."
+
+    # Escape pops back to the parent menu rather than dismissing the whole menu.
+    menu.eventFilter(menu, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier))
+    assert [row.label.text() for row in menu.findChildren(QtMenuRow)] == ["New thread", "Navigate", "Quit"]
+    assert menu.height() >= 60, f"popped parent menu collapsed to {menu.height()}px"
+
+    # Drill in again and activate a leaf -> executes callback and hides menu.
+    menu.findChildren(QtMenuRow)[1]._button.click()
+    menu.findChildren(QtMenuRow)[1]._button.click()
+    assert ran == ["channels"]
+    assert not menu.isVisible()
+    parent_widget.deleteLater()
+
+
+def test_qt_settings_panel_has_reset_all_per_section_and_per_agent_dataclass(
+    qt_app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from PySide6.QtWidgets import QPushButton
+    from pyqt_reactive.theming import ColorScheme, ThemeManager
+    from ui_theme.catalog import SCHEMES
+
+    monkeypatch.setattr(SavedSettings, "path", classmethod(lambda cls: tmp_path / "toad.json"))
+    saved = SavedSettings()
+    saved.state.update_parameter("sidebar.show_stopped", False)
+    saved.state.update_parameter("ui.message_font_scale", 140)
+
+    core_settings = AgentSettings.at(tmp_path)
+    core_settings.update_scope(GlobalSettingsScope(), {"rule_gate.owner_prompts": 7})
+
+    class FakeCore:
+        def call(self, request):
+            if isinstance(request, CommsAgentSettingsTool):
+                return core_settings.projection(AgentSettingsScope.parse(request.scope))
+            if isinstance(request, CommsSetAgentSettingsTool):
+                return core_settings.update_scope(
+                    AgentSettingsScope.parse(request.scope),
+                    request.values,
+                )
+            raise AssertionError(f"Unexpected request: {request!r}")
+
+    class ImmediatePreparation:
+        async def run_thread(self, work):
+            return work()
+
+    class DummyRenderer:
+        def themed(self, _widget, callback) -> None:
+            callback()
+
+        def theme(self, _colour) -> str:
+            return "#aabbcc"
+
+    core = FakeCore()
+    app = SimpleNamespace(
+        saved_settings=saved,
+        theme=ThemeManager(ColorScheme.from_theme(SCHEMES[0])),
+        coordination_access=SimpleNamespace(
+            observing=lambda _root: SimpleNamespace(core=core),
+            open_current=lambda: SimpleNamespace(core=core),
+        ),
+        preparation=ImmediatePreparation(),
+        show_error=lambda error, title: pytest.fail(f"{title}: {error}"),
+    )
+
+    async def exercise() -> None:
+        panel = QtSettingsProperties(app, None, DummyRenderer(), scope=GlobalSettingsScope())
+        try:
+            await panel.load_agent_settings()
+            frames = {frame.panel_title: frame for frame in panel.findChildren(QtSidebarPanelFrame)}
+            # Every section dataclass frame exposes a Reset All button in its header bar.
+            assert "Interface" in frames and "Sidebar" in frames and "Agent" in frames
+            for frame in frames.values():
+                header_buttons = [btn for btn in frame._header.findChildren(QPushButton) if btn.text() == "Reset All"]
+                assert len(header_buttons) == 1, f"expected Reset All header button on {frame.panel_title}"
+
+            # Clicking Reset All on a collapsed section resets its overridden fields directly.
+            sidebar_reset = next(
+                btn for btn in frames["Sidebar"]._header.findChildren(QPushButton) if btn.text() == "Reset All"
+            )
+            sidebar_reset.click()
+            assert saved.state.fields.sidebar.show_stopped is True
+            assert saved.state.fields.ui.message_font_scale == 140, "other sections stay untouched"
+
+            # Expanding Agent exposes a Reset All title button on every Core agent dataclass GroupBoxWithHelp.
+            frames["Agent"]._chevron.click()
+            boxes = frames["Agent"].findChildren(GroupBoxWithHelp)
+            assert boxes, "Agent section must render Core agent dataclass GroupBoxWithHelp widgets"
+            for box in boxes:
+                assert box._reset_all_button is not None and box._reset_all_button.text() == "Reset All"
+
+            rule_gate_box = next(
+                box for box in boxes
+                if "Rule gate" in (box.title() or (box._title_label.text() if getattr(box, "_title_label", None) else ""))
+            )
+            rule_gate_box._reset_all_button.click()
+            await asyncio.gather(*tuple(panel._tasks))
+            proj = core_settings.projection(GlobalSettingsScope())
+            assert "rule_gate.owner_prompts" not in proj.layers[""]
+        finally:
+            panel.release_page()
+
+    asyncio.run(exercise())
+
+

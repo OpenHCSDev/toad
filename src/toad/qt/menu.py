@@ -114,8 +114,14 @@ class QtMenuRow(QtHintTargetSource, QWidget, metaclass=PyQtWidgetMeta):
             description.setObjectName("toad-menu-description")  # muted (`QtMenu.paint`)
             text.addWidget(description)
         inner.addLayout(text, 1)
-        if entry.tooltip:
-            self.setToolTip(entry.tooltip)
+        if entry.children:
+            arrow = QLabel("▸", self._button)
+            arrow.setObjectName("toad-menu-submenu-arrow")
+            arrow.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            inner.addWidget(arrow)
+        tip = entry.tooltip or entry.description
+        if tip:
+            self.setToolTip(tip)
         # The row is as tall as its lines need, as the layout measures them (each line's own
         # minimum, margins included), never less than a touch target. An explicit minimum
         # overrides the layout's own: one summed from line spacing gave each line 12 px of a
@@ -176,6 +182,8 @@ class QtMenu(BlockMenu, QFrame):
         self.renderer = renderer
         self._anchor = QRect()
         self._eating_release = False
+        self._stack: list[tuple[tuple[MenuEntry, ...], QRect]] = []
+        self._current_entries: tuple[MenuEntry, ...] = ()
         # The combo box whose choices the rows are (`show_choices`); the menu itself while
         # they are anything else.
         self._choices_of: QWidget = self
@@ -220,23 +228,39 @@ class QtMenu(BlockMenu, QFrame):
             " text-align: left; }"
             "#toad-menu QPushButton#toad-menu-inline-action { text-align: center; padding: 0px 6px; }"
             + modality.hover_or_pressed("#toad-menu QPushButton", f"background: {hover};")
-            + f"#toad-menu-description {{ color: {renderer.theme(MutedColour)}; }}"
+            + f"#toad-menu-description, #toad-menu-submenu-arrow {{ color: {renderer.theme(MutedColour)}; }}"
             + f"#toad-menu-inherited {{ color: {renderer.theme(MutedColour)}; font-style: italic; }}")
 
     def show_entries(self, entries: Iterable[MenuEntry], anchor: QRect | None = None) -> None:
         """Replace the rows with ``entries`` and show the menu at ``anchor`` (a rectangle in
         the window's coordinates: the button or the pressed point that asked for it), or at
         the top of the window with none. A selection runs the entry's action and dismisses
-        the menu."""
+        the menu; a submenu entry drills in with a Back row inside this same surface."""
+        self._stack.clear()
+        self._present_entries(tuple(entries), anchor if anchor is not None else QRect())
+
+    def _present_entries(self, entries: tuple[MenuEntry, ...], anchor: QRect) -> None:
         self._choices_of = self
+        self._current_entries = entries
         delete_layout_widgets(self._layout)
         for entry in entries:
-            self._layout.addWidget(QtMenuRow(entry, self, self._chose, parent=self._rows))
-        self._anchor = anchor if anchor is not None else QRect()
+            row = QtMenuRow(entry, self, self._chose, parent=self._rows)
+            self._layout.addWidget(row)
+            row.show()
+        self._layout.invalidate()
+        self._layout.activate()
+        self._anchor = anchor
         self.place()
         self.show()
         self.raise_()
         QApplication.instance().installEventFilter(self)
+
+    def _pop_submenu(self) -> None:
+        if not self._stack:
+            self.hide()
+            return
+        previous, anchor = self._stack.pop()
+        self._present_entries(previous, anchor)
 
     def show_panel(
         self,
@@ -252,9 +276,14 @@ class QtMenu(BlockMenu, QFrame):
         delete_layout_widgets(self._layout)
         if back is not None:
             back_entry = MenuEntry(label=f"← {title}", run=back, description="Back to menu")
-            self._layout.addWidget(QtMenuRow(back_entry, self, lambda e: e.run(), parent=self._rows))
+            back_row = QtMenuRow(back_entry, self, lambda e: e.run(), parent=self._rows)
+            self._layout.addWidget(back_row)
+            back_row.show()
         content.setParent(self._rows)
         self._layout.addWidget(content)
+        content.show()
+        self._layout.invalidate()
+        self._layout.activate()
         self._anchor = anchor if anchor is not None else QRect()
         self.place()
         self.show()
@@ -329,7 +358,10 @@ class QtMenu(BlockMenu, QFrame):
             event.accept()
             return True
         if kind == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Escape:
-            self.hide()
+            if self._stack:
+                self._pop_submenu()
+            else:
+                self.hide()
             return True
         return False
 
@@ -341,6 +373,14 @@ class QtMenu(BlockMenu, QFrame):
         super().hideEvent(event)
 
     def _chose(self, entry: MenuEntry) -> None:
+        if entry.children:
+            self._stack.append((self._current_entries, self._anchor))
+            back = MenuEntry(label=f"← {entry.label}", run=self._pop_submenu)
+            self._present_entries((back, *entry.children), self._anchor)
+            return
+        if entry.run == self._pop_submenu:
+            self._pop_submenu()
+            return
         self.hide()
         entry.run()
 
