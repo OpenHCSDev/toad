@@ -86,6 +86,8 @@ class Platform(DeclaredFamily, affix="Platform"):
     application_name: ClassVar[str] = "Toad"
     auto_focus_composer: ClassVar[bool] = True
     input_modality: ClassVar[type[InputModality]] = KeyboardInput
+    has_desktop_tools: ClassVar[bool] = True
+    file_manager_opener: ClassVar[str] = "xdg-open"
 
     @classmethod
     def select[V](cls, matrix: Mapping[OS, V]) -> V | None:
@@ -139,6 +141,7 @@ class AndroidPlatform(Platform):
     key = "android"
     auto_focus_composer = False
     input_modality = TouchInput
+    has_desktop_tools = False
 
     @classmethod
     def open_window(cls, window) -> None:
@@ -151,6 +154,7 @@ class MacPlatform(Platform):
     system = "Darwin"
     key = "macos"
     application_name = "🐸 Toad"
+    file_manager_opener = "open"
 
 
 class WindowsPlatform(Platform):
@@ -163,6 +167,7 @@ class UnknownPlatform(Platform):
 
     system = ""
     key = "*"
+    has_desktop_tools = False
 
 
 host: type[Platform] = Platform.decode(platform.system())
