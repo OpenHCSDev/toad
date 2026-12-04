@@ -248,13 +248,13 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost):
         return self.saved_settings.roster_visibility()
 
     def channel_settings(self, channel: str) -> SourcedState:
-        """``channel``'s own settings: Global -> this project -> the channel."""
+        """``channel``'s own settings: Global -> the channel."""
         return self.saved_settings.scope_settings(
-            ChannelSettingsScope(self.project_dir.path.name, channel).ancestry())
+            ChannelSettingsScope(channel).ancestry())
 
     def _channel_resolved_settings(self, channel: str) -> SourcedState:
         return self.saved_settings.resolved_scope_settings(
-            ChannelSettingsScope(self.project_dir.path.name, channel).ancestry())
+            ChannelSettingsScope(channel).ancestry())
 
     def channel_visibility(self, channel: str) -> RosterVisibility:
         """Which of ``channel``'s threads it lists, by its own filters or those it inherits."""

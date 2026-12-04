@@ -29,6 +29,7 @@ from agent_comms.transport.tools.sidebar import (
 from objectstate import ObjectStateRegistry, set_base_config_type
 from PySide6.QtWidgets import QApplication, QComboBox, QWidget
 from pyqt_reactive.forms.parameter_form_manager import ParameterFormManager
+from pyqt_reactive.widgets.shared.clickable_help_components import GroupBoxWithHelp
 
 from toad.client.agent_settings_state import AgentSettingsChain
 from toad.client.settings_panel import SettingsPanel
@@ -50,12 +51,12 @@ from toad.markdown_links import LinkContext
 from toad.preferences import DiffSettings, SavedSettings, ToadSettings
 from toad.qt.lines import QtLineRenderer
 from toad.qt.menu import QtMenu
-from toad.qt.placement import QtSettingsProperties, sourced_form
+from toad.qt.placement import QtScopedSectionFrame, QtSettingsProperties, sourced_form
 from toad.qt.sidebar_panel import QtSidebarPanelFrame
 from toad.qt.theme import current_scheme
 
-# Each installed CLI's model group on the agent-settings root, which Core reads where the
-# model catalogue reads it (Global, Project, Thread).
+# Base MRO lattice groups + each installed CLI's model group on the agent-settings root.
+LATTICE_BASE_GROUPS = ["cli_models", "reasoning", "service_tier"]
 CLI_GROUPS = [harness.declared_name for harness in InstalledHarness.members_with(InstalledHarness)]
 
 
@@ -92,18 +93,18 @@ def test_agent_settings_chain_inheritance_provenance_reset_and_forms(
     core_settings = AgentSettings.at(tmp_path)
     global_scope = GlobalSettingsScope()
     project_scope = ProjectSettingsScope("agent-comms")
-    channel_scope = ChannelSettingsScope("agent-comms", "#comms")
     thread_scope = ThreadSettingsScope("agent-comms", "toad-qt")
 
     core_settings.update_scope(project_scope, {"thread.thinking_level": "low", "rule_gate.mode": "full"})
     core_settings.update_scope(thread_scope, {"rule_gate.required_reads": "off"})
 
-    projection = core_settings.projection(thread_scope, channel="#comms")
+    projection = core_settings.projection(thread_scope)
     emitted: list[tuple[AgentSettingsScope, dict[str, object]]] = []
     chain = AgentSettingsChain(projection, lambda s, u: emitted.append((s, u)))
     try:
-        assert chain.scopes == (global_scope, project_scope, channel_scope, thread_scope)
+        assert chain.scopes == (global_scope, project_scope, thread_scope)
         thread_state = chain.state_for(thread_scope)
+        assert thread_state.visual_scope_id == thread_scope.scope_id
 
         # Both Qt (the sidebar panel's form) and Textual render every GlobalAgentSettings
         # field (thread + cli_inbox + rule_gate + each installed CLI's model group), each a
@@ -157,7 +158,7 @@ def test_agent_settings_chain_inheritance_provenance_reset_and_forms(
         assert ObjectStateRegistry.get_by_scope(prefix) is None
 
 
-def test_qt_settings_panel_shows_the_agent_groups_core_reads_and_round_trips_scope_switches(
+def test_qt_settings_panel_edits_only_its_object_scope_with_uniform_scope_colors(
     qt_app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(SavedSettings, "path", classmethod(lambda cls: tmp_path / "toad.json"))
@@ -168,14 +169,11 @@ def test_qt_settings_panel_shows_the_agent_groups_core_reads_and_round_trips_sco
         def call(self, request):
             calls.append(request)
             if isinstance(request, CommsAgentSettingsTool):
-                return core_settings.projection(
-                    AgentSettingsScope.parse(request.scope), channel=request.channel
-                )
+                return core_settings.projection(AgentSettingsScope.parse(request.scope))
             if isinstance(request, CommsSetAgentSettingsTool):
                 return core_settings.update_scope(
                     AgentSettingsScope.parse(request.scope),
                     request.values,
-                    channel=request.channel,
                 )
             raise AssertionError(f"Unexpected request: {request!r}")
 
@@ -200,59 +198,66 @@ def test_qt_settings_panel_shows_the_agent_groups_core_reads_and_round_trips_sco
         show_error=lambda error, title: pytest.fail(f"{title}: {error}"),
         saved_settings=SavedSettings(),
     )
-    target = (ThreadSettingsScope("agent-comms", "toad-qt"), "#comms")
+    thread_scope = ThreadSettingsScope("agent-comms", "toad-qt")
     view = SimpleNamespace(
         coordination_root=str(tmp_path),
-        settings_target=lambda: target,
-        settings_scopes=lambda: target[0].ancestry(channel=target[1]),
+        settings_target=lambda: (thread_scope, ""),
+        settings_scopes=lambda: thread_scope.ancestry(),
     )
 
-    def agent_form(panel: QtSettingsProperties) -> ParameterFormManager:
-        return next(form for form in panel._forms if form.state is panel.agent_state())
+    def agent_forms(panel: QtSettingsProperties) -> list[ParameterFormManager]:
+        return [form for form in panel._forms if form.state is panel.agent_state()]
 
     async def exercise() -> None:
+        # 1. Thread sidebar edits ONLY the thread object (no scope_combo dropdown).
         panel = QtSettingsProperties(app, view, DummyRenderer())
         await panel.load_agent_settings()
-        # A section's forms are built when it opens; the page keeps it open across scopes.
+        assert not hasattr(panel, "scope_combo")
+        assert panel.scope_header.text() == "Thread toad-qt"
         next(frame for frame in panel.findChildren(QtSidebarPanelFrame) if frame.panel_title == "Agent")._chevron.click()
         assert isinstance(calls[-1], CommsAgentSettingsTool)
-        assert panel.scope_combo.count() == 4
-        assert panel.scope_combo.currentText() == "Thread toad-qt"
-        assert agent_form(panel) is not None
+        assert calls[-1].scope == thread_scope.scope_id
 
-        # At the thread scope Core reads its rule gate and each installed CLI's model group
-        # (the catalogue a picker on the thread reads): the thread group (read as
-        # Global -> Project, the default for a new thread) and cli_inbox (read nowhere) stay off.
-        assert [group.path.value for group in panel.agent_groups()] == ["rule_gate", *CLI_GROUPS]
-        assert [form.state for form in panel._forms if form.state is panel.agent_state()]
+        # Uniform ScopeColorScheme on every section frame and every Core agent GroupBoxWithHelp.
+        frames = panel.findChildren(QtScopedSectionFrame)
+        assert frames and all(f._scope_color_scheme == panel._scope_color_scheme for f in frames)
+        agent_boxes = panel.findChildren(GroupBoxWithHelp)
+        assert agent_boxes and all(b._scope_color_scheme == panel._scope_color_scheme for b in agent_boxes)
 
-        # A thread can sit in several channels, so Core reads none of these groups at one.
-        panel.select_scope(ChannelSettingsScope("agent-comms", "#comms"))
-        assert [group.path.value for group in panel.agent_groups()] == []
-
-        # Switch to Project scope and edit thinking_level -> persists to Core and cascades to Thread.
-        panel.select_scope(ProjectSettingsScope("agent-comms"))
+        # At the thread scope Core reads base lattice groups, its rule gate, and CLI model groups.
         assert [group.path.value for group in panel.agent_groups()] == [
-            "thread", "rule_gate", *CLI_GROUPS]
-        thinking, _label = scope_field(agent_form(panel), "thread.thinking_level")
+            *LATTICE_BASE_GROUPS, "rule_gate", *CLI_GROUPS
+        ]
+        assert agent_forms(panel)
+
+        # 2. Dedicated Global Settings panel edits Global scope ("") with neutral RootScopeColorScheme.
+        global_panel = QtSettingsProperties(app, None, DummyRenderer(), scope=GlobalSettingsScope())
+        await global_panel.load_agent_settings()
+        assert not hasattr(global_panel, "scope_combo")
+        assert global_panel.scope_header.text() == "Global"
+        assert global_panel._scope_color_scheme.scope_id == ""
+        next(frame for frame in global_panel.findChildren(QtSidebarPanelFrame) if frame.panel_title == "Agent")._chevron.click()
+        assert [group.path.value for group in global_panel.agent_groups()] == [
+            *LATTICE_BASE_GROUPS, "thread", "rule_gate", *CLI_GROUPS
+        ]
+        thread_form = next(f for f in agent_forms(global_panel) if f.field_id == "thread")
+        thinking, _label = scope_field(thread_form, "thread.thinking_level")
         thinking.setCurrentIndex(thinking.findText("low"))
-        await asyncio.gather(*tuple(panel._tasks))
+        await asyncio.gather(*tuple(global_panel._tasks))
         assert isinstance(calls[-1], CommsSetAgentSettingsTool)
-        assert calls[-1].scope == "project::agent-comms"
+        assert calls[-1].scope == ""
         assert calls[-1].values == {"thread.thinking_level": "low"}
 
-        # Switch back to Thread scope and confirm inherited value + provenance from Core.
-        # The thread scope inherits it in Core's chain, and shows only the rule gate it reads.
-        panel.select_scope(ThreadSettingsScope("agent-comms", "toad-qt"))
-        form = agent_form(panel)
-        assert form.state.get_resolved_value("thread.thinking_level") is LowThinkingLevel
-        with pytest.raises(AssertionError, match="draws no thread.thinking_level"):
-            scope_field(form, "thread.thinking_level")
-        assert source_line(form, "rule_gate.audit") == "Built-in default"
+        # 3. Reloading thread panel inherits the Global thinking_level live in Core's chain.
+        await panel.load_agent_settings()
+        assert panel.agent_state().get_resolved_value("thread.thinking_level") is LowThinkingLevel
 
         prefix = panel._chain._prefix
+        global_prefix = global_panel._chain._prefix
         panel.release_page()
+        global_panel.release_page()
         assert ObjectStateRegistry.get_by_scope(prefix) is None
+        assert ObjectStateRegistry.get_by_scope(global_prefix) is None
 
     asyncio.run(exercise())
 
@@ -279,13 +284,15 @@ def test_non_global_scopes_hide_global_only_sections_and_fields(
         preparation=SimpleNamespace(),
         show_error=lambda error, title: pytest.fail(f"{title}: {error}"),
     )
-    target = (ThreadSettingsScope("agent-comms", "toad-qt"), "#comms")
-    view = SimpleNamespace(
+    thread_scope = ThreadSettingsScope("agent-comms", "toad-qt")
+    thread_view = SimpleNamespace(
         coordination_root=str(tmp_path),
-        settings_target=lambda: target,
-        settings_scopes=lambda: target[0].ancestry(channel=target[1]),
+        settings_target=lambda: (thread_scope, ""),
+        settings_scopes=lambda: thread_scope.ancestry(),
     )
-    panel = QtSettingsProperties(app, view, DummyRenderer())
+    panel = QtSettingsProperties(app, thread_view, DummyRenderer())
+    channel_panel = QtSettingsProperties(app, None, DummyRenderer(), scope=ChannelSettingsScope("#comms"))
+    global_panel = QtSettingsProperties(app, None, DummyRenderer(), scope=GlobalSettingsScope())
     try:
         thread_sections = [frame.panel_title for frame in panel.findChildren(QtSidebarPanelFrame)]
         assert thread_sections == ["Interface", "Agent", "Tool calls"], thread_sections
@@ -296,34 +303,41 @@ def test_non_global_scopes_hide_global_only_sections_and_fields(
         assert "theme" not in ui_form.widgets
         assert "navigation_bar" not in ui_form.widgets
 
-        panel.select_scope(ChannelSettingsScope("agent-comms", "#comms"))
-        channel_sections = [frame.panel_title for frame in panel.findChildren(QtSidebarPanelFrame)]
+        channel_sections = [frame.panel_title for frame in channel_panel.findChildren(QtSidebarPanelFrame)]
         assert channel_sections == ["Interface", "Sidebar", "Agent", "Tool calls"], channel_sections
 
-        panel.select_scope(GlobalSettingsScope())
-        global_sections = [frame.panel_title for frame in panel.findChildren(QtSidebarPanelFrame)]
+        global_sections = [frame.panel_title for frame in global_panel.findChildren(QtSidebarPanelFrame)]
         assert {"Interface", "Notifications", "Sidebar", "Agent", "Tool calls", "Shell", "Diff view"} <= set(global_sections)
     finally:
         panel.release_page()
+        channel_panel.release_page()
+        global_panel.release_page()
 
 
 def test_navigation_target_settings_scopes_and_labels() -> None:
     view = SimpleNamespace(
         navigation_context=SimpleNamespace(
             project_path=Checkout(Path("/work/projects/agent-comms"))
-        )
+        ),
+        view_project=lambda: Checkout(Path("/work/projects/openhcs")),
+    )
+    fallback_view = SimpleNamespace(
+        navigation_context=SimpleNamespace(
+            project_path=Checkout(Path("/work/projects/agent-comms"))
+        ),
     )
     assert NoTarget().settings_target(view) == (GlobalSettingsScope(), "")
     assert FeedTarget().settings_target(view) == (GlobalSettingsScope(), "")
     assert ChannelTarget("#comms").settings_target(view) == (
-        ChannelSettingsScope("agent-comms", "#comms"),
+        ChannelSettingsScope("#comms"),
         "",
     )
+    # Thread targets use the thread's real checkout when available, falling back to navigation_context.
     assert ThreadTarget("toad-qt").settings_target(view) == (
-        ThreadSettingsScope("agent-comms", "toad-qt"),
+        ThreadSettingsScope("openhcs", "toad-qt"),
         "",
     )
-    assert DirectTarget("comms-a").settings_target(view) == (
+    assert DirectTarget("comms-a").settings_target(fallback_view) == (
         ThreadSettingsScope("agent-comms", "comms-a"),
         "",
     )
@@ -332,7 +346,7 @@ def test_navigation_target_settings_scopes_and_labels() -> None:
     assert LocalThreadIdentity("toad-qt").navigation_target(ThreadTarget, NoTarget) == ThreadTarget("toad-qt")
     assert GlobalSettingsScope().label == "Global"
     assert ProjectSettingsScope("agent-comms").label == "Project agent-comms"
-    assert ChannelSettingsScope("agent-comms", "#comms").label == "Channel #comms"
+    assert ChannelSettingsScope("#comms").label == "Channel #comms"
     assert ThreadSettingsScope("agent-comms", "toad-qt").label == "Thread toad-qt"
     assert SettingsPanel.panel_spec.title == "Settings"
 

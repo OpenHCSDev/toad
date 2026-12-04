@@ -59,8 +59,8 @@ class ViewSettingsScenario(Scenario):
         assert sections == ["Interface", "Sidebar", "Agent", "Tool calls"], sections
         assert "Notifications" not in sections and "Layout" not in sections, sections
         scope = state.scope
-        assert page.scope_combo.currentText() == scope.label, page.scope_combo.currentText()
-        project = scope.ancestry()[1]
+        assert not hasattr(page, "scope_combo")
+        assert page.scope_header.text() == scope.label, page.scope_header.text()
         # A person opens a section by its chevron; each opens closed.
         assert self.section("Interface").is_collapsed()
         self.section("Interface")._chevron.click()
@@ -77,13 +77,6 @@ class ViewSettingsScenario(Scenario):
         assert label.toolTip() == "Inherited from Global", f"tooltip reads {label.toolTip()!r}"
         assert not reset.isVisible(), "Reset button should be hidden when inherited"
 
-        # The project's value reaches the channel, previewed visually and named in tooltip.
-        project_state = app.saved_settings.scope_settings(project.ancestry())
-        project_state.field(WIDTH).edit(77)
-        await until(lambda: width.placeholderText() == "77", f"the project width, not {width.placeholderText()!r}")
-        await until(lambda: label.toolTip() == f"Inherited from {project.label}", f"the project tooltip, not {label.toolTip()!r}")
-        assert not reset.isVisible()
-
         # A typed value is this scope's own; the compact inline [↺] reset button appears.
         width.setFocus()
         QTest.keyClicks(width, "91")
@@ -92,30 +85,41 @@ class ViewSettingsScenario(Scenario):
         await until(lambda: label.toolTip() == f"Override for {scope.label}", f"the override tooltip, not {label.toolTip()!r}")
         await until(lambda: reset.isVisible(), "Reset button appears on override")
         assert reset.text().endswith("↺"), reset.text()
-        assert project_state.parameters[WIDTH] == 77 and globals_.parameters[WIDTH] == 83
+        assert globals_.parameters[WIDTH] == 83
 
-        # Reset gives the setting back to the inherited value and hides itself again.
+        # Reset gives the setting back to the inherited Global value and hides itself again.
         QTest.mouseClick(reset, Qt.MouseButton.LeftButton)
         await until(lambda: state.parameters[WIDTH] is None, "the reset width")
         await until(lambda: not reset.isVisible(), "Reset button hides after reset")
-        await until(lambda: label.toolTip() == f"Inherited from {project.label}", f"the reset tooltip, not {label.toolTip()!r}")
-        await until(lambda: width.placeholderText() == "77", f"the preview after reset, not {width.placeholderText()!r}")
-        project_state.field(WIDTH).reset()
+        await until(lambda: label.toolTip() == "Inherited from Global", f"the reset tooltip, not {label.toolTip()!r}")
+        await until(lambda: width.placeholderText() == "83", f"the preview after reset, not {width.placeholderText()!r}")
 
-        # Global-only sections appear at Global scope and write directly to global settings.
-        page.scope_combo.setCurrentIndex(0)
-        page._scope_activated(0)
-        await until(lambda: any(s.panel_title == "Notifications" for s in page.findChildren(QtSidebarPanelFrame)), "Global Notifications section")
-        self.section("Notifications")._chevron.click()
+        # App-level Global Settings opens in its own dedicated window (separate from the object sidebar).
+        await app.edit_settings()
+        global_window = app._global_settings_window
+        assert global_window is not None and global_window.isVisible()
+        global_page = global_window.settings_panel
+        assert not hasattr(global_page, "scope_combo")
+        assert global_page.scope_header.text() == "Global"
+        await until(lambda: any(s.panel_title == "Notifications" for s in global_page.findChildren(QtSidebarPanelFrame)), "Global Notifications section")
+        notif = next(s for s in global_page.findChildren(QtSidebarPanelFrame) if s.panel_title == "Notifications")
+        notif._chevron.click()
         path = "notifications.enable_sounds"
-        await until(lambda: self.drawn(path) is not None, path)
-        box, label, _reset = self.drawn(path)
+
+        def drawn_in(target_page: QtSettingsProperties, field_path: str):
+            for form in target_page._forms:
+                for manager in (form, *form.findChildren(ParameterFormManager)):
+                    for name, widget in manager.widgets.items():
+                        if manager._object_state_path_for_field(name).value == field_path:
+                            return widget, manager.labels[name], manager.reset_buttons[name]
+            return None
+
+        await until(lambda: drawn_in(global_page, path) is not None, path)
+        box, label, _reset = drawn_in(global_page, path)
         assert isinstance(box, QCheckBox), type(box)
         assert label.source is None, f"expected no inline source spam, got {label.source!r}"
         assert label.toolTip() == "Global setting", f"tooltip reads {label.toolTip()!r}"
         before = globals_.get_resolved_value(path)
-        # A person taps the box itself: the form stretches the checkbox across its row, and
-        # Qt's checkbox takes a press only on its indicator and text.
         option = QStyleOptionButton()
         box.initStyleOption(option)
         indicator = box.style().subElementRect(QStyle.SubElement.SE_CheckBoxIndicator, option, box)
@@ -124,6 +128,7 @@ class ViewSettingsScenario(Scenario):
         assert globals_.parameters[path] == (not before), (
             f"{path}: clicked a box showing {before}; the global setting holds {globals_.parameters[path]!r}")
         assert state.parameters[path] is None, f"{path} became this scope's own: {state.parameters[path]!r}"
+        global_window.accept()
         self.report("done", sections=sections, scope=scope.label)
 
 

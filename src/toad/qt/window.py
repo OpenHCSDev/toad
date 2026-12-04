@@ -1500,13 +1500,19 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         dialog.show()
 
     async def edit_settings(self) -> None:
-        """Qt override of `ClientApplication.edit_settings`: open the one unified scoped
-        Settings page in the thread sidebar instead of a second modal settings window."""
-        from toad.client.settings_panel import SettingsPanel
-        self._bind_thread_pane()
-        self.thread_pane.menu.select_identity(SettingsPanel.panel_identity)
-        if self.thread_side.collapsed:
-            self.thread_side.toggle_pane()
+        """Qt override of `ClientApplication.edit_settings`: open the dedicated app-level
+        Global Settings window (separate from a view's right-sidebar object inspector)."""
+        from toad.qt.settings_window import QtGlobalSettingsWindow
+
+        existing = getattr(self, "_global_settings_window", None)
+        if existing is not None and existing.isVisible():
+            existing.raise_()
+            existing.activateWindow()
+            return
+        dialog = QtGlobalSettingsWindow(self)
+        self._global_settings_window = dialog
+        dialog.finished.connect(lambda _code: setattr(self, "_global_settings_window", None))
+        dialog.show()
 
     async def open_team_board(self) -> None:
         """Qt override of `ClientApplication.open_team_board`. Opens the

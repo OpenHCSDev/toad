@@ -33,9 +33,10 @@ def run(workspace: Workspace, script: Path, scenario: str, *, seconds: float,
 
     out = workspace.roots.attempt / f"walk-{scenario}"
     home = out / "home"
+    inherited_pythonpath = [p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]
     environment = os.environ | {
         "QT_QPA_PLATFORM": "offscreen",
-        "PYTHONPATH": os.pathsep.join((str(REPOSITORY / "src"), str(REPOSITORY))),
+        "PYTHONPATH": os.pathsep.join((str(REPOSITORY / "src"), str(REPOSITORY), *inherited_pythonpath)),
         "XDG_CONFIG_HOME": str(out / "config"), "XDG_STATE_HOME": str(out / "state"),
         "HOME": str(home),
         "COMMS_ROOT": str(workspace.comms.root),
