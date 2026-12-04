@@ -1537,7 +1537,7 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
 
         observed = self.coordination_access.observation.observed()
         bus_root = Path(observed.root) if observed.root else Path.home() / ".agent-comms"
-        dialog = QtCommsServerWindow(bus_root, parent=self)
+        dialog = QtCommsServerWindow(bus_root, color_scheme=self.theme.color_scheme, parent=self)
         dialog.show()
 
     def open_transfer(self, kind) -> None:

@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Annotated, ClassVar
 
-from agent_comms.display_order import ChannelSort, DisplayOrder, ThreadSort
+from agent_comms.display_order import ChannelSort, DisplayOrder, NameChannelSort, ThreadSort
 from agent_comms.transport.request import ToolRequest
 from formbridge.forms.declared_fields import Placeholder
 from formbridge.utils.styling_utils import RESET_BUTTON_SYMBOL, RESET_BUTTON_TOOLTIP
@@ -138,6 +138,9 @@ class SortControlBase[Order: DisplayOrder]:
         """Menu row for one sort choice; scoped subclasses mark inherited/override visuals."""
         return MenuEntry(label=label, run=run)
 
+    def select_order(self, order: type[Order]) -> None:
+        """Write ``order`` through this control's frontend; subclasses override."""
+
     def settings_menu_items(self) -> list[MenuEntry]:
         """Settings items shown beside the order choices; empty unless a subclass adds them."""
         return []
@@ -158,12 +161,33 @@ class ChannelFilterToggles:
     def visibility_toggled(self) -> None:
         """A toggle was written to `visibility_state`."""
 
-    def settings_menu_items(self) -> list[MenuEntry]:
-        """Every `ChannelListSettings` boolean toggle as one compact `MenuEntry`.
+    def default_sort_order(self) -> type[DisplayOrder] | None:
+        """Built-in default sort order for ``_reset_all`` when the order is not in ``ChannelListSettings``."""
+        return None
 
-        Inherited values render visually muted (OpenHCS placeholder semantics) with
-        provenance on hover tooltip; overridden values stay bright with an inline ``↺``
-        reset button on the same row instead of a separate reset line."""
+    def _field_is_modified(self, state: SourcedState, field: ObjectSettingField) -> bool:
+        if state.inherits_from_parent:
+            return field.overridden
+        return field.path.value in state.signature_diff_fields
+
+    def _has_any_override(self) -> bool:
+        state = self.visibility_state()
+        from toad.preferences import ChannelListSettings
+        if any(
+            self._field_is_modified(state, state.field(f"sidebar.{name}"))
+            for name in ChannelListSettings.__dataclass_fields__
+        ):
+            return True
+        default_order = self.default_sort_order()
+        return default_order is not None and self.order is not None and self.order is not default_order
+
+    def settings_menu_items(self) -> list[MenuEntry]:
+        """Every `ChannelListSettings` boolean toggle as one compact `MenuEntry`, plus
+        a ``↺ Reset all`` row resetting both sort order and filters for this scope.
+
+        Inherited/default values render visually muted (OpenHCS placeholder semantics) with
+        provenance on hover tooltip; customized values stay bright with an inline ``↺``
+        reset button on the same row instead of a separate per-field reset line."""
         state = self.visibility_state()
         from toad.preferences import ChannelListSettings
         items: list[MenuEntry] = []
@@ -171,25 +195,37 @@ class ChannelFilterToggles:
             field = state.field(f"sidebar.{name}")
             if isinstance(field.value, bool):
                 mark = "✓" if field.value else "○"
-                is_inherited = state.inherits_from_parent and not field.overridden
+                modified = self._field_is_modified(state, field)
                 inline_reset = (
                     MenuInlineAction(
                         label=RESET_BUTTON_SYMBOL,
                         run=partial(self._reset_field, field),
                         tooltip=RESET_BUTTON_TOOLTIP,
                     )
-                    if state.inherits_from_parent and field.overridden
+                    if modified
                     else None
                 )
                 items.append(
                     MenuEntry(
                         label=f"{mark} {field.label}",
                         run=partial(self._toggle_field, field),
-                        inherited=is_inherited,
+                        inherited=not modified,
                         tooltip=field.source_text,
                         inline_action=inline_reset,
                     )
                 )
+        items.append(
+            MenuEntry(
+                label=f"{RESET_BUTTON_SYMBOL} Reset all",
+                run=self._reset_all,
+                inherited=not self._has_any_override(),
+                tooltip=(
+                    "Reset sort order and filters to inherited defaults"
+                    if state.inherits_from_parent
+                    else "Reset sort order and filters to built-in defaults"
+                ),
+            )
+        )
         return items
 
     def _toggle_field(self, field: ObjectSettingField) -> None:
@@ -198,6 +234,18 @@ class ChannelFilterToggles:
 
     def _reset_field(self, field: ObjectSettingField) -> None:
         field.reset()
+        self.visibility_toggled()
+
+    def _reset_all(self) -> None:
+        state = self.visibility_state()
+        from toad.preferences import ChannelListSettings
+        for name in ChannelListSettings.__dataclass_fields__:
+            field = state.field(f"sidebar.{name}")
+            if field.allows_override:
+                field.reset()
+        default_order = self.default_sort_order()
+        if default_order is not None and self.order is not default_order:
+            self.select_order(default_order)
         self.visibility_toggled()
 
 
@@ -209,6 +257,31 @@ class ChannelListOrder(ChannelFilterToggles, CommsSortWrite[ChannelSort], SortCo
     def order_request(self, order: type[ChannelSort]) -> ToolRequest:
         from agent_comms.transport.tools.sidebar import CommsSortChannelsTool
         return CommsSortChannelsTool(order=order)
+
+    def default_sort_order(self) -> type[ChannelSort]:
+        return NameChannelSort
+
+    def order_menu_entry(self, order: type[ChannelSort], label: str, run: Callable[[], object]) -> MenuEntry:
+        """Active global channel order carries default/custom cue + inline ``↺`` reset when customized."""
+        if order is not self.order:
+            return MenuEntry(label=label, run=run)
+        is_default = order is NameChannelSort
+        inline_reset = (
+            MenuInlineAction(
+                label=RESET_BUTTON_SYMBOL,
+                run=partial(self.select_order, NameChannelSort),
+                tooltip=RESET_BUTTON_TOOLTIP,
+            )
+            if not is_default
+            else None
+        )
+        return MenuEntry(
+            label=f"✓ {label}",
+            run=run,
+            inherited=is_default,
+            tooltip="Built-in default" if is_default else "Global setting",
+            inline_action=inline_reset,
+        )
 
     def visibility_state(self) -> SourcedState:
         """The global filters: every channel's, unless a channel holds its own."""

@@ -82,6 +82,13 @@ class SortChoice[Order: DisplayOrder](SortControlBase[Order]):
             if order is self.order:
                 menu.options.highlighted = index
 
+    def select_order(self, order: type[Order]) -> None:
+        if order is not self.order:
+            async def _apply() -> None:
+                write = await self.order_writer()
+                await write(order)
+            self.sort_host.run_worker(_apply(), group="sort-order")
+
     def _choose_order(self, order: type[Order],
                       write: Callable[[type[Order]], Awaitable[object]]) -> None:
         if order is not self.order:
