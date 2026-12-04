@@ -72,11 +72,11 @@ def scope_field(form: ParameterFormManager, path: str):
 
 
 def source_line(form: ParameterFormManager, path: str) -> str | None:
-    """The line under the setting's label naming where its value comes from, once the form
-    has redrawn from the latest change (it coalesces a change's redraw to the next turn)."""
+    """Provenance tooltip on the setting's label (inline source spam stays hidden)."""
     _editor, label = scope_field(form, path)
     QApplication.processEvents()
-    return label.source
+    assert label.source is None, f"expected no inline source spam under {path}, got {label.source!r}"
+    return label.toolTip()
 
 
 @pytest.fixture(scope="module")

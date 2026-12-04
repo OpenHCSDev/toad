@@ -69,30 +69,36 @@ class ViewSettingsScenario(Scenario):
         width, label, reset = self.drawn(WIDTH)
         assert isinstance(width, QLineEdit), type(width)
 
-        # An unset setting previews the global value and says it inherits it.
+        # An unset setting previews the global value visually, hides Reset, and keeps provenance on tooltip.
         app.saved_settings.set(SETTINGS.ui.column_width, 83)
         await until(lambda: width.placeholderText() == "83", f"the inherited width preview, not {width.placeholderText()!r}")
         assert width.text() == "", width.text()
-        assert label.source == "Inherited from Global", f"the source line reads {label.source!r}"
+        assert label.source is None, f"expected no inline source spam, got {label.source!r}"
+        assert label.toolTip() == "Inherited from Global", f"tooltip reads {label.toolTip()!r}"
+        assert not reset.isVisible(), "Reset button should be hidden when inherited"
 
-        # The project's value reaches the channel, worded by the project.
+        # The project's value reaches the channel, previewed visually and named in tooltip.
         project_state = app.saved_settings.scope_settings(project.ancestry())
         project_state.field(WIDTH).edit(77)
         await until(lambda: width.placeholderText() == "77", f"the project width, not {width.placeholderText()!r}")
-        await until(lambda: label.source == f"Inherited from {project.label}", f"the project source, not {label.source!r}")
+        await until(lambda: label.toolTip() == f"Inherited from {project.label}", f"the project tooltip, not {label.toolTip()!r}")
+        assert not reset.isVisible()
 
-        # A typed value is this scope's own; the scopes above keep theirs.
+        # A typed value is this scope's own; the compact inline [↺] reset button appears.
         width.setFocus()
         QTest.keyClicks(width, "91")
         QTest.keyClick(width, Qt.Key.Key_Return)
         await until(lambda: state.parameters[WIDTH] == 91, "the typed width")
-        await until(lambda: label.source == f"Override for {scope.label}", f"the override's source line, not {label.source!r}")
+        await until(lambda: label.toolTip() == f"Override for {scope.label}", f"the override tooltip, not {label.toolTip()!r}")
+        await until(lambda: reset.isVisible(), "Reset button appears on override")
+        assert reset.text().endswith("↺"), reset.text()
         assert project_state.parameters[WIDTH] == 77 and globals_.parameters[WIDTH] == 83
 
-        # Reset gives the setting back to the inherited value.
+        # Reset gives the setting back to the inherited value and hides itself again.
         QTest.mouseClick(reset, Qt.MouseButton.LeftButton)
         await until(lambda: state.parameters[WIDTH] is None, "the reset width")
-        await until(lambda: label.source == f"Inherited from {project.label}", f"the reset source line, not {label.source!r}")
+        await until(lambda: not reset.isVisible(), "Reset button hides after reset")
+        await until(lambda: label.toolTip() == f"Inherited from {project.label}", f"the reset tooltip, not {label.toolTip()!r}")
         await until(lambda: width.placeholderText() == "77", f"the preview after reset, not {width.placeholderText()!r}")
         project_state.field(WIDTH).reset()
 
@@ -105,7 +111,8 @@ class ViewSettingsScenario(Scenario):
         await until(lambda: self.drawn(path) is not None, path)
         box, label, _reset = self.drawn(path)
         assert isinstance(box, QCheckBox), type(box)
-        assert label.source == "Global setting", f"the source line reads {label.source!r}"
+        assert label.source is None, f"expected no inline source spam, got {label.source!r}"
+        assert label.toolTip() == "Global setting", f"tooltip reads {label.toolTip()!r}"
         before = globals_.get_resolved_value(path)
         # A person taps the box itself: the form stretches the checkbox across its row, and
         # Qt's checkbox takes a press only on its indicator and text.

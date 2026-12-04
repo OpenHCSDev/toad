@@ -98,8 +98,9 @@ class ObjectSettingField(DeclaredField):
 
 
 class SourcedStateWording(PlaceholderWording):
-    """A form over a `SourcedState`: each label names its value's source, and an unset field
-    previews the value it inherits in Core's own spelling ("low", not the class)."""
+    """A form over a `SourcedState`: unset fields preview inherited values visually in Core's
+    spelling ("low", not the class), and provenance appears on hover tooltip instead of a
+    repeated text row under every label."""
 
     def text(self, state: SourcedState, path: str, value: object) -> str:
         encoded = None if value is None else FieldCodec.encode(value, state.field(path).annotation)
@@ -107,5 +108,5 @@ class SourcedStateWording(PlaceholderWording):
             return LazyDefaultPlaceholderService._format_placeholder_text(None, "")
         return encoded if isinstance(encoded, str) else json.dumps(encoded)
 
-    def source(self, state: SourcedState, path: str) -> str:
+    def tooltip(self, state: SourcedState, path: str) -> str:
         return state.source_text(path)

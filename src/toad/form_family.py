@@ -19,6 +19,7 @@ from formbridge.forms.declared_fields import DeclaredField, DeclaredViews, FormP
 from formbridge.forms.form_following import FollowedFieldView, FollowedValueView, FollowingForm
 from formbridge.forms.parameter_form_service import ParameterFormService
 from formbridge.forms.value_editing import ControlConstruction, LineEditing, SelectEditing, ValueEditing
+from formbridge.utils.styling_utils import RESET_BUTTON_SYMBOL
 from objectstate import ObjectState
 from python_introspect import resolve_annotated
 from ui_theme.scheme import PrimaryColour, ThemeColour
@@ -214,9 +215,10 @@ class ObjectFieldViews(FieldViews):
 class ObjectValueFields(ValueFields):
     """One setting of a scoped configuration (`ObjectSettingField` or `AgentSettingField`):
     whether this scope overrides it, where its value comes from, and resetting it. Textual's
-    object form and Qt's both inherit this; each draws the source line and a Reset control."""
+    object form and Qt's both inherit this; each draws visual placeholder semantics and an
+    inline override-only Reset control."""
 
-    reset_label: ClassVar[str] = "Reset"
+    reset_label: ClassVar[str] = RESET_BUTTON_SYMBOL
 
     def overridden(self) -> bool:
         """This scope holds its own value, where the setting admits one."""
