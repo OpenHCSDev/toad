@@ -1617,10 +1617,18 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
             "Text size", panel, back=self._reopen_menu, anchor=QtMenu.anchor_of(self.menu)
         )
 
+    def open_channel_sort(self, channel: str) -> None:
+        from toad.qt.channel_sort import QtChannelSortControl
+        if (group := self.sidebar_tree.groups.get(channel)) is not None:
+            group.sort_choice.open_choices()
+            return
+        control = QtChannelSortControl(self, channel, self)
+        control.open_choices()
+
     def _application_menu_entries(self) -> tuple[MenuEntry, ...]:
         """Project ApplicationAction.menu(self) into MenuEntry rows. The key_display
         comes from the action's default InputMode binding; the description is the
-        action's own docstring summary, and the run schedules MenuActionRun as before."""
+        action's own description, and the run schedules MenuActionRun as before."""
         from formbridge.key_declarations import InputMode  # local: keeps the import graph light
         entries: list[MenuEntry] = []
         for command, label in ApplicationAction.menu(self):
@@ -1631,7 +1639,7 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
                 run=partial(self.run_operation, MenuActionRun,
                             partial(command.apply, self)),
                 key_display=", ".join(keys),
-                description=declaration.summary(),
+                description=command.description(),
             ))
         return tuple(entries)
 

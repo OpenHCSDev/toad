@@ -140,6 +140,7 @@ class WireExportRequest(TransferRequest[WireExportProvenance]):
 
     failure_title = "Export failed"
     title = "Export messages…"
+    description = "Export conversation wire history to a file."
     cancelled_by = (WireExportCancelled,)
 
     def perform(self, access: CoordinationAccess, selected: CapturedSource,
@@ -170,6 +171,7 @@ class ThreadImportRequest(TransferRequest[ThreadImported]):
 
     failure_title = "Import failed"
     title = "Import thread…"
+    description = "Import a saved thread archive into Core."
 
     def perform(self, access: CoordinationAccess, selected: CapturedSource,
                 observer: TransferProgress) -> ThreadImported:

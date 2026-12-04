@@ -263,6 +263,7 @@ class SharedContextualCommand(ABC):
     alongside their framework's command registration (SlashCommand, etc.)."""
 
     command: str
+    requires_confirmation: bool = False
 
     @abstractmethod
     def available(self, ctx: SharedTargetContext) -> bool: ...

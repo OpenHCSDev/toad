@@ -116,7 +116,7 @@ class QtMenuRow(QtHintTargetSource, QWidget, metaclass=PyQtWidgetMeta):
         # overrides the layout's own: one summed from line spacing gave each line 12 px of a
         # 17 px font and cut every descender on the phone (`qt_drive menu_text`).
         height = inner.totalMinimumSize().height()
-        self._button.setMinimumHeight(max(44, menu.input_modality.row_height, height))
+        self._button.setMinimumHeight(max(menu.input_modality.row_height, height))
 
     def _fire(self) -> None:
         self._chosen(self._entry)
@@ -249,7 +249,12 @@ class QtMenu(BlockMenu, QFrame):
         window = self.parentWidget()
         area = window.rect().adjusted(UiGap.frame, UiGap.frame, -UiGap.frame, -UiGap.frame)
         margins = self.layout().contentsMargins()
-        width = min(area.width(), self.WIDEST)
+        content_w = self._rows.sizeHint().width() + margins.left() + margins.right() + 2
+        if area.width() <= self.WIDEST:
+            width = area.width()
+        else:
+            max_w = max(self.WIDEST, int(area.width() * 0.65))
+            width = min(area.width(), max(220, min(content_w, max_w)))
         wanted = self._rows.sizeHint().height() + margins.top() + margins.bottom()
         anchor = self._anchor
         if not anchor.isValid():

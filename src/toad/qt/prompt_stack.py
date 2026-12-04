@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 )
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.widgets.fitted_text import ElidedLine, WrappedText
-from ui_theme.scheme import BackgroundColour, SecondaryColour
+from ui_theme.scheme import BackgroundColour, RuleColour, SecondaryColour
 
 from toad.client.line_blocks import FailureRole
 from toad.client.prompt_stack import (
@@ -148,8 +148,10 @@ class QtEditingModeBadge(EditingModeBadge, QLabel, metaclass=PyQtWidgetMeta):
         super().__init__()
         self._info_bar = info_bar
         renderer.themed(self, lambda: self.setStyleSheet(
-            f"color: {renderer.theme(self.badge_foreground)}; background: {renderer.theme(self.badge_background)};"
-            " padding: 0 4px"))
+            f"color: {renderer.theme(self.badge_foreground)};"
+            f" background: {renderer.theme(self.badge_background)};"
+            f" border: 1px solid {renderer.theme(RuleColour)}; border-radius: 3px;"
+            " padding: 0 5px;"))
         self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         self.hide()
 
