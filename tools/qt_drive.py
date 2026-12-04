@@ -58,7 +58,7 @@ from toad.client.application_actions import (
     ApplicationAction, NewSessionAction, NewThreadAction, OpensWindow, QuitAction, SettingsAction,
 )
 from toad.qt.presented_window import FilledWindow, PresentedWindow, QtWindowPresentation, window_width
-from toad.qt.settings_screen import QtSettingsScreen
+from toad.qt.placement import QtSettingsProperties
 from toad.client.bus_submission import TypedText
 from toad.client.conversation import ChannelConversation
 from toad.client.connection import CoreConnection
@@ -1407,18 +1407,6 @@ class WindowsPhoneScenario(Scenario):
                 outside = self.drawn_outside(window, bounds)
                 if outside:
                     faults.append(f"{label}: {name} draws {len(outside)} widgets outside {bounds.getRect()}: {outside[:4]}")
-                if isinstance(window, QtSettingsScreen):
-                    body = window._tab_body
-                    share = body.height() / max(1, window.height())
-                    current = body.currentWidget()
-                    editable = [field for field in (current.findChildren(QWidget) if current is not None else ())
-                                if field.isVisible() and field.isEnabled()
-                                and isinstance(field, (QAbstractButton, QLineEdit))]
-                    print(f"  settings: pages {share:.0%} of its height, {len(editable)} editable fields shown", flush=True)
-                    if share < 0.6:
-                        faults.append(f"{label}: settings pages take {share:.0%} of its height")
-                    if not editable:
-                        faults.append(f"{label}: settings shows no editable setting")
                 print(f"{step}: {name} at {rect.getRect()} in app {app_rect.getRect()}; outside={len(outside)}", flush=True)
             if not windows:
                 outside = self.drawn_outside(app, self.window_rect(app))
@@ -1827,11 +1815,11 @@ class ShippedScenario(ParticipantSteps):
                 continue
             await self.step(f"2-menu-{command.declared_name}", lambda command=command: command.apply(app))
             if isinstance(command, SettingsAction):
-                for dialog in app.findChildren(QtSettingsScreen):
-                    for index in range(dialog._tab_body.count()):
-                        dialog._tab_body.setCurrentIndex(index)
-                        await asyncio.sleep(0.3)
-                        self.report(f"2-settings-page-{index}", page=dialog._tabs[index].spec.label)
+                settings_page = app.thread_pane.menu.entries[app.thread_pane.menu.picker.currentIndex()].widget
+                if isinstance(settings_page, QtSettingsProperties):
+                    self.report("2-settings-sidebar", scope=settings_page.selected_scope.label)
+                if not app.thread_side.collapsed:
+                    app.thread_side.toggle_pane()
             self.close_dialogs()
         await self.step("3-channel", lambda: self.open_named("#comms"))
         await self.step("3-channel-attach", self.open_attach)
@@ -4969,23 +4957,18 @@ class SettingsPickersScenario(SettingsPageSteps):
         self.report("3-field-applied", path=path, before=shown(before), after=shown(after))
         if after == before:
             raise AssertionError(f"3-field: picked {choice!r} for {path}, which still holds {shown(before)!r}")
-        # 4. A choice field in the Settings window the app menu opens: it lists in that window's
-        # own menu, inside that window.
+        # 4. SettingsAction opens the same unified Settings page in the thread sidebar.
+        if not self.app.thread_side.collapsed:
+            self.app.thread_side.toggle_pane()
         await SettingsAction().apply(self.app)
-        await until(lambda: any(window.isVisible() for window in self.app.findChildren(QtSettingsScreen)),
-                    "the Settings window")
-        await asyncio.sleep(2.0)
-        window = next(window for window in self.app.findChildren(QtSettingsScreen) if window.isVisible())
-        box = next(box for box in window.findChildren(QComboBox) if box.isVisible())
-        area = box.parentWidget()
-        while not isinstance(area, QAbstractScrollArea):
-            area = area.parentWidget()
-        area.ensureWidgetVisible(box)
-        await asyncio.sleep(0.3)
-        choice = next(box.itemText(index) for index in range(box.count())
-                      if box.itemData(index) is not None and index != box.currentIndex())
-        await self.pick(box, choice, "4-settings-window")
-        window.close()
+        await until(
+            lambda: not self.app.thread_side.collapsed
+            and isinstance(
+                self.app.thread_pane.menu.entries[self.app.thread_pane.menu.picker.currentIndex()].widget,
+                QtSettingsProperties,
+            ),
+            "the unified Settings sidebar page",
+        )
 
 
 class SettingsScrollScenario(SettingsPageSteps):

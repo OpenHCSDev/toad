@@ -64,13 +64,15 @@ __all__ = [
 
 
 def object_form(state: ObjectState, path: str = "",
-                wording: PlaceholderWording = DEFAULT_WORDING) -> ParameterFormManager:
-    """A state's form as OpenHCS draws it (the Config window's form), rooted at ``path``,
+                wording: PlaceholderWording = DEFAULT_WORDING,
+                *, exclude_params: list[str] | None = None) -> ParameterFormManager:
+    """A state's form drawn by OpenHCS's `ParameterFormManager`, rooted at ``path``,
     an unset field worded by ``wording``. Every edit and reset goes to the state."""
     config = FormManagerConfig(
         scope_id=state.scope_id,
         color_scheme=WidgetTheme.from_optional(None).scheme,
         placeholder_wording=wording,
+        exclude_params=exclude_params,
     )
     config.field_id = path
     return ParameterFormManager(state=state, config=config)
@@ -78,8 +80,9 @@ def object_form(state: ObjectState, path: str = "",
 
 def sourced_form(state: SourcedState, path: str = "") -> ParameterFormManager:
     """A settings state's form whose labels each name where the value comes from, and whose
-    unset fields preview the value they inherit; the state decides each write's scope."""
-    return object_form(state, path, SourcedStateWording())
+    unset fields preview the value they inherit; fields not admitted by this scope are omitted."""
+    return object_form(state, path, SourcedStateWording(),
+                       exclude_params=state.excluded_fields(path) or None)
 
 
 def finish_typing(form: QWidget | None) -> None:
@@ -328,7 +331,7 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
     def sections_drawn(self) -> None:
         """A section's forms are built when it first opens, at the width the page has then:
         built hidden, a form lays its rows out for a wide page and never narrows."""
-        for section in self._unbuilt:
+        for section in tuple(self._unbuilt):
             frame = section[0]
             frame.collapse_changed.connect(partial(self.section_toggled, section))
             if not frame.is_collapsed():

@@ -12,6 +12,7 @@ from typing import ClassVar
 
 from agent_comms.nominal.field_codec import FieldCodec
 from formbridge.forms.declared_fields import DeclaredField
+from formbridge.forms.parameter_form_service import ParameterFormService
 from formbridge.forms.placeholder_wording import PlaceholderWording
 from objectstate import LazyDefaultPlaceholderService, ObjectState
 
@@ -37,6 +38,14 @@ class SourcedState(ObjectState, ABC):
 
     def field(self, path: str) -> ObjectSettingField:
         return ObjectSettingField(self, self.parameter_structure.path(path))
+
+    def excluded_fields(self, parent_path: str = "") -> list[str]:
+        """Direct child field names of ``parent_path`` that this scope does not admit."""
+        return [
+            path.field_name
+            for path, _parameter in ParameterFormService().parameters_for_state(self, parent_path)
+            if not self.admits(path.value)
+        ]
 
 
 class WholeState(SourcedState):

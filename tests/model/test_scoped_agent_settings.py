@@ -48,12 +48,10 @@ from toad.navigation_target import (
 )
 from toad.markdown_links import LinkContext
 from toad.preferences import DiffSettings, SavedSettings, ToadSettings
-from toad.qt.config_window import ToadConfigWindow
 from toad.qt.lines import QtLineRenderer
 from toad.qt.menu import QtMenu
 from toad.qt.placement import QtSettingsProperties, sourced_form
 from toad.qt.sidebar_panel import QtSidebarPanelFrame
-from toad.qt.settings_screen import QtSettingsScreen
 from toad.qt.theme import current_scheme
 
 # Each installed CLI's model group on the agent-settings root, which Core reads where the
@@ -259,29 +257,54 @@ def test_qt_settings_panel_shows_the_agent_groups_core_reads_and_round_trips_sco
     asyncio.run(exercise())
 
 
-def test_qt_settings_screen_hosts_config_window_and_dm_tabs_declare_thread_subclasses(
+def test_non_global_scopes_hide_global_only_sections_and_fields(
     qt_app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(SavedSettings, "path", classmethod(lambda cls: tmp_path / "toad.json"))
     saved = SavedSettings()
-    app = SimpleNamespace(saved_settings=saved)
-    owner_widget = QWidget()
-    # The app window it opens over has the window's pop-up menu, as QtToadApp has; the
-    # Settings window's own menu is drawn as that one is.
-    QtMenu(owner_widget, QtLineRenderer(current_scheme(os.environ), LinkContext(tmp_path, ProjectReferences()),
-                                        DiffSettings()))
-    ObjectStateRegistry.register(saved.state)
+
+    class DummyRenderer:
+        def themed(self, _widget, callback) -> None:
+            callback()
+
+        def theme(self, _colour) -> str:
+            return "#88c0d0"
+
+    app = SimpleNamespace(
+        saved_settings=saved,
+        coordination_access=SimpleNamespace(
+            observing=lambda _root: SimpleNamespace(core=None),
+            open_current=lambda: SimpleNamespace(core=None),
+        ),
+        preparation=SimpleNamespace(),
+        show_error=lambda error, title: pytest.fail(f"{title}: {error}"),
+    )
+    target = (ThreadSettingsScope("agent-comms", "toad-qt"), "#comms")
+    view = SimpleNamespace(
+        coordination_root=str(tmp_path),
+        settings_target=lambda: target,
+        settings_scopes=lambda: target[0].ancestry(channel=target[1]),
+    )
+    panel = QtSettingsProperties(app, view, DummyRenderer())
     try:
-        screen = QtSettingsScreen(app, parent=owner_widget)  # type: ignore[arg-type]
-        assert isinstance(screen, ToadConfigWindow)
-        assert screen.edited_settings is saved
-        screen.show()
-        for _ in range(5):
-            qt_app.processEvents()
-        assert screen._tabs[0].form_manager is not None
-        screen.close()
+        thread_sections = [frame.panel_title for frame in panel.findChildren(QtSidebarPanelFrame)]
+        assert thread_sections == ["Interface", "Agent", "Tool calls"], thread_sections
+        ui_frame = next(f for f in panel.findChildren(QtSidebarPanelFrame) if f.panel_title == "Interface")
+        ui_frame._chevron.click()
+        ui_form = panel._forms[0]
+        assert "column_width" in ui_form.widgets
+        assert "theme" not in ui_form.widgets
+        assert "navigation_bar" not in ui_form.widgets
+
+        panel.select_scope(ChannelSettingsScope("agent-comms", "#comms"))
+        channel_sections = [frame.panel_title for frame in panel.findChildren(QtSidebarPanelFrame)]
+        assert channel_sections == ["Interface", "Sidebar", "Agent", "Tool calls"], channel_sections
+
+        panel.select_scope(GlobalSettingsScope())
+        global_sections = [frame.panel_title for frame in panel.findChildren(QtSidebarPanelFrame)]
+        assert {"Interface", "Notifications", "Sidebar", "Agent", "Tool calls", "Shell", "Diff view"} <= set(global_sections)
     finally:
-        ObjectStateRegistry.unregister(saved.state)
+        panel.release_page()
 
 
 def test_navigation_target_settings_scopes_and_labels() -> None:

@@ -52,9 +52,9 @@ async def test_view_menu_shows_one_settings_page_over_the_scope_chain(workspace)
         # The page is the settings tree at the view's scope: each group a section, the agent
         # section holding Core's agent settings for the same scope.
         titles = [str(section.title) for section in page.query(Collapsible)]
-        assert {'User interface settings', 'Sidebar settings', 'Agent', 'Tool call settings'} <= set(titles)
-        # A group with nothing to show (the ui-hidden sidebar layout) has no section.
-        assert 'Layout' not in titles
+        assert titles == ['Interface', 'Sidebar', 'Agent', 'Tool calls'], titles
+        # Global-only sections and ui-hidden groups are omitted at non-global scopes.
+        assert 'Notifications' not in titles and 'Layout' not in titles
         # The channel's agent section holds only what Core reads at a channel: nothing. The live
         # rule gate reads Global, Project and Thread (agent-comms #5362), so a channel shows no
         # Core group rather than a field that never takes effect.
@@ -63,7 +63,7 @@ async def test_view_menu_shows_one_settings_page_over_the_scope_chain(workspace)
         assert page._scope_select.display is True
         assert [value for _label, value in page._scope_select._options if value is not Select.NULL] == [
             GlobalSettingsScope(), project, scope]
-        ui_section = next(section for section in page.query(Collapsible) if str(section.title) == 'User interface settings')
+        ui_section = next(section for section in page.query(Collapsible) if str(section.title) == 'Interface')
         ui_section.collapsed = False
         await ui.until(lambda: any(part.field.path.value == 'ui.column_width' for part in ui_section.query(ObjectValueView)),
                        why='the user interface fields')

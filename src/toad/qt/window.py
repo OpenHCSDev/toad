@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
     QScrollBar,
     QScroller,
     QSizePolicy,
+    QAbstractSpinBox,
     QSpinBox,
     QStackedWidget,
     QToolButton,
@@ -1494,12 +1495,13 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         dialog.show()
 
     async def edit_settings(self) -> None:
-        """Qt override of `ClientApplication.edit_settings`: the settings screen both
-        frontends inherit (`SettingsEditing`), drawn in Qt; it writes the settings file
-        when it closes, as Textual's does."""
-        from toad.qt.settings_screen import QtSettingsScreen
-        dialog = QtSettingsScreen(self, self)
-        dialog.show()
+        """Qt override of `ClientApplication.edit_settings`: open the one unified scoped
+        Settings page in the thread sidebar instead of a second modal settings window."""
+        from toad.client.settings_panel import SettingsPanel
+        self._bind_thread_pane()
+        self.thread_pane.menu.select_identity(SettingsPanel.panel_identity)
+        if self.thread_side.collapsed:
+            self.thread_side.toggle_pane()
 
     async def open_team_board(self) -> None:
         """Qt override of `ClientApplication.open_team_board`. Opens the
@@ -1585,6 +1587,8 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         spin.setSingleStep(5)
         spin.setSuffix("%")
         spin.setValue(self.settings.ui.message_font_scale)
+        spin.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+        spin.setAlignment(Qt.AlignmentFlag.AlignCenter)
         spin.setMinimumHeight(40)
         spin.valueChanged.connect(self.set_message_font_scale)
 
@@ -1596,8 +1600,8 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         plus.setMinimumSize(44, 40)
         plus.clicked.connect(lambda: spin.setValue(min(200, spin.value() + 5)))
 
-        reset = QtPushButton("100%", panel)
-        reset.setMinimumSize(56, 40)
+        reset = QtPushButton("Reset", panel)
+        reset.setMinimumSize(64, 40)
         reset.clicked.connect(lambda: spin.setValue(100))
 
         row.addWidget(minus)

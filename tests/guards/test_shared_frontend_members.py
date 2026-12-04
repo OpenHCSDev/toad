@@ -136,7 +136,6 @@ def test_settings_agentless_presentation_and_source_refresh_are_the_shared_owner
     from toad.qt.conversation import QtConversation
     from toad.qt.history import QtConversationHistory, QtHistoryWindow
     from toad.qt.prompt_stack import QtInfoBar, QtSettingVisibility, QtStatusLine
-    from toad.qt.settings_screen import QtSettingsScreen
     from toad.screens.settings import SettingsScreen
     from toad.settings_editing import SettingsEditing
     from toad.settings_scope import SettingsReader
@@ -146,7 +145,7 @@ def test_settings_agentless_presentation_and_source_refresh_are_the_shared_owner
     _owned_by(ViewSettingsOwner, "configuration_state", QtConversation)
     _owned_by(AgentConversation, "present_without_agent", Conversation, QtAcpSessionView)
     _owned_by(ReadMarkedHistory, "refresh_source", WireHistory, QtConversationHistory)
-    _owned_by(SettingsEditing, "edited_settings", SettingsScreen, QtSettingsScreen)
+    _owned_by(SettingsEditing, "edited_settings", SettingsScreen)
     # Reading the settings of the view a widget sits in is one parent; Textual finds the
     # view among its ancestors, a Qt widget is handed it.
     for reader in (SettingsReader, QtStatusLine, QtInfoBar, QtHistoryWindow):
