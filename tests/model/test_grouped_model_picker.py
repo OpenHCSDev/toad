@@ -67,3 +67,94 @@ def test_the_qt_picker_groups_each_clis_models_and_picks_one_with_its_option(
     assert_applied(core, dialog.picked)
     dialog.close()
     host.close()
+
+
+async def test_apply_thread_model_choice_passes_worker_group(monkeypatch) -> None:
+    """Qt's AsyncioPublications.run_worker requires keyword-only ``group=``; recording model
+    usage after switching models must supply it instead of crashing with TypeError."""
+    from types import SimpleNamespace
+    from agent_comms.execution.pi_vocabulary import NoThinkingOverride, ServiceTier
+    from agent_comms.installer.model_listing import CatalogChoice
+    from agent_comms.registry.thread_model import DeclaredModel
+    from agent_comms.transport.tools.commands import ModelChanged
+    from toad.client.model_selection import ThreadModelPick, ThreadModelPicking
+
+    recorded: list[tuple[str, str]] = []
+    worker_groups: list[str] = []
+
+    class FakeDB:
+        async def record_model_usage(self, scope: str, model: str, *, last_used: int) -> None:
+            del last_used
+            recorded.append((scope, model))
+
+    class FakePicking(ThreadModelPicking):
+        model_history_scope = "thread-scope"
+
+        def __init__(self) -> None:
+            self.flashed: list[str] = []
+            self.thread_identity = SimpleNamespace(thread_name=lambda: "pm-trainer-c")
+            self.app = SimpleNamespace(
+                preparation=SimpleNamespace(run_thread=self._run_thread),
+                coordination_access=SimpleNamespace(
+                    open_current=lambda: SimpleNamespace(
+                        core=SimpleNamespace(
+                            call=lambda req: ModelChanged(
+                                thread="pm-trainer-c",
+                                model=DeclaredModel("antigravity/gemini-4-neon"),
+                                thinking_level=NoThinkingOverride,
+                                service_tier=ServiceTier.STANDARD,
+                            )
+                        )
+                    )
+                ),
+            )
+
+        @staticmethod
+        async def _run_thread(fn):
+            return fn()
+
+        def run_worker(self, work, *, group: str, exclusive: bool = False):
+            del exclusive
+            worker_groups.append(group)
+            self.scheduled.append(work)
+            return None
+
+        def flash_success(self, message: str) -> None:
+            self.flashed.append(message)
+
+        def flash_error(self, message: str) -> None:
+            self.flashed.append(message)
+
+        async def run_sign_in(self, command: tuple[str, ...]) -> int:
+            del command
+            return 0
+
+        def present_model_picker(self, state):
+            del state
+            return None
+
+        def command_target_context(self):
+            return None
+
+        def open_model_picker(self) -> None:
+            return None
+
+        async def read_command_catalog(self):
+            return ()
+
+        def update_slash_commands(self, commands) -> None:
+            del commands
+
+    monkeypatch.setattr("toad.client.model_selection.DB", lambda: FakeDB())
+    picking = FakePicking()
+    picking.scheduled = []
+    pick = ThreadModelPick(
+        CatalogChoice(name="Gemini 4 Neon", value="antigravity/gemini-4-neon"),
+    )
+    result = await picking.apply_thread_model_choice(pick)
+    assert result.model == DeclaredModel("antigravity/gemini-4-neon")
+    assert worker_groups == ["model-history"]
+    assert picking.flashed == [f"Model {DeclaredModel('antigravity/gemini-4-neon')}"]
+    for work in picking.scheduled:
+        await work()
+    assert recorded == [("thread-scope", "antigravity/gemini-4-neon")]

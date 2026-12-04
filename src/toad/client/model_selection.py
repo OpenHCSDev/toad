@@ -636,8 +636,15 @@ class ThreadModelPicking(ThreadConversationCommands):
         request = pick.request(self.thread_identity.thread_name())
         result = await self.app.preparation.run_thread(
             lambda: self.app.coordination_access.open_current().core.call(request))
-        self.run_worker(partial(
-            DB().record_model_usage, self.model_history_scope, pick.value, last_used=time_ns()))
+        self.run_worker(
+            partial(
+                DB().record_model_usage,
+                self.model_history_scope,
+                pick.value,
+                last_used=time_ns(),
+            ),
+            group="model-history",
+        )
         if result.forked_from is not None:
             self.flash_success(f"Forked {result.forked_from} → {result.thread} ({result.model})")
         else:
