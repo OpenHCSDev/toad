@@ -665,3 +665,16 @@ class ThreadModelPicking(ThreadConversationCommands):
         else:
             self.flash_success(f"Model {result.model}")
         return result
+
+
+class ThreadModelChoiceView:
+    """Shared ancestor for the thread-model picker dialog on both Qt and Textual.
+
+    Owns the `(model_state, history_scope)` binding that opens a thread's model + options
+    picker; each frontend wraps it in its native modal dialog / screen."""
+
+    def bind_thread_model_choice(
+        self, model_state: ThreadModelState, history_scope: str
+    ) -> None:
+        self.model_state = model_state
+        self.history_scope = history_scope

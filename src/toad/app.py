@@ -290,6 +290,9 @@ class ToadApp(DeclaredWidgetActions, WorkspaceSessionShutdown, WorkspaceHost, Cl
         )
         self.push_screen(KeymapScreen(focused))
 
+    async def open_command_palette(self) -> None:
+        self.action_command_palette()
+
     @property
     def welcome_hints(self) -> str:
         """Textual welcome hint line: keyboard shortcuts.
