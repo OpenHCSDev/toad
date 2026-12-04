@@ -22,9 +22,11 @@ from typing import Annotated, ClassVar
 from agent_comms.display_order import ChannelSort, DisplayOrder, ThreadSort
 from agent_comms.transport.request import ToolRequest
 from formbridge.forms.declared_fields import Placeholder
+from formbridge.utils.styling_utils import RESET_BUTTON_SYMBOL, RESET_BUTTON_TOOLTIP
 from python_introspect import FieldLabel
 
 from toad.client.application import ClientApplication
+from toad.client.menu_entry import MenuEntry, MenuInlineAction
 from toad.preferences import SETTINGS
 from toad.setting_declarations import FamilyChoices
 from toad.sourced_state import ObjectSettingField, SourcedState
@@ -132,7 +134,11 @@ class SortControlBase[Order: DisplayOrder]:
         """Persist updated settings asynchronously; supplied by each frontend subclass."""
         raise NotImplementedError
 
-    def settings_menu_items(self) -> list[tuple[Callable[[], None], str]]:
+    def order_menu_entry(self, order: type[Order], label: str, run: Callable[[], object]) -> MenuEntry:
+        """Menu row for one sort choice; scoped subclasses mark inherited/override visuals."""
+        return MenuEntry(label=label, run=run)
+
+    def settings_menu_items(self) -> list[MenuEntry]:
         """Settings items shown beside the order choices; empty unless a subclass adds them."""
         return []
 
@@ -152,19 +158,38 @@ class ChannelFilterToggles:
     def visibility_toggled(self) -> None:
         """A toggle was written to `visibility_state`."""
 
-    def settings_menu_items(self) -> list[tuple[Callable[[], None], str]]:
-        """Every `ChannelListSettings` field as a menu item, introspected from the declaration.
-        Booleans become toggles; overridden scoped fields offer reset-to-inherited."""
+    def settings_menu_items(self) -> list[MenuEntry]:
+        """Every `ChannelListSettings` boolean toggle as one compact `MenuEntry`.
+
+        Inherited values render visually muted (OpenHCS placeholder semantics) with
+        provenance on hover tooltip; overridden values stay bright with an inline ``↺``
+        reset button on the same row instead of a separate reset line."""
         state = self.visibility_state()
         from toad.preferences import ChannelListSettings
-        items: list[tuple[Callable[[], None], str]] = []
+        items: list[MenuEntry] = []
         for name in ChannelListSettings.__dataclass_fields__:
             field = state.field(f"sidebar.{name}")
             if isinstance(field.value, bool):
                 mark = "✓" if field.value else "○"
-                items.append((partial(self._toggle_field, field), f"{mark} {field.label} ({field.source_text})"))
-            if state.inherits_from_parent and field.overridden:
-                items.append((partial(self._reset_field, field), f"↩ Reset {field.label}"))
+                is_inherited = state.inherits_from_parent and not field.overridden
+                inline_reset = (
+                    MenuInlineAction(
+                        label=RESET_BUTTON_SYMBOL,
+                        run=partial(self._reset_field, field),
+                        tooltip=RESET_BUTTON_TOOLTIP,
+                    )
+                    if state.inherits_from_parent and field.overridden
+                    else None
+                )
+                items.append(
+                    MenuEntry(
+                        label=f"{mark} {field.label}",
+                        run=partial(self._toggle_field, field),
+                        inherited=is_inherited,
+                        tooltip=field.source_text,
+                        inline_action=inline_reset,
+                    )
+                )
         return items
 
     def _toggle_field(self, field: ObjectSettingField) -> None:
@@ -206,6 +231,30 @@ class ChannelMemberOrder(ChannelFilterToggles, SortControlBase[ThreadSort]):
 
     def update_order(self, order: object) -> None:  # type: ignore[override]
         super().update_order(self.sort_app().channel_thread_sort(self.scope))
+
+    def order_menu_entry(self, order: type[ThreadSort], label: str, run: Callable[[], object]) -> MenuEntry:
+        """Active sort order carries inherited visual cue + inline ``↺`` reset when overridden."""
+        state = self.visibility_state()
+        field = state.field("sidebar.thread_sort")
+        if order is not self.order:
+            return MenuEntry(label=label, run=run)
+        is_inherited = state.inherits_from_parent and not field.overridden
+        inline_reset = (
+            MenuInlineAction(
+                label=RESET_BUTTON_SYMBOL,
+                run=partial(self._reset_field, field),
+                tooltip=RESET_BUTTON_TOOLTIP,
+            )
+            if state.inherits_from_parent and field.overridden
+            else None
+        )
+        return MenuEntry(
+            label=f"✓ {label}",
+            run=run,
+            inherited=is_inherited,
+            tooltip=field.source_text,
+            inline_action=inline_reset,
+        )
 
     async def write_order(self, order: type[ThreadSort]) -> None:
         """Write the sort to this channel's settings field; `ScopeSettings` persists it and

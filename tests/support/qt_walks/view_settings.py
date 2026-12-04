@@ -69,28 +69,33 @@ class ViewSettingsScenario(Scenario):
         width, label, reset = self.drawn(WIDTH)
         assert isinstance(width, QLineEdit), type(width)
 
-        # An unset setting previews the global value visually, hides Reset, and keeps provenance on tooltip.
+        # An unset setting previews the global value visually, keeps its own visible [↺] reset
+        # button (not underlined until overridden), and keeps provenance on tooltip.
         app.saved_settings.set(SETTINGS.ui.column_width, 83)
         await until(lambda: width.placeholderText() == "83", f"the inherited width preview, not {width.placeholderText()!r}")
         assert width.text() == "", width.text()
         assert label.source is None, f"expected no inline source spam, got {label.source!r}"
         assert label.toolTip() == "Inherited from Global", f"tooltip reads {label.toolTip()!r}"
-        assert not reset.isVisible(), "Reset button should be hidden when inherited"
+        assert reset.isVisible(), "Every option should show its own Reset button"
+        assert reset.text().endswith("↺"), reset.text()
+        assert not reset.font().underline(), "Inherited option's Reset should not be underlined"
 
-        # A typed value is this scope's own; the compact inline [↺] reset button appears.
+        # A typed value is this scope's own; the option's [↺] reset button underlines.
         width.setFocus()
         QTest.keyClicks(width, "91")
         QTest.keyClick(width, Qt.Key.Key_Return)
         await until(lambda: state.parameters[WIDTH] == 91, "the typed width")
         await until(lambda: label.toolTip() == f"Override for {scope.label}", f"the override tooltip, not {label.toolTip()!r}")
-        await until(lambda: reset.isVisible(), "Reset button appears on override")
+        await until(lambda: reset.font().underline(), "Reset button underlines on override")
+        assert reset.isVisible()
         assert reset.text().endswith("↺"), reset.text()
         assert globals_.parameters[WIDTH] == 83
 
-        # Reset gives the setting back to the inherited Global value and hides itself again.
+        # Reset gives the setting back to the inherited Global value and clears its underline.
         QTest.mouseClick(reset, Qt.MouseButton.LeftButton)
         await until(lambda: state.parameters[WIDTH] is None, "the reset width")
-        await until(lambda: not reset.isVisible(), "Reset button hides after reset")
+        await until(lambda: not reset.font().underline(), "Reset underline clears after reset")
+        assert reset.isVisible()
         await until(lambda: label.toolTip() == "Inherited from Global", f"the reset tooltip, not {label.toolTip()!r}")
         await until(lambda: width.placeholderText() == "83", f"the preview after reset, not {width.placeholderText()!r}")
 

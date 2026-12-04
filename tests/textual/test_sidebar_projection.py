@@ -68,20 +68,20 @@ async def test_view_menu_shows_one_settings_page_over_the_scope_chain(workspace)
         app.saved_settings.set(SETTINGS.ui.column_width, 83)
         await ui.until(lambda: width().editor.placeholder == '83', why='inherited width preview')
         assert width().editor.previewing
-        assert not width().reset.display
+        assert width().reset.display
         assert str(width().title.tooltip).startswith('Inherited from Global')
-        # An override at the channel scope shows the inline [↺] reset button.
+        # An override at the channel scope keeps the inline [↺] reset button visible.
         width().editor.value = '91'
         width().editor.finish()
         assert state.parameters['ui.column_width'] == 91
         await ui.until(lambda: width().title.tooltip == 'Override for Channel #settings', why='override marked')
         assert width().reset.display
         assert not width().editor.previewing
-        # Reset falls back to the inherited Global value, previewed again and hides reset.
+        # Reset falls back to the inherited Global value and keeps the inline reset button visible.
         await width().reset.act()
         assert state.parameters['ui.column_width'] is None
         await ui.until(lambda: width().editor.placeholder == '83', why='reset restores the inherited preview')
-        assert not width().reset.display
+        assert width().reset.display
         assert str(width().title.tooltip).startswith('Inherited from Global')
         # A setting no scope may hold is the global one.
         global_field = state.field('notifications.enable_sounds')

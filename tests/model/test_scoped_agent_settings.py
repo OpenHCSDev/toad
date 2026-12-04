@@ -51,7 +51,7 @@ from toad.markdown_links import LinkContext
 from toad.preferences import DiffSettings, SavedSettings, ToadSettings
 from toad.qt.lines import QtLineRenderer
 from toad.qt.menu import QtMenu
-from toad.qt.placement import QtScopedSectionFrame, QtSettingsProperties, sourced_form
+from toad.qt.placement import QtSettingsProperties, sourced_form
 from toad.qt.sidebar_panel import QtSidebarPanelFrame
 from toad.qt.theme import current_scheme
 
@@ -158,7 +158,7 @@ def test_agent_settings_chain_inheritance_provenance_reset_and_forms(
         assert ObjectStateRegistry.get_by_scope(prefix) is None
 
 
-def test_qt_settings_panel_edits_only_its_object_scope_with_uniform_scope_colors(
+def test_qt_settings_panel_edits_only_its_object_scope_without_scope_borders(
     qt_app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(SavedSettings, "path", classmethod(lambda cls: tmp_path / "toad.json"))
@@ -218,11 +218,10 @@ def test_qt_settings_panel_edits_only_its_object_scope_with_uniform_scope_colors
         assert isinstance(calls[-1], CommsAgentSettingsTool)
         assert calls[-1].scope == thread_scope.scope_id
 
-        # Uniform ScopeColorScheme on every section frame and every Core agent GroupBoxWithHelp.
-        frames = panel.findChildren(QtScopedSectionFrame)
-        assert frames and all(f._scope_color_scheme == panel._scope_color_scheme for f in frames)
+        # No scope border chrome on section frames, nested forms, or Core agent GroupBoxWithHelp.
+        assert all(form._scope_color_scheme is None for form in panel._forms)
         agent_boxes = panel.findChildren(GroupBoxWithHelp)
-        assert agent_boxes and all(b._scope_color_scheme == panel._scope_color_scheme for b in agent_boxes)
+        assert agent_boxes and all(b._scope_color_scheme is None for b in agent_boxes)
 
         # At the thread scope Core reads base lattice groups, its rule gate, and CLI model groups.
         assert [group.path.value for group in panel.agent_groups()] == [
@@ -230,12 +229,12 @@ def test_qt_settings_panel_edits_only_its_object_scope_with_uniform_scope_colors
         ]
         assert agent_forms(panel)
 
-        # 2. Dedicated Global Settings panel edits Global scope ("") with neutral RootScopeColorScheme.
+        # 2. Dedicated Global Settings panel edits Global scope ("") without scope borders.
         global_panel = QtSettingsProperties(app, None, DummyRenderer(), scope=GlobalSettingsScope())
         await global_panel.load_agent_settings()
         assert not hasattr(global_panel, "scope_combo")
         assert global_panel.scope_header.text() == "Global"
-        assert global_panel._scope_color_scheme.scope_id == ""
+        assert all(form._scope_color_scheme is None for form in global_panel._forms)
         next(frame for frame in global_panel.findChildren(QtSidebarPanelFrame) if frame.panel_title == "Agent")._chevron.click()
         assert [group.path.value for group in global_panel.agent_groups()] == [
             *LATTICE_BASE_GROUPS, "thread", "rule_gate", *CLI_GROUPS
@@ -349,4 +348,63 @@ def test_navigation_target_settings_scopes_and_labels() -> None:
     assert ChannelSettingsScope("#comms").label == "Channel #comms"
     assert ThreadSettingsScope("agent-comms", "toad-qt").label == "Thread toad-qt"
     assert SettingsPanel.panel_spec.title == "Settings"
+
+
+def test_channel_sort_menu_uses_visual_inherited_cue_and_inline_reset_button(
+    qt_app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from toad.client.menu_entry import MenuRowDisplay
+    from toad.client.sort_control import ChannelMemberOrder, ThreadSortForm
+    from toad.qt.menu import QtMenuRow
+
+    monkeypatch.setattr(SavedSettings, "path", classmethod(lambda cls: tmp_path / "toad.json"))
+    saved = SavedSettings()
+    app = SimpleNamespace(
+        saved_settings=saved,
+        channel_settings=lambda ch: saved.scope_settings(ChannelSettingsScope(ch).ancestry()),
+        channel_thread_sort=lambda ch: saved.thread_sort_order(
+            saved.resolved_scope_settings(ChannelSettingsScope(ch).ancestry())
+        ),
+    )
+
+    class ProbeSort(ChannelMemberOrder):
+        def __init__(self, scope: str) -> None:
+            self.scope = scope
+            self.form_type = ThreadSortForm
+            self.form = ThreadSortForm(app.channel_thread_sort(scope))
+
+        def sort_app(self):
+            return app
+
+        def schedule_settings_save(self, _settings) -> None:
+            pass
+
+    control = ProbeSort("#nra")
+    items = control.settings_menu_items()
+    # Inherited toggles: clean label (no parenthetical provenance text), inherited=True, tooltip set, no separate reset row.
+    assert items
+    assert all("(" not in item.label and "Reset" not in item.label for item in items)
+    assert all(item.inherited is True and item.inline_action is None for item in items)
+    assert all(item.tooltip == "Inherited from Global" for item in items)
+
+    # Toggle "Show stopped" -> local override on Channel #nra: bright (inherited=False) + inline [↺] on the SAME row.
+    stopped = next(item for item in items if "Show stopped" in item.label)
+    stopped.run()
+    updated = control.settings_menu_items()
+    assert len(updated) == len(items), "reset must be inline on the same row, never a separate row"
+    stopped_after = next(item for item in updated if "Show stopped" in item.label)
+    assert stopped_after.inherited is False
+    assert stopped_after.tooltip == "Override for Channel #nra"
+    assert stopped_after.inline_action is not None and stopped_after.inline_action.label == "↺"
+
+    # QtMenuRow renders the inline [↺] button on the exact same row and clicking it resets cleanly.
+    chosen: list[object] = []
+    row = QtMenuRow(stopped_after, MenuRowDisplay(), lambda entry: (chosen.append(entry), entry.run()))
+    assert row.inline_button is not None and row.inline_button.text() == "↺"
+    row.inline_button.click()
+    assert chosen
+    reset_items = control.settings_menu_items()
+    stopped_reset = next(item for item in reset_items if "Show stopped" in item.label)
+    assert stopped_reset.inherited is True and stopped_reset.inline_action is None
+    row.deleteLater()
 
