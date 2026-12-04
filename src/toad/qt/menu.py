@@ -27,7 +27,7 @@ from pyqt_reactive.forms.declared_editors import QtChoicesEditor, QtEnumEditor
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.widgets.fitted_text import ElidedLine
 from pyqt_reactive.widgets.no_scroll_spinbox import NoScrollComboBox
-from PySide6.QtCore import QEvent, QObject, QRect, Qt
+from PySide6.QtCore import QEvent, QObject, QRect, QSize, Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QApplication,
@@ -93,6 +93,7 @@ class QtMenuRow(QtHintTargetSource, QWidget, metaclass=PyQtWidgetMeta):
         outer.setSpacing(0)
         outer.addWidget(self._button)
         inner = QHBoxLayout(self._button)
+        self._inner = inner
         inner.setContentsMargins(UiGap.dialog, UiGap.tight, UiGap.dialog, UiGap.tight)
         inner.setSpacing(UiGap.dialog)
         if keys := menu.row_keys(entry):
@@ -117,6 +118,15 @@ class QtMenuRow(QtHintTargetSource, QWidget, metaclass=PyQtWidgetMeta):
         # 17 px font and cut every descender on the phone (`qt_drive menu_text`).
         height = inner.totalMinimumSize().height()
         self._button.setMinimumHeight(max(menu.input_modality.row_height, height))
+
+    def sizeHint(self) -> QSize:  # noqa: N802 - Qt virtual method name
+        """Report the inner layout's width (`QPushButton.sizeHint` ignores child layouts,
+        which otherwise clamped `QtMenu.place` to its minimum width and truncated desktop rows)."""
+        inner = self._inner.sizeHint()
+        return QSize(
+            inner.width(),
+            max(super().sizeHint().height(), self._button.minimumHeight(), inner.height()),
+        )
 
     def _fire(self) -> None:
         self._chosen(self._entry)

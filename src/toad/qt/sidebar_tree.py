@@ -224,6 +224,9 @@ class SidebarItem(DetailedLine, PaintedRowTone, QTreeWidgetItem):
     def retired(self) -> None:
         """The line leaves the tree; a line running nothing has nothing to stop."""
 
+    def remount_widgets(self) -> None:
+        """Re-attach any Qt item widgets detached when the item was moved in its tree."""
+
     def wave_span(self) -> tuple[int, int] | None:
         """The title characters the name wave covers now; None for a line that is not
         waving (`ConversationRow` waves while its thread works)."""
@@ -495,15 +498,25 @@ class ChannelLine(ChannelEntry):
         line.order = channel.order
         return line
 
-    def placed(self) -> None:
-        """The line's own first row is drawn by a widget, which a tree takes only for an item in it."""
-        super().placed()
+    def _mount_header(self) -> None:
+        """Create and attach this channel line's `HeaderLineControl` (also called after a
+        tree reorder, because `QTreeWidgetItem.takeChild` schedules the previous itemWidget
+        for deferred deletion)."""
         tree = self.treeWidget()
         self.sort_choice = QtChannelSortControl(tree.window, self.target_name)
         self.sort_choice.update_order(self.order)
         self.header = HeaderLineControl(self.sort_choice)
         tree.setItemWidget(self, 0, self.header)
-        self.draw(*self.drawn)
+        badge, label, _, _ = self.drawn
+        self.header.show_title(label, badge)
+
+    def placed(self) -> None:
+        """The line's own first row is drawn by a widget, which a tree takes only for an item in it."""
+        super().placed()
+        self._mount_header()
+
+    def remount_widgets(self) -> None:
+        self._mount_header()
 
     def take(self, line: ChannelLine) -> None:
         super().take(line)
@@ -661,6 +674,7 @@ class TreeItemRows[KeyT](KeyedRows[KeyT]):
                 self.parent.takeChild(self.parent.indexOfChild(row))
                 self.parent.insertChild(index, row)
                 for group, opened, selected in states:
+                    group.remount_widgets()
                     group.setExpanded(opened)
                     group.setSelected(selected)
 
@@ -778,6 +792,7 @@ class ConversationRows(LineMenuTree, RowTree, QtHintTargetSource, QTreeWidget, m
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._tone_batch_depth = 0
         self._dirty_tone_parents: dict[int, tuple[QTreeWidgetItem, int]] = {}
+        self._editor_geometries_dirty = False
         self.itemClicked.connect(self.activate)
         self.itemExpanded.connect(self._fit_expanded_children)
         self.model().rowsInserted.connect(self._paint_row_tones_from)
@@ -834,8 +849,31 @@ class ConversationRows(LineMenuTree, RowTree, QtHintTargetSource, QTreeWidget, m
             self,
         )
         self.setItemDelegateForColumn(0, self.delegate)
+        self.delegate.sizeHintChanged.connect(self._sync_editor_geometries)
         if previous is not None:
             previous.deleteLater()
+
+    _GEOMETRY_ROLES = frozenset({
+        int(LAYOUT_ROLE),
+        int(Qt.ItemDataRole.SizeHintRole),
+        int(Qt.ItemDataRole.FontRole),
+        int(Qt.ItemDataRole.DisplayRole),
+    })
+
+    def _sync_editor_geometries(self, *_args) -> None:
+        if self._tone_batch_depth > 0:
+            self._editor_geometries_dirty = True
+            return
+        self.updateEditorGeometries()
+
+    def dataChanged(self, top_left, bottom_right, roles=()) -> None:  # type: ignore[override]
+        """Keep `HeaderLineControl` item widgets aligned when any row's height changes:
+        `QTreeView::dataChanged` updates row heights for painting without calling
+        `updateEditorGeometries`, which otherwise leaves channel headers below a
+        height-changing row shifted over the summary line beneath them."""
+        super().dataChanged(top_left, bottom_right, roles)
+        if not roles or any(role in self._GEOMETRY_ROLES for role in roles):
+            self._sync_editor_geometries()
 
     def _row_tone_brush(self, tone: type[ThemeColour]) -> QBrush:
         brush = self._tone_brushes.get(tone)
@@ -852,12 +890,16 @@ class ConversationRows(LineMenuTree, RowTree, QtHintTargetSource, QTreeWidget, m
             yield
         finally:
             self._tone_batch_depth -= 1
-            if self._tone_batch_depth == 0 and self._dirty_tone_parents:
-                dirty = tuple(self._dirty_tone_parents.values())
-                self._dirty_tone_parents.clear()
-                for parent, start in dirty:
-                    if shiboken6.isValid(parent) and parent.treeWidget() is self:
-                        self._paint_children_tones(parent, start)
+            if self._tone_batch_depth == 0:
+                if self._dirty_tone_parents:
+                    dirty = tuple(self._dirty_tone_parents.values())
+                    self._dirty_tone_parents.clear()
+                    for parent, start in dirty:
+                        if shiboken6.isValid(parent) and parent.treeWidget() is self:
+                            self._paint_children_tones(parent, start)
+                if self._editor_geometries_dirty:
+                    self._editor_geometries_dirty = False
+                    self.updateEditorGeometries()
 
     def _paint_children_tones(self, parent: QTreeWidgetItem, start: int = 0) -> None:
         for row in range(start, parent.childCount()):
