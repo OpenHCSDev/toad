@@ -16,8 +16,10 @@ from functools import partial
 from pathlib import Path
 
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
+from agent_comms.registry.agent_settings_wire import AgentSettingsScope
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -26,11 +28,16 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from formbridge.forms.layout_constants import default_container_corner_radius_px
 from formbridge.forms.placeholder_wording import DEFAULT_WORDING, PlaceholderWording
 from objectstate import ObjectState
 from pyqt_reactive.forms.parameter_form_manager import FormManagerConfig, ParameterFormManager
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
+from pyqt_reactive.services.scope_color_service import ScopeColorService
 from pyqt_reactive.theming import WidgetTheme
+from pyqt_reactive.widgets.shared.clickable_help_components import GroupBoxWithHelp
+from pyqt_reactive.widgets.shared.scope_border_renderer import ScopeBorderRenderer
+from pyqt_reactive.widgets.shared.scope_visual_config import ScopeColorScheme, ScopeVisualConfig
 from ui_theme.scheme import FloatHoverToneColour, MutedColour
 
 from toad.client import platform as toad_platform
@@ -46,7 +53,7 @@ from toad.client.sidebar_filter import SidebarFilter
 from toad.client.sidebar_panels import ActionPropertiesPanel, ViewActionsPanel
 from toad.qt.command_form import QtCommandForm
 from toad.qt.context_panel import QtContextExplorer
-from toad.qt.menu import QtChoiceBox, QtMenuRow, platform_input
+from toad.qt.menu import QtMenuRow, platform_input
 from toad.qt.metrics import delete_layout_widgets
 from toad.qt.plan_panel import QtPlan
 from toad.qt.project_panel import QtProjectPanel
@@ -65,11 +72,12 @@ __all__ = [
 
 def object_form(state: ObjectState, path: str = "",
                 wording: PlaceholderWording = DEFAULT_WORDING,
-                *, exclude_params: list[str] | None = None) -> ParameterFormManager:
+                *, exclude_params: list[str] | None = None,
+                scope_id: str | None = None) -> ParameterFormManager:
     """A state's form drawn by OpenHCS's `ParameterFormManager`, rooted at ``path``,
     an unset field worded by ``wording``. Every edit and reset goes to the state."""
     config = FormManagerConfig(
-        scope_id=state.scope_id,
+        scope_id=state.scope_id if scope_id is None else scope_id,
         color_scheme=WidgetTheme.from_optional(None).scheme,
         placeholder_wording=wording,
         exclude_params=exclude_params,
@@ -78,11 +86,14 @@ def object_form(state: ObjectState, path: str = "",
     return ParameterFormManager(state=state, config=config)
 
 
-def sourced_form(state: SourcedState, path: str = "") -> ParameterFormManager:
+def sourced_form(state: SourcedState, path: str = "",
+                 *, scope_id: str | None = None) -> ParameterFormManager:
     """A settings state's form whose labels each name where the value comes from, and whose
     unset fields preview the value they inherit; fields not admitted by this scope are omitted."""
+    visual_scope = getattr(state, "visual_scope_id", state.scope_id) if scope_id is None else scope_id
     return object_form(state, path, SourcedStateWording(),
-                       exclude_params=state.excluded_fields(path) or None)
+                       exclude_params=state.excluded_fields(path) or None,
+                       scope_id=visual_scope)
 
 
 def finish_typing(form: QWidget | None) -> None:
@@ -245,15 +256,70 @@ class QtViewActions(ViewActionsPanel, QScrollArea, metaclass=PyQtWidgetMeta):
         self.deleteLater()
 
 
-class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMeta):
-    """The Settings page in Qt: the scope selector, then each section of the chosen scope,
-    each form drawn by OpenHCS's `ParameterFormManager` with the TUI's source line under each
-    label. The whole page scrolls as one (`QtScrolledPage`), the scope selector with it."""
+class QtScopedSectionFrame(QtSidebarPanelFrame):
+    """Collapsible settings section painted with the same OpenHCS ``ScopeColorScheme``
+    tint and layered border as nested ``GroupBoxWithHelp`` groups inside it."""
 
-    def __init__(self, app, view, renderer, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.init_settings(app, view)
+    def __init__(self, spec, body: QWidget, state: SidebarState, collapsed: bool,
+                 scope_color_scheme: ScopeColorScheme | None, renderer,
+                 parent: QWidget | None = None) -> None:
+        super().__init__(spec, body, state, collapsed, parent)
+        self._scope_color_scheme = scope_color_scheme
         self._renderer = renderer
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        if scope_color_scheme and scope_color_scheme.step_border_layers:
+            inset = sum(layer[0] for layer in scope_color_scheme.step_border_layers)
+            self.setContentsMargins(inset + 4, inset + 2, inset + 4, inset + 4)
+        if renderer is not None:
+            renderer.themed(self, self._paint_scoped_theme)
+
+    def _paint_scoped_theme(self) -> None:
+        ink = self._renderer.theme(self.panel_foreground_colour)
+        self.setStyleSheet(
+            "QFrame#QtSidebarPanelFrame, QWidget#QtSidebarPanelHeader {"
+            " background: transparent; border: none; }"
+            f"QLabel#QtSidebarPanelTitle {{ color: {ink}; background: transparent; font-weight: bold; }}"
+        )
+
+    def paintEvent(self, event) -> None:  # type: ignore[override]
+        super().paintEvent(event)
+        scheme = self._scope_color_scheme
+        if scheme is None:
+            return
+        layers = scheme.step_border_layers
+        rect = self.rect()
+        radius = default_container_corner_radius_px()
+        border_inset = sum(layer[0] for layer in layers) if layers else 0
+        content_rect = rect.adjusted(border_inset, border_inset, -border_inset, -border_inset)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(
+            scheme.background_tint_qcolor(layers, ScopeVisualConfig.GROUPBOX_BG_OPACITY)
+        )
+        painter.drawRoundedRect(
+            QRectF(content_rect),
+            max(0, radius - border_inset),
+            max(0, radius - border_inset),
+        )
+        painter.end()
+        if layers:
+            ScopeBorderRenderer.paint_border_layers(self, scheme, rect, radius=radius)
+
+
+class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMeta):
+    """The Settings page in Qt: this object's scope header, then each section of that
+    object's scope with uniform OpenHCS ``ScopeColorScheme`` styling across every section
+    and Core agent group. The whole page scrolls as one (`QtScrolledPage`)."""
+
+    def __init__(self, app, view, renderer, parent: QWidget | None = None,
+                 *, scope: AgentSettingsScope | None = None) -> None:
+        super().__init__(parent)
+        self.init_settings(app, view, scope=scope)
+        self._renderer = renderer
+        self._scope_color_scheme = ScopeColorService.instance().get_color_scheme(
+            self._selected.scope_id
+        )
         self._loaded = False
         self._alive = True
         self._tasks: set[asyncio.Task] = set()
@@ -263,15 +329,12 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
         self._unbuilt: list[tuple[QtSidebarPanelFrame, QVBoxLayout, list]] = []
 
         self.column.setSpacing(6)
-        self.scope_combo = QtChoiceBox(self.widget())
-        self.scope_combo.setSizeAdjustPolicy(
-            QtChoiceBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
-        )
-        self.scope_combo.setMinimumContentsLength(8)
-        self.scope_combo.activated.connect(self._scope_activated)
-        self.column.addWidget(self.scope_combo)
+        self.scope_header = QLabel(self.widget())
+        self.scope_header.setObjectName("toad-settings-scope-header")
+        self.column.addWidget(self.scope_header)
         self.sections_layout = QVBoxLayout()
         self.sections_layout.setContentsMargins(0, 0, 0, 0)
+        self.sections_layout.setSpacing(6)
         self.sections_layout.addStretch(1)
         self.column.addLayout(self.sections_layout, 1)
         self.show_page()
@@ -288,25 +351,22 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
         task.add_done_callback(self._tasks.discard)
         return task
 
-    def _scope_activated(self, index: int) -> None:
-        scope = self.scope_combo.itemData(index)
-        if scope is not None:
-            self.select_scope(scope)
-
     def settings_panel_alive(self) -> bool:
         return self._alive
 
     def schedule_settings_persist(self, coro) -> None:
         self._start_task(coro)
 
-    def show_scopes(self, scopes, selected, *, choosable: bool) -> None:
-        self.scope_combo.blockSignals(True)
-        self.scope_combo.clear()
-        for scope in scopes:
-            self.scope_combo.addItem(scope.label, scope)
-        self.scope_combo.setCurrentIndex(scopes.index(selected))
-        self.scope_combo.blockSignals(False)
-        self.scope_combo.setVisible(choosable)
+    def show_scope(self, scope: AgentSettingsScope) -> None:
+        self.scope_header.setText(scope.label)
+        accent = self._scope_color_scheme.accent_qcolor().name()
+        self.scope_header.setStyleSheet(
+            f"#toad-settings-scope-header {{"
+            f" border-left: 3px solid {accent};"
+            f" padding: 2px 6px;"
+            f" font-weight: bold;"
+            f" }}"
+        )
 
     def clear_sections(self) -> None:
         self._forms, self._agent_hosts, self._unbuilt = [], [], []
@@ -315,9 +375,13 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
     def open_section(self, title: str) -> None:
         body = QWidget()
         layout = QVBoxLayout(body)
-        layout.setContentsMargins(0, 0, 0, 0)
-        frame = QtSidebarPanelFrame(self.section_spec(title), body, self.section_state,
-                                    self.section_collapsed(title), self.widget())
+        layout.setContentsMargins(0, 4, 0, 0)
+        layout.setSpacing(6)
+        frame = QtScopedSectionFrame(
+            self.section_spec(title), body, self.section_state,
+            self.section_collapsed(title), self._scope_color_scheme,
+            self._renderer, self.widget(),
+        )
         self.sections_layout.insertWidget(self.sections_layout.count() - 1, frame)
         self._section = (frame, layout, [])
         self._unbuilt.append(self._section)
@@ -348,7 +412,7 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
             layout.addWidget(build())
 
     def build_tree_part(self, field) -> QWidget:
-        form = sourced_form(field.state, field.path.value)
+        form = sourced_form(field.state, field.path.value, scope_id=self._selected.scope_id)
         self._forms.append(form)
         return form
 
@@ -356,6 +420,7 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
         host = QWidget()
         layout = QVBoxLayout(host)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
         self._agent_hosts.append(layout)
         self.fill_agent_part(layout)
         return host
@@ -368,18 +433,29 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
             label.setEnabled(False)
             layout.addWidget(label)
             return
+        color_scheme = WidgetTheme.from_optional(None).scheme
+        accent_color = self._scope_color_scheme.accent_qcolor()
         for group in self.agent_groups():
-            heading = QLabel(group.label)
-            heading.setStyleSheet("font-weight: bold")
-            layout.addWidget(heading)
-            form = sourced_form(state, group.path.value)
+            group_box = GroupBoxWithHelp(
+                group.label,
+                help_target=group.owner_type,
+                color_scheme=color_scheme,
+                scope_accent_color=accent_color,
+            )
+            group_box.set_scope_color_scheme(self._scope_color_scheme)
+            form = sourced_form(state, group.path.value, scope_id=self._selected.scope_id)
             self._forms.append(form)
-            layout.addWidget(form)
+            group_box.content_layout.addWidget(form)
+            layout.addWidget(group_box)
 
     def agent_settings_changed(self) -> None:
         for layout in self._agent_hosts:
-            replaced = {layout.itemAt(index).widget() for index in range(layout.count())}
-            self._forms = [form for form in self._forms if form not in replaced]
+            replaced = [layout.itemAt(index).widget() for index in range(layout.count())]
+            self._forms = [
+                form for form in self._forms
+                if not any(widget is not None and (form is widget or widget.isAncestorOf(form))
+                           for widget in replaced)
+            ]
             delete_layout_widgets(layout)
             self.fill_agent_part(layout)
 

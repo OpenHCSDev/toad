@@ -131,7 +131,12 @@ class ThreadScopedSettings:
     name: str
 
     def settings_target(self, view) -> tuple[AgentSettingsScope, str]:
-        project = Path(view.navigation_context.project_path).name
+        checkout = view.view_project() if hasattr(view, "view_project") else None
+        project = (
+            checkout.path.name
+            if checkout is not None
+            else Path(view.navigation_context.project_path).name
+        )
         scope: AgentSettingsScope = (
             ThreadSettingsScope(project, self.name)
             if project
@@ -236,10 +241,8 @@ class ChannelTarget(ChannelLike, HistoryRouted):
     history_kind = ChannelConversation
 
     def settings_target(self, view) -> tuple[AgentSettingsScope, str]:
-        project = Path(view.navigation_context.project_path).name
-        if not project:
-            return (GlobalSettingsScope(), "")
-        return (ChannelSettingsScope(project, self.name), "")
+        del view
+        return (ChannelSettingsScope(self.name), "")
 
 
 class DirectTarget(ThreadScopedSettings, HistoryRouted):

@@ -14,6 +14,7 @@ from agent_comms.execution.pi_vocabulary import LowThinkingLevel
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import (
     ChannelSettingsScope,
+    GlobalSettingsScope,
     ProjectSettingsScope,
     ThreadSettingsScope,
 )
@@ -97,9 +98,8 @@ def test_qt_agent_scope_form_flashes_the_setting_an_ancestor_changes(tmp_path: P
     app = _qt_app()
     core_settings = AgentSettings.at(tmp_path)
     project_scope = ProjectSettingsScope("agent-comms")
-    channel_scope = ChannelSettingsScope("agent-comms", "#comms")
     thread_scope = ThreadSettingsScope("agent-comms", "toad-qt")
-    projection = core_settings.projection(thread_scope, channel="#comms")
+    projection = core_settings.projection(thread_scope)
 
     chain = AgentSettingsChain(projection, lambda _s, _u: None)
     try:
@@ -129,17 +129,17 @@ def test_qt_agent_scope_form_flashes_the_setting_an_ancestor_changes(tmp_path: P
 async def test_textual_object_form_and_abstract_manager_use_formbridge(tmp_path: Path) -> None:
     set_base_config_type(ToadSettings)
     core_settings = AgentSettings.at(tmp_path)
+    global_scope = GlobalSettingsScope()
     project_scope = ProjectSettingsScope("agent-comms")
-    channel_scope = ChannelSettingsScope("agent-comms", "#comms")
     thread_scope = ThreadSettingsScope("agent-comms", "toad-qt")
-    projection = core_settings.projection(thread_scope, channel="#comms")
+    projection = core_settings.projection(thread_scope)
     chain = AgentSettingsChain(projection, lambda _s, _u: None)
 
+    global_state = chain.state_for(global_scope)
     project_state = chain.state_for(project_scope)
-    channel_state = chain.state_for(channel_scope)
     thread_state = chain.state_for(thread_scope)
 
-    rec1 = _ManagedRecord("r1", "Channel #comms", channel_state.scope_id)
+    rec1 = _ManagedRecord("r1", "Project agent-comms", project_state.scope_id)
     rec2 = _ManagedRecord("r2", "Thread toad-qt", thread_state.scope_id)
 
     clock_now = 100.0
@@ -173,15 +173,15 @@ async def test_textual_object_form_and_abstract_manager_use_formbridge(tmp_path:
             app.manager.edit_selected()
             assert app.manager.edited == ["r2"]
 
-            # Direct edit on Channel updates dirty marker; Project ancestor cascade fires
+            # Direct edit on Project updates dirty marker; Global ancestor cascade fires
             # ManagerScopeVisualTracker._on_registry_resolved_changed -> coalesced flash cohort
             # across BOTH the Textual manager rows AND Textual ObjectFormView!
-            channel_state.field("rule_gate.owner_prompts").edit(5)
+            project_state.field("rule_gate.owner_prompts").edit(5)
             await pilot.pause()
             assert "rule_gate.owner_prompts" in app.manager.dirty_fields_for(rec1)
             assert "●" in app.manager._scope_rows[rec1.scope_id]._label_text
 
-            project_state.field("thread.thinking_level").edit(LowThinkingLevel)
+            global_state.field("thread.thinking_level").edit(LowThinkingLevel)
             await pilot.pause()
             assert mgr_coordinator.is_flashing(rec1.scope_id)
             assert mgr_coordinator.is_flashing(rec2.scope_id)

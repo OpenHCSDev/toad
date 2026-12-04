@@ -41,28 +41,22 @@ async def test_view_menu_shows_one_settings_page_over_the_scope_chain(workspace)
         assert not any(entry.title.endswith(' settings') for entry in menu.entries)
         actions_widget = menu.entries[0].widget
         await ui.until(lambda: actions_widget._options.option_count > 0, why='channel right-click actions loaded')
-        project = ProjectSettingsScope(workspace.project.name)
-        scope = ChannelSettingsScope(project.project, '#settings')
+        scope = ChannelSettingsScope('#settings')
         state = view.configuration_state
         assert state.scope == scope
         settings_entry = menu.entries[1]
         page = settings_entry.widget
         menu.picker.value = settings_entry
         await ui.until(lambda: bool(page.query(Collapsible)), why='the settings sections')
-        # The page is the settings tree at the view's scope: each group a section, the agent
-        # section holding Core's agent settings for the same scope.
+        # The page is the settings tree at the view's own scope (no scope switcher dropdown).
         titles = [str(section.title) for section in page.query(Collapsible)]
         assert titles == ['Interface', 'Sidebar', 'Agent', 'Tool calls'], titles
         # Global-only sections and ui-hidden groups are omitted at non-global scopes.
         assert 'Notifications' not in titles and 'Layout' not in titles
-        # The channel's agent section holds only what Core reads at a channel: nothing. The live
-        # rule gate reads Global, Project and Thread (agent-comms #5362), so a channel shows no
-        # Core group rather than a field that never takes effect.
+        # The channel's agent section holds only what Core reads at a channel: nothing.
         await ui.until(lambda: page.agent_state() is not None, why="Core's agent settings")
         assert [group.path.value for group in page.agent_groups()] == []
-        assert page._scope_select.display is True
-        assert [value for _label, value in page._scope_select._options if value is not Select.NULL] == [
-            GlobalSettingsScope(), project, scope]
+        assert not hasattr(page, '_scope_select')
         ui_section = next(section for section in page.query(Collapsible) if str(section.title) == 'Interface')
         ui_section.collapsed = False
         await ui.until(lambda: any(part.field.path.value == 'ui.column_width' for part in ui_section.query(ObjectValueView)),
@@ -76,12 +70,6 @@ async def test_view_menu_shows_one_settings_page_over_the_scope_chain(workspace)
         assert width().editor.previewing
         assert not width().reset.display
         assert str(width().title.tooltip).startswith('Inherited from Global')
-        # The project's value reaches the channel, previewed visually and named in tooltip.
-        project_state = app.saved_settings.scope_settings(project.ancestry())
-        project_state.field('ui.column_width').edit(77)
-        await ui.until(lambda: width().editor.placeholder == '77', why='the project value inherited')
-        assert str(width().title.tooltip).startswith(f'Inherited from Project {project.project}')
-        assert not width().reset.display
         # An override at the channel scope shows the inline [↺] reset button.
         width().editor.value = '91'
         width().editor.finish()
@@ -89,19 +77,12 @@ async def test_view_menu_shows_one_settings_page_over_the_scope_chain(workspace)
         await ui.until(lambda: width().title.tooltip == 'Override for Channel #settings', why='override marked')
         assert width().reset.display
         assert not width().editor.previewing
-        assert project_state.get_resolved_value('ui.column_width') == 77
-        # Reset falls back to the inherited value, previewed again and hides reset.
+        # Reset falls back to the inherited Global value, previewed again and hides reset.
         await width().reset.act()
         assert state.parameters['ui.column_width'] is None
-        await ui.until(lambda: width().editor.placeholder == '77', why='reset restores the inherited preview')
+        await ui.until(lambda: width().editor.placeholder == '83', why='reset restores the inherited preview')
         assert not width().reset.display
-        assert str(width().title.tooltip).startswith(f'Inherited from Project {project.project}')
-        project_state.field('ui.column_width').reset()
-        # The scope selector shows another scope's layer on the same page.
-        page._scope_select.value = project
-        await ui.until(lambda: page.settings_state() is project_state, why='project scope on the page')
-        page._scope_select.value = scope
-        await ui.until(lambda: page.settings_state() is state, why='channel scope on the page')
+        assert str(width().title.tooltip).startswith('Inherited from Global')
         # A setting no scope may hold is the global one.
         global_field = state.field('notifications.enable_sounds')
         assert not global_field.allows_override

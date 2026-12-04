@@ -124,21 +124,20 @@ class SettingsSection(SideBarCollapsible):
 
 
 class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
-    """The Settings page in Textual: the scope selector, then each section of the chosen
-    scope as a collapsible holding its forms."""
+    """The Settings page in Textual: this view's scope header, then each section of that
+    object's scope as a collapsible holding its forms."""
 
     def __init__(self, view) -> None:
         super().__init__()
         self.init_settings(view.app, view)
-        # The blank state stays legal, but is never offered as a choice.
-        self._scope_select: NoBlankChoiceSelect[AgentSettingsScope] = NoBlankChoiceSelect((), compact=True)
+        self._scope_header = Static("", markup=False)
         self._sections = containers.VerticalScroll()
         self._drawn: list[tuple[str, list[Widget]]] = []
         self._forms: list[SectionFormView] = []
         self._agent_hosts: list[containers.VerticalGroup] = []
 
     def compose(self):
-        yield self._scope_select
+        yield self._scope_header
         yield self._sections
 
     @on(events.Mount)
@@ -152,23 +151,14 @@ class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
             self.workers.cancel_group(self, group)
         self.close_agent_settings_chain()
 
-    @on(Select.Changed)
-    def scope_selected(self, event: Select.Changed) -> None:
-        if event.select is self._scope_select and event.value is not Select.NULL:
-            event.stop()
-            self.select_scope(event.value)
-
     def settings_panel_alive(self) -> bool:
         return self.is_mounted
 
     def schedule_settings_persist(self, coro) -> None:
         self.run_worker(coro, group="settings-save", exclusive=False)
 
-    def show_scopes(self, scopes, selected, *, choosable: bool) -> None:
-        with self.prevent(Select.Changed):
-            self._scope_select.set_options([(scope.label, scope) for scope in scopes])
-            self._scope_select.value = selected
-        self._scope_select.display = choosable
+    def show_scope(self, scope: AgentSettingsScope) -> None:
+        self._scope_header.update(scope.label)
 
     def clear_sections(self) -> None:
         self._drawn, self._forms, self._agent_hosts = [], [], []

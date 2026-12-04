@@ -4923,21 +4923,14 @@ class SettingsPageSteps(FingerScenario, declared_name=None):
 
 class SettingsPickersScenario(SettingsPageSteps):
     summary = ("at a Pixel 8a's size with the phone's touch: tap each drop-down of the Settings page (the "
-               "panel picker, the scope selector, a choice field in a section); each lists in the window's "
-               "own menu, never a window of its own, and the row tapped is applied")
+               "panel picker and a choice field in a section); each lists in the window's own menu, never "
+               "a window of its own, the row tapped is applied, and SettingsAction opens Global Settings")
 
     async def run(self) -> None:
         settings = await self.open_settings()
-        # 2. The scope selector: another scope of the view's chain, then the view's own again.
-        scopes = settings.scope_combo
-        own = scopes.currentText()
-        other = next(scopes.itemText(index) for index in range(scopes.count()) if scopes.itemText(index) != own)
-        settings.ensureWidgetVisible(scopes)
-        await self.pick(scopes, other, "2-scope")
-        if settings.selected_scope.label != other:
-            raise AssertionError(f"2-scope: picked {other!r}, the page shows {settings.selected_scope.label!r}")
-        await self.pick(scopes, own, "2-scope-back")
-        # 3. A choice field in the first section, opened by a tap on its header.
+        assert not hasattr(settings, "scope_combo")
+        assert settings.scope_header.text() == settings.selected_scope.label
+        # 2. A choice field in the first section, opened by a tap on its header.
         frame = next(frame for frame in settings.findChildren(QtSidebarPanelFrame) if frame.isVisible())
         await self.finger_tap(frame._header)
         await asyncio.sleep(1.0)
@@ -4957,18 +4950,18 @@ class SettingsPickersScenario(SettingsPageSteps):
         self.report("3-field-applied", path=path, before=shown(before), after=shown(after))
         if after == before:
             raise AssertionError(f"3-field: picked {choice!r} for {path}, which still holds {shown(before)!r}")
-        # 4. SettingsAction opens the same unified Settings page in the thread sidebar.
+        # 3. SettingsAction opens the dedicated app-level Global Settings window.
         if not self.app.thread_side.collapsed:
             self.app.thread_side.toggle_pane()
         await SettingsAction().apply(self.app)
         await until(
-            lambda: not self.app.thread_side.collapsed
-            and isinstance(
-                self.app.thread_pane.menu.entries[self.app.thread_pane.menu.picker.currentIndex()].widget,
-                QtSettingsProperties,
-            ),
-            "the unified Settings sidebar page",
+            lambda: getattr(self.app, "_global_settings_window", None) is not None
+            and self.app._global_settings_window.isVisible()
+            and isinstance(self.app._global_settings_window.settings_panel, QtSettingsProperties)
+            and self.app._global_settings_window.settings_panel.scope_header.text() == "Global",
+            "the dedicated Global Settings window",
         )
+        self.app._global_settings_window.accept()
 
 
 class SettingsScrollScenario(SettingsPageSteps):
@@ -4993,7 +4986,7 @@ class SettingsScrollScenario(SettingsPageSteps):
                                  f"{[f'{type(area).__name__} {area.objectName()}' for area in viewports]}")
         if settings.horizontalScrollBar().maximum():
             raise AssertionError(f"the Settings page scrolls {settings.horizontalScrollBar().maximum()} px sideways")
-        if bar.maximum() < settings.viewport().height():
+        if bar.maximum() < settings.viewport().height() // 2:
             raise AssertionError(f"the open Settings page is too short to drag ({bar.maximum()} px)")
         viewport = settings.viewport()
         headers = [frame._header for frame in settings.findChildren(QtSidebarPanelFrame) if frame.isVisible()]

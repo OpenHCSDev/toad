@@ -18,6 +18,7 @@ from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.agent_settings import (
     AgentSettingsConfig,
     GlobalAgentSettings,
+    builtin_default_values,
     setting_groups,
     setting_paths,
 )
@@ -38,7 +39,10 @@ _CHAIN_IDS = itertools.count(1)
 @cache
 def _concrete_declarations() -> tuple[dict[str, ParameterInfo], dict[str, type]]:
     """Concrete ``ParameterInfo`` and owning group type per path on ``GlobalAgentSettings``."""
-    probe = ObjectState(GlobalAgentSettings(), scope_id="")
+    concrete_root = GlobalAgentSettings(
+        **{group.name: group.concrete_type() for group in setting_groups()}
+    )
+    probe = ObjectState(concrete_root, scope_id="")
     owners: dict[str, type] = {}
     for group in setting_groups():
         owners[group.name] = GlobalAgentSettings
@@ -126,6 +130,11 @@ class AgentScopeState(AgentChainState):
         self._authored_raw = {path: self.parameters.get(path) for path in setting_paths()}
         self.on_state_changed(self._state_changed)
 
+    @property
+    def visual_scope_id(self) -> str:
+        """Canonical Core ScopeKey used for visual scope colors ("" for Global, etc.)."""
+        return self.agent_scope.scope_id
+
     def field(self, path: str) -> AgentSettingField:
         return AgentSettingField(self, self.parameter_structure.path(path))
 
@@ -189,14 +198,11 @@ class AgentSettingsChain:
         self._registry_to_scope: dict[str, AgentSettingsScope] = {}
         self._registered: list[ObjectState] = []
 
-        defaults = GlobalAgentSettings()
+        defaults = builtin_default_values()
         self.defaults_state = ObjectState(AgentSettingsConfig(), scope_id=self._prefix)
-        for group in setting_groups():
-            group_value = getattr(defaults, group.name)
-            for field_name in group.plans:
-                self.defaults_state.update_parameter(
-                    f"{group.name}.{field_name}", getattr(group_value, field_name)
-                )
+        for dotted_path, default_value in defaults.items():
+            if default_value is not None:
+                self.defaults_state.update_parameter(dotted_path, default_value)
         self.defaults_state.mark_saved()
         ObjectStateRegistry.register(self.defaults_state)
         self._registered.append(self.defaults_state)

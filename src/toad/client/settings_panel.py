@@ -22,7 +22,11 @@ from typing import ClassVar
 
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
 from agent_comms.registry.agent_settings import setting_groups
-from agent_comms.registry.agent_settings_wire import AgentSettingsScope, ScopedSettingsProjection
+from agent_comms.registry.agent_settings_wire import (
+    AgentSettingsScope,
+    GlobalSettingsScope,
+    ScopedSettingsProjection,
+)
 from agent_comms.transport.request import CoreAccess
 from agent_comms.transport.tools.sidebar import CommsAgentSettingsTool, CommsSetAgentSettingsTool
 from formbridge.forms.parameter_form_service import ParameterFormService
@@ -58,15 +62,22 @@ class SettingsPanel(SectionDrawing):
     _chain: AgentSettingsChain | None
     _agent_text: str
 
-    def init_settings(self, app, view) -> None:
+    def init_settings(
+        self, app, view=None, *, scope: AgentSettingsScope | None = None
+    ) -> None:
         self._settings_app = app
         self._settings_view = view
-        self._scopes = view.settings_scopes()
-        self._selected = self._scopes[-1]
+        if view is not None:
+            self._scopes = view.settings_scopes()
+            self._selected = self._scopes[-1]
+        else:
+            target = scope or GlobalSettingsScope()
+            self._scopes = target.ancestry()
+            self._selected = target
         self._chain = None
         self._agent_text = self.loading_text
         self.section_state = SidebarState()
-        """Which sections are open, by title: kept while the page switches scope."""
+        """Which sections are open, by title."""
 
     def section_spec(self, title: str) -> PanelSpec:
         """The collapsible a section is framed in; a section opens closed."""
@@ -95,21 +106,14 @@ class SettingsPanel(SectionDrawing):
                 yield SettingsSection(field.label, parts)
 
     def show_page(self) -> None:
-        """Draw the scope selector and every section of the chosen scope."""
-        self.show_scopes(self._scopes, self._selected, choosable=len(self._scopes) > 1)
+        """Draw the scope header and every section of this object's scope."""
+        self.show_scope(self._selected)
         self.clear_sections()
         for section in self.sections():
             self.open_section(section.title)
             for part in section.parts:
                 part.draw(self)
         self.sections_drawn()
-
-    def select_scope(self, scope: AgentSettingsScope) -> None:
-        if scope == self._selected:
-            return
-        self.finish()
-        self._selected = scope
-        self.show_page()
 
     def agent_state(self) -> AgentScopeState | None:
         """Core's agent settings at the chosen scope, once Core answered."""
@@ -131,16 +135,15 @@ class SettingsPanel(SectionDrawing):
 
     def _observed(self) -> Observing:
         access = self._settings_app.coordination_access
-        root = self._settings_view.coordination_root
+        root = None if self._settings_view is None else self._settings_view.coordination_root
         return access.observing(root) if root is not None else access.open_current()
 
     def _core_access(self) -> CoreAccess:
         return self._observed().core
 
     def _read_agent_settings(self) -> ScopedSettingsProjection:
-        """The view's scoped projection, read from Core off the UI loop."""
-        scope, channel = self._settings_view.settings_target()
-        return self._core_access().call(CommsAgentSettingsTool(scope=scope.scope_id, channel=channel))
+        """This scope's projection, read from Core off the UI loop."""
+        return self._core_access().call(CommsAgentSettingsTool(scope=self._selected.scope_id))
 
     async def load_agent_settings(self) -> None:
         """Read the view's scoped projection from Core off the UI loop and hydrate the chain."""
@@ -161,11 +164,10 @@ class SettingsPanel(SectionDrawing):
         self.schedule_settings_persist(self._persist_edits(scope, updates))
 
     async def _persist_edits(self, scope: AgentSettingsScope, updates: dict[str, JsonValue]) -> None:
-        _target, channel = self._settings_view.settings_target()
         try:
             projection = await self.run_settings_thread(
                 lambda: self._core_access().call(
-                    CommsSetAgentSettingsTool(scope=scope.scope_id, values=updates, channel=channel)))
+                    CommsSetAgentSettingsTool(scope=scope.scope_id, values=updates)))
         except CLI_FAILURES as error:
             if self.settings_panel_alive():
                 self._settings_app.show_error(error, "Agent settings")
@@ -193,10 +195,8 @@ class SettingsPanel(SectionDrawing):
     def schedule_settings_persist(self, coro: Coroutine) -> None: ...
 
     @abstractmethod
-    def show_scopes(self, scopes: tuple[AgentSettingsScope, ...], selected: AgentSettingsScope,
-                    *, choosable: bool) -> None:
-        """The scope selector holding ``scopes`` at ``selected``, filled without announcing a
-        change and shown only when ``choosable``."""
+    def show_scope(self, scope: AgentSettingsScope) -> None:
+        """Display the read-only header naming the object scope this page edits."""
 
     @abstractmethod
     def clear_sections(self) -> None:
