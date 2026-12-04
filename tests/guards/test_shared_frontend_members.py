@@ -285,36 +285,44 @@ def test_the_qt_thread_views_share_their_column_scope_wave_and_queue_rows():
 
 def test_thread_sidebar_panel_family_owns_both_frontends_panels():
     from toad.client.changes_panel import ChangesPanelView
+    from toad.client.terminal_panel import TerminalPanelView
     from toad.qt.changes_panel import QtChangesPanel
     from toad.qt.context_panel import QtContextExplorer
     from toad.qt.plan_panel import QtPlan
     from toad.qt.project_panel import QtProjectPanel
+    from toad.qt.terminal_panel import QtTerminalPanel
     from toad.qt.thread_comms_panel import QtThreadCommsPanel
     from toad.thread_sidebar_declarations import (
         ChangesSidebarPanel,
         CommsSidebarPanel,
         DmSidebarPanel,
+        TerminalSidebarPanel,
         ThreadSidebarPanel,
     )
     from toad.widgets.changes_panel import ChangesPanel
     from toad.widgets.session_thread_panels import SessionPanel
+    from toad.widgets.terminal_panel import TerminalPanel
 
     declared = tuple(ThreadSidebarPanel.members_with(ThreadSidebarPanel))
     assert tuple(ThreadSidebarPanel.members_with(DmSidebarPanel)) == (
         CommsSidebarPanel,
         ChangesSidebarPanel,
+        TerminalSidebarPanel,
     )
     qt_panels = (
         QtThreadCommsPanel,
         QtPlan,
         QtProjectPanel,
         QtChangesPanel,
+        QtTerminalPanel,
         QtContextExplorer,
     )
     assert tuple(panel.panel_type for panel in qt_panels) == declared
     assert tuple(panel.panel_type for panel in SessionPanel.members_with(SessionPanel)) == declared
     assert issubclass(QtChangesPanel, ChangesPanelView)
     assert issubclass(ChangesPanel, ChangesPanelView)
+    assert issubclass(QtTerminalPanel, TerminalPanelView)
+    assert issubclass(TerminalPanel, TerminalPanelView)
 
 
 def test_animates_arrivals_is_shared_by_both_history_windows():

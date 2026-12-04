@@ -189,3 +189,78 @@ def test_shared_command_palette_and_open_in_menu_and_model_choice_ancestor(
         assert opened_dms == ["pi-worker"]
     finally:
         dialog.deleteLater()
+
+
+def test_shared_message_search_and_terminal_panel_owners(
+    qt_app: QApplication, tmp_path: Path
+) -> None:
+    from agent_comms.messaging.message_search_wire import MessageSearchHit, MessageSearchResult
+    from agent_comms.transport.tools.sidebar import CommsSearchMessagesTool
+    from toad.client.message_search import MessageSearchView
+    from toad.client.terminal_panel import TerminalPanelView
+    from toad.qt.message_search import QtMessageSearchDialog
+    from toad.qt.terminal_panel import QtTerminalPanel
+    from toad.screens.message_search import MessageSearchScreen
+    from toad.widgets.terminal_panel import TerminalPanel
+
+    assert issubclass(QtMessageSearchDialog, MessageSearchView)
+    assert issubclass(MessageSearchScreen, MessageSearchView)
+    assert issubclass(QtTerminalPanel, TerminalPanelView)
+    assert issubclass(TerminalPanel, TerminalPanelView)
+
+    opened_dms: list[str] = []
+
+    class FakeCore:
+        def call(self, request):
+            assert isinstance(request, CommsSearchMessagesTool)
+            return MessageSearchResult(
+                query=request.query,
+                target=request.target,
+                hits=(
+                    MessageSearchHit(
+                        seq=42,
+                        message_id="abc",
+                        sender="pi-worker",
+                        target="user",
+                        timestamp="2026-12-04T16:00:00Z",
+                        snippet="found the matching phrase here",
+                    ),
+                ),
+                scanned=10,
+            )
+
+    core = FakeCore()
+    app = SimpleNamespace(
+        project_dir=SimpleNamespace(path=tmp_path),
+        renderer=_DummyRenderer(),
+        preparation=_ImmediatePrep(),
+        open_direct_messages=opened_dms.append,
+        coordination_access=SimpleNamespace(open_current=lambda: SimpleNamespace(core=core)),
+    )
+
+    async def exercise() -> None:
+        dlg = QtMessageSearchDialog(app, parent=None)
+        try:
+            dlg.query_input.setText("matching phrase")
+            await dlg.execute_search("matching phrase", dlg._core, app.preparation.run_thread)
+            assert dlg.results.count() == 1
+            assert "pi-worker" in dlg.results.item(0).text()
+            dlg._open_selected()
+            assert opened_dms == ["pi-worker"]
+        finally:
+            dlg.deleteLater()
+
+        term = QtTerminalPanel(app)
+        try:
+            await term.start_shell()
+            await term.send_input("echo PTY_SMOKE_OK\r")
+            for _ in range(30):
+                await asyncio.sleep(0.1)
+                if "PTY_SMOKE_OK" in term.screen_view.toPlainText():
+                    break
+            assert "PTY_SMOKE_OK" in term.screen_view.toPlainText()
+        finally:
+            await term.close_shell()
+            term.deleteLater()
+
+    asyncio.run(exercise())

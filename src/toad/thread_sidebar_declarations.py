@@ -69,6 +69,14 @@ class ChangesSidebarPanel(DmSidebarPanel):
     flex = True
 
 
+class TerminalSidebarPanel(DmSidebarPanel):
+    """Embedded interactive PTY shell anchored to the viewed thread's checkout."""
+
+    heading = "Terminal"
+    collapsed = True
+    flex = True
+
+
 class ContextSidebarPanel(ThreadSidebarPanel):
     heading = "Context"
 

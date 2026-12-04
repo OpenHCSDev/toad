@@ -20,6 +20,9 @@ from agent_comms.projects.checkout_changes_wire import (
     CreatePullRequestCheckoutAction,
     DiffScope,
     PushCheckoutAction,
+    RemoveWorktreeCheckoutAction,
+    RestoreSnapshotCheckoutAction,
+    SaveSnapshotCheckoutAction,
     WorkingTreeDiffScope,
 )
 from agent_comms.transport.tools.sidebar import (
@@ -96,6 +99,15 @@ class ChangesPanelView:
 
     def create_pr_action(self, title: str = "", body: str = "") -> CreatePullRequestCheckoutAction:
         return CreatePullRequestCheckoutAction(title=title, body=body)
+
+    def save_snapshot_action(self, label: str = "") -> SaveSnapshotCheckoutAction:
+        return SaveSnapshotCheckoutAction(label=label)
+
+    def restore_snapshot_action(self, ref: str) -> RestoreSnapshotCheckoutAction:
+        return RestoreSnapshotCheckoutAction(ref=ref)
+
+    def remove_worktree_action(self) -> RemoveWorktreeCheckoutAction:
+        return RemoveWorktreeCheckoutAction()
 
     @staticmethod
     def format_header(changes: CheckoutChanges) -> str:

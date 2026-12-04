@@ -15,10 +15,12 @@ from toad.thread_sidebar_declarations import (
     ContextSidebarPanel,
     PlanSidebarPanel,
     ProjectSidebarPanel,
+    TerminalSidebarPanel,
     ThreadSidebarPanelBody,
 )
 from toad.plan import PlanItem
 from toad.widgets.changes_panel import ChangesPanel
+from toad.widgets.terminal_panel import TerminalPanel
 from toad.widgets.context_explorer import ContextExplorer
 from toad.widgets.plan import Plan
 from toad.widgets.project_panel import ProjectPanel, RestorableProjectPanel
@@ -119,6 +121,13 @@ class ChangesSessionPanel(ThreadDetailsPanel, SessionPanel[ChangesPanel]):
 
     def make_widget(self, screen: MainScreen) -> ChangesPanel:
         return ChangesPanel(screen.project_path.path)
+
+
+class TerminalSessionPanel(ThreadDetailsPanel, SessionPanel[TerminalPanel]):
+    panel_type = TerminalSidebarPanel
+
+    def make_widget(self, screen: MainScreen) -> TerminalPanel:
+        return TerminalPanel(screen.project_path.path)
 
 
 class ContextSessionPanel(SessionPanel):

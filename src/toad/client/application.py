@@ -561,6 +561,11 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost):
         self.show_info("Command palette is not yet available on this frontend.",
                        "Command palette")
 
+    async def open_message_search(self) -> None:
+        """Open full-text message search across channels and DMs."""
+        self.show_info("Message search is not yet available on this frontend.",
+                       "Search messages")
+
     def active_checkout_path(self) -> Path:
         """Checkout path of the currently viewed thread/session, falling back to project_dir."""
         sessions = getattr(self, "workspace_sessions", None)

@@ -42,6 +42,9 @@ class ChangesPanel(ChangesPanelView, SidebarPanelWidget, Vertical):
             yield Button("Commit", id="changes-commit")
             yield Button("Push", id="changes-push")
             yield Button("Open PR", id="changes-pr")
+            yield Button("Snapshot", id="changes-snapshot")
+            yield Button("Restore", id="changes-restore")
+            yield Button("Remove WT", id="changes-remove-wt")
         yield Static("", id="changes-status")
 
     def _core(self) -> object | None:
@@ -116,6 +119,40 @@ class ChangesPanel(ChangesPanelView, SidebarPanelWidget, Vertical):
         self.run_worker(
             self.execute_action(
                 self._core, self.app.preparation.run_thread, self.create_pr_action(title=title)
+            ),
+            group="changes-action",
+        )
+
+    @on(Button.Pressed, "#changes-snapshot")
+    def _on_snapshot_pressed(self) -> None:
+        label = self.query_one("#changes-commit-input", Input).value.strip() or "Manual snapshot"
+        self.run_worker(
+            self.execute_action(
+                self._core, self.app.preparation.run_thread, self.save_snapshot_action(label)
+            ),
+            group="changes-action",
+        )
+
+    @on(Button.Pressed, "#changes-restore")
+    def _on_restore_pressed(self) -> None:
+        changes = self.current_changes
+        if changes is None or not changes.snapshots:
+            self.present_changes_error("No saved snapshots for this checkout.")
+            return
+        self.run_worker(
+            self.execute_action(
+                self._core,
+                self.app.preparation.run_thread,
+                self.restore_snapshot_action(changes.snapshots[0].ref),
+            ),
+            group="changes-action",
+        )
+
+    @on(Button.Pressed, "#changes-remove-wt")
+    def _on_remove_wt_pressed(self) -> None:
+        self.run_worker(
+            self.execute_action(
+                self._core, self.app.preparation.run_thread, self.remove_worktree_action()
             ),
             group="changes-action",
         )

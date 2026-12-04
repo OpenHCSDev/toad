@@ -1506,6 +1506,13 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         dialog = QtCommandPaletteDialog(self)
         dialog.show()
 
+    async def open_message_search(self) -> None:
+        """Qt override of `ClientApplication.open_message_search`. Opens the
+        shared-UX `QtMessageSearchDialog` over `MessageSearchView`."""
+        from toad.qt.message_search import QtMessageSearchDialog
+        dialog = QtMessageSearchDialog(self)
+        dialog.show()
+
     async def edit_settings(self) -> None:
         """Qt override of `ClientApplication.edit_settings`: open the dedicated app-level
         Global Settings window (separate from a view's right-sidebar object inspector)."""
