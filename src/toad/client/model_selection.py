@@ -102,7 +102,7 @@ class RankedModel:
     def plain_label(self) -> str:
         prefix = "✓ " if self.is_current else "  "
         recent = " · recent" if self.is_recent else ""
-        detail = f" · {self.choice.value}" if self.choice.value != self.choice.name else ""
+        detail = f" · {self.choice.value}" if self.choice.value not in self.choice.name else ""
         fork_tag = " · ↪ forks" if self.will_fork else ""
         return f"{prefix}{self.choice.name}{recent}{detail}{fork_tag}"
 
@@ -193,6 +193,11 @@ class ModelSelectionCore:
     ) -> None:
         """Show ``rows``, the row at ``highlighted_index`` highlighted."""
 
+    def empty_summary(self) -> str:
+        if not self.choices and self.model_state.pending:
+            return f"Loading {self.choice_name}…"
+        return super().empty_summary()
+
     def group_rank(self, model: ModelChoice) -> int:
         """Where ``model``'s group sorts; a picker that groups nothing has one group."""
         return 0
@@ -238,6 +243,9 @@ class ModelSelectionCore:
             return True
         return False
 
+    def empty_summary(self) -> str:
+        return f"No matching {self.choice_name}"
+
     def rank_models(self, query: str) -> tuple[list[RankedModel], str]:
         """Filter and rank `self.choices` against `query`, returning `(ranked, summary)`."""
         terms = query.casefold().split()
@@ -272,7 +280,7 @@ class ModelSelectionCore:
             ordering = "best matches" if terms else "recent first" if recent else "current first"
             summary = f"{len(ranked)} / {len(models)} {self.choice_name} · {ordering}"
         else:
-            summary = f"No matching {self.choice_name}"
+            summary = self.empty_summary()
         return ranked, summary
 
 
@@ -447,7 +455,9 @@ class PickingModel(PickStep):
         return state.forks(value)
 
     def group_rank(self, state: ThreadModelState, model: ModelChoice) -> int:
-        return state.groups[model.value]
+        group = state.groups[model.value]
+        current_group = state.groups.get(state.current)
+        return -1 if group == current_group else group
 
     def rows(self, state: ThreadModelState, ranked: list[RankedModel]) -> list[PickerRow]:
         """Ranking keeps each CLI's models together, so its heading goes above the first."""
@@ -551,6 +561,11 @@ class ThreadModelSelection(ModelSelectionCore):
 
     def forks(self, model_id: str) -> bool:
         return self.step.forks(self.model_state, model_id)
+
+    def empty_summary(self) -> str:
+        if not self.choices and self.model_state.pending:
+            return f"Loading {self.choice_name}…"
+        return super().empty_summary()
 
     def group_rank(self, model: ModelChoice) -> int:
         return self.step.group_rank(self.model_state, model)

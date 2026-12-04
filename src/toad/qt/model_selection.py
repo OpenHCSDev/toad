@@ -104,6 +104,8 @@ class QtModelSelection(
         self.count_label = QLabel("", self)
         self.option_list = QListWidget(self)
         self.option_list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.option_list.setTextElideMode(Qt.TextElideMode.ElideMiddle)
+        self.option_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.option_list.currentRowChanged.connect(self._on_row_highlighted)
         self.option_list.itemClicked.connect(self._on_item_activated)
         self.option_list.itemActivated.connect(self._on_item_activated)

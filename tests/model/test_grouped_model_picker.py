@@ -158,3 +158,61 @@ async def test_apply_thread_model_choice_passes_worker_group(monkeypatch) -> Non
     for work in picking.scheduled:
         await work()
     assert recorded == [("thread-scope", "antigravity/gemini-4-neon")]
+
+
+def test_model_picker_ranks_current_provider_first_deduplicates_id_and_shows_loading() -> None:
+    from types import SimpleNamespace
+    from agent_comms.installer.model_listing import CatalogChoice, CliModels, ListedModels, ListingModels
+    from toad.client.model_selection import RankedModel, ThreadModelSelection, ThreadModelState
+
+    dedup = CatalogChoice(
+        name="AionLabs: Aion 3.5 (openrouter/aion-labs/aion-3.5)",
+        value="openrouter/aion-labs/aion-3.5",
+    )
+    assert RankedModel(dedup, is_current=False, is_recent=False, will_fork=True).plain_label == (
+        "  AionLabs: Aion 3.5 (openrouter/aion-labs/aion-3.5) · ↪ forks"
+    )
+    plain = CatalogChoice(name="Gem B", value="antigravity/gem-b")
+    assert RankedModel(plain, is_current=True, is_recent=False, will_fork=False).plain_label == (
+        "✓ Gem B · antigravity/gem-b"
+    )
+
+    pi = CliModels(name="Pi", login=("pi",), listing=ListedModels(models=(dedup,)))
+    agy = CliModels(
+        name="Antigravity",
+        login=("agy",),
+        listing=ListedModels(models=(
+            CatalogChoice(name="Gemini 3", value="antigravity/gemini-3"),
+            CatalogChoice(name="Gemini 4 Neon", value="antigravity/gemini-4-neon"),
+        )),
+    )
+    from agent_comms.registry.thread_model import DeclaredModel
+    cfg = SimpleNamespace(
+        model="antigravity/gemini-4-neon",
+        declared_model=DeclaredModel("antigravity/gemini-4-neon"),
+    )
+
+    class DummyPicker(ThreadModelSelection):
+        selection_active = True
+        def search_query(self): return ""
+        def restart_search(self): pass
+        def highlighted_model_id(self): return None
+        def present_filtered_models(self, rows, highlighted_index, summary): pass
+        def choose_pick(self, pick): pass
+
+    picker = DummyPicker()
+    picker.init_model_selection()
+    picker.model_state = ThreadModelState(instances=(pi, agy), configuration=cfg)
+    ranked, summary = picker.rank_models("")
+    rows = picker.rows(ranked)
+    assert summary.endswith("current first"), summary
+    assert ranked[0].choice.value == "antigravity/gemini-4-neon"
+    assert rows[0].text == "Antigravity"
+    assert rows[1].entry.is_current
+
+    picker.model_state = ThreadModelState(
+        instances=(CliModels(name="Pi", login=("pi",), listing=ListingModels()),),
+        configuration=cfg,
+    )
+    _, pending_summary = picker.rank_models("")
+    assert pending_summary == "Loading models…", pending_summary
