@@ -21,6 +21,11 @@ from toad.client.application_actions import (
     YieldingKey,
 )
 from toad.widgets.comms_transfer import Transfer, Transfers
+from toad.client.command_palette import (
+    CommandPaletteState,
+    CommandPaletteView,
+    run_palette_item,
+)
 from toad.sidebar_placement import LeftSidebarEdge, RightSidebarEdge, SidebarEdge
 
 if TYPE_CHECKING:
@@ -119,20 +124,22 @@ class VimRightSidebarAction(VimSidebarAction):
     side = RightSidebarEdge
 
 
-class ApplicationCommands(Provider):
-    """Discovery and search derive the same capability view; no command roster."""
+class ApplicationCommands(CommandPaletteView, Provider):
+    """Discovery and search derive the same shared `CommandPaletteState` as Qt."""
 
     async def search(self, query: str) -> Hits:
         matcher = self.matcher(query)
-        for command, label in ApplicationAction.palette(self.app):
-            if score := matcher.match(label):
+        for item in CommandPaletteState.entries(self.app):
+            text = f"[{item.category}] {item.label}" if item.category != "Action" else item.label
+            if score := matcher.match(text):
                 yield Hit(
                     score,
-                    matcher.highlight(label),
-                    partial(command.apply, self.app),
-                    help=command.summary(),
+                    matcher.highlight(text),
+                    partial(run_palette_item, item),
+                    help=item.description,
                 )
 
     async def discover(self) -> Hits:
-        for command, label in ApplicationAction.palette(self.app):
-            yield DiscoveryHit(label, partial(command.apply, self.app), help=command.summary())
+        for item in CommandPaletteState.entries(self.app):
+            text = f"[{item.category}] {item.label}" if item.category != "Action" else item.label
+            yield DiscoveryHit(text, partial(run_palette_item, item), help=item.description)

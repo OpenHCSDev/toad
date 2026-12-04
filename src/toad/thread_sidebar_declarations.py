@@ -61,6 +61,14 @@ class ProjectSidebarPanel(ThreadSidebarPanel):
     flex = True
 
 
+class ChangesSidebarPanel(DmSidebarPanel):
+    """Live git status, changed files, unified diff, and commit/push/PR actions."""
+
+    heading = "Changes"
+    collapsed = True
+    flex = True
+
+
 class ContextSidebarPanel(ThreadSidebarPanel):
     heading = "Context"
 

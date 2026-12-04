@@ -38,6 +38,7 @@ from toad.client.model_selection import (
     RankedModel,
     ResetsHighlight,
     RowPresenter,
+    ThreadModelChoiceView,
     ThreadModelPick,
     ThreadModelSelection,
     ThreadModelState,
@@ -311,12 +312,13 @@ class QtModelChoiceDialog(PresentedWindow, QDialog, DismissibleContract, metacla
         self.selection.open_selection()
 
 
-class QtThreadModelChoiceDialog(QtModelChoiceDialog):
+class QtThreadModelChoiceDialog(ThreadModelChoiceView, QtModelChoiceDialog):
     """The thread tab's picker dialog: it closes on a pick, the model with its options."""
 
     def __init__(
         self, model_state: ThreadModelState, history_scope: str, parent: QWidget | None = None,
     ) -> None:
+        self.bind_thread_model_choice(model_state, history_scope)
         super().__init__(
             lambda dialog: QtThreadModelSelection(
                 model_state,

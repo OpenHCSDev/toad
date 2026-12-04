@@ -1499,6 +1499,13 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         dialog = QtKeymapScreen(self, focused)
         dialog.show()
 
+    async def open_command_palette(self) -> None:
+        """Qt override of `ClientApplication.open_command_palette`. Opens the
+        shared-UX `QtCommandPaletteDialog` over `CommandPaletteState`."""
+        from toad.qt.command_palette import QtCommandPaletteDialog
+        dialog = QtCommandPaletteDialog(self)
+        dialog.show()
+
     async def edit_settings(self) -> None:
         """Qt override of `ClientApplication.edit_settings`: open the dedicated app-level
         Global Settings window (separate from a view's right-sidebar object inspector)."""

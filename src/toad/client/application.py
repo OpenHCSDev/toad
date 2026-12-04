@@ -17,6 +17,7 @@ import time
 from abc import abstractmethod
 from collections.abc import Awaitable, Iterable
 from functools import cached_property, partial
+from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 from agent_comms.display_order import ThreadSort
@@ -554,6 +555,23 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost):
         """Browse and change keybindings. Textual pushes `KeymapScreen`; Qt stub notice."""
         self.show_info("Keymap browser is not yet available on this frontend.",
                        "Keymap")
+
+    async def open_command_palette(self) -> None:
+        """Open the fuzzy command palette (actions + quick thread/channel jumps)."""
+        self.show_info("Command palette is not yet available on this frontend.",
+                       "Command palette")
+
+    def active_checkout_path(self) -> Path:
+        """Checkout path of the currently viewed thread/session, falling back to project_dir."""
+        sessions = getattr(self, "workspace_sessions", None)
+        if sessions is not None:
+            owner = getattr(sessions, "navigation_owner", None)
+            if callable(owner):
+                nav = owner()
+                view_proj = getattr(nav, "view_project", None)
+                if callable(view_proj) and (proj := view_proj()) is not None:
+                    return proj.path
+        return self.session_navigation.selected_project().path
 
     @property
     def welcome_hints(self) -> str:

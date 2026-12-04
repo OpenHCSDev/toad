@@ -50,6 +50,7 @@ from toad.client.session_tracker import SidebarState
 from toad.client.sidebar_filter import SidebarFilter
 from toad.client.sidebar_panels import ActionPropertiesPanel, ViewActionsPanel
 from toad.qt.command_form import QtCommandForm
+from toad.qt.changes_panel import QtChangesPanel
 from toad.qt.context_panel import QtContextExplorer
 from toad.qt.menu import QtMenuRow, platform_input
 from toad.qt.metrics import delete_layout_widgets
@@ -516,8 +517,10 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
         # `ContextSessionPanel.intents`.
         self._context_intents: dict[SessionIdentity, ContextTreeIntent] = {}
         self._context_panel = QtContextExplorer(app, self._context_intents, self)
+        self._changes_panel = QtChangesPanel(app, self)
         bodies = {panel.panel_type: panel for panel in (
-            self._comms_panel, self._plan_panel, self._context_panel, self._project_panel)}
+            self._comms_panel, self._plan_panel, self._project_panel,
+            self._changes_panel, self._context_panel)}
         # Each body is parented to this pane but no layout holds it until the menu adopts it
         # as a page; a shown child with no layout draws at the pane's top-left over the band
         # (the Project file tree did, on the phone). The menu shows a body when it adopts it.
@@ -551,6 +554,7 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
         self._view, self._shown_revision = view, revision
         self._comms_panel.bind(view)
         self._plan_panel.bind(view)
+        self._changes_panel.bind(view)
         self._context_panel.bind(view)
         self._project_panel.show_project((view.view_project() or self.app.project_dir).path)
         if listed:
@@ -609,4 +613,5 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
 
     def present(self) -> None:
         self._comms_panel.present()
+        self._changes_panel.present()
         self._context_panel.present()

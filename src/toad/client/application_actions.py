@@ -278,6 +278,10 @@ class TransferMenu(MenuBranch):
     branch_title = "Import / Export"
 
 
+class OpenInMenu(MenuBranch):
+    branch_title = "Open in"
+
+
 @dataclass(frozen=True)
 class ApplicationMenuBranch:
     """One auto-discovered nested submenu in ``ApplicationAction.menu_tree``."""
@@ -496,6 +500,55 @@ class TransferMenuAction(TransferMenu, OpensWindow, ApplicationAction):
 
     async def apply(self, app: ClientApplication) -> None:
         app.open_transfer(self.kind)
+
+
+class CommandPaletteAction(OpensWindow, ApplicationAction, declared_name="open_command_palette"):
+    """Search and run any command or jump to a thread or channel."""
+
+    title = "Command palette"
+    keys = {InputMode: ("ctrl+k",)}
+    show = True
+
+    async def apply(self, app: ClientApplication) -> None:
+        await app.open_command_palette()
+
+
+class _OpenCheckoutAction(OpenInMenu, ApplicationAction, declared_name=None):
+    """Open the active checkout in an external tool (terminal, editor, or file manager)."""
+
+    open_kind: ClassVar[str] = ""
+    show = True
+
+    async def apply(self, app: ClientApplication) -> None:
+        from toad.client.command_palette import open_checkout_in
+
+        try:
+            notice = open_checkout_in(self.open_kind, app.active_checkout_path())
+        except (OSError, ValueError) as error:
+            app.show_error(error, self.title or "Open in")
+            return
+        app.show_info(notice, self.title or "Open in")
+
+
+class OpenInTerminalAction(_OpenCheckoutAction):
+    """Open a terminal in the active checkout or worktree."""
+
+    title = "Terminal"
+    open_kind = "terminal"
+
+
+class OpenInEditorAction(_OpenCheckoutAction):
+    """Open the active checkout or worktree in $VISUAL / $EDITOR."""
+
+    title = "Editor"
+    open_kind = "editor"
+
+
+class OpenInFilesAction(_OpenCheckoutAction):
+    """Open the active checkout or worktree in the system file manager."""
+
+    title = "File manager"
+    open_kind = "files"
 
 
 class SettingsAction(OpensWindow, ApplicationAction):

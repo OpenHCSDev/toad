@@ -1,0 +1,288 @@
+"""Qt Changes sidebar panel over the shared ``ChangesPanelView`` owner.
+
+Displays branch metadata, Working tree / Branch vs main scope toggle, changed file list,
+color-coded unified diff view, and Commit / Push / Open PR actions wired directly to Core's
+``CommsCheckoutChangesTool`` and ``CommsCheckoutActionTool``.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from functools import partial
+from pathlib import Path
+
+from agent_comms.projects.checkout_changes_wire import (
+    CheckoutChanges,
+    DiffScope,
+)
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QFont, QSyntaxHighlighter, QTextCharFormat
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QPlainTextEdit,
+    QPushButton,
+    QSplitter,
+    QVBoxLayout,
+    QWidget,
+)
+from ui_theme.scheme import (
+    AccentColour,
+    BackgroundColour,
+    ErrorColour,
+    FloatToneColour,
+    ForegroundColour,
+    MutedColour,
+    RuleColour,
+    SuccessColour,
+)
+
+from toad.client.changes_panel import ChangesPanelView
+from toad.qt.metrics import UiGap
+from toad.thread_sidebar_declarations import ChangesSidebarPanel, ThreadSidebarPanelBody
+
+
+class _UnifiedDiffHighlighter(QSyntaxHighlighter):
+    """Lightweight unified-diff syntax coloring driven by the live theme renderer."""
+
+    def __init__(self, document, renderer) -> None:
+        super().__init__(document)
+        self._renderer = renderer
+        self._added = QTextCharFormat()
+        self._removed = QTextCharFormat()
+        self._hunk = QTextCharFormat()
+        self._header = QTextCharFormat()
+        self.apply_theme()
+
+    def apply_theme(self) -> None:
+        self._added.setForeground(QColor(self._renderer.theme(SuccessColour)))
+        self._removed.setForeground(QColor(self._renderer.theme(ErrorColour)))
+        self._hunk.setForeground(QColor(self._renderer.theme(AccentColour)))
+        self._header.setForeground(QColor(self._renderer.theme(MutedColour)))
+        self._header.setFontWeight(QFont.Weight.Bold)
+        self.rehighlight()
+
+    def highlightBlock(self, text: str) -> None:  # noqa: N802 - Qt virtual method name
+        if text.startswith("+++") or text.startswith("---") or text.startswith("diff --git"):
+            self.setFormat(0, len(text), self._header)
+        elif text.startswith("+"):
+            self.setFormat(0, len(text), self._added)
+        elif text.startswith("-"):
+            self.setFormat(0, len(text), self._removed)
+        elif text.startswith("@@"):
+            self.setFormat(0, len(text), self._hunk)
+
+
+class QtChangesPanel(ThreadSidebarPanelBody, ChangesPanelView, QWidget):
+    """Qt right-sidebar Changes & Diff panel inheriting shared ``ChangesPanelView``."""
+
+    panel_type = ChangesSidebarPanel
+    _FILE_ROLE = Qt.ItemDataRole.UserRole
+
+    def __init__(self, app, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowFlags(Qt.WindowType.Widget)
+        self._app = app
+        self._view = None
+        self._tasks: set[asyncio.Task] = set()
+        self.init_changes_view(app.project_dir.path)
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(UiGap.tight)
+
+        self.header_label = QLabel("Loading changes…", self)
+        self.header_label.setObjectName("toad-changes-header")
+        self.header_label.setWordWrap(True)
+        outer.addWidget(self.header_label)
+
+        scope_bar = QHBoxLayout()
+        scope_bar.setContentsMargins(0, 0, 0, 0)
+        scope_bar.setSpacing(UiGap.tight)
+        self.scope_buttons: dict[type[DiffScope], QPushButton] = {}
+        for scope in self.DIFF_SCOPES:
+            btn = QPushButton(scope.title, self)
+            btn.setCheckable(True)
+            btn.setChecked(scope is self.diff_scope)
+            btn.clicked.connect(partial(self._pick_scope, scope))
+            self.scope_buttons[scope] = btn
+            scope_bar.addWidget(btn)
+        self.refresh_button = QPushButton("↻", self)
+        self.refresh_button.setToolTip("Refresh git status and diff")
+        self.refresh_button.setFixedWidth(28)
+        self.refresh_button.clicked.connect(self.refresh_changes)
+        scope_bar.addStretch(1)
+        scope_bar.addWidget(self.refresh_button)
+        outer.addLayout(scope_bar)
+
+        splitter = QSplitter(Qt.Orientation.Vertical, self)
+        self.file_list = QListWidget(splitter)
+        self.file_list.setObjectName("toad-changes-files")
+        self.file_list.currentItemChanged.connect(self._on_file_selected)
+        self.diff_view = QPlainTextEdit(splitter)
+        self.diff_view.setObjectName("toad-changes-diff")
+        self.diff_view.setReadOnly(True)
+        self.diff_view.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        mono = QFont("monospace")
+        mono.setStyleHint(QFont.StyleHint.Monospace)
+        self.diff_view.setFont(mono)
+        self._highlighter = _UnifiedDiffHighlighter(self.diff_view.document(), app.renderer)
+        splitter.addWidget(self.file_list)
+        splitter.addWidget(self.diff_view)
+        splitter.setStretchFactor(0, 1)
+        splitter.setStretchFactor(1, 3)
+        outer.addWidget(splitter, 1)
+
+        commit_bar = QHBoxLayout()
+        commit_bar.setContentsMargins(0, 0, 0, 0)
+        commit_bar.setSpacing(UiGap.tight)
+        self.commit_input = QLineEdit(self)
+        self.commit_input.setPlaceholderText("Commit message…")
+        self.commit_input.returnPressed.connect(self._on_commit)
+        self.commit_button = QPushButton("Commit", self)
+        self.commit_button.clicked.connect(self._on_commit)
+        commit_bar.addWidget(self.commit_input, 1)
+        commit_bar.addWidget(self.commit_button)
+        outer.addLayout(commit_bar)
+
+        actions_bar = QHBoxLayout()
+        actions_bar.setContentsMargins(0, 0, 0, 0)
+        actions_bar.setSpacing(UiGap.tight)
+        self.push_button = QPushButton("Push", self)
+        self.push_button.clicked.connect(self._on_push)
+        self.pr_button = QPushButton("Open PR", self)
+        self.pr_button.clicked.connect(self._on_create_pr)
+        actions_bar.addWidget(self.push_button)
+        actions_bar.addWidget(self.pr_button)
+        actions_bar.addStretch(1)
+        outer.addLayout(actions_bar)
+
+        self.status_label = QLabel("", self)
+        self.status_label.setObjectName("toad-changes-status")
+        self.status_label.setWordWrap(True)
+        self.status_label.setVisible(False)
+        outer.addWidget(self.status_label)
+
+        app.renderer.themed(self, self._paint_theme)
+
+    def _paint_theme(self) -> None:
+        r = self._app.renderer
+        fg = r.theme(ForegroundColour)
+        muted = r.theme(MutedColour)
+        bg = r.theme(BackgroundColour)
+        surface = r.theme(FloatToneColour)
+        rule = r.theme(RuleColour)
+        accent = r.theme(AccentColour)
+        self.setStyleSheet(
+            f"#toad-changes-header {{ color: {fg}; font-weight: bold; }}"
+            f"#toad-changes-status {{ color: {muted}; }}"
+            f"#toad-changes-files, #toad-changes-diff {{ background: {bg}; color: {fg};"
+            f" border: 1px solid {rule}; border-radius: 4px; }}"
+            f"QPushButton {{ background: {surface}; color: {fg}; border: 1px solid {rule};"
+            f" border-radius: 4px; padding: 3px 8px; }}"
+            f"QPushButton:checked {{ border-color: {accent}; font-weight: bold; }}"
+        )
+        self._highlighter.apply_theme()
+
+    def _core(self) -> object | None:
+        access = self._app.coordination_access
+        if self._view is not None and getattr(self._view, "coordination_root", None):
+            observed = access.observing(self._view.coordination_root)
+            if observed is not None and observed.core is not None:
+                return observed.core
+        current = access.open_current()
+        return current.core if current is not None else None
+
+    def _spawn(self, coro) -> None:
+        task = asyncio.ensure_future(coro)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    def bind(self, view) -> None:
+        self._view = view
+        checkout = (view.view_project() or self._app.project_dir).path
+        changed = self.set_checkout(checkout)
+        if self.isVisible() and (changed or self.current_changes is None):
+            self.refresh_changes()
+
+    def showEvent(self, event) -> None:  # noqa: N802 - Qt virtual method name
+        super().showEvent(event)
+        self.refresh_changes()
+
+    def present(self) -> None:
+        if self.isVisible():
+            self.refresh_changes()
+
+    def refresh_changes(self) -> None:
+        self._spawn(self.load_changes(self._core, self._app.preparation.run_thread))
+
+    def _pick_scope(self, scope: type[DiffScope]) -> None:
+        for member, button in self.scope_buttons.items():
+            button.setChecked(member is scope)
+        if self.set_diff_scope(scope):
+            self.refresh_changes()
+
+    def _on_file_selected(self, current: QListWidgetItem | None, _prev) -> None:
+        if current is None:
+            return
+        path = str(current.data(self._FILE_ROLE) or "")
+        if self.set_selected_file(path):
+            self.refresh_changes()
+
+    def _on_commit(self) -> None:
+        message = self.commit_input.text().strip()
+        if not message:
+            self.present_changes_error("Enter a commit message first.")
+            return
+        self.commit_input.clear()
+        self._spawn(
+            self.execute_action(
+                self._core, self._app.preparation.run_thread, self.commit_action(message)
+            )
+        )
+
+    def _on_push(self) -> None:
+        self._spawn(
+            self.execute_action(
+                self._core, self._app.preparation.run_thread, self.push_action()
+            )
+        )
+
+    def _on_create_pr(self) -> None:
+        title = self.commit_input.text().strip()
+        self._spawn(
+            self.execute_action(
+                self._core, self._app.preparation.run_thread, self.create_pr_action(title=title)
+            )
+        )
+
+    def present_changes(self, changes: CheckoutChanges) -> None:
+        self.header_label.setText(self.format_header(changes))
+        self.file_list.blockSignals(True)
+        try:
+            self.file_list.clear()
+            all_item = QListWidgetItem(f"All changed files ({len(changes.files)})")
+            all_item.setData(self._FILE_ROLE, "")
+            self.file_list.addItem(all_item)
+            selected_row = 0
+            for idx, entry in enumerate(changes.files, start=1):
+                item = QListWidgetItem(self.format_file_row(entry))
+                item.setData(self._FILE_ROLE, entry.path)
+                self.file_list.addItem(item)
+                if entry.path == changes.selected_path:
+                    selected_row = idx
+            self.file_list.setCurrentRow(selected_row)
+        finally:
+            self.file_list.blockSignals(False)
+        self.diff_view.setPlainText(self.format_diff_placeholder(changes))
+
+    def present_changes_error(self, message: str) -> None:
+        self.status_label.setText(message)
+        self.status_label.setVisible(True)
+
+    def present_changes_notice(self, message: str) -> None:
+        self.status_label.setText(message)
+        self.status_label.setVisible(True)

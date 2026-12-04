@@ -162,6 +162,7 @@ QT_ONLY = {
     'toad.qt.page.NonTranscriptPage': "Qt QStackedWidget Page specialization whose shown() hook marks no transcript active (Welcome and QtOpeningSessionView)",
     'toad.qt.paste_profile.QtProfilePastePanel': "inline QFrame child of QtToadApp for pasting bus-profile JSON without allocating a second QWindow EGL surface on Android; Textual pushes a modal Screen",
     'toad.qt.settings_window.QtGlobalSettingsWindow': "PresentedWindow QDialog shell hosting the shared QtSettingsProperties (SettingsPanel) at GlobalSettingsScope; Textual pushes SettingsScreen",
+    'toad.qt.changes_panel._UnifiedDiffHighlighter': "QSyntaxHighlighter coloring unified diff lines (+/-/@@/header) inside QtChangesPanel from the live theme; Textual renders plain/styled Static text",
     'toad.qt.sidebar_panel.QtPanelEntry': "Qt widget-factory dataclass (spec, build, controls, identity) parametrizing shared SidebarPanelColumn and PanelMenuModel; Textual uses SideBar.Panel",
     'toad.qt.sidebar_panel.QtSidebarShell': "QWidget QVBoxLayout stacking QtSidebarSearch above a sidebar body widget; Textual composes the same shell in SideBar._compose_shell",
     'toad.qt.composer.PasteMimePayload': "Qt QMimeData clipboard paste payload family for Composer.paste_mime_data; Textual pastes terminal text directly",

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from agent_comms.nominal.declared_family import DeclaredFamily
 from textual.widget import Widget
 from toad.thread_sidebar_declarations import (
+    ChangesSidebarPanel,
     CommsSidebarPanel,
     ContextSidebarPanel,
     PlanSidebarPanel,
@@ -17,6 +18,7 @@ from toad.thread_sidebar_declarations import (
     ThreadSidebarPanelBody,
 )
 from toad.plan import PlanItem
+from toad.widgets.changes_panel import ChangesPanel
 from toad.widgets.context_explorer import ContextExplorer
 from toad.widgets.plan import Plan
 from toad.widgets.project_panel import ProjectPanel, RestorableProjectPanel
@@ -110,6 +112,13 @@ class ProjectSessionPanel(SessionPanel[ProjectPanel]):
 
     def capture(self, widget: ProjectPanel) -> None:
         self.intent = widget.capture_intent()
+
+
+class ChangesSessionPanel(ThreadDetailsPanel, SessionPanel[ChangesPanel]):
+    panel_type = ChangesSidebarPanel
+
+    def make_widget(self, screen: MainScreen) -> ChangesPanel:
+        return ChangesPanel(screen.project_path.path)
 
 
 class ContextSessionPanel(SessionPanel):
