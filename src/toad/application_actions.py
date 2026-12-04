@@ -17,6 +17,7 @@ from toad.client.application_actions import (
     ApplicationAction,
     ReplacesFrameworkAction,
     System,
+    ViewMenu,
     YieldingKey,
 )
 from toad.widgets.comms_transfer import Transfer, Transfers
@@ -76,7 +77,7 @@ class SetFooterAction(System, ApplicationAction):
         )
 
 
-class ToggleFooterAction(ApplicationAction):
+class ToggleFooterAction(ViewMenu, ApplicationAction):
     """Toggle the key-shortcut bar at the bottom of Toad."""
 
     show = True

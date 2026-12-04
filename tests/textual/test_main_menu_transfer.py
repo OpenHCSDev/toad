@@ -17,7 +17,7 @@ from support.applications import record_notifications
 from support.workspace import Workspace
 
 from toad.screens.bus_choice import BusChoices
-from toad.client.application_actions import ApplicationAction
+from toad.client.application_actions import ApplicationAction, ApplicationMenuBranch
 from toad.widgets.comms_menu import ContextMenu
 from toad.client.transfer_forms import (
     ChannelScopeInput,
@@ -56,14 +56,31 @@ async def open_main_menu(ui):
     return menu
 
 
-async def choose(ui, menu, label: str):
-    """The menu shows every offered application action in declaration order; reach ``label``
-    with the arrow keys and press enter, as a user does."""
+def _expected_menu_labels(app) -> list[str]:
+    return [
+        f"{item.title} ▸" if isinstance(item, ApplicationMenuBranch) else item[1]
+        for item in ApplicationAction.menu_tree(app)
+    ]
+
+
+async def choose(ui, menu, *path: str):
+    """The menu shows top-level actions and auto-discovered nested submenus in declaration
+    order; walk ``path`` with arrow keys and enter, as a user does."""
+    app, _ = ui.textual
     options = menu.options
     shown = [str(options.get_option_at_index(i).prompt) for i in range(options.option_count)]
-    assert shown == [label for _, label in ApplicationAction.menu(ui.textual[0])]
+    assert shown == _expected_menu_labels(app)
     assert shown[-1] == "Quit"
-    await ui.press(*["down"] * shown.index(label), "enter")
+    for depth, label in enumerate(path):
+        if depth > 0:
+            await ui.until(lambda prev=menu: isinstance(app.screen, ContextMenu) and app.screen is not prev,
+                           why=f"submenu for {path[depth - 1]}")
+            menu = app.screen
+            await ui.until(lambda m=menu: m.focused is m.options and m.options.highlighted == 0,
+                           why="submenu focused")
+            options = menu.options
+            shown = [str(options.get_option_at_index(i).prompt) for i in range(options.option_count)]
+        await ui.press(*["down"] * shown.index(label), "enter")
 
 
 async def test_main_menu_sits_left_of_back_and_forward(workspace):
@@ -78,7 +95,7 @@ async def test_main_menu_sits_left_of_back_and_forward(workspace):
 async def test_main_menu_opens_and_dismisses_the_bus_picker(workspace):
     async with workspace.app(size=(110, 40)) as ui:
         app, _ = ui.textual
-        await choose(ui, await open_main_menu(ui), "Switch bus (local or remote)")
+        await choose(ui, await open_main_menu(ui), "Bus ▸", "Switch bus")
         await ui.until(lambda: isinstance(app.screen, BusChoices), why="the bus picker")
         await ui.press("escape")
         await ui.until(lambda: not isinstance(app.screen, BusChoices), why="return from the picker")
@@ -93,7 +110,7 @@ async def test_main_menu_exports_the_wire_as_jsonl(workspace):
         record_notifications(app)
         # Core 95b517678 deleted the scope's construction refusal on purpose: the
         # export operation resolves the channel and refuses an unknown one.
-        await choose(ui, await open_main_menu(ui), WireExportRequest.title)
+        await choose(ui, await open_main_menu(ui), "Import / Export ▸", WireExportRequest.title)
         await ui.until(lambda: isinstance(app.screen, WireExportDialog), why="the export dialog")
         app.screen.query_one(ExportScopeChoice).value = ChannelScopeInput
         async with ui.reporting_error():
@@ -101,7 +118,7 @@ async def test_main_menu_exports_the_wire_as_jsonl(workspace):
             await ui.until(lambda: any(note.title == WireExportRequest.failure_title and "Unknown channel" in note.message
                                        for note in app._notifications), why="the export refusal")
         assert not app.screen.query(WireExportProgressView), "the failed export must remove its progress resource"
-        await choose(ui, await open_main_menu(ui), WireExportRequest.title)
+        await choose(ui, await open_main_menu(ui), "Import / Export ▸", WireExportRequest.title)
         await ui.until(lambda: isinstance(app.screen, WireExportDialog), why="the export dialog")
         dialog = app.screen
         dialog.query_one(ExportScopeChoice).value = EverythingScopeInput
@@ -129,7 +146,7 @@ async def test_main_menu_imports_a_session_as_a_stopped_thread(workspace):
     async with workspace.app(size=(110, 40)) as ui:
         record_notifications(ui.textual[0])
         menu = await open_main_menu(ui)
-        await choose(ui, menu, "Import thread…")
+        await choose(ui, menu, "Import / Export ▸", "Import thread…")
         await ui.until(lambda: isinstance(ui.textual[0].screen, ThreadImportDialog), why="the import dialog")
         dialog = ui.textual[0].screen
         # 23331e21 replaced the deleted ImportFormat with Core's Harness family on purpose.
@@ -149,7 +166,7 @@ async def test_main_menu_imports_a_session_as_a_stopped_thread(workspace):
 async def test_export_format_updates_only_the_generated_destination(workspace):
     async with workspace.app(size=(110, 40)) as ui:
         app, _ = ui.textual
-        await choose(ui, await open_main_menu(ui), WireExportRequest.title)
+        await choose(ui, await open_main_menu(ui), "Import / Export ▸", WireExportRequest.title)
         await ui.until(lambda: isinstance(app.screen, WireExportDialog), why="the export dialog")
         dialog = app.screen
         assert dialog.format_select.selection is JsonlFormatInput

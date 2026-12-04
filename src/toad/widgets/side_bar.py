@@ -428,17 +428,35 @@ class MainMenuButton(HeaderButton):
         return self.open_menu
 
     def open_menu(self) -> None:
+        from toad.client.application_actions import ApplicationMenuBranch
+
+        items = [
+            (item, f"{item.title} ▸") if isinstance(item, ApplicationMenuBranch) else item
+            for item in ApplicationAction.menu_tree(self.app)
+        ]
         ContextMenu.show(
             self.screen,
             self.region,
             "Toad",
-            ApplicationAction.menu(self.app),
+            items,
             callback=self.chosen,
         )
 
-    async def chosen(self, action: ApplicationAction | None) -> None:
-        if action is not None:
-            await invoke(action.apply, self.app)
+    async def chosen(self, choice) -> None:
+        from toad.client.application_actions import ApplicationMenuBranch
+
+        if choice is None:
+            return
+        if isinstance(choice, ApplicationMenuBranch):
+            ContextMenu.show(
+                self.screen,
+                self.region,
+                choice.title,
+                list(choice.items),
+                callback=self.chosen,
+            )
+            return
+        await invoke(choice.apply, self.app)
 
 
 class ThreeRowHeight:

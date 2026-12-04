@@ -1632,21 +1632,29 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         control.open_choices()
 
     def _application_menu_entries(self) -> tuple[MenuEntry, ...]:
-        """Project ApplicationAction.menu(self) into MenuEntry rows. The key_display
-        comes from the action's default InputMode binding; the description is the
-        action's own description, and the run schedules MenuActionRun as before."""
-        from formbridge.key_declarations import InputMode  # local: keeps the import graph light
-        entries: list[MenuEntry] = []
-        for command, label in ApplicationAction.menu(self):
+        """Project ``ApplicationAction.menu_tree(self)`` into compact nested ``MenuEntry``
+        rows. Keys are shown from the action's declared binding; descriptions live on hover
+        tooltips instead of widening every menu row."""
+        from toad.client.application_actions import ApplicationMenuBranch
+
+        def leaf_entry(command, label: str) -> MenuEntry:
             declaration = type(command)
-            keys = declaration.keys.get(InputMode, ())
-            entries.append(MenuEntry(
+            keys = next((bound for bound in declaration.keys.values() if bound), ())
+            return MenuEntry(
                 label=_strip_menu_markup_shared(label),
-                run=partial(self.run_operation, MenuActionRun,
-                            partial(command.apply, self)),
-                key_display=", ".join(keys),
+                run=partial(self.run_operation, MenuActionRun, partial(command.apply, self)),
+                key_display=", ".join(keys[:1]),
                 description=command.description(),
-            ))
+            )
+
+        entries: list[MenuEntry] = []
+        for item in ApplicationAction.menu_tree(self):
+            if isinstance(item, ApplicationMenuBranch):
+                children = tuple(leaf_entry(cmd, lbl) for cmd, lbl in item.items)
+                entries.append(MenuEntry(label=item.title, run=lambda: None, children=children))
+            else:
+                command, label = item
+                entries.append(leaf_entry(command, label))
         return tuple(entries)
 
     def run_menu_action(self, work) -> None:

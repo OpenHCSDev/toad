@@ -61,7 +61,8 @@ class KeyboardInput(InputModality):
 
     @classmethod
     def row_text(cls, label: str, description: str) -> str:
-        return f"{label} — {description}" if description else label
+        del description
+        return label
 
     @classmethod
     def row_subtext(cls, description: str) -> str:

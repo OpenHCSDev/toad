@@ -42,6 +42,7 @@ class MenuEntry:
     inherited: bool = False
     tooltip: str = ""
     inline_action: MenuInlineAction | None = None
+    children: tuple[MenuEntry, ...] = ()
 
 
 class MenuRowDisplay:
