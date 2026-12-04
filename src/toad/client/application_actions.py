@@ -6,9 +6,14 @@ in that toolkit's modules, as members of this same family."""
 from __future__ import annotations
 
 import inspect
+import os
+import shlex
+import shutil
+import subprocess
 from abc import abstractmethod
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from types import MappingProxyType
 from typing import Literal, ClassVar, Generic, Self, TypeVar, cast
 
@@ -25,6 +30,7 @@ from textual.document._editing import VimMode
 
 from toad.client.application import ClientApplication
 from toad.client.pending import ActionRunning, awaited
+from toad.client.platform import host
 from toad.client.transfers import Transfer
 from toad.core.session_requests import SessionMove, SessionNavigate
 from toad.session_navigation import ChannelsReveal
@@ -524,42 +530,89 @@ class SearchMessagesAction(NavigateMenu, OpensWindow, ApplicationAction):
         await app.open_message_search()
 
 
-class _OpenCheckoutAction(OpenInMenu, ApplicationAction, declared_name=None):
-    """Open the active checkout in an external tool (terminal, editor, or file manager)."""
+class OpenCheckoutAction(OpenInMenu, ApplicationAction, declared_name=None):
+    """Open the active checkout in an external desktop tool (detached, with stdio redirected)."""
 
-    open_kind: ClassVar[str] = ""
     show = True
 
-    async def apply(self, app: ClientApplication) -> None:
-        from toad.client.command_palette import open_checkout_in
+    def available(self, app: ClientApplication) -> bool:
+        del app
+        return host.has_desktop_tools
 
+    @abstractmethod
+    def resolve_command(self, target: Path) -> tuple[list[str], Path | None, str]:
+        """Return ``(argv, cwd, info_notice)`` for launching on ``target``."""
+
+    async def apply(self, app: ClientApplication) -> None:
         try:
-            notice = open_checkout_in(self.open_kind, app.active_checkout_path())
-        except (OSError, ValueError) as error:
+            target = Path(app.active_checkout_path()).expanduser().resolve()
+            if not target.exists():
+                raise FileNotFoundError(f"Checkout path does not exist: {target}")
+            argv, cwd, notice = self.resolve_command(target)
+            subprocess.Popen(
+                argv,
+                cwd=cwd,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                close_fds=True,
+                start_new_session=True,
+            )
+        except OSError as error:
             app.show_error(error, self.title or "Open in")
             return
         app.show_info(notice, self.title or "Open in")
 
 
-class OpenInTerminalAction(_OpenCheckoutAction):
+class OpenInTerminalAction(OpenCheckoutAction):
     """Open a terminal in the active checkout or worktree."""
 
     title = "Terminal"
-    open_kind = "terminal"
+
+    def resolve_command(self, target: Path) -> tuple[list[str], Path | None, str]:
+        raw = os.environ.get("TERMINAL") or ""
+        candidates = [raw] if raw.strip() else []
+        candidates.extend(
+            ("ghostty", "kitty", "alacritty", "wezterm", "st", "x-terminal-emulator", "xterm")
+        )
+        for candidate in candidates:
+            parts = shlex.split(candidate)
+            if not parts:
+                continue
+            if found := shutil.which(parts[0]):
+                return [found, *parts[1:]], target, f"Opened terminal in {target}"
+        raise FileNotFoundError("No terminal emulator found (set $TERMINAL).")
 
 
-class OpenInEditorAction(_OpenCheckoutAction):
+class OpenInEditorAction(OpenCheckoutAction):
     """Open the active checkout or worktree in $VISUAL / $EDITOR."""
 
     title = "Editor"
-    open_kind = "editor"
+
+    def resolve_command(self, target: Path) -> tuple[list[str], Path | None, str]:
+        raw = os.environ.get("VISUAL") or os.environ.get("EDITOR") or ""
+        argv = shlex.split(raw) if raw.strip() else []
+        if not argv:
+            for candidate in ("code", "cursor", "zed", host.file_manager_opener):
+                if found := shutil.which(candidate):
+                    argv = [found]
+                    break
+        if not argv:
+            raise FileNotFoundError("Set $VISUAL or $EDITOR to open checkouts in an editor.")
+        return [*argv, str(target)], target, f"Opened {target} in {Path(argv[0]).name}"
 
 
-class OpenInFilesAction(_OpenCheckoutAction):
+class OpenInFilesAction(OpenCheckoutAction):
     """Open the active checkout or worktree in the system file manager."""
 
     title = "File manager"
-    open_kind = "files"
+
+    def resolve_command(self, target: Path) -> tuple[list[str], Path | None, str]:
+        opener = host.file_manager_opener
+        exe = shutil.which(opener)
+        if exe is None:
+            raise FileNotFoundError(f"No file manager launcher found ({opener})")
+        return [exe, str(target)], None, f"Opened {target} in file manager"
 
 
 class SettingsAction(OpensWindow, ApplicationAction):

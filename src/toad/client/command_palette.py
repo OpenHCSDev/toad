@@ -1,8 +1,8 @@
-"""Toolkit-neutral command palette and checkout "Open in…" launcher shared by Qt and Textual.
+"""Toolkit-neutral command palette shared by Qt and Textual.
 
 Both Qt's ``QtCommandPaletteDialog`` and Textual's ``ApplicationCommands`` inherit
 ``CommandPaletteView`` and read ``CommandPaletteState.entries(app)`` so actions, channel/thread
-jumps, fuzzy ranking, and external checkout launchers behave identically on every frontend.
+jumps, and fuzzy ranking behave identically on every frontend.
 """
 
 from __future__ import annotations
@@ -11,13 +11,8 @@ import asyncio
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 import inspect
-import os
-from pathlib import Path
-import shlex
-import shutil
-import subprocess
-import sys
 
+from toad.client.application_actions import ApplicationAction
 from toad.client.fuzzy import FuzzySearch
 
 
@@ -40,8 +35,6 @@ class CommandPaletteState:
 
     @staticmethod
     def entries(app) -> tuple[PaletteItem, ...]:
-        from toad.client.application_actions import ApplicationAction
-
         items: list[PaletteItem] = []
         for command, label in ApplicationAction.palette(app):
             key_display = next((k for ks in command.keys.values() for k in ks), "")
@@ -139,44 +132,3 @@ class CommandPaletteView:
 
     def create_palette_state(self) -> CommandPaletteState:
         return CommandPaletteState()
-
-
-def open_checkout_in(kind: str, checkout: Path) -> str:
-    """Launch an external terminal, editor, or file manager on ``checkout`` (detached)."""
-    target = Path(checkout).expanduser().resolve()
-    if not target.exists():
-        raise FileNotFoundError(f"Checkout path does not exist: {target}")
-    if kind == "files":
-        opener = "open" if sys.platform == "darwin" else "xdg-open"
-        exe = shutil.which(opener)
-        if exe is None:
-            raise FileNotFoundError(f"No file manager launcher found ({opener})")
-        subprocess.Popen([exe, str(target)], start_new_session=True)
-        return f"Opened {target} in file manager"
-    if kind == "editor":
-        raw = os.environ.get("VISUAL") or os.environ.get("EDITOR") or ""
-        argv = shlex.split(raw) if raw.strip() else []
-        if not argv:
-            for candidate in ("code", "cursor", "zed", "xdg-open"):
-                if found := shutil.which(candidate):
-                    argv = [found]
-                    break
-        if not argv:
-            raise FileNotFoundError("Set $VISUAL or $EDITOR to open checkouts in an editor.")
-        subprocess.Popen([*argv, str(target)], cwd=target, start_new_session=True)
-        return f"Opened {target} in {Path(argv[0]).name}"
-    if kind == "terminal":
-        raw = os.environ.get("TERMINAL") or ""
-        candidates = [raw] if raw.strip() else []
-        candidates.extend(
-            ("ghostty", "kitty", "alacritty", "wezterm", "st", "x-terminal-emulator", "xterm")
-        )
-        for candidate in candidates:
-            parts = shlex.split(candidate)
-            if not parts:
-                continue
-            if found := shutil.which(parts[0]):
-                subprocess.Popen([found, *parts[1:]], cwd=target, start_new_session=True)
-                return f"Opened terminal in {target}"
-        raise FileNotFoundError("No terminal emulator found (set $TERMINAL).")
-    raise ValueError(f"Unknown open-in target: {kind!r}")

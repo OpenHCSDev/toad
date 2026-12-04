@@ -55,7 +55,7 @@ from objectstate import DottedFieldPath
 from toad.qt.frame_probe import FrameProbe, ProbedApplication
 from toad.client.application import BusDiscovery
 from toad.client.application_actions import (
-    ApplicationAction, NewSessionAction, NewThreadAction, OpensWindow, QuitAction, SettingsAction,
+    ApplicationAction, NewSessionAction, NewThreadAction, OpenCheckoutAction, OpensWindow, QuitAction, SettingsAction,
 )
 from toad.qt.presented_window import FilledWindow, PresentedWindow, QtWindowPresentation, window_width
 from toad.qt.placement import QtSettingsProperties
@@ -1682,9 +1682,9 @@ class ShippedScenario(ParticipantSteps):
     summary = ("open every view kind the phone has and press every bound key, failing on any "
                "exception: tools/android/shipped_run.py runs it on the shipped bundle")
 
-    # Menu actions that start an agent or create a thread change the bus; the views they open
-    # are the conversation views this scenario opens anyway.
-    creates = (NewSessionAction, NewThreadAction, QuitAction)
+    # Menu actions that start an agent, create a thread, quit, or launch external desktop
+    # applications change outside state; the conversation views they open are opened directly.
+    creates = (NewSessionAction, NewThreadAction, QuitAction, OpenCheckoutAction)
 
     def __init__(self, app: QtToadApp, out: Path) -> None:
         super().__init__(app, out)
