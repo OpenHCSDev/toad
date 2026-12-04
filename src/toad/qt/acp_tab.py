@@ -88,6 +88,9 @@ class QtAcpSessionView(
 
     # ---- AgentOrigin: what the launch reads of the session it attaches to ----
 
+    def view_project(self) -> Checkout:
+        return self.project
+
     @property
     def is_current(self) -> bool:
         return self.is_current_session

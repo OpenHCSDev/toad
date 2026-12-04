@@ -104,9 +104,10 @@ def read_picked(url: QUrl, composer: MessagePromptComposer) -> None:
     composer.file_picked(name, content)
 
 
-def open_file_dialog(parent: QWidget, composer: MessagePromptComposer) -> QFileDialog:
-    """Qt's file dialog over ``parent``, attaching all files it returns."""
-    dialog = QFileDialog(parent, AttachFileAction.title)
+def open_file_dialog(parent: QWidget, composer: MessagePromptComposer,
+                     *, directory: Path | None = None) -> QFileDialog:
+    """Qt's file dialog over ``parent``, rooted at ``directory`` when given, attaching all files it returns."""
+    dialog = QFileDialog(parent, AttachFileAction.title, str(directory) if directory is not None else "")
     dialog.setFileMode(QFileDialog.FileMode.ExistingFiles)
     # An accepted dialog holds its chosen URLs: Qt's own dialog emits no urlSelected, and
     # Android's document picker returns one or more content:// URLs via ClipData/getData.

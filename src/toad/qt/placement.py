@@ -455,6 +455,7 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
         self._comms_panel.bind(view)
         self._plan_panel.bind(view)
         self._context_panel.bind(view)
+        self._project_panel.show_project((view.view_project() or self.app.project_dir).path)
         if listed:
             return
         self._release_view_entries()

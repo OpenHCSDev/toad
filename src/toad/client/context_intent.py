@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from agent_comms.context_store import LATEST_CONTEXT, ContextManifestCursor
+from agent_comms.cli_support.cli_failures import CLI_FAILURES
 from agent_comms.coordination.errors import Refused
 
 from toad.client.panel_source import PanelSource
@@ -174,7 +175,7 @@ class ContextInspectionReader(PanelSource):
             native = await captured.inspection.native()
         except asyncio.CancelledError:
             raise
-        except Refused as error:
+        except (*CLI_FAILURES, Refused) as error:
             if self.still_reading_identity(captured.thread_identity):
                 self._native_acquired(self.state.native_failed(captured.inspection, error))
         else:
