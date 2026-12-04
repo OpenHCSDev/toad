@@ -1,10 +1,10 @@
 """The same declared form in an object's sidebar and its context editor."""
 from formbridge.forms.parameter_info_types import DirectDataclassInfo, ParameterInfo
-from textual import events
+from formbridge.utils.styling_utils import RESET_BUTTON_TOOLTIP
+from textual import containers, events
 from textual.view import AUTO
-from textual.widgets import Static
 from toad.form_family import ObjectFieldViews, ObjectValueFields
-from toad.forms.form_view import FieldView, ValueView, GroupView, FormView
+from toad.forms.form_view import FieldHelp, FieldView, ValueView, GroupView, FormView
 from toad.widgets.acting_button import ActingButton
 
 
@@ -15,9 +15,19 @@ class ObjectFieldView(ObjectFieldViews, FieldView):
 
 
 class ResetSettingButton(ActingButton):
-    """Reset uses the parameter's own signature, including lazy None defaults."""
+    """Compact inline reset button; resets using the parameter's own signature."""
+
+    DEFAULT_CSS = """
+    ResetSettingButton {
+        min-width: 5;
+        width: auto;
+        margin-left: 1;
+    }
+    """
+
     def __init__(self):
-        super().__init__(ObjectValueFields.reset_label)
+        super().__init__(ObjectValueFields.reset_label, compact=True)
+        self.tooltip = RESET_BUTTON_TOOLTIP
 
     async def act(self):
         self.query_ancestor(ObjectValueView).reset_field()
@@ -26,23 +36,24 @@ class ResetSettingButton(ActingButton):
 class ObjectValueView(ObjectValueFields, ValueView, ObjectFieldView, shows=(ParameterInfo,)):
     def __init__(self, field):
         super().__init__(field)
-        self.source: Static = Static("", markup=False)
         self.reset = ResetSettingButton()
         self.listen(events.Mount, lambda event: self.mark(False))
 
     def compose(self):
-        yield from super().compose()
-        yield self.source
-        yield self.reset
+        yield self.title
+        yield FieldHelp(self.description())
+        with containers.HorizontalGroup():
+            yield self.editor
+            yield self.reset
+        yield self.refusal
 
     def mark(self, changed):
         overridden = self.overridden()
         super().mark(overridden)
         if self.editor.is_mounted:
             self.editor.paint_value()
-        self.source.update(self.source_text())
-        if not overridden:
-            self.source.tooltip = self.source_detail()
+        self.reset.display = overridden
+        self.title.tooltip = self.source_text() if overridden else f"{self.source_text()} ({self.source_detail()})"
 
 
 class ObjectGroupView(GroupView, ObjectFieldView, shows=(DirectDataclassInfo,)):
