@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import ClassVar, Self
@@ -605,3 +606,32 @@ class BlockPreparation:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "retained_bytes", 256 + sum(block.retained_bytes for block in self.blocks))
+
+
+class SummaryFit(ABC):
+    """How a renderer fits a ``Summary`` block to the available viewport width."""
+
+    @abstractmethod
+    def fit(self, block: Summary, cells: int) -> tuple[Span, ...]: ...
+
+
+class CellSummaryFit(SummaryFit):
+    """Fit in monospace display cells (worker-safe, without live font metrics)."""
+
+    def fit(self, block: Summary, cells: int) -> tuple[Span, ...]:
+        return block.fitted(cells)
+
+
+CELL_SUMMARY_FIT = CellSummaryFit()
+
+
+@dataclass(frozen=True)
+class MeasuredSummaryFit(SummaryFit):
+    """Fit directly against live font glyph advances in pixels."""
+
+    pixel_width: float
+    measure: Callable[[str], float]
+
+    def fit(self, block: Summary, cells: int) -> tuple[Span, ...]:
+        del cells
+        return block.fitted_by(self.pixel_width, self.measure)

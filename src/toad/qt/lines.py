@@ -22,18 +22,22 @@ from ui_theme.scheme import ColourScheme, ThemeColour
 
 from toad.client.line_blocks import (
     Body,
+    CELL_SUMMARY_FIT,
+    CellSummaryFit,
     Divider,
     Gap,
     LineBlock,
     LineLink,
     LineRole,
     MarkdownBody,
+    MeasuredSummaryFit,
     MutedRole,
     NoLink,
     Span,
     SpanColumns,
     Spans,
     Summary,
+    SummaryFit,
 )
 from toad.client.line_painting import LineBlockPainter, LinkPresentation
 from toad.markdown_links import LinkContext, MessageMarkdownParser
@@ -62,35 +66,6 @@ class QtLinkMarkup(LinkPresentation[tuple[str, str]]):
 
 
 QT_LINK_MARKUP = QtLinkMarkup()
-
-
-class SummaryFit(ABC):
-    """How `QtLineRenderer.summary` fits a `Summary` block to the viewport width."""
-
-    @abstractmethod
-    def fit(self, block: Summary, cells: int) -> tuple[Span, ...]: ...
-
-
-class CellSummaryFit(SummaryFit):
-    """Fit in monospace display cells (worker-safe, without live Qt font metrics)."""
-
-    def fit(self, block: Summary, cells: int) -> tuple[Span, ...]:
-        return block.fitted(cells)
-
-
-CELL_SUMMARY_FIT = CellSummaryFit()
-
-
-@dataclass(frozen=True)
-class MeasuredSummaryFit(SummaryFit):
-    """Fit directly against live Qt font glyph advances in pixels."""
-
-    pixel_width: float
-    measure: Callable[[str], float]
-
-    def fit(self, block: Summary, cells: int) -> tuple[Span, ...]:
-        del cells
-        return block.fitted_by(self.pixel_width, self.measure)
 
 
 class QtLineRenderer(LineBlockPainter[str]):

@@ -293,6 +293,10 @@ class ToadApp(DeclaredWidgetActions, WorkspaceSessionShutdown, WorkspaceHost, Cl
     async def open_command_palette(self) -> None:
         self.action_command_palette()
 
+    async def open_message_search(self) -> None:
+        from toad.screens.message_search import MessageSearchScreen
+        self.push_screen(MessageSearchScreen())
+
     @property
     def welcome_hints(self) -> str:
         """Textual welcome hint line: keyboard shortcuts.

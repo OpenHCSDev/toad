@@ -513,6 +513,17 @@ class CommandPaletteAction(OpensWindow, ApplicationAction, declared_name="open_c
         await app.open_command_palette()
 
 
+class SearchMessagesAction(NavigateMenu, OpensWindow, ApplicationAction):
+    """Search full-text history across channels and direct messages."""
+
+    title = "Search messages"
+    keys = {InputMode: ("ctrl+shift+f",)}
+    show = True
+
+    async def apply(self, app: ClientApplication) -> None:
+        await app.open_message_search()
+
+
 class _OpenCheckoutAction(OpenInMenu, ApplicationAction, declared_name=None):
     """Open the active checkout in an external tool (terminal, editor, or file manager)."""
 

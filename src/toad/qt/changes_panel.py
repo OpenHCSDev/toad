@@ -155,8 +155,22 @@ class QtChangesPanel(ThreadSidebarPanelBody, ChangesPanelView, QWidget):
         self.push_button.clicked.connect(self._on_push)
         self.pr_button = QPushButton("Open PR", self)
         self.pr_button.clicked.connect(self._on_create_pr)
+        self.snapshot_button = QPushButton("Snapshot", self)
+        self.snapshot_button.setToolTip("Save non-invasive working-tree snapshot")
+        self.snapshot_button.clicked.connect(self._on_save_snapshot)
+        self.restore_button = QPushButton("Restore", self)
+        self.restore_button.setToolTip("Restore latest saved snapshot (saves pre-restore backup)")
+        self.restore_button.setVisible(False)
+        self.restore_button.clicked.connect(self._on_restore_latest)
+        self.remove_wt_button = QPushButton("Remove WT", self)
+        self.remove_wt_button.setToolTip("Remove clean linked git worktree")
+        self.remove_wt_button.setVisible(False)
+        self.remove_wt_button.clicked.connect(self._on_remove_worktree)
         actions_bar.addWidget(self.push_button)
         actions_bar.addWidget(self.pr_button)
+        actions_bar.addWidget(self.snapshot_button)
+        actions_bar.addWidget(self.restore_button)
+        actions_bar.addWidget(self.remove_wt_button)
         actions_bar.addStretch(1)
         outer.addLayout(actions_bar)
 
@@ -259,8 +273,42 @@ class QtChangesPanel(ThreadSidebarPanelBody, ChangesPanelView, QWidget):
             )
         )
 
+    def _on_save_snapshot(self) -> None:
+        label = self.commit_input.text().strip() or "Manual snapshot"
+        self._spawn(
+            self.execute_action(
+                self._core, self._app.preparation.run_thread, self.save_snapshot_action(label)
+            )
+        )
+
+    def _on_restore_latest(self) -> None:
+        changes = self.current_changes
+        if changes is None or not changes.snapshots:
+            self.present_changes_error("No saved snapshots for this checkout.")
+            return
+        latest = changes.snapshots[0]
+        self._spawn(
+            self.execute_action(
+                self._core,
+                self._app.preparation.run_thread,
+                self.restore_snapshot_action(latest.ref),
+            )
+        )
+
+    def _on_remove_worktree(self) -> None:
+        self._spawn(
+            self.execute_action(
+                self._core, self._app.preparation.run_thread, self.remove_worktree_action()
+            )
+        )
+
     def present_changes(self, changes: CheckoutChanges) -> None:
         self.header_label.setText(self.format_header(changes))
+        self.restore_button.setVisible(bool(changes.snapshots))
+        if changes.snapshots:
+            latest = changes.snapshots[0]
+            self.restore_button.setToolTip(f"Restore snapshot {latest.commit}: {latest.label}")
+        self.remove_wt_button.setVisible(changes.is_worktree)
         self.file_list.blockSignals(True)
         try:
             self.file_list.clear()
