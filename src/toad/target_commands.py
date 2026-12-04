@@ -100,6 +100,10 @@ class ThreadCommand(AlwaysAvailableContextualCommand, ContextualCommand):
     def command(self):
         return '/' + self.definition.declaration.declared_name
 
+    @property
+    def requires_confirmation(self) -> bool:
+        return bool(self.definition.confirmation)
+
     def label(self, ctx):
         return self.definition.label
 

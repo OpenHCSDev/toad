@@ -733,7 +733,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         and the close-button slot so Fusion's extra `SE_TabBarTabText` gap never clips early."""
         text = self.tabText(index)
         tab_rect = self.tabRect(index)
-        key = (index, text, tab_rect.width())
+        key = (index, text, tab_rect.left(), tab_rect.width())
         cached = self._shown_titles.get(key)
         if cached is not None:
             return cached
@@ -855,7 +855,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
                 continue
             text = self.tabText(index)
             tab_w = tab_rect.width()
-            title_hit = shown_titles.get((index, text, tab_w))
+            title_hit = shown_titles.get((index, text, tab_rect.left(), tab_w))
             if title_hit is None:
                 title_hit = self._cached_title(index)
             rect, shown = title_hit

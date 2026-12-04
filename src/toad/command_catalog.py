@@ -82,9 +82,11 @@ class CommandCatalog:
     @classmethod
     async def pointer_menu(cls, context: TargetContext) -> tuple[MenuEntry, ...]:
         """What a right-click or a held finger on a channel or thread offers, in every
-        frontend: the commands its target context applies, each run in that context.
-        Textual's sidebar rows show these in an `ActionMenu`, Qt's in its menu panel."""
-        choices = (await cls.read(context.app, (), context.acquired(), ViewLocalCommand)).target_choices
+        frontend: non-destructive commands first, confirmed/destructive commands at the end."""
+        choices = sorted(
+            (await cls.read(context.app, (), context.acquired(), ViewLocalCommand)).target_choices,
+            key=lambda command: (command.requires_confirmation, command.label(context).casefold()),
+        )
         return tuple(MenuEntry(command.label(context), CommandRun(context, command)) for command in choices)
 
     def recognizes(self, text: str) -> bool:

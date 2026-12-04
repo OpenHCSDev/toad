@@ -248,6 +248,9 @@ class ApplicationAction(DeclaredAction[ClientApplication], InMenu, affix="Action
     binding_prefix = "app."
     priority = True
 
+    def description(self) -> str:
+        return type(self).summary()
+
     @classmethod
     def exclusive_claims[Binding](cls, bindings: tuple[Binding, ...]) -> tuple[Binding, ...]:
         return bindings
@@ -432,6 +435,9 @@ class TransferMenuAction(OpensWindow, ApplicationAction):
 
     def label(self, app: ClientApplication) -> str:
         return self.kind.title
+
+    def description(self) -> str:
+        return self.kind.description
 
     @classmethod
     def parse(cls, parameters: tuple[object, ...]) -> Self:
