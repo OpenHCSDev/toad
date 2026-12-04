@@ -31,9 +31,9 @@ from formbridge.forms.placeholder_wording import DEFAULT_WORDING, PlaceholderWor
 from objectstate import ObjectState
 from pyqt_reactive.forms.parameter_form_manager import FormManagerConfig, ParameterFormManager
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
-from pyqt_reactive.theming import WidgetTheme
+from pyqt_reactive.theming import ColorScheme, WidgetTheme
 from pyqt_reactive.widgets.shared.clickable_help_components import GroupBoxWithHelp
-from ui_theme.scheme import FloatHoverToneColour, MutedColour
+from ui_theme.scheme import FloatHoverToneColour, ForegroundColour, MutedColour
 
 from toad.client import platform as toad_platform
 from toad.client.settings_panel import SettingsPanel
@@ -65,15 +65,27 @@ __all__ = [
 ]
 
 
+def _app_color_scheme(app, renderer=None) -> ColorScheme:
+    """Resolve the active ``ColorScheme`` from the Qt app's theme manager or line renderer."""
+    theme = getattr(app, "theme", None)
+    if theme is not None and getattr(theme, "color_scheme", None) is not None:
+        return theme.color_scheme
+    scheme = getattr(renderer, "scheme", None)
+    if scheme is not None:
+        return ColorScheme.from_theme(scheme)
+    return WidgetTheme.from_optional(None).scheme
+
+
 def object_form(state: ObjectState, path: str = "",
                 wording: PlaceholderWording = DEFAULT_WORDING,
                 *, exclude_params: list[str] | None = None,
-                scope_id: str | None = None) -> ParameterFormManager:
+                scope_id: str | None = None,
+                color_scheme: ColorScheme | None = None) -> ParameterFormManager:
     """A state's form drawn by OpenHCS's `ParameterFormManager`, rooted at ``path``,
     an unset field worded by ``wording``. Every edit and reset goes to the state."""
     config = FormManagerConfig(
         scope_id=state.scope_id if scope_id is None else scope_id,
-        color_scheme=WidgetTheme.from_optional(None).scheme,
+        color_scheme=WidgetTheme.from_optional(color_scheme).scheme,
         placeholder_wording=wording,
         exclude_params=exclude_params,
         show_scope_border=False,
@@ -83,13 +95,15 @@ def object_form(state: ObjectState, path: str = "",
 
 
 def sourced_form(state: SourcedState, path: str = "",
-                 *, scope_id: str | None = None) -> ParameterFormManager:
+                 *, scope_id: str | None = None,
+                 color_scheme: ColorScheme | None = None) -> ParameterFormManager:
     """A settings state's form whose labels each name where the value comes from, and whose
     unset fields preview the value they inherit; fields not admitted by this scope are omitted."""
     visual_scope = getattr(state, "visual_scope_id", state.scope_id) if scope_id is None else scope_id
     return object_form(state, path, SourcedStateWording(),
                        exclude_params=state.excluded_fields(path) or None,
-                       scope_id=visual_scope)
+                       scope_id=visual_scope,
+                       color_scheme=color_scheme)
 
 
 def finish_typing(form: QWidget | None) -> None:
@@ -141,7 +155,10 @@ class QtSessionProperties(SessionSettingsPanel, QtScrolledPage, metaclass=PyQtWi
             self.column.addWidget(empty)
             self.column.addStretch(1)
             return
-        self._form = object_form(self._state)
+        self._form = object_form(
+            self._state,
+            color_scheme=_app_color_scheme(getattr(self.view, "app", None)),
+        )
         self.column.addWidget(self._form, 1)
         self._state.on_state_changed(self._selected)
 
@@ -273,14 +290,32 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
         self.column.setSpacing(6)
         self.scope_header = QLabel(self.widget())
         self.scope_header.setObjectName("toad-settings-scope-header")
-        self.scope_header.setStyleSheet("#toad-settings-scope-header { font-weight: bold; }")
         self.column.addWidget(self.scope_header)
         self.sections_layout = QVBoxLayout()
         self.sections_layout.setContentsMargins(0, 0, 0, 0)
         self.sections_layout.setSpacing(6)
         self.sections_layout.addStretch(1)
         self.column.addLayout(self.sections_layout, 1)
+        self._page_ready = False
+        if self._renderer is not None:
+            self._renderer.themed(self, self._on_theme_changed)
         self.show_page()
+        self._page_ready = True
+
+    def _color_scheme(self) -> ColorScheme:
+        return _app_color_scheme(self._settings_app, self._renderer)
+
+    def _on_theme_changed(self) -> None:
+        if self._renderer is not None:
+            fg = self._renderer.theme(ForegroundColour)
+            self.scope_header.setStyleSheet(
+                f"#toad-settings-scope-header {{ color: {fg}; font-weight: bold; }}"
+            )
+        else:
+            self.scope_header.setStyleSheet("#toad-settings-scope-header { font-weight: bold; }")
+        if self._page_ready and self._alive:
+            self.finish()
+            self.show_page()
 
     def showEvent(self, event) -> None:  # type: ignore[override]
         super().showEvent(event)
@@ -348,7 +383,12 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
             layout.addWidget(build())
 
     def build_tree_part(self, field) -> QWidget:
-        form = sourced_form(field.state, field.path.value, scope_id=self._selected.scope_id)
+        form = sourced_form(
+            field.state,
+            field.path.value,
+            scope_id=self._selected.scope_id,
+            color_scheme=self._color_scheme(),
+        )
         self._forms.append(form)
         return form
 
@@ -369,14 +409,19 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
             label.setEnabled(False)
             layout.addWidget(label)
             return
-        color_scheme = WidgetTheme.from_optional(None).scheme
+        color_scheme = self._color_scheme()
         for group in self.agent_groups():
             group_box = GroupBoxWithHelp(
                 group.label,
                 help_target=group.owner_type,
                 color_scheme=color_scheme,
             )
-            form = sourced_form(state, group.path.value, scope_id=self._selected.scope_id)
+            form = sourced_form(
+                state,
+                group.path.value,
+                scope_id=self._selected.scope_id,
+                color_scheme=color_scheme,
+            )
             self._forms.append(form)
             group_box.content_layout.addWidget(form)
             layout.addWidget(group_box)

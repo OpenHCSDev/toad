@@ -68,6 +68,9 @@ class QtSortButton[Order: DisplayOrder](SortControlBase[Order], QtTextButton, me
         self.setText(self.sort_label)
         self.setToolTip(self.sort_tooltip)
 
+    def select_order(self, order: type[Order]) -> None:
+        self._picked(order)
+
     def _picked(self, order: type[Order]) -> None:
         if order is not self.order:
             asyncio.ensure_future(self.write_picked(order))

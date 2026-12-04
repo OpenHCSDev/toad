@@ -353,8 +353,9 @@ def test_navigation_target_settings_scopes_and_labels() -> None:
 def test_channel_sort_menu_uses_visual_inherited_cue_and_inline_reset_button(
     qt_app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from agent_comms.display_order import CreatedChannelSort, LastActivityThreadSort, NameChannelSort
     from toad.client.menu_entry import MenuRowDisplay
-    from toad.client.sort_control import ChannelMemberOrder, ThreadSortForm
+    from toad.client.sort_control import ChannelListOrder, ChannelMemberOrder, ChannelSortForm, ThreadSortForm
     from toad.qt.menu import QtMenuRow
 
     monkeypatch.setattr(SavedSettings, "path", classmethod(lambda cls: tmp_path / "toad.json"))
@@ -367,7 +368,7 @@ def test_channel_sort_menu_uses_visual_inherited_cue_and_inline_reset_button(
         ),
     )
 
-    class ProbeSort(ChannelMemberOrder):
+    class ProbeNestedSort(ChannelMemberOrder):
         def __init__(self, scope: str) -> None:
             self.scope = scope
             self.form_type = ThreadSortForm
@@ -379,23 +380,28 @@ def test_channel_sort_menu_uses_visual_inherited_cue_and_inline_reset_button(
         def schedule_settings_save(self, _settings) -> None:
             pass
 
-    control = ProbeSort("#nra")
+    control = ProbeNestedSort("#nra")
     items = control.settings_menu_items()
-    # Inherited toggles: clean label (no parenthetical provenance text), inherited=True, tooltip set, no separate reset row.
-    assert items
-    assert all("(" not in item.label and "Reset" not in item.label for item in items)
-    assert all(item.inherited is True and item.inline_action is None for item in items)
-    assert all(item.tooltip == "Inherited from Global" for item in items)
+    toggles = [item for item in items if item.label != "↺ Reset all"]
+    reset_all = items[-1]
+    assert reset_all.label == "↺ Reset all"
+    assert reset_all.inherited is True
+    # Inherited toggles: clean label (no parenthetical provenance text), inherited=True, tooltip set, no per-field reset row.
+    assert toggles
+    assert all("(" not in item.label and "Reset" not in item.label for item in toggles)
+    assert all(item.inherited is True and item.inline_action is None for item in toggles)
+    assert all(item.tooltip == "Inherited from Global" for item in toggles)
 
     # Toggle "Show stopped" -> local override on Channel #nra: bright (inherited=False) + inline [↺] on the SAME row.
-    stopped = next(item for item in items if "Show stopped" in item.label)
+    stopped = next(item for item in toggles if "Show stopped" in item.label)
     stopped.run()
     updated = control.settings_menu_items()
-    assert len(updated) == len(items), "reset must be inline on the same row, never a separate row"
+    assert len(updated) == len(items), "per-field reset must be inline on the same row"
     stopped_after = next(item for item in updated if "Show stopped" in item.label)
     assert stopped_after.inherited is False
     assert stopped_after.tooltip == "Override for Channel #nra"
     assert stopped_after.inline_action is not None and stopped_after.inline_action.label == "↺"
+    assert updated[-1].label == "↺ Reset all" and updated[-1].inherited is False
 
     # QtMenuRow renders the inline [↺] button on the exact same row and clicking it resets cleanly.
     chosen: list[object] = []
@@ -406,5 +412,82 @@ def test_channel_sort_menu_uses_visual_inherited_cue_and_inline_reset_button(
     reset_items = control.settings_menu_items()
     stopped_reset = next(item for item in reset_items if "Show stopped" in item.label)
     assert stopped_reset.inherited is True and stopped_reset.inline_action is None
+    assert reset_items[-1].inherited is True
     row.deleteLater()
+
+    # Nested Reset all clears both channel thread_sort and filter overrides at once.
+    control.visibility_state().field("sidebar.thread_sort").edit(LastActivityThreadSort)
+    stopped.run()
+    assert control.settings_menu_items()[-1].inherited is False
+    control.settings_menu_items()[-1].run()
+    assert control.visibility_state().parameters["sidebar.thread_sort"] is None
+    assert control.visibility_state().parameters["sidebar.show_stopped"] is None
+    assert control.settings_menu_items()[-1].inherited is True
+
+    # Global sort ("Channels" header) also provides Reset all + inline resets for customized defaults.
+    picked_orders: list[type] = []
+
+    class ProbeGlobalSort(ChannelListOrder):
+        def __init__(self) -> None:
+            self.scope = "channels"
+            self.form_type = ChannelSortForm
+            self.form = ChannelSortForm(NameChannelSort)
+
+        def sort_app(self):
+            return app
+
+        def schedule_settings_save(self, _settings) -> None:
+            pass
+
+        def select_order(self, order) -> None:
+            picked_orders.append(order)
+            self.form = ChannelSortForm(order)
+
+    global_control = ProbeGlobalSort()
+    g_items = global_control.settings_menu_items()
+    assert g_items[-1].label == "↺ Reset all" and g_items[-1].inherited is True
+    global_control.select_order(CreatedChannelSort)
+    next(i for i in g_items if "Show stopped" in i.label).run()
+    g_after = global_control.settings_menu_items()
+    assert g_after[-1].inherited is False
+    g_after[-1].run()
+    assert picked_orders[-1] is NameChannelSort
+    assert saved.state.fields.sidebar.show_stopped is True
+    assert global_control.settings_menu_items()[-1].inherited is True
+
+
+def test_qt_settings_panel_respects_app_theme_color_scheme(
+    qt_app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pyqt_reactive.theming import ColorScheme, ThemeManager
+    from ui_theme.catalog import SCHEMES
+
+    monkeypatch.setattr(SavedSettings, "path", classmethod(lambda cls: tmp_path / "toad.json"))
+    custom_scheme = ColorScheme.from_theme(SCHEMES[0])
+    app = SimpleNamespace(
+        saved_settings=SavedSettings(),
+        theme=ThemeManager(custom_scheme),
+        coordination_access=SimpleNamespace(
+            observing=lambda _root: SimpleNamespace(core=None),
+            open_current=lambda: SimpleNamespace(core=None),
+        ),
+        preparation=SimpleNamespace(),
+        show_error=lambda error, title: pytest.fail(f"{title}: {error}"),
+    )
+
+    class DummyRenderer:
+        def themed(self, _widget, callback) -> None:
+            callback()
+
+        def theme(self, _colour) -> str:
+            return "#aabbcc"
+
+    panel = QtSettingsProperties(app, None, DummyRenderer(), scope=GlobalSettingsScope())
+    try:
+        ui_frame = next(f for f in panel.findChildren(QtSidebarPanelFrame) if f.panel_title == "Interface")
+        ui_frame._chevron.click()
+        assert panel._forms
+        assert panel._forms[0].color_scheme == custom_scheme
+    finally:
+        panel.release_page()
 
