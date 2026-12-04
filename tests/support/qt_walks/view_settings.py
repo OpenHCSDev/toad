@@ -56,16 +56,15 @@ class ViewSettingsScenario(Scenario):
         await until(lambda: isinstance(self.settings_page(), QtSettingsProperties), "the Settings page")
         page = self.settings_page()
         sections = [section.panel_title for section in page.findChildren(QtSidebarPanelFrame)]
-        assert {"User interface settings", "Sidebar settings", "Agent", "Tool call settings"} <= set(sections), sections
-        assert "Layout" not in sections, sections
+        assert sections == ["Interface", "Sidebar", "Agent", "Tool calls"], sections
+        assert "Notifications" not in sections and "Layout" not in sections, sections
         scope = state.scope
         assert page.scope_combo.currentText() == scope.label, page.scope_combo.currentText()
         project = scope.ancestry()[1]
         # A person opens a section by its chevron; each opens closed.
-        for title in ("User interface settings", "Notification (toasts) settings"):
-            assert self.section(title).is_collapsed(), title
-            self.section(title)._chevron.click()
-            assert not self.section(title).is_collapsed(), title
+        assert self.section("Interface").is_collapsed()
+        self.section("Interface")._chevron.click()
+        assert not self.section("Interface").is_collapsed()
         await until(lambda: self.drawn(WIDTH) is not None, WIDTH)
         width, label, reset = self.drawn(WIDTH)
         assert isinstance(width, QLineEdit), type(width)
@@ -97,13 +96,17 @@ class ViewSettingsScenario(Scenario):
         await until(lambda: width.placeholderText() == "77", f"the preview after reset, not {width.placeholderText()!r}")
         project_state.field(WIDTH).reset()
 
-        # A setting no scope may hold is the global one: toggling it here writes it there.
+        # Global-only sections appear at Global scope and write directly to global settings.
+        page.scope_combo.setCurrentIndex(0)
+        page._scope_activated(0)
+        await until(lambda: any(s.panel_title == "Notifications" for s in page.findChildren(QtSidebarPanelFrame)), "Global Notifications section")
+        self.section("Notifications")._chevron.click()
         path = "notifications.enable_sounds"
         await until(lambda: self.drawn(path) is not None, path)
         box, label, _reset = self.drawn(path)
         assert isinstance(box, QCheckBox), type(box)
-        assert label.source == "Global setting · applies everywhere", f"the source line reads {label.source!r}"
-        before = state.get_resolved_value(path)
+        assert label.source == "Global setting", f"the source line reads {label.source!r}"
+        before = globals_.get_resolved_value(path)
         # A person taps the box itself: the form stretches the checkbox across its row, and
         # Qt's checkbox takes a press only on its indicator and text.
         option = QStyleOptionButton()

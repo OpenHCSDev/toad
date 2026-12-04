@@ -1,10 +1,6 @@
-"""The settings screen both frontends inherit: one form per declared page over the saved
-settings' state, a search across every page, edits flushed before a save, and discard.
-
-Textual's `SettingsScreen` and Qt's `QtSettingsScreen` add only their native layout,
-tabs and keys, and save the file once the screen closes (Textual awaits the save in its
-worker; Qt writes synchronously, since Qt may close the dialog after its loop has stopped).
-"""
+"""The settings screen inherited by frontends that open a modal settings view: one form per
+declared page over the saved settings' state, a search across every page, edits flushed before
+a save, and discard."""
 
 from __future__ import annotations
 
@@ -19,8 +15,7 @@ from toad.preferences import SavedSettings
 
 class SettingsSession:
     """A screen editing the app's saved settings: while it is open a save first takes the
-    edits typed on it but not yet left, and discard throws away what is not saved. Qt's
-    `QtSettingsScreen` (OpenHCS's Config window) is this alone; Textual's adds its pages."""
+    edits typed on it but not yet left, and discard throws away what is not saved."""
 
     @property
     def edited_settings(self) -> SavedSettings:

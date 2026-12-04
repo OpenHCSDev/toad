@@ -65,11 +65,12 @@ class TreePart(SectionPart):
     field: DeclaredField
 
     def shown(self) -> bool:
-        """A group the forms hide (`mark_ui_hidden_config`), or one with no field to show,
-        holds nothing."""
+        """A group the forms hide (`mark_ui_hidden_config`), or one with no field admitted
+        by this scope, holds nothing."""
         return (not is_ui_hidden_config_type(self.field.annotation)
-                and any(True for _shown in ParameterFormService().parameters_for_state(
-                    self.field.state, self.field.path.value)))
+                and any(self.field.state.admits(path.value)
+                        for path, _shown in ParameterFormService().parameters_for_state(
+                            self.field.state, self.field.path.value)))
 
     def draw(self, page: SectionDrawing) -> None:
         page.draw_tree_part(self.field)

@@ -405,17 +405,17 @@ class ToadSettings(SettingsDeclaration):
     anon_id: str = field(default="", metadata={"ui_hidden": True})
     """Anonymous installation ID"""
 
-    ui: Annotated[UiSettings, FieldLabel("User interface settings"), INTERFACE] = field(
+    ui: Annotated[UiSettings, FieldLabel("Interface"), INTERFACE] = field(
         default_factory=UiSettings
     )
     """The following settings allow you to customize the look and feel of the User Interface."""
 
     notifications: Annotated[
-        NotificationsSettings, FieldLabel("Notification (toasts) settings"), INTERFACE
+        NotificationsSettings, FieldLabel("Notifications"), INTERFACE
     ] = field(default_factory=NotificationsSettings)
     """Customize how Toad displays notifications"""
 
-    sidebar: Annotated[SidebarSettings, FieldLabel("Sidebar settings"), INTERFACE] = field(
+    sidebar: Annotated[SidebarSettings, FieldLabel("Sidebar"), INTERFACE] = field(
         default_factory=SidebarSettings
     )
     """Customize how the sidebar is displayed."""
@@ -428,17 +428,17 @@ class ToadSettings(SettingsDeclaration):
     )
     """How agents show here, then what Core's agent settings hold for the same scope."""
 
-    tools: Annotated[ToolsSettings, FieldLabel("Tool call settings"), SESSIONS] = field(
+    tools: Annotated[ToolsSettings, FieldLabel("Tool calls"), SESSIONS] = field(
         default_factory=ToolsSettings
     )
     """Customize how Toad displays agent tool calls"""
 
-    shell: Annotated[ShellSettings, FieldLabel("Shell settings"), SESSIONS] = field(
+    shell: Annotated[ShellSettings, FieldLabel("Shell"), SESSIONS] = field(
         default_factory=ShellSettings
     )
     """Customize shell interactions."""
 
-    diff: Annotated[DiffSettings, FieldLabel("Diff view settings"), INTERFACE] = field(
+    diff: Annotated[DiffSettings, FieldLabel("Diff view"), INTERFACE] = field(
         default_factory=DiffSettings
     )
     """Customize how diffs are displayed."""

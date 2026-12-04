@@ -1,6 +1,6 @@
 """The form family both frontends inherit: which view shows a declared field, which editor
 edits it, how a form splits into pages, searches and marks changes, and how an editor reads
-its text back. Textual's `toad.forms` and Qt's `toad.qt.settings_screen` add only native
+its text back. Textual's `toad.forms` and Qt's `toad.qt.placement` add only native
 widgets, painting and event wiring on top of these parents and formbridge's.
 """
 
@@ -205,6 +205,10 @@ class ObjectFieldViews(FieldViews):
     @classmethod
     def field_for(cls, state: ObjectState, path) -> DeclaredField:
         return state.field(path.value)
+
+    @classmethod
+    def admits(cls, field: DeclaredField) -> bool:
+        return super().admits(field) and field.allows_override
 
 
 class ObjectValueFields(ValueFields):
