@@ -65,7 +65,7 @@ from ui_theme.scheme import ColourScheme, PrimaryColour
 from ui_theme.wal import WalFile
 from pyqt_reactive.theming import ColorScheme
 
-from toad.client.theme_tones import WorkspaceTabTones
+from toad.client.theme_tones import InputPlaceholderToneColour, WorkspaceTabTones
 
 from toad.client.pending import ActionRunning, awaited
 from toad.app_core import CorePrewarm
@@ -1182,7 +1182,12 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         nav_hover_fg = renderer.theme(WorkspaceTabTones.header_button_hover_fg)
         nav_disabled_fg = renderer.theme(WorkspaceTabTones.header_button_disabled_fg)
         scrollbar_qss = _scrollbar_qss(renderer, scale=scale)
-        QtLineRenderer.apply_sheet(self, scrollbar_qss)
+        placeholder_hex = renderer.theme(InputPlaceholderToneColour)
+        QtLineRenderer.apply_sheet(
+            self,
+            scrollbar_qss
+            + f"QLineEdit, QPlainTextEdit {{ placeholder-text-color: {placeholder_hex}; }}",
+        )
         for side in self.chrome.sidebars:
             side.paint_theme(renderer, scrollbar_qss=scrollbar_qss, scale=scale)
         self.sidebar_search.paint_theme(renderer, scale=scale)
