@@ -191,7 +191,7 @@ def fault_trace_failure(state: Path, app: Path, recipes: Path) -> str | None:
 
 
 def main(runtime: Path, app: Path, site_packages: Path) -> int:
-    work = Path(tempfile.mkdtemp(prefix="toad-shipped-"))
+    work = Path(tempfile.mkdtemp(prefix="toad-shipped-", dir=app.parent))
     bus = ScratchBus(runtime, work)
     try:
         bus.seed()
