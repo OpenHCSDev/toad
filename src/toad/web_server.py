@@ -314,7 +314,7 @@ class ToadWebServer(Server):
         command = shlex.join(
             [sys.executable, "-m", toad.__name__, *(toad_args or (".",))]
         )
-        server = cls(command, authentication, title="Toad")
+        server = cls(command, authentication, title="Agent Comms")
         TerminalApplicationLifetime.set_process_title("toad serve")
         server.serve()
 

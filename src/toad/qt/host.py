@@ -77,8 +77,11 @@ class QtCommsHost(CommsHost, UiThreadDispatcher):
     def run_operation(self, kind: type[OperationKind], task: Callable[[], Awaitable[None]]) -> None:
         if kind.exclusive:
             self.cancel_operations(kind)
-        running = asyncio.ensure_future(
-            self.float_layer.while_pending(PendingWork.for_operation(kind), task()))
+
+        async def _execute() -> None:
+            await self.float_layer.while_pending(PendingWork.for_operation(kind), task())
+
+        running = asyncio.ensure_future(_execute())
         # Named for its kind, so what a running or slow task does reads off the task itself.
         running.set_name(kind.__name__)
         self.operations[kind].add(running)
