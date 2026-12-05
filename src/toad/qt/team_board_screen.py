@@ -311,8 +311,8 @@ class QtTeamMemberView(TeamMemberBoard, QWidget):
                 if existing != group_index:
                     self.tree.takeTopLevelItem(existing)
                     self.tree.insertTopLevelItem(group_index, heading)
-            desired = [((group, key), " │ ".join(cells)) for table in section.tables
-                       for (key, _record), cells in zip(table.entities.items(), table.texts)]
+            desired = [((group, key), line) for table in section.tables
+                       for key, line in zip(table.entities, table.plain_lines())]
             desired_keys = {key for key, _text in desired}
             for key in tuple(self.rows):
                 if key[0] is not group or key in desired_keys:
