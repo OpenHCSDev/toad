@@ -32,7 +32,7 @@ from toad.navigation_target import (
 from toad.project_path_owner import CheckoutRoot
 from toad.screens.historical_sessions import HistoricalSessions
 from toad.screens.session_view import SessionBody, SessionContents, SidebarSessionView
-from toad.session_actions import CloseViewAction, ReturnToViewAction
+from toad.session_actions import ReturnToViewAction
 from toad.client.session_scope import NoSessionOrigin
 from toad.thread_identity import SessionIdentity
 from toad.widget_actions import CyclesSessions, TogglesIrc, WidgetAction
@@ -99,7 +99,7 @@ class CommsScreen(
     CheckoutRoot,
     SidebarSessionView[ThreadSidebar],
     can_focus=False,
-    actions=(ViewAction, ReturnToViewAction, CloseViewAction),
+    actions=(ViewAction, ReturnToViewAction),
 ):
     """A channel or DM represented as a native concurrent Toad session."""
 
