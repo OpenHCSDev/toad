@@ -287,6 +287,9 @@ class TransferMenu(MenuBranch):
 class OpenInMenu(MenuBranch):
     branch_title = "Open in"
 
+    def palette_label(self, app: ClientApplication) -> str:
+        return f"{self.branch_title}: {super().palette_label(app)}"
+
 
 @dataclass(frozen=True)
 class ApplicationMenuBranch:
@@ -301,29 +304,48 @@ class ApplicationAction(DeclaredAction[ClientApplication], InMenu, affix="Action
 
     binding_prefix = "app."
     priority = True
+    in_palette: ClassVar[bool] = True
 
     def description(self) -> str:
         return type(self).summary()
+
+    def palette_label(self, app: ClientApplication) -> str:
+        """Label shown in the flat command palette; submenus may qualify it."""
+        return self.label(app)
 
     @classmethod
     def exclusive_claims[Binding](cls, bindings: tuple[Binding, ...]) -> tuple[Binding, ...]:
         return bindings
 
     @classmethod
+    def _ordered_offered(cls, app: ClientApplication) -> tuple[ApplicationAction, ...]:
+        return tuple(
+            command
+            for member in sorted(cls.members_with(cls), key=MenuPlace.position_of)
+            for command in member.offered(app)
+        )
+
+    @classmethod
     def palette(cls, app: ClientApplication) -> tuple[tuple[ApplicationAction, str], ...]:
-        """Every offered member under its label, by menu place then in declaration order:
-        what the command palette searches. A `System` member offers nothing."""
-        return tuple((command, command.label(app))
-                     for member in sorted(cls.members_with(cls), key=MenuPlace.position_of)
-                     for command in member.offered(app))
+        """Every offered palette member under its palette label, by menu place then in
+        declaration order: what the command palette searches. A `System` member offers nothing."""
+        return tuple(
+            (command, command.palette_label(app))
+            for command in cls._ordered_offered(app)
+            if command.in_palette
+        )
 
     @classmethod
     def menu(cls, app: ClientApplication) -> tuple[tuple[ApplicationAction, str], ...]:
-        """The palette's members with show=True. Members without show=True are
-        keybinding/command-palette only; they never appear in the burger menu, so Qt and
+        """The offered members with show=True under their menu label. Members without show=True
+        are keybinding/command-palette only; they never appear in the burger menu, so Qt and
         Textual show exactly the same list (whichever members they've imported), and debug
         poke-actions never leak into the user menu."""
-        return tuple((command, label) for command, label in cls.palette(app) if command.show)
+        return tuple(
+            (command, command.label(app))
+            for command in cls._ordered_offered(app)
+            if command.show
+        )
 
     @classmethod
     def menu_tree(
@@ -363,8 +385,9 @@ class NewSessionAction(ApplicationAction):
     """Start this launch's session: its attached agent's, or a native thread."""
 
     # Used by NewSessionControl while no tab is shown and Textual's SoleNewSessionAction;
-    # omitted from the hamburger menu so New thread is the single creation entry.
+    # omitted from the hamburger menu and command palette so New thread is the single creation entry.
     show = False
+    in_palette = False
 
     async def apply(self, app: ClientApplication) -> None:
         navigation = app.session_navigation
@@ -514,6 +537,7 @@ class CommandPaletteAction(OpensWindow, ApplicationAction, declared_name="open_c
     title = "Command palette"
     keys = {InputMode: ("ctrl+k",)}
     show = True
+    in_palette = False
 
     async def apply(self, app: ClientApplication) -> None:
         await app.open_command_palette()
@@ -726,7 +750,7 @@ class NewSessionControl:
     this launch's session as the welcome's button did (`NewSessionAction`: the attached agent's,
     or a native thread); beside a tab it starts a thread in the selected project."""
 
-    label = "+ New Session"
+    label = "+ New Thread"
 
     @staticmethod
     def action(app: ClientApplication) -> ApplicationAction:

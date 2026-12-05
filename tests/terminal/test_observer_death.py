@@ -17,7 +17,7 @@ async def test_a_killed_observer_is_reported_without_ending_the_app(workspace, t
     async with terminal_running(workspace, terminal_emulator, (sys.executable, str(APP), str(workspace.project), str(workspace.roots.wire)),
                                 size=(43, 140)) as terminal:
         await terminal.until(noted.exists, seconds=60, why="the observer to answer the sidebar")
-        await terminal.until_shows("New Session", seconds=30)
+        await terminal.until_shows("+ New Thread", seconds=30)
         app = psutil.Process(terminal.process.pid)
         observer = psutil.Process(int(noted.read_text()))
         assert observer.ppid() == app.pid, (observer.ppid(), app.pid)

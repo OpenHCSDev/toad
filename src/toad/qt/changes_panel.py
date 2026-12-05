@@ -197,7 +197,7 @@ class QtChangesPanel(ThreadSidebarPanelBody, ChangesPanelView, QWidget):
             f" border: 1px solid {rule}; border-radius: 4px; }}"
             f"QPushButton {{ background: {surface}; color: {fg}; border: 1px solid {rule};"
             f" border-radius: 4px; padding: 3px 8px; }}"
-            f"QPushButton:checked {{ border-color: {accent}; font-weight: bold; }}"
+            f"QPushButton:checked {{ border-color: {accent}; color: {accent}; }}"
         )
         self._highlighter.apply_theme()
 
