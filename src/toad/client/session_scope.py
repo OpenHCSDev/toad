@@ -19,6 +19,7 @@ from metaclass_registry import AbstractHooksMeta
 
 from toad.agent_binding import AgentConnection, NoAgentConnection
 from toad.client.category_selection import CategorySelection, NoCategorySelection
+from toad.navigation_target import NavigationTarget, NoTarget
 from toad.project_path_owner import CheckoutRoot
 from toad.thread_identity import NoThreadIdentity, SessionIdentity, ThreadIdentity
 from toad.transcript_scope import NoTranscript, TranscriptScope
@@ -74,8 +75,9 @@ class SessionScope:
         raise NotImplementedError
 
     @property
-    def navigation_target(self) -> object:
-        raise NotImplementedError
+    def navigation_target(self) -> NavigationTarget:
+        """The destination this view shows, or ``NoTarget()`` when it has none (e.g. Welcome)."""
+        return NoTarget()
 
     @property
     def origin(self) -> SessionOrigin:
