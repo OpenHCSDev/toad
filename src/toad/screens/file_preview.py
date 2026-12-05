@@ -6,7 +6,7 @@ from collections.abc import Callable
 from textual.app import ComposeResult
 from toad.column_layout import ColumnLayout
 from toad.configured_view import ConfiguredView
-from toad.session_actions import ReturnToViewAction, CloseViewAction
+from toad.session_actions import ReturnToViewAction
 from textual.containers import Horizontal, Vertical
 from toad.screens.session_view import SessionBody, SessionContents, SessionView
 from textual.widget import Widget
@@ -20,7 +20,7 @@ class FileContents(ColumnLayout, SessionContents):
         self.apply_column_layout()
 
 
-class FilePreviewScreen(ConfiguredView, SessionView, can_focus=False, actions=(ReturnToViewAction, CloseViewAction)):
+class FilePreviewScreen(ConfiguredView, SessionView, can_focus=False, actions=(ReturnToViewAction,)):
     # FilePreview scrolls in its body (1325acc3), so the body takes focus and the close key.
     AUTO_FOCUS = "TextArea, FilePreview > VerticalScroll"
     def __init__(self, path: Path, content: Callable[[], Widget]) -> None:

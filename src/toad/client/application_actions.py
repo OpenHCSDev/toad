@@ -733,6 +733,20 @@ class MoveTabRightAction(MoveTabAction):
     direction = +1
 
 
+class CloseViewAction(NavigateMenu, WorkspaceKeyAction):
+    """Close this tab and select its surviving neighbor."""
+
+    title = "Close tab"
+    keys = {TextEntryMode: ("ctrl+w",)}
+    show = True
+
+    def available(self, app: ClientApplication) -> bool:
+        return app.session_navigation.get(app.selected_mode) is not None
+
+    async def apply(self, app: ClientApplication) -> None:
+        await app.session_navigation.close(app.selected_mode)
+
+
 class QuitAction(LastInMenu, ReplacesFrameworkAction, ApplicationAction):
     """Save preferences and quit the application."""
 
