@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
     QGridLayout,
+    QHBoxLayout,
     QLabel,
     QScrollArea,
     QSizePolicy,
@@ -40,7 +41,10 @@ from PySide6.QtWidgets import (
 from ui_theme.scheme import ForegroundColour, MutedColour
 
 from toad.client.coordination_panel import CoordinationStateReport, CoordinationStatusView
+from toad.client.menu_entry import MenuEntry
+from toad.client.theme_tones import TreeDisclosureHoverToneColour, TreeDisclosureToneColour
 from toad.qt.session_panel import SessionPanel
+from toad.qt.tap_flash import QtTextButton
 from toad.thread_sidebar_declarations import CommsSidebarPanel
 from toad.client.category_selection import CategorySelection
 from toad.client.relationship_tree_state import RelationshipPanel, RelationshipTreeState
@@ -180,11 +184,24 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QScrollA
         column.setSpacing(UiGap.normal)
         self.head = QtCoordinationStatus(app, self._body)
         column.addWidget(self.head)
+        context_row = QHBoxLayout()
+        context_row.setContentsMargins(0, 0, 0, 0)
+        context_row.setSpacing(UiGap.normal)
         self._context = QLabel("", self._body)
         self._context.setObjectName("toad-thread-comms-context")
         self._context.setWordWrap(True)
         self._context.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        column.addWidget(self._context)
+        context_row.addWidget(self._context, 1)
+        self._shadow_button = QtTextButton(self._body)
+        self._shadow_button.setObjectName("toad-thread-shadow-toggle")
+        self._shadow_button.setText(self.shadow_button_label(None))
+        self._shadow_button.setToolTip(
+            "Toggle event-driven backseat shadow watches for this thread"
+        )
+        self._shadow_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._shadow_button.clicked.connect(self._open_shadow_picker)
+        context_row.addWidget(self._shadow_button, 0)
+        column.addLayout(context_row)
         # The relationship order sits on the panel's page header, as Textual's
         # `CommsSessionPanel.make_header` puts `RelationshipSort` there.
         self.sort = QtRelationshipSort(self)
@@ -228,11 +245,17 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QScrollA
         renderer = self._app.renderer
         ink = renderer.theme(ForegroundColour)
         muted = renderer.theme(MutedColour)
+        btn_bg = renderer.theme(TreeDisclosureToneColour)
+        btn_hover = renderer.theme(TreeDisclosureHoverToneColour)
         self._tree.sync_disclosure_colours(renderer)
         self.setStyleSheet(
             "QScrollArea#toad-thread-comms-panel, QWidget#toad-thread-comms-body,"
             " QWidget#toad-thread-comms-checks { background: transparent; border: none; }"
             f"QLabel#toad-thread-comms-context {{ color: {muted}; }}"
+            f"QToolButton#toad-thread-shadow-toggle {{"
+            f" background-color: {btn_bg}; color: {ink}; border: none; border-radius: 3px;"
+            f" padding: 2px 8px; }}"
+            f"QToolButton#toad-thread-shadow-toggle:hover {{ background-color: {btn_hover}; }}"
             f"QTreeWidget#toad-thread-comms-tree {{"
             f" background: transparent; color: {ink}; border: none; }}"
             + _scrollbar_qss(renderer)
@@ -353,6 +376,8 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QScrollA
         self._snapshot_identity = None
         self._revision = None
         self._context.setText(text)
+        self._shadow_button.setText(self.shadow_button_label(None))
+        self._shadow_button.setEnabled(False)
         self._tree.clear()
         self._sync_tree_height()
 
@@ -360,6 +385,8 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QScrollA
         self._snapshot = snapshot
         self._context.setText(self.context_line(snapshot))
         self._context.setToolTip(self.context_tooltip(snapshot))
+        self._shadow_button.setText(self.shadow_button_label(snapshot))
+        self._shadow_button.setEnabled(True)
         self.sort.update_groups(snapshot.sortable_groups)
         self._tree.clear()
         state = self.view_state
@@ -422,6 +449,33 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QScrollA
 
     def copy_name(self, name: str) -> None:
         self._app.copy_to_clipboard(name)
+
+    def _run_shadow_toggle(self, target: str, enabled: bool) -> None:
+        asyncio.ensure_future(
+            self.toggle_shadow(self._app.coordination_access, self._app.preparation, target, enabled)
+        )
+
+    def _open_shadow_picker(self) -> None:
+        asyncio.ensure_future(self._offer_shadow_picker())
+
+    async def _offer_shadow_picker(self) -> None:
+        entries = await self.read_shadow_picker(
+            self._app.coordination_access,
+            self._app.preparation,
+            self._run_shadow_toggle,
+        )
+        if not entries:
+            self.notify_comms_warning("No other agent threads available to shadow.")
+            return
+        self._app.offer_entries(entries)
+
+    def relationship_extra_entries(self, line: QtRelationshipItem) -> tuple[MenuEntry, ...]:
+        spec = self.shadow_toggle_spec(self._snapshot, line.entry)
+        if spec is None:
+            return ()
+        label, enabled = spec
+        target = line.entry.target
+        return (MenuEntry(label=label, run=lambda t=target, on=enabled: self._run_shadow_toggle(t, on)),)
 
     def notify_comms_warning(self, message: str) -> None:
         self._app.show_warning(message, "Comms")

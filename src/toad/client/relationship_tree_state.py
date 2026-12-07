@@ -9,6 +9,13 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from agent_comms.registry.relationships import (
+    RelationshipEntry,
+    ShadowingRelationshipGroup,
+    ThreadCommsSnapshot,
+)
+
+from toad.client.menu_entry import MenuEntry
 from toad.client.panel_source import PanelSource
 from toad.client.relationship_row_menu import entry_target
 
@@ -44,6 +51,98 @@ class RelationshipPanel(PanelSource):
     @staticmethod
     def context_tooltip(snapshot) -> str:
         return snapshot.incoming_basis
+
+    @staticmethod
+    def shadowed_targets(snapshot: ThreadCommsSnapshot | None) -> frozenset[str]:
+        if snapshot is None:
+            return frozenset()
+        group = snapshot.groups_by_type.get(ShadowingRelationshipGroup)
+        return frozenset(group.entries) if group is not None else frozenset()
+
+    @classmethod
+    def shadow_button_label(cls, snapshot: ThreadCommsSnapshot | None) -> str:
+        count = len(cls.shadowed_targets(snapshot))
+        return f"Shadowing {count} ▾" if count else "Shadow ▾"
+
+    @classmethod
+    def shadow_toggle_spec(
+        cls,
+        snapshot: ThreadCommsSnapshot | None,
+        entry: RelationshipEntry,
+    ) -> tuple[str, bool] | None:
+        if snapshot is None:
+            return None
+        if entry.target in cls.shadowed_targets(snapshot):
+            return ("Stop shadowing", False)
+        if (
+            entry.available
+            and entry.kind == "thread"
+            and entry.person is not None
+            and entry.person.thread.role.executor(entry.person.thread)
+            and entry.target != snapshot.owner
+        ):
+            return ("Shadow / backseat", True)
+        return None
+
+    @classmethod
+    def shadow_picker_entries(
+        cls,
+        snapshot: ThreadCommsSnapshot | None,
+        candidates: tuple[str, ...],
+        on_toggle: Callable[[str, bool], object],
+    ) -> tuple[MenuEntry, ...]:
+        shadowed = cls.shadowed_targets(snapshot)
+        active = tuple(
+            MenuEntry(
+                label=f"✓ {name} (stop shadowing)",
+                run=lambda target=name: on_toggle(target, False),
+            )
+            for name in sorted(shadowed)
+        )
+        available = tuple(
+            MenuEntry(
+                label=f"Shadow {name}",
+                run=lambda target=name: on_toggle(target, True),
+            )
+            for name in candidates
+            if name not in shadowed
+        )
+        return (*active, *available)
+
+    async def toggle_shadow(self, access, preparation, target: str, enabled: bool) -> None:
+        """Toggle an event-driven backseat shadow watch on Core and refresh this panel."""
+
+        async def _toggle(identity) -> None:
+            service = await self.observed_source(access, preparation, identity.root_path)
+            if service is None:
+                return
+            await preparation.run_thread(service.set_shadow, identity.thread_name(), target, enabled)
+            if identity == self.thread_identity:
+                self.refresh_after_changed_entry()
+
+        await self.thread_identity.inspect_owner(_toggle, self.notify_comms_warning)
+
+    async def read_shadow_picker(
+        self,
+        access,
+        preparation,
+        on_toggle: Callable[[str, bool], object],
+    ) -> tuple[MenuEntry, ...]:
+        """Read live peer agent threads and build toggleable shadow-watch menu entries."""
+        entries: tuple[MenuEntry, ...] = ()
+
+        async def _read(identity) -> None:
+            nonlocal entries
+            service = await self.observed_source(access, preparation, identity.root_path)
+            if service is None:
+                return
+            owner = identity.thread_name()
+            snapshot = await preparation.run_thread(service.relationships, owner)
+            candidates = await preparation.run_thread(service.shadow_candidates, owner)
+            entries = self.shadow_picker_entries(snapshot, candidates, on_toggle)
+
+        await self.thread_identity.inspect_owner(_read, lambda _text: None)
+        return entries
 
     def notify_comms_warning(self, message: str) -> None:
         raise NotImplementedError
