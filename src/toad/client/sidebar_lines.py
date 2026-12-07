@@ -16,7 +16,9 @@ from toad.client.relationship_row_menu import (
     HeldRowOpenAction,
     menu_entries_for_row,
 )
+from toad.client.theme_tones import TreeDisclosureTones
 from toad.command_catalog import CommandCatalog
+from ui_theme.scheme import ThemeColour
 
 
 class DetailedLine:
@@ -192,10 +194,33 @@ class HeaderLine:
         return f" {label}"
 
 
-class RowTree:
-    """A sidebar's tree of lines: members indent under their group's line, and its
-    scrollbar is one cell wide so a narrow sidebar keeps its text. Textual's `TargetTree`
-    and Qt's `ConversationRows`."""
+class TreeDisclosure:
+    """Shared expand/collapse button declaration for both Textual (`Disclosure`) and Qt
+    (`QtDisclosureTree` / `QtDisclosureDelegate`): larger triangles, a distinct button
+    tone (`TreeDisclosureTones`), and a button width at least as wide as `RowTree.member_indent`
+    so children never indent further in than their parent's collapse button."""
+
+    disclosure_expanded: ClassVar[str] = "▼"
+    disclosure_collapsed: ClassVar[str] = "▶"
+    disclosure_cells: ClassVar[int] = 3
+    disclosure_surface_tone: ClassVar[type[ThemeColour]] = TreeDisclosureTones.surface_tone
+    disclosure_hover_tone: ClassVar[type[ThemeColour]] = TreeDisclosureTones.hover_tone
+    disclosure_ink_colour: ClassVar[type[ThemeColour]] = TreeDisclosureTones.ink_colour
+
+    @classmethod
+    def disclosure_glyph(cls, expanded: bool) -> str:
+        return cls.disclosure_expanded if expanded else cls.disclosure_collapsed
+
+    @classmethod
+    def disclosure_label(cls, expanded: bool) -> str:
+        """The centered button face for monospace renderers (`` ▼ `` / `` ▶ ``)."""
+        return cls.disclosure_glyph(expanded).center(cls.disclosure_cells)
+
+
+class RowTree(TreeDisclosure):
+    """A sidebar's tree of lines: members indent under their group's collapse button
+    (never further in than it), and its scrollbar is one cell wide so a narrow sidebar
+    keeps its text. Textual's `TargetTree` and Qt's `QtDisclosureTree` / `ConversationRows`."""
 
     member_indent: ClassVar[int] = 2
     scrollbar_cells: ClassVar[int] = 1

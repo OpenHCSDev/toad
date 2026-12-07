@@ -25,9 +25,10 @@ from PySide6.QtCore import QPoint, QPointF, QRect, QTimer, Qt
 from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPalette
 from PySide6.QtWidgets import QGridLayout, QLabel, QStyle, QStyleOption, QVBoxLayout, QWidget
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
-from textual.geometry import Offset, Region, Size
+from textual.geometry import Offset, Region, Size, Spacing
 from toad.client import platform as toad_platform
 from toad.client.application import ClientApplication
+from toad.client.theme_tones import SidebarHeaderToneColour, SidebarSearchBorderToneColour
 from ui_theme.clock import AnimationClock
 from ui_theme.effects import SIDEBAR_ENTER, SIDEBAR_EXIT
 
@@ -218,6 +219,47 @@ class QtSideBarToggle(QtGripPointer, SidebarToggleFace, SidebarFoldGrip, QtHintT
         self._hover_highlights = toad_platform.host.input_modality.hover_highlights
         self._turned_layout_key: tuple[str, int, str] | None = None
         self._turned_layout: tuple[str, int, int] = ("", 0, 1)
+        self._hold_origin = Offset(0, 0)
+        self._hold_fired = False
+        self._hold_timer = QTimer(self)
+        self._hold_timer.setSingleShot(True)
+        self._hold_timer.timeout.connect(self._on_hold_timeout)
+
+    def _on_hold_timeout(self) -> None:
+        self._hold_fired = True
+        self._gesture = NO_GESTURE
+        self._surface.reveal_or_toggle_controls()
+
+    def mousePressEvent(self, event) -> None:  # type: ignore[override]
+        if event.button() == Qt.MouseButton.RightButton:
+            event.accept()
+            self._hold_timer.stop()
+            self._gesture = NO_GESTURE
+            self._surface.reveal_or_toggle_controls()
+            return
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._hold_fired = False
+            self._hold_origin = self._position(event)
+            self._hold_timer.start(500)
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:  # type: ignore[override]
+        if self._hold_timer.isActive():
+            delta = self._position(event) - self._hold_origin
+            if abs(delta.x) + abs(delta.y) > self.drag_threshold:
+                self._hold_timer.stop()
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:  # type: ignore[override]
+        self._hold_timer.stop()
+        if event.button() == Qt.MouseButton.LeftButton and self._hold_fired:
+            self._hold_fired = False
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+    def contextMenuEvent(self, event) -> None:  # type: ignore[override]
+        event.accept()
 
     def paint_theme(self, renderer: QtLineRenderer, *, scale: int = 100) -> None:
         """Apply the resting and hover colour roles inherited from `SidebarToggleFace`."""
@@ -259,7 +301,7 @@ class QtSideBarToggle(QtGripPointer, SidebarToggleFace, SidebarFoldGrip, QtHintT
         if text != self._toggle_text:
             self._toggle_text = text
             self.setText(text)
-        tip = f"{tooltip} · drag to resize"
+        tip = f"{tooltip} · drag to resize · hold or right-click for bar settings"
         if tip != self._toggle_tooltip:
             self._toggle_tooltip = tip
             self.setToolTip(tip)
@@ -369,6 +411,8 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
         self.content_stack.setObjectName("SidebarContentStack")
         self.content_stack.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.controls = QWidget(self.content_stack)
+        self.controls.setObjectName("SidebarBarControls")
+        self.controls.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.slider = QtSidebarSlider(self)
         self.slider.setParent(self.controls)
         self._actions = [QtSidebarAction(action, self) for action in self.placement_actions()]
@@ -390,10 +434,6 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
         self.toggle = QtSideBarToggle(self)
         self._cells = Size(1, 1)
         self._shown_actions: tuple[QtSidebarAction, ...] = ()
-        self._hold_timer = QTimer(self)
-        self._hold_timer.setSingleShot(True)
-        self._hold_timer.timeout.connect(self.toggle_controls)
-        self._hold_origin = QPointF()
 
     def paint_theme(
         self, renderer: QtLineRenderer, *, scrollbar_qss: str = "", scale: int = 100
@@ -403,12 +443,22 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
         inherit their own theme roles."""
         surface = renderer.theme(self.tone)
         ink = renderer.theme(self.foreground_colour)
+        controls_bg = renderer.theme(SidebarHeaderToneColour)
+        controls_border = renderer.theme(SidebarSearchBorderToneColour)
         self.setStyleSheet(
             f"QWidget#SidebarPane, QWidget#SidebarContentStack {{"
             f" background-color: {surface}; color: {ink}; }}"
+            f"QWidget#SidebarBarControls {{"
+            f" background-color: {controls_bg}; color: {ink};"
+            f" border-top: 1px solid {controls_border}; }}"
             + scrollbar_qss
         )
         self.toggle.paint_theme(renderer, scale=scale)
+
+    def content_padding(self) -> Spacing:
+        """Qt folds resize into the toggle strip (`self.handle` stays hidden), so content
+        sits flush against the toggle strip with no dead 1-cell gap."""
+        return Spacing() if self.holds_alone else self.placement.side.opposite().gutter(self.placement.side.collapsed_extent)
 
     @property
     def placement_identity(self) -> type[SidebarPlacement]:
@@ -421,21 +471,6 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
     @property
     def client(self) -> ClientApplication:
         return self._client
-
-    def mousePressEvent(self, event: QMouseEvent) -> None:  # type: ignore[override]
-        if event.button() == Qt.MouseButton.LeftButton and not self.collapsed:
-            self._hold_origin = event.position()
-            self._hold_timer.start(1000)
-        super().mousePressEvent(event)
-
-    def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # type: ignore[override]
-        self._hold_timer.stop()
-        super().mouseReleaseEvent(event)
-
-    def mouseMoveEvent(self, event: QMouseEvent) -> None:  # type: ignore[override]
-        if self._hold_timer.isActive() and (event.position() - self._hold_origin).manhattanLength() > 6:
-            self._hold_timer.stop()
-        super().mouseMoveEvent(event)
 
     def lay_out(self) -> None:
         self._laid_out()

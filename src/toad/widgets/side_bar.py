@@ -630,6 +630,13 @@ class SideBarToggle(
     def pointer_toggle(self) -> None:
         self.query_ancestor(SideBar).toggle(focus=False)
 
+    @on(events.Click)
+    def _right_click_controls(self, event: events.Click) -> None:
+        if event.button == 3:
+            event.stop()
+            event.prevent_default()
+            self.query_ancestor(SideBar).reveal_or_toggle_controls()
+
     def focus_on_click(self) -> bool:
         # Pointer activation is a visibility change. Focusing this handle first
         # rebuilds bindings, only to move focus again when the sidebar toggles.

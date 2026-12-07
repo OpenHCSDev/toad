@@ -26,7 +26,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
-    QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
@@ -43,6 +42,7 @@ from toad.core.context_inspection import (
 from toad.thread_identity import SessionIdentity
 from toad.thread_sidebar_declarations import ContextSidebarPanel
 from toad.qt.metrics import UiGap
+from toad.qt.sidebar_tree import QtDisclosureTree
 from toad.qt.tap_flash import QtPushButton
 
 
@@ -83,13 +83,11 @@ class QtContextExplorer(ContextInspectionReader, SessionPanel, QWidget, metaclas
         self._search.returnPressed.connect(self._on_search)
         column.addWidget(self._search)
 
-        self._tree = QTreeWidget(self)
-        self._tree.setHeaderHidden(True)
-        self._tree.setRootIsDecorated(True)
-        self._tree.setIndentation(14)
+        self._tree = QtDisclosureTree(self)
         self._tree.itemSelectionChanged.connect(self._on_selection)
         self._tree.itemExpanded.connect(self._on_expanded)
         self._tree.itemCollapsed.connect(self._on_collapsed)
+        app.renderer.themed(self._tree, lambda: self._tree.sync_disclosure_colours(app.renderer))
         column.addWidget(self._tree, 1)
 
         self._detail = QPlainTextEdit(self)

@@ -659,8 +659,8 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         self.channel_sort = QtChannelListSort(self)
         self.sidebar_search = QtSidebarShell(
             self.sidebar.filter,
-            QtSidebarPanels(self.sidebar_state, (QtPanelEntry.of(CHANNELS_PANEL, self.sidebar, (self.channel_sort,), CHANNELS_PANEL.title),)),
-            self.action_keys, parent=self)
+            QtSidebarPanels(self.sidebar_state, (QtPanelEntry.of(CHANNELS_PANEL, self.sidebar, (), CHANNELS_PANEL.title),)),
+            self.action_keys, parent=self, header_controls=(self.channel_sort,))
         # While no tab is shown the comms sidebar holds the window (`SidebarLayout.holds_alone`)
         # and carries what the welcome page did: Toad's banner, the bus this window reads and
         # the buses it can open above the search and rows, so they are in the first screen

@@ -77,6 +77,36 @@ class SidebarToggleToneColour(HueToneColour):
     amount = 0.08
 
 
+class SidebarHeaderToneColour(HueToneColour):
+    """The sidebar's top search/header strip, matching the toggle bar's tint so the bar
+    transitions cleanly into the tree instead of a flat grey band."""
+
+    name = "tone-sidebar-header"
+    amount = 0.08
+
+
+class SidebarSearchBorderToneColour(HueToneColour):
+    """Unfocused border for the sidebar search input, carrying the theme hue."""
+
+    name = "tone-sidebar-search-border"
+    amount = 0.24
+
+
+class TreeDisclosureToneColour(HueToneColour):
+    """A tree row's expand/collapse button surface: stepped clearly toward the theme hue
+    so the disclosure reads as a button against both neutral and channel row tones."""
+
+    name = "tone-tree-disclosure"
+    amount = 0.36
+
+
+class TreeDisclosureHoverToneColour(HueToneColour):
+    """Hover or pressed fill for a tree expand/collapse button."""
+
+    name = "tone-tree-disclosure-hover"
+    amount = 0.48
+
+
 class InputSurfaceToneColour(ToneColour):
     """Single-line input surface matching Textual's `$surface` (`background` lightened 7.5%)."""
 
@@ -230,3 +260,11 @@ class FloatSurfaceTones:
 
     background_tone: ClassVar[type[ThemeColour]] = FloatToneColour
     hover_tone: ClassVar[type[ThemeColour]] = FloatHoverToneColour
+
+
+class TreeDisclosureTones:
+    """Single colour declaration for tree expand/collapse buttons across Textual and Qt."""
+
+    surface_tone: ClassVar[type[ThemeColour]] = TreeDisclosureToneColour
+    hover_tone: ClassVar[type[ThemeColour]] = TreeDisclosureHoverToneColour
+    ink_colour: ClassVar[type[ThemeColour]] = ForegroundColour

@@ -38,7 +38,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QTabWidget,
-    QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
@@ -52,6 +51,7 @@ from toad.client.team_board import TeamBoardState, TeamMemberBoard
 from toad.core.events import TeamHudChanged, TeamHudFailed
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.metrics import UiGap
+from toad.qt.sidebar_tree import QtDisclosureTree
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.presented_window import PresentedWindow
 from toad.qt.window import QtToadApp
@@ -248,10 +248,9 @@ class QtTeamMemberView(TeamMemberBoard, QWidget):
         controls.addWidget(self.needs_hand_check)
         layout.addLayout(controls)
 
-        self.tree = QTreeWidget(self)
+        self.tree = QtDisclosureTree(self)
         self.tree.setColumnCount(1)
-        self.tree.setHeaderHidden(True)
-        self.tree.setRootIsDecorated(True)
+        app.renderer.themed(self.tree, lambda: self.tree.sync_disclosure_colours(app.renderer))
         layout.addWidget(self.tree, 1)
 
         self._render()
