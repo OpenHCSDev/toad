@@ -450,8 +450,15 @@ class QtPanelMenu(PanelMenuModel[QtPanelEntry], QWidget, metaclass=PyQtWidgetMet
         for entry in entries:
             self.picker.addItem(entry.spec.title)
         self.picker.setCurrentIndex(entries.index(self.initial_entry()))
-        self.show_entry(self.entries[self.picker.currentIndex()])
+        if self.isVisible():
+            self.show_entry(self.entries[self.picker.currentIndex()])
         self.picker.blockSignals(False)
+
+    def showEvent(self, event) -> None:  # type: ignore[override]
+        super().showEvent(event)
+        index = self.picker.currentIndex()
+        if 0 <= index < len(self.entries) and self.entries[index] not in self.pages:
+            self.show_entry(self.entries[index])
 
     def add_entries(self, entries: tuple[QtPanelEntry, ...]) -> None:
         """List these entries after the current ones, keeping the current pick (Textual's
