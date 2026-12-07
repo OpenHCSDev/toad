@@ -554,7 +554,7 @@ class QtTabWipe(WidgetAnimation, TabWipe):
         return self.animation.frame()
 
     def repaint(self) -> None:
-        if not self.widget_alive() or self.index < 0 or self.index >= self.bar.count():
+        if not self.widget_alive or self.index < 0 or self.index >= self.bar.count():
             self.stop_wipe()
             return
         rect = self.bar.tabRect(self.index)

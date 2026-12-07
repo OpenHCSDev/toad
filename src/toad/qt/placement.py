@@ -621,7 +621,7 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
         revision = self.app.coordination_access.revision
         if view is self._view and revision is self._shown_revision:
             return
-        listed = view is self._view
+        listed = view is self._view and bool(self.menu.entries)
         self._view, self._shown_revision = view, revision
         for panel_cls in (
             QtThreadCommsPanel,
@@ -639,10 +639,6 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
         if listed:
             return
         self._release_view_entries()
-        # Keep the menu unbuilt while bound to the empty welcome placeholder (collapsed sidebar)
-        # so startup and collapsed-sidebar tab switches never construct Comms/Settings widgets.
-        if isinstance(view, NoConversationView):
-            return
         entries = self.thread_entries(view)
         self._view_entries = entries[len(self._roster):]
         self.menu.show_entries(entries)
