@@ -17,7 +17,9 @@ from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel
 from PySide6.QtCore import (
     QEvent,
     QObject,
+    QPersistentModelIndex,
     QPoint,
+    QPointF,
     QRect,
     QSize,
     Qt,
@@ -27,11 +29,14 @@ from PySide6.QtGui import (
     QColor,
     QFont,
     QPainter,
+    QPolygonF,
 )
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QStyleOptionViewItem,
+    QStyledItemDelegate,
     QTreeWidget,
     QTreeWidgetItem,
     QTreeWidgetItemIterator,
@@ -64,6 +69,7 @@ from toad.client.sidebar_lines import (
     SidebarStatusLine,
     StripHeadLine,
     TargetLine,
+    TreeDisclosure,
     WelcomeSectionLine,
 )
 from toad.keyed_rows import KeyedRows
@@ -172,6 +178,7 @@ class SidebarItem(DetailedLine, PaintedRowTone, QTreeWidgetItem):
     drawn: tuple[str, str, str, str] = ("", "", "", "")
     _painted_tone: QBrush | None = None
     _fitted_layout: tuple[str, str, str] | None = None
+    _disclosure_state: int = 0
     row_tones: ClassVar[tuple[type[ThemeColour], type[ThemeColour]]] = (
         SidebarToneColour,
         AlternateRowToneColour,
@@ -227,6 +234,9 @@ class SidebarItem(DetailedLine, PaintedRowTone, QTreeWidgetItem):
 
     def remount_widgets(self) -> None:
         """Re-attach any Qt item widgets detached when the item was moved in its tree."""
+
+    def sync_disclosure_gutter(self, gutter: int) -> None:
+        """Adjust any overlaid row widget to clear this item's left disclosure button."""
 
     def wave_span(self) -> tuple[int, int] | None:
         """The title characters the name wave covers now; None for a line that is not
@@ -507,9 +517,14 @@ class ChannelLine(ChannelEntry):
         self.sort_choice = QtChannelSortControl(tree.window, self.target_name)
         self.sort_choice.update_order(self.order)
         self.header = HeaderLineControl(self.sort_choice)
+        self.header.set_disclosure_gutter(tree.disclosure_gutter() if self._disclosure_state else 0)
         tree.setItemWidget(self, 0, self.header)
         badge, label, _, _ = self.drawn
         self.header.show_title(label, badge)
+
+    def sync_disclosure_gutter(self, gutter: int) -> None:
+        if self.header is not None:
+            self.header.set_disclosure_gutter(gutter)
 
     def placed(self) -> None:
         """The line's own first row is drawn by a widget, which a tree takes only for an item in it."""
@@ -531,6 +546,10 @@ class ChannelLine(ChannelEntry):
     def first_line(self) -> tuple[str, str]:
         """The header draws the first row; the tree's text is the summary alone."""
         return "", ""
+
+    def wave_cells(self) -> tuple[int, int] | None:
+        """The header draws the first row; the tree delegate has no title text to wave."""
+        return None
 
     def draw(self, badge: str, label: str, summary: str, tooltip: str) -> None:
         super().draw(badge, label, summary, tooltip)
@@ -726,7 +745,233 @@ class KeptLines(TreeItemRows[tuple[type, str]]):
         self.close()
 
 
-class ConversationRows(LineMenuTree, RowTree, QtHintTargetSource, QTreeWidget, metaclass=PyQtWidgetMeta):
+class QtDisclosureDelegate(TreeDisclosure, QStyledItemDelegate, metaclass=PyQtWidgetMeta):
+    """Paints the shared expand/collapse button on the left of expandable rows and offsets
+    their text past the button, so `QtDisclosureTree` disables `rootIsDecorated` and keeps
+    child rows from indenting further in than their parent's collapse button."""
+
+    def __init__(self, tree: QtDisclosureTree) -> None:
+        super().__init__(tree)
+        self._tree = tree
+
+    def paint(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
+        item = self._tree.itemFromIndex(index)
+        if item is None or not self._tree.item_has_disclosure(item):
+            super().paint(painter, option, index)
+            return
+        gutter = self._tree.disclosure_gutter()
+        opt = QStyleOptionViewItem(option)
+        opt.rect = QRect(
+            option.rect.left() + gutter,
+            option.rect.top(),
+            max(1, option.rect.width() - gutter),
+            option.rect.height(),
+        )
+        super().paint(painter, opt, index)
+        self._tree.paint_disclosure_button(
+            painter,
+            self._tree.disclosure_button_rect(option.rect),
+            expanded=item.isExpanded(),
+            hovered=self._tree.is_disclosure_hovered(index),
+        )
+
+    def sizeHint(self, option: QStyleOptionViewItem, index) -> QSize:
+        size = super().sizeHint(option, index)
+        item = self._tree.itemFromIndex(index)
+        min_h = max(self._tree.fontMetrics().height() + 8, 24)
+        extra = self._tree.disclosure_gutter() if item is not None and self._tree.item_has_disclosure(item) else 0
+        return QSize(size.width() + extra, max(size.height(), min_h))
+
+
+class QtDisclosureTree(RowTree, QTreeWidget, metaclass=PyQtWidgetMeta):
+    """Shared Qt tree owner of the `TreeDisclosure` / `RowTree` layout:
+    - disables Qt's `rootIsDecorated` double-indent so child rows indent by `member_indent`
+      (<= `disclosure_cells`), never further in than their parent's collapse button;
+    - paints a larger, distinctly toned expand/collapse button on expandable rows;
+    - toggles expansion on a press-release inside that button without activating the row."""
+
+    _cached_char_width: tuple[QFont, int] | None = None
+    _cached_disclosure_gutter: int = 0
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowFlags(Qt.WindowType.Widget)
+        self.setHeaderHidden(True)
+        self.setRootIsDecorated(False)
+        self.setExpandsOnDoubleClick(False)
+        self.setIndentation(self.member_indent * self.char_width())
+        self._cached_disclosure_gutter = self.disclosure_button_width() + UiGap.tight
+        self._disclosure_surface = QColor("#475020")
+        self._disclosure_hover = QColor("#5c6825")
+        self._disclosure_ink = QColor("#c3c3c3")
+        self._pressed_disclosure = QPersistentModelIndex()
+        self._hovered_disclosure = QPersistentModelIndex()
+        self._disclosure_active_item: QTreeWidgetItem | None = None
+        self._hover_tracks_disclosure = toad_platform.host.input_modality.hover_highlights
+        if self._hover_tracks_disclosure:
+            self.setMouseTracking(True)
+        self.setItemDelegateForColumn(0, QtDisclosureDelegate(self))
+
+    def char_width(self) -> int:
+        font = self.font()
+        cached = self._cached_char_width
+        if cached is not None and cached[0] == font:
+            return cached[1]
+        width = max(1, self.fontMetrics().averageCharWidth())
+        self._cached_char_width = (QFont(font), width)
+        return width
+
+    def disclosure_button_width(self) -> int:
+        cell = self.char_width()
+        return max(self.disclosure_cells * cell, self.fontMetrics().height() + 4)
+
+    def disclosure_gutter(self) -> int:
+        if self._cached_disclosure_gutter > 0 and self._cached_char_width is not None and self._cached_char_width[0] == self.font():
+            return self._cached_disclosure_gutter
+        gutter = self.disclosure_button_width() + UiGap.tight
+        self._cached_disclosure_gutter = gutter
+        return gutter
+
+    def disclosure_button_rect(self, item_rect: QRect) -> QRect:
+        width = self.disclosure_button_width() - 2
+        height = max(14, item_rect.height() - 4)
+        return QRect(item_rect.left() + 1, item_rect.top() + 2, width, height)
+
+    def item_has_disclosure(self, item: QTreeWidgetItem) -> bool:
+        return (
+            item.childCount() > 0
+            or item.childIndicatorPolicy() == QTreeWidgetItem.ChildIndicatorPolicy.ShowIndicator
+        )
+
+    def is_disclosure_hovered(self, index) -> bool:
+        return (
+            (self._hovered_disclosure.isValid() and self._hovered_disclosure == index)
+            or (self._pressed_disclosure.isValid() and self._pressed_disclosure == index)
+        )
+
+    def sync_disclosure_colours(self, renderer: QtLineRenderer) -> None:
+        self._disclosure_surface = QColor(renderer.theme(self.disclosure_surface_tone))
+        self._disclosure_hover = QColor(renderer.theme(self.disclosure_hover_tone))
+        self._disclosure_ink = QColor(renderer.theme(self.disclosure_ink_colour))
+        self._cached_char_width = None
+        self._cached_disclosure_gutter = 0
+        self.setIndentation(self.member_indent * self.char_width())
+        self._cached_disclosure_gutter = self.disclosure_button_width() + UiGap.tight
+        self.viewport().update()
+
+    def paint_disclosure_button(
+        self,
+        painter: QPainter,
+        button_rect: QRect,
+        *,
+        expanded: bool,
+        hovered: bool = False,
+    ) -> None:
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(self._disclosure_hover if hovered else self._disclosure_surface)
+        painter.drawRoundedRect(button_rect, 3.0, 3.0)
+        cx = button_rect.left() + button_rect.width() / 2.0
+        cy = button_rect.top() + button_rect.height() / 2.0
+        size = max(4.5, min(button_rect.width(), button_rect.height()) * 0.27)
+        if expanded:
+            triangle = QPolygonF([
+                QPointF(cx - size, cy - size * 0.6),
+                QPointF(cx + size, cy - size * 0.6),
+                QPointF(cx, cy + size * 0.8),
+            ])
+        else:
+            triangle = QPolygonF([
+                QPointF(cx - size * 0.6, cy - size),
+                QPointF(cx + size * 0.8, cy),
+                QPointF(cx - size * 0.6, cy + size),
+            ])
+        painter.setBrush(self._disclosure_ink)
+        painter.drawPolygon(triangle)
+        painter.restore()
+
+    def _disclosure_index_at(self, pos: QPoint):
+        index = self.indexAt(pos)
+        if not index.isValid():
+            return None
+        item = self.itemFromIndex(index)
+        if item is None or not self.item_has_disclosure(item):
+            return None
+        rect = self.visualRect(index)
+        if rect.left() <= pos.x() < rect.left() + self.disclosure_gutter():
+            return index
+        return None
+
+    def _sync_active_disclosure_item(self) -> None:
+        if self._pressed_disclosure.isValid():
+            self._disclosure_active_item = self.itemFromIndex(self._pressed_disclosure)
+        elif self._hovered_disclosure.isValid():
+            self._disclosure_active_item = self.itemFromIndex(self._hovered_disclosure)
+        else:
+            self._disclosure_active_item = None
+
+    def mousePressEvent(self, event) -> None:  # type: ignore[override]
+        if event.button() == Qt.MouseButton.LeftButton:
+            hit = self._disclosure_index_at(event.position().toPoint())
+            if hit is not None:
+                self._pressed_disclosure = QPersistentModelIndex(hit)
+                self._sync_active_disclosure_item()
+                self.viewport().update(self.visualRect(hit))
+                event.accept()
+                return
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:  # type: ignore[override]
+        if event.button() == Qt.MouseButton.LeftButton and self._pressed_disclosure.isValid():
+            pressed = self._pressed_disclosure
+            self._pressed_disclosure = QPersistentModelIndex()
+            self._sync_active_disclosure_item()
+            item = self.itemFromIndex(pressed)
+            hit = self._disclosure_index_at(event.position().toPoint())
+            if item is not None:
+                if hit is not None and hit == pressed:
+                    item.setExpanded(not item.isExpanded())
+                self.viewport().update(self.visualRect(pressed))
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+    def mouseDoubleClickEvent(self, event) -> None:  # type: ignore[override]
+        if event.button() == Qt.MouseButton.LeftButton:
+            hit = self._disclosure_index_at(event.position().toPoint())
+            if hit is not None:
+                item = self.itemFromIndex(hit)
+                if item is not None:
+                    item.setExpanded(not item.isExpanded())
+                event.accept()
+                return
+        super().mouseDoubleClickEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:  # type: ignore[override]
+        if self._hover_tracks_disclosure:
+            hit = self._disclosure_index_at(event.position().toPoint())
+            next_hover = QPersistentModelIndex(hit) if hit is not None else QPersistentModelIndex()
+            if next_hover != self._hovered_disclosure:
+                previous = self._hovered_disclosure
+                self._hovered_disclosure = next_hover
+                self._sync_active_disclosure_item()
+                if previous.isValid():
+                    self.viewport().update(self.visualRect(previous))
+                if next_hover.isValid():
+                    self.viewport().update(self.visualRect(next_hover))
+        super().mouseMoveEvent(event)
+
+    def leaveEvent(self, event) -> None:  # type: ignore[override]
+        if self._hovered_disclosure.isValid():
+            previous = self._hovered_disclosure
+            self._hovered_disclosure = QPersistentModelIndex()
+            self._sync_active_disclosure_item()
+            self.viewport().update(self.visualRect(previous))
+        super().leaveEvent(event)
+
+
+class ConversationRows(LineMenuTree, QtDisclosureTree, QtHintTargetSource):
     """A tree of Toad's conversation rows in the theme's sidebar tones, every other row a
     step off: pyqt-reactive's preview delegate paints each row's unread badge and label with
     its summary under it in muted text; a tap activates the line."""
@@ -768,12 +1013,7 @@ class ConversationRows(LineMenuTree, RowTree, QtHintTargetSource, QTreeWidget, m
 
     def __init__(self, window: ClientApplication, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowFlags(Qt.WindowType.Widget)
         self.window = window
-        self.setHeaderHidden(True)
-        cell = self.fontMetrics().averageCharWidth()
-        # Members indent as Textual's `SidebarMembers` do (`RowTree.member_indent` cells).
-        self.setIndentation(self.member_indent * cell)
         # One column: a line's text spans the row, as Textual's rows do. A channel line's
         # order control lies over the right end of its first line (`HeaderLineControl`).
         self.setColumnCount(1)
@@ -784,7 +1024,6 @@ class ConversationRows(LineMenuTree, RowTree, QtHintTargetSource, QTreeWidget, m
         # prepared onto `BackgroundRole` when rows or themes change so Qt C++ paints them
         # with zero per-frame Python work.
         self.setAlternatingRowColors(False)
-        self.setExpandsOnDoubleClick(False)
         self.setVerticalScrollMode(QTreeWidget.ScrollMode.ScrollPerPixel)
         # Tap activates (`itemClicked`) and long-press opens `HeldRowMenu`; nothing reads
         # Qt's selection model, and default `SingleSelection` left tapped/dragged channel
@@ -800,7 +1039,8 @@ class ConversationRows(LineMenuTree, RowTree, QtHintTargetSource, QTreeWidget, m
         self._paint_can_select = False
         self._paint_can_focus = False
         self.itemClicked.connect(self.activate)
-        self.itemExpanded.connect(self._fit_expanded_children)
+        self.itemExpanded.connect(self._on_item_expanded)
+        self.itemCollapsed.connect(self._on_item_collapsed)
         self.model().rowsInserted.connect(self._paint_row_tones_from)
         self.model().rowsRemoved.connect(self._paint_row_tones_from)
 
@@ -845,6 +1085,7 @@ class ConversationRows(LineMenuTree, RowTree, QtHintTargetSource, QTreeWidget, m
             f"QScrollBar:horizontal {{ height: {bar}px; }}",
         )
         self._tone_brushes: dict[type[ThemeColour], QBrush] = {}
+        self.sync_disclosure_colours(renderer)
         self._paint_subtree_row_tones(self.invisibleRootItem())
         previous = self.itemDelegateForColumn(0)
         self.delegate = QtNameWaveDelegate(
@@ -907,9 +1148,26 @@ class ConversationRows(LineMenuTree, RowTree, QtHintTargetSource, QTreeWidget, m
                     self._editor_geometries_dirty = False
                     self.updateEditorGeometries()
 
+    def _sync_item_disclosure(self, item: QTreeWidgetItem) -> None:
+        if not isinstance(item, SidebarItem):
+            return
+        state = (2 if item.isExpanded() else 1) if item.childCount() > 0 else 0
+        gutter = self.disclosure_gutter() if state else 0
+        item.sync_disclosure_gutter(gutter)
+        if item._disclosure_state != state:
+            had_button = bool(item._disclosure_state)
+            item._disclosure_state = state
+            if had_button != bool(state):
+                item.fit()
+            rect = self.visualItemRect(item)
+            if not rect.isEmpty():
+                self.viewport().update(rect)
+
     def _paint_children_tones(self, parent: QTreeWidgetItem, start: int = 0) -> None:
+        self._sync_item_disclosure(parent)
         for row in range(start, parent.childCount()):
             child = parent.child(row)
+            self._sync_item_disclosure(child)
             brush = self._row_tone_brush(child.row_tones[row % 2])
             if child._painted_tone is not brush:
                 child._painted_tone = brush
@@ -936,42 +1194,30 @@ class ConversationRows(LineMenuTree, RowTree, QtHintTargetSource, QTreeWidget, m
         self._paint_children_tones(parent, first)
 
     def drawBranches(self, painter: QPainter, rect: QRect, index) -> None:  # type: ignore[override]
-        """Paint the left disclosure gutter in the item's prepared shared row tone. Leaf rows
-        have no disclosure indicator and `NoSelection`, so filling the tone is the full branch paint."""
+        """Paint the left indentation gutter in the item's prepared shared row tone.
+        Expand/collapse buttons are drawn inside expandable items' own left gutter so leaf
+        children never pay an extra empty branch column."""
         item = self.itemFromIndex(index)
         if item is None:
-            super().drawBranches(painter, rect, index)
             return
         brush = item._painted_tone
         if brush is not None:
             painter.fillRect(rect, brush)
-        if item.childCount() > 0:
-            super().drawBranches(painter, rect, index)
 
     def activate(self, item: SidebarItem) -> None:
         item.activate(self.window)
 
     def line_width(self, item: SidebarItem) -> int:
-        """The text width a line at ``item``'s depth gets: the viewport less the indentation
-        its ancestors (and the root's branch) take and the delegate's text inset."""
+        """The text width a line at ``item``'s depth gets: the viewport less its ancestors'
+        indentation, any left disclosure button, and the delegate's text inset."""
         depth = int(self.rootIsDecorated())
         parent = item.parent()
         while parent is not None:
             depth += 1
             parent = parent.parent()
-        return (self.viewport().width() - self.indentation() * depth
+        button = self.disclosure_gutter() if item._disclosure_state else 0
+        return (self.viewport().width() - self.indentation() * depth - button
                 - 2 * MultilinePreviewItemDelegate.TEXT_INSET_X)
-
-    _cached_char_width: tuple[QFont, int] | None = None
-
-    def char_width(self) -> int:
-        font = self.font()
-        cached = self._cached_char_width
-        if cached is not None and cached[0] == font:
-            return cached[1]
-        width = max(1, self.fontMetrics().averageCharWidth())
-        self._cached_char_width = (QFont(font), width)
-        return width
 
     def _fit_lines_batched(self, lines: Iterator[SidebarItem]) -> None:
         """Fit a batch of sidebar items without per-item `dataChanged` -> `updateEditorGeometries()`
@@ -990,6 +1236,13 @@ class ConversationRows(LineMenuTree, RowTree, QtHintTargetSource, QTreeWidget, m
             self.delegate.forget_rows()
             self.doItemsLayout()
             self.viewport().update()
+
+    def _on_item_expanded(self, item: SidebarItem) -> None:
+        self._sync_item_disclosure(item)
+        self._fit_expanded_children(item)
+
+    def _on_item_collapsed(self, item: SidebarItem) -> None:
+        self._sync_item_disclosure(item)
 
     def _fit_expanded_children(self, item: SidebarItem) -> None:
         """Fit children revealed when a collapsed group expands (skipped during resize)."""
@@ -1069,22 +1322,29 @@ class HeaderLineControl(HeaderLine, QWidget):
         self._control = control
         # The badge follows the title one cell after it (`HeaderLine.badge_stretch`); one
         # gap separates them from the order.
-        row = QHBoxLayout(self)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(0)
-        row.addWidget(self.title, 1, Qt.AlignmentFlag.AlignTop)
-        row.addWidget(self.badge, 0, Qt.AlignmentFlag.AlignTop)
-        row.addSpacing(UiGap.tight)
-        row.addWidget(control, 0, Qt.AlignmentFlag.AlignTop)
+        self._row = QHBoxLayout(self)
+        self._row.setContentsMargins(0, 0, 0, 0)
+        self._row.setSpacing(0)
+        self._row.addWidget(self.title, 1, Qt.AlignmentFlag.AlignTop)
+        self._row.addWidget(self.badge, 0, Qt.AlignmentFlag.AlignTop)
+        self._row.addSpacing(UiGap.tight)
+        self._row.addWidget(control, 0, Qt.AlignmentFlag.AlignTop)
         for label in (self.title, self.badge):
             label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+
+    def set_disclosure_gutter(self, gutter: int) -> None:
+        if self._row.contentsMargins().left() == gutter:
+            return
+        self._row.setContentsMargins(gutter, 0, 0, 0)
+        self._fit_control()
 
     def _fit_control(self) -> None:
         """Keep the channel name readable when the sidebar is narrow by hiding the trailing
         sort pill whenever showing it would leave fewer than ~8 characters for the title."""
         min_title = self.title.fontMetrics().averageCharWidth() * 8
         badge_w = self.badge.sizeHint().width() if self.badge.isVisible() else 0
-        needed = min_title + badge_w + UiGap.tight + self._control.sizeHint().width()
+        left_margin = self._row.contentsMargins().left()
+        needed = left_margin + min_title + badge_w + UiGap.tight + self._control.sizeHint().width()
         self._control.setVisible(self.width() >= needed)
 
     def resizeEvent(self, event) -> None:  # type: ignore[override]

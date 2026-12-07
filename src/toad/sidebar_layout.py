@@ -256,6 +256,16 @@ class SidebarSurface(SidebarControlsOwner, metaclass=AbstractHooksMeta):
         self.controls_wanted = not self.controls_wanted
         self.show_controls(self.controls_wanted and not self.holds_alone)
 
+    def reveal_or_toggle_controls(self) -> None:
+        """Hold or right-click on the bar toggle: if folded, open the bar with its
+        placement/extent settings visible; if open, toggle those settings."""
+        if self.collapsed:
+            self.controls_wanted = True
+            self.fold(False)
+            self.show_controls(not self.holds_alone)
+        else:
+            self.toggle_controls()
+
     @abstractmethod
     def fold(self, collapsed: bool) -> None:
         """Fold the surface to its strip (True) or open its pane (False), through the

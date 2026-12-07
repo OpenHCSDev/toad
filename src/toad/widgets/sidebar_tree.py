@@ -40,6 +40,7 @@ from textual._activation import (
 )
 from rich.style import Style
 from textual.content import Content
+from textual.style import Style as TextualStyle
 from textual.strip import Strip
 from textual.geometry import Offset, Region, Size
 from textual.layouts.vertical import VerticalLayout
@@ -65,7 +66,7 @@ from toad.widgets.comms_menu import ActionMenu
 from toad.tone_paint import AlternatingTone
 from toad.widget_actions import OpenSelectedAction, OpensSelected
 from toad.client.line_blocks import MutedRole
-from toad.client.sidebar_lines import DetailedLine, HeaderLine, LineMenuTree, MemberGroupLine, RowTree, TargetLine
+from toad.client.sidebar_lines import DetailedLine, HeaderLine, LineMenuTree, MemberGroupLine, RowTree, TargetLine, TreeDisclosure
 
 
 class TargetTreeMember(HiddenActions):
@@ -117,14 +118,21 @@ class ActiveSegment(HeaderSegment):
     async def activate(self, row: GroupHeaderLine) -> None: ...
 
 
-class Disclosure(ActiveSegment):
-    """The group's expanded/collapsed arrow; a click toggles its members."""
+class Disclosure(TreeDisclosure, ActiveSegment):
+    """The group's expanded/collapsed button; a click toggles its members.
+    Inherits glyphs, button width and tones from `TreeDisclosure` so TUI and Qt match."""
 
-    def __init__(self, width: int) -> None:
-        self.width = width
+    @classmethod
+    def badge(cls, colours, expanded: bool) -> Content:
+        style = TextualStyle(
+            foreground=colours.colour(cls.disclosure_ink_colour),
+            background=colours.colour(cls.disclosure_surface_tone),
+            bold=True,
+        )
+        return Content.assemble(Content.styled(cls.disclosure_label(expanded), style), " ")
 
     def content(self, group: SidebarGroup) -> Content:
-        return Content(("▾" if group.expanded else "▸").ljust(self.width))
+        return self.badge(group.row.app.colours, group.expanded)
 
     async def activate(self, row: GroupHeaderLine) -> None:
         row.header_group.toggle_members()
@@ -321,7 +329,7 @@ class RowReconciliation:
 class SidebarGroup[RowT: "ListedRow"](MemberGroupLine, MemberRows[str], TargetRows["CommsRow"], WidgetKeyedRows[str], VerticalGroup):
     """A common header/disclosure and optional bounded member viewport."""
 
-    leading_segments: tuple[HeaderSegment, ...] = (Disclosure(2),)
+    leading_segments: tuple[HeaderSegment, ...] = (Disclosure(),)
     trailing_segments: tuple[HeaderSegment, ...] = ()
 
     expanded = reactive(False, init=False)

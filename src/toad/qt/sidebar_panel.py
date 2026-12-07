@@ -58,16 +58,19 @@ class QtSidebarPanelFrame(SidebarPanelCollapse, QFrame, metaclass=PyQtWidgetMeta
     collapse_changed = Signal(bool)
 
     def __init__(self, spec: PanelSpec, body: QWidget, state: SidebarState, collapsed: bool,
-                 parent: QWidget | None = None, *, header_controls: tuple[QWidget, ...] = ()) -> None:
+                 parent: QWidget | None = None, *, header_controls: tuple[QWidget, ...] = (),
+                 show_header: bool = True) -> None:
         super().__init__(parent)
         self.setWindowFlags(Qt.WindowType.Widget)
         self.setObjectName(type(self).__name__)
         self._spec = spec
         self._state = state
         self._body = body
+        self._show_header = show_header
         self._header = QWidget(self)
         self._header.setObjectName("QtSidebarPanelHeader")
         self._header.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._header.setVisible(show_header)
         self._chevron = QtTextButton(self._header)
         self._chevron.setAutoRaise(True)
         self._chevron.setArrowType(Qt.ArrowType.DownArrow)
@@ -147,9 +150,10 @@ class QtSidebarPanelFrame(SidebarPanelCollapse, QFrame, metaclass=PyQtWidgetMeta
         self._show_collapsed(self.is_collapsed())
 
     def _show_collapsed(self, collapsed: bool) -> None:
-        self._body.setVisible(not collapsed)
+        effective = collapsed and self._show_header
+        self._body.setVisible(not effective)
         self._chevron.setArrowType(
-            Qt.ArrowType.RightArrow if collapsed else Qt.ArrowType.DownArrow
+            Qt.ArrowType.RightArrow if effective else Qt.ArrowType.DownArrow
         )
 
     def paint_theme(self, renderer: QtLineRenderer, *, scale: int = 100) -> None:
@@ -192,8 +196,8 @@ class QtSidebarSearch(SidebarSearchField, QtHintTargetSource, QLineEdit, metacla
         placeholder = renderer.theme(self.search_placeholder_colour)
         border = renderer.theme(self.search_border_colour)
         focus_border = renderer.theme(self.search_focus_border_colour)
-        pad_y = scaled_px(4, scale)
-        pad_x = scaled_px(8, scale)
+        pad_y = scaled_px(3, scale)
+        pad_x = scaled_px(6, scale)
         border_w = scaled_px(1, scale)
         palette = self.palette()
         palette.setColor(QPalette.ColorRole.PlaceholderText, QColor(placeholder))
@@ -202,7 +206,7 @@ class QtSidebarSearch(SidebarSearchField, QtHintTargetSource, QLineEdit, metacla
             self,
             f"QLineEdit#SidebarSearch {{"
             f" background-color: {bg}; color: {fg}; placeholder-text-color: {placeholder};"
-            f" border: {border_w}px solid {border}; border-radius: 0px;"
+            f" border: {border_w}px solid {border}; border-radius: 2px;"
             f" padding: {pad_y}px {pad_x}px; }}"
             f"QLineEdit#SidebarSearch:focus {{"
             f" border: {border_w}px solid {focus_border}; }}",
@@ -230,12 +234,23 @@ class QtSidebarShell(QWidget):
     Textual's `ThreadSidebar` composes a `PanelMenu`."""
 
     def __init__(self, search: SidebarFilter, body: QWidget, keys: ActionKeys,
-                 parent: QWidget | None = None) -> None:
+                 parent: QWidget | None = None, *, header_controls: tuple[QWidget, ...] = ()) -> None:
         super().__init__(parent)
         self.setWindowFlags(Qt.WindowType.Widget)
         self.search = search
-        self.search_input = QtSidebarSearch(search, self)
+        self._search_bar = QWidget(self)
+        self._search_bar.setObjectName("SidebarSearchBar")
+        self._search_bar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.search_input = QtSidebarSearch(search, self._search_bar)
         self.search_input.answer_keys(keys)
+        search_row = QHBoxLayout(self._search_bar)
+        self._search_row = search_row
+        search_row.setContentsMargins(UiGap.tight, UiGap.tight, UiGap.tight, UiGap.tight)
+        search_row.setSpacing(UiGap.tight)
+        search_row.addWidget(self.search_input, 1)
+        for control in header_controls:
+            control.setParent(self._search_bar)
+            search_row.addWidget(control)
         self.body = body
         body.setParent(self)
         layout = QVBoxLayout(self)
@@ -243,13 +258,22 @@ class QtSidebarShell(QWidget):
         # No inset: Textual's sidebar content runs to the strip, and a narrow sidebar
         # needs every column for its names.
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(UiGap.normal)
-        layout.addWidget(self.search_input)
+        layout.setSpacing(0)
+        layout.addWidget(self._search_bar)
         layout.addWidget(body, 1)
 
     def paint_theme(self, renderer: QtLineRenderer, *, scale: int = 100) -> None:
         """Apply inherited sidebar search & panel colours and scaled spacing."""
-        self._layout.setSpacing(UiGap.normal.scaled(scale))
+        pad = UiGap.tight.scaled(scale)
+        self._search_row.setContentsMargins(pad, pad, pad, pad)
+        self._search_row.setSpacing(pad)
+        header_bg = renderer.theme(SidebarSearchField.search_header_tone)
+        header_border = renderer.theme(SidebarSearchField.search_border_colour)
+        self._search_bar.setStyleSheet(
+            f"QWidget#SidebarSearchBar {{"
+            f" background-color: {header_bg};"
+            f" border-bottom: 1px solid {header_border}; }}"
+        )
         self.search_input.paint_theme(renderer, scale=scale)
         self.body.paint_theme(renderer, scale=scale)
 
@@ -273,7 +297,9 @@ class QtSidebarPanels(SidebarPanelColumn["QtPanelEntry"], QScrollArea, metaclass
         self._column.setContentsMargins(0, 0, 0, 0)
         self._column.setSpacing(0)
         self._state, self._holder = state, column
-        self.panels: tuple[QtSidebarPanelFrame, ...] = self.panel_frames(entries, state)
+        entry_list = tuple(entries)
+        self._show_headers = len(entry_list) > 1
+        self.panels: tuple[QtSidebarPanelFrame, ...] = self.panel_frames(entry_list, state)
         for frame in self.panels:
             self._column.addWidget(frame, self._panel_stretch(frame))
             frame.collapse_changed.connect(partial(self._restretch_panel, frame))
@@ -298,7 +324,8 @@ class QtSidebarPanels(SidebarPanelColumn["QtPanelEntry"], QScrollArea, metaclass
 
     def panel_frame(self, entry: QtPanelEntry, collapsed: bool) -> QtSidebarPanelFrame:
         return QtSidebarPanelFrame(entry.spec, entry.widget, self._state, collapsed, self._holder,
-                                   header_controls=entry.controls)
+                                   header_controls=entry.controls,
+                                   show_header=self._show_headers or bool(entry.controls))
 
     def _panel_stretch(self, panel: QtSidebarPanelFrame) -> int:
         """An open flex panel owns a stretch slot (`claims_room`); collapsed, it is its
@@ -360,11 +387,19 @@ class QtPanelMenu(PanelMenuModel[QtPanelEntry], QWidget, metaclass=PyQtWidgetMet
         self.picker = QtChoiceBox(self)
         self.picker.setObjectName("QtPanelMenuPicker")
         self.picker.currentIndexChanged.connect(self._picked)
+        self._controls_row = QHBoxLayout()
+        self._controls_row.setContentsMargins(0, 0, 0, 0)
+        self._controls_row.setSpacing(UiGap.tight)
+        header = QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 0)
+        header.setSpacing(UiGap.tight)
+        header.addWidget(self.picker, 1)
+        header.addLayout(self._controls_row)
         self.stack = QStackedWidget(self)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-        layout.addWidget(self.picker)
+        layout.addLayout(header)
         layout.addWidget(self.stack, 1)
 
     def paint_theme(self, renderer: QtLineRenderer, *, scale: int = 100) -> None:
@@ -425,22 +460,25 @@ class QtPanelMenu(PanelMenuModel[QtPanelEntry], QWidget, metaclass=PyQtWidgetMet
         column = QVBoxLayout(page)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(0)
-        if entry.controls:
-            row = QHBoxLayout()
-            row.setContentsMargins(0, 0, 0, 0)
-            row.addStretch(1)
-            for control in entry.controls:
-                control.setParent(page)
-                row.addWidget(control)
-                control.show()
-            column.addLayout(row)
         entry.widget.setParent(page)
         column.addWidget(entry.widget, 1)
         entry.widget.show()
         self.stack.addWidget(page)
         return page
 
+    def _show_header_controls(self, entry: QtPanelEntry) -> None:
+        while self._controls_row.count():
+            item = self._controls_row.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.hide()
+        for control in entry.controls:
+            control.setParent(self)
+            self._controls_row.addWidget(control)
+            control.show()
+
     def show_entry(self, entry: QtPanelEntry) -> None:
+        self._show_header_controls(entry)
         self.stack.setCurrentWidget(self.page(entry))
 
     def select_identity(self, identity: object) -> bool:

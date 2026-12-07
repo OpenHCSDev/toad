@@ -23,12 +23,12 @@ from typing import ClassVar
 
 from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel
 from metaclass_registry import AbstractHooksMeta
-from ui_theme.scheme import ForegroundColour, PrimaryColour, ThemeColour
+from ui_theme.scheme import ForegroundColour, PrimaryColour, SidebarToneColour, ThemeColour
 
 from toad.client.theme_tones import (
-    InputBorderToneColour,
     InputPlaceholderToneColour,
-    InputSurfaceToneColour,
+    SidebarHeaderToneColour,
+    SidebarSearchBorderToneColour,
 )
 
 
@@ -133,10 +133,11 @@ class SidebarSearchField(metaclass=AbstractHooksMeta):
     for both toolkits, and clearing the field (Escape on both)."""
 
     search_placeholder: ClassVar[str] = "Search"
-    search_background_colour: ClassVar[type[ThemeColour]] = InputSurfaceToneColour
+    search_header_tone: ClassVar[type[ThemeColour]] = SidebarHeaderToneColour
+    search_background_colour: ClassVar[type[ThemeColour]] = SidebarToneColour
     search_foreground_colour: ClassVar[type[ThemeColour]] = ForegroundColour
     search_placeholder_colour: ClassVar[type[ThemeColour]] = InputPlaceholderToneColour
-    search_border_colour: ClassVar[type[ThemeColour]] = InputBorderToneColour
+    search_border_colour: ClassVar[type[ThemeColour]] = SidebarSearchBorderToneColour
     search_focus_border_colour: ClassVar[type[ThemeColour]] = PrimaryColour
 
     @property

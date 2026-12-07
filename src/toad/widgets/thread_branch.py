@@ -18,7 +18,7 @@ from toad.tone_paint import AlternatingTone
 from toad.widget_actions import Activates
 from toad.widgets.keyed_rows import WidgetKeyedRows
 from toad.widgets.selection import HoverSelection
-from toad.widgets.sidebar_tree import DetailedRow, TargetTree
+from toad.widgets.sidebar_tree import DetailedRow, Disclosure, TargetTree
 
 
 class BranchRow(BranchLine):
@@ -59,10 +59,11 @@ class BranchTextRow(BranchRow, DetailedRow, NoPadding, PointerCursor, HoverSelec
     def detail(self) -> str:
         return self.line_detail
 
-    def draw(self, title: str, detail: str, tooltip: str = "") -> None:
+    def draw(self, title: str | Content, detail: str, tooltip: str = "") -> None:
         self.line_detail = detail
         self.tooltip = Content(tooltip) if tooltip else None
-        self.update(self.with_detail(Content(title)), layout=False)
+        rendered = title if isinstance(title, Content) else Content(title)
+        self.update(self.with_detail(rendered), layout=False)
 
     @property
     def tree(self) -> BranchTree:
@@ -99,8 +100,8 @@ class BranchGroupRow(MemberGroupLine, BranchTextRow, shows=(BranchGroup,)):
 
     def present(self, node: BranchGroup, tree: BranchTree) -> None:
         self.node = node
-        arrow = "▾" if self.open_for(node, tree) else "▸"
-        self.draw(f"{arrow} {node.label}", node.summary())
+        badge = Disclosure.badge(self.app.colours, self.open_for(node, tree))
+        self.draw(Content.assemble(badge, node.label), node.summary())
 
     @property
     def members_open(self) -> bool:

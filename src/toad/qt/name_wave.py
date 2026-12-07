@@ -180,6 +180,8 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         rid = id(row)
         wraps = row.wrap_mode.wrapped if row.wrap_mode is not None else view.wordWrap()
         bg_rgba = item._painted_rgba if item is not None else 0
+        disclosure = item._disclosure_state if item is not None else 0
+        disc_hover = disclosure > 0 and view._disclosure_active_item is item
         variant = (
             running,
             span,
@@ -193,6 +195,8 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
             vp_width,
             dpr,
             bg_rgba,
+            disclosure,
+            disc_hover,
         )
         bucket = self._row_images.get(rid)
         if bucket is not None and bucket[0] is row:
@@ -228,7 +232,8 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         # Fast path for already-prepared plain sidebar rows whose only change is the moving wave
         # accent band: paint native item chrome and draw the already-shaped bold PreparedTextLayout
         # with `inks` (zero re-layout, zero super().paint/initStyleOption/enum overhead).
-        text_width = max(1, vp_width - self.TEXT_INSET_X * 2) if wraps else None
+        gutter = view._cached_disclosure_gutter if disclosure > 0 else 0
+        text_width = max(1, (vp_width - gutter) - self.TEXT_INSET_X * 2) if wraps else None
         prepared = (
             row.texts.get((selected, text_width))
             if (running and row.scheme is None and row.leading_marker is None and not row.disclosure)
@@ -246,20 +251,60 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
                     self._band_range.length = end - start
                     inks = self._band_inks
             try:
-                self.initStyleOption(local_option, index)
-                local_option.rect = QRect(0, 0, width, height)
-                local_option.text = ""
-                view.style().drawControl(
-                    QStyle.ControlElement.CE_ItemViewItem, local_option, local_painter, view
-                )
-                local_painter.setClipRect(local_option.rect)
-                titled.paint(local_painter, self._text_origin, inks)
+                if gutter > 0:
+                    brush = item._painted_tone
+                    if brush is not None:
+                        local_painter.fillRect(0, 0, width, height, brush)
+                    local_painter.save()
+                    local_painter.translate(gutter, 0)
+                    inner = QRect(0, 0, max(1, width - gutter), height)
+                    self.initStyleOption(local_option, index)
+                    local_option.rect = inner
+                    local_option.text = ""
+                    view.style().drawControl(
+                        QStyle.ControlElement.CE_ItemViewItem, local_option, local_painter, view
+                    )
+                    local_painter.setClipRect(inner)
+                    titled.paint(local_painter, self._text_origin, inks)
+                    local_painter.restore()
+                    view.paint_disclosure_button(
+                        local_painter,
+                        view.disclosure_button_rect(QRect(0, 0, width, height)),
+                        expanded=(disclosure == 2),
+                        hovered=disc_hover,
+                    )
+                else:
+                    self.initStyleOption(local_option, index)
+                    local_option.rect = QRect(0, 0, width, height)
+                    local_option.text = ""
+                    view.style().drawControl(
+                        QStyle.ControlElement.CE_ItemViewItem, local_option, local_painter, view
+                    )
+                    local_painter.setClipRect(local_option.rect)
+                    titled.paint(local_painter, self._text_origin, inks)
             finally:
                 local_painter.end()
         else:
             self._active_wave = (running, span)
             try:
-                super().paint(local_painter, local_option, index)
+                if gutter > 0:
+                    brush = item._painted_tone
+                    if brush is not None:
+                        local_painter.fillRect(0, 0, width, height, brush)
+                    local_painter.save()
+                    local_painter.translate(gutter, 0)
+                    local_painter.setClipRect(0, 0, max(1, width - gutter), height)
+                    local_option.rect = QRect(0, 0, max(1, width - gutter), height)
+                    super().paint(local_painter, local_option, index)
+                    local_painter.restore()
+                    view.paint_disclosure_button(
+                        local_painter,
+                        view.disclosure_button_rect(QRect(0, 0, width, height)),
+                        expanded=(disclosure == 2),
+                        hovered=disc_hover,
+                    )
+                else:
+                    super().paint(local_painter, local_option, index)
             finally:
                 self._active_wave = None
                 local_painter.end()

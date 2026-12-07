@@ -28,12 +28,16 @@ from PySide6.QtCore import Qt
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from PySide6.QtWidgets import (
     QCheckBox,
+    QFrame,
+    QGridLayout,
     QLabel,
-    QTreeWidget,
+    QScrollArea,
+    QSizePolicy,
     QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
+from ui_theme.scheme import ForegroundColour, MutedColour
 
 from toad.client.coordination_panel import CoordinationStateReport, CoordinationStatusView
 from toad.qt.session_panel import SessionPanel
@@ -46,6 +50,7 @@ from toad.qt.channel_sort import QtSortButton
 from toad.client.sort_control import ThreadSortForm
 from toad.thread_identity import NoThreadIdentity, SessionIdentity
 from toad.qt.metrics import UiGap
+from toad.qt.sidebar_tree import QtDisclosureTree, _scrollbar_qss
 from toad.client.relationship_row_menu import entry_target
 from toad.client.sidebar_lines import LineMenuTree, RelationshipLine
 
@@ -140,17 +145,22 @@ class HeldRelationshipRowItem(RelationshipRowItem):
         return (self.value.parent().data(0, Qt.ItemDataRole.UserRole), self.value.data(0, _ENTRY))
 
 
-class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QWidget, metaclass=PyQtWidgetMeta):
+class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QScrollArea, metaclass=PyQtWidgetMeta):
     panel_type = CommsSidebarPanel
 
-    """Renders a thread's relationship rows as a Qt tree: top-level items per
-    `RelationshipGroup`, children per `RelationshipEntry`. The snapshot is fetched off the
-    UI thread through `app.preparation.run_thread`, as Textual's `ThreadCommsSidebar` does.
-    State (group-expansion, selection) is kept per `SessionIdentity` in the shared
-    `RelationshipTreeState` so a reopened tab restores its prior view."""
+    """Renders a thread's relationship rows inside one scrolling panel (matching Textual's
+    `ThreadCommsSidebar(VerticalScroll)`): head (`QtCoordinationStatus`), context line,
+    message-category toggles, and a content-fitted `QtDisclosureTree` of `RelationshipGroup`
+    sections. One outer `QScrollArea` scrolls everything together so narrow or bottom-docked
+    panes never crush the tree into a sliver."""
 
     def __init__(self, app, search: SidebarFilter, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.setWindowFlags(Qt.WindowType.Widget)
+        self.setObjectName("toad-thread-comms-panel")
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._app = app
         # The thread sidebar's search narrows the relationship rows, as Textual's
         # `ThreadCommsSidebar` follows its sidebar's search (`SearchFollower`).
@@ -161,12 +171,17 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QWidget,
         self._snapshot_identity: SessionIdentity | None = None
         self._revision: object = None
         self._refresh_task: asyncio.Task | None = None
-        column = QVBoxLayout(self)
+        self._check_columns = 0
+
+        self._body = QWidget(self)
+        self._body.setObjectName("toad-thread-comms-body")
+        column = QVBoxLayout(self._body)
         column.setContentsMargins(UiGap.frame, UiGap.normal, UiGap.frame, UiGap.normal)
         column.setSpacing(UiGap.normal)
-        self.head = QtCoordinationStatus(app, self)
+        self.head = QtCoordinationStatus(app, self._body)
         column.addWidget(self.head)
-        self._context = QLabel("", self)
+        self._context = QLabel("", self._body)
+        self._context.setObjectName("toad-thread-comms-context")
         self._context.setWordWrap(True)
         self._context.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         column.addWidget(self._context)
@@ -176,15 +191,27 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QWidget,
         # One toggle per message category under the context line, as Textual's
         # `ThreadCommsSidebar` composes its `MessageFilter`s: each writes the bound view's
         # `CategorySelection`, and a view that filters nothing hides them.
+        self._checks_holder = QWidget(self._body)
+        self._checks_holder.setObjectName("toad-thread-comms-checks")
+        self._checks_grid = QGridLayout(self._checks_holder)
+        self._checks_grid.setContentsMargins(0, 0, 0, 0)
+        self._checks_grid.setHorizontalSpacing(UiGap.frame)
+        self._checks_grid.setVerticalSpacing(UiGap.tight)
         self._checks: dict[type[MessageCategory], QCheckBox] = {}
         for category in MessageCategory.members_with(MessageCategory):
-            check = QCheckBox(category.label, self)
+            check = QCheckBox(category.label, self._checks_holder)
             check.toggled.connect(partial(self._category_toggled, category))
             self._checks[category] = check
-            column.addWidget(check)
-        self._tree = QTreeWidget(self)
-        self._tree.setHeaderHidden(True)
-        self._tree.setRootIsDecorated(True)
+        self._relayout_checks()
+        column.addWidget(self._checks_holder)
+        self._tree = QtDisclosureTree(self._body)
+        self._tree.setObjectName("toad-thread-comms-tree")
+        self._tree.setFrameShape(QFrame.Shape.NoFrame)
+        self._tree.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._tree.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._tree.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self._tree.setSelectionMode(QtDisclosureTree.SelectionMode.NoSelection)
+        self._tree.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._tree.itemExpanded.connect(self._item_expanded)
         self._tree.itemCollapsed.connect(self._item_collapsed)
         # A row opens on a tap and offers Open / Copy on a right-click or a held finger,
@@ -192,7 +219,73 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QWidget,
         self._tree.itemClicked.connect(self._item_clicked)
         self._tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self._tree.customContextMenuRequested.connect(self._offer_row_menu)
-        column.addWidget(self._tree, 1)
+        column.addWidget(self._tree)
+        column.addStretch(1)
+        self.setWidget(self._body)
+        app.renderer.themed(self, self.paint_colours)
+
+    def paint_colours(self) -> None:
+        renderer = self._app.renderer
+        ink = renderer.theme(ForegroundColour)
+        muted = renderer.theme(MutedColour)
+        self._tree.sync_disclosure_colours(renderer)
+        self.setStyleSheet(
+            "QScrollArea#toad-thread-comms-panel, QWidget#toad-thread-comms-body,"
+            " QWidget#toad-thread-comms-checks { background: transparent; border: none; }"
+            f"QLabel#toad-thread-comms-context {{ color: {muted}; }}"
+            f"QTreeWidget#toad-thread-comms-tree {{"
+            f" background: transparent; color: {ink}; border: none; }}"
+            + _scrollbar_qss(renderer)
+        )
+        self._relayout_checks(force=True)
+        self._sync_tree_height()
+
+    def _relayout_checks(self, *, force: bool = False) -> None:
+        checks = tuple(self._checks.values())
+        if not checks:
+            return
+        max_w = max(check.sizeHint().width() for check in checks)
+        avail = max(0, self.viewport().width() - 2 * UiGap.frame)
+        columns = 2 if avail >= 2 * max_w + UiGap.frame else 1
+        if not force and columns == self._check_columns:
+            return
+        self._check_columns = columns
+        while self._checks_grid.count():
+            self._checks_grid.takeAt(0)
+        for index, check in enumerate(checks):
+            self._checks_grid.addWidget(check, index // columns, index % columns)
+        for col in range(2):
+            self._checks_grid.setColumnStretch(col, 1 if col < columns else 0)
+
+    def _sync_tree_height(self) -> None:
+        total = 0
+        fallback = max(self._tree.fontMetrics().height() + 8, 24)
+
+        def walk(parent: QTreeWidgetItem) -> None:
+            nonlocal total
+            for index in range(parent.childCount()):
+                item = parent.child(index)
+                if item.isHidden():
+                    continue
+                model_index = self._tree.indexFromItem(item)
+                row_h = self._tree.rowHeight(model_index)
+                if row_h <= 0:
+                    row_h = self._tree.sizeHintForIndex(model_index).height()
+                total += max(row_h, fallback)
+                if item.isExpanded():
+                    walk(item)
+
+        walk(self._tree.invisibleRootItem())
+        self._tree.setFixedHeight(total + 4 if total > 0 else 0)
+
+    def resizeEvent(self, event) -> None:  # type: ignore[override]
+        super().resizeEvent(event)
+        self._relayout_checks()
+
+    def showEvent(self, event) -> None:  # type: ignore[override]
+        super().showEvent(event)
+        self._relayout_checks()
+        self._sync_tree_height()
 
     def bind(self, view) -> None:
         """Follow ``view``: the head reads its thread again, then the rows repaint."""
@@ -205,6 +298,7 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QWidget,
 
     def _sync_checks(self) -> None:
         selection = self._categories
+        self._checks_holder.setVisible(selection.filters)
         for category, check in self._checks.items():
             check.setVisible(selection.filters)
             check.blockSignals(True)
@@ -260,6 +354,7 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QWidget,
         self._revision = None
         self._context.setText(text)
         self._tree.clear()
+        self._sync_tree_height()
 
     def _apply(self, snapshot: ThreadCommsSnapshot) -> None:
         self._snapshot = snapshot
@@ -280,6 +375,7 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QWidget,
                 empty.setFlags(empty.flags() & ~Qt.ItemFlag.ItemIsSelectable)
             for entry in self._search.matching(entries, lambda entry: entry.target):
                 self._add_entry_item(top, entry)
+        self._sync_tree_height()
 
     def _add_entry_item(self, parent_item: QTreeWidgetItem, entry: RelationshipEntry) -> None:
         row = QtRelationshipItem(self, parent_item, parent_item.data(0, Qt.ItemDataRole.UserRole), entry)
@@ -292,6 +388,10 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QWidget,
         return item._row_entry()
 
     def _item_clicked(self, item: QTreeWidgetItem) -> None:
+        group_type = item.data(0, Qt.ItemDataRole.UserRole)
+        if RelationshipGroup.is_group_type(group_type):
+            item.setExpanded(not item.isExpanded())
+            return
         shown = self._row_entry(HeldRelationshipRowItem(item))
         if shown is not None and shown[1].available:
             asyncio.ensure_future(
@@ -336,11 +436,13 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QWidget,
         group_type = item.data(0, Qt.ItemDataRole.UserRole)
         if RelationshipGroup.is_group_type(group_type):
             self.view_state.expanded[group_type] = True
+        self._sync_tree_height()
 
     def _item_collapsed(self, item: QTreeWidgetItem) -> None:
         group_type = item.data(0, Qt.ItemDataRole.UserRole)
         if RelationshipGroup.is_group_type(group_type):
             self.view_state.expanded[group_type] = False
+        self._sync_tree_height()
 
     async def write_order(self, order: type[ThreadSort]) -> None:
         """`QtRelationshipSort`'s pick: every sortable group of the snapshot shown takes the

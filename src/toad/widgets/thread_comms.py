@@ -58,7 +58,6 @@ from toad.widgets.side_bar import (
     SidebarVisibilityObserver,
 )
 from toad.widgets.sidebar_tree import (
-    Disclosure,
     GroupTitle,
     SearchFollower,
     SelectsTargets,
@@ -213,8 +212,6 @@ class MessageFilter(
 
 
 class RelationshipRows(RelationshipMemberRows, SidebarGroup[RelationshipRow]):
-    leading_segments = (Disclosure(1),)
-
     def __init__(self, model: RelationshipGroup, expanded: bool):
         self.model = model
         super().__init__(
