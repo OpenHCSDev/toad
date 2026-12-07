@@ -249,7 +249,7 @@ class QtGoalBar(QtCoreObserver, GoalBarOwner, GoalCollapse, QWidget, metaclass=P
         self.present_goal_state(self.session, self.collapsed)
 
     def press(self, interaction: type[GoalInteraction]) -> None:
-        self.app.run_operation(GoalPress, partial(self.session.activate, interaction))
+        interaction.press(self.session, partial(self.app.run_operation, GoalPress))
 
     def close_activity(self) -> None:
         self.is_attached = False

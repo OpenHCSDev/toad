@@ -6,6 +6,8 @@ buttons. The session owns how History and Edit are shown and how the document co
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
+
 from agent_comms.planning.goal_actions import ClearGoalAction
 from agent_comms.planning.goal_presentation import GoalExecutionControls
 
@@ -30,6 +32,19 @@ class CollapseInteraction(GoalInteraction):
     @classmethod
     def caption(cls, session: GoalControlsSession, collapsed: bool) -> str:
         return "Expand" if collapsed else cls.label
+
+    @classmethod
+    def press(
+        cls,
+        session: GoalControlsSession,
+        run_async: Callable[[Callable[[], Awaitable[None]]], None],
+    ) -> None:
+        del run_async
+        session.toggle_collapsed()
+
+    @classmethod
+    async def activate(cls, session: GoalControlsSession) -> None:
+        session.toggle_collapsed()
 
     @classmethod
     async def apply(cls, session: GoalControlsSession) -> None:
