@@ -47,7 +47,7 @@ from toad.client.session_entry import NativeSessionEntry, PreviewSessionEntry, S
 from toad.client.session_scope import SessionScope
 from toad.session_host import NavigationHost, SessionNavigator
 from toad.client.session_tracker import OpenTab, SessionDetails
-from toad.client.tab_identity import SessionTabIdentity, TabTargetGone
+from toad.client.tab_identity import EMPTY_RESTORE_BATCH, SessionTabIdentity, TabRestoreBatch, TabTargetGone
 from toad.client.tab_identity.kinds import AcpTab, CommsTab, MailboxTab, PreviewTab
 from toad.target_commands import TargetContext
 from toad.thread_actions import ThreadAction
@@ -194,16 +194,16 @@ class SessionNavigation(StartsSessions, SessionNavigator):
         entry = self.get(mode)
         return self.app.session_tracker.get_session(entry.identity) if entry else None
 
-    async def mailbox_entry(self, identity: MailboxTab) -> SessionEntry:
+    async def mailbox_entry(self, identity: MailboxTab, batch: TabRestoreBatch = EMPTY_RESTORE_BATCH) -> SessionEntry:
         def prepare():
             observed = self.app.coordination_access.observation.observed()
             if not observed.observes(identity.root):
                 raise TabTargetGone(identity, f"Mailbox belongs to another bus: {identity.root}")
-            snapshot = observed.registry_for(identity.key.name)
+            snapshot = batch.snapshot_for(observed, identity.key.name)
             name = snapshot.canonical_name(identity.key.name)
             if not identity.key.matches_recorded_name(name, snapshot):
                 raise TabTargetGone(identity, f"Mailbox thread was replaced: {identity.key}")
-            return ThreadNavigationRequest(observed, name, self.app.project_dir, ()).read()
+            return ThreadNavigationRequest(observed, name, self.app.project_dir, ()).read_from(snapshot)
 
         prepared = await self.app.preparation.run_thread(prepare)
         return self.native_entry(
@@ -215,10 +215,10 @@ class SessionNavigation(StartsSessions, SessionNavigator):
     def preview_entry(self, identity: PreviewTab) -> PreviewSessionEntry:
         return self.app.session_entries.declared_for(identity)(identity, identity.key)
 
-    async def history_entry(self, identity: CommsTab) -> HistorySessionEntry:
+    async def history_entry(self, identity: CommsTab, batch: TabRestoreBatch = EMPTY_RESTORE_BATCH) -> HistorySessionEntry:
         project = self.app.project_dir
         opened = await self.app.preparation.run_thread(lambda: HistorySessionEntry.reopened(
-            identity, self.app.coordination_access.observation.observed(), project))
+            identity, self.app.coordination_access.observation.observed(), project, batch))
         return self.app.session_entries.declared_for(identity)(identity, opened, project)
 
     def thread_row(self, row: ThreadRowModel) -> ThreadRowModel:

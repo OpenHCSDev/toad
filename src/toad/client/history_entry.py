@@ -12,7 +12,6 @@ from agent_comms.messaging.display_references import (
     ReferenceContext,
 )
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.transport.tools.sidebar import CommsRetiredViewsTool
 from metaclass_registry.mro_dispatch import handles
 
 from toad.client.connection import Observing
@@ -20,7 +19,7 @@ from toad.client.conversation import CommsViewKey
 from toad.navigation_preparation import CommsNavigation
 from toad.client.session_entry import SessionEntry
 from toad.client.session_tracker import ConversationTab, NamedTab, OpenTab
-from toad.client.tab_identity import TabIdentity, TabTargetGone
+from toad.client.tab_identity import EMPTY_RESTORE_BATCH, TabIdentity, TabRestoreBatch, TabTargetGone
 from toad.client.tab_identity.kinds import CommsTab
 from toad.core.projection import MroProjection
 from toad.session_host import SessionNavigator
@@ -42,18 +41,20 @@ class HistorySessionEntry(SessionEntry, MroProjection[OpenTab], declared_name=No
         return SessionIdentity.for_thread(self.viewer, self.key.root)
 
     @staticmethod
-    def reopened(identity: CommsTab, observed: Observing, project: Checkout) -> CommsNavigation:
+    def reopened(
+        identity: CommsTab,
+        observed: Observing,
+        project: Checkout,
+        batch: TabRestoreBatch = EMPTY_RESTORE_BATCH,
+    ) -> CommsNavigation:
         """A conversation tab read again on the bus that owns it, as its viewer."""
         if not observed.observes(identity.root):
             raise TabTargetGone(identity, f"History belongs to another bus: {identity.root}")
         viewer = observed.user_identity(project).name
         participants = identity.key.threads_needed(observed, viewer)
         channels = tuple(target for _, target in identity.key.channels_needed(identity.root))
-        retired = observed.core.call(CommsRetiredViewsTool(
-            threads=frozenset(participants),
-            channels=frozenset(channels),
-        ))
-        if retired.threads or retired.channels:
+        retired_threads, retired_channels = batch.retired_for(observed, participants, channels)
+        if retired_threads or retired_channels:
             raise TabTargetGone(
                 identity,
                 f"Conversation is no longer on {identity.root}: {identity.key.initial_label}",

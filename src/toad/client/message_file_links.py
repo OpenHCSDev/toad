@@ -84,6 +84,28 @@ class PageFiles:
     links: tuple[tuple[MessageReference, tuple[MessageFileLink, ...]], ...] = ()
 
     @classmethod
+    def from_page(
+        cls,
+        root: str,
+        files: Iterable[MessageFile],
+        readers: Iterable[tuple[MessageReference, FileReader]],
+    ) -> PageFiles:
+        """Build file links from metadata Core already delivered with the page (zero extra RPCs)."""
+        carried = tuple(files)
+        if not carried:
+            return NO_PAGE_FILES
+        by_reference = dict(readers)
+        links: dict[MessageReference, list[MessageFileLink]] = {}
+        for file in carried:
+            reader = by_reference.get(file.message)
+            if reader is not None:
+                links.setdefault(file.message, []).append(MessageFileLink(
+                    str(root), reader.conversation, reader.participant, file))
+        if not links:
+            return NO_PAGE_FILES
+        return cls(tuple((reference, tuple(found)) for reference, found in links.items()))
+
+    @classmethod
     def read(cls, root: str, core: CoreAccess,
              readers: Iterable[tuple[MessageReference, FileReader]]) -> PageFiles:
         """One read per reader the page's messages name."""

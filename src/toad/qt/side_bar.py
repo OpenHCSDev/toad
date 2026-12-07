@@ -213,6 +213,11 @@ class QtSideBarToggle(QtGripPointer, SidebarToggleFace, SidebarFoldGrip, QtHintT
         self._trailing_splitter = False
         self._fg_colour: QColor | None = None
         self._hover_fg_colour: QColor | None = None
+        self._toggle_text = ""
+        self._toggle_tooltip = ""
+        self._hover_highlights = toad_platform.host.input_modality.hover_highlights
+        self._turned_layout_key: tuple[str, int, str] | None = None
+        self._turned_layout: tuple[str, int, int] = ("", 0, 1)
 
     def paint_theme(self, renderer: QtLineRenderer, *, scale: int = 100) -> None:
         """Apply the resting and hover colour roles inherited from `SidebarToggleFace`."""
@@ -224,6 +229,7 @@ class QtSideBarToggle(QtGripPointer, SidebarToggleFace, SidebarFoldGrip, QtHintT
         self._fg_colour = QColor(fg)
         self._hover_fg_colour = QColor(hover_fg)
         modality = toad_platform.host.input_modality
+        self._hover_highlights = modality.hover_highlights
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, modality.hover_highlights)
         QtLineRenderer.apply_sheet(
             self,
@@ -250,13 +256,21 @@ class QtSideBarToggle(QtGripPointer, SidebarToggleFace, SidebarFoldGrip, QtHintT
             self.update()
 
     def show_toggle(self, text: str, tooltip: str) -> None:
-        self.setText(text)
-        self.setToolTip(f"{tooltip} · drag to resize")
+        if text != self._toggle_text:
+            self._toggle_text = text
+            self.setText(text)
+        tip = f"{tooltip} · drag to resize"
+        if tip != self._toggle_tooltip:
+            self._toggle_tooltip = tip
+            self.setToolTip(tip)
 
     def show_turned(self, symbol: str, heading: str) -> None:
         """What a column strip draws: the edge's arrow upright at each end, the heading turned
         to read along the strip between them."""
+        if symbol == self._symbol and heading == self._heading:
+            return
         self._symbol, self._heading = symbol, heading
+        self._turned_layout_key = None
         self.update()
 
     def _draw_hairlines(self, painter: QPainter, *, vertical: bool) -> None:
@@ -272,7 +286,8 @@ class QtSideBarToggle(QtGripPointer, SidebarToggleFace, SidebarFoldGrip, QtHintT
         painter.restore()
 
     def paintEvent(self, event) -> None:  # type: ignore[override]
-        if self.height() <= self.width():
+        w, h = self.width(), self.height()
+        if h <= w:
             super().paintEvent(event)
             painter = QPainter(self)
             self._draw_hairlines(painter, vertical=False)
@@ -281,7 +296,7 @@ class QtSideBarToggle(QtGripPointer, SidebarToggleFace, SidebarFoldGrip, QtHintT
         option = QStyleOption()
         option.initFrom(self)
         self.style().drawPrimitive(QStyle.PrimitiveElement.PE_Widget, option, painter, self)
-        hovered = toad_platform.host.input_modality.hover_highlights and (
+        hovered = self._hover_highlights and (
             self.underMouse() or bool(option.state & QStyle.StateFlag.State_MouseOver)
         )
         pen_colour = (
@@ -289,18 +304,22 @@ class QtSideBarToggle(QtGripPointer, SidebarToggleFace, SidebarFoldGrip, QtHintT
             or option.palette.color(QPalette.ColorRole.WindowText)
         )
         painter.setPen(pen_colour)
-        metrics = self.fontMetrics()
-        line = metrics.lineSpacing()
-        shown = metrics.elidedText(self._heading, Qt.TextElideMode.ElideRight, max(0, self.height() - 4 * line))
-        reach = metrics.horizontalAdvance(shown) // 2 + line
-        middle = self.height() // 2
-        for top in (middle - reach - line, middle + reach):
-            painter.drawText(QRect(0, top, self.width(), line), Qt.AlignmentFlag.AlignCenter, self._symbol)
+        layout_key = (self._heading, h, self.font().key())
+        if layout_key != self._turned_layout_key:
+            metrics = self.fontMetrics()
+            line = metrics.lineSpacing()
+            shown = metrics.elidedText(self._heading, Qt.TextElideMode.ElideRight, max(0, h - 4 * line))
+            reach = metrics.horizontalAdvance(shown) // 2 + line
+            self._turned_layout_key = layout_key
+            self._turned_layout = (shown, reach, line)
+        shown, reach, line = self._turned_layout
+        middle = h // 2
+        painter.drawText(QRect(0, middle - reach - line, w, line), Qt.AlignmentFlag.AlignCenter, self._symbol)
+        painter.drawText(QRect(0, middle + reach, w, line), Qt.AlignmentFlag.AlignCenter, self._symbol)
         painter.save()
-        painter.translate(self.width() / 2, middle)
+        painter.translate(w / 2, middle)
         painter.rotate(90 if self._surface.placement.side.sign < 0 else -90)
-        span = QRect(-reach, -self.width() // 2, 2 * reach, self.width())
-        painter.drawText(span, Qt.AlignmentFlag.AlignCenter, shown)
+        painter.drawText(QRect(-reach, -w // 2, 2 * reach, w), Qt.AlignmentFlag.AlignCenter, shown)
         painter.restore()
         self._draw_hairlines(painter, vertical=True)
 
@@ -370,6 +389,7 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
         self.handle = QtSidebarResizeHandle(self)
         self.toggle = QtSideBarToggle(self)
         self._cells = Size(1, 1)
+        self._shown_actions: tuple[QtSidebarAction, ...] = ()
         self._hold_timer = QTimer(self)
         self._hold_timer.setSingleShot(True)
         self._hold_timer.timeout.connect(self.toggle_controls)
@@ -429,17 +449,21 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
 
     def present(self) -> None:
         """Draw the strip, the slider and the placement actions from the one layout."""
-        self.toggle.present_toggle(self.collapsed, self.placement.side, self._heading())
-        self.toggle.show_turned(self.placement.side.toggle_symbol(self.collapsed), self._heading())
+        folded = self.collapsed
+        side = self.placement.side
+        heading = self._heading()
+        self.toggle.present_toggle(folded, side, heading)
+        self.toggle.show_turned(side.toggle_symbol(folded), heading)
         self.present_extent_track(self.slider)
         self.present_placement_controls(iter(self._actions), self._layout, self._identity)
         # Two actions to a row, as SidebarLayoutActions grids them; an action the layout
-        # hides leaves no gap.
-        drain_layout_items(self._grid)
-        shown = [action for action in self._actions if not action.isHidden()]
-        for index, action in enumerate(shown):
-            self._grid.addWidget(action, index // 2, index % 2)
-        folded = self.collapsed
+        # hides leaves no gap. Only rebuild the grid when the visible actions actually changed.
+        shown = tuple(action for action in self._actions if not action.isHidden())
+        if shown != self._shown_actions:
+            self._shown_actions = shown
+            drain_layout_items(self._grid)
+            for index, action in enumerate(shown):
+                self._grid.addWidget(action, index // 2, index % 2)
         self.content_stack.setVisible(not folded)
         # Holding the window alone there is nothing beside the bar to fold it for or to
         # grip: only its content shows.
@@ -450,13 +474,23 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
 
     def place(self, rect: QRect, cells: Size) -> None:
         """Take ``rect`` (``cells`` in the chrome's grid) and lay the parts inside it."""
-        self.setGeometry(rect)
+        if self.geometry() != rect:
+            self.setGeometry(rect)
         self._cells = cells
         local = QRect(0, 0, rect.width(), rect.height())
         parts = self.surface_parts(cells)
-        self.toggle.setGeometry(cells_to_pixels(parts.toggle, cells, local))
-        self.handle.setGeometry(cells_to_pixels(parts.handle, cells, local))
-        self.content_stack.setGeometry(self._held_content(cells_to_pixels(parts.content, cells, local)))
+        toggle_rect = cells_to_pixels(parts.toggle, cells, local)
+        if self.toggle.geometry() != toggle_rect:
+            self.toggle.setGeometry(toggle_rect)
+        handle_rect = cells_to_pixels(parts.handle, cells, local)
+        if self.handle.geometry() != handle_rect:
+            self.handle.setGeometry(handle_rect)
+        # Keep the hidden content stack at its last open width while folded so folding and
+        # reopening never squish ConversationRows to width 0 and trigger an O(N^2) refit storm.
+        if not self.collapsed and parts.content.width > 0 and parts.content.height > 0:
+            content_rect = self._held_content(cells_to_pixels(parts.content, cells, local))
+            if self.content_stack.geometry() != content_rect:
+                self.content_stack.setGeometry(content_rect)
 
     def _held_content(self, content: QRect) -> QRect:
         """While a grip holds an extent the content keeps its length along the drag, against
@@ -502,12 +536,20 @@ class PaneSlide(TransitionTarget):
         """``amount`` is how much of the pane shows: 1 open, 0 behind its strip."""
         self.bar.move(self.opened.topLeft() + self.away * (1 - amount))
 
+    def cancel(self) -> None:
+        """Abort an in-flight slide that is being replaced immediately by a reverse slide,
+        skipping the throwaway intermediate `present()` + `place()` + `pages.setGeometry()`."""
+        self.animation.stop()
+        self.chrome.slides.pop(self.bar, None)
+
     def land(self) -> None:
         """Land where the arrangement put the bar, and let the pages take their place."""
         self.chrome.slides.pop(self.bar, None)
+        if not self.opening:
+            self.bar.content_stack.setVisible(False)
         self.bar.present()
         self.bar.place(self.chrome.pixels(self.target), self.target.region.size)
-        if self.opening:
+        if self.opening and self.chrome.pages.geometry() != self.pages:
             self.chrome.pages.setGeometry(self.pages)
 
 
@@ -530,6 +572,7 @@ class QtWorkspaceChrome(StoredSidebarLayout, SidebarChromeArrangement[QtSideBar]
         self.placed: dict[QtSideBar, PlacedSidebar] = {}
         self.slides: dict[QtSideBar, PaneSlide] = {}
         self._keyboard_open: bool = False
+        self._last_arrange_state: tuple | None = None
 
     def set_keyboard_open(self, keyboard_open: bool) -> None:
         """Hide collapsed bottom-docked toggle strips while a soft keyboard is up so the
@@ -562,7 +605,18 @@ class QtWorkspaceChrome(StoredSidebarLayout, SidebarChromeArrangement[QtSideBar]
         collapsed = {bar.placement_identity: bar.collapsed for bar in self.sidebars if bar in arranged.bars}
         hold_pages = False
         order = {identity: index for index, identity in enumerate(self._layout.ordered())}
-        for bar in sorted(self.sidebars, key=lambda bar: order[bar.placement_identity]):
+        ordered_bars = tuple(sorted(self.sidebars, key=lambda bar: order[bar.placement_identity]))
+        arrange_state = (
+            cells,
+            pixels,
+            pages,
+            tuple((bar.placement_identity, arranged.bars.get(bar), bar.collapsed) for bar in ordered_bars),
+            bool(self.slides),
+        )
+        if arrange_state == self._last_arrange_state and not self.slides and self.pages.geometry() == pages:
+            return
+        self._last_arrange_state = arrange_state
+        for bar in ordered_bars:
             region = arranged.bars.get(bar)
             if region is None:
                 self._land(bar)
@@ -583,11 +637,17 @@ class QtWorkspaceChrome(StoredSidebarLayout, SidebarChromeArrangement[QtSideBar]
                 hold_pages = hold_pages or slide.opening
                 bar.raise_()
                 continue
-            self._land(bar)
             before = self.placed.get(bar)
+            will_slide = (
+                animate and before is not None and before.folded != now.folded
+                and self.clock.enabled and self.isVisible()
+            )
+            if will_slide and slide is not None:
+                slide.cancel()
+            else:
+                self._land(bar)
             self.placed[bar] = now
-            if (animate and before is not None and before.folded != now.folded
-                    and self.clock.enabled and self.isVisible()):
+            if will_slide:
                 opening = not now.folded
                 self.slides[bar] = PaneSlide(self, bar, now if opening else before,
                                              before if opening else now,
@@ -597,7 +657,7 @@ class QtWorkspaceChrome(StoredSidebarLayout, SidebarChromeArrangement[QtSideBar]
                 bar.place(cells_to_pixels(region, cells, pixels), region.size)
             bar.show()
             bar.raise_()
-        if not hold_pages:
+        if not hold_pages and self.pages.geometry() != pages:
             self.pages.setGeometry(pages)
 
     def pixels(self, placed: PlacedSidebar) -> QRect:

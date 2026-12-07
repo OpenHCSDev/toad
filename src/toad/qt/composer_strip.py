@@ -181,7 +181,10 @@ class ThreadStrip(ReadsBusy, RowFittedTree, BranchView, DrawsChannels, SidebarSu
     def showEvent(self, event) -> None:  # type: ignore[override]
         super().showEvent(event)
         self.mount()
-        self.branch_observation.invalidate()
+        revision = self.coordination.revision
+        if revision != self._branch_revision:
+            self._branch_revision = revision
+            self.branch_observation.invalidate()
 
     def mount(self) -> None:
         """Observe the bound thread once; Qt has no mount event, so the view calls this when it

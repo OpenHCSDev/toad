@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import asyncio
 
+from agent_comms.messaging.revision_views import RegistrationsView
+from agent_comms.presentation import NoRevision, ReadState
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from PySide6.QtCore import Qt
@@ -72,6 +74,9 @@ class QtMailboxView(QtThreadView, BoundSources):
         # always send through Core's inbox, including when opened on a local desktop bus
         # where `NativeThreadNavigation.bind` calls `apply_native_load_plan`.
         self.operational_sources = self.mailbox_sources()
+        self._status_revision: ReadState = NoRevision()
+        self._status_scope: object = None
+        self._status_task: asyncio.Task[None] | None = None
 
     def composer_class(self) -> type[MailboxComposer]:
         """Textual's `MailboxSessionSources.prompt`: a `MailboxPrompt`."""
@@ -82,9 +87,28 @@ class QtMailboxView(QtThreadView, BoundSources):
         return self.thread_incarnation.name
 
     def present_thread_status(self) -> None:
-        """A CLI thread shows Core's configuration answer, as Textual's
-        `MailboxSessionSources.thread_presented` reads it."""
-        asyncio.ensure_future(self.thread_scope.show_mailbox_status(self, self.app.coordination_access))
+        """A CLI thread shows Core's configuration answer, coalesced single-flight and
+        re-read only when the thread scope or `RegistrationsView` actually changed."""
+        scope = self.thread_scope
+        revision = self.app.coordination_access.revision
+        if (
+            scope == self._status_scope
+            and not revision.changed_since(RegistrationsView(), self._status_revision)
+        ):
+            return
+        self._status_scope = scope
+        self._status_revision = revision
+        if self._status_task is not None and not self._status_task.done():
+            return
+        self._status_task = asyncio.ensure_future(self._run_mailbox_status())
+
+    async def _run_mailbox_status(self) -> None:
+        while self.is_attached:
+            scope = self._status_scope
+            revision = self._status_revision
+            await self.thread_scope.show_mailbox_status(self, self.app.coordination_access)
+            if self._status_scope == scope and self._status_revision == revision:
+                return
 
     # ---- SessionScope identity ----
 

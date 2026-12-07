@@ -38,7 +38,7 @@ from agent_comms.ui_model.observation import (
     UnreadableHistory,
 )
 
-from toad.client.message_file_links import FileReader, PageFiles
+from toad.client.message_file_links import NO_PAGE_FILES, FileReader, PageFiles
 from toad.client.transcript_requests import TranscriptRequests
 
 
@@ -77,11 +77,12 @@ class CoordinationTranscriptReader:
         self, page: TranscriptPage,
         readers: Callable[[], Iterable[tuple[MessageReference, FileReader]]],
     ) -> PageFiles:
-        """One read of the files the page's bus messages carry, on the bus the page was read
-        from; the messages are found and read off the UI thread, like the page itself."""
-        root = page.snapshot.root
-        core = await self.core(root)
-        return await self.access.preparation.run_thread(lambda: PageFiles.read(root, core, readers()))
+        """Map file metadata Core already delivered with the transcript page (zero extra RPCs)."""
+        if not page.files:
+            return NO_PAGE_FILES
+        return await self.access.preparation.run_thread(
+            lambda: PageFiles.from_page(page.snapshot.root, page.files, readers())
+        )
 
     async def publication(
         self, update: TranscriptSnapshotUpdate

@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Awaitable, Callable, ClassVar
 
 from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
+from agent_comms.transport.tools.sidebar import CommsRetiredViewsTool
 from formbridge.operations import OperationKind
 
 from toad import get_version
@@ -18,7 +19,14 @@ from toad.navigation_preparation import ThreadNavigationRequest
 from toad.version import VersionMonitor
 from toad.heap import HEAP
 from toad.client.tab_identity.kinds import MailboxTab
-from toad.client.tab_identity import TabIdentity, TabNotDrawnHere, TabTargetGone
+from toad.client.tab_identity import (
+    EMPTY_RESTORE_BATCH,
+    PrefetchedTabRestoreBatch,
+    TabIdentity,
+    TabNotDrawnHere,
+    TabRestoreBatch,
+    TabTargetGone,
+)
 from toad.client.session_entry import SessionEntry
 from toad.session_navigation import SessionNavigation
 from toad.launch_opening import LaunchOpening, NoLaunchOpening
@@ -236,6 +244,41 @@ class ApplicationLifetime:
         app = self.app
         navigation = app.session_navigation
         identities = await app.tab_order.load()
+        unopened = tuple(identity for identity in identities if navigation.get(identity.mode_name) is None)
+
+        def prefetch_batch() -> TabRestoreBatch:
+            if not unopened:
+                return EMPTY_RESTORE_BATCH
+            observed = app.coordination_access.observation.observed()
+            root = str(observed.root)
+            registry_names = tuple(dict.fromkeys(
+                name for identity in unopened for name in identity.registry_names_for(root)
+            ))
+            viewer = observed.user_identity(app.project_dir).name
+            all_threads: set[str] = set()
+            all_channels: set[str] = set()
+            for identity in unopened:
+                threads, channels = identity.retired_targets_for(observed, viewer)
+                all_threads.update(threads)
+                all_channels.update(channels)
+            snapshot = observed.registry_for(*registry_names) if registry_names else None
+            if all_threads or all_channels:
+                retired = observed.core.call(CommsRetiredViewsTool(
+                    threads=frozenset(all_threads),
+                    channels=frozenset(all_channels),
+                ))
+                retired_threads, retired_channels = retired.threads, retired.channels
+            else:
+                retired_threads, retired_channels = frozenset(), frozenset()
+            return PrefetchedTabRestoreBatch(
+                snapshot,
+                retired_threads,
+                retired_channels,
+                frozenset(all_threads),
+                frozenset(all_channels),
+            )
+
+        batch = await app.preparation.run_thread(prefetch_batch) if unopened else EMPTY_RESTORE_BATCH
 
         async def prepare(identity) -> SavedTabOutcome:
             existing = navigation.get(identity.mode_name)
@@ -245,7 +288,7 @@ class ApplicationLifetime:
             # task finish with an exception (which triggers LostFailures while slow
             # sibling tasks are still running).
             try:
-                return PreparedTab(await identity.entry(navigation))
+                return PreparedTab(await identity.entry(navigation, batch))
             except TabTargetGone as gone:
                 return StaleTab(identity, gone)
             except TabNotDrawnHere:

@@ -139,6 +139,9 @@ class ThreadNavigationRequest(NavigationRequest[ThreadNavigation]):
     def read(self) -> ThreadNavigation:
         snapshot = self.observed.registry_for(
             self.target, *(view.name for view in self.open_threads if view.root == self.root))
+        return self.read_from(snapshot)
+
+    def read_from(self, snapshot: RegistrySnapshot) -> ThreadNavigation:
         thread = snapshot.require(self.target)
         project = thread.worktree
         existing = next(
