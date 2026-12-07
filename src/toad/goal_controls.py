@@ -14,6 +14,7 @@ from collections.abc import Awaitable, Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 from typing import Any, ClassVar
 
 from agent_comms.coordination.errors import Refused
@@ -189,7 +190,11 @@ class GoalControlsSession[Binding: GoalSource](metaclass=AbstractHooksMeta):
         """Expand or collapse the goal document."""
 
     async def activate(self, action: type[GoalInteraction]) -> None:
-        """One press: read the owner first, then apply the button if it is still enabled."""
+        """Apply a goal button through the action's own activation policy."""
+        await action.activate(self)
+
+    async def activate_remote(self, action: type[GoalInteraction]) -> None:
+        """One bus-backed press: read the owner first, then apply the button if still enabled."""
         binding = self.binding
         if not self.owns(binding):
             return
@@ -240,6 +245,20 @@ class GoalInteraction(
     @classmethod
     def caption(cls, session: GoalControlsSession, collapsed: bool) -> str:
         return cls.label
+
+    @classmethod
+    def press(
+        cls,
+        session: GoalControlsSession,
+        run_async: Callable[[Callable[[], Awaitable[None]]], None],
+    ) -> None:
+        """Dispatch a button press: remote actions schedule async refresh+apply; local actions override."""
+        run_async(partial(session.activate, cls))
+
+    @classmethod
+    async def activate(cls, session: GoalControlsSession) -> None:
+        """Run this interaction on `session` (bus-backed actions refresh first)."""
+        await session.activate_remote(cls)
 
     @classmethod
     @abstractmethod
