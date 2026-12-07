@@ -1115,7 +1115,9 @@ class Observing(Observation, ReferencedCore, RegistryReferenceSource, Relationsh
         """
         super().stop_updates()
         self.process.stop_observing()
-        return self.answering(**{item.name: getattr(self, item.name) for item in fields(self)})
+        return self.answering(
+            **{item.name: getattr(self, item.name) for item in fields(self) if item.init}
+        )
 
     def retire(self, access: CoordinationAccess):
         task = asyncio.create_task(self.process.close())
@@ -1228,7 +1230,9 @@ class RemoteObserving(Observing):
     retained sidebar, and compared without it the new observation equalled the old one, so
     `adopt` kept the old and its connection's read workers closed under it."""
     served_root: Path = field(kw_only=True)
-    _user_thread_cache: list[Thread] = field(default_factory=list, init=False, repr=False, compare=False)
+    _user_thread_cache: list[Thread] = field(
+        default_factory=list, kw_only=True, repr=False, compare=False,
+    )
 
     @property
     def root(self) -> Path:
