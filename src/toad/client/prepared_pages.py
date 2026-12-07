@@ -223,7 +223,8 @@ class PreparedTranscriptPage:
 
     async def prepare_rows(self, view, current: Callable[[], bool], *,
                            target: MeasuresFragments, selected: frozenset[type[MessageCategory]],
-                           boundary: int, end: PageEnd, rows_needed: int, limit: int) -> int:
+                           boundary: int, end: PageEnd, rows_needed: int, limit: int,
+                           wave_size: int = 0) -> int:
         """Select one directional range from its actual rendered rows.
 
         Latest destinations and ordinary edge travel use the same selection.
@@ -233,9 +234,9 @@ class PreparedTranscriptPage:
         take = rows = 0
         start = stop = boundary
         indices = iter(end.indices(self, boundary))
-        wave_size = 2 * view.budget.batch_items
+        batch_cap = wave_size or 2 * view.budget.batch_items
         while take < limit and rows < rows_needed:
-            batch = tuple(islice(indices, min(wave_size, limit - take)))
+            batch = tuple(islice(indices, min(batch_cap, limit - take)))
             if not batch:
                 break
             await view.prepare_fragments(tuple(self.fragments[index] for index in batch),

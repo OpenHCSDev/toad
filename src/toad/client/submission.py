@@ -11,10 +11,10 @@ from typing import ClassVar
 from agent_comms.messaging.channel_targets import NamedTarget
 from agent_comms.messaging.message_files import FileUpload
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.transport.request import CoreAccess
 from agent_comms.transport.tools.sidebar import CommsMessageFilesTool
 
 from toad.client.input_decision import InputDecision, InputRefused
+from toad.client.referenced_core import ReferencedCore
 
 
 class SubmissionStart(ABC):
@@ -65,16 +65,16 @@ class MessageDestination(ABC):
     read_only_reason: ClassVar[str] = "Read-only saved view"
     """Why compose is held when read_only answers True."""
 
-    def compose_access(self, core: CoreAccess) -> ComposeAccess:
+    def compose_access(self, source: ReferencedCore) -> ComposeAccess:
         """What compose may do here, from this destination's Core; reads Core, so off the UI
         thread."""
-        return ComposeAccess(self.read_only(core), core.serves(CommsMessageFilesTool))
+        return ComposeAccess(self.read_only(source), source.core.serves(CommsMessageFilesTool))
 
     @abstractmethod
     def send_target(self) -> NamedTarget: ...
 
     @abstractmethod
-    def read_only(self, core: CoreAccess) -> bool: ...
+    def read_only(self, source: ReferencedCore) -> bool: ...
 
 
 @dataclass(frozen=True)

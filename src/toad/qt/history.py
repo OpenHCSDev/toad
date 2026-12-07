@@ -20,7 +20,7 @@ from collections.abc import Awaitable, Callable, Iterator, Hashable
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, replace
 from functools import cached_property, partial
-from math import ceil, copysign
+from math import ceil, copysign, floor
 from pathlib import Path
 from time import monotonic
 from typing import ClassVar
@@ -810,7 +810,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
             if document is not None
             else (id(self), self.preparation_key_for(fragment, font, width))
         )
-        needs_state = arrival.active or clip_to_shown or not self._frame_source_mode
+        needs_state = arrival.active or clip_to_shown or not self._frame_source_mode or ratio != 1.0
         if needs_state:
             painter.save()
             if clip_to_shown:
@@ -820,6 +820,10 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
                 painter.setOpacity(arrival.opacity)
             elif not self._frame_source_mode:
                 painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+            if ratio != 1.0:
+                # Cancel Qt's logical->physical device scale so cached 1:1 physical tiles blit via
+                # Qt's TxTranslate memcpy fast path instead of fractional-DPR bilinear resampling.
+                painter.scale(1.0 / ratio, 1.0 / ratio)
         plain_doc: QTextDocument | None = None
         tile_h = self.TILE
         tile_w = self.TILE_X
@@ -846,13 +850,14 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
                     if palette is None:
                         palette = device.palette() if device is not None else QPalette()
                     picture = QImage(
-                        max(1, round(width * ratio)),
-                        max(1, round(height * ratio)),
+                        max(1, ceil(width * ratio)),
+                        max(1, ceil(height * ratio)),
                         img_format,
                     )
-                    picture.setDevicePixelRatio(ratio)
                     picture.fill(bg_color)
                     drawing = QPainter(picture)
+                    if ratio != 1.0:
+                        drawing.scale(ratio, ratio)
                     if document is not None:
                         self._paint_tile_document(drawing, palette, document, left, top, width, height)
                     else:
@@ -862,7 +867,10 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
                         self._paint_tile_document(drawing, palette, plain_doc, left, top, width, height)
                     drawing.end()
                     self.pictures.keep(tile_key, look, document, picture)
-                painter.drawImage(draw_x, draw_y, picture)
+                if ratio != 1.0:
+                    painter.drawImage(floor(draw_x * ratio), floor(draw_y * ratio), picture)
+                else:
+                    painter.drawImage(draw_x, draw_y, picture)
         if needs_state:
             painter.restore()
         return True

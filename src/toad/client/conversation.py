@@ -31,7 +31,6 @@ from agent_comms.messaging.display_references import (
 from agent_comms.messaging.mentions import MentionCandidate
 from agent_comms.messaging.message_page import MessagePage, PageBounds
 from agent_comms.nominal.declared_family import DeclaredFamily
-from agent_comms.transport.request import CoreAccess
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.transport.tools.sidebar import (
     CommsChannelTool,
@@ -130,7 +129,7 @@ class ConversationKind(MessageDestination, DeclaredFamily, affix="Conversation")
     def send_target(self) -> NamedTarget:
         return self.retained_target()
 
-    def read_only(self, core: CoreAccess) -> bool:
+    def read_only(self, source: ReferencedCore) -> bool:
         return False
 
     @classmethod
@@ -169,6 +168,7 @@ class ChannelViewAddress:
 class ResolvedConversation:
     viewer: str
     conversation: ConversationKind
+    participants: tuple[ThreadIncarnation, ...] = ()
 
 
 class ChannelHistory(ConversationKind, declared_name=None):
@@ -214,8 +214,11 @@ class ChannelHistory(ConversationKind, declared_name=None):
     def initial_placeholder(self) -> str:
         return f"Message {self.target.name}"
 
-    def read_only(self, core: CoreAccess) -> bool:
-        return core.call(CommsChannelTool(name=self.target.name)).read_only
+    def read_only(self, source: ReferencedCore) -> bool:
+        listed = source.listed_channel(self.target.name)
+        if listed is not None:
+            return listed.read_only
+        return source.core.call(CommsChannelTool(name=self.target.name)).read_only
 
     @classmethod
     async def update_mentions(cls, view: ConversationActivity, source: ReferencedCore):
@@ -263,11 +266,12 @@ class ChannelConversation(ChannelHistory):
 
     @classmethod
     def resolve(cls, source: ReferencedCore, me: str, name: str) -> ResolvedConversation:
-        # The opening needs the channel's own declaration and the viewer's name, as a direct
-        # message reads its two threads; resolving every member would read the whole registry.
+        # Listed channels already live in the live sidebar observation, avoiding both
+        # CommsChannelTool and CommsRegistrySliceTool round trips on remote opens.
         target = ChannelTarget(name)
-        channel = source.core.call(CommsChannelTool(name=target.name))
-        return ResolvedConversation(source.registry_for(me).canonical_name(me), cls(ChannelTarget(channel.name)))
+        listed = source.listed_channel(target.name)
+        channel_name = listed.name if listed is not None else source.core.call(CommsChannelTool(name=target.name)).name
+        return ResolvedConversation(source.canonical_viewer(me), cls(ChannelTarget(channel_name)))
 
 
 class PeerLabel(ConversationLabel, ThreadReferenceReader[str]):
@@ -326,7 +330,7 @@ class DmConversation(ConversationKind):
         return (self.peer,)
 
     def threads_needed(self, source: ReferencedCore, me: str):
-        return source.registry_for(me).require(me).incarnation, self.peer
+        return source.viewer_incarnation(me), self.peer
 
     def unread(self, observation: SidebarObservation):
         """The peer's name and its count come from the observation's one cut, by birth."""
@@ -335,8 +339,10 @@ class DmConversation(ConversationKind):
     @classmethod
     def resolve(cls, source: ReferencedCore, me: str, name: str) -> ResolvedConversation:
         snapshot = source.registry_for(me, name)
+        viewer = snapshot.require(me)
         resolved = ThreadTarget(name).resolve(snapshot, lambda channel: source.core.call(CommsChannelTool(name=channel)))
-        return ResolvedConversation(snapshot.require(me).name, cls(resolved.thread.incarnation))
+        peer = resolved.thread.incarnation
+        return ResolvedConversation(viewer.name, cls(peer), (viewer.incarnation, peer))
 
     def label(self, references: ThreadNames) -> str:
         return references.thread(self.peer).read(PEER_LABEL)
@@ -395,8 +401,9 @@ class PersonalConversation(ChannelHistory):
     def resolve(cls, source: ReferencedCore, me: str, name: str) -> ResolvedConversation:
         owner = PersonalChannelTarget.bare_name(name)
         registry = source.registry_for(me, owner)
+        owner_incarnation = registry.require(owner).incarnation
         return ResolvedConversation(
-            registry.canonical_name(me), cls(registry.require(owner).incarnation))
+            registry.canonical_name(me), cls(owner_incarnation), (owner_incarnation,))
 
 
 class IrcConversation(ChannelConversation):

@@ -32,9 +32,11 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.transport.request import CoreAccess
 from agent_comms.transport.tools.sidebar import (
     CommsConversationRevisionTool,
+    CommsConversationSnapshotTool,
     CommsMarkPageReadTool,
 )
 from agent_comms.ui_model.observation import ReadNotifications
+from agent_comms.ui_model.sidebar import ChannelRowModel
 from metaclass_registry.mro_dispatch import handles
 
 from toad.client.composer_pool import ComposerPoolHost
@@ -42,6 +44,7 @@ from toad.client.connection import CoordinationAccess, Observation
 from toad.client.conversation import ConversationKind
 from toad.client.resource_release import ResourceRelease
 from toad.core.link_context_changed import Publication
+from toad.core.projection import MroProjection
 from toad.core.source_events import TranscriptSourceWorkFinished
 from toad.client.conversation_capabilities import (
     ConversationActivity,
@@ -56,6 +59,7 @@ from toad.client.history_state import (
     DEFERRED_WORK,
     TRANSIENT_SOURCE_ERRORS,
     LatestReplacementViewportRequest,
+    PreparedPageViewportRequest,
     ReplacementViewportRequest,
     SourceWork,
 )
@@ -619,7 +623,7 @@ class PreparedWirePage(PreparedTranscriptPage):
 
 
 @dataclass(frozen=True, eq=False)
-class WireSource(BusQueueSource, ConversationSource):
+class WireSource(MroProjection[SourceObservation], BusQueueSource, ConversationSource):
     """One conversation as one viewer reads it from Core, and how its messages are styled.
 
     A page read to the newest messages is short so that it is drawn at once;
@@ -644,8 +648,28 @@ class WireSource(BusQueueSource, ConversationSource):
         `__init__` and reconnecting automatically picks up the fresh CoreAccess."""
         return self.fixed_core if self.fixed_core is not None else self.access.observation.observed().core
 
+    def listed_channel(self, name: str) -> ChannelRowModel | None:
+        if self.fixed_core is not None:
+            return None
+        return self.access.observation.observed().listed_channel(name)
+
     def observe(self, seen: ConversationObservation) -> SourceObservation:
         """The observed state owns how changed or unchanged history is drawn."""
+        return self.project_value(seen)
+
+    @handles(UnobservedConversation)
+    def _observe_initial(self, _seen: UnobservedConversation) -> SourceObservation:
+        """Initial open reads revision and the newest bounded page in one Core round trip."""
+        snapshot = self.core.call(CommsConversationSnapshotTool(
+            conversation=self.conversation.retained_target(),
+            project=self.project,
+            limit=self.tail_limit,
+        ))
+        high = AfterSequence(snapshot.revision.latest_sequence)
+        return InitialWireObservation(snapshot.revision, high, self._prepare_page(snapshot.page, high))
+
+    @handles(ConversationRevision)
+    def _observe_incremental(self, seen: ConversationRevision) -> SourceObservation:
         revision = self.core.call(CommsConversationRevisionTool(
             conversation=self.conversation.retained_target(), project=self.project, seen=seen))
         if revision == seen:
@@ -656,9 +680,7 @@ class WireSource(BusQueueSource, ConversationSource):
         observation = ReplacedWireObservation if revision.display_changed_since(seen) else GrowingWireObservation
         return observation(revision, high)
 
-    def read(self, request: PageRequest[WireCut], through: AfterSequence) -> PreparedTranscriptPage:
-        """Read the page a request names, never past `through`, as fragments to draw."""
-        page = request.end.wire_page(self, request.cursor, through)
+    def _prepare_page(self, page: MessagePage, through: AfterSequence) -> PreparedWirePage:
         # A re-read message starts from its last known notifications, never from
         # "Checking": the answer that follows then changes nothing it has to redraw.
         scope = ReadNotifications(str(self.root), LiveNotificationRead(()),
@@ -688,6 +710,11 @@ class WireSource(BusQueueSource, ConversationSource):
         )
         return PreparedWirePage.measured(wire, fragments)
 
+    def read(self, request: PageRequest[WireCut], through: AfterSequence) -> PreparedTranscriptPage:
+        """Read the page a request names, never past `through`, as fragments to draw."""
+        page = request.end.wire_page(self, request.cursor, through)
+        return self._prepare_page(page, through)
+
     def restyled(self, style: WireMessageStyle) -> WireSource:
         return replace(self, style=style)
 
@@ -715,9 +742,28 @@ class ObservedViewportRequest(ReplacementViewportRequest):
 
 
 @dataclass(frozen=True)
+class InitialObservedViewportRequest(ObservedViewportRequest, PreparedPageViewportRequest[PreparedWirePage]):
+    """Initial snapshot already carries the newest page; publish it with zero second RPC."""
+
+    animates_arrivals: ClassVar[bool] = False
+
+
+@dataclass(frozen=True)
 class WireObservation(SourceObservation):
     revision: ConversationRevision
     through: AfterSequence
+
+
+@dataclass(frozen=True)
+class InitialWireObservation(WireObservation):
+    initial: PreparedWirePage
+
+    async def apply(self, history: ReadMarkedHistory, source: ReplaceablePageSource) -> bool:
+        return await history.show_newest(
+            InitialObservedViewportRequest(
+                LatestPosition.hold(history.window), initial=self.initial, observation=self,
+            )
+        )
 
 
 class ReplacedWireObservation(WireObservation):
@@ -867,7 +913,7 @@ class WirePageBuffer(SavedHistory):
             self.loader.core.call, CommsMarkPageReadTool(page=page, worktree=self.loader.project))
 
     async def compose_access(self) -> ComposeAccess:
-        return await self.runtime.run_thread(self.loader.conversation.compose_access, self.loader.core)
+        return await self.runtime.run_thread(self.loader.conversation.compose_access, self.loader)
 
     async def update_mentions(self, view: WireView) -> None:
         await self.loader.conversation.update_mentions(view, self.loader)

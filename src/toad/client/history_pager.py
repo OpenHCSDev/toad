@@ -72,6 +72,7 @@ class PresentationBudget:
 
     max_items: Annotated[int, gt] = 24
     batch_items: Annotated[int, gt] = 12
+    first_paint_batch_items: Annotated[int, gt] = 4
     reserve_batches: Annotated[int, ge] = 4
     minimum_widgets: Annotated[int, gt] = 300
     widgets_per_row: Annotated[int, ge] = 10
@@ -673,6 +674,8 @@ class HistoryPager(ResumesSource):
         opening = not self.draws_rows
         rows, limit = (window.first_paint_limits(self.budget) if opening
                        else window.latest_limits(self.budget))
+        wave_size = (self.budget.first_paint_batch_items if opening
+                     else 2 * self.budget.batch_items)
         pages_read = 1
         destination: list[NewDestination] = []
         while rows > 0 and limit > 0:
@@ -681,7 +684,7 @@ class HistoryPager(ResumesSource):
             rows -= await prepared.prepare_rows(
                 self, current, target=self, selected=self.selected_categories,
                 boundary=len(prepared.fragments), end=OLDER_END,
-                rows_needed=rows, limit=limit,
+                rows_needed=rows, limit=limit, wave_size=wave_size,
             )
             if not current():
                 return False

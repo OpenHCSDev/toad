@@ -1647,8 +1647,16 @@ class ChannelTreeSidebar(FindsOpenViews, QtWorkspaceHosted, DrawsChannels, Sideb
         return self.window
 
     def accepts_observation(self) -> bool:
-        """The tree follows every observation while it exists; placement or visibility hides it."""
-        return True
+        """Skip rebuilding QTreeWidget items while hidden; `showEvent` catches up from `Behind`."""
+        return self.isVisible()
+
+    def showEvent(self, event) -> None:  # type: ignore[override]
+        super().showEvent(event)
+        self.present()
+
+    def hideEvent(self, event) -> None:  # type: ignore[override]
+        super().hideEvent(event)
+        self.present()
 
     def coordination_access(self):
         return self.window.coordination_access
@@ -1736,6 +1744,12 @@ class Sidebar(ChannelTreeSidebar):
         super().__init__(window)
         self._status_text: str | None = None
 
+    def shows_sidebar(self) -> bool:
+        """Keep Core's sidebar observation stream live while bound, even when the drawer is
+        collapsed, so tab badges, channel order and zero-RPC channel opens stay current while
+        `accepts_observation()` defers QTreeWidget rebuilds until the drawer opens."""
+        return self.model_state.retained_model() is not None
+
     def show_status(self, text: str) -> None:
         """Record the status; `after_present` paints it in place."""
         self._status_text = text
@@ -1788,9 +1802,13 @@ class ChannelActivitySidebar(ConversationChannel, RowFittedTree, ChannelTreeSide
     def channel_line(self, name: str, channel: ChannelRowModel, counts) -> ChannelLine:
         return SelectedChannelLine.of(name, channel, counts=counts)
 
+    def accepts_observation(self) -> bool:
+        parent = self.parentWidget()
+        return parent is not None and parent.isVisible()
+
     def fit_rows(self) -> None:
         super().fit_rows()
-        if self.parentWidget() is not None:
+        if self.parentWidget() is not None and self.model_state.shows_model():
             self.setVisible(self.topLevelItemCount() > 0)
 
     def after_sync(self) -> None:
