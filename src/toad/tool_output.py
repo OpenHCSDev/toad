@@ -7,6 +7,7 @@ earlier dictionary or changes Read's filename without changing its text.
 
 from __future__ import annotations
 
+import json
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -14,11 +15,11 @@ from difflib import unified_diff
 from functools import cached_property, partial
 from pathlib import PurePath
 
-from acp import schema
-from agent_comms.execution.tool_results import ToolDiff, ToolText
+from agent_comms.execution.tool_results import SENT_MESSAGE_MIME, ToolDiff, ToolText
 from agent_comms.execution.transcript_sources import AssignedTranscriptSource
 from agent_comms.messaging.sent_message import PublishedSentMessage
 from agent_comms.nominal.declared_family import DeclaredFamily
+from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.transcript.transcript_events import SentTranscript, ToolEndTranscript
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 from rich.text import Text
@@ -298,32 +299,39 @@ class TerminalToolOutputPart(OmittedToolOutputPart):
 
     terminal_id: str
 
+class ExternalToolContentDecoder(
+    DeclaredFamily,
+    affix="ExternalToolContentDecoder",
+    discovery_package="toad.acp.tool_output_acp",
+):
+    """External SDK tool-content decoders discovered only when a non-Comms part arrives."""
+
+    @classmethod
+    def decode_all(cls, item: object, source: TextSource) -> ToolOutputPart | None:
+        for member in cls.members_with(cls):
+            part = member.decode(item, source)
+            if part is not None:
+                return part
+        return None
+
+    @classmethod
+    @abstractmethod
+    def decode(cls, item: object, source: TextSource) -> ToolOutputPart | None: ...
+
+
 class ToolContentDecoder(MroDispatch):
     def __init__(self, source: TextSource = NoReadFile(), *, report=None):
         self.source = source
         self.report = report
         self.part = None
 
-    @handles(schema.ContentToolCallContent)
-    def content(self, item):
-        self.dispatch_sync(item.content)
-
-    @handles(schema.TextContentBlock, ToolText)
+    @handles(ToolText)
     def text(self, item):
         self.part = self.source.text_part(item.text)
 
-    @handles(schema.EmbeddedResourceContentBlock)
-    def resource(self, item):
-        self.dispatch_sync(item.resource)
-
-    @handles(schema.TextResourceContents, ToolDiff)
+    @handles(ToolDiff)
     def text_resource(self, item):
-        from agent_comms.execution.tool_results import SENT_MESSAGE_MIME
-
         if item.mime_type == SENT_MESSAGE_MIME:
-            import json
-
-            from agent_comms.nominal.field_codec import FieldCodec
             try:
                 message = FieldCodec.decode(SentTranscript, json.loads(item.text))
             except (TypeError, ValueError):
@@ -347,19 +355,14 @@ class ToolContentDecoder(MroDispatch):
         self.part = PublishedSentMessageToolOutputPart(
             message, self.report.literal, MessageRow(original, message.scope.recipient.name))
 
-    @handles(schema.FileEditToolCallContent)
-    def diff(self, item):
-        self.part = FileDiffToolOutputPart(item.path, item.old_text, item.new_text)
-
-    @handles(schema.TerminalToolCallContent)
-    def terminal(self, item):
-        self.part = TerminalToolOutputPart(item.terminal_id)
-
 
 def decode_content(item: object, source: TextSource = NoReadFile()) -> ToolOutputPart:
     decoder = ToolContentDecoder(source)
     decoder.dispatch_sync(item)
-    return decoder.part or UnrenderedToolOutputPart(item)
+    if decoder.part is not None:
+        return decoder.part
+    external = ExternalToolContentDecoder.decode_all(item, source)
+    return external if external is not None else UnrenderedToolOutputPart(item)
 
 
 class ToolOutput:
@@ -370,7 +373,7 @@ class ToolOutput:
         self.suppress_auto_expansion = False
 
     @staticmethod
-    def capture_parts(tool_call: schema.ToolCall, *, content=None) -> tuple[ToolOutputPart, ...]:
+    def capture_parts(tool_call: object, *, content=None) -> tuple[ToolOutputPart, ...]:
         """Pure ACP interpretation, shared by live ingress and saved workers."""
         raw_input = tool_call.raw_input
         path = (
@@ -403,7 +406,7 @@ class ToolOutput:
                                      partial(cls.project_sent, scope=scope))
 
     def replace(
-        self, tool_call: schema.ToolCall, *, parts: tuple[ToolOutputPart, ...] | None = None,
+        self, tool_call: object, *, parts: tuple[ToolOutputPart, ...] | None = None,
     ) -> None:
         self.suppress_auto_expansion = tool_call.kind == "read"
         self.parts = self.capture_parts(tool_call) if parts is None else parts

@@ -24,11 +24,7 @@ from agent_comms.execution.transcript_sources import (
 )
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.registry.thread_presentation import ThreadPresentation
-from agent_comms.transcript.transcripts import (
-    LivePageSource,
-    PageSource,
-    TranscriptPage,
-)
+from agent_comms.transcript.transcript_wire import LivePageSource, PageSource, TranscriptPage
 from agent_comms.transport.tools.sidebar import CommsThreadPresentationTool
 from agent_comms.ui_model.observation import (
     AwaitedRead,

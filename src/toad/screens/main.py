@@ -31,7 +31,7 @@ from textual.widgets import (
     Tree,
 )
 
-from toad.acp.agent_session import SessionDisposition
+from toad.client.session_disposition import SessionDisposition
 from toad.agent_binding import AgentConnection
 from toad.client.session_scope import BoundSources
 from toad.command_target_scope import CommandTargetScope

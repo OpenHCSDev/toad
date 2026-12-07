@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from functools import partial
 from typing import ClassVar
 
-from acp.exceptions import RequestError
 from agent_comms.acp_extension import (
     InputStartedUpdate,
     QueuePromptRequest,
@@ -19,8 +18,7 @@ from agent_comms.acp_extension import (
 from agent_comms.messaging.message_files import FileUpload
 from agent_comms.nominal.declared_family import DeclaredFamily
 
-from toad.acp.agent import Agent
-from toad.acp.client_session import ClientSessionRequest
+from toad.agent_binding import AgentConnection
 from toad.acp.queue_attachment import QueueActionRefused
 from toad.acp.status import StopReason, UnreportedStopReason
 from toad.client.bus_submission import (
@@ -204,10 +202,10 @@ class AgentSubmissionExecution(SubmissionExecution):
 
     submission: AgentInputSubmission
 
-    def __init__(self, owner: ConversationSubmissions, submission: AgentInputSubmission, agent: Agent):
+    def __init__(self, owner: ConversationSubmissions, submission: AgentInputSubmission, agent: AgentConnection):
         super().__init__(owner, submission)
         self.agent = agent
-        self.authority = ClientSessionRequest(agent, agent.session_id)
+        self.authority = agent.capture_request()
         self.scope = agent.queue_attachment.scope
         self.request = submission.request
         self.phase: PromptPhase = PromptUnstarted()
@@ -246,7 +244,7 @@ class AgentSubmissionExecution(SubmissionExecution):
                 reason = await self.agent.send_prompt(self.submission.text, request=self.request)
             else:
                 reason = await self.agent.send_prompt(self.submission.text)
-        except RequestError as error:
+        except self.agent.prompt_refusals as error:
             if self.current:
                 await view.submission_request_failed(error, self.submission.text)
         finally:
@@ -265,7 +263,7 @@ class ConversationSubmissions(BusSubmissions):
     def begin(self, submission: AgentInputSubmission):
         return self.view.begin_submission(self, submission)
 
-    def start(self, submission: AgentInputSubmission, agent: Agent):
+    def start(self, submission: AgentInputSubmission, agent: AgentConnection):
         execution = AgentSubmissionExecution(self, submission, agent)
         self.active.append(execution)
         return execution
@@ -337,6 +335,6 @@ class ConversationSubmissions(BusSubmissions):
     async def _send_now(self, source: QueueSource, evidence: QueueEvidence, scope: QueueScope) -> None:
         try:
             await source.queue_send_now(evidence, scope)
-        except (RequestError, QueueActionRefused) as error:
+        except (*source.refusals(evidence), QueueActionRefused) as error:
             self.view.feedback.flash(f"Send now failed: {error}", style="error")
         self.publish_pending()

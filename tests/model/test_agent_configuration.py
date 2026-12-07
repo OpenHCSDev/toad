@@ -4,8 +4,8 @@ from formbridge.forms.declared_fields import DeclaredField
 from objectstate import DottedFieldPath
 from support.agents import RecordedEvents
 
+from toad.client.session_settings import AdvertisedSetting
 from toad.acp.agent_configuration import (
-    AdvertisedSetting,
     AgentConfiguration,
     ModelConfigurationSetting,
 )

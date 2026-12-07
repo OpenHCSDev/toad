@@ -68,6 +68,7 @@ from toad.qt.sidebar_tree import (
 )
 from toad.qt.tap_flash import QtTextButton
 from toad.thread_identity import NoThreadIdentity, SessionIdentity
+from toad.qt.placement import DeferredSidebarPanel
 from toad.thread_sidebar_declarations import CommsSidebarPanel
 
 
@@ -583,3 +584,12 @@ class QtThreadCommsPanel(RelationshipPanel, SessionPanel, QScrollArea, metaclass
         finally:
             if identity == self.thread_identity:
                 self.present(force=True)
+
+
+class ThreadCommsPanelDeferredSidebarPanel(DeferredSidebarPanel):
+    @classmethod
+    def build(cls, pane) -> QtThreadCommsPanel:
+        panel = QtThreadCommsPanel(pane.app, pane._search, pane)
+        panel.setVisible(False)
+        panel.bind(pane._view)
+        return panel

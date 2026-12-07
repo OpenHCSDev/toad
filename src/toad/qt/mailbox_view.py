@@ -24,7 +24,7 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from PySide6.QtCore import Qt
 
-from toad.acp.agent_session import UnopenedSessionDisposition
+from toad.client.session_disposition import UnopenedSessionDisposition
 from toad.client.session_scope import BoundSources
 from toad.qt.composer import MailboxComposer
 from toad.qt.thread_view import QtThreadView

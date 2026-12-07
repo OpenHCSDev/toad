@@ -44,6 +44,7 @@ from toad.client.model_selection import (
     ThreadModelState,
 )
 from toad.qt.presented_window import PresentedWindow
+from toad.qt.thread_view import DeferredModelPicker
 from toad.widget_contracts import DismissibleContract, SubmitsContract
 
 
@@ -371,3 +372,9 @@ class QtCatalogField(
         if result == int(QDialog.DialogCode.Accepted) and chosen is not None and shiboken6.isValid(self):
             self.apply_catalog_choice(chosen)
             self.paint()
+
+
+class ThreadDeferredModelPicker(DeferredModelPicker):
+    @classmethod
+    def create_dialog(cls, state: ThreadModelState, scope: str, app) -> QtThreadModelChoiceDialog:
+        return QtThreadModelChoiceDialog(state, scope, app)

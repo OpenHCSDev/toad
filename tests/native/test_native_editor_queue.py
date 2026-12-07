@@ -4,7 +4,8 @@ from agent_comms.execution.pi_vocabulary import HighThinkingLevel
 from agent_comms.projects.checkouts import Checkout
 from support.native import native_session
 
-from toad.acp.agent_configuration import AdvertisedSetting, ThinkingConfigurationSetting
+from toad.acp.agent_configuration import ThinkingConfigurationSetting
+from toad.client.session_settings import AdvertisedSetting
 from toad.navigation_context import NavigationContext
 from toad.navigation_target import channel_target
 from toad.widgets.model_switcher import FinishSessionSettings, SessionModelEditor

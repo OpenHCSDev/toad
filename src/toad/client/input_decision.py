@@ -8,7 +8,7 @@ from typing import ClassVar
 
 from agent_comms.nominal.declared_family import DeclaredFamily
 
-from toad.acp.agent_session import SessionDisposition
+from toad.client.session_disposition import SessionDisposition
 
 
 class RefusalFeedback:

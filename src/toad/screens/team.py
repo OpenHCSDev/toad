@@ -25,7 +25,7 @@ from agent_comms.task_attachments.team_pings import AlarmGroup, AlarmSection
 from agent_comms.team.board_actions import BoardActionOffer
 from agent_comms.team.team_hud import TeamHud
 from agent_comms.team.team_hud_records import HudRecord, HudSection, Teammate
-from agent_comms.transport.tools.reads import TeammateRead
+from agent_comms.transport.tools.team_reads import TeammateRead
 from agent_comms.ui_model.hud_groups import HudGroup
 from agent_comms.ui_model.observation import ReadOperation, UnreadableHistory
 from agent_comms_hooks import ToolRefusedError
@@ -50,10 +50,9 @@ from ui_theme.scheme import (
 )
 
 from toad.app_node import ToadNode
-from toad.client.team_board import TeamBoardState, TeamMemberBoard
-from toad.core.events import TeamHudChanged, TeamHudFailed
+from toad.client.team_board import BoardCommand, TeamBoardState, TeamHudChanged, TeamMemberBoard
+from toad.core.events import TeamHudFailed
 from toad.core_event_carrier import CoreEventReceiver
-from toad.target_commands import BoardCommand
 from toad.widgets.keyed_rows import WidgetKeyedRows
 from toad.native_style import (
     AutoHeight,

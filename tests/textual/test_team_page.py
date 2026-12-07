@@ -45,7 +45,7 @@ from textual.widgets import Button, Static
 from textual.worker import Worker, WorkerState
 
 from toad.client.connection import FailedObservation, UnselectedRoute
-from toad.core.events import TeamHudChanged
+from toad.client.team_board import TeamHudChanged
 from toad.qt.team_board_screen import QtTeamBoardScreen
 from toad.screens.team import (
     HudError,

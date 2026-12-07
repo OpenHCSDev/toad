@@ -42,6 +42,7 @@ from ui_theme.scheme import (
 
 from toad.client.changes_panel import ChangesPanelView
 from toad.qt.metrics import UiGap
+from toad.qt.placement import DeferredSidebarPanel
 from toad.thread_sidebar_declarations import ChangesSidebarPanel, ThreadSidebarPanelBody
 
 
@@ -334,3 +335,12 @@ class QtChangesPanel(ThreadSidebarPanelBody, ChangesPanelView, QWidget):
     def present_changes_notice(self, message: str) -> None:
         self.status_label.setText(message)
         self.status_label.setVisible(True)
+
+
+class ChangesPanelDeferredSidebarPanel(DeferredSidebarPanel):
+    @classmethod
+    def build(cls, pane) -> QtChangesPanel:
+        panel = QtChangesPanel(pane.app, pane)
+        panel.setVisible(False)
+        panel.bind(pane._view)
+        return panel

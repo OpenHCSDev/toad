@@ -11,11 +11,13 @@ from collections.abc import Callable, Iterator
 from itertools import islice
 from dataclasses import dataclass, replace
 from math import ceil
+from pathlib import Path
 from typing import ClassVar
 
 import shiboken6
 
 from agent_comms.messaging.mentions import MentionCandidate
+from agent_comms.nominal.declared_family import DeclaredFamily
 from objectstate import ObjectState
 from agent_comms.messaging.message_files import FileUpload
 from PySide6.QtCore import QBuffer, QEvent, QIODevice, QMimeData, QPoint, QRectF, Qt, QTimer, Slot
@@ -93,7 +95,6 @@ from toad.widget_contracts import (
     SubmitsContract,
     TakesInputContract,
 )
-from toad.qt.file_pickers import compress_image_bytes, open_file_dialog, open_path_search
 from toad.qt.hints import QtCallbackHintTarget, QtHintTargetSource
 from toad.qt.lines import QtLineRenderer
 from toad.qt.queue_ui import QtDeliveryControls, QtQueueHint, QtQueueInspection, QtQueueSummary, RowReveal
@@ -782,6 +783,31 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtHintTargetSource):
         """Route clipboard/dragged images through the composer's attachment path."""
         if not self.composer.paste_mime_data(HeldPasteMimePayload(source)):
             super().insertFromMimeData(source)
+
+
+class DeferredFilePickers(
+    DeclaredFamily,
+    affix="DeferredFilePickers",
+    discovery_package="toad.qt.file_pickers",
+):
+    """Qt file-dialog, path-search, and image-compression helpers loaded on first attach
+    or ``@`` path search so ``pathspec`` and project directory walkers stay off cold start."""
+
+    @classmethod
+    @abstractmethod
+    def compress_image(cls, name: str, mime_type: str, content: bytes) -> tuple[str, str, bytes] | None: ...
+
+    @classmethod
+    @abstractmethod
+    def open_file_dialog(cls, parent: QWidget, composer, *, directory: Path) -> None: ...
+
+    @classmethod
+    @abstractmethod
+    def open_path_search(cls, parent: QWidget, composer, directory: Path, run_operation) -> None: ...
+
+    @classmethod
+    def active(cls) -> type[DeferredFilePickers]:
+        return next(iter(cls.members_with(cls)))
 
 
 class PasteMimePayload(ABC):
@@ -1562,7 +1588,9 @@ class QtMessageComposer(MessagePromptComposer, Composer):
         self.attach_png_bytes(data)
 
     def compress_image(self, upload: FileUpload) -> FileUpload | None:
-        compressed = compress_image_bytes(upload.name, upload.mime_type, upload.content)
+        compressed = DeferredFilePickers.active().compress_image(
+            upload.name, upload.mime_type, upload.content
+        )
         if compressed is None:
             return None
         new_name, new_mime, new_bytes = compressed
@@ -1575,10 +1603,12 @@ class QtMessageComposer(MessagePromptComposer, Composer):
         return (self.host.view_project() or self.host.app.project_dir).path
 
     def pick_in_window(self) -> None:
-        open_file_dialog(self, self, directory=self._active_project_dir())
+        DeferredFilePickers.active().open_file_dialog(self, self, directory=self._active_project_dir())
 
     def pick_by_path_search(self) -> None:
-        open_path_search(self, self, self._active_project_dir(), self.host.app.run_operation)
+        DeferredFilePickers.active().open_path_search(
+            self, self, self._active_project_dir(), self.host.app.run_operation
+        )
 
     def show_files_offered(self) -> None:
         self.attach_button.setVisible(self.takes_files)

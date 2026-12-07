@@ -8,7 +8,7 @@ from pathlib import Path
 from agent_comms.comms import Comms
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.messaging.channel_targets import ChannelTarget
-from agent_comms.messaging.historical_views import UnobservedConversation
+from agent_comms.messaging.historical_wire import UnobservedConversation
 from agent_comms.messaging.message_files import FileUpload
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread

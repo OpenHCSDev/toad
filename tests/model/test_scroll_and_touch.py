@@ -40,7 +40,7 @@ from agent_comms.execution.transcript_sources import LatestPage, Through, Unread
 from agent_comms.messaging.display_references import ProjectReferences
 from agent_comms.presentation import NoRevision
 from agent_comms.transcript.transcript_drafts import NoDraft
-from agent_comms.transcript.transcripts import TranscriptPage
+from agent_comms.transcript.transcript_wire import TranscriptPage
 from agent_comms.transport.remote_core import (
     ConnectorClosed,
     ConnectorObserverClosed,

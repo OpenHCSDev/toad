@@ -22,7 +22,7 @@ from agent_comms.registry.agent_settings_wire import (
 )
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.team.rule_deal import FullDealMode, OffRuleCheckPolicy, RequiredRuleCheckPolicy
-from agent_comms.transport.tools.sidebar import (
+from agent_comms.transport.tools.settings_tools import (
     CommsAgentSettingsTool,
     CommsSetAgentSettingsTool,
 )
@@ -51,7 +51,7 @@ from toad.markdown_links import LinkContext
 from toad.preferences import DiffSettings, SavedSettings, ToadSettings
 from toad.qt.lines import QtLineRenderer
 from toad.qt.menu import QtMenu
-from toad.qt.placement import QtSettingsProperties, sourced_form
+from toad.qt.settings_forms import QtSettingsProperties, sourced_form
 from toad.qt.sidebar_panel import QtSidebarPanelFrame
 from toad.qt.theme import current_scheme
 

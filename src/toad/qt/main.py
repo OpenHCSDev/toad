@@ -12,6 +12,7 @@ import sys
 from PySide6.QtWidgets import QApplication
 
 from toad.fatal_trace import FatalTrace
+from toad.heap import HEAP
 from toad.qt.frame_probe import FrameProbe
 from toad.qt.splash import QtSplash
 from toad.qt.theme import current_scheme
@@ -26,8 +27,9 @@ def main(arguments: list[str] = sys.argv) -> None:
     # desktop reads its launch as Toad's terminal launch does (`ClientLaunch`: a UI
     # profile reaches Core through its connector, otherwise this machine's bus, under which
     # agents start); Android's start is always remote and never loads `local_connection`.
-    from toad.client.local_connection import ClientLaunch
-    from toad.qt.client_start import serve_launch
+    with HEAP.loading():
+        from toad.client.local_connection import ClientLaunch
+        from toad.qt.client_start import serve_launch
 
     own = arguments[1:]
     serve_launch(ClientLaunch.startup(own), own, scheme)

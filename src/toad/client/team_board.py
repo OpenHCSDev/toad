@@ -21,10 +21,57 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
 from agent_comms.task_attachments.disclosure_text import ViewTable
+from agent_comms.team.board_actions import BoardActionApplied, BoardActionOffer
 from agent_comms.team.team_board_selection import TeamBoardSelection
 from agent_comms.team.team_hud import TeamBoardCut, TeamHud
 from agent_comms.team.team_hud_records import HudRecord, HudSection
+from agent_comms.transport.request import CoreAccess
+from agent_comms.transport.tools.team_reads import CommsBoardActionTool
 from agent_comms.ui_model.hud_groups import HudGroup
+from agent_comms.ui_model.team_board_observation import TeamHudObserved
+
+from toad.client.connection import DeferredObservationHandler
+from toad.core.events import CoalescingEvent
+
+
+@dataclass(frozen=True)
+class TeamHudChanged(CoalescingEvent):
+    """The atomic board cut and the recipient identities changed in it."""
+
+    cut: TeamBoardCut
+
+
+class TeamHudObservedObservationHandler(DeferredObservationHandler):
+    """Publishes `TeamHudChanged` when Core emits a `TeamHudObserved` cut."""
+
+    @classmethod
+    def handle(cls, access, result: TeamHudObserved, observed) -> None:
+        access.events.publish(TeamHudChanged(result.cut))
+
+
+@dataclass(frozen=True)
+class BoardCommand:
+    """One Core-owned rule action projected identically by Textual and Qt."""
+
+    offer: BoardActionOffer
+
+    @classmethod
+    def for_hud(cls, hud: TeamHud) -> tuple[BoardCommand, ...]:
+        """Project each retained Core offer once; both frontends consume this answer."""
+        offers = dict.fromkeys(
+            offer
+            for packet in hud.packets
+            for ping in packet.handled
+            for offer in ping.board_actions(hud.teammate)
+        )
+        return tuple(cls(offer) for offer in offers)
+
+    @property
+    def label(self) -> str:
+        return self.offer.label
+
+    def execute(self, core: CoreAccess) -> BoardActionApplied:
+        return core.call(CommsBoardActionTool(offer=self.offer))
 
 
 @dataclass

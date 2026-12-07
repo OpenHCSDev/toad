@@ -8,10 +8,7 @@ from agent_comms.execution.transcript_sources import (
     PageLimit,
     PagePosition,
 )
-from agent_comms.transcript.transcripts import (
-    LivePageSource,
-    PageSource,
-)
+from agent_comms.transcript.transcript_wire import LivePageSource, PageSource
 from agent_comms.ui_model.observation import (
     ReadTranscript,
     ReadTranscriptUpdate,

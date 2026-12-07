@@ -38,6 +38,14 @@ class PanelSpec:
     id: str | None = None
 
 
+class SettingsPanelMeta:
+    """Identity and layout spec of the Settings sidebar page, declared once so deferred
+    Qt sidebar builders do not import ``agent_settings`` or ``formbridge`` at startup."""
+
+    panel_spec: ClassVar[PanelSpec] = PanelSpec(title="Settings", flex=True, id="settings")
+    panel_identity: ClassVar[object] = "settings"
+
+
 class PanelMenuModel[Entry](LazyPages[Entry, object]):
     """A sidebar whose panels are shown one at a time, picked from a list: Textual's
     `PanelMenu` and Qt's `QtPanelMenu` both inherit this. The entries come from the viewed

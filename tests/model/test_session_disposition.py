@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 from agent_comms.execution.owner_protocol import OtherCoreOwner
 
-from toad.acp.agent_session import ActiveSessionDisposition, HistoryOnlySessionDisposition
+from toad.client.session_disposition import ActiveSessionDisposition, HistoryOnlySessionDisposition
 from toad.agent_binding import AgentConnection
 from toad.client.input_decision import NoLiveAgent
 

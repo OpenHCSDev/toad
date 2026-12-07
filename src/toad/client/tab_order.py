@@ -70,6 +70,13 @@ class TabOrder:
                 insertion = self._open.index(after) + 1 if after in self else len(self._open)
                 self._open.insert(insertion, mode)
 
+    async def open_many(self, modes: Collection[TabIdentity]) -> None:
+        """Append any missing identities in one roster write instead of N serial SQLite commits."""
+        async with self.editing():
+            for mode in modes:
+                if mode not in self:
+                    self._open.append(mode)
+
     def project[T](self, values: Mapping[TabIdentity, T]) -> tuple[T, ...]:
         return tuple(values[mode] for mode in self.names if mode in values)
 

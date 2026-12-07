@@ -29,7 +29,7 @@ from toad.publication_work import PublicationWork
 if TYPE_CHECKING:
     from agent_comms.execution.transcript_sources import TranscriptCursor
     from agent_comms.transcript.transcript_drafts import NoDraft
-    from agent_comms.transcript.transcripts import TranscriptReadIdentity
+    from agent_comms.transcript.transcript_wire import TranscriptReadIdentity
 
 
 class BoundViewHost:

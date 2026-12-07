@@ -6,15 +6,22 @@ changed field sends the agent, and the page's name live here; each frontend draw
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 from typing import ClassVar
 
 from formbridge.forms.declared_fields import DeclaredField
 from metaclass_registry import AbstractHooksMeta
 from objectstate import ObjectState
 
-from toad.acp.agent_configuration import AdvertisedSetting, AgentConfiguration
 from toad.client.sidebar_panels import PanelSpec
 from toad.core.events import CoreEvent
+
+
+@dataclass(frozen=True)
+class AdvertisedSetting:
+    """The original advertised setting behind a projected form field."""
+
+    setting: object
 
 
 class SessionSettingsPanel(metaclass=AbstractHooksMeta):
@@ -26,7 +33,7 @@ class SessionSettingsPanel(metaclass=AbstractHooksMeta):
     empty_text: ClassVar[str] = "This session has not advertised any settings."
 
     @staticmethod
-    def session_state(configuration: AgentConfiguration) -> ObjectState:
+    def session_state(configuration) -> ObjectState:
         """An editable projection of what the agent advertised, one field per setting."""
         return configuration.editing_settings(configuration.picker_settings)
 

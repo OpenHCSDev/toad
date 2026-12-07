@@ -23,10 +23,7 @@ from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_presentation import ThreadPresentation
-from agent_comms.transcript.transcripts import (
-    LivePageSource,
-    PageSource,
-)
+from agent_comms.transcript.transcript_wire import LivePageSource, PageSource
 from agent_comms.transport.tools.reads import TranscriptPageRead
 from agent_comms.ui_model.observation import (
     ReadTranscript,

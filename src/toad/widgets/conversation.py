@@ -74,7 +74,7 @@ from ui_theme.scheme import BackgroundColour, ForegroundColour, SurfaceHoverColo
 
 from toad import about, messages, paths
 from toad.acp.attachment_presentation import CursorPresentation
-from toad.acp.comms_updates import ThreadRead
+from toad.client.thread_read import ThreadRead
 from toad.acp.status import StopReason
 from toad.agent import AgentBase
 from toad.agent_binding import AgentConnection, NoAgentConnection

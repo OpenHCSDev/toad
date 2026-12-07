@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from agent_comms.coordination.errors import ReadAgain
-from agent_comms.messaging.historical_views import (
+from agent_comms.messaging.historical_wire import (
     ConversationObservation,
     ConversationRevision,
     UnobservedConversation,

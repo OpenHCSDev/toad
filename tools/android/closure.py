@@ -20,6 +20,38 @@ import toad.qt.android  # noqa: E402 - the import is the measurement
 
 # The client loads after the first frame, through the call the APK's start makes.
 toad.qt.android.load_client()
+# Discover lazily-loaded Qt panel, picker, file-picker, team-board, and ACP/wire modules
+# during APK packaging so all third-party dependencies are bundled without loading at cold start.
+from agent_comms.ui_model.observation import ServiceResult  # noqa: E402
+from toad.client.connection import DeferredObservationHandler  # noqa: E402
+from toad.client.interactive_dialog import ElicitationBridge  # noqa: E402
+from toad.client.session_sources import AgentFactory  # noqa: E402
+from toad.core.events import ToolCallWireBackend  # noqa: E402
+from toad.qt.composer import DeferredFilePickers  # noqa: E402
+from toad.qt.conversation import DeferredQtSurface  # noqa: E402
+from toad.qt.placement import DeferredQtPanel, DeferredSidebarPanel  # noqa: E402
+from toad.qt.thread_view import DeferredModelPicker  # noqa: E402
+from toad.tool_output import ExternalToolContentDecoder  # noqa: E402
+
+DeferredQtPanel.acquire_declarations()
+for _panel in (
+    "thread_comms_panel",
+    "plan_panel",
+    "project_panel",
+    "changes_panel",
+    "terminal_panel",
+    "context_panel",
+):
+    DeferredSidebarPanel.member_named(_panel)
+DeferredQtSurface.acquire_declarations()
+DeferredModelPicker.acquire_declarations()
+DeferredFilePickers.acquire_declarations()
+DeferredObservationHandler.acquire_declarations()
+ServiceResult.acquire_declarations()
+ToolCallWireBackend.acquire_declarations()
+ExternalToolContentDecoder.acquire_declarations()
+ElicitationBridge.acquire_declarations()
+AgentFactory.acquire_declarations()
 
 closure = {}
 # Modules with no file of their own on disk: shiboken makes __feature__ at runtime, and

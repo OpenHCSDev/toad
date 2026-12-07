@@ -28,7 +28,7 @@ from agent_comms.registry.agent_settings_wire import (
     ScopedSettingsProjection,
 )
 from agent_comms.transport.request import CoreAccess
-from agent_comms.transport.tools.sidebar import CommsAgentSettingsTool, CommsSetAgentSettingsTool
+from agent_comms.transport.tools.settings_tools import CommsAgentSettingsTool, CommsSetAgentSettingsTool
 from formbridge.forms.parameter_form_service import ParameterFormService
 from pydantic import JsonValue
 
@@ -39,7 +39,7 @@ from toad.client.agent_settings_state import (
 )
 from toad.client.connection import Observing
 from toad.client.session_tracker import SidebarState
-from toad.client.sidebar_panels import PanelSpec
+from toad.client.sidebar_panels import PanelSpec, SettingsPanelMeta
 from toad.setting_declarations import SectionDrawing, SectionPart
 from toad.sourced_state import SourcedState
 
@@ -52,11 +52,9 @@ class SettingsSection:
     parts: tuple[SectionPart, ...]
 
 
-class SettingsPanel(SectionDrawing):
+class SettingsPanel(SettingsPanelMeta, SectionDrawing):
     """The Settings page: a scope chosen from the view's chain, then that scope's sections."""
 
-    panel_spec: ClassVar[PanelSpec] = PanelSpec(title="Settings", flex=True, id="settings")
-    panel_identity: ClassVar[object] = "settings"
     loading_text: ClassVar[str] = "Loading agent settings…"
 
     _chain: AgentSettingsChain | None

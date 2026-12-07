@@ -18,7 +18,7 @@ from agent_comms.execution.transcript_sources import (
     TranscriptCursor,
 )
 from agent_comms.nominal.field_codec import ContentExclude, FieldCodec
-from agent_comms.transcript.transcripts import TranscriptPage
+from agent_comms.transcript.transcript_wire import TranscriptPage
 
 from toad.client.history_preparation import (
     NEWER_END,

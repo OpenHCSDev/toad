@@ -47,15 +47,14 @@ from agent_comms.team.board_actions import BoardActionOffer
 from agent_comms.team.team_hud import TeamBoardCut, TeamHud
 from agent_comms.transport.request import CoreAccess
 from toad.client.subscribers import CallbackSubscription
-from toad.client.team_board import TeamBoardState, TeamMemberBoard
-from toad.core.events import TeamHudChanged, TeamHudFailed
+from toad.client.team_board import BoardCommand, TeamBoardState, TeamHudChanged, TeamMemberBoard
+from toad.core.events import TeamHudFailed
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.metrics import UiGap
 from toad.qt.sidebar_tree import QtDisclosureTree
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.presented_window import PresentedWindow
 from toad.qt.window import QtToadApp
-from toad.target_commands import BoardCommand
 
 class BoardStateCut(ABC):
     """Optional board state cut carrying changed teammate keys."""

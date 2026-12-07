@@ -4,7 +4,7 @@ Each assertion is one rule that commit deleted: a panel's percentage size, the s
 and the 1fr child that takes the panel's remaining height above its docked or auto-height controls.
 """
 
-from agent_comms.messaging.historical_views import HistoricalThread
+from agent_comms.messaging.historical_wire import HistoricalThread
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from support.goals import published_goal

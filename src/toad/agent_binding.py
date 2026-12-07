@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
+from dataclasses import make_dataclass
 from functools import cached_property
 from pathlib import Path
 from typing import ClassVar, TYPE_CHECKING
@@ -12,18 +13,17 @@ from agent_comms.errors import GoalRefused
 from agent_comms.planning.goal_history import RecordedGoalHistory
 from agent_comms.planning.goal_presentation import GoalSnapshot, IdleGoalExecution
 from agent_comms.planning.goals import NoGoal
+from objectstate import ObjectState
 
-from toad.acp.agent_configuration import AgentConfiguration
-from toad.acp.agent_controller import AgentController
-from toad.acp.agent_session import SessionDisposition, UnopenedSessionDisposition
+from toad.client.session_disposition import SessionDisposition, UnopenedSessionDisposition
 from toad.client.submission import SubmissionStart
+from toad.client.thread_read import ThreadRead
 from toad.core.link_context_changed import CoreEventStream, Publication
 from toad.goal_controls import GoalSource
 from toad.agent_presentation import AgentPresentation, LocalAgentPresentation
 from toad.client.input_decision import InputAccepted, InputDecision, NoLiveAgent
 from toad.commit_claims import CommitSource
 from toad.conversation_turn import TurnOwner
-from toad.acp.comms_updates import ThreadRead
 from agent_comms.nominal.field_codec import AcpSessionId
 
 if TYPE_CHECKING:
@@ -45,14 +45,48 @@ if TYPE_CHECKING:
     from toad.widgets.conversation import Conversation, ConversationSessionBinding
 
 
+class _UnboundConfigurationSetting:
+    """Empty configuration slot for `NoAgentConnection`, avoiding ACP SDK imports at cold start."""
+
+    selected = None
+    current: str = ""
+    available: bool = False
+    requires_selection: bool = False
+    choices: tuple = ()
+
+    @property
+    def input_decision(self) -> InputDecision:
+        return InputAccepted()
+
+
+class _UnboundAgentConfiguration:
+    """Empty configuration for `NoAgentConnection`; a live ACP `Agent` owns `AgentConfiguration`."""
+
+    model = _UnboundConfigurationSetting()
+    thinking = _UnboundConfigurationSetting()
+    mode = _UnboundConfigurationSetting()
+    picker_settings: tuple = ()
+
+    def __init__(self, agent) -> None:
+        self.agent = agent
+        self.selections: dict[str, object] = {}
+
+    def reset(self) -> None:
+        self.selections = {}
+
+    def editing(self) -> ObjectState:
+        return ObjectState(make_dataclass("SessionConfiguration", [])())
+
+
 class AgentConnection(GoalSource):
     events: CoreEventStream
-    configuration: AgentConfiguration
+    configuration: object
     presentation: AgentPresentation
     ready: bool = False
     session_disposition: SessionDisposition
     automatic_titles = True
-    controller: AgentController | None = None
+    prompt_refusals: ClassVar[tuple[type[Exception], ...]] = ()
+    controller: object = None
     """The ACP controller, when this connection is to a live ACP agent. Unbound
     connections (NoAgentConnection) and non-ACP backends leave the default None, so
     consumers like QtPlan can read `agent.controller` as a declared attribute instead
@@ -173,7 +207,7 @@ class NoAgentConnection(AgentConnection):
 
     @cached_property
     def configuration(self):
-        return AgentConfiguration(self)
+        return _UnboundAgentConfiguration(self)
 
     async def retire_surface(self, view: Conversation) -> None:
         """There is no native surface to retire."""

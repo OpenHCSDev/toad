@@ -35,7 +35,7 @@ from toad.client.pending import ChoicesPreparation
 from toad.client.command_draft import CommandApply, CommandFormCore
 from toad.client.host import CommandOrigin
 from toad.qt.host import QtCommsHost
-import toad.qt.model_selection  # noqa: F401 - registers QtCatalogField for ModelConfigOption
+from toad.qt.thread_view import DeferredModelPicker
 from toad.widget_contracts import DismissibleContract, SubmitsContract
 from toad.qt.presented_window import PresentedWindow
 from toad.qt.scrolled_page import QtScrolledPage
@@ -54,6 +54,7 @@ class QtCommandForm(CommandFormCore, QWidget, DismissibleContract, SubmitsContra
     def __init__(self, host: QtCommsHost, definition: TargetAction, target: str,
                  fields: tuple[TargetField, ...], core: CoreAccess, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        DeferredModelPicker.acquire_declarations()
         self.setWindowFlags(Qt.WindowType.Widget)
         self.host = host
         self.init_draft(definition, target, fields, core)

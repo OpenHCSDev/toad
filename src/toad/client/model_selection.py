@@ -29,10 +29,14 @@ from agent_comms.acp_extension import CoordinationChangedUpdate
 from agent_comms.installer.model_listing import CatalogChoice, CatalogModel, CliModels, ModelOption
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.threads import ModelChoice as CoreModelChoice
-from agent_comms.transport.tools.commands import CommsModelTool, ModelChanged, NamedSubject
-from agent_comms.transport.tools.sidebar import CommsModelCatalogTool, CommsThreadConfigurationTool
+from agent_comms.transport.tools.model_tools import (
+    CommsModelCatalogTool,
+    CommsModelTool,
+    ModelChanged,
+    NamedSubject,
+)
+from agent_comms.transport.tools.sidebar import CommsThreadConfigurationTool
 
-from toad.acp.agent_configuration import ModelConfigurationSetting
 from toad.client.command_draft import PreparedChoices
 from toad.client.commands import ThreadConversationCommands
 from toad.client.db import DB
@@ -229,7 +233,7 @@ class ModelSelectionCore:
             self.select_model(model_id)
 
     async def recent_choices(self, scope: str) -> list[str]:
-        return await ModelConfigurationSetting().recent_choices(scope)
+        return await DB().recent_models(scope)
 
     def apply_recents(self, generation: int, scope: str, recent: list[str]) -> bool:
         """Apply loaded recent model IDs if the picker is still on the same open generation."""
@@ -330,7 +334,7 @@ class SessionChoiceSelection(ModelSelectionCore):
     """A model selection bound to a live agent's `ModelConfigurationSetting`."""
 
     @abstractmethod
-    def model_setting(self) -> ModelConfigurationSetting:
+    def model_setting(self):
         """The session's current advertised model configuration setting."""
 
     @property

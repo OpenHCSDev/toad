@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, NoAcpSessionId
 from agent_comms.registry.thread_identity import ThreadIncarnation
-from agent_comms.transcript.transcripts import TranscriptReadIdentity
+from agent_comms.transcript.transcript_wire import TranscriptReadIdentity
 from toad.acp.session_output import SessionOutput
 
 
