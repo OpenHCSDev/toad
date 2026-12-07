@@ -44,16 +44,17 @@ class QtSplash(QWidget):
         splash.show()
         splash.repaint()
         application.processEvents()
-        application.installEventFilter(StepAside(splash))
+        application.installEventFilter(StepAside(application, splash))
         return splash
 
 
 class StepAside(QObject):
     """Closes the first frame when any other window is shown: the client's window has
-    taken over."""
+    taken over. Parented to the QApplication so Python's cyclic GC cannot destroy the
+    unreferenced splash window while the client imports."""
 
-    def __init__(self, splash: QtSplash) -> None:
-        super().__init__(splash)
+    def __init__(self, application: QApplication, splash: QtSplash) -> None:
+        super().__init__(application)
         self.splash = splash
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
@@ -62,4 +63,5 @@ class StepAside(QObject):
             QApplication.instance().removeEventFilter(self)
             self.splash.close()
             self.splash.deleteLater()
+            self.deleteLater()
         return False
