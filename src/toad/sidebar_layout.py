@@ -344,15 +344,17 @@ class SidebarSurface(SidebarControlsOwner, metaclass=AbstractHooksMeta):
         edge = self.placement.side
         return start_percent + round(100 * edge.sign * edge.coordinate(delta) / max(1, viewport_extent))
 
-    def surface_parts(self, size: Size) -> SurfaceParts:
+    def surface_parts(self, size: Size, *, folded: bool | None = None) -> SurfaceParts:
         """Where this surface's toggle strip, resize handle and content go inside its own
         region, in cells. When folded, the toggle occupies the full region (so a narrow
         folded strip beside an open band fills the band's height). When open, both strip
-        and handle sit on the conversation-facing side."""
+        and handle sit on the conversation-facing side. Passing ``folded=False`` lets a
+        closing slide keep the opened layout while it moves out of view."""
+        is_folded = self.collapsed if folded is None else folded
         edge = self.placement.side
         inner = edge.opposite()
         cross = size.width
-        toggle = (Region(0, 0, size.width, size.height) if self.collapsed
+        toggle = (Region(0, 0, size.width, size.height) if is_folded
                   else inner.region(size, SidebarGeometry(0, edge.collapsed_extent, 0, cross), Spacing()))
         handle = inner.region(size, SidebarGeometry(edge.collapsed_extent, 1, 0, cross), Spacing())
         content = Region(0, 0, size.width, size.height).shrink(self.content_padding())

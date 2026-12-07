@@ -25,7 +25,7 @@ from textual.message import Message
 from textual.renderables.bar import Bar
 from textual.style import Style
 from textual.widget import Widget
-from ui_theme.effects import NEW_TEXT, Amount, Transition
+from ui_theme.effects import NEW_TEXT, Amount, Glide
 from ui_theme.scheme import ForegroundColour
 
 from toad.client.theme_tones import WorkspaceTabTones
@@ -182,8 +182,8 @@ class SessionTabClose(KeepsFocusOnClick, WidgetView, ActivationKeys, widgets.Sta
     def close_tab(self) -> None:
         self.app.session_navigation.events.publish(session_requests.SessionClose(self.mode_name))
 
-# The selected tab's underline travels from the cells it marked to the new ones.
-TAB_SLIDE = Transition(Amount, 0.0, 1.0, duration=0.18, frames_per_second=60)
+# The selected tab's underline travels from the cells it marked to the new ones at display rate.
+TAB_SLIDE = Glide(Amount, 0.0, 1.0, duration=0.18)
 
 
 class Underline(EffectInContent, WidgetView, Animated[Amount]):

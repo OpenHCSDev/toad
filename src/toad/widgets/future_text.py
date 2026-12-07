@@ -28,7 +28,7 @@ class FutureText(EffectInContent, AutoWidth, OneRow, NoWrap, Animated[Band], Sta
         self.text = text
         length = len(text) + 1
         self.effect = Wipe(AccentColour, width=1 / length,
-                           duration=(length + 1) / speed, frames_per_second=60)
+                           duration=(length + 1) / speed)
         super().__init__()
 
     def apply_native_layout(self) -> None:

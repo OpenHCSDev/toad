@@ -213,6 +213,11 @@ class ApplicationLifetime:
         await self.restore_workspace()
         await self.opening.open(self.app)
         self.started()
+        # Defer scope-settings prep and the full startup GC+freeze until after the first
+        # interactive frame settles so `open_app` never stalls ~170-500 ms before accepting taps.
+        asyncio.get_running_loop().call_later(0.5, self._finish_startup_idle)
+
+    def _finish_startup_idle(self) -> None:
         self.prepare_view_settings()
         HEAP.workspace_restored()
 

@@ -89,6 +89,7 @@ from toad.qt.lines import MeasuredSummaryFit, QtLineRenderer
 from toad.patch import PREFORMATTED, DiffSettings
 from toad.reader_actions import ReaderAction
 from toad.view_actions import LatestJumpBar, ShowsLatestJumpBar
+from toad.heap import HEAP
 from toad.qt.widget_animation import DisplayScreen, frame_interval
 from toad.qt.transcript_fragments import (
     QT_FRAGMENT_CLASSES,
@@ -1777,6 +1778,7 @@ class QtHistoryWindow(
         self._tap_highlight_timer.timeout.connect(self._clear_tap_highlight)
         self.verticalScrollBar().valueChanged.connect(self.scrolled)
         self._scroll_frame_timer = QTimer(self)
+        self._scroll_frame_timer.setTimerType(Qt.TimerType.PreciseTimer)
         self._scroll_frame_timer.setSingleShot(True)
         self._scroll_frame_timer.timeout.connect(self._scroll_frame)
         self._scroll_frame_pending = False
@@ -2488,7 +2490,7 @@ class QtHistoryWindow(
     def _schedule_scroll_frame(self) -> None:
         if not self._scroll_frame_pending:
             self._scroll_frame_pending = True
-            interval = max(1, round(frame_interval(DisplayScreen.from_optional(QWidget.screen(self))) * 1000))
+            interval = max(1, round(self.animation_clock.frame_interval * 1000))
             self._scroll_frame_timer.start(interval)
 
     def _scroll_frame(self) -> None:
@@ -2544,6 +2546,10 @@ class QtHistoryWindow(
         was_scrolling = self.actively_scrolling
         self.actively_scrolling = scrolling
         self.rows.set_scroll_paused(scrolling)
+        if scrolling and not was_scrolling:
+            HEAP.reader_moved()
+        elif was_scrolling and not scrolling:
+            HEAP.reader_still()
         if state in (QScroller.State.Pressed, QScroller.State.Dragging):
             self.cancel_head_reveal()
         if state == QScroller.State.Pressed:

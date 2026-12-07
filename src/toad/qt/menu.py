@@ -41,6 +41,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from python_introspect import AnnotationChoices
+from ui_theme.clock import AnimationClock
+from ui_theme.effects import POPUP_ENTER
 from ui_theme.scheme import (
     FloatHoverToneColour,
     FloatToneColour,
@@ -52,9 +54,11 @@ from toad.client import platform as toad_platform
 from toad.client.block_menu import BlockMenu
 from toad.client.input_modality import InputModality
 from toad.client.menu_entry import MenuEntry, MenuRowDisplay
+from toad.motion import TransitionTarget
 from toad.qt.hints import QtCallbackHintTarget, QtHintTargetSource
 from toad.qt.lines import QtLineRenderer
 from toad.qt.metrics import UiGap, delete_layout_widgets
+from toad.qt.widget_animation import WidgetAnimation
 
 
 def platform_input() -> type[InputModality]:
@@ -159,6 +163,44 @@ class QtMenuRow(QtHintTargetSource, QWidget, metaclass=PyQtWidgetMeta):
         self._chosen(MenuEntry(label=inline.label, run=inline.run))
 
 
+class MenuReveal(WidgetAnimation, TransitionTarget):
+    """Unfold `QtMenu` from its anchor edge on the shared `AnimationClock` (`POPUP_ENTER`)."""
+
+    MIN_FRACTION = 0.25
+
+    def __init__(self, menu: QtMenu) -> None:
+        self.menu = menu
+        self.target = QRect()
+        self.from_bottom = False
+        self.animation = None
+        self.bind_widget(menu, menu.clock)
+
+    def stop(self) -> None:
+        if self.animation is not None:
+            self.animation.stop()
+            self.animation = None
+
+    def start(self, target: QRect, *, from_bottom: bool) -> None:
+        self.stop()
+        self.target = target
+        self.from_bottom = from_bottom
+        if not self.menu.clock.enabled or target.height() <= 0:
+            self.menu.setGeometry(target)
+            return
+        self.apply_amount(0.0)
+        self.start_transition(self.menu.clock, POPUP_ENTER)
+
+    def apply_amount(self, amount: float) -> None:
+        fraction = self.MIN_FRACTION + (1.0 - self.MIN_FRACTION) * amount
+        height = max(1, round(self.target.height() * fraction))
+        top = self.target.bottom() + 1 - height if self.from_bottom else self.target.top()
+        self.menu.setGeometry(self.target.left(), top, self.target.width(), height)
+
+    def land(self) -> None:
+        self.animation = None
+        self.menu.setGeometry(self.target)
+
+
 class QtMenu(BlockMenu, QFrame):
     """The window's pop-up menu: one surface of MenuEntry rows floating over the window's
     content (see the module docstring for why it is a child widget). `show_entries` lists
@@ -174,13 +216,16 @@ class QtMenu(BlockMenu, QFrame):
     #: the rows elide within whichever is narrower.
     WIDEST = 420
 
-    def __init__(self, window: QWidget, renderer: QtLineRenderer) -> None:
+    def __init__(self, window: QWidget, renderer: QtLineRenderer, clock: AnimationClock) -> None:
         super().__init__(window)
         self.setWindowFlags(Qt.WindowType.Widget)
         self.setObjectName("toad-menu")
         self.input_modality = platform_input()
         self.renderer = renderer
+        self.clock = clock
         self._anchor = QRect()
+        self._opens_above = False
+        self._target_geometry = QRect()
         self._eating_release = False
         self._stack: list[tuple[tuple[MenuEntry, ...], QRect]] = []
         self._current_entries: tuple[MenuEntry, ...] = ()
@@ -201,6 +246,7 @@ class QtMenu(BlockMenu, QFrame):
         outer.setContentsMargins(1, UiGap.normal, 1, UiGap.normal)  # 1px: inside the border
         outer.setSpacing(0)
         outer.addWidget(self._scroll)
+        self._reveal = MenuReveal(self)
         self.hide()
         renderer.themed(self, partial(self.paint, renderer))
 
@@ -240,6 +286,7 @@ class QtMenu(BlockMenu, QFrame):
         self._present_entries(tuple(entries), anchor if anchor is not None else QRect())
 
     def _present_entries(self, entries: tuple[MenuEntry, ...], anchor: QRect) -> None:
+        was_visible = self.isVisible()
         self._choices_of = self
         self._current_entries = entries
         delete_layout_widgets(self._layout)
@@ -253,6 +300,8 @@ class QtMenu(BlockMenu, QFrame):
         self.place()
         self.show()
         self.raise_()
+        if not was_visible:
+            self._reveal.start(self._target_geometry, from_bottom=self._opens_above)
         QApplication.instance().installEventFilter(self)
 
     def _pop_submenu(self) -> None:
@@ -319,6 +368,7 @@ class QtMenu(BlockMenu, QFrame):
             width = min(area.width(), max(220, min(content_w, max_w)))
         wanted = self._rows.sizeHint().height() + margins.top() + margins.bottom()
         anchor = self._anchor
+        self._opens_above = False
         if not anchor.isValid():
             geometry = QRect(area.left() + (area.width() - width) // 2, area.top(), width, min(wanted, area.height()))
         else:
@@ -327,11 +377,13 @@ class QtMenu(BlockMenu, QFrame):
             if wanted <= below or below >= above:
                 geometry = QRect(x, anchor.bottom() + 1, width, min(wanted, below))
             else:
+                self._opens_above = True
                 height = min(wanted, above)
                 geometry = QRect(x, anchor.top() - height, width, height)
         self._scroll.setVerticalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff if geometry.height() >= wanted
             else Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self._target_geometry = geometry
         self.setGeometry(geometry)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt virtual method name
@@ -368,6 +420,7 @@ class QtMenu(BlockMenu, QFrame):
     def hideEvent(self, event) -> None:  # noqa: N802 - Qt virtual method name
         """Closed: the app stops passing its events here, unless the outside tap that
         closed it still has its release to eat."""
+        self._reveal.stop()
         if not self._eating_release:
             QApplication.instance().removeEventFilter(self)
         super().hideEvent(event)

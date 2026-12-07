@@ -131,7 +131,7 @@ class QtMailboxView(QtThreadView, BoundSources):
         mirrors `MainScreen.bind_project` at `screens/main.py:520`."""
         self.project = project
         if self.app.thread_pane._view is self:
-            self.app.thread_pane._project_panel.show_project(project.path)
+            self.app.thread_pane.show_project(project.path)
 
     def bind_thread(self, owner, root: str) -> None:
         """`session_navigation.bind_opened` calls `view.bind_thread(owner, root)`;

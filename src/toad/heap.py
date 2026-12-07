@@ -101,12 +101,42 @@ class Heap:
     STILL_SECONDS: ClassVar[float] = 1.0
     """How long the reader has stayed at rest when the full collection runs."""
 
+    SCROLL_GC_GUARD_SECONDS: ClassVar[float] = 4.0
+    """Safety ceiling for pausing cyclic GC during a continuous scroll gesture so memory
+    cannot accumulate unboundedly if a settle callback is missed."""
+
     BY_HAND: ClassVar[int] = 1 << 30
     """A third threshold Python's count never reaches: full collections start from here."""
 
     def __init__(self) -> None:
         self.schedule: HeapSchedule = CollectedByPython()
         self.full_collections = 0
+        self._gc_paused_for_scroll = False
+        self._gc_resume_timer: asyncio.TimerHandle | None = None
+
+    def _pause_cyclic_gc(self) -> None:
+        """Suspend young/middle cyclic GC pauses while the reader is actively dragging or
+        flinging (Pixel 8a frame-probe recorded 12-14 pauses/5s up to 29.4 ms during scroll);
+        reference counting still frees acyclic garbage immediately."""
+        if not self._gc_paused_for_scroll and gc.isenabled():
+            gc.disable()
+            self._gc_paused_for_scroll = True
+        if self._gc_resume_timer is not None:
+            self._gc_resume_timer.cancel()
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            self._gc_resume_timer = None
+            return
+        self._gc_resume_timer = loop.call_later(self.SCROLL_GC_GUARD_SECONDS, self._resume_cyclic_gc)
+
+    def _resume_cyclic_gc(self) -> None:
+        if self._gc_resume_timer is not None:
+            self._gc_resume_timer.cancel()
+            self._gc_resume_timer = None
+        if self._gc_paused_for_scroll:
+            self._gc_paused_for_scroll = False
+            gc.enable()
 
     def workspace_restored(self) -> None:
         """The application started and its tabs are back. What is alive now (modules, classes,
@@ -114,6 +144,7 @@ class Heap:
         then everything left is frozen out of later ones, which walk only what the run makes
         after it. A full collection otherwise walked all of it with the UI thread stopped:
         0.5 s in the middle of a scroll and 1.3 s at startup on a phone's speed."""
+        self._resume_cyclic_gc()
         gc.collect()
         gc.freeze()
 
@@ -122,11 +153,13 @@ class Heap:
         self.schedule = self.schedule.history_displayed(self)
 
     def reader_moved(self) -> None:
-        """A reader's window moved under input (`DirectionalPreparation._moved`)."""
+        """A reader's window moved under input (`DirectionalPreparation._moved` / QScroller)."""
+        self._pause_cyclic_gc()
         self.schedule = self.schedule.reader_moved(self)
 
     def reader_still(self) -> None:
-        """A reader's travel ended (`DirectionalPreparation.settle`)."""
+        """A reader's travel ended (`DirectionalPreparation.settle` / QScroller)."""
+        self._resume_cyclic_gc()
         self.schedule = self.schedule.reader_still(self)
 
     def due(self) -> bool:
@@ -135,6 +168,7 @@ class Heap:
     def collect(self) -> None:
         """A full collection now: the wait ended with the reader still, or the application
         was put away (Android's suspend gives memory back)."""
+        self._resume_cyclic_gc()
         gc.collect()
         self.full_collections += 1
         self.schedule = self.schedule.collected(self)

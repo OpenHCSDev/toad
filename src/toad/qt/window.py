@@ -617,9 +617,8 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         # The launch's agent, as Textual's `-a`: New Session starts its session.
         # The conversation the launch named (`--open`), opened once the saved tabs are back.
         self.initialize_client(launch, connection, opening=opening)
-        # Walk local Core declarations once up front when connected locally (shared with
-        # Textual via CorePrewarm); a remote connection's prewarm() is a no-op.
-        self._prewarm_core_modules()
+        # Prewarm runs off the UI thread after the window opens (`start_frontend`) so local
+        # desktop launches never stall ~700 ms before the first frame paints.
         self.input_attention = QtWindowAttention(self)
         self.action_keys = ActionKeys(lambda: self.settings)
         # Until a conversation reads Core's display references, bodies link the project's files.
@@ -783,7 +782,7 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         # QtMenu is the window's one pop-up menu (the application menu, the held/right-click
         # row menus, the bus-connect choices, a sort choice). It floats over the content as
         # a child of the window, in no layout, so opening it moves nothing (`QtMenu`).
-        self.menu_panel = QtMenu(self, self.renderer)
+        self.menu_panel = QtMenu(self, self.renderer, self.animation_clock)
         # Bus switcher: inline overlay panel for the hamburger "Switch bus" entry.
         # Registered as a `BusListing` so `tailnet_answered` routes answers to it
         # while shown (same shape as Welcome, which is always registered).
@@ -1436,8 +1435,13 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         self.run_operation(ApplicationStart, self.start_frontend)
 
     async def start_frontend(self) -> None:
+        # Walk local Core declarations in the background while the window is already visible;
+        # a remote connection's `prewarm()` is a no-op.
+        prewarm_task = asyncio.ensure_future(self.preparation.run_thread(self._prewarm_core_modules))
         await self.coordination_access.follow_sidebar(self.sidebar)
         await self.application.start()
+        if not prewarm_task.done():
+            await prewarm_task
         if self.selected_mode == WELCOME and not self.found_buses:
             self.discover_buses()
 
