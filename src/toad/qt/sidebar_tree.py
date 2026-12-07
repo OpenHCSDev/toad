@@ -238,6 +238,10 @@ class SidebarItem(DetailedLine, PaintedRowTone, QTreeWidgetItem):
     def sync_disclosure_gutter(self, gutter: int) -> None:
         """Adjust any overlaid row widget to clear this item's left disclosure button."""
 
+    def toggle_disclosure(self) -> None:
+        """Toggle this item's expanded state when its disclosure button is pressed."""
+        self.setExpanded(not self.isExpanded())
+
     def wave_span(self) -> tuple[int, int] | None:
         """The title characters the name wave covers now; None for a line that is not
         waving (`ConversationRow` waves while its thread works)."""
@@ -308,6 +312,9 @@ class GroupItem(MemberGroupLine, SidebarItem):
         self.setExpanded(shown)
 
     def activate(self, window: ClientApplication) -> None:
+        self.toggle_members()
+
+    def toggle_disclosure(self) -> None:
         self.toggle_members()
 
 
@@ -931,7 +938,7 @@ class QtDisclosureTree(RowTree, QTreeWidget, metaclass=PyQtWidgetMeta):
             hit = self._disclosure_index_at(event.position().toPoint())
             if item is not None:
                 if hit is not None and hit == pressed:
-                    item.setExpanded(not item.isExpanded())
+                    item.toggle_disclosure()
                 self.viewport().update(self.visualRect(pressed))
             event.accept()
             return
@@ -943,7 +950,7 @@ class QtDisclosureTree(RowTree, QTreeWidget, metaclass=PyQtWidgetMeta):
             if hit is not None:
                 item = self.itemFromIndex(hit)
                 if item is not None:
-                    item.setExpanded(not item.isExpanded())
+                    item.toggle_disclosure()
                 event.accept()
                 return
         super().mouseDoubleClickEvent(event)

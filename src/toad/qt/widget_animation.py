@@ -12,11 +12,16 @@ gone is never touched.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+import ctypes
 from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
 
 import shiboken6
+from PySide6 import QtCore
 from PySide6.QtGui import QScreen
 from PySide6.QtWidgets import QWidget
+from toad.client import platform as toad_platform
 from ui_theme.clock import AnimationClock
 
 
@@ -57,6 +62,43 @@ def frame_interval(screen: DisplayScreen) -> float:
     (`ui_theme.effects.DisplayRate`); the window's clock and the activity sweep both read it here."""
     rate = screen.refresh_rate()
     return 1 / (rate if rate >= 20 else 60)
+
+
+@lru_cache(maxsize=1)
+def _qt_unified_timer_api() -> tuple[object, object] | None:
+    """Resolve Qt's `QUnifiedTimer::instance()` and `QUnifiedTimer::setTimingInterval(int)`
+    from the loaded `libQt6Core`. Qt 6.12 hardcodes `DEFAULT_TIMER_INTERVAL = 16` ms (60 Hz)
+    for `QUnifiedTimer`, which caps `QScroller` kinetic touch scrolling and every
+    `QAbstractAnimation` at 60 Hz even on a 120 Hz panel."""
+    name = toad_platform.host.qt_core_library
+    bundled = Path(QtCore.__file__).resolve().parent / "Qt" / "lib" / name
+    target = str(bundled) if bundled.is_file() else name
+    try:
+        lib = ctypes.CDLL(target)
+        get_instance = lib._ZN13QUnifiedTimer8instanceEv
+        set_interval = lib._ZN13QUnifiedTimer17setTimingIntervalEi
+    except (OSError, AttributeError):
+        return None
+    get_instance.restype = ctypes.c_void_p
+    get_instance.argtypes = []
+    set_interval.restype = None
+    set_interval.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    return get_instance, set_interval
+
+
+def sync_qt_animation_interval(seconds: float) -> int | None:
+    """Drive Qt's global `QUnifiedTimer` (which ticks `QScroller` kinetic scrolling and
+    `QAbstractAnimation`) at the active screen's frame interval (8 ms on a 120 Hz Pixel 8a)."""
+    api = _qt_unified_timer_api()
+    if api is None:
+        return None
+    get_instance, set_interval = api
+    timer_ptr = get_instance()
+    if not timer_ptr:
+        return None
+    interval_ms = max(1, round(seconds * 1000))
+    set_interval(timer_ptr, interval_ms)
+    return interval_ms
 
 
 class WidgetAnimation:

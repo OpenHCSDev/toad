@@ -10,8 +10,13 @@ import android.os.Build;
 import android.os.Bundle;
 import android.system.ErrnoException;
 import android.system.Os;
+import android.view.Display;
 import android.view.KeyEvent;
+import android.view.Surface;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import org.kivy.android.PythonActivity;
@@ -63,12 +68,119 @@ public class ToadActivity extends PythonActivity {
         }
     }
 
+    /** Highest refresh rate available at the current display resolution (120 Hz on Pixel 8a). */
+    private float targetRefreshRate = 0f;
+    private boolean surfaceLayoutListenerAttached = false;
+    private final java.util.Set<SurfaceView> hookedSurfaceViews =
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<SurfaceView, Boolean>());
+
+    private Display currentDisplay() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Display display = getDisplay();
+            if (display != null) {
+                return display;
+            }
+        }
+        return getWindowManager().getDefaultDisplay();
+    }
+
+    private void applySurfaceRefreshRate(Surface surface) {
+        if (surface == null || !surface.isValid() || targetRefreshRate <= 0f) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            surface.setFrameRate(
+                    targetRefreshRate,
+                    Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
+                    Surface.CHANGE_FRAME_RATE_ALWAYS);
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            surface.setFrameRate(targetRefreshRate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
+        }
+    }
+
+    private void attachSurfaceRefreshRate(View view) {
+        if (view == null) {
+            return;
+        }
+        if (view instanceof SurfaceView) {
+            SurfaceView sv = (SurfaceView) view;
+            SurfaceHolder holder = sv.getHolder();
+            if (holder != null) {
+                applySurfaceRefreshRate(holder.getSurface());
+                if (hookedSurfaceViews.add(sv)) {
+                    holder.addCallback(new SurfaceHolder.Callback() {
+                        @Override
+                        public void surfaceCreated(SurfaceHolder h) {
+                            applySurfaceRefreshRate(h.getSurface());
+                        }
+
+                        @Override
+                        public void surfaceChanged(SurfaceHolder h, int format, int width, int height) {
+                            applySurfaceRefreshRate(h.getSurface());
+                        }
+
+                        @Override
+                        public void surfaceDestroyed(SurfaceHolder h) {}
+                    });
+                }
+            }
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                attachSurfaceRefreshRate(group.getChildAt(i));
+            }
+        }
+    }
+
+    /** Ask Android's DisplayModeDirector and SurfaceFlinger for the panel's highest refresh rate
+     *  at the current resolution (120 Hz on Pixel 8a), both on the Activity window and on Qt's
+     *  BLAST SurfaceView layer, so touch scrolling and animations run at 120 Hz instead of 60 Hz. */
+    private void requestHighRefreshRate() {
+        Display display = currentDisplay();
+        if (display == null) {
+            return;
+        }
+        Display.Mode current = display.getMode();
+        Display.Mode best = current;
+        for (Display.Mode mode : display.getSupportedModes()) {
+            if (mode.getPhysicalWidth() == current.getPhysicalWidth()
+                    && mode.getPhysicalHeight() == current.getPhysicalHeight()
+                    && mode.getRefreshRate() > best.getRefreshRate()) {
+                best = mode;
+            }
+        }
+        targetRefreshRate = best.getRefreshRate();
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        boolean changed = false;
+        if (lp.preferredDisplayModeId != best.getModeId()) {
+            lp.preferredDisplayModeId = best.getModeId();
+            changed = true;
+        }
+        if (lp.preferredRefreshRate != targetRefreshRate) {
+            lp.preferredRefreshRate = targetRefreshRate;
+            changed = true;
+        }
+        if (changed) {
+            getWindow().setAttributes(lp);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            final View decor = getWindow().getDecorView();
+            attachSurfaceRefreshRate(decor);
+            if (!surfaceLayoutListenerAttached && decor != null) {
+                surfaceLayoutListenerAttached = true;
+                decor.getViewTreeObserver().addOnGlobalLayoutListener(() -> attachSurfaceRefreshRate(decor));
+            }
+        }
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         // Keep Android's window and decor background black so opening the soft keyboard or
         // resizing never exposes Android's default white windowBackground behind Qt's surface.
         getWindow().setBackgroundDrawable(new ColorDrawable(Color.BLACK));
         getWindow().getDecorView().setBackgroundColor(Color.BLACK);
+        requestHighRefreshRate();
         // The composer is part of the app's visible window, not a surface the keyboard may
         // cover. Resizing the window leaves Qt's layout in charge: history gives up height,
         // while Composer derives its shared viewport limit and then scrolls within it.
@@ -92,6 +204,7 @@ public class ToadActivity extends PythonActivity {
             android.util.Log.e("toadcomms", "could not set Toad Android environment variables", failure);
         }
         super.onCreate(savedInstanceState);
+        requestHighRefreshRate();
         // Android 15 (targetSdk 35) enforces edge-to-edge and stops resizing the activity
         // window for SOFT_INPUT_ADJUST_RESIZE; Qt's QtWindow.getSafeInsets only reads
         // systemBars() | displayCutout(), and QtActivityDelegate's keyboardGeometryChanged
@@ -135,10 +248,19 @@ public class ToadActivity extends PythonActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        requestHighRefreshRate();
         try {
             startForegroundService(new Intent(this, ConnectedService.class));
         } catch (android.app.ForegroundServiceStartNotAllowedException refused) {
             android.util.Log.w("toadcomms", "ConnectedService refused while activity resumed", refused);
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            requestHighRefreshRate();
         }
     }
 
