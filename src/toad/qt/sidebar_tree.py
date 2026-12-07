@@ -191,7 +191,7 @@ class SidebarItem(DetailedLine, PaintedRowTone, QTreeWidgetItem):
         badge, label, _, _ = self.drawn
         return self.status_prefix(badge), label
 
-    def fit(self) -> None:
+    def fit(self) -> bool:
         """Lay the text out for the width the tree gives this line: the name and the summary
         each end in an ellipsis where they would overflow, as Textual's rows elide, rather than
         being cut at the edge. The prefix (status, unread) always shows. Elision is the font's
@@ -208,10 +208,11 @@ class SidebarItem(DetailedLine, PaintedRowTone, QTreeWidgetItem):
                                          max(1, width - metrics.horizontalAdvance(self.detail_text(""))))
         fitted = (name, prefix, summary)
         if fitted == self._fitted_layout:
-            return
+            return False
         self._fitted_layout = fitted
         self.setData(0, LAYOUT_ROLE, StyledTextLayout(
             name=Segment(name), status_prefix=prefix, detail_line=summary, multiline=True))
+        return True
 
     def placed(self) -> None:
         """A new line fits its text to the tree it just joined."""
@@ -793,6 +794,11 @@ class ConversationRows(LineMenuTree, RowTree, QtHintTargetSource, QTreeWidget, m
         self._tone_batch_depth = 0
         self._dirty_tone_parents: dict[int, tuple[QTreeWidgetItem, int]] = {}
         self._editor_geometries_dirty = False
+        self._paint_vp_width = 0
+        self._paint_dpr = 0.0
+        self._paint_active = True
+        self._paint_can_select = False
+        self._paint_can_focus = False
         self.itemClicked.connect(self.activate)
         self.itemExpanded.connect(self._fit_expanded_children)
         self.model().rowsInserted.connect(self._paint_row_tones_from)
@@ -930,11 +936,17 @@ class ConversationRows(LineMenuTree, RowTree, QtHintTargetSource, QTreeWidget, m
         self._paint_children_tones(parent, first)
 
     def drawBranches(self, painter: QPainter, rect: QRect, index) -> None:  # type: ignore[override]
-        """Paint the left disclosure gutter in the item's prepared shared row tone."""
-        brush = index.data(Qt.ItemDataRole.BackgroundRole)
+        """Paint the left disclosure gutter in the item's prepared shared row tone. Leaf rows
+        have no disclosure indicator and `NoSelection`, so filling the tone is the full branch paint."""
+        item = self.itemFromIndex(index)
+        if item is None:
+            super().drawBranches(painter, rect, index)
+            return
+        brush = item._painted_tone
         if brush is not None:
             painter.fillRect(rect, brush)
-        super().drawBranches(painter, rect, index)
+        if item.childCount() > 0:
+            super().drawBranches(painter, rect, index)
 
     def activate(self, item: SidebarItem) -> None:
         item.activate(self.window)
@@ -961,22 +973,58 @@ class ConversationRows(LineMenuTree, RowTree, QtHintTargetSource, QTreeWidget, m
         self._cached_char_width = (QFont(font), width)
         return width
 
+    def _fit_lines_batched(self, lines: Iterator[SidebarItem]) -> None:
+        """Fit a batch of sidebar items without per-item `dataChanged` -> `updateEditorGeometries()`
+        O(N^2) cascades, then relayout once if any line's elision changed."""
+        model = self.model()
+        was_blocked = model.blockSignals(True)
+        changed = False
+        try:
+            with self.batching_row_tones():
+                for line in lines:
+                    if line.fit():
+                        changed = True
+        finally:
+            model.blockSignals(was_blocked)
+        if changed:
+            self.delegate.forget_rows()
+            self.doItemsLayout()
+            self.viewport().update()
+
     def _fit_expanded_children(self, item: SidebarItem) -> None:
         """Fit children revealed when a collapsed group expands (skipped during resize)."""
-        for index in range(item.childCount()):
-            for line in item.child(index).visible_subtree():
-                line.fit()
+        self._fit_lines_batched(
+            line for index in range(item.childCount())
+            for line in item.child(index).visible_subtree()
+        )
+
+    def showEvent(self, event) -> None:  # type: ignore[override]
+        super().showEvent(event)
+        vp = self.viewport()
+        self._paint_vp_width = vp.width()
+        self._paint_dpr = vp.devicePixelRatioF()
+        self._paint_active = self.isActiveWindow()
+
+    def changeEvent(self, event) -> None:  # type: ignore[override]
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.ActivationChange:
+            self._paint_active = self.isActiveWindow()
 
     def resizeEvent(self, event) -> None:  # type: ignore[override]
         """A new width fits every currently visible line's text again; collapsed groups fit
         lazily on expansion."""
         super().resizeEvent(event)
-        if event.size().width() == event.oldSize().width():
+        vp = self.viewport()
+        self._paint_vp_width = vp.width()
+        self._paint_dpr = vp.devicePixelRatioF()
+        width = event.size().width()
+        if width <= 0 or width == event.oldSize().width():
             return
         root = self.invisibleRootItem()
-        for index in range(root.childCount()):
-            for line in root.child(index).visible_subtree():
-                line.fit()
+        self._fit_lines_batched(
+            line for index in range(root.childCount())
+            for line in root.child(index).visible_subtree()
+        )
 
     def items(self):
         return (self.topLevelItem(index) for index in range(self.topLevelItemCount()))

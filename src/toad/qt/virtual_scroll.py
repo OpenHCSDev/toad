@@ -830,10 +830,14 @@ class RowDocumentStore(ABC):
         if document is None:
             est = self.estimated_size(fragment, font, width)
             return est.height(), width, True
-        height = math.ceil(document.size().height()) + self.ROW_PADDING
-        size = QSize(width, height)
-        if key in self._prepared:
-            self._record_measured_size(key, width, size)
+        size = self.measured_size_for(key, width)
+        if size is None:
+            height = math.ceil(document.size().height()) + self.ROW_PADDING
+            size = QSize(width, height)
+            if key in self._prepared:
+                self._record_measured_size(key, width, size)
+        else:
+            height = size.height()
         self.keep_row_size(row, key, size, font, estimated=False)
         return height, self.hinted_width(key, width), False
 
@@ -848,7 +852,7 @@ class RowDocumentStore(ABC):
         return document
 
     def _measure_slice(self) -> None:
-        if self._stopped or self._scroll_paused:
+        if self._stopped or self._scroll_paused or not self.view.isVisible():
             return
         target = self.view.measure_slice_rows()
         if target is None or not self._unmeasured:

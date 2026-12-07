@@ -458,6 +458,11 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         if key in self._prepared:
             self._prepared.move_to_end(key)
             return self.laid_out(key, font, width, self._prepared[key])
+        if key in self._pending:
+            shown = self.last_shown.get(self.row_identity(key))
+            if shown in self._prepared:
+                return self.laid_out(shown, font, width, self._prepared[shown])
+            return None
         if self.prepare_inline(fragment, font, width, key=key):
             return self.laid_out(key, font, width, self._prepared[key])
         formatting = self.keyed_formatting(key, fragment.row_text, self.row_preparation(fragment, font, width))
@@ -674,20 +679,6 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         highlight.paint_document(painter, document, palette, bg_color, fg_color, local_clip)
         painter.restore()
 
-    def _paint_plain_row(
-        self,
-        painter: QPainter,
-        fragment: HistoryFragment,
-        rect: QRect,
-        clip_region: QRegion | None,
-        arrival: ViewportArrivalState = SETTLED_ARRIVAL,
-    ) -> None:
-        device = self.view.backing_device()
-        font = device.font() if device is not None else QFont()
-        document = self.new_document(font, self.layout_width(rect.width()))
-        document.setPlainText(self.row_text(fragment))
-        self._paint_document_direct(painter, document, rect, DirectPaintClip.from_optional(clip_region), arrival, NO_TAP_HIGHLIGHT)
-
     def _resolve_frame_paint(
         self, painter: QPainter, viewport_width: int = 0,
     ) -> tuple[QWidget | None, QFont, float, QImage.Format, str, QColor, QColor, int]:
@@ -760,8 +751,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
                 self.view.tap_highlight_painted()
                 self.view.row_painted(fragment, paint_rect)
                 return
-        if not self.paint_pictures(painter, fragment, paint_rect, row_clip, arrival, clip_to_shown=clip_to_slot):
-            self._paint_plain_row(painter, fragment, paint_rect, row_clip, arrival)
+        self.paint_pictures(painter, fragment, paint_rect, row_clip, arrival, clip_to_shown=clip_to_slot)
         self.view.row_painted(fragment, paint_rect)
 
     def paint_pictures(
@@ -775,7 +765,8 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         clip_to_shown: bool = False,
     ) -> bool:
         """The tiles of the row that this paint shows, each drawn once into a backing-store-matched
-        `QImage` and blitted with `CompositionMode_Source` on subsequent frames."""
+        `QImage` and blitted with `CompositionMode_Source` on subsequent frames (including plain
+        placeholder tiles while a row is still preparing on the worker)."""
         frame = self._frame_paint
         if frame is None:
             frame = self._resolve_frame_paint(painter)
@@ -783,8 +774,6 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         palette: QPalette | None = None
         width = layout_w or self.layout_width(rect.width())
         document = self.final_document_for(fragment, font, width)
-        if document is None and not arrival.active:
-            return False
         frame_dirty, frame_dirty_rect, frame_multi = self._frame_dirty
         if clip_region is frame_dirty and frame_dirty_rect is not None and not painter.hasClipping():
             shown = frame_dirty_rect.intersected(rect)
@@ -807,7 +796,11 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         rect_w = rect.width()
         rect_h = rect.height()
         look = (rect_w, rect_h, ratio, bg_hex, img_format)
-        row_id = id(document) if document is not None else (id(self), fragment.key)
+        row_id = (
+            id(document)
+            if document is not None
+            else (id(self), self.preparation_key_for(fragment, font, width))
+        )
         needs_state = arrival.active or clip_to_shown or not self._frame_source_mode
         if needs_state:
             painter.save()
@@ -1882,10 +1875,16 @@ class QtHistoryWindow(
     def _apply_viewport_width_change(self) -> None:
         """Re-measure rows once after a viewport-only width change (e.g. `setViewportMargins`
         from `OverlayScrollBar.follow`). Deferred off `viewportEvent` so Qt's own scrollbar
-        geometry updates inside `doItemsLayout` can never recurse back into `rows_changed`."""
-        self._viewport_resize_pending = False
+        geometry updates inside `doItemsLayout` can never recurse back into `rows_changed`.
+        Hidden tabs defer width re-layout until `showEvent` so toggling a sidebar with 25
+        open tabs only re-lays out the single visible tab."""
         if self.widget_gone:
+            self._viewport_resize_pending = False
             return
+        if not self.isVisible():
+            self._viewport_resize_pending = True
+            return
+        self._viewport_resize_pending = False
         width = self._viewport.width()
         if width > 0 and width != self._last_viewport_width:
             self._last_viewport_width = width
@@ -2391,8 +2390,12 @@ class QtHistoryWindow(
         self.repin_header()
 
     def showEvent(self, event) -> None:  # type: ignore[override]
-        """A hidden tab that deferred a latest jump or edge read resumes once shown."""
+        """A hidden tab that deferred a latest jump, resize or background measure resumes once shown."""
         super().showEvent(event)
+        if self._viewport_resize_pending:
+            self._apply_viewport_width_change()
+        if self.rows._unmeasured and not self.rows._scroll_paused and not self.rows._measure_timer.isActive():
+            self.rows._measure_timer.start()
         self.request_preparation()
         if self.jump_bar.isVisible():
             self._place_jump_bar()
@@ -2401,6 +2404,7 @@ class QtHistoryWindow(
         super().hideEvent(event)
         self.actively_scrolling = False
         self._settle_timer.stop()
+        self.rows._measure_timer.stop()
 
     def resizeEvent(self, event) -> None:  # type: ignore[override]
         """A window that follows the latest message stays on it when its height changes: the
@@ -2562,12 +2566,20 @@ class QtHistoryWindow(
     on the old offset, a page of rows away. It is answered in offsets taken from this
     origin, which layout does not move (`viewportEvent`, `shift_travel`)."""
 
+    _EV_PAINT: ClassVar[QEvent.Type] = QEvent.Type.Paint
+    _EV_RESIZE: ClassVar[QEvent.Type] = QEvent.Type.Resize
+    _EV_MOVE: ClassVar[QEvent.Type] = QEvent.Type.Move
+    _EV_SCROLL: ClassVar[QEvent.Type] = QEvent.Type.Scroll
+    _EV_SCROLL_PREPARE: ClassVar[QEvent.Type] = QEvent.Type.ScrollPrepare
+
     def viewportEvent(self, event: QEvent) -> bool:  # type: ignore[override]
         """Handle viewport Resize/Move (keeping the overlay scrollbar, jump bar, and pinned
         header aligned with zero Python `eventFilter` on the viewport) and QScroller's Scroll
         events (overshoot detection plus travelling-finger origin offset)."""
         kind = event.type()
-        if kind == QEvent.Type.Resize:
+        if kind == self._EV_PAINT:
+            return super().viewportEvent(event)
+        if kind == self._EV_RESIZE:
             self._floating_covers_cache = None
             width = self._viewport.width()
             if width > 0 and width != self._last_viewport_width:
@@ -2583,13 +2595,13 @@ class QtHistoryWindow(
             if overlay is not None and overlay.thickness:
                 overlay.place()
             return super().viewportEvent(event)
-        if kind == QEvent.Type.Move:
+        if kind == self._EV_MOVE:
             self._floating_covers_cache = None
             overlay = self._overlay_scrollbar
             if overlay is not None and overlay.thickness:
                 overlay.place()
             return super().viewportEvent(event)
-        if kind == QEvent.Type.Scroll:
+        if kind == self._EV_SCROLL:
             self.overshot(event.overshootDistance().y())
             origin = self._travel_origin
             if origin:
@@ -2600,7 +2612,7 @@ class QtHistoryWindow(
         if not origin:
             return super().viewportEvent(event)
         handled = super().viewportEvent(event)
-        if handled and kind == QEvent.Type.ScrollPrepare:
+        if handled and kind == self._EV_SCROLL_PREPARE:
             event.setContentPosRange(event.contentPosRange().translated(0, -origin))
             event.setContentPos(event.contentPos() - QPointF(0, origin))
         return handled

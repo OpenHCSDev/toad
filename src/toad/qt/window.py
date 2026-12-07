@@ -1093,15 +1093,26 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         self.tabs.blockSignals(False)
         self.mark_current()
 
+    _last_pane_tab_state: tuple | None = None
+
     def mark_current(self) -> None:
         modes = self.session_navigation.tab_modes
         mode = self.selected_mode
         selection_changed = mode != self._last_tab_mode
         self._last_tab_mode = mode
         self.tabs.setCurrentIndex(modes.index(mode) if mode in modes else -1)
-        # Keep strip height and panes synced on every refresh, but only scroll the strip
-        # to the selected tab when selection actually changed so user scrolling never snaps back.
-        QTimer.singleShot(0, partial(self.show_current_tab, scroll_to_current=selection_changed))
+        # Keep strip height and panes synced when tab geometry, selection or pane state moved,
+        # without scheduling a full `present_panes()` + `arrange()` cascade on unchanged bus ticks.
+        pane_state = (
+            mode,
+            self.sidebar_layout.alone,
+            self._conversation_open(),
+            self.tabs.count(),
+            self.tabs.sizeHint(),
+        )
+        if selection_changed or pane_state != self._last_pane_tab_state:
+            self._last_pane_tab_state = pane_state
+            QTimer.singleShot(0, partial(self.show_current_tab, scroll_to_current=selection_changed))
 
     def _tab_scrollbar_height(self) -> int:
         cells = platform_input().tab_scrollbar_cells
@@ -1356,9 +1367,11 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         return identity.heading(self._viewed_titles())
 
     def _viewed_titles(self) -> Iterator[str]:
-        """The viewed tab's title, as Textual's `SideBar.heading` reads it."""
-        mode = self.selected_mode
-        return (tab.title for tab in self.session_navigation.tabs if tab.mode_name == mode)
+        """The viewed tab's title, projecting only the single active entry instead of every open tab."""
+        entry = self.session_navigation.get(self.selected_mode)
+        if entry is None:
+            return iter(())
+        return iter((self.coordination_access.observation.tab(entry, self.session_navigation).title,))
 
     def _bind_thread_pane(self) -> None:
         """The thread's settings follow the selected page: a conversation, or the welcome,
@@ -1423,6 +1436,8 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
     async def start_frontend(self) -> None:
         await self.coordination_access.follow_sidebar(self.sidebar)
         await self.application.start()
+        if self.selected_mode == WELCOME and not self.found_buses:
+            self.discover_buses()
 
     @property
     def app_focus(self) -> bool:

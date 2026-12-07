@@ -850,6 +850,9 @@ class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContrac
         self.given_placeholder = placeholder
         self.mention_candidates: tuple[MentionCandidate, ...] = ()
         self.dismissed_text = ""
+        self._last_glyph: str | None = None
+        self._last_fit_state: tuple[int, bool, int] | None = None
+        self._last_offer_state: tuple | None = None
         self.offers = OfferList(self)
         self.editor = ComposerEditor(self)
         self.editor.setPlaceholderText(self.input_placeholder())
@@ -1048,7 +1051,10 @@ class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContrac
         self.editor.sync_cursor_shape()
 
     def refresh_glyph(self) -> None:
-        self.glyph.setText(self.prompt_symbol(self.text, False))
+        symbol = self.prompt_symbol(self.text, False)
+        if symbol != self._last_glyph:
+            self._last_glyph = symbol
+            self.glyph.setText(symbol)
 
     def line(self, role: type[LineRole]) -> WrappedText:
         label = WrappedText()
@@ -1069,13 +1075,20 @@ class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContrac
         doc_margin = self.editor.document_margin()
         viewport_h = self.visible_viewport_height()
         lines = self.visible_editor_lines(typed, viewport_h, line_spacing, 2 * doc_margin)
-        self.editor.setVerticalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAsNeeded if typed > lines else Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.editor.setFixedHeight(self.editor.height_for(lines))
-        if typed <= lines:
+        scrollable = typed > lines
+        target_h = self.editor.height_for(lines)
+        state = (lines, scrollable, target_h)
+        if state != self._last_fit_state:
+            self._last_fit_state = state
+            self.editor.setVerticalScrollBarPolicy(
+                Qt.ScrollBarPolicy.ScrollBarAsNeeded if scrollable else Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            self.editor.setFixedHeight(target_h)
+        if not scrollable:
             # QPlainTextEdit scrolls down to line 1 while wrapping at 1-line height before
             # `fit_height` grows it; resetting to 0 brings line 0 back into view.
-            self.editor.verticalScrollBar().setValue(0)
+            bar = self.editor.verticalScrollBar()
+            if bar.value() != 0:
+                bar.setValue(0)
 
     def visible_viewport_height(self) -> int:
         """The window height not hidden by safe-area margins or the platform input method.
@@ -1148,7 +1161,15 @@ class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContrac
 
     def refresh_offers(self) -> None:
         cursor = self.editor.textCursor()
-        if cursor.hasSelection() or self.text == self.dismissed_text:
+        has_sel = cursor.hasSelection()
+        block = cursor.block()
+        block_text = block.text()
+        state = (block.blockNumber(), cursor.positionInBlock(), block_text, has_sel,
+                 self.mention_candidates, self.dismissed_text)
+        if state == self._last_offer_state:
+            return
+        self._last_offer_state = state
+        if has_sel or (self.dismissed_text and self.text == self.dismissed_text):
             self.offers.show_offers("", ())
         else:
             self.offer_at(cursor)

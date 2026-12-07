@@ -162,6 +162,7 @@ class QtGoalBar(QtCoreObserver, GoalBarOwner, GoalCollapse, QWidget, metaclass=P
         self._goal_execution: GoalExecutionControls = IdleGoalExecution()
         self.collapsed = False
         self.is_attached = False
+        self._observed_revision: object = None
         self.header = ElidedLine()
         self.standby = ElidedLine()
         self.objective = WrappedText()
@@ -240,9 +241,14 @@ class QtGoalBar(QtCoreObserver, GoalBarOwner, GoalCollapse, QWidget, metaclass=P
         self.observe_core_callback(
             self.coordination.events, ThreadRowsChanged, self.rows_changed,
             factory=partial(ThreadCallbackSubscription, scope=(self.root, self.peer.name)))
+        self._observed_revision = self.coordination.revision
         self.goal_observation.invalidate()
 
     def rows_changed(self, event: ThreadRowsChanged) -> None:
+        revision = self.coordination.revision
+        if self.goal_observation.active and revision == self._observed_revision:
+            return
+        self._observed_revision = revision
         self.goal_observation.invalidate()
 
     def present_state(self) -> None:

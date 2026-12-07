@@ -40,6 +40,8 @@ class BranchView(OwnChannel, ObservedActivity):
     open_forms: tuple[AskedForm, ...] = ()
     """The question whose form is open in the view, while it is."""
 
+    _branch_revision: object = None
+
     branch_observation: BranchObservation
 
     @property
@@ -77,6 +79,7 @@ class BranchView(OwnChannel, ObservedActivity):
         super().bind(thread)
         if thread != followed and self.is_mounted:
             self.observe_stores()
+            self._branch_revision = self.coordination.revision
             self.branch_observation.invalidate()
             self.sync()
 
@@ -88,7 +91,8 @@ class BranchView(OwnChannel, ObservedActivity):
             factory=CallbackSubscription)
 
     def stores_changed(self, event: CoordinationObserved) -> None:
-        if self.on_screen:
+        if self.on_screen and event.revision != self._branch_revision:
+            self._branch_revision = event.revision
             self.branch_observation.invalidate()
 
     def show_branch(self, nodes: tuple[object, ...]) -> None:

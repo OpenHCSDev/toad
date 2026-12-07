@@ -32,7 +32,6 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.transport.request import CoreAccess
 from agent_comms.transport.tools.sidebar import (
     CommsConversationRevisionTool,
-    CommsLatestSequenceTool,
     CommsMarkPageReadTool,
 )
 from agent_comms.ui_model.observation import ReadNotifications
@@ -651,7 +650,7 @@ class WireSource(BusQueueSource, ConversationSource):
             conversation=self.conversation.retained_target(), project=self.project, seen=seen))
         if revision == seen:
             return Unchanged()
-        high = AfterSequence(self.core.call(CommsLatestSequenceTool()).cursor)
+        high = AfterSequence(revision.latest_sequence)
         # Core's display view owns which stores can replace this reading.
         # Notification/read/activity writes do not require a page to learn that.
         observation = ReplacedWireObservation if revision.display_changed_since(seen) else GrowingWireObservation
@@ -664,11 +663,14 @@ class WireSource(BusQueueSource, ConversationSource):
         # "Checking": the answer that follows then changes nothing it has to redraw.
         scope = ReadNotifications(str(self.root), LiveNotificationRead(()),
                                   display=page.selection.notification_identity)
-        # A message an attached history recorded is not on the live bus, so it lists no
-        # reference whose files Core could read; asking with one refused the whole page.
-        files = PageFiles.read(str(self.root), self.core, (
-            (reference, MessageRow(message, self.me).file_reader)
-            for message in page.messages for reference in message.live_references()))
+        files = PageFiles.from_page(
+            str(self.root),
+            page.files,
+            (
+                (reference, MessageRow(message, self.me).file_reader)
+                for message in page.messages for reference in message.live_references()
+            ) if page.files else (),
+        )
         fragments = tuple(
             self.fragments.of(message, shown=MessageShown(
                 style=self.style,

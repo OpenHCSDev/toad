@@ -653,6 +653,8 @@ class Observation(ABC):
         access.check_route()
     def references_for(self, root: str) -> ReferenceContext:
         return PendingReferences(root)
+    def thread_owner_binding(self, root: str, name: str):
+        return None
     async def current_references(self, access: CoordinationAccess, root: str):
         return access.reference_context(root)
 
@@ -1016,6 +1018,14 @@ class Observing(Observation, ReferencedCore, RegistryReferenceSource, Relationsh
 
     def registry(self) -> RegistrySnapshot:
         return self.registry_reads.snapshot(self)
+
+    def references(self):
+        """Return the sidebar observation's live reference map when already observed,
+        eliminating redundant `CommsReferenceNamesTool` RPCs."""
+        return self.sidebar.observation.current_references(super().references)
+
+    def thread_owner_binding(self, root: str, name: str):
+        return self.sidebar.observation.thread_owner_binding(name) if self.observes(root) else None
 
     def queue_observing(self) -> Observing:
         if not self.is_current():

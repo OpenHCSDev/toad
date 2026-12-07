@@ -130,6 +130,7 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         ] = {}
         self._row_image_count = 0
         self._active_wave: tuple[object, tuple[int, int] | None] | None = None
+        self._hover_highlights = toad_platform.host.input_modality.hover_highlights
 
     def _set_wave_accent(self, accent: QColor) -> None:
         super()._set_wave_accent(accent)
@@ -159,32 +160,34 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
             super().paint(painter, option, index)
             return
         view = self._view
-        vp = self._viewport
         rect = option.rect
         item = view.itemFromIndex(index)
         # What the clock's frame stored, read here once a row a frame: asking the line
-        # by methods cost 16 Python calls a frame in the gate's count.
+        # by methods cost 16 Python calls a frame in the gate's count. Never read
+        # `option.state` here — PySide6 constructs a Python `QStyle.StateFlag` enum per call.
         running = item is not None and item.animation is not None
         span = item.painted_span if running else None
-        dpr = painter.device().devicePixelRatioF()
+        dpr = view._paint_dpr or painter.device().devicePixelRatioF()
+        vp_width = view._paint_vp_width or self._viewport.width()
+        selected = view._paint_can_select and item is not None and item.isSelected()
+        has_focus = view._paint_can_focus and view.hasFocus()
+        is_active = view._paint_active
+        hovered = (
+            self._hover_highlights
+            and view.underMouse()
+            and rect.contains(self._viewport.mapFromGlobal(QCursor.pos()))
+        )
         rid = id(row)
         wraps = row.wrap_mode.wrapped if row.wrap_mode is not None else view.wordWrap()
-        vp_width = vp.width()
-        hovered = (
-            toad_platform.host.input_modality.hover_highlights
-            and view.underMouse()
-            and rect.contains(vp.mapFromGlobal(QCursor.pos()))
-        )
-        selected = item is not None and item.isSelected()
-        bg_rgba = item._painted_rgba if isinstance(item, PaintedRowTone) else 0
+        bg_rgba = item._painted_rgba if item is not None else 0
         variant = (
             running,
             span,
             rect.width(),
             rect.height(),
             selected,
-            view.hasFocus(),
-            view.isActiveWindow(),
+            has_focus,
+            is_active,
             hovered,
             wraps,
             vp_width,
@@ -534,6 +537,8 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         self.destroyed.connect(lambda *_: self.marquee.stop_marquee())
         self._strip_width = 0
         self._scale_percent = 100
+        self._hover_highlights = toad_platform.host.input_modality.hover_highlights
+        self._line_metrics: dict[int, tuple[QTextLayout, float, float]] = {}
 
     def apply_scale(self, percent: int) -> None:
         """Rescale tab chrome dimensions, close buttons, and cached tab renders."""
@@ -836,7 +841,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         current_index = self.currentIndex()
         hover_index = (
             self.tabAt(self.mapFromGlobal(QCursor.pos()))
-            if toad_platform.host.input_modality.hover_highlights and self.underMouse()
+            if self._hover_highlights and self.underMouse()
             else -1
         )
         shown_titles = self._shown_titles
@@ -891,9 +896,16 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
                     drawn = layout
             else:
                 drawn = layout
-            line = drawn.lineAt(0)
-            full_w = line.naturalTextWidth()
-            top = rect.top() + (rect.height() - line.height()) / 2
+            metrics_hit = self._line_metrics.get(id(drawn))
+            if metrics_hit is not None and metrics_hit[0] is drawn:
+                full_w, line_h = metrics_hit[1], metrics_hit[2]
+            else:
+                line = drawn.lineAt(0)
+                full_w, line_h = line.naturalTextWidth(), line.height()
+                if len(self._line_metrics) >= self.BANDED_KEPT:
+                    self._line_metrics.clear()
+                self._line_metrics[id(drawn)] = (drawn, full_w, line_h)
+            top = rect.top() + (rect.height() - line_h) / 2
             painter.setPen(self.ink if (waving or selected or hovered) else self.inactive_ink)
             painter.save()
             painter.setClipRect(rect)
@@ -974,6 +986,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
     def changeEvent(self, event) -> None:  # type: ignore[override]
         if event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange, QEvent.Type.PaletteChange):
             self.lines.clear()  # laid out in the font that just changed
+            self._line_metrics.clear()
             self._title_images.clear()
             self._banded.clear()
             self._shown_titles.clear()

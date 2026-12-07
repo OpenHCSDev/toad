@@ -490,7 +490,6 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost):
         self.hear_lost_failures()
         self.coordination_access.start()
         self.begin_frontend()
-        self.discover_buses()
 
     @abstractmethod
     def begin_frontend(self) -> None:

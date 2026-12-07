@@ -62,8 +62,13 @@ class CommsGoalSource(
             native=self.read_owner_goal, held=self.read_owner_goal)()
 
     async def owner_binding(self) -> ThreadOwnerBinding:
-        """Who answers this goal's thread, as Core presents it: the registry lease, read with
-        the thread's kind (an external CLI's goal is the bus's)."""
+        """Who answers this goal's thread: read directly from the live sidebar observation when
+        already present, avoiding a redundant `CommsThreadPresentationTool` RPC on thread open."""
+        observed = self.app.coordination_access.observation.thread_owner_binding(
+            self.root, self.owner.name
+        )
+        if observed is not None:
+            return observed
         read = await self.app.coordination_access.transcripts.thread_presentation(self.root, self.owner.name)
         return read.raised().answering_binding()
 

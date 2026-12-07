@@ -11,7 +11,13 @@ from agent_comms.registry.thread_identity import ThreadIncarnation
 from toad.acp.agent_log import AgentLog
 from toad.client.conversation import ConversationKind
 from toad.client.agents import AgentNotFound
-from toad.client.tab_identity import SessionTabIdentity, TabIdentity, TabTargetGone
+from toad.client.tab_identity import (
+    EMPTY_RESTORE_BATCH,
+    SessionTabIdentity,
+    TabIdentity,
+    TabRestoreBatch,
+    TabTargetGone,
+)
 from toad.client.tab_identity.history_origin import HistoryOrigin
 
 
@@ -19,7 +25,7 @@ from toad.client.tab_identity.history_origin import HistoryOrigin
 class AcpTab(SessionTabIdentity):
     key: int
 
-    async def entry(self, navigation):
+    async def entry(self, navigation, batch: TabRestoreBatch = EMPTY_RESTORE_BATCH):
         database = await navigation.app.get_db()
         saved = await database.session_get(self.key)
         if saved is None:
@@ -44,8 +50,11 @@ class MailboxTab(SessionTabIdentity):
     key: ThreadIncarnation
     root: str
 
-    async def entry(self, navigation):
-        return await navigation.mailbox_entry(self)
+    def registry_names_for(self, root: str) -> tuple[str, ...]:
+        return (self.key.name,) if self.root == root else ()
+
+    async def entry(self, navigation, batch: TabRestoreBatch = EMPTY_RESTORE_BATCH):
+        return await navigation.mailbox_entry(self, batch)
 
 
 @dataclass(frozen=True)
@@ -57,7 +66,7 @@ class HistoryTab(TabIdentity):
     owner: HistoryOrigin
     root: str
 
-    async def entry(self, navigation):
+    async def entry(self, navigation, batch: TabRestoreBatch = EMPTY_RESTORE_BATCH):
         raise TabTargetGone(self, "saved when conversation tabs belonged to a session; reopen it from the sidebar")
 
 
@@ -68,15 +77,22 @@ class CommsTab(TabIdentity):
     key: ConversationKind
     root: str
 
-    async def entry(self, navigation):
-        return await navigation.history_entry(self)
+    def retired_targets_for(self, observed, viewer: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        if not observed.observes(self.root):
+            return (), ()
+        participants = self.key.threads_needed(observed, viewer)
+        channels = tuple(target for _, target in self.key.channels_needed(self.root))
+        return participants, channels
+
+    async def entry(self, navigation, batch: TabRestoreBatch = EMPTY_RESTORE_BATCH):
+        return await navigation.history_entry(self, batch)
 
 
 @dataclass(frozen=True)
 class PreviewTab(TabIdentity):
     key: Annotated[Path, PathText]
 
-    async def entry(self, navigation):
+    async def entry(self, navigation, batch: TabRestoreBatch = EMPTY_RESTORE_BATCH):
         if not await navigation.app.preparation.run_thread(self.key.exists):
             raise TabTargetGone(self, f"Preview file no longer exists: {self.key}")
         return navigation.preview_entry(self)
