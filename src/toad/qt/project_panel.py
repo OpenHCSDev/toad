@@ -24,6 +24,7 @@ from toad.client.project_tree_intent import (
     TreeIntent,
 )
 from toad.client.project_view import ProjectView
+from toad.qt.placement import DeferredSidebarPanel
 
 
 class QtProjectPanel(ThreadSidebarPanelBody, ProjectView, QWidget):
@@ -155,3 +156,12 @@ class QtProjectPanel(ThreadSidebarPanelBody, ProjectView, QWidget):
         `ProjectTreeIntent.capture` algorithm; the result survives a panel
         rebuild and can be restored onto a fresh instance."""
         return ProjectTreeIntent.capture(self)
+
+
+class ProjectPanelDeferredSidebarPanel(DeferredSidebarPanel):
+    @classmethod
+    def build(cls, pane) -> QtProjectPanel:
+        path = (pane._view.view_project() or pane.app.project_dir).path
+        panel = QtProjectPanel(path, parent=pane)
+        panel.setVisible(False)
+        return panel

@@ -12,10 +12,12 @@ from agent_comms.nominal.field_codec import FieldRepresentation
 
 from toad.acp.notification_items import NotificationItems
 from toad.acp.status import ToolCallStatus
+from toad.core.events import ToolCallWire, ToolCallWireBackend
 from toad.render_backend import RenderTask
 
-class ToolCallWire(FieldRepresentation):
-    """The SDK's status selects its existing nominal owner once at ingress."""
+
+class AcpToolCallWireBackend(ToolCallWireBackend):
+    """ACP SDK codec backing `ToolCallWire`, discovered only when ACP events cross a wire."""
 
     @classmethod
     def encode(cls, value: ToolCallStatus) -> object:

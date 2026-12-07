@@ -19,7 +19,6 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 
-from toad.agent import AgentBase
 from toad.agent_binding import AgentConnection
 from toad.client.observed_field import ObservedField
 
@@ -43,11 +42,11 @@ class AgentBoundConversation(ABC):
         """Persist the agent reference on the view; backends use their own storage."""
 
     @abstractmethod
-    def apply_bound_agent(self, agent: AgentBase) -> None:
+    def apply_bound_agent(self, agent: AgentConnection) -> None:
         """Project `agent`'s model/context/goal state onto the bound view."""
 
     @abstractmethod
-    def agent_connected(self, agent: AgentBase) -> None:
+    def agent_connected(self, agent: AgentConnection) -> None:
         """Flash a connection notice and record a usage milestone."""
 
 

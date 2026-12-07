@@ -17,8 +17,8 @@ from textual.widgets._select import SelectCurrent
 
 from formbridge.key_declarations import TextEntryMode
 from toad.acp.agent import Agent
+from toad.client.session_settings import AdvertisedSetting
 from toad.acp.agent_configuration import (
-    AdvertisedSetting,
     ModelConfigurationSetting,
     ServiceTierConfigurationSetting,
     ThinkingConfigurationSetting,

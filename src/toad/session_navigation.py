@@ -293,6 +293,22 @@ class SessionNavigation(StartsSessions, SessionNavigator):
         await app.tab_order.open(entry.identity, after=previous.identity if previous else None)
         self.publish()
 
+    async def register_many(self, entries: tuple[SessionEntry, ...]) -> None:
+        """Register restored logical tabs in one roster sync and one tab-bar publish."""
+        added: list[SessionEntry] = []
+        for entry in entries:
+            existing = self.get(entry.mode)
+            if existing is entry:
+                continue
+            if existing is not None:
+                raise ValueError(f"Logical session already registered: {entry.mode}")
+            self.entries.setdefault(entry.owner_mode, {})[entry.mode] = entry
+            added.append(entry)
+        if not added:
+            return
+        await self.app.tab_order.open_many(tuple(entry.identity for entry in added))
+        self.publish()
+
     async def open(self, entry: SessionEntry, *, after: str | None = None) -> str:
         await self.register(entry, after=after)
         app = self.app

@@ -76,7 +76,7 @@ async def test_apply_thread_model_choice_passes_worker_group(monkeypatch) -> Non
     from agent_comms.execution.pi_vocabulary import NoThinkingOverride, ServiceTier
     from agent_comms.installer.model_listing import CatalogChoice
     from agent_comms.registry.thread_model import DeclaredModel
-    from agent_comms.transport.tools.commands import ModelChanged
+    from agent_comms.transport.tools.model_tools import ModelChanged
     from toad.client.model_selection import ThreadModelPick, ThreadModelPicking
 
     recorded: list[tuple[str, str]] = []

@@ -9,7 +9,6 @@ from abc import abstractmethod
 from dataclasses import replace
 from typing import Self
 
-from acp.schema import ElicitationSchema
 from agent_comms.execution.questions import (
     Answer,
     CancelledAnswer,
@@ -89,7 +88,7 @@ class FilledForm(QuestionForm, shows=(FormQuestion,)):
 
     def spec(self, asker: str) -> DialogSpec:
         return replace(DialogSpec.from_elicitation(
-            f"{asker}: {self.question.message}", ElicitationSchema.model_validate(self.question.schema())),
+            f"{asker}: {self.question.message}", self.question.schema()),
             decline_label=LEFT_TO_TERMINAL)
 
     def answer(self, values: dict[str, object]) -> Answer:

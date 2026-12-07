@@ -24,6 +24,7 @@ from toad.core.configuration_events import ChangeConfiguration, ChangeModel
 from toad.core.events import ConfigurationChanged
 from toad.client.db import DB
 from toad.client.input_decision import InputAccepted, InputDecision, ModelSelectionRequired
+from toad.client.session_settings import AdvertisedSetting
 
 
 class SelectChoices(MroDispatch):
@@ -108,12 +109,6 @@ class ConfigurationSetting(DeclaredFamily, affix="ConfigurationSetting"):
             return RequestFailure.from_error(error).failure.feedback
         agent.configuration.receive(result.config_options)
         return None
-
-
-@dataclass(frozen=True)
-class AdvertisedSetting:
-    """The original advertised setting behind a projected form field."""
-    setting: ConfigurationSetting
 
 
 @dataclass(frozen=True)

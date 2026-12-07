@@ -16,7 +16,7 @@ from agent_comms.coordination.errors import CoordinationReadUnavailable, ReadAga
 from agent_comms.errors import RetiredThreadError, RouteChangedError
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.lifecycle import LifecycleState
-from agent_comms.transcript.transcripts import TranscriptPage
+from agent_comms.transcript.transcript_wire import TranscriptPage
 from agent_comms.ui_model.observation import ObserverUnattached
 from agent_comms.ui_model.observation_wire import ObservationEnded
 

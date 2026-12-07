@@ -21,6 +21,9 @@ windows tell it the same three things.
 from __future__ import annotations
 
 import asyncio
+import builtins
+from collections.abc import Iterator
+from contextlib import contextmanager
 import gc
 from typing import ClassVar
 
@@ -113,6 +116,38 @@ class Heap:
         self.full_collections = 0
         self._gc_paused_for_scroll = False
         self._gc_resume_timer: asyncio.TimerHandle | None = None
+
+    @staticmethod
+    def disable_pyside_feature_import() -> None:
+        """Restore CPython's native ``__import__`` after PySide6 loads.
+
+        PySide6's ``shibokensupport.feature`` replaces ``builtins.__import__`` with
+        ``__feature_import__`` solely for ``from __feature__ import snake_case/true_property``
+        (unused anywhere in our stack). Every subsequent import calls
+        ``_mod_uses_pyside`` -> ``inspect.getsource(module)``, re-reading ~1,330 ``.py`` files
+        from disk/APK (~280 ms desktop SSD, ~0.5–1.0 s Android flash).
+        """
+        original_import = builtins.__dict__.get("__orig_import__")
+        if original_import is not None and builtins.__import__ is not original_import:
+            builtins.__import__ = original_import
+
+    @contextmanager
+    def loading(self) -> Iterator[None]:
+        """Suspend cyclic GC and PySide6's unused ``__feature__`` import hook while loading
+        startup modules: importing ~1,600 permanent module/class graphs otherwise triggers
+        hundreds of young/middle/full GC sweeps (~320 ms desktop) and ~1,330 redundant
+        ``inspect.getsource`` disk reads (~280 ms desktop). Reference counting still frees
+        acyclic temporaries immediately, and ``workspace_restored`` runs one full collect
+        + freeze once interactive."""
+        self.disable_pyside_feature_import()
+        was_enabled = gc.isenabled()
+        if was_enabled:
+            gc.disable()
+        try:
+            yield
+        finally:
+            if was_enabled and not self._gc_paused_for_scroll:
+                gc.enable()
 
     def _pause_cyclic_gc(self) -> None:
         """Suspend young/middle cyclic GC pauses while the reader is actively dragging or

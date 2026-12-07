@@ -15,7 +15,7 @@ from agent_comms.projects.checkout_changes_wire import (
     BranchDiffScope,
     WorkingTreeDiffScope,
 )
-from agent_comms.transport.tools.sidebar import (
+from agent_comms.transport.tools.checkout_tools import (
     CommsCheckoutActionTool,
     CommsCheckoutChangesTool,
 )

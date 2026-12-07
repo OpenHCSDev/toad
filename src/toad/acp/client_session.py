@@ -10,7 +10,7 @@ from toad.acp.status import StopReason, UnreportedStopReason
 
 if TYPE_CHECKING:
     from toad.acp.agent import Agent
-    from toad.acp.agent_session import SessionDisposition
+    from toad.client.session_disposition import SessionDisposition
 from acp.exceptions import RequestError
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, NoAcpSessionId
 

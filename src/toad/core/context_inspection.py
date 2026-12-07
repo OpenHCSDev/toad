@@ -17,7 +17,7 @@ from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.errors import Refused
 from agent_comms.coordination.working_memory_annotations import WorkingMemoryAnnotations
 from agent_comms.execution.session_revision import SessionObservation
-from agent_comms.cli_bridges.codex_records import CodexRolloutProvenance
+from agent_comms.cli_bridges.codex_provenance import CodexRolloutProvenance
 from agent_comms.execution.turn_context import (
     ContextManifest,
     ContextSegment,

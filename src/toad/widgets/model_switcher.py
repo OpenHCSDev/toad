@@ -9,10 +9,9 @@ from textual.css.scalar import Scalar
 from textual.view import FILL
 from textual.widgets import Button
 
-from toad.client.session_settings import SessionSettingsPanel
+from toad.client.session_settings import AdvertisedSetting, SessionSettingsPanel
 from toad.acp.agent_configuration import (
     AdvertisedChoices,
-    AdvertisedSetting,
     ModelConfigurationSetting,
 )
 from toad.client.model_selection import SessionChoiceSelection

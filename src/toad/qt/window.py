@@ -1435,13 +1435,8 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         self.run_operation(ApplicationStart, self.start_frontend)
 
     async def start_frontend(self) -> None:
-        # Walk local Core declarations in the background while the window is already visible;
-        # a remote connection's `prewarm()` is a no-op.
-        prewarm_task = asyncio.ensure_future(self.preparation.run_thread(self._prewarm_core_modules))
         await self.coordination_access.follow_sidebar(self.sidebar)
         await self.application.start()
-        if not prewarm_task.done():
-            await prewarm_task
         if self.selected_mode == WELCOME and not self.found_buses:
             self.discover_buses()
 

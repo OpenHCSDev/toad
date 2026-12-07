@@ -1,6 +1,7 @@
 import asyncio
 from pathlib import Path
 
+from acp.exceptions import RequestError
 import rich.repr
 from agent_comms.acp_extension import (
     InputStartedUpdate,
@@ -20,6 +21,7 @@ from toad.acp.agent_process import AgentProcess
 from toad.acp.agent_session import AgentSession
 from toad.acp.attachment_presentation import CursorPresentation, QueuePresentation
 from toad.acp.client_files import FileClientRequestOwner
+from toad.acp.client_session import ClientSessionRequest
 from toad.acp.comms_updates import CommsUpdateConsumer
 from toad.acp.context_measurement import ContextMeasurement
 from toad.acp.permission_controller import PermissionController
@@ -28,6 +30,7 @@ from toad.acp.queue_attachment import QueueAttachment
 from toad.acp.session_agent import SessionAgent
 from toad.acp.session_updates import SessionNotificationOwner
 from toad.acp.tool_calls import SessionToolCalls
+from toad.client.session_sources import AgentFactory
 from toad.client.transcript_reader import CoordinationTranscriptReader
 from toad.agent_presentation import ACPAgentPresentation
 from toad.client.agent_schema import AgentDefinition
@@ -40,6 +43,25 @@ from toad.core.link_context_changed import CoreEventStream
 @rich.repr.auto
 class Agent(SessionAgent):
     comms_consumer_class = CommsUpdateConsumer
+    prompt_refusals = (RequestError,)
+
+    def capture_request(self) -> ClientSessionRequest:
+        return ClientSessionRequest(self, self.session_id)
+
+
+class AcpAgentFactory(AgentFactory):
+    """Registered ACP agent constructor discovered by `AgentFactory` on local spawn."""
+
+    @classmethod
+    def create(cls, project_root, agent_def, session_id, session_pk, *, app_events, transcripts) -> Agent:
+        return Agent(
+            project_root,
+            agent_def,
+            session_id,
+            session_pk,
+            app_events=app_events,
+            transcripts=transcripts,
+        )
 
     @property
     def committed_native_output(self):

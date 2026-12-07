@@ -12,7 +12,7 @@ from typing import ClassVar
 
 from agent_comms.execution.transcript_sources import TranscriptCursor
 from agent_comms.messaging.message_page import MessagePage, PageBounds
-from agent_comms.transcript.transcripts import TranscriptPage
+from agent_comms.transcript.transcript_wire import TranscriptPage
 from agent_comms.ui_model.message_category import MessageCategory
 
 from toad.work_preparation import WorkRevision

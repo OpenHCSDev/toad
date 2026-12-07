@@ -14,7 +14,7 @@ from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from ui_theme.scheme import BackgroundColour, ForegroundColour
 
 from toad.qt.metrics import UiGap
-from toad.qt.placement import QtSettingsProperties
+from toad.qt.settings_forms import QtSettingsProperties
 from toad.qt.presented_window import PresentedWindow
 from toad.qt.tap_flash import QtPushButton
 

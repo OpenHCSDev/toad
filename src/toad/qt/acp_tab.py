@@ -21,7 +21,6 @@ from metaclass_registry.mro_dispatch import handles
 from PySide6.QtCore import QTimer
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 
-from toad.agent import AgentBase
 from toad.agent_binding import AgentConnection
 from toad.client.session_entry import NativeSessionEntry
 from toad.client.session_scope import BoundSources
@@ -171,7 +170,7 @@ class QtAcpSessionView(
         self.arm_thread_read()
         self.refresh_thread_status()
 
-    def apply_bound_agent(self, agent: AgentBase) -> None:
+    def apply_bound_agent(self, agent: AgentConnection) -> None:
         """As Textual's `Conversation.apply_bound_agent`: the status thread and working
         answer, the agent's name on the identity line and composer, and its context
         measurement as the info bar's status."""
@@ -179,7 +178,7 @@ class QtAcpSessionView(
         self.show_agent_info(agent.get_info())
         self.thread_status = agent.status_text()
 
-    def agent_connected(self, agent: AgentBase) -> None:
+    def agent_connected(self, agent: AgentConnection) -> None:
         """Flash the connected notice, as Textual's `Conversation.agent_connected`. Qt sends
         no usage report: that delivery is the terminal app's (it reports the terminal program
         and size, and loads httpx)."""

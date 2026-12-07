@@ -7,7 +7,6 @@ from dataclasses import dataclass, field
 from typing import ClassVar
 
 from agent_comms.nominal.declared_family import DeclaredFamily
-from acp.schema import PlanEntry
 
 
 class PriorPlanStatus(ABC):
@@ -110,7 +109,7 @@ class PlanItem:
         return cls(content, priority, PlanStatus.member_named(status))
 
 
-def decode_plan(entries: list[PlanEntry]) -> list[PlanItem]:
+def decode_plan(entries) -> list[PlanItem]:
     """Consume SDK-validated ACP entries; subsequent consumers trust these items."""
     return [PlanItem.from_acp(entry.content, entry.priority, entry.status) for entry in entries]
 

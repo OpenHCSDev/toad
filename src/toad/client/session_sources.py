@@ -9,14 +9,15 @@ in `toad.session_presentation`; Qt uses these directly.
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from collections.abc import Callable
 from functools import partial
 
 from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_presentation import EnsuringSessionLoadPlan
 
-from toad.acp.agent import Agent
 from toad.agent_binding import NoAgentConnection
 from toad.core import events as core_events
 from toad.client.connection import Observing
@@ -27,6 +28,23 @@ from toad.goal_controls import GoalSource
 from toad.submission_queue import BusQueueSource, NativeQueueSource, QueueSource
 from toad.transcript_publication import CanonicalSourcePublication
 from toad.transcript_scope import MailboxSent, TranscriptView
+
+
+class AgentFactory(
+    DeclaredFamily,
+    affix="AgentFactory",
+    discovery_package="toad.acp.agent",
+):
+    """ACP agent constructor discovered only when spawning a local ACP agent."""
+
+    @classmethod
+    def active(cls) -> type[AgentFactory]:
+        factory, = cls.members_with(cls)
+        return factory
+
+    @classmethod
+    @abstractmethod
+    def create(cls, project_root, agent_def, session_id, session_pk, *, app_events, transcripts): ...
 
 
 class SessionSources(ConversationSources, NativeQueueSource):
@@ -92,7 +110,7 @@ class SessionSources(ConversationSources, NativeQueueSource):
         """The launch's agent, resuming the view's session when it names one, borrowing the
         processes other sessions already run."""
         app = conversation.app
-        agent = Agent(
+        agent = AgentFactory.active().create(
             conversation.project_path.path,
             conversation.launch.require_agent(),
             conversation._agent_session_id,

@@ -750,12 +750,32 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         moving = bool(shown) and self.clock.enabled and self.isVisible()
         leaving = [(rect, self.grab(rect)) for mode, rect in shown.items()
                    if moving and mode not in modes and rect.isValid()]
-        while self.count():
-            self.removeTab(0)
-        for title, mode in entries:
-            index = self.addTab(title)
-            self.setTabData(index, mode)
-            self.setTabButton(index, QTabBar.ButtonPosition.RightSide, self._make_close_button(mode))
+        # Reconcile in-place with updates paused so batch-restoring or reordering tabs
+        # skips intermediate Qt layouts/repaints and preserves existing close buttons.
+        updates_were_enabled = self.updatesEnabled()
+        if updates_were_enabled:
+            self.setUpdatesEnabled(False)
+        try:
+            for index in range(self.count() - 1, -1, -1):
+                if self.tabData(index) not in modes:
+                    self.removeTab(index)
+            for target_index, (title, mode) in enumerate(entries):
+                existing_index = next(
+                    (i for i in range(target_index, self.count()) if self.tabData(i) == mode),
+                    None,
+                )
+                if existing_index is None:
+                    index = self.insertTab(target_index, title)
+                    self.setTabData(index, mode)
+                    self.setTabButton(index, QTabBar.ButtonPosition.RightSide, self._make_close_button(mode))
+                else:
+                    if existing_index != target_index:
+                        self.moveTab(existing_index, target_index)
+                    if self.tabText(target_index) != title:
+                        self.setTabText(target_index, title)
+        finally:
+            if updates_were_enabled:
+                self.setUpdatesEnabled(True)
         if moving:
             for mode in modes - set(shown):
                 self.growing[mode] = TabGrowth(self, mode)
@@ -769,7 +789,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         without dead horizontal padding next to the title."""
         container = QWidget(self)
         container.setObjectName("tab-close-slot")
-        container.setStyleSheet("QWidget#tab-close-slot { background: transparent; }")
+        container.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         layout = QHBoxLayout(container)
         btn_w, btn_h, slot_w = self._close_slot_metrics()
         layout.setContentsMargins(0, 0, self.scaled_tab_gap(), 0)

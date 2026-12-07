@@ -16,12 +16,39 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import ClassVar
 
-from acp import schema
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import boundary_decoder
-from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from toad.answer import Ask
+
+
+class ElicitationBridge(
+    DeclaredFamily,
+    affix="ElicitationBridge",
+    discovery_package="toad.acp.elicitation_dialog",
+):
+    """ACP elicitation schema bridge, discovered lazily when an elicitation form arrives."""
+
+    @classmethod
+    def active(cls) -> type[ElicitationBridge]:
+        bridge, = cls.members_with(cls)
+        return bridge
+
+    @classmethod
+    @abstractmethod
+    def option_from_raw(cls, raw: object) -> DialogOption | None: ...
+
+    @classmethod
+    @abstractmethod
+    def spec_from_elicitation(cls, message: str, requested_schema: object) -> DialogSpec: ...
+
+    @classmethod
+    @abstractmethod
+    def is_elicitation_schema(cls, source: object) -> bool: ...
+
+    @classmethod
+    @abstractmethod
+    def encode_outcome(cls, outcome: DialogOutcome) -> object: ...
 
 
 @dataclass(frozen=True)
@@ -37,12 +64,6 @@ class DialogOption:
     def from_raw(cls, raw: object) -> DialogOption:
         if isinstance(raw, cls):
             return raw
-        if isinstance(raw, schema.EnumOption):
-            return cls(
-                label=raw.title,
-                value=raw.const,
-                description=raw.description or "",
-            )
         if isinstance(raw, str):
             return cls(label=raw, value=raw)
         if isinstance(raw, Mapping):
@@ -65,6 +86,9 @@ class DialogOption:
             )
             description = str(raw.get("description") or "")
             return cls(label=label, value=value, description=description)
+        bridged = ElicitationBridge.active().option_from_raw(raw)
+        if bridged is not None:
+            return bridged
         text = str(raw)
         return cls(label=text, value=text)
 
@@ -267,9 +291,9 @@ class DialogOutcome(DeclaredFamily, affix="DialogOutcome"):
 
     accepted: ClassVar[bool] = False
 
-    @abstractmethod
-    def to_elicitation_response(self) -> schema.CreateElicitationResponse:
+    def to_elicitation_response(self) -> object:
         """Encode this outcome for ACP `elicitation/create`."""
+        return ElicitationBridge.active().encode_outcome(self)
 
     def requests(self, form):
         """What this outcome sends for a question a thread asks (`AskedForm`): closing the dialog
@@ -282,140 +306,19 @@ class DialogAccepted(DialogOutcome):
     values: dict[str, object]
     accepted: ClassVar[bool] = True
 
-    def to_elicitation_response(self) -> schema.AcceptElicitationResponse:
-        content = {key: value for key, value in self.values.items() if value is not None}
-        return schema.AcceptElicitationResponse(action="accept", content=content)
-
     def requests(self, form):
         return (form.accepted({key: value for key, value in self.values.items() if value is not None}),)
 
 
 @dataclass(frozen=True)
 class DialogDeclined(DialogOutcome):
-    def to_elicitation_response(self) -> schema.DeclineElicitationResponse:
-        return schema.DeclineElicitationResponse(action="decline")
-
     def requests(self, form):
         return (form.declined(),)
 
 
 @dataclass(frozen=True)
 class DialogCancelled(DialogOutcome):
-    def to_elicitation_response(self) -> schema.CancelElicitationResponse:
-        return schema.CancelElicitationResponse(action="cancel")
-
-
-class MultiSelectItemsDecoder(MroDispatch):
-    """Decode ACP multi-select items into `DialogOption` tuples by schema class."""
-
-    @handles(schema.TitledMultiSelectItems)
-    def titled(self, items: schema.TitledMultiSelectItems) -> tuple[DialogOption, ...]:
-        return tuple(DialogOption.from_raw(option) for option in items.any_of)
-
-    @handles(schema.StringMultiSelectItems)
-    def untitled(self, items: schema.StringMultiSelectItems) -> tuple[DialogOption, ...]:
-        return tuple(DialogOption(label=value, value=value) for value in items.enum)
-
-    @handles(schema.OtherMultiSelectItems)
-    def other(self, items: schema.OtherMultiSelectItems) -> tuple[DialogOption, ...]:
-        return ()
-
-
-class ElicitationFieldDecoder(MroDispatch):
-    """Decode ACP `ElicitationSchema` property schemas into `DialogField` members."""
-
-    items_decoder: ClassVar[MultiSelectItemsDecoder] = MultiSelectItemsDecoder()
-
-    @handles(schema.ElicitationStringPropertySchema)
-    def string_field(
-        self, prop: schema.ElicitationStringPropertySchema, name: str, required: bool,
-    ) -> DialogField:
-        title = prop.title or name
-        description = prop.description or ""
-        if prop.one_of:
-            options = tuple(DialogOption.from_raw(option) for option in prop.one_of)
-            return SingleSelectDialogField(
-                name=name, title=title, description=description, required=required,
-                options=options, default=prop.default,
-            )
-        if prop.enum:
-            options = tuple(DialogOption(label=value, value=value) for value in prop.enum)
-            return SingleSelectDialogField(
-                name=name, title=title, description=description, required=required,
-                options=options, default=prop.default,
-            )
-        return TextDialogField(
-            name=name, title=title, description=description, required=required,
-            default=prop.default or "",
-            min_length=prop.min_length, max_length=prop.max_length, pattern=prop.pattern,
-        )
-
-    @handles(schema.ElicitationMultiSelectPropertySchema)
-    def multiselect_field(
-        self, prop: schema.ElicitationMultiSelectPropertySchema, name: str, required: bool,
-    ) -> DialogField:
-        options = next(self.items_decoder.handlers_for(prop.items))(prop.items)
-        return MultiSelectDialogField(
-            name=name,
-            title=prop.title or name,
-            description=prop.description or "",
-            required=required,
-            options=options,
-            default=tuple(prop.default or ()),
-            min_items=prop.min_items,
-            max_items=prop.max_items,
-        )
-
-    @handles(schema.ElicitationBooleanPropertySchema)
-    def boolean_field(
-        self, prop: schema.ElicitationBooleanPropertySchema, name: str, required: bool,
-    ) -> DialogField:
-        return ConfirmDialogField(
-            name=name,
-            title=prop.title or name,
-            description=prop.description or "",
-            required=required,
-            default=bool(prop.default) if prop.default is not None else False,
-        )
-
-    @handles(schema.ElicitationIntegerPropertySchema)
-    def integer_field(
-        self, prop: schema.ElicitationIntegerPropertySchema, name: str, required: bool,
-    ) -> DialogField:
-        return NumberDialogField(
-            name=name,
-            title=prop.title or name,
-            description=prop.description or "",
-            required=required,
-            default=prop.default,
-            integer=True,
-            minimum=float(prop.minimum) if prop.minimum is not None else None,
-            maximum=float(prop.maximum) if prop.maximum is not None else None,
-        )
-
-    @handles(schema.ElicitationNumberPropertySchema)
-    def number_field(
-        self, prop: schema.ElicitationNumberPropertySchema, name: str, required: bool,
-    ) -> DialogField:
-        return NumberDialogField(
-            name=name,
-            title=prop.title or name,
-            description=prop.description or "",
-            required=required,
-            default=prop.default,
-            integer=False,
-            minimum=prop.minimum,
-            maximum=prop.maximum,
-        )
-
-    @handles(schema.ElicitationOtherPropertySchema)
-    def other_field(
-        self, prop: schema.ElicitationOtherPropertySchema, name: str, required: bool,
-    ) -> DialogField:
-        return TextDialogField(name=name, title=name, required=required)
-
-
-_ELICITATION_DECODER = ElicitationFieldDecoder()
+    pass
 
 
 @dataclass(frozen=True)
@@ -437,16 +340,9 @@ class DialogSpec:
     def from_elicitation(
         cls,
         message: str,
-        requested_schema: schema.ElicitationSchema,
+        requested_schema: object,
     ) -> DialogSpec:
-        required = set(requested_schema.required or ())
-        fields = tuple(
-            next(_ELICITATION_DECODER.handlers_for(prop))(prop, name, name in required)
-            for name, prop in requested_schema.properties.items()
-        )
-        title = requested_schema.title or message or "Input requested"
-        detail = requested_schema.description or (message if requested_schema.title else "")
-        return cls(title=title, message=detail, fields=fields)
+        return ElicitationBridge.active().spec_from_elicitation(message, requested_schema)
 
     @classmethod
     def from_questions(
@@ -515,18 +411,14 @@ class DialogSpec:
             return source
         if isinstance(source, Ask):
             return cls.from_ask(source)
-        if isinstance(source, schema.ElicitationSchema):
-            return cls.from_elicitation(source.title or "", source)
         if isinstance(source, str):
             return cls.parse(json.loads(source))
         if isinstance(source, Mapping):
             if "requestedSchema" in source or "requested_schema" in source:
                 raw_schema = source.get("requestedSchema") or source.get("requested_schema")
-                elicitation = schema.ElicitationSchema.model_validate(raw_schema)
-                return cls.from_elicitation(str(source.get("message") or ""), elicitation)
+                return cls.from_elicitation(str(source.get("message") or ""), raw_schema)
             if "properties" in source and isinstance(source["properties"], Mapping):
-                elicitation = schema.ElicitationSchema.model_validate(source)
-                return cls.from_elicitation(str(source.get("message") or ""), elicitation)
+                return cls.from_elicitation(str(source.get("message") or ""), source)
             if "questions" in source and isinstance(source["questions"], Sequence):
                 return cls.from_questions(
                     source["questions"],
@@ -539,6 +431,8 @@ class DialogSpec:
                     title=str(source.get("title") or ""),
                     message=str(source.get("message") or ""),
                 )
+        if ElicitationBridge.active().is_elicitation_schema(source):
+            return cls.from_elicitation(source.title or "", source)
         raise ValueError(f"Unsupported interactive dialog payload: {type(source).__name__}")
 
 

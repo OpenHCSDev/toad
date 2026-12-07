@@ -13,10 +13,7 @@ from agent_comms.messaging.sent_message import (
     PublishedSentMessage,
 )
 from agent_comms.transcript.transcript_events import TranscriptCoverage, TranscriptEvent
-from agent_comms.transcript.transcripts import (
-    NativeCommittedPrefix,
-    TranscriptReadIdentity,
-)
+from agent_comms.transcript.transcript_wire import NativeCommittedPrefix, TranscriptReadIdentity
 
 
 @dataclass(frozen=True)

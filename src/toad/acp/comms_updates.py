@@ -41,7 +41,7 @@ from agent_comms.registry.thread_presentation import (
     NoThreadPresentation,
     ThreadPresentation,
 )
-from agent_comms.transcript.transcripts import NativeCommittedPrefix
+from agent_comms.transcript.transcript_wire import NativeCommittedPrefix
 from agent_comms.transport.tools.reads import OwnerGoalRead
 from agent_comms.ui_model.observation import ReadOwnerOperation
 from metaclass_registry.mro_dispatch import MroDispatch, handles
@@ -49,6 +49,7 @@ from metaclass_registry.mro_dispatch import MroDispatch, handles
 from toad.acp.client_session import ClientSessionRequest, OwnerRequest
 from toad.acp.context_measurement import ContextMeasurement
 from toad.acp.sdk_boundary import DecodeCommsMetadataTask
+from toad.client.thread_read import SettledThreadRead, ThreadRead, ThreadReadOutcome
 from toad.core import events as core_events
 from toad.core.events import InputDispositionsChanged, RequestAgentFail
 from toad.live_output import CompleteResponseStream, ResponseStream
@@ -300,34 +301,6 @@ class OwnerSnapshotConsumer(CommsUpdateConsumer):
         if not self.agent.matches_source(root, thread.incarnation):
             raise ValueError("Turn snapshot belongs to another original thread source")
         self.turn_changed(TurnChangedUpdate(turn_state))
-
-
-class ThreadReadOutcome:
-    """A status read may publish only while its captured source still holds."""
-
-    def present(self, consumer) -> None:
-        """Expired observations leave the newer session's presentation alone."""
-
-
-@dataclass(frozen=True)
-class SettledThreadRead(ThreadReadOutcome):
-    presentation: ThreadPresentation
-
-    def present(self, consumer) -> None:
-        consumer(self.presentation)
-
-
-class ThreadRead:
-    """A presentation read, with settlement owned by its captured source."""
-
-    def settle(self, presentation: ThreadPresentation) -> ThreadReadOutcome:
-        return SettledThreadRead(presentation)
-
-    async def goal_snapshot(self, transcripts) -> GoalSnapshot:
-        return GoalSnapshot(NoGoal(), IdleGoalExecution())
-
-    async def reconcile(self, transcripts) -> None:
-        """An uncaptured read has no owner snapshot to reconcile."""
 
 
 class PendingThreadRead(OwnerSnapshotConsumer, ThreadRead):

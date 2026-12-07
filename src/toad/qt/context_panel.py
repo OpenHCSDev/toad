@@ -43,6 +43,7 @@ from toad.thread_identity import SessionIdentity
 from toad.thread_sidebar_declarations import ContextSidebarPanel
 from toad.qt.metrics import UiGap
 from toad.qt.sidebar_tree import QtDisclosureTree
+from toad.qt.placement import DeferredSidebarPanel
 from toad.qt.tap_flash import QtPushButton
 
 
@@ -330,3 +331,12 @@ class QtContextExplorer(ContextInspectionReader, SessionPanel, QWidget, metaclas
         model: ContextNode | None = item.data(0, Qt.ItemDataRole.UserRole)
         if model is not None:
             self.intent.expanded.discard(model.key)
+
+
+class ContextPanelDeferredSidebarPanel(DeferredSidebarPanel):
+    @classmethod
+    def build(cls, pane) -> QtContextExplorer:
+        panel = QtContextExplorer(pane.app, pane._context_intents, pane)
+        panel.setVisible(False)
+        panel.bind(pane._view)
+        return panel

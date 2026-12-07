@@ -7,12 +7,9 @@ from abc import abstractmethod
 from collections.abc import Awaitable, Callable
 from typing import ClassVar
 
-from acp.exceptions import RequestError
 from agent_comms.acp_extension import QueueScope
-from agent_comms.errors import RelationViolationError, RouteChangedError, UnregisteredThreadError
 from metaclass_registry import AbstractHooksMeta
 
-from toad.acp.queue_attachment import QueueActionRefused
 from toad.client.line_blocks import SpanColumns
 from toad.submission_queue import QueueEvidence
 
@@ -29,8 +26,6 @@ class QueueInspectionOwner(metaclass=AbstractHooksMeta):
     """The selected conversation's queue and delivery status, and its two actions: read from
     the submissions owner's queue source, settled by publishing the pending queue."""
 
-    refusals = (QueueActionRefused, RequestError, RelationViolationError,
-                RouteChangedError, UnregisteredThreadError)
     heading: ClassVar[str] = "Queue and delivery"
     unavailable_note: ClassVar[str] = (
         "Editing, deleting and reordering individual queued messages isn't available here.")
@@ -52,7 +47,7 @@ class QueueInspectionOwner(metaclass=AbstractHooksMeta):
     async def apply_action(self, action: Callable[[QueueEvidence, QueueScope], Awaitable[None]]) -> None:
         try:
             await action(self.evidence, self.scope)
-        except self.refusals as error:
+        except self.source.refusals(self.evidence) as error:
             self.show_queue_error(str(error))
             return
         self.submissions.publish_pending()

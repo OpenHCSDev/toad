@@ -18,8 +18,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
-from toad.acp.comms_updates import ThreadRead
-from toad.agent import AgentBase
+from toad.client.thread_read import ThreadRead
 from toad.agent_binding import AgentConnection
 
 
@@ -35,10 +34,10 @@ class ConversationSessionBinding(Protocol):
     def bind_agent(self, agent: AgentConnection) -> None:
         """Attach this view to an agent connection as its presenter."""
 
-    def apply_bound_agent(self, agent: AgentBase) -> None:
+    def apply_bound_agent(self, agent: AgentConnection) -> None:
         """Project `agent`'s model/context/goal state onto the bound view."""
 
-    def agent_connected(self, agent: AgentBase) -> None:
+    def agent_connected(self, agent: AgentConnection) -> None:
         """Flash a connection notice and record a usage milestone."""
 
     def arm_thread_read(self) -> None:

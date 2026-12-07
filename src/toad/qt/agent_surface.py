@@ -29,6 +29,7 @@ from toad.permission_presentation import (
     DiffPermissionPresentation,
     InlinePermissionPresentation,
 )
+from toad.qt.conversation import DeferredQtSurface
 from toad.qt.history import QtHistoryWindow
 from toad.qt.transcript_fragments import QtToolTranscriptFragment
 from toad.qt.live_turn import QtLiveBlock
@@ -215,3 +216,15 @@ def subscribe_agent(observer, events: CoreEventStream):
         AgentEventSubscription, callback=observer.consume_handlers))
     observer._core_subscriptions.add(subscription)
     return subscription
+
+
+class AcpDeferredQtSurface(DeferredQtSurface):
+    """Live ACP surface factory discovered on first ACP agent bind."""
+
+    @classmethod
+    def surface(cls, view, events) -> QtSurfaceBinding:
+        return QtSurfaceBinding(view, events)
+
+    @classmethod
+    def subscribe(cls, view, events):
+        return subscribe_agent(view, events)

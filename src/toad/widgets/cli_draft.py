@@ -4,7 +4,7 @@ from functools import partial
 
 from agent_comms.execution.transcript_sources import DraftFold
 from agent_comms.transcript.transcript_drafts import NoDraft
-from agent_comms.transcript.transcripts import TranscriptReadIdentity
+from agent_comms.transcript.transcript_wire import TranscriptReadIdentity
 from metaclass_registry.mro_dispatch import handles
 from textual._measurement import INDEPENDENT_HEIGHT, height_dependency
 from textual._paint_state import PaintState

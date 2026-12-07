@@ -21,6 +21,7 @@ from toad.core import events as core_events
 from toad.plan import PlanItem, PlanView
 from toad.qt.session_panel import SessionPanel
 from toad.qt.metrics import UiGap, delete_layout_widgets
+from toad.qt.placement import DeferredSidebarPanel
 from toad.thread_sidebar_declarations import PlanSidebarPanel
 
 
@@ -101,3 +102,12 @@ class QtPlan(PlanView, SessionPanel, QWidget):
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt virtual method name
         self._drop_subscription()
         super().closeEvent(event)
+
+
+class PlanPanelDeferredSidebarPanel(DeferredSidebarPanel):
+    @classmethod
+    def build(cls, pane) -> QtPlan:
+        panel = QtPlan(pane)
+        panel.setVisible(False)
+        panel.bind(pane._view)
+        return panel

@@ -118,7 +118,8 @@ def load_client():
     The first frame is up by now. The APK's closure and its checks load it through this
     same call, so what they bundle and check is what runs. Answers the function that
     serves the held bus."""
-    from toad.qt.android_bus import serve_held
+    with HEAP.loading():
+        from toad.qt.android_bus import serve_held
 
     return serve_held
 

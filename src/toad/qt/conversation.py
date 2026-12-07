@@ -11,6 +11,7 @@ commands it offers.
 """
 from __future__ import annotations
 
+from abc import abstractmethod
 import asyncio
 import inspect
 from collections.abc import Callable
@@ -19,6 +20,7 @@ from functools import partial
 
 import shiboken6
 from textual.content import Content
+from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.registry.thread_presentation import NoThreadPresentation, ThreadPresentation
 from agent_comms.ui_model.message_category import all_categories
 from metaclass_registry.mro_dispatch import MroDispatch
@@ -29,7 +31,6 @@ from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from toad.agent_binding import AgentConnection, NoAgentConnection
 from toad.agent_turn_events import AgentTurnEvents
 from toad.answer import Ask
-from toad.qt.agent_surface import QtSurfaceBinding, subscribe_agent
 from toad.qt.metrics import UiGap
 from toad.client.agent_bound import ObservedAgentBinding
 from toad.client.category_selection import CategorySelection
@@ -67,6 +68,27 @@ from toad.view_actions import ViewAction
 from toad.client import platform as toad_platform
 from toad.transcript_scope import TranscriptScope, TranscriptView
 from toad.qt.workspace_frame import QtWorkspaceHosted
+
+
+class DeferredQtSurface(
+    DeclaredFamily,
+    affix="DeferredQtSurface",
+    discovery_package="toad.qt.agent_surface",
+):
+    """Live ACP surface factory discovered only when an ACP agent binds to a Qt view."""
+
+    @classmethod
+    def active(cls) -> type[DeferredQtSurface]:
+        surface, = cls.members_with(cls)
+        return surface
+
+    @classmethod
+    @abstractmethod
+    def surface(cls, view: QtConversation, events) -> object: ...
+
+    @classmethod
+    @abstractmethod
+    def subscribe(cls, view: QtConversation, events) -> object: ...
 
 
 class ComposerPlaceholder(QWidget):
@@ -358,14 +380,14 @@ class QtConversation(
         """The agent this view runs (`SessionScope.operational_binding`)."""
         return self.agent_binding
 
-    def agent_surface(self, events) -> QtSurfaceBinding:
+    def agent_surface(self, events):
         """The surface the bound agent presents its tools, permissions and terminals on."""
-        return QtSurfaceBinding(self, events)
+        return DeferredQtSurface.active().surface(self, events)
 
     def subscribe_agent(self, events):
         """Receive the bound agent's whole stream on Qt's loop, through this view's own
         declared handlers (`AgentTurnEvents` and the view's own)."""
-        return subscribe_agent(self, events)
+        return DeferredQtSurface.active().subscribe(self, events)
 
     def publish_core(self, event) -> None:
         """Textual publishes a conversation's own events to its message pump, where its

@@ -25,6 +25,7 @@ from toad.client.platform import host
 from toad.client.session_tracker import SessionDetails
 from toad.transcript_scope import TranscriptScope
 
+from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.ui_model.delivery import DeliveryView
 from toad.command_catalog import AddressesItsThread
 from toad.client.draft_fragments import DRAFT_FRAGMENTS
@@ -35,7 +36,6 @@ from toad.qt.bound_view import QtBoundViewHost
 from toad.qt.composer import Composer
 from toad.qt.conversation import QtConversation
 from toad.qt.goal import QtGoalBar
-from toad.qt.model_selection import QtThreadModelChoiceDialog, QtThreadModelSelection
 from toad.qt.transcript_fragments import QT_FRAGMENT_CLASSES
 from toad.qt.composer_strip import OperationalThreadStrip
 from toad.qt.prompt_stack import QtInputDeliveryDetails
@@ -46,6 +46,23 @@ from toad.transcript_publication import BoundView
 
 if TYPE_CHECKING:
     from toad.qt.window import QtToadApp
+
+
+class DeferredModelPicker(
+    DeclaredFamily,
+    affix="DeferredModelPicker",
+    discovery_package="toad.qt.model_selection",
+):
+    """Thread model picker dialog factory discovered on first open."""
+
+    @classmethod
+    def active(cls) -> type[DeferredModelPicker]:
+        picker, = cls.members_with(cls)
+        return picker
+
+    @classmethod
+    @abstractmethod
+    def create_dialog(cls, state: ThreadModelState, scope: str, app: QtToadApp) -> QDialog: ...
 
 
 class QtThreadView(
@@ -79,15 +96,15 @@ class QtThreadView(
     """The title row every thread view shows at the top of its column."""
     question: QtQuestion | None = None
     interactive_dialog: QtInteractiveDialog | None = None
-    _model_dialog: QtThreadModelChoiceDialog | None = None
+    _model_dialog: QDialog | None = None
 
-    def open_model_picker(self, state: ThreadModelState) -> QtThreadModelSelection:
+    def open_model_picker(self, state: ThreadModelState):
         """Qt's picker over Core's state for this thread: one dialog at a time."""
         if self._model_dialog is not None and shiboken6.isValid(self._model_dialog):
             self._model_dialog.raise_()
             self._model_dialog.activateWindow()
             return self._model_dialog.selection
-        dialog = QtThreadModelChoiceDialog(state, self.model_history_scope, self.app)
+        dialog = DeferredModelPicker.active().create_dialog(state, self.model_history_scope, self.app)
         self._model_dialog = dialog
         dialog.finished.connect(self._model_dialog_finished)
         dialog.open_picker()

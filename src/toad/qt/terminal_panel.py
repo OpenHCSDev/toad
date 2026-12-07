@@ -24,6 +24,7 @@ from ui_theme.scheme import (
 
 from toad.client.terminal_panel import TerminalPanelView
 from toad.qt.metrics import UiGap
+from toad.qt.placement import DeferredSidebarPanel
 from toad.thread_sidebar_declarations import TerminalSidebarPanel, ThreadSidebarPanelBody
 
 _SPECIAL_KEYS: dict[Qt.Key, str] = {
@@ -157,3 +158,12 @@ class QtTerminalPanel(ThreadSidebarPanelBody, TerminalPanelView, QWidget):
         self.screen_view.setPlainText(text)
         if at_bottom:
             bar.setValue(bar.maximum())
+
+
+class TerminalPanelDeferredSidebarPanel(DeferredSidebarPanel):
+    @classmethod
+    def build(cls, pane) -> QtTerminalPanel:
+        panel = QtTerminalPanel(pane.app, pane)
+        panel.setVisible(False)
+        panel.bind(pane._view)
+        return panel

@@ -2,10 +2,7 @@ import asyncio
 from functools import partial
 from typing import Literal
 
-from agent_comms.messaging.historical_views import (
-    AllHistoricalSenders,
-    NamedHistoricalSender,
-)
+from agent_comms.messaging.historical_wire import AllHistoricalSenders, NamedHistoricalSender
 from agent_comms.projects.checkouts import Checkout
 from metaclass_registry.mro_dispatch import handles
 from formbridge.key_declarations import TextEntryMode

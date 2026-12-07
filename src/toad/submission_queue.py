@@ -9,6 +9,7 @@ from functools import cached_property
 from typing import ClassVar
 
 from agent_comms.acp_extension import NoQueueScope, QueueScope
+from agent_comms.errors import RelationViolationError, RouteChangedError, UnregisteredThreadError
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal.field_codec import ThreadLookup
@@ -62,6 +63,17 @@ class QueueSource(ABC):
     """The source selects its capability; the actual presentation owns native facts."""
 
     preview_limit: ClassVar[int] = SubmittingTexts.preview_limit
+    base_refusals: ClassVar[tuple[type[Exception], ...]] = (
+        QueueActionRefused,
+        RelationViolationError,
+        RouteChangedError,
+        UnregisteredThreadError,
+    )
+
+    def refusals(self, evidence: QueueEvidence | None = None) -> tuple[type[Exception], ...]:
+        if evidence is None:
+            return self.base_refusals
+        return (*self.base_refusals, *evidence.presentation.agent.prompt_refusals)
 
     def capture_queue_observing(
         self, transcript: Callable[[Callable[[], Observing]], Observing],

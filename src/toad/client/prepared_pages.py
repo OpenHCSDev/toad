@@ -17,14 +17,11 @@ from agent_comms.execution.transcript_sources import (
     TranscriptCursor,
     UnreadTranscriptCursor,
 )
-from agent_comms.messaging.historical_views import (
-    ConversationObservation,
-    UnobservedConversation,
-)
+from agent_comms.messaging.historical_wire import ConversationObservation, UnobservedConversation
 from agent_comms.messaging.message_page import MessagePage
 from agent_comms.messaging.sent_message import OutgoingMessageReference
 from agent_comms.nominal.field_codec import ContentExclude, FieldCodec
-from agent_comms.transcript.transcripts import TranscriptPage
+from agent_comms.transcript.transcript_wire import TranscriptPage
 from agent_comms.ui_model.message_category import MessageCategory
 
 from toad.client.commands import NoTargetContext

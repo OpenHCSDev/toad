@@ -46,7 +46,7 @@ from agent_comms.messaging.display_references import (
     RegistryReferenceSource,
     UnavailableReferences,
 )
-from agent_comms.messaging.historical_views import HistoricalSenders, HistoricalThread
+from agent_comms.messaging.historical_wire import HistoricalSenders, HistoricalThread
 from agent_comms.messaging.message_notification import MessageNotification
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.revision_views import (
@@ -54,6 +54,7 @@ from agent_comms.messaging.revision_views import (
     RegistrationsView,
     StatusView,
 )
+from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.presentation import NoRevision, ReadState
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_document import (
@@ -92,7 +93,6 @@ from agent_comms.ui_model.observation import (
     SidebarUnreadable,
     StopSidebar,
     StopTeamHud,
-    TeamHudObserved,
     TeamHudUnreadable,
     ThreadsObserved,
     ViewsRetired,
@@ -115,7 +115,6 @@ from toad.core.events import (
     ObservedServiceChanged,
     OpenTabsChanged,
     SidebarPresented,
-    TeamHudChanged,
     TeamHudFailed,
     ThreadInterestUpdate,
     ThreadRowsChanged,
@@ -1261,6 +1260,18 @@ class RemoteAnsweringReads(AnsweringReads, RemoteObserving, answers_for=RemoteOb
     pass
 
 
+class DeferredObservationHandler(
+    DeclaredFamily,
+    affix="ObservationHandler",
+    discovery_package="toad.client.team_board",
+):
+    """Observation handlers discovered on first arrival so team-board types stay off cold start."""
+
+    @classmethod
+    @abstractmethod
+    def handle(cls, access: CoordinationAccess, result: Observed, observed: Observing) -> None: ...
+
+
 class CoordinationAccess(MroDispatch):
     """A validated Core route owns cached access, observations and UI write checks."""
 
@@ -1365,13 +1376,13 @@ class CoordinationAccess(MroDispatch):
         if result.revision.changed_since(ExternalTranscriptsView(), previous):
             self.events.publish(ExternalTranscriptChanged())
 
-    @handles(TeamHudObserved)
-    def team_hud_observed(self, result: TeamHudObserved, observed: Observing) -> None:
-        self.events.publish(TeamHudChanged(result.cut))
-
     @handles(TeamHudUnreadable)
     def team_hud_unreadable(self, result: TeamHudUnreadable, observed: Observing) -> None:
         self.events.publish(TeamHudFailed(result.error))
+
+    @handles(Observed)
+    def deferred_observed(self, result: Observed, observed: Observing) -> None:
+        DeferredObservationHandler.member_named(result.declared_name).handle(self, result, observed)
 
     @handles(SidebarObserved)
     def sidebar_observed(self, result: SidebarObserved, observed: Observing) -> None:

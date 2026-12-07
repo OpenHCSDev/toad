@@ -1,7 +1,9 @@
 """Specification-spelled reasons and statuses own toolkit independent facts."""
+from __future__ import annotations
+
+from collections.abc import Callable
 from dataclasses import dataclass
 
-from acp.schema import ToolCall
 from agent_comms.acp_tool_action import AcpToolAction
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.transcript.transcript_events import (
@@ -20,6 +22,19 @@ from toad.client.line_blocks import (
     ToolVerbRole,
     WorkingRole,
 )
+
+
+@dataclass
+class RecordedToolCall:
+    """Recorded transcript tool-call carrier, avoiding ACP Pydantic schema import on Comms views."""
+
+    tool_call_id: str
+    title: str
+    kind: str | None = None
+    status: str | None = "completed"
+    raw_input: object = None
+    content: tuple[object, ...] = ()
+    locations: tuple[object, ...] = ()
 
 
 class StopReason(DeclaredFamily, affix='StopReason'):
@@ -58,10 +73,10 @@ class UnreportedStopReason(StopReason, declared_name=None):
 
 @dataclass(frozen=True)
 class ToolCallStatus(MroDispatch, DeclaredFamily, affix='ToolCallStatus'):
-    call: ToolCall
+    call: object
 
     @classmethod
-    def from_acp(cls, call: ToolCall):
+    def from_acp(cls, call: object):
         kind = cls.member_named(call.status) if call.status else PendingToolCallStatus
         return kind(call)
 
@@ -73,8 +88,8 @@ class ToolCallStatus(MroDispatch, DeclaredFamily, affix='ToolCallStatus'):
         borrow the final ACP state, including an end without its earlier start.
         """
         first = events[0]
-        call = ToolCall(tool_call_id=first.tool_call_id, title=first.title,
-                        kind=AcpToolAction.kind(first.kind), status='completed')
+        call = RecordedToolCall(tool_call_id=first.tool_call_id, title=first.title,
+                                kind=AcpToolAction.kind(first.kind), status='completed')
         consumer = cls(call)
         for event in events:
             consumer.dispatch_sync(event)

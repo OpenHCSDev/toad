@@ -18,12 +18,11 @@ from agent_comms.acp_extension import (
 from agent_comms.acp_extension import AgentCommsUpdate
 from agent_comms.acp_extension import RequestFailedUpdate
 from agent_comms.messaging.sent_message import AssignedSourceIdentity
-from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId, PathText
+from agent_comms.nominal.declared_family import DeclaredFamily
+from agent_comms.nominal.field_codec import AcpSessionId, FieldRepresentation, NoAcpSessionId, PathText
 from agent_comms.presentation import ReadState
-from agent_comms.team.team_hud import TeamBoardCut, TeamHud
 
 from toad.acp.attachment_presentation import CursorPresentation, QueuePresentation
-from toad.acp.sdk_boundary import ToolCallWire
 from toad.acp.status import ToolCallStatus
 from toad.core.link_context_changed import (
     CoreEvent,
@@ -97,6 +96,47 @@ class Plan(CoreEvent):
     """An ordered snapshot of the original accepted plan items."""
 
     entries: list[PlanItem]
+
+
+class ToolCallWireBackend(
+    DeclaredFamily,
+    affix="ToolCallWireBackend",
+    discovery_package="toad.acp.sdk_boundary",
+):
+    """ACP SDK codec backing `ToolCallWire`, discovered on first wire encode/decode."""
+
+    @classmethod
+    def active(cls) -> type[ToolCallWireBackend]:
+        backend, = cls.members_with(cls)
+        return backend
+
+    @classmethod
+    @abstractmethod
+    def encode(cls, value: ToolCallStatus) -> object: ...
+
+    @classmethod
+    @abstractmethod
+    def decode(cls, value: object) -> ToolCallStatus: ...
+
+    @classmethod
+    @abstractmethod
+    def schema(cls) -> dict: ...
+
+
+class ToolCallWire(FieldRepresentation):
+    """The SDK's status selects its existing nominal owner once at ingress."""
+
+    @classmethod
+    def encode(cls, value: ToolCallStatus) -> object:
+        return ToolCallWireBackend.active().encode(value)
+
+    @classmethod
+    def decode(cls, value: object) -> ToolCallStatus:
+        return ToolCallWireBackend.active().decode(value)
+
+    @classmethod
+    def schema(cls) -> dict:
+        return ToolCallWireBackend.active().schema()
 
 
 @dataclass(frozen=True)
@@ -177,13 +217,6 @@ class CoordinationObserved(CoalescingEvent):
 @dataclass(frozen=True)
 class SidebarPresented(CoalescingEvent):
     """The sidebar's current observation is ready for every view of its counts."""
-
-
-@dataclass(frozen=True)
-class TeamHudChanged(CoalescingEvent):
-    """The atomic board cut and the recipient identities changed in it."""
-
-    cut: TeamBoardCut
 
 
 @dataclass(frozen=True)

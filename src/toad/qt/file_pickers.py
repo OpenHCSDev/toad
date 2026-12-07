@@ -24,6 +24,7 @@ from toad.client.message_file_links import file_size
 from toad.client.message_files import FileSearch, MessagePromptComposer
 from toad.client.project_paths import ProjectPathSearch
 from toad.prompt_actions import AttachFileAction
+from toad.qt.composer import DeferredFilePickers
 from toad.qt.presented_window import PresentedWindow
 
 MAX_COMPRESSIBLE_IMAGE_BYTES = 4 * MAX_MESSAGE_FILE_BYTES
@@ -179,3 +180,17 @@ def open_path_search(parent: QWidget, composer: MessagePromptComposer, root: Pat
     search.setWindowModality(Qt.WindowModality.WindowModal)
     search.open()
     return search
+
+
+class QtDeferredFilePickers(DeferredFilePickers):
+    @classmethod
+    def compress_image(cls, name: str, mime_type: str, content: bytes) -> tuple[str, str, bytes] | None:
+        return compress_image_bytes(name, mime_type, content)
+
+    @classmethod
+    def open_file_dialog(cls, parent: QWidget, composer, *, directory: Path) -> None:
+        open_file_dialog(parent, composer, directory=directory)
+
+    @classmethod
+    def open_path_search(cls, parent: QWidget, composer, directory: Path, run_operation) -> None:
+        open_path_search(parent, composer, directory, run_operation)

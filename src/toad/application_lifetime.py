@@ -127,11 +127,13 @@ class PendingApplicationStartupHook(ApplicationStartupHook):
 @dataclass
 class TabRestore:
     """The saved tabs' restore as their outcomes settle, in saved order: the opener of the
-    last tab that came back, and the tabs whose target is gone."""
+    last tab that came back, newly prepared entries to register together, and the tabs whose
+    target is gone."""
 
     app: ClientApplication
     navigation: SessionNavigation
     opener: Callable[[], Awaitable[object]]
+    prepared: list[SessionEntry] = field(default_factory=list)
     stale: list[TabIdentity] = field(default_factory=list)
 
 
@@ -158,10 +160,10 @@ class OpenedTab(SavedTabOutcome):
 
 
 class PreparedTab(OpenedTab):
-    """A tab whose entry was just prepared: it is registered, in saved order, before it opens."""
+    """A tab whose entry was just prepared: collected in saved order for one batch register."""
 
     async def settle(self, restore: TabRestore) -> None:
-        await restore.navigation.register(self.entry)
+        restore.prepared.append(self.entry)
         await super().settle(restore)
 
 
@@ -219,6 +221,11 @@ class ApplicationLifetime:
 
     def _finish_startup_idle(self) -> None:
         self.prepare_view_settings()
+        # Walk local Core declarations off the startup GIL after the first interactive frame;
+        # a remote connection's `prewarm()` is a no-op.
+        asyncio.ensure_future(
+            self.app.preparation.run_thread(self.app.coordination_access.connection.prewarm)
+        )
         HEAP.workspace_restored()
 
     def prepare_view_settings(self) -> None:
@@ -251,10 +258,10 @@ class ApplicationLifetime:
         identities = await app.tab_order.load()
         unopened = tuple(identity for identity in identities if navigation.get(identity.mode_name) is None)
 
-        def prefetch_batch() -> TabRestoreBatch:
+        async def prefetch_batch() -> TabRestoreBatch:
             if not unopened:
                 return EMPTY_RESTORE_BATCH
-            observed = app.coordination_access.observation.observed()
+            observed = await app.preparation.run_thread(app.coordination_access.observation.observed)
             root = str(observed.root)
             registry_names = tuple(dict.fromkeys(
                 name for identity in unopened for name in identity.registry_names_for(root)
@@ -266,15 +273,23 @@ class ApplicationLifetime:
                 threads, channels = identity.retired_targets_for(observed, viewer)
                 all_threads.update(threads)
                 all_channels.update(channels)
-            snapshot = observed.registry_for(*registry_names) if registry_names else None
-            if all_threads or all_channels:
-                retired = observed.core.call(CommsRetiredViewsTool(
+            async def read_snapshot():
+                if not registry_names:
+                    return None
+                return await app.preparation.run_thread(lambda: observed.registry_for(*registry_names))
+
+            async def read_retired():
+                if not (all_threads or all_channels):
+                    return frozenset(), frozenset()
+                retired = await app.preparation.run_thread(lambda: observed.core.call(CommsRetiredViewsTool(
                     threads=frozenset(all_threads),
                     channels=frozenset(all_channels),
-                ))
-                retired_threads, retired_channels = retired.threads, retired.channels
-            else:
-                retired_threads, retired_channels = frozenset(), frozenset()
+                )))
+                return retired.threads, retired.channels
+
+            snapshot, (retired_threads, retired_channels) = await asyncio.gather(
+                read_snapshot(), read_retired(),
+            )
             return PrefetchedTabRestoreBatch(
                 snapshot,
                 retired_threads,
@@ -283,7 +298,7 @@ class ApplicationLifetime:
                 frozenset(all_channels),
             )
 
-        batch = await app.preparation.run_thread(prefetch_batch) if unopened else EMPTY_RESTORE_BATCH
+        batch = await prefetch_batch() if unopened else EMPTY_RESTORE_BATCH
 
         async def prepare(identity) -> SavedTabOutcome:
             existing = navigation.get(identity.mode_name)
@@ -310,6 +325,8 @@ class ApplicationLifetime:
             if isinstance(outcome, BaseException):
                 raise outcome
             await outcome.settle(restore)
+        if restore.prepared:
+            await navigation.register_many(tuple(restore.prepared))
         if restore.stale:
             await app.tab_order.close(tuple(restore.stale))
         return restore.opener
