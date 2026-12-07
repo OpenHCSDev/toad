@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Coroutine
 from typing import TYPE_CHECKING
 
 from metaclass_registry.mro_dispatch import handles
@@ -12,14 +12,9 @@ from rich.style import Style
 from textual.geometry import Region
 from textual.strip import Strip
 from toad.screens.session_view import SessionView
-from ui_theme.effects import Amount, Effect
-from ui_theme.scheme import (
-    AccentColour,
-    BackgroundColour,
-    ForegroundColour,
-    HeaderToneColour,
-)
+from ui_theme.effects import Amount
 
+from toad.client.switch_toast import TAB_TOAST, Swell, TabSwitchToast
 from toad.core import events as core_events
 from toad.core_event_carrier import CoreEventReceiver
 from toad.frame_presentation import Animated
@@ -37,34 +32,7 @@ if TYPE_CHECKING:
     from textual.screen import Screen
 
 
-
-@dataclass(frozen=True)
-class Swell(Effect[Amount]):
-    """Rises to full, holds, then falls back to nothing; it ends at nothing."""
-
-    rise: float
-    hold: float
-    fall: float
-    frames_per_second: float
-
-    @property
-    def duration(self) -> float:  # type: ignore[override]
-        return self.rise + self.hold + self.fall
-
-    def frame(self, elapsed: float) -> Amount:
-        rising = self.ease_out(self.progress(elapsed, self.rise))
-        falling = self.ease_out(self.progress(self.duration - elapsed, self.fall))
-        return Amount(min(rising, falling))
-
-    @property
-    def final(self) -> Amount:
-        return Amount(0.0)
-
-
-TAB_TOAST = Swell(rise=0.12, hold=0.5, fall=0.35, frames_per_second=30)
-
-
-class SwitchToast(CoreEventReceiver, ScreenOverlay, Animated[Amount], ToadNode):
+class SwitchToast(TabSwitchToast, CoreEventReceiver, ScreenOverlay, Animated[Amount], ToadNode):
     """The chosen tab's name, so the reader sees where they landed without finding the tab.
 
     It never takes focus or pointer input: clicks pass to what is under it.
@@ -108,26 +76,22 @@ class SwitchToast(CoreEventReceiver, ScreenOverlay, Animated[Amount], ToadNode):
     def on_unmount(self) -> None:
         self._layout_screen.screen_layout_refresh_signal.unsubscribe(self)
 
+    def toast_view_shown(self, view: object) -> bool:
+        return self.app.workspace_sessions.source.shown(view)
+
+    def schedule_toast_wait(self, coroutine: Coroutine[object, object, None]) -> None:
+        self.run_worker(coroutine, group="switch-toast", exclusive=True, exit_on_error=False)
+
+    def show_toast_for(self, view: SessionView, title: str) -> None:
+        for area in self.viewport(view)[:1]:
+            self.over = (view,)
+            self.show(title, area)
+
     @handles(core_events.SessionSelected)
     def session_selected(self, event: core_events.SessionSelected) -> None:
         """Every choice retires the name over the departing view; a workspace session (DM or
         channel) names itself once its messages are ready. The store has no session view."""
-        self.retire()
-        views = self.app.workspace_sessions.views
-        if event.mode_name in views:
-            # Exclusive: a later choice cancels this wait. A view whose content failed
-            # shows its own failure and gets no name over it.
-            self.run_worker(self.show_ready(views[event.mode_name], event.mode_name),
-                            group="switch-toast", exclusive=True, exit_on_error=False)
-
-    async def show_ready(self, view: SessionView, mode_name: str) -> None:
-        await view.wait_content_ready()
-        if not self.app.workspace_sessions.source.shown(view):
-            return
-        titles = {tab.mode_name: tab.title for tab in self.app.open_tabs}
-        for area in self.viewport(view)[:1] if mode_name in titles else ():
-            self.over = (view,)
-            self.show(titles[mode_name], area)
+        self.handle_session_selected(event.mode_name)
 
     @classmethod
     def framed(cls, name_width: int, name_rows: int) -> tuple[int, int]:
@@ -209,14 +173,14 @@ class SwitchToast(CoreEventReceiver, ScreenOverlay, Animated[Amount], ToadNode):
         colours = self.app.colours
         amount = self.effect_frame(TAB_TOAST).value
         background = colours.mixed(
-            BackgroundColour, HeaderToneColour, amount
+            self.background_colour, self.surface_colour, amount
         ).rich_color
         frame = Style(
-            color=colours.mixed(BackgroundColour, AccentColour, amount).rich_color,
+            color=colours.mixed(self.background_colour, self.border_colour, amount).rich_color,
             bgcolor=background,
         )
         name = Style(
-            color=colours.mixed(BackgroundColour, ForegroundColour, amount).rich_color,
+            color=colours.mixed(self.background_colour, self.foreground_colour, amount).rich_color,
             bgcolor=background,
             bold=True,
         )

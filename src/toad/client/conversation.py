@@ -116,6 +116,11 @@ class ConversationKind(MessageDestination, DeclaredFamily, affix="Conversation")
     def status_thread(self, root: Path, access) -> StatusThread:
         return NoStatusThread()
 
+    def cancel_target(self) -> ThreadIncarnation | None:
+        """The managed thread incarnation whose active turn this conversation can stop;
+        channels have none, while a direct message names its peer."""
+        return None
+
     def historical_sessions(self, create_view: partial, references: ThreadNames):
         return create_view()
 
@@ -278,7 +283,10 @@ PEER_LABEL = PeerLabel()
 @dataclass(frozen=True)
 class DmConversation(ConversationKind):
     peer: ThreadIncarnation
-    initial_label = "Direct messages"
+
+    @property
+    def initial_label(self) -> str:
+        return PEER_LABEL.format(self.peer.name) if self.peer.name else "Direct messages"
 
     def compose_activity(self, view: ConversationActivity) -> Iterator:
         return view.compose_peer_activity(self.peer)
@@ -303,6 +311,9 @@ class DmConversation(ConversationKind):
 
     def status_thread(self, root: Path, access) -> StatusThread:
         return StatusThread.for_conversation(root, self, access)
+
+    def cancel_target(self) -> ThreadIncarnation | None:
+        return self.peer
 
     def historical_sessions[View](self, create_view: partial[View], references: ThreadNames) -> View:
         return create_view(name=self.destination(references).name)
@@ -356,6 +367,10 @@ class PersonalConversation(ChannelHistory):
     successor's channel."""
 
     owner: ThreadIncarnation
+
+    @property
+    def initial_label(self) -> str:
+        return PERSONAL_CHANNEL_LABEL.format(self.owner.name) if self.owner.name else super().initial_label
 
     @property
     def target(self) -> IncarnationPersonalChannelTarget:

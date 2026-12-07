@@ -266,36 +266,42 @@ class ApplicationLifetime:
             registry_names = tuple(dict.fromkeys(
                 name for identity in unopened for name in identity.registry_names_for(root)
             ))
-            viewer = observed.user_identity(app.project_dir).name
-            all_threads: set[str] = set()
-            all_channels: set[str] = set()
-            for identity in unopened:
-                threads, channels = identity.retired_targets_for(observed, viewer)
-                all_threads.update(threads)
-                all_channels.update(channels)
+
+            def collect_targets() -> tuple[frozenset[str], frozenset[str]]:
+                # `retired_targets_for` may call `observed.registry_for(me)` for saved DM tabs,
+                # which must run off the delivery event loop to avoid `ObserverSameLoop`.
+                viewer = observed.user_identity(app.project_dir).name
+                threads: set[str] = set()
+                channels: set[str] = set()
+                for identity in unopened:
+                    t_names, c_names = identity.retired_targets_for(observed, viewer)
+                    threads.update(t_names)
+                    channels.update(c_names)
+                return frozenset(threads), frozenset(channels)
+
             async def read_snapshot():
                 if not registry_names:
                     return None
                 return await app.preparation.run_thread(lambda: observed.registry_for(*registry_names))
 
-            async def read_retired():
-                if not (all_threads or all_channels):
-                    return frozenset(), frozenset()
-                retired = await app.preparation.run_thread(lambda: observed.core.call(CommsRetiredViewsTool(
-                    threads=frozenset(all_threads),
-                    channels=frozenset(all_channels),
-                )))
-                return retired.threads, retired.channels
-
-            snapshot, (retired_threads, retired_channels) = await asyncio.gather(
-                read_snapshot(), read_retired(),
+            snapshot, (all_threads, all_channels) = await asyncio.gather(
+                read_snapshot(),
+                app.preparation.run_thread(collect_targets),
             )
+            if all_threads or all_channels:
+                retired = await app.preparation.run_thread(lambda: observed.core.call(CommsRetiredViewsTool(
+                    threads=all_threads,
+                    channels=all_channels,
+                )))
+                retired_threads, retired_channels = retired.threads, retired.channels
+            else:
+                retired_threads, retired_channels = frozenset(), frozenset()
             return PrefetchedTabRestoreBatch(
                 snapshot,
                 retired_threads,
                 retired_channels,
-                frozenset(all_threads),
-                frozenset(all_channels),
+                all_threads,
+                all_channels,
             )
 
         batch = await prefetch_batch() if unopened else EMPTY_RESTORE_BATCH

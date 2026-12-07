@@ -58,6 +58,7 @@ from toad.keymap import KeyInvocationId
 from toad.neovim_editing import HostsNeovim
 from toad.qt.finger_press import FingerPress, WatchedWindow
 from toad.qt.hints import QtHintOverlay
+from toad.qt.switch_toast import QtSwitchToast
 from toad.qt.mailbox_view import QtMailboxView
 from toad.qt.opening_view import QtOpeningSessionView
 from toad.qt.tap_flash import QtPushButton, QtTextButton
@@ -418,11 +419,15 @@ class ConversationView(WireView, QtConversation, ConversationViewNavigation, Ses
     def conversation(self) -> ConversationKind:
         return self.entry.key.conversation
 
+    @property
+    def cancel_target(self):
+        return self.conversation.cancel_target()
+
     def reload(self) -> None:
         self.message_history.page_source.schedule_refresh(self)
 
     def stores_observed(self, revision) -> None:
-        if self.needs_wire_refresh(revision):
+        if self.is_current_session and self.needs_wire_refresh(revision):
             self.reload()
 
     def source_read(self) -> None:
@@ -827,6 +832,7 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         # Native Vimium UI hint overlay: floats as a child of this window (no top-level
         # QWindow / EGL surface), driven polymorphically by `QtHintTargetSource` controls.
         self.hint_overlay = QtHintOverlay(self, self.renderer)
+        self.switch_toast = QtSwitchToast(self)
         # Android Back via native C++ QShortcut (zero per-event Python filter overhead);
         # unhandled Escape bubbles from child widgets into QtToadApp.keyPressEvent.
         self._back_shortcut = QShortcut(QKeySequence("Back"), self)
@@ -1007,6 +1013,8 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
             self.float_layer.place()
         if self.hint_overlay.isVisible():
             self.hint_overlay.sync_geometry()
+        if self.switch_toast.isVisible():
+            self.switch_toast.refit()
         self.workspace_sessions.selected.viewport_geometry_changed()
 
     def resizeEvent(self, event) -> None:  # type: ignore[override]
@@ -1482,6 +1490,7 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         return asyncio.create_task(coro, name="Neovim")
 
     async def close_native_views(self) -> None:
+        self.switch_toast.retire()
         self.sidebar.retire_all()
         self.input_attention.close()
         await self.session_navigation.close_views()
@@ -1748,8 +1757,11 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         )
 
     def switch(self, mode: str, visited: Callable[[CommsTab], object]) -> None:
+        previous = self.selected_mode
         self.workspace_sessions.select(mode, visited)
         self.mark_current()
+        if mode != previous:
+            self.switch_toast.handle_session_selected(mode)
 
     async def select_session(self, mode: str) -> None:
         """A person's selection: its visit is recorded as its tab is shown."""
@@ -1791,6 +1803,8 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         bound = QtMailboxView(self, prepared.project, prepared.thread.incarnation, prepared.root)
         bound.id = opening_view.id
         self.workspace_sessions.swap_page(opening_view, bound)
+        if self.workspace_sessions.selected is bound:
+            self.switch_toast.handle_session_selected(bound.mode)
         return bound
 
     def visit_index(self, index: int) -> None:

@@ -234,3 +234,12 @@ class WorkingStatusOwner(ThreadStatusOwner):
 
     def working(self) -> bool:
         return self.turns.owner.busy or self._observed_working or self.history_loading()
+
+    @property
+    def can_cancel_turn(self) -> bool:
+        """Whether this view has an active turn that the composer's Stop button can cancel.
+        Excludes `history_loading()` so loading saved history never turns Send into Stop."""
+        return False
+
+    def cancel_active_turn(self) -> None:
+        """Cancel the active turn on this view, when one is running."""

@@ -47,6 +47,13 @@ class Page:
         """The enclosing window resized or its safe-area margins changed; pages without a
         composer have nothing to refit."""
 
+    def toast_viewport(self):
+        """The scrolling message viewport to centre `QtSwitchToast` over, or None."""
+        return None
+
+    async def wait_content_ready(self) -> None:
+        """Wait until this page's initial content is ready to show a tab-switch toast."""
+
     def shown(self, window: QtToadApp) -> None:
         """Selected: read again."""
         self.reload()

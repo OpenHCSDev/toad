@@ -65,10 +65,12 @@ from toad.client.mention_completion import MentionCompletion, MentionEditor
 from toad.client.message_files import AttachedFileChip, ImageCompressionControl, MessagePromptComposer
 from toad.client.prompt_composer import (
     ComposerOffer,
+    ComposerPrimaryAction,
     InputBox,
     MentionCandidateOffer,
     PromptComposer,
     PromptSettingEffects,
+    SEND_PRIMARY_ACTION,
     SlashCommandOffer,
 )
 from toad.client import platform as toad_platform
@@ -1013,6 +1015,7 @@ class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContrac
         self.fit_height()
 
     box_buttons: tuple[QPushButton, ...] = ()
+    _button_metrics: tuple[int, int] = (4, 4)
 
     def fit_buttons(self) -> None:
         """Compact square symbol buttons matching one line of the editor."""
@@ -1021,6 +1024,7 @@ class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContrac
         width = height + max(2, round(line * 0.2))
         radius = max(3, round(height * 0.2))
         pad_x = max(2, round(line * 0.2))
+        self._button_metrics = (pad_x, radius)
         for button in self.box_buttons:
             font = QFont(self.font())
             font.setPointSizeF(font.pointSizeF() * 1.15 if font.pointSizeF() > 0 else 13.0)
@@ -1309,6 +1313,7 @@ class Composer(PromptSettingEffects, DraftComposer, PromptComposer, metaclass=Py
         self.commands: list[SlashCommand] = []
         self.ranking = SlashCommandResults(case_sensitive=False)
         super().__init__(host, renderer, placeholder)
+        self.sync_primary_action(force=True)
         self.sync_queue()
 
     def compose_delivery(self, layout: QVBoxLayout) -> None:
@@ -1327,11 +1332,13 @@ class Composer(PromptSettingEffects, DraftComposer, PromptComposer, metaclass=Py
         # before the status line as Textual composes it.
         self.held = QtQueueHint(self)
         self.info_bar.layout().insertWidget(self.info_bar.layout().indexOf(self.info_bar.status), self.held)
-        self.send_button = QtPushButton("➤", self.button_box)
-        self.send_button.setToolTip(SubmitAction.title)
-        self.send_button.setAccessibleName(SubmitAction.title)
+        self._last_primary_action: ComposerPrimaryAction | None = None
+        self.send_button = QtPushButton(SEND_PRIMARY_ACTION.glyph, self.button_box)
+        self.send_button.setToolTip(SEND_PRIMARY_ACTION.title)
+        self.send_button.setAccessibleName(SEND_PRIMARY_ACTION.title)
         self.send_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # tapping keeps the keyboard up
-        self.send_button.clicked.connect(self.submit)
+        self.send_button.clicked.connect(self._trigger_primary_action)
+        self.editor.textChanged.connect(self.sync_primary_action)
         self._sync_queue_timer = QTimer(self)
         self._sync_queue_timer.setSingleShot(True)
         self._sync_queue_timer.setInterval(0)
@@ -1345,6 +1352,34 @@ class Composer(PromptSettingEffects, DraftComposer, PromptComposer, metaclass=Py
     @property
     def submissions(self) -> BusSubmissions:
         return self.host.submissions
+
+    def _trigger_primary_action(self) -> None:
+        self.primary_action.trigger(self)
+
+    def _apply_primary_button_style(self, action: ComposerPrimaryAction) -> None:
+        pad_x, radius = self._button_metrics
+        self.renderer.apply_sheet(self.send_button, action.button_sheet(self.renderer, pad_x, radius))
+
+    def sync_primary_action(self, *, force: bool = False) -> None:
+        """Keep the primary frame button synced between Send (➤) and Stop (■)."""
+        action = self.primary_action
+        if not force and action is self._last_primary_action:
+            return
+        self._last_primary_action = action
+        self.send_button.setText(action.glyph)
+        self.send_button.setToolTip(action.title)
+        self.send_button.setAccessibleName(action.title)
+        self._apply_primary_button_style(action)
+
+    def fit_buttons(self) -> None:
+        super().fit_buttons()
+        if self._last_primary_action is not None:
+            self._apply_primary_button_style(self._last_primary_action)
+
+    def paint_colours(self) -> None:
+        super().paint_colours()
+        if self._last_primary_action is not None:
+            self._apply_primary_button_style(self._last_primary_action)
 
     def area_sheet(self) -> str:
         """The area, and the band its delivery and queue lines sit on: the shared composer's
@@ -1506,6 +1541,7 @@ class Composer(PromptSettingEffects, DraftComposer, PromptComposer, metaclass=Py
             self.failure.setText("")
             self.failure.hide()
         self.place_input_box()
+        self.sync_primary_action(force=True)
 
     def after_rebind_conversation(self) -> None:
         self.fit_height()
@@ -1633,6 +1669,7 @@ class QtMessageComposer(MessagePromptComposer, Composer):
         if chip_height > 0:
             self.attached_scroll.setFixedHeight(chip_height + 2)
         self.attached_row.setVisible(bool(self.attached_files))
+        self.sync_primary_action()
 
 
 class ChannelComposer(QtMessageComposer):
