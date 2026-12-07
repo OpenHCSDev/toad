@@ -61,6 +61,7 @@ from agent_comms.registry.registry_document import (
     ProjectThreadSelection,
     RegistrySnapshot,
 )
+from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.threads import Thread
 from agent_comms.transport.request import CoreAccess, ToolRequest
 from agent_comms.transport.tools.ui_grant import CommsRenewUiGrantTool
@@ -97,7 +98,7 @@ from agent_comms.ui_model.observation import (
     ThreadsObserved,
     ViewsRetired,
 )
-from agent_comms.ui_model.sidebar import SidebarModel, SidebarObservation
+from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel, SidebarObservation
 from agent_comms.ui_model.status import OpenThreadStatus
 from formbridge.operations import OperationKind
 from metaclass_registry.mro_dispatch import MroDispatch, handles
@@ -1167,6 +1168,9 @@ class Observing(Observation, ReferencedCore, RegistryReferenceSource, Relationsh
     def references_for(self, root: str) -> ReferenceContext:
         return self.sidebar.observation.references_for(root)
 
+    def listed_channel(self, name: str) -> ChannelRowModel | None:
+        return self.sidebar.channels.rows.get(name)
+
     async def current_references(self, access: CoordinationAccess, root: str):
         """Draw with the sidebar's answered names; before it answers, read them from Core."""
         return await access.reference_context(root).settled(self)
@@ -1224,6 +1228,7 @@ class RemoteObserving(Observing):
     retained sidebar, and compared without it the new observation equalled the old one, so
     `adopt` kept the old and its connection's read workers closed under it."""
     served_root: Path = field(kw_only=True)
+    _user_thread_cache: list[Thread] = field(default_factory=list, init=False, repr=False, compare=False)
 
     @property
     def root(self) -> Path:
@@ -1244,8 +1249,22 @@ class RemoteObserving(Observing):
 
     def user_identity(self, project: Checkout) -> Thread:
         """Across the connector the user thread is Core's; this machine's checkout claims nothing."""
-        return self.registry().user_thread().require(RuntimeError(
+        if self._user_thread_cache:
+            return self._user_thread_cache[0]
+        thread = self.registry_for().user_thread().require(RuntimeError(
             f"{self.connection.location} has no user thread; open a UI on Core's machine first"))
+        self._user_thread_cache.append(thread)
+        return thread
+
+    def canonical_viewer(self, name: str) -> str:
+        if self._user_thread_cache and self._user_thread_cache[0].name == name:
+            return name
+        return super().canonical_viewer(name)
+
+    def viewer_incarnation(self, name: str) -> ThreadIncarnation:
+        if self._user_thread_cache and self._user_thread_cache[0].name == name:
+            return self._user_thread_cache[0].incarnation
+        return super().viewer_incarnation(name)
 
     def opened_selection(self) -> UnselectedRoute:
         return UnselectedRoute()

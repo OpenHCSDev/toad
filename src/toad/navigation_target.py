@@ -22,6 +22,7 @@ from agent_comms.registry.agent_settings_wire import (
 from agent_comms.registry.thread_identity import ThreadIncarnation
 
 from toad.client.connection import Observing
+from toad.client.referenced_core import LIVE_REGISTRY_READ, PrefetchedRegistryRead, RegistryRead
 from toad.constants import ALL_COMMS_TARGET
 from toad.client.conversation import (
     ChannelConversation,
@@ -155,11 +156,16 @@ class ThreadTarget(ThreadScopedSettings, ConfigurationTarget, NavigationTarget):
             owner_mode=context.owner_mode, project_path=context.project_path, target=self,
         )
 
-    async def incarnation_in(self, preparation: PreparationRuntime, observed: Observing) -> ThreadIncarnation:
-        """A name names a thread by its current birth, which Core answers off the loop."""
+    async def incarnation_in(
+        self,
+        preparation: PreparationRuntime,
+        observed: Observing,
+        open_names: tuple[str, ...] = (),
+    ) -> tuple[ThreadIncarnation, RegistryRead]:
+        """A name names a thread by its current birth, read once alongside open-thread names."""
         name = self.name
-        return await preparation.run_thread(
-            lambda: observed.registry_for(name).require(name).incarnation)
+        snapshot = await preparation.run_thread(lambda: observed.registry_for(name, *open_names))
+        return snapshot.require(name).incarnation, PrefetchedRegistryRead(snapshot)
 
 
 @dataclass(frozen=True)
@@ -169,8 +175,13 @@ class KnownThreadTarget(ThreadTarget):
 
     incarnation: ThreadIncarnation
 
-    async def incarnation_in(self, preparation: PreparationRuntime, observed: Observing) -> ThreadIncarnation:
-        return self.incarnation
+    async def incarnation_in(
+        self,
+        preparation: PreparationRuntime,
+        observed: Observing,
+        open_names: tuple[str, ...] = (),
+    ) -> tuple[ThreadIncarnation, RegistryRead]:
+        return self.incarnation, LIVE_REGISTRY_READ
 
 
 class HistoryRoute:

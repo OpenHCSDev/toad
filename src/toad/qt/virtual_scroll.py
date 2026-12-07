@@ -1049,8 +1049,14 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
     def _set_row_geometry(self, row: int, height: int, extent: int, estimated: bool) -> None:
         if 0 <= row < len(self._heights):
             if self._heights[row] != height:
+                below_viewport = (
+                    row < self._dirty_offset_from
+                    and row < len(self._offsets)
+                    and self._offsets[row] >= self.verticalScrollBar().value() + self.viewport().height()
+                )
                 self._heights[row] = height
-                self._geometry_revision += 1
+                if not below_viewport:
+                    self._geometry_revision += 1
                 if row < self._dirty_offset_from:
                     self._dirty_offset_from = row
             self._extents[row] = extent
@@ -1461,8 +1467,17 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
             painter.end()
         if animating:
             self._painted_geometry_revision = -1
-        elif clip.contains(vp_rect):
-            self._painted_geometry_revision = self._geometry_revision
+        elif self._painted_geometry_revision != self._geometry_revision:
+            if clip.contains(vp_rect):
+                self._painted_geometry_revision = self._geometry_revision
+            else:
+                _, opaque = self.floating_covers()
+                if opaque:
+                    uncovered = QRegion(vp_rect)
+                    for rect in opaque:
+                        uncovered = uncovered.subtracted(QRegion(rect))
+                    if uncovered.subtracted(dirty).isEmpty():
+                        self._painted_geometry_revision = self._geometry_revision
 
     def resizeEvent(self, event) -> None:  # type: ignore[override]
         width_changed = event.size().width() != event.oldSize().width()

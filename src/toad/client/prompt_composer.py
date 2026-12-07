@@ -15,8 +15,6 @@ from agent_comms.messaging.message_files import FileUpload
 from agent_comms.nominal.declared_family import DeclaredFamily
 from metaclass_registry import AbstractHooksMeta
 from ui_theme.scheme import (
-    BackgroundColour,
-    ErrorColour,
     ForegroundColour,
     InputToneColour,
     PromptToneColour,
@@ -45,6 +43,15 @@ class ComposerPrimaryAction(DeclaredFamily, affix="PrimaryAction"):
         """Qt stylesheet for the primary frame button in this state."""
         return f"QPushButton {{ padding: 0px {pad_x}px; border-radius: {radius}px; }}"
 
+    def apply_to_button(self, button) -> None:
+        """Populate the native button's label, tooltip, and accessible name."""
+        button.setText(self.glyph)
+        button.setToolTip(self.title)
+        button.setAccessibleName(self.title)
+
+    def paint_overlay(self, button) -> None:
+        """Optional geometric overlay drawn after the button's standard frame."""
+
 
 class SendPrimaryAction(ComposerPrimaryAction):
     """Send typed text or attached files."""
@@ -65,13 +72,13 @@ class StopPrimaryAction(ComposerPrimaryAction):
     def trigger(self, composer: PromptComposer) -> None:
         composer.cancel_turn()
 
-    def button_sheet(self, renderer, pad_x: int, radius: int) -> str:
-        bg = renderer.theme(ErrorColour)
-        fg = renderer.theme(BackgroundColour)
-        return (
-            f"QPushButton {{ padding: 0px {pad_x}px; border-radius: {radius}px;"
-            f" background: {bg}; color: {fg}; border: none; }}"
-        )
+    def apply_to_button(self, button) -> None:
+        button.setText("")
+        button.setToolTip(self.title)
+        button.setAccessibleName(self.title)
+
+    def paint_overlay(self, button) -> None:
+        button.paint_stop_square()
 
 
 SEND_PRIMARY_ACTION = SendPrimaryAction()

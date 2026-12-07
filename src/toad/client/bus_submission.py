@@ -337,7 +337,7 @@ class BusSubmissionExecution(SubmissionExecution):
         try:
             await self.after.wait()
             observed = await preparation.run_thread(access.observing, destination.root)
-            compose = await preparation.run_thread(destination.conversation.compose_access, observed.core)
+            compose = await preparation.run_thread(destination.conversation.compose_access, observed)
             await view.refresh_composer(compose)
             if compose.read_only:
                 view.delivery_refused(MessageDestination.read_only_reason, draft)

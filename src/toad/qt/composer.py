@@ -27,6 +27,7 @@ from PySide6.QtGui import (
     QGuiApplication,
     QImage,
     QKeyEvent,
+    QPainter,
     QPalette,
     QTextCharFormat,
     QTextCursor,
@@ -78,7 +79,7 @@ from toad.client.condensed_path import home_relative
 from toad.key_modes import KeyMode, Standard
 from toad.neovim_editing import NeovimEditing, NeovimEditorSurface
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
-from ui_theme.scheme import MutedColour, PrimaryColour, SecondaryColour
+from ui_theme.scheme import ForegroundColour, MutedColour, PrimaryColour, SecondaryColour
 from toad.prompt_actions import (
     AttachFileAction,
     MessageAction,
@@ -1294,6 +1295,45 @@ DraftComposer.action_methods = (
 )
 
 
+class QtPrimaryActionButton(QtPushButton):
+    """Composer primary button delegating its glyph/geometric icon to `ComposerPrimaryAction`."""
+
+    def __init__(self, renderer: QtLineRenderer, parent: QWidget | None = None) -> None:
+        super().__init__(SEND_PRIMARY_ACTION.glyph, parent)
+        self._renderer = renderer
+        self._action: ComposerPrimaryAction = SEND_PRIMARY_ACTION
+
+    def set_primary_action(self, action: ComposerPrimaryAction) -> None:
+        self._action = action
+        action.apply_to_button(self)
+        self.update()
+
+    def paint_stop_square(self) -> None:
+        """Draw a crisp, theme-foreground rounded square mathematically centered on the button."""
+        painter = QPainter(self)
+        try:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            painter.setPen(Qt.PenStyle.NoPen)
+            if self._tap_flashing:
+                bg, _ink = self.tap_flash_colours()
+                colour = bg
+            else:
+                colour = QColor(self._renderer.theme(ForegroundColour))
+            painter.setBrush(colour)
+            bounds = QRectF(self.rect())
+            side = max(6.0, round(min(bounds.width(), bounds.height()) * 0.36))
+            center = bounds.center()
+            square = QRectF(center.x() - side / 2.0, center.y() - side / 2.0, side, side)
+            radius = max(1.5, side * 0.18)
+            painter.drawRoundedRect(square, radius, radius)
+        finally:
+            painter.end()
+
+    def paintEvent(self, event) -> None:  # type: ignore[override]
+        super().paintEvent(event)
+        self._action.paint_overlay(self)
+
+
 class Composer(PromptSettingEffects, DraftComposer, PromptComposer, metaclass=PyQtWidgetMeta):
     """A conversation's composer, Textual's prompt drawn natively: the draft's offer list
     and framed ``❯`` editor, with the queue summary and delivery controls over the frame,
@@ -1333,9 +1373,8 @@ class Composer(PromptSettingEffects, DraftComposer, PromptComposer, metaclass=Py
         self.held = QtQueueHint(self)
         self.info_bar.layout().insertWidget(self.info_bar.layout().indexOf(self.info_bar.status), self.held)
         self._last_primary_action: ComposerPrimaryAction | None = None
-        self.send_button = QtPushButton(SEND_PRIMARY_ACTION.glyph, self.button_box)
-        self.send_button.setToolTip(SEND_PRIMARY_ACTION.title)
-        self.send_button.setAccessibleName(SEND_PRIMARY_ACTION.title)
+        self.send_button = QtPrimaryActionButton(self.renderer, self.button_box)
+        self.send_button.set_primary_action(SEND_PRIMARY_ACTION)
         self.send_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # tapping keeps the keyboard up
         self.send_button.clicked.connect(self._trigger_primary_action)
         self.editor.textChanged.connect(self.sync_primary_action)
@@ -1361,14 +1400,12 @@ class Composer(PromptSettingEffects, DraftComposer, PromptComposer, metaclass=Py
         self.renderer.apply_sheet(self.send_button, action.button_sheet(self.renderer, pad_x, radius))
 
     def sync_primary_action(self, *, force: bool = False) -> None:
-        """Keep the primary frame button synced between Send (➤) and Stop (■)."""
+        """Keep the primary frame button synced between Send (➤) and Stop (centered square)."""
         action = self.primary_action
         if not force and action is self._last_primary_action:
             return
         self._last_primary_action = action
-        self.send_button.setText(action.glyph)
-        self.send_button.setToolTip(action.title)
-        self.send_button.setAccessibleName(action.title)
+        self.send_button.set_primary_action(action)
         self._apply_primary_button_style(action)
 
     def fit_buttons(self) -> None:

@@ -17,6 +17,7 @@ from agent_comms.projects.checkouts import Checkout
 
 from toad.client.agent_processes import AgentProcesses
 from toad.client.conversation import CommsViewKey
+from toad.client.referenced_core import LIVE_REGISTRY_READ, RegistryRead
 from toad.navigation_target import HistoryRouted
 from toad.owner_preparation import ExistingOwnerPlan
 from toad.client.tab_identity import SessionTabIdentity
@@ -53,7 +54,7 @@ class CommsNavigationRequest(NavigationRequest[CommsNavigation]):
         return CommsNavigation(
             CommsViewKey(str(self.observed.root), resolved.conversation),
             resolved.viewer,
-            resolved.conversation.threads_needed(self.observed, resolved.viewer),
+            resolved.participants,
         )
 
 
@@ -131,14 +132,15 @@ class ThreadNavigationRequest(NavigationRequest[ThreadNavigation]):
     target: str
     project: Checkout
     open_threads: tuple[OpenThread, ...]
+    registry_read: RegistryRead = LIVE_REGISTRY_READ
 
     @property
     def root(self) -> str:
         return str(self.observed.root)
 
     def read(self) -> ThreadNavigation:
-        snapshot = self.observed.registry_for(
-            self.target, *(view.name for view in self.open_threads if view.root == self.root))
+        names = (self.target, *(view.name for view in self.open_threads if view.root == self.root))
+        snapshot = self.registry_read.snapshot(self.observed, names)
         return self.read_from(snapshot)
 
     def read_from(self, snapshot: RegistrySnapshot) -> ThreadNavigation:

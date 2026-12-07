@@ -70,7 +70,6 @@ class ThreadNavigator:
                 "Thread navigation",
             )
             return app.selected_mode
-        identity = MailboxTab(await target.incarnation_in(app.preparation, observed), requested_root)
         mounted_root = str(Path(requested_root).expanduser())
         open_threads = []
         for details in app.session_tracker.ordered_sessions:
@@ -83,8 +82,11 @@ class ThreadNavigator:
                 return details.mode_name
             if root is not None:
                 open_threads.append(OpenThread(details.mode_name, root, name))
+        same_root_names = tuple(view.name for view in open_threads if view.root == requested_root)
+        incarnation, registry_read = await target.incarnation_in(app.preparation, observed, same_root_names)
+        identity = MailboxTab(incarnation, requested_root)
         request = ThreadNavigationRequest(
-            observed, target.name, project_path, tuple(open_threads)
+            observed, target.name, project_path, tuple(open_threads), registry_read=registry_read
         )
         key = owner_mode, request.root, request.target
         if pending := self.pending.get(key):

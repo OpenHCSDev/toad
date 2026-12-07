@@ -313,16 +313,21 @@ class LatestReplacementViewportRequest[Cursor](ReplacementViewportRequest):
 
 
 @dataclass(frozen=True)
-class PreparedReplacementViewportRequest[Page](ReplacementViewportRequest):
-    """An existing prepared page needs no storage read, including closed sources."""
+class PreparedPageViewportRequest[Page](ReplacementViewportRequest):
+    """A viewport request carrying an already-prepared page needs no storage read."""
 
     initial: Page
 
-    def source(self, owner):
-        return owner.page_source.replacement(self.initial.page.after)
-
     async def page(self, owner, source):
         return self.initial.for_view()
+
+
+@dataclass(frozen=True)
+class PreparedReplacementViewportRequest[Page](PreparedPageViewportRequest[Page]):
+    """An existing prepared page needs no storage read, including closed sources."""
+
+    def source(self, owner):
+        return owner.page_source.replacement(self.initial.page.after)
 
     def defer(self, owner) -> LatestViewportState:
         """A commit's page publishes only with its commit, which records the painted cursor and
