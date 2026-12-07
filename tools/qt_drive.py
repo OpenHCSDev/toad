@@ -58,7 +58,7 @@ from toad.client.application_actions import (
     ApplicationAction, NewSessionAction, NewThreadAction, OpenCheckoutAction, OpensWindow, QuitAction, SettingsAction,
 )
 from toad.qt.presented_window import FilledWindow, PresentedWindow, QtWindowPresentation, window_width
-from toad.qt.placement import QtSettingsProperties
+from toad.qt.settings_forms import QtSettingsProperties
 from toad.client.bus_submission import TypedText
 from toad.client.conversation import ChannelConversation
 from toad.client.connection import CoreConnection
@@ -113,7 +113,6 @@ from toad.format_path import format_path
 from agent_comms.transport.tools.sidebar import CommsThreadConfigurationTool
 from toad.qt.thread_comms_panel import QtCoordinationStatus, QtRelationshipItem, QtThreadCommsPanel
 from toad.qt.channel_sort import QtChannelListSort
-from toad.qt.placement import QtSettingsProperties
 from toad.qt.sidebar_panel import QtSidebarPanelFrame
 from toad.qt.sidebar_tree import ChannelActivitySidebar, ChannelLine, ConversationRow
 from toad.qt.window import ConversationView, MenuActionRun, QtTabAt, QtToadApp
