@@ -20,14 +20,17 @@ from textual import on
 from textual.content import Content
 
 from textual.events import Mount, Show, Unmount
+from textual.geometry import Region
 
 from textual.widgets import Static
 
 from toad.category_filter import CategoryFilterView
 from toad.client.connection import Observing
 from toad.client.coordination_panel import CoordinationStateReport, CoordinationStatusView
+from toad.client.menu_entry import MenuEntry
 from toad.client.relationship_row_menu import entry_target
 from toad.client.sidebar_lines import RelationshipLine
+from toad.widgets.comms_menu import ActionMenu
 from toad.core import events as core_events
 from toad.native_style import (
     AutoHeight,
@@ -197,6 +200,28 @@ class RelationshipContext(ClipOverflow, MutedText, NoWrap, Static):
     """What the relationship rows were read from, clipped to one line."""
 
 
+class ShadowToggle(OneRow, NoPadding, Static):
+    """Compact click target that opens the shared shadow-watch toggle menu in Textual."""
+
+    DEFAULT_CSS = """
+    ShadowToggle {
+        width: auto;
+        color: $text;
+        background: $boost;
+        padding: 0 1;
+        margin: 0 0 1 0;
+    }
+    ShadowToggle:hover {
+        background: $surface-lighten-1;
+    }
+    """
+
+    def on_click(self, event) -> None:
+        event.stop()
+        sidebar = self.query_ancestor(ThreadCommsSidebar)
+        sidebar.open_shadow_picker(event.screen_offset)
+
+
 
 class MessageFilter(
     TransparentBackground,
@@ -310,11 +335,13 @@ class ThreadCommsSidebar(
 
     def show_source_unavailable(self, text: str) -> None:
         self.query_one(RelationshipContext).update(Content(text), layout=False)
+        self.query_one(ShadowToggle).update(Content(self.shadow_button_label(None)), layout=False)
 
 
     def compose(self):
         yield CoordinationStatus()
         yield RelationshipContext(markup=False)
+        yield ShadowToggle(self.shadow_button_label(None), markup=False)
         self._filter_controls.clear()
         for category in MessageCategory.members_with(MessageCategory):
             checkbox = MessageFilter(
@@ -471,6 +498,9 @@ class ThreadCommsSidebar(
             context = self.query_one(RelationshipContext)
             context.update(Content(self.context_line(snapshot)), layout=False)
             context.tooltip = self.context_tooltip(snapshot)
+            self.query_one(ShadowToggle).update(
+                Content(self.shadow_button_label(snapshot)), layout=False
+            )
             control = self.query_ancestor(SidebarPanelHost).query_one_optional(
                 RelationshipSort
             )
@@ -576,3 +606,32 @@ class ThreadCommsSidebar(
                 self.request_navigation(row, entry=entry, generation=generation)
 
         return open_selected
+
+    def _run_shadow_toggle(self, target: str, enabled: bool) -> None:
+        self.run_worker(
+            self.toggle_shadow(self.app.coordination_access, self.app.preparation, target, enabled)
+        )
+
+    def open_shadow_picker(self, offset) -> None:
+        self.run_worker(self._offer_shadow_picker(offset))
+
+    async def _offer_shadow_picker(self, offset) -> None:
+        entries = await self.read_shadow_picker(
+            self.app.coordination_access,
+            self.app.preparation,
+            self._run_shadow_toggle,
+        )
+        if not entries:
+            self.notify_comms_warning("No other agent threads available to shadow.")
+            return
+        ActionMenu.offer(self.screen, Region.from_offset(offset, (0, 0)), "Shadow / backseat", entries)
+
+    def relationship_extra_entries(self, row: RelationshipRow) -> tuple[MenuEntry, ...]:
+        if row.entry is None:
+            return ()
+        spec = self.shadow_toggle_spec(self._snapshot, row.entry)
+        if spec is None:
+            return ()
+        label, enabled = spec
+        target = row.entry.target
+        return (MenuEntry(label=label, run=lambda t=target, on=enabled: self._run_shadow_toggle(t, on)),)

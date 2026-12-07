@@ -163,20 +163,27 @@ class LineMenuTree:
     def copy_name(self, name: str) -> None:
         raise NotImplementedError
 
+    def relationship_extra_entries(self, line: RelationshipLine) -> tuple[MenuEntry, ...]:
+        """Optional relationship-specific actions appended to Open / Copy name."""
+        del line
+        return ()
+
 
 class RelationshipLine(TargetLine):
     """A Comms relationship (Textual's `RelationshipRow`, Qt's `QtRelationshipItem`): its
-    menu is Open while the relationship is available, and Copy name."""
+    menu is Open while the relationship is available, Copy name, and any panel-owned actions
+    such as toggling event-driven shadow watching."""
 
     available: bool
 
     async def menu_entries(self) -> tuple[MenuEntry, ...]:
         tree = self.menu_tree
-        return menu_entries_for_row(
+        base = menu_entries_for_row(
             target_name=self.target_name,
             copy=tree.copy_name,
             open_callback=HeldRowOpenAction(tree.relationship_opener(self)) if self.available else AbsentRowOpenAction(),
         )
+        return (*base, *tree.relationship_extra_entries(self))
 
 
 class HeaderLine:
