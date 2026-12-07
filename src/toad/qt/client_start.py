@@ -104,6 +104,26 @@ class CoalescedQEventLoop(qasync.QEventLoop):
         self._ready_timer.setInterval(0)
         self._ready_timer.timeout.connect(self._drain_ready)
 
+    def _arm_ready(self) -> None:
+        if not self._ready_armed and self.is_running() and not self.is_closed():
+            self._ready_armed = True
+            self._ready_timer.start()
+
+    def _enqueue_ready(self, handle: asyncio.Handle) -> None:
+        if not handle._cancelled:
+            self._ready.append(handle)
+            self._arm_ready()
+
+    def _before_run_forever(self) -> None:
+        super()._before_run_forever()
+        if self._ready:
+            self._arm_ready()
+
+    def stop(self) -> None:
+        self._ready_timer.stop()
+        self._ready_armed = False
+        super().stop()
+
     def call_soon(self, callback, *args, context=None):  # type: ignore[override]
         """Fast-path zero-delay scheduling bypassing `qasync.QEventLoop.call_later`'s
         deprecated `asyncio.iscoroutinefunction` check (which fires `warnings.warn` on
@@ -114,9 +134,7 @@ class CoalescedQEventLoop(qasync.QEventLoop):
             raise TypeError(f"callback must be callable: {type(callback).__name__}")
         handle = asyncio.Handle(callback, args, self, context=context)
         self._ready.append(handle)
-        if not self._ready_armed:
-            self._ready_armed = True
-            self._ready_timer.start()
+        self._arm_ready()
         return handle
 
     def call_later(self, delay, callback, *args, context=None):  # type: ignore[override]
@@ -126,48 +144,53 @@ class CoalescedQEventLoop(qasync.QEventLoop):
             raise TypeError("coroutines cannot be used with call_later")
         if not callable(callback):
             raise TypeError(f"callback must be callable: {type(callback).__name__}")
-        return super()._add_callback(
-            asyncio.Handle(callback, args, self, context=context), delay
+        handle = asyncio.Handle(callback, args, self, context=context)
+        super()._add_callback(
+            asyncio.Handle(self._enqueue_ready, (handle,), self), delay
         )
+        return handle
 
     def _add_callback(self, handle, delay: float = 0):
         if delay <= 0:
             self._ready.append(handle)
-            if not self._ready_armed:
-                self._ready_armed = True
-                self._ready_timer.start()
+            self._arm_ready()
             return handle
-        return super()._add_callback(handle, delay)
+        super()._add_callback(
+            asyncio.Handle(self._enqueue_ready, (handle,), self), delay
+        )
+        return handle
 
     _DRAIN_BUDGET_SECONDS = 0.002
     _DRAIN_MAX_PASSES = 8
 
     def _drain_ready(self) -> None:
         self._ready_armed = False
+        if not self.is_running() or asyncio._get_running_loop() is not self:
+            return
         if asyncio.current_task(self) is not None:
             # Re-entrant QApplication.processEvents() or modal exec() inside a running
             # asyncio Task: defer ready callbacks until the outer Task yields, otherwise
             # stepping another Task raises RuntimeError and drops its wakeup handle.
-            if self._ready and not self.is_closed():
-                self._ready_armed = True
-                self._ready_timer.start()
+            if self._ready:
+                self._arm_ready()
             return
         ready = self._ready
         deadline = monotonic() + self._DRAIN_BUDGET_SECONDS
         passes = 0
         try:
-            while ready and passes < self._DRAIN_MAX_PASSES:
+            while ready and passes < self._DRAIN_MAX_PASSES and self.is_running():
                 passes += 1
                 for _ in range(len(ready)):
+                    if not self.is_running() or asyncio._get_running_loop() is not self:
+                        break
                     handle = ready.popleft()
                     if not handle._cancelled:
                         handle._run()
                 if monotonic() >= deadline:
                     break
         finally:
-            if ready and not self._ready_armed and not self.is_closed():
-                self._ready_armed = True
-                self._ready_timer.start()
+            if ready:
+                self._arm_ready()
 
     def close(self) -> None:
         if not self.is_running() and not self.is_closed():

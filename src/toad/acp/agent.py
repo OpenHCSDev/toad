@@ -48,21 +48,6 @@ class Agent(SessionAgent):
     def capture_request(self) -> ClientSessionRequest:
         return ClientSessionRequest(self, self.session_id)
 
-
-class AcpAgentFactory(AgentFactory):
-    """Registered ACP agent constructor discovered by `AgentFactory` on local spawn."""
-
-    @classmethod
-    def create(cls, project_root, agent_def, session_id, session_pk, *, app_events, transcripts) -> Agent:
-        return Agent(
-            project_root,
-            agent_def,
-            session_id,
-            session_pk,
-            app_events=app_events,
-            transcripts=transcripts,
-        )
-
     @property
     def committed_native_output(self):
         return self.controller.session.output.committed_source
@@ -211,3 +196,18 @@ class AcpAgentFactory(AgentFactory):
 
     async def set_session_name(self, name: str) -> None:
         await self.session.set_name(name)
+
+
+class AcpAgentFactory(AgentFactory):
+    """Registered ACP agent constructor discovered by `AgentFactory` on local spawn."""
+
+    @classmethod
+    def create(cls, project_root, agent_def, session_id, session_pk, *, app_events, transcripts) -> Agent:
+        return Agent(
+            project_root,
+            agent_def,
+            session_id,
+            session_pk,
+            app_events=app_events,
+            transcripts=transcripts,
+        )
