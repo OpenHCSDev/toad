@@ -7,6 +7,7 @@ import asyncio
 from abc import abstractmethod
 
 from agent_comms.acp_extension import TurnChangedUpdate
+from agent_comms.messaging.revision_views import StoresView
 from agent_comms.transport.asked_questions import AskedQuestion
 from agent_comms.transport.background_runs import BackgroundRun
 from agent_comms.transport.tools.sidebar import BranchGroup
@@ -182,7 +183,7 @@ class ThreadStrip(ReadsBusy, RowFittedTree, BranchView, DrawsChannels, SidebarSu
         super().showEvent(event)
         self.mount()
         revision = self.coordination.revision
-        if revision != self._branch_revision:
+        if revision.changed_since(StoresView(), self._branch_revision):
             self._branch_revision = revision
             self.branch_observation.invalidate()
 

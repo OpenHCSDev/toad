@@ -114,6 +114,11 @@ class MessagePromptComposer(PromptComposer):
     open until it answers, as every bus that takes files is."""
 
     @property
+    def has_unsent_content(self) -> bool:
+        """Message composers keep Send active while either text or attached files wait to go."""
+        return bool(self.text.strip()) or bool(self.attached_files)
+
+    @property
     def input_decision(self) -> InputDecision:
         """A message is accepted whether or not an agent is attached: its submission owner
         refuses a send it cannot make. An agent prompt asks its owner instead."""

@@ -307,7 +307,7 @@ class PreparationRuntime(ThreadScheduler):
         self._ready: OrderedDict[WorkKey, tuple[PreparedValue, int]] = OrderedDict()
         self._pending: dict[WorkKey, asyncio.Task[PreparedValue]] = {}
         self._admitted = dict.fromkeys(WorkLane, 0)
-        self._threads = asyncio.Semaphore(4)
+        self._threads = asyncio.Semaphore(8)
         self._thread_tasks: set[asyncio.Task] = set()
         self._changed = asyncio.Event()
         self._closed = False

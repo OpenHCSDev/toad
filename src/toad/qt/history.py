@@ -507,15 +507,16 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         return 0, 0
 
     def header_pin_threshold(self, fragment: HistoryFragment, font: QFont, width: int) -> float | None:
-        """Minimum pixel offset `y` inside `fragment` at which its sticky header pins
-        (`(block, row) > (header_blocks - 1, 0)`), skipping layout of the last header block
-        itself (`Divider` after the globally cached `Gap`)."""
+        """Minimum pixel offset `y` inside `fragment` at which its sticky header pins:
+        the exact first pixel where the in-flow `Divider` crosses above the viewport's top edge
+        (0 px for continuation fragments whose header is in an earlier row, 1 px when block 0 is
+        the divider itself, and `leading_gap_height + 1` when a `Gap` precedes the divider).
+        This eliminates the 1-line clipped dead zone and jump that waiting for `top + line` caused."""
         decided = fragment.header_blocks
         if decided <= 0:
             return 0.0
-        _cell, line = self._font_metrics(font)
         if decided == 1:
-            return line
+            return 1.0
         blocks = fragment.line_blocks
         key = self.fragment_key(fragment, font, width)
         prepared = self.prepared_look(key)
@@ -527,7 +528,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
                 key, index, lambda header: self.header_key(header, font, width)
             )
             top += self.measured_height(block_key, font, width, HtmlRow(prepared.leading[index]))
-        return top + line
+        return top + 1.0
 
     def header_document(self, header: Divider, font: QFont, width: int) -> QTextDocument | None:
         """A pinned header laid out as its row lays it out at this width. Reuses the same
@@ -708,15 +709,16 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         dirty: QRegion | None = None,
     ) -> None:
         self._frame_paint = self._resolve_frame_paint(painter, viewport_rect.width())
-        self._frame_source_mode = not animating
+        # Keep `CompositionMode_Source` as the frame fast path even when an arrival animation is
+        # running; only the arriving row itself temporarily switches to `SourceOver` + opacity.
+        self._frame_source_mode = True
         if dirty is not None:
             dirty_rect = dirty.boundingRect()
             multi = dirty if dirty.rectCount() > 1 else None
             self._frame_dirty = (dirty, dirty_rect, multi)
         else:
             self._frame_dirty = (None, None, None)
-        if self._frame_source_mode:
-            painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
 
     def end_paint(self) -> None:
         self._frame_paint = None
@@ -735,7 +737,13 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         paint_rect = rect.translated(0, round(arrival.offset_y)) if arrival.offset_y else rect
         # Clip an arriving non-final row to its own layout slot so its downward slide offset
         # never draws over the sibling row underneath it while the arrival animation is running.
-        clip_to_slot = bool(arrival.offset_y and row + 1 < self.view.model_rows.rowCount())
+        is_last = row + 1 >= self.view.model_rows.rowCount()
+        clip_to_slot = bool(arrival.offset_y and not is_last)
+        if arrival.active:
+            frame = self._frame_paint
+            bg_color = frame[5] if frame is not None else self.background_qcolor()
+            clear_rect = rect if clip_to_slot else rect.united(paint_rect)
+            painter.fillRect(clear_rect, bg_color)
         row_clip = (
             (QRegion(rect) if clip_region is None else clip_region.intersected(QRegion(rect)))
             if clip_to_slot else clip_region
@@ -808,6 +816,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
             if clip_to_shown:
                 painter.setClipRect(shown)
             if arrival.active:
+                painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
                 painter.setOpacity(arrival.opacity)
             elif not self._frame_source_mode:
                 painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
@@ -1388,9 +1397,10 @@ class QtRowUnderTop(QtTopRow):
     width: int
     into: int
     height: int
+    row: int
 
     def row_index(self, model_rows: FragmentRowList) -> int:
-        return model_rows.row_of(self.fragment.key)
+        return self.row
 
     @property
     def message(self) -> object:
@@ -1408,8 +1418,29 @@ class QtRowUnderTop(QtTopRow):
         if not dividers:
             return PinnedHeader((), self.left, self.width)
         threshold = self.window.rows.header_pin_threshold(fragment, self.window.font(), self.width)
-        headers = dividers if threshold is not None and self.into >= threshold else ()
-        return PinnedHeader(headers, self.left, self.width)
+        if threshold is None or self.into < threshold:
+            return PinnedHeader((), self.left, self.width)
+        headers = dividers[-1:]
+        pinned_h = window.sticky_header.pinned_height(headers, self.width)
+        push_y = 0
+        if pinned_h > 0:
+            fragments = window.model_rows.fragments
+            total = len(fragments)
+            source_id = fragment.source_identity
+            next_row = self.row + 1
+            while next_row < total:
+                next_rect = window.row_rect(next_row)
+                if not next_rect.isEmpty():
+                    if next_rect.top() >= pinned_h:
+                        break
+                    next_frag = fragments[next_row]
+                    if next_frag.has_blocks and next_frag.source_identity != source_id:
+                        push_y = next_rect.top() - pinned_h
+                        if pinned_h + push_y <= 0:
+                            return PinnedHeader((), self.left, self.width)
+                        break
+                next_row += 1
+        return PinnedHeader(headers, self.left, self.width, push_y)
 
 
 @dataclass(frozen=True)
@@ -1444,21 +1475,19 @@ class QtStickyHeader(HeaderPin, QWidget):
         self.history_window = window
         self.documents: tuple[QTextDocument, ...] = ()
         self.drawn: tuple = ()
+        self._content_drawn: tuple = ()
+        self._full_height: int = 0
+        self._push_y: int = 0
         self.laid_out: OrderedDict[Divider, QTextDocument] = OrderedDict()
         self.layout_context: tuple = ()
         self._pixmap_cache: OrderedDict[tuple, QImage] = OrderedDict()
         self.hide()
 
-    def draw_pinned(self, headers: tuple[Divider, ...], x: int, width: int) -> None:
-        """Every scroll offset pins; only different headers, column, font, link context or
-        renderer (a theme) lay anything out again, and recently pinned headers stay cached
-        in `laid_out` and `_pixmap_cache` so scrolling back and forth across message
-        boundaries avoids re-running `setHtml` / layout / rasterization or no-op geometry calls."""
+    def _resolve_documents(
+        self, headers: tuple[Divider, ...], width: int
+    ) -> tuple[tuple, tuple[QTextDocument, ...] | None]:
         window = self.history_window
         context = (width, window.rows._font_spec(window.font()), window.rows.links_revision, id(window.rows.renderer))
-        drawn = (headers, x, context)
-        if drawn == self.drawn:
-            return
         if context != self.layout_context:
             self.laid_out.clear()
             self._pixmap_cache.clear()
@@ -1471,17 +1500,52 @@ class QtStickyHeader(HeaderPin, QWidget):
             else:
                 document = window.rows.header_document(header, window.font(), width)
                 if document is None:
-                    return
+                    return context, None
                 self.laid_out[header] = document
                 while len(self.laid_out) > self._MAX_LAID_OUT:
                     self.laid_out.popitem(last=False)
             documents.append(document)
+        return context, tuple(documents)
+
+    def pinned_height(self, headers: tuple[Divider, ...], width: int) -> int:
+        """Full pixel height of `headers` at `width`, reusing `laid_out` so push-up math is O(1)."""
+        _context, documents = self._resolve_documents(headers, width)
+        if not documents:
+            return 0
+        return sum(int(document.size().height()) for document in documents)
+
+    def draw_pinned(self, headers: tuple[Divider, ...], x: int, width: int, push_y: int = 0) -> None:
+        """Every scroll offset pins; only different headers, column, font, link context or
+        renderer (a theme) lay anything out again, and recently pinned headers stay cached
+        in `laid_out` and `_pixmap_cache` so scrolling and push-up transitions across message
+        boundaries run at zero re-layout and zero re-rasterization cost."""
+        window = self.history_window
+        context = (width, window.rows._font_spec(window.font()), window.rows.links_revision, id(window.rows.renderer))
+        content_drawn = (headers, x, context)
+        drawn = (content_drawn, push_y)
+        if drawn == self.drawn:
+            return
+        if content_drawn != self._content_drawn:
+            _ctx, documents = self._resolve_documents(headers, width)
+            if documents is None:
+                return
+            self._content_drawn = content_drawn
+            self.documents = documents
+            self._full_height = sum(int(document.size().height()) for document in documents)
+        visible_height = max(0, self._full_height + push_y)
+        if visible_height <= 0:
+            self.drawn = drawn
+            self._push_y = push_y
+            self.show_pin(False)
+            return
+        old_height = self.height() if self.isVisible() else 0
         self.drawn = drawn
-        self.documents = tuple(documents)
-        height = sum(int(document.size().height()) for document in self.documents)
-        if self.width() != width or self.height() != height:
-            self.resize(width, height)
+        self._push_y = push_y
+        if self.width() != width or self.height() != visible_height:
+            self.resize(width, visible_height)
             window._floating_covers_cache = None
+            if old_height > visible_height:
+                window.viewport().update(QRect(x, visible_height, width, old_height - visible_height))
         origin = window.viewport().mapTo(window, QPoint(x, 0))
         if self.pos() != origin:
             self.move(origin)
@@ -1503,7 +1567,7 @@ class QtStickyHeader(HeaderPin, QWidget):
            invert the tapped span text.
         2. Tapping anywhere else on a bus message's pinned header collapses/expands it and
            inverts the pinned header text."""
-        y, top = local.y(), 0
+        y, top = local.y() - self._push_y, 0
         window = self.history_window
         for index, document in enumerate(self.documents):
             doc_h = int(document.size().height())
@@ -1524,7 +1588,7 @@ class QtStickyHeader(HeaderPin, QWidget):
         return False
 
     def paintEvent(self, event) -> None:  # type: ignore[override]
-        if not self.documents:
+        if not self.documents or self._full_height <= 0:
             return
         painter = QPainter(self)
         bg_hex, bg_color, fg_color = self.history_window.rows._theme_colours()
@@ -1533,6 +1597,8 @@ class QtStickyHeader(HeaderPin, QWidget):
         if top_page is not None and any(
                 highlight.on_pinned(index, top_page) for index in range(len(self.documents))):
             painter.fillRect(self.rect(), bg_color)
+            if self._push_y:
+                painter.translate(0, self._push_y)
             palette = self.palette()
             for index, document in enumerate(self.documents):
                 active = highlight if highlight.on_pinned(index, top_page) else NO_TAP_HIGHLIGHT
@@ -1543,12 +1609,12 @@ class QtStickyHeader(HeaderPin, QWidget):
             return
         dpr = self.devicePixelRatioF()
         img_format = HistoryRowDelegate._backing_image_format(HeldBackingFormatWidget(self), painter)
-        key = (self.drawn, self.width(), self.height(), dpr, bg_hex, img_format)
+        key = (self._content_drawn, self.width(), self._full_height, dpr, bg_hex, img_format)
         image = self._pixmap_cache.get(key)
         if image is not None:
             self._pixmap_cache.move_to_end(key)
         else:
-            image = QImage(max(1, round(self.width() * dpr)), max(1, round(self.height() * dpr)), img_format)
+            image = QImage(max(1, round(self.width() * dpr)), max(1, round(self._full_height * dpr)), img_format)
             image.setDevicePixelRatio(dpr)
             image.fill(bg_color)
             drawing = QPainter(image)
@@ -1562,7 +1628,7 @@ class QtStickyHeader(HeaderPin, QWidget):
             while len(self._pixmap_cache) > self._MAX_PIXMAPS:
                 self._pixmap_cache.popitem(last=False)
         painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
-        painter.drawImage(0, 0, image)
+        painter.drawImage(0, self._push_y, image)
         painter.end()
 
 
@@ -2452,14 +2518,17 @@ class QtHistoryWindow(
         """Qt's pixel scroll bar keeps END_SLACK around the bottom (`VirtualRowView.at_end`)."""
         return self.at_end
 
+    def scrollContentsBy(self, dx: int, dy: int) -> None:  # noqa: N802 - Qt virtual method name
+        """Pin the sticky header synchronously before blitting the viewport so the header tracks
+        every scroll offset with zero 1-frame timer lag and `floating_covers()` sees its exact
+        geometry for this frame."""
+        if not self.widget_gone:
+            self.sticky_header.pin(self.top_message_header())
+        super().scrollContentsBy(dx, dy)
+
     def scrolled(self, value: int) -> None:
-        """The reader moved: join or leave the end, and schedule the full response on the
-        next display frame. QScroller fires valueChanged at touch rate during a drag;
-        coalescing both `record_reader_scroll` and `repin_header`/`respond_to_scroll` to
-        display frames keeps `QListView::indexAt` out of 90-240 Hz touch ticks."""
-        # Every offset pins, the window's own as well as the reader's: a glide down into a tall
-        # arrival moves the top row into it, and skipping the window's own offsets left the
-        # arrival's header unpinned (Tristan, Android, 2026-11-18).
+        """The reader moved: join or leave the end, keep the sticky header locked, and schedule
+        heavier lookahead/preparation/read-marking on the next display frame."""
         self._schedule_scroll_frame()
         moved, self._scrolled_to = value - self._scrolled_to, value
         if self._restoring:
@@ -2730,7 +2799,7 @@ class QtHistoryWindow(
                 result = QtTopRow()
             else:
                 result = QtRowUnderTop(self, self.model_rows.fragments[top_row], rect.left(),
-                                       self.rows.layout_width(rect.width()), -rect.top(), rect.height())
+                                       self.rows.layout_width(rect.width()), -rect.top(), rect.height(), top_row)
         self._top_page_cache = (scroll_val, self.geometry_revision, area.width(), result)
         return result
 

@@ -12,14 +12,70 @@ from abc import ABC, abstractmethod
 from typing import ClassVar
 
 from agent_comms.messaging.message_files import FileUpload
+from agent_comms.nominal.declared_family import DeclaredFamily
 from metaclass_registry import AbstractHooksMeta
-from ui_theme.scheme import ForegroundColour, InputToneColour, PromptToneColour, ThemeColour, TurnBandColour
+from ui_theme.scheme import (
+    BackgroundColour,
+    ErrorColour,
+    ForegroundColour,
+    InputToneColour,
+    PromptToneColour,
+    ThemeColour,
+    TurnBandColour,
+)
 
 from toad.client.composer_pool import RebindableComposer
 from toad.client.input_decision import InputDecision
 from toad.client.mention_completion import MentionCompletion
 from toad.client.theme_tones import InputPlaceholderToneColour
 from toad.setting_declarations import EachOpenWidget
+
+
+class ComposerPrimaryAction(DeclaredFamily, affix="PrimaryAction"):
+    """What the composer's primary frame button does: send typed/attached input, or stop
+    the conversation's active turn when the input box has no unsent content."""
+
+    glyph: ClassVar[str]
+    title: ClassVar[str]
+
+    @abstractmethod
+    def trigger(self, composer: PromptComposer) -> None: ...
+
+    def button_sheet(self, renderer, pad_x: int, radius: int) -> str:
+        """Qt stylesheet for the primary frame button in this state."""
+        return f"QPushButton {{ padding: 0px {pad_x}px; border-radius: {radius}px; }}"
+
+
+class SendPrimaryAction(ComposerPrimaryAction):
+    """Send typed text or attached files."""
+
+    glyph = "➤"
+    title = "Send"
+
+    def trigger(self, composer: PromptComposer) -> None:
+        composer.submit()
+
+
+class StopPrimaryAction(ComposerPrimaryAction):
+    """Stop the conversation's currently running turn."""
+
+    glyph = "■"
+    title = "Stop turn"
+
+    def trigger(self, composer: PromptComposer) -> None:
+        composer.cancel_turn()
+
+    def button_sheet(self, renderer, pad_x: int, radius: int) -> str:
+        bg = renderer.theme(ErrorColour)
+        fg = renderer.theme(BackgroundColour)
+        return (
+            f"QPushButton {{ padding: 0px {pad_x}px; border-radius: {radius}px;"
+            f" background: {bg}; color: {fg}; border: none; }}"
+        )
+
+
+SEND_PRIMARY_ACTION = SendPrimaryAction()
+STOP_PRIMARY_ACTION = StopPrimaryAction()
 
 
 class PromptSettingEffects:
@@ -192,6 +248,22 @@ class PromptComposer(InputBox, RebindableComposer):
     def take_files(self) -> tuple[FileUpload, ...]:
         """The files the input being sent carries: an agent prompt attaches none."""
         return ()
+
+    @property
+    def has_unsent_content(self) -> bool:
+        """Whether the input box currently holds unsent text (message composers add files)."""
+        return bool(self.text.strip())
+
+    @property
+    def primary_action(self) -> ComposerPrimaryAction:
+        """Switch the primary button to Stop while a turn is active and the box is empty."""
+        if not self.has_unsent_content and self.conversation.can_cancel_turn:
+            return STOP_PRIMARY_ACTION
+        return SEND_PRIMARY_ACTION
+
+    def cancel_turn(self) -> None:
+        """Stop the active turn on the conversation this composer targets."""
+        self.conversation.cancel_active_turn()
 
     @staticmethod
     def restored_suffix(current: str, text: str) -> str:

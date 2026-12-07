@@ -86,6 +86,10 @@ class QtMailboxView(QtThreadView, BoundSources):
     def composer_label(self) -> str:
         return self.thread_incarnation.name
 
+    @property
+    def cancel_target(self) -> ThreadIncarnation | None:
+        return self.thread_incarnation
+
     def present_thread_status(self) -> None:
         """A CLI thread shows Core's configuration answer, coalesced single-flight and
         re-read only when the thread scope or `RegistrationsView` actually changed."""

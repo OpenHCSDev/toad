@@ -214,6 +214,10 @@ class QtAcpSessionView(
         """The launch's current initial identity, read fresh on each access."""
         return self.launch.initial_identity(NoThreadIdentity())
 
+    @property
+    def cancel_target(self):
+        return self.thread_identity.optional_thread_incarnation()
+
     def activate_selected_thread(self) -> None:
         """Attach this ACP member's launch the first time its inherited lifecycle selects it."""
         if not self._attached:

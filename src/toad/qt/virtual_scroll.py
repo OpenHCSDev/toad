@@ -458,7 +458,7 @@ class RowDocumentStore(ABC):
     MAX_PREPARED_ROWS = 10_000
     MAX_DOCUMENTS = 500
     ROW_PADDING = 0
-    MEASURE_SLICE_SECONDS = 0.008
+    MEASURE_SLICE_SECONDS = 0.003
     SUSPEND_RELEASE_MS = 60_000
 
     def __init__(self) -> None:
@@ -960,7 +960,8 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
     """
 
     END_SLACK = 10
-    MEASURED_VIEWPORTS = 2
+    MEASURED_VIEWPORTS = 1.25
+    OFFSCREEN_MEASURED_VIEWPORTS = 0.5
 
     def __init__(self, rows: RowDocumentStore, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -1261,9 +1262,16 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
                         self._dirty_offset_from = row
         self.rows.ensure_row_sizes(font, width, count)
         reader = min(count - 1, max(0, self.reader_row()))
-        reach = self.MEASURED_VIEWPORTS * max(1, self.viewport().height())
-        # Measure rows near the reader synchronously so visible and adjacent rows are exact.
-        for seq in (range(reader, count), range(reader - 1, -1, -1)):
+        vp_h = max(1, self.viewport().height())
+        visible_reach = math.ceil(self.MEASURED_VIEWPORTS * vp_h)
+        offscreen_reach = math.ceil(self.OFFSCREEN_MEASURED_VIEWPORTS * vp_h)
+        if self.reads_end:
+            directions = ((range(reader - 1, -1, -1), visible_reach), (range(reader, count), offscreen_reach))
+        else:
+            directions = ((range(reader, count), visible_reach), (range(reader - 1, -1, -1), offscreen_reach))
+        # Measure visible rows synchronously (with small off-screen padding) so prepend/layout
+        # stays inside a 120 Hz frame budget; remaining off-screen rows measure in 3 ms idle slices.
+        for seq, reach in directions:
             covered = 0
             for row in seq:
                 if covered >= reach:
@@ -1418,10 +1426,6 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
             if top_y >= total_h + slide_pad:
                 painter.fillRect(clip, bg_color)
                 return
-            if animating:
-                # Clear once before painting arriving rows so semi-transparent tiles and local
-                # upward slide offsets never ghost or erase sibling rows in the same burst.
-                painter.fillRect(clip, bg_color)
             first = max(0, bisect_right(self._offsets, max(0, top_y - slide_pad)) - 1)
             last = min(count - 1, bisect_right(self._offsets, min(total_h - 1, bot_y)) - 1)
             last_bottom = -1
@@ -1442,13 +1446,17 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
                     last_bottom = y + h
             finally:
                 self.rows.end_paint()
-            # Fill any empty area below the final row (or above row 0 on overscroll) when
-            # not already pre-cleared for an active arrival.
-            if not animating:
-                if last_bottom >= 0 and last_bottom <= clip.bottom():
-                    painter.fillRect(QRect(clip.left(), max(clip.top(), last_bottom), clip.width(), clip.bottom() - max(clip.top(), last_bottom) + 1), bg_color)
-                elif last_bottom < 0:
-                    painter.fillRect(clip, bg_color)
+            # Fill any empty area below the final row (settled or beyond an arriving row's slide).
+            if last_bottom >= 0 and last_bottom <= clip.bottom():
+                tail_slide = (
+                    round(self.arrival_state(fragments[last].key, self._heights[last]).offset_y)
+                    if animating else 0
+                )
+                fill_top = max(clip.top(), last_bottom + tail_slide)
+                if fill_top <= clip.bottom():
+                    painter.fillRect(QRect(clip.left(), fill_top, clip.width(), clip.bottom() - fill_top + 1), bg_color)
+            elif last_bottom < 0:
+                painter.fillRect(clip, bg_color)
         finally:
             painter.end()
         if animating:

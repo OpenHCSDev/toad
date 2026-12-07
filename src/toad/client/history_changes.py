@@ -89,11 +89,13 @@ class FragmentRowUnderTop:
 class PinnedHeader:
     """The header to pin over a window's top row and the column its message draws it in (x from
     the window's content edge, and width), so the pinned copy sits and wraps exactly as the
-    flow's own header does."""
+    flow's own header does. ``push_y`` is the negative vertical push-up offset (in the window's
+    unit) as the next message's header approaches the top edge."""
 
     headers: tuple[Divider, ...]
     x: int
     width: int
+    push_y: int = 0
 
 
 class HeaderPin:
@@ -108,12 +110,13 @@ class HeaderPin:
         draws it in, so it sits and wraps exactly as the flow's own header does."""
         headers = pinned.headers[-1:]
         if headers:
-            self.draw_pinned(headers, pinned.x, pinned.width)
+            self.draw_pinned(headers, pinned.x, pinned.width, pinned.push_y)
         self.show_pin(bool(headers))
 
     @abstractmethod
-    def draw_pinned(self, headers: tuple[Divider, ...], x: int, width: int) -> None:
-        """Draw `headers`, top to bottom, in the column at `x`, `width` wide, in the toolkit's unit."""
+    def draw_pinned(self, headers: tuple[Divider, ...], x: int, width: int, push_y: int = 0) -> None:
+        """Draw `headers`, top to bottom, in the column at `x`, `width` wide, shifted by `push_y`,
+        in the toolkit's unit."""
 
     @abstractmethod
     def show_pin(self, shown: bool) -> None:

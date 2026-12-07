@@ -21,7 +21,11 @@ from functools import partial
 import shiboken6
 from textual.content import Content
 from agent_comms.nominal.declared_family import DeclaredFamily
+from agent_comms.nominal.field_codec import ReportedError
+from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_presentation import NoThreadPresentation, ThreadPresentation
+from agent_comms.transport.runtime_requests import CancelRuntimeRequest
+from agent_comms.transport.tools.sidebar import CommsOwnerRequestTool
 from agent_comms.ui_model.message_category import all_categories
 from metaclass_registry.mro_dispatch import MroDispatch
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer
@@ -215,6 +219,9 @@ class QtConversation(
         if self.composer is not None:
             self.composer._schedule_fit_height()
 
+    def toast_viewport(self) -> QWidget:
+        return self.messages.viewport()
+
     def workspace_views(self):
         return self.app.workspace_sessions
 
@@ -285,6 +292,7 @@ class QtConversation(
         self.composer = composer
         mounted(composer)
         self.flush_composer_applies(composer)
+        composer.sync_primary_action()
         if focus:
             composer.editor.setFocus(Qt.FocusReason.MouseFocusReason)
         QTimer.singleShot(0, partial(self.remember_composer_height, composer))
@@ -335,8 +343,52 @@ class QtConversation(
 
     def sync_working(self) -> None:
         """Textual's `Conversation.sync_working`: what shows the one `working()` answer, here the
-        view's bar, reads it again."""
+        view's bar and the composer's Send/Stop primary button, reads it again."""
         self.thread_activity.sync()
+        self.on_composer("primary_action", lambda composer: composer.sync_primary_action())
+
+    @property
+    def cancel_target(self) -> ThreadIncarnation | None:
+        """The bus-managed thread incarnation this conversation can cancel when working."""
+        return None
+
+    @property
+    def can_cancel_turn(self) -> bool:
+        """True when a local ACP turn is cancellable or this view's managed thread is working."""
+        return self.agent_binding.cancel_allowed(self.turns.owner) or (
+            self._observed_working and self.cancel_target is not None
+        )
+
+    def cancel_active_turn(self) -> None:
+        """Cancel the local ACP turn or send `CancelRuntimeRequest` to the working bus thread."""
+        if self.agent_binding.cancel_allowed(self.turns.owner):
+            self.run_worker(partial(self.agent_binding.cancel_turn, self), group="cancel")
+            return
+        target = self.cancel_target
+        if target is not None and self._observed_working:
+            self.run_worker(partial(self._cancel_bus_turn, target), group="cancel")
+
+    async def cancel_bound_turn(self, agent) -> None:
+        """Cancel the locally attached ACP agent's active turn (`AgentBase.cancel_turn`)."""
+        self.feedback.flash("Cancelling agent turn…")
+        self.turns.describe("Cancelling…")
+        if await agent.cancel():
+            self.flash_success("Turn cancelled")
+        else:
+            self.flash_error("Agent declined to cancel. Please wait.")
+
+    async def _cancel_bus_turn(self, target: ThreadIncarnation) -> None:
+        """Send `CancelRuntimeRequest` through Core's owner-request tool off the UI thread."""
+        self.feedback.flash(f"Stopping {target.name}…")
+        try:
+            await self.app.preparation.run_thread(
+                self.app.coordination_access.open_current().core.call,
+                CommsOwnerRequestTool(owner=target, request=CancelRuntimeRequest(thread=target.name)),
+            )
+        except (OSError, ValueError, RuntimeError, ReportedError) as error:
+            self.flash_error(f"Could not stop {target.name}: {error}")
+            return
+        self.flash_success(f"Stop requested for {target.name}")
 
     def goal_changed_from(self, publisher: object) -> None:
         """Invalidate this view's goal bar (thread or DM peer) when a GoalChangedUpdate arrives."""

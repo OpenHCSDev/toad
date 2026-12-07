@@ -76,6 +76,7 @@ class PresentationBudget:
     minimum_widgets: Annotated[int, gt] = 300
     widgets_per_row: Annotated[int, ge] = 10
     buffer_viewports: Annotated[int, gt] = 5
+    first_paint_viewports: Annotated[float, gt] = 1.25
     destination_pages: Annotated[int, gt] = 4
     lookahead_seconds: Annotated[float, gt] = 2.0
     delivery_safety_factor: Annotated[float, gt] = 3.0
@@ -102,6 +103,11 @@ class PresentationBudget:
 
     def runway_rows(self, viewport_rows: int) -> int:
         return max(1, viewport_rows) * self.buffer_viewports
+
+    def first_paint_rows(self, viewport_rows: int) -> int:
+        """Enough rows to fill the visible viewport immediately on an empty/opening view;
+        `prepare_viewport()` fills the full off-screen runway right after frame 1 paints."""
+        return ceil(max(1, viewport_rows) * self.first_paint_viewports)
 
     def fit(self, candidates: Iterable[NativePresentation], required: tuple[NativePresentation, ...],
             viewport_rows: int, max_bytes: int) -> set[NativePresentation]:
@@ -265,6 +271,12 @@ class ReaderPlacement:
     def latest_limits(self, budget: PresentationBudget) -> tuple[int, int]:
         """One native destination's row capacity and bounded fragment budget."""
         return (self.presentation_budget.runway_rows(self.viewport_rows),
+                self.lookahead.destination_batch(budget, self.viewport_rows))
+
+    def first_paint_limits(self, budget: PresentationBudget) -> tuple[int, int]:
+        """First-paint row capacity for an empty view so frame 1 lands immediately instead of
+        blocking on the full 5-viewport off-screen runway."""
+        return (self.presentation_budget.first_paint_rows(self.viewport_rows),
                 self.lookahead.destination_batch(budget, self.viewport_rows))
 
     def check_follow(self) -> bool:
@@ -658,7 +670,9 @@ class HistoryPager(ResumesSource):
         window = self.window
         edge = self.pages[-1]
         latest = prepared
-        rows, limit = window.latest_limits(self.budget)
+        opening = not self.draws_rows
+        rows, limit = (window.first_paint_limits(self.budget) if opening
+                       else window.latest_limits(self.budget))
         pages_read = 1
         destination: list[NewDestination] = []
         while rows > 0 and limit > 0:
@@ -678,6 +692,7 @@ class HistoryPager(ResumesSource):
             if rows <= 0:
                 break
             if (not source.has_older(prepared.page) or limit <= 0
+                    or (opening and pages_read >= 2)
                     or not window.presentation_budget.can_read_destination(pages_read)):
                 break
             prepared = (await source.get(OLDER_END.adjacent(prepared.page))).for_view()
@@ -808,6 +823,8 @@ class HistoryPager(ResumesSource):
             request.restore(snapshot.window)
             request.destination.source_settled(snapshot.window)
             snapshot.window.lookahead.destination_complete()
+            # Fill the remaining off-screen runway asynchronously right after first paint.
+            snapshot.window.request_preparation()
 
     def paging_window(self):
         # What an edge check decides from: the saved extent, the pages'

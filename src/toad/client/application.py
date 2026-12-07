@@ -407,7 +407,9 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost):
     async def ask_tailnet(self) -> None:
         await self.wait_operations(ApplicationStart)
         try:
-            found = await self.preparation.run_thread(self.tailnet_buses)
+            # Tailnet discovery runs seconds of SSH across peers: keep it off the shared
+            # `PreparationRuntime._threads` semaphore so it never starves view opens or renders.
+            found = await asyncio.to_thread(self.tailnet_buses)
         except (OSError, ValueError, RuntimeError) as error:
             self.tailnet_answered(TailnetUnanswered(str(error)))
             return

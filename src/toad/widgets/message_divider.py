@@ -120,14 +120,14 @@ class StickyHeader(HeaderPin, StartsHidden, ScreenOverlay, LineBlockRow):
     def drawn_blocks(self) -> tuple[LineBlock, ...]:
         return self.headers
 
-    def draw_pinned(self, headers: tuple[Divider, ...], x: int, width: int) -> None:
+    def draw_pinned(self, headers: tuple[Divider, ...], x: int, width: int, push_y: int = 0) -> None:
         if headers != self.headers:
             self.headers, self._lines = headers, NoRows()
             self.refresh(layout=True)
         if self.styles.width is None or self.styles.width.value != width:
             self.styles.width = width
-        if self.styles.offset.x.value != x:
-            self.styles.offset = (x, 0)
+        if self.styles.offset.x.value != x or self.styles.offset.y.value != push_y:
+            self.styles.offset = (x, push_y)
 
     @handles(FragmentToggle)
     def toggle_pinned_fragment(self, link: FragmentToggle) -> None:
