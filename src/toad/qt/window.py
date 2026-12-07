@@ -72,7 +72,7 @@ from toad.app_core import CorePrewarm
 from toad.client.application import ACTIVE_PRESENCE, ApplicationPresence, ClientApplication
 from toad.qt.workspace_frame import QtWorkspaceFrame
 from ui_theme.clock import AnimationClock
-from toad.qt.widget_animation import DisplayScreen, frame_interval
+from toad.qt.widget_animation import DisplayScreen, frame_interval, sync_qt_animation_interval
 from toad.workspace_frame import WorkspaceFrame
 from toad.client.session_scope import NoConversationView
 from toad.client.application_actions import ApplicationAction, MenuActionRun, NewSessionAction
@@ -1075,7 +1075,9 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         """The clock's frame interval is the screen's this window is on: it follows the window to
         another screen, and a screen that changes its refresh rate (a phone's adaptive 60/120 Hz)."""
         screen = self.windowHandle().screen()
-        self.animation_clock.frame_interval = frame_interval(DisplayScreen.from_optional(screen))
+        interval = frame_interval(DisplayScreen.from_optional(screen))
+        self.animation_clock.frame_interval = interval
+        sync_qt_animation_interval(interval)
         if screen is not None and screen not in self._display_screens:
             self._display_screens.add(screen)
             screen.refreshRateChanged.connect(self.follow_display)

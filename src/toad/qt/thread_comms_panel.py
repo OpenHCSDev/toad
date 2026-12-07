@@ -1,6 +1,7 @@
 """Qt rendering of the thread-comms sidebar panel: a head naming the bus, the thread and what
-runs it (`QtCoordinationStatus`, as Textual's `CoordinationStatus`), then relationship rows
-grouped by their `RelationshipGroup` family, plus a header control for `ThreadSort`.
+runs it (`QtCoordinationStatus`, as Textual's `CoordinationStatus`), message-category filters,
+and relationship rows rendered by the shared `ConversationRows` / `ThreadLine` / `ChannelEntry`
+/ `SidebarSection` tree family rather than a parallel hand-rolled `QTreeWidget`.
 
 Reads the same `ThreadCommsSnapshot` that Textual's `ThreadCommsSidebar` reads (via
 `toad.client.thread_comms_source.RelationshipReads.relationships`), and writes the sort
@@ -12,20 +13,19 @@ renderers.
 from __future__ import annotations
 
 import asyncio
-from abc import ABC
 from collections.abc import Awaitable
-from dataclasses import dataclass
 from functools import partial
 
 from agent_comms.display_order import ThreadSort
-from agent_comms.ui_model.message_category import MessageCategory
 from agent_comms.registry.relationships import (
     RelationshipEntry,
     RelationshipGroup,
     ThreadCommsSnapshot,
 )
+from agent_comms.ui_model.message_category import MessageCategory
+from agent_comms.ui_model.sidebar import ThreadRowModel
+from agent_comms.ui_model.unread import UnobservedUnread
 from PySide6.QtCore import Qt
-from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
@@ -34,32 +34,41 @@ from PySide6.QtWidgets import (
     QLabel,
     QScrollArea,
     QSizePolicy,
-    QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
+from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from ui_theme.scheme import ForegroundColour, MutedColour
 
+from toad.client.application import ClientApplication
+from toad.client.category_selection import CategorySelection
 from toad.client.coordination_panel import CoordinationStateReport, CoordinationStatusView
 from toad.client.menu_entry import MenuEntry
-from toad.client.theme_tones import TreeDisclosureHoverToneColour, TreeDisclosureToneColour
-from toad.qt.session_panel import SessionPanel
-from toad.qt.tap_flash import QtTextButton
-from toad.thread_sidebar_declarations import CommsSidebarPanel
-from toad.client.category_selection import CategorySelection
+from toad.client.relationship_row_menu import entry_target
 from toad.client.relationship_tree_state import RelationshipPanel, RelationshipTreeState
 from toad.client.sidebar_filter import SidebarFilter
-from toad.client.sort_control import RelationshipOrder
+from toad.client.sidebar_lines import RelationshipLine
+from toad.client.sort_control import RelationshipOrder, ThreadSortForm
+from toad.client.theme_tones import TreeDisclosureHoverToneColour, TreeDisclosureToneColour
 from toad.qt.channel_sort import QtSortButton
-from toad.client.sort_control import ThreadSortForm
-from toad.thread_identity import NoThreadIdentity, SessionIdentity
 from toad.qt.metrics import UiGap
-from toad.qt.sidebar_tree import QtDisclosureTree, _scrollbar_qss
-from toad.client.relationship_row_menu import entry_target
-from toad.client.sidebar_lines import LineMenuTree, RelationshipLine
-
-# The relationship an entry row shows; a group's own line keeps its group in UserRole.
-_ENTRY = Qt.ItemDataRole.UserRole.value + 1
+from toad.qt.session_panel import SessionPanel
+from toad.qt.sidebar_tree import (
+    ChannelEntry,
+    ConversationRow,
+    ConversationRows,
+    HeldRowMenu,
+    KeptLines,
+    OpensExpandedItem,
+    RowFittedTree,
+    SidebarItem,
+    SidebarSection,
+    ThreadLine,
+    _scrollbar_qss,
+)
+from toad.qt.tap_flash import QtTextButton
+from toad.thread_identity import NoThreadIdentity, SessionIdentity
+from toad.thread_sidebar_declarations import CommsSidebarPanel
 
 
 class QtRelationshipSort(RelationshipOrder, QtSortButton[ThreadSort]):
@@ -107,56 +116,210 @@ class QtCoordinationStatus(CoordinationStatusView, QWidget, metaclass=PyQtWidget
         self.setToolTip(report.tooltip_text())
 
 
-class QtRelationshipItem(RelationshipLine, QTreeWidgetItem):
-    """One relationship in the Comms panel, as Textual's `RelationshipRow`: its menu is the
-    shared `RelationshipLine.menu_entries` (Open while available, Copy name)."""
+class QtRelationshipGroupItem(SidebarSection, OpensExpandedItem):
+    """One `RelationshipGroup` section (Inbound, Outbound, Parent, Children, Collaborating,
+    Shadowing, Shadowed by), persisting its open state in the shared `RelationshipTreeState`."""
 
-    def __init__(self, panel: QtThreadCommsPanel, parent: QTreeWidgetItem, group, entry: RelationshipEntry) -> None:
-        super().__init__(parent, [entry.target if entry.available else f"{entry.target} (unavailable)"])
-        self.panel, self.group, self.entry = panel, group, entry
-        self.target, self.available = entry_target(entry), entry.available
+    def __init__(self, panel: QtThreadCommsPanel, group_type: type[RelationshipGroup]) -> None:
+        self.panel = panel
+        self.group_type = group_type
+        super().__init__(group_type.title)
 
-    @property
-    def menu_tree(self) -> QtThreadCommsPanel:
-        return self.panel
+    def opens_expanded(self) -> bool:
+        return self.panel.view_state.expanded.get(self.group_type, True)
+
+    def members_toggled(self) -> None:
+        self.panel.view_state.expanded[self.group_type] = self.members_open
+
+    def take(self, line: SidebarItem) -> None:
+        super().take(line)
+        self.setExpanded(self.opens_expanded())
 
 
-class RelationshipRowItem(ABC):
-    """Tree row item queried for its relationship entry."""
+class QtRelationshipEmptyItem(SidebarItem):
+    """Quiet placeholder under an expanded relationship group that lists nobody."""
 
-    def _row_entry(self) -> tuple[object, RelationshipEntry] | None:
-        pass
+    key = "__empty__"
+
+    def __init__(self, text: str) -> None:
+        super().__init__()
+        self.draw("", text, "", "")
+
+
+class QtRelationshipItem(RelationshipLine, ConversationRow):
+    """One relationship row in the Comms tree, sharing `RelationshipLine.menu_entries` (Open,
+    Copy name, Shadow toggle) and `ConversationRow` (alternating tones, waving name, hints,
+    elided multiline detail, incremental `KeptLines` updates)."""
+
+    def __init__(self, group: type[RelationshipGroup], entry: RelationshipEntry) -> None:
+        self.group = group
+        self.entry = entry
+        self.available = entry.available
+        super().__init__(entry_target(entry))
+        self.key = entry.target
+
+    def opens_expanded(self) -> bool:
+        return False
+
+    def activate(self, window: ClientApplication) -> None:
+        del window
+        if self.available:
+            self.menu_tree.panel.open_relationship_row(self.group, self.entry)
+
+    def take(self, line: SidebarItem) -> None:
+        if isinstance(line, QtRelationshipItem):
+            self.group = line.group
+            self.entry = line.entry
+            self.available = line.available
+            self.target = line.target
+        super().take(line)
+
+
+class QtRelationshipThreadItem(QtRelationshipItem, ThreadLine):
+    """A live thread relationship row, reusing `ThreadLine` / `ThreadRowFace` for status badge,
+    running name wave, unread badge, and detail line."""
 
     @classmethod
-    def from_optional(cls, value: QTreeWidgetItem | None) -> RelationshipRowItem:
-        return AbsentRelationshipRowItem() if value is None else HeldRelationshipRowItem(value)
+    def for_entry(
+        cls,
+        group: type[RelationshipGroup],
+        entry: RelationshipEntry,
+        model: ThreadRowModel,
+        *,
+        action_status: str | None,
+        counts,
+    ) -> QtRelationshipThreadItem:
+        item = cls(group, entry)
+        item.present_thread(model, pinned=False, action_status=action_status, counts=counts)
+        if entry.detail:
+            badge, label, summary, _tooltip = item.drawn
+            item.draw(badge, label, summary, f"{entry.target}\n{entry.detail}")
+        return item
 
 
-@dataclass(frozen=True)
-class AbsentRelationshipRowItem(RelationshipRowItem):
-    """Absent `RelationshipRowItem` carrying no value."""
+class QtRelationshipChannelItem(QtRelationshipItem, ChannelEntry):
+    """A live channel relationship row, reusing `ChannelEntry` / `ChannelRowFace`."""
+
+    @classmethod
+    def for_entry(
+        cls,
+        group: type[RelationshipGroup],
+        entry: RelationshipEntry,
+        channel,
+        *,
+        counts,
+    ) -> QtRelationshipChannelItem:
+        item = cls(group, entry)
+        item.present_channel(channel, counts=counts)
+        if entry.detail:
+            badge, label, summary, _tooltip = item.drawn
+            item.draw(badge, label, summary, f"{entry.target}\n{entry.detail}")
+        return item
 
 
-@dataclass(frozen=True)
-class HeldRelationshipRowItem(RelationshipRowItem):
-    """Held `RelationshipRowItem` carrying its present value."""
+class QtRelationshipTargetItem(QtRelationshipItem):
+    """A direct non-person target (e.g. `user`) or unavailable historical relationship row."""
 
-    value: QTreeWidgetItem
+    def __init__(self, group: type[RelationshipGroup], entry: RelationshipEntry) -> None:
+        super().__init__(group, entry)
+        if not entry.available:
+            self.draw("?", entry.target, "Unavailable · right-click copies name", entry.target)
+        else:
+            summary = entry.detail.splitlines()[0] if entry.detail else ""
+            tooltip = f"{entry.target}\n{entry.detail}" if entry.detail else entry.target
+            self.draw("", entry.target, summary, tooltip)
 
-    def _row_entry(self) -> tuple[object, RelationshipEntry] | None:
-        if self.value.data(0, _ENTRY) is None:
-            return None
-        return (self.value.parent().data(0, Qt.ItemDataRole.UserRole), self.value.data(0, _ENTRY))
+
+class QtRelationshipTree(RowFittedTree, ConversationRows):
+    """The Comms panel's relationship tree, built on the shared `ConversationRows` +
+    `RowFittedTree` + `HeldRowMenu` + `KeptLines` family (matching the left sidebar and
+    composer strips)."""
+
+    most_rows = 10_000
+
+    def __init__(self, panel: QtThreadCommsPanel, window: ClientApplication, parent: QWidget | None = None) -> None:
+        self.panel = panel
+        super().__init__(window, parent)
+        self.setObjectName("toad-thread-comms-tree")
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.held_menu = HeldRowMenu(self, self)
+        self.bind_row_fitting()
+
+    def bind_row_fitting(self) -> None:
+        super().bind_row_fitting()
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
+    def clear_snapshot(self) -> None:
+        self.retire_all()
+        self.clear()
+        self._last_fit_key = None
+        self.fit_rows()
+
+    def present_snapshot(self, snapshot: ThreadCommsSnapshot, search: SidebarFilter) -> None:
+        self.redraw(lambda top: self._draw_groups(snapshot, search, top))
+        self._last_fit_key = None
+        self.fit_rows()
+
+    def _draw_groups(self, snapshot: ThreadCommsSnapshot, search: SidebarFilter, top: KeptLines) -> None:
+        window = self.window
+        model_state = window.sidebar.model_state
+        shown = model_state.shown if model_state.shows_model() else None
+        counts = window.settings.sidebar.unread_counts
+        pending = window.thread_actions.pending
+        for group in snapshot.groups:
+            group_type = type(group)
+            with top.group(QtRelationshipGroupItem(self.panel, group_type)) as section:
+                entries = tuple(group.entries.values())
+                if not entries:
+                    section.keep(QtRelationshipEmptyItem(group_type.empty_text))
+                    continue
+                for entry in search.matching(entries, lambda item: item.target):
+                    section.keep(self._build_entry_item(group_type, entry, shown, pending, counts))
+
+    @staticmethod
+    def _build_entry_item(
+        group_type: type[RelationshipGroup],
+        entry: RelationshipEntry,
+        shown,
+        pending,
+        counts,
+    ) -> QtRelationshipItem:
+        if entry.available and entry.person is not None:
+            model = None
+            if shown is not None:
+                candidate = shown.threads.rows.get(entry.person.thread.name)
+                if candidate is not None and candidate.incarnation == entry.person.thread.incarnation:
+                    model = candidate
+            if model is None:
+                model = ThreadRowModel.of(entry.person, UnobservedUnread())
+            return QtRelationshipThreadItem.for_entry(
+                group_type,
+                entry,
+                model,
+                action_status=pending.get(entry.target),
+                counts=counts,
+            )
+        if entry.available and shown is not None:
+            channel = shown.channels.rows.get(entry.target)
+            if channel is not None:
+                return QtRelationshipChannelItem.for_entry(group_type, entry, channel, counts=counts)
+        return QtRelationshipTargetItem(group_type, entry)
+
+    def relationship_opener(self, line: QtRelationshipItem):
+        return lambda: self.panel.open_relationship_row(line.group, line.entry)
+
+    def relationship_extra_entries(self, line: QtRelationshipItem) -> tuple[MenuEntry, ...]:
+        return self.panel.relationship_extra_entries(line)
 
 
-class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QScrollArea, metaclass=PyQtWidgetMeta):
+class QtThreadCommsPanel(RelationshipPanel, SessionPanel, QScrollArea, metaclass=PyQtWidgetMeta):
     panel_type = CommsSidebarPanel
 
     """Renders a thread's relationship rows inside one scrolling panel (matching Textual's
     `ThreadCommsSidebar(VerticalScroll)`): head (`QtCoordinationStatus`), context line,
-    message-category toggles, and a content-fitted `QtDisclosureTree` of `RelationshipGroup`
-    sections. One outer `QScrollArea` scrolls everything together so narrow or bottom-docked
-    panes never crush the tree into a sliver."""
+    shadow-watch picker, message-category toggles, and a shared `QtRelationshipTree`
+    (`ConversationRows` + `RowFittedTree`) of `RelationshipGroup` sections."""
 
     def __init__(self, app, search: SidebarFilter, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -166,8 +329,6 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QScrollA
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._app = app
-        # The thread sidebar's search narrows the relationship rows, as Textual's
-        # `ThreadCommsSidebar` follows its sidebar's search (`SearchFollower`).
         self._search = search
         search.subscribe(lambda _text: self._reapply_search())
         self._states: dict[SessionIdentity, RelationshipTreeState] = {}
@@ -202,12 +363,7 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QScrollA
         self._shadow_button.clicked.connect(self._open_shadow_picker)
         context_row.addWidget(self._shadow_button, 0)
         column.addLayout(context_row)
-        # The relationship order sits on the panel's page header, as Textual's
-        # `CommsSessionPanel.make_header` puts `RelationshipSort` there.
         self.sort = QtRelationshipSort(self)
-        # One toggle per message category under the context line, as Textual's
-        # `ThreadCommsSidebar` composes its `MessageFilter`s: each writes the bound view's
-        # `CategorySelection`, and a view that filters nothing hides them.
         self._checks_holder = QWidget(self._body)
         self._checks_holder.setObjectName("toad-thread-comms-checks")
         self._checks_grid = QGridLayout(self._checks_holder)
@@ -221,21 +377,7 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QScrollA
             self._checks[category] = check
         self._relayout_checks()
         column.addWidget(self._checks_holder)
-        self._tree = QtDisclosureTree(self._body)
-        self._tree.setObjectName("toad-thread-comms-tree")
-        self._tree.setFrameShape(QFrame.Shape.NoFrame)
-        self._tree.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self._tree.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self._tree.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self._tree.setSelectionMode(QtDisclosureTree.SelectionMode.NoSelection)
-        self._tree.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._tree.itemExpanded.connect(self._item_expanded)
-        self._tree.itemCollapsed.connect(self._item_collapsed)
-        # A row opens on a tap and offers Open / Copy on a right-click or a held finger,
-        # as Textual's `RelationshipRow` does (`request_navigation`, `show_row_menu`).
-        self._tree.itemClicked.connect(self._item_clicked)
-        self._tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self._tree.customContextMenuRequested.connect(self._offer_row_menu)
+        self._tree = QtRelationshipTree(self, app, self._body)
         column.addWidget(self._tree)
         column.addStretch(1)
         self.setWidget(self._body)
@@ -247,7 +389,6 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QScrollA
         muted = renderer.theme(MutedColour)
         btn_bg = renderer.theme(TreeDisclosureToneColour)
         btn_hover = renderer.theme(TreeDisclosureHoverToneColour)
-        self._tree.sync_disclosure_colours(renderer)
         self.setStyleSheet(
             "QScrollArea#toad-thread-comms-panel, QWidget#toad-thread-comms-body,"
             " QWidget#toad-thread-comms-checks { background: transparent; border: none; }"
@@ -256,12 +397,10 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QScrollA
             f" background-color: {btn_bg}; color: {ink}; border: none; border-radius: 3px;"
             f" padding: 2px 8px; }}"
             f"QToolButton#toad-thread-shadow-toggle:hover {{ background-color: {btn_hover}; }}"
-            f"QTreeWidget#toad-thread-comms-tree {{"
-            f" background: transparent; color: {ink}; border: none; }}"
             + _scrollbar_qss(renderer)
         )
         self._relayout_checks(force=True)
-        self._sync_tree_height()
+        self._tree.fit_rows()
 
     def _relayout_checks(self, *, force: bool = False) -> None:
         checks = tuple(self._checks.values())
@@ -280,27 +419,6 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QScrollA
         for col in range(2):
             self._checks_grid.setColumnStretch(col, 1 if col < columns else 0)
 
-    def _sync_tree_height(self) -> None:
-        total = 0
-        fallback = max(self._tree.fontMetrics().height() + 8, 24)
-
-        def walk(parent: QTreeWidgetItem) -> None:
-            nonlocal total
-            for index in range(parent.childCount()):
-                item = parent.child(index)
-                if item.isHidden():
-                    continue
-                model_index = self._tree.indexFromItem(item)
-                row_h = self._tree.rowHeight(model_index)
-                if row_h <= 0:
-                    row_h = self._tree.sizeHintForIndex(model_index).height()
-                total += max(row_h, fallback)
-                if item.isExpanded():
-                    walk(item)
-
-        walk(self._tree.invisibleRootItem())
-        self._tree.setFixedHeight(total + 4 if total > 0 else 0)
-
     def resizeEvent(self, event) -> None:  # type: ignore[override]
         super().resizeEvent(event)
         self._relayout_checks()
@@ -308,7 +426,7 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QScrollA
     def showEvent(self, event) -> None:  # type: ignore[override]
         super().showEvent(event)
         self._relayout_checks()
-        self._sync_tree_height()
+        self._tree.fit_rows()
 
     def bind(self, view) -> None:
         """Follow ``view``: the head reads its thread again, then the rows repaint."""
@@ -363,6 +481,8 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QScrollA
             return
         revision = await app.preparation.run_thread(service.wire_revision)
         if identity == self._snapshot_identity and revision == self._revision:
+            if self._snapshot is not None:
+                self._tree.present_snapshot(self._snapshot, self._search)
             return
         snapshot = await app.preparation.run_thread(service.relationships, identity.thread_name())
         if identity != self.thread_identity:
@@ -378,8 +498,7 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QScrollA
         self._context.setText(text)
         self._shadow_button.setText(self.shadow_button_label(None))
         self._shadow_button.setEnabled(False)
-        self._tree.clear()
-        self._sync_tree_height()
+        self._tree.clear_snapshot()
 
     def _apply(self, snapshot: ThreadCommsSnapshot) -> None:
         self._snapshot = snapshot
@@ -388,67 +507,14 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QScrollA
         self._shadow_button.setText(self.shadow_button_label(snapshot))
         self._shadow_button.setEnabled(True)
         self.sort.update_groups(snapshot.sortable_groups)
-        self._tree.clear()
-        state = self.view_state
-        for group in snapshot.groups:
-            group_type = type(group)
-            top = QTreeWidgetItem(self._tree, [group_type.title])
-            top.setData(0, Qt.ItemDataRole.UserRole, group_type)
-            expanded = state.expanded.get(group_type, True)
-            top.setExpanded(expanded)
-            entries = tuple(group.entries.values())
-            if not entries:
-                empty = QTreeWidgetItem(top, [group_type.empty_text])
-                empty.setFlags(empty.flags() & ~Qt.ItemFlag.ItemIsSelectable)
-            for entry in self._search.matching(entries, lambda entry: entry.target):
-                self._add_entry_item(top, entry)
-        self._sync_tree_height()
+        self._tree.present_snapshot(snapshot, self._search)
 
-    def _add_entry_item(self, parent_item: QTreeWidgetItem, entry: RelationshipEntry) -> None:
-        row = QtRelationshipItem(self, parent_item, parent_item.data(0, Qt.ItemDataRole.UserRole), entry)
-        if entry.detail:
-            row.setToolTip(0, entry.detail)
-        row.setData(0, _ENTRY, entry)
-
-    def _row_entry(self, item: RelationshipRowItem) -> tuple[object, RelationshipEntry] | None:
-        """The group and relationship an entry row shows; a group or "none" line shows none."""
-        return item._row_entry()
-
-    def _item_clicked(self, item: QTreeWidgetItem) -> None:
-        group_type = item.data(0, Qt.ItemDataRole.UserRole)
-        if RelationshipGroup.is_group_type(group_type):
-            item.setExpanded(not item.isExpanded())
-            return
-        shown = self._row_entry(HeldRelationshipRowItem(item))
-        if shown is not None and shown[1].available:
-            asyncio.ensure_future(
-                self.open_current_relationship(
-                    self._app.coordination_access, self._app.preparation, *shown
-                )
-            )
-
-    def _offer_row_menu(self, point) -> None:
-        """The relationship's own menu (`RelationshipLine.menu_entries`) for the row under
-        ``point`` (viewport coordinates), in the window's menu panel; a group line has none."""
-        item = self._tree.itemAt(point)
-        if self._row_entry(RelationshipRowItem.from_optional(item)) is None:
-            return
-        asyncio.ensure_future(self._offer_read(item))
-
-    async def _offer_read(self, item: QtRelationshipItem) -> None:
-        entries = await item.menu_entries()
-        self._app.offer_entries(entries)
-
-    def relationship_opener(self, line: QtRelationshipItem):
-        """Open reads the list again first (`open_current_relationship`), as Textual does."""
-        return lambda: asyncio.ensure_future(
+    def open_relationship_row(self, group: type[RelationshipGroup], entry: RelationshipEntry) -> None:
+        asyncio.ensure_future(
             self.open_current_relationship(
-                self._app.coordination_access, self._app.preparation, line.group, line.entry
+                self._app.coordination_access, self._app.preparation, group, entry
             )
         )
-
-    def copy_name(self, name: str) -> None:
-        self._app.copy_to_clipboard(name)
 
     def _run_shadow_toggle(self, target: str, enabled: bool) -> None:
         asyncio.ensure_future(
@@ -485,18 +551,6 @@ class QtThreadCommsPanel(LineMenuTree, RelationshipPanel, SessionPanel, QScrollA
 
     def select_relationship_target(self, target) -> None:
         self._app.open_target(target)
-
-    def _item_expanded(self, item: QTreeWidgetItem) -> None:
-        group_type = item.data(0, Qt.ItemDataRole.UserRole)
-        if RelationshipGroup.is_group_type(group_type):
-            self.view_state.expanded[group_type] = True
-        self._sync_tree_height()
-
-    def _item_collapsed(self, item: QTreeWidgetItem) -> None:
-        group_type = item.data(0, Qt.ItemDataRole.UserRole)
-        if RelationshipGroup.is_group_type(group_type):
-            self.view_state.expanded[group_type] = False
-        self._sync_tree_height()
 
     async def write_order(self, order: type[ThreadSort]) -> None:
         """`QtRelationshipSort`'s pick: every sortable group of the snapshot shown takes the

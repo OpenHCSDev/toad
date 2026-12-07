@@ -88,6 +88,7 @@ class Platform(DeclaredFamily, affix="Platform"):
     input_modality: ClassVar[type[InputModality]] = KeyboardInput
     has_desktop_tools: ClassVar[bool] = True
     file_manager_opener: ClassVar[str] = "xdg-open"
+    qt_core_library: ClassVar[str] = "libQt6Core.so.6"
 
     @classmethod
     def select[V](cls, matrix: Mapping[OS, V]) -> V | None:
@@ -142,6 +143,7 @@ class AndroidPlatform(Platform):
     auto_focus_composer = False
     input_modality = TouchInput
     has_desktop_tools = False
+    qt_core_library = "libQt6Core_arm64-v8a.so"
 
     @classmethod
     def open_window(cls, window) -> None:
@@ -155,6 +157,7 @@ class MacPlatform(Platform):
     key = "macos"
     application_name = "🐸 Toad"
     file_manager_opener = "open"
+    qt_core_library = "QtCore"
 
 
 class WindowsPlatform(Platform):
