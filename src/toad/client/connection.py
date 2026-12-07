@@ -1124,7 +1124,7 @@ class Observing(Observation, ReferencedCore, RegistryReferenceSource, Relationsh
     def receive(self, result: Observed):
         if self.is_current():
             self.access.retry.arrived(time.monotonic())
-            self.access.dispatch_sync(result, self)
+            self.access.receive_observed(result, self)
 
     def tell(self, wanted) -> None:
         """Tell the peer what this observation's views want.
@@ -1380,8 +1380,11 @@ class CoordinationAccess(MroDispatch):
     def team_hud_unreadable(self, result: TeamHudUnreadable, observed: Observing) -> None:
         self.events.publish(TeamHudFailed(result.error))
 
-    @handles(Observed)
-    def deferred_observed(self, result: Observed, observed: Observing) -> None:
+    def receive_observed(self, result: Observed, observed: Observing) -> None:
+        handlers = tuple(self.handlers_for(result))
+        if handlers:
+            self.consume_handlers_sync(result, handlers, observed)
+            return
         DeferredObservationHandler.member_named(result.declared_name).handle(self, result, observed)
 
     @handles(SidebarObserved)
