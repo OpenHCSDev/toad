@@ -22,7 +22,7 @@ from pyqt_reactive.widgets.shared.tear_off_tab_widget import TearOffTabBar
 from ui_theme.effects import Amount, Band, Effect
 
 from toad.client import platform as toad_platform
-from toad.client.name_wave import BandCells, NameWave, PaintedRowTone, TitleMarquee
+from toad.client.name_wave import BandCells, NameWave, PaintedRowTone, TabWipe, TitleMarquee
 from toad.motion import TAB_CLOSE, TAB_OPEN, TitleScroll, TransitionTarget
 from toad.qt.hints import QtCallbackHintTarget, QtHintTargetSource
 from toad.qt.tap_flash import QtTextButton
@@ -520,6 +520,53 @@ class QtTabMarquee(TitleMarquee):
         self.bar._repaint_marquee_tabs(self.scrolls)
 
 
+class QtTabWipe(WidgetAnimation, TabWipe):
+    """The chosen tab's underline wipe (`ui_theme.effects.TAB_WIPE`) on the shared clock."""
+
+    UNDERLINE_HEIGHT = 2
+
+    def __init__(self, bar: QtSessionTabBar) -> None:
+        self.bar = bar
+        self.animation = None
+        self.index: int = -1
+        self.bind_widget(bar, bar.clock)
+
+    def start_wipe(self, index: int) -> None:
+        self.stop_wipe()
+        if index < 0 or not self.bar.clock.enabled or not self.bar.isVisible():
+            return
+        self.index = index
+        self.animation = self.bar.clock.start(self.wipe_effect, self)
+
+    def stop_wipe(self) -> None:
+        if self.animation is not None:
+            self.animation.stop()
+            self.animation = None
+        self.index = -1
+
+    def active_band(self, index: int) -> Band | None:
+        if self.animation is None or index != self.index:
+            return None
+        if self.animation.finished:
+            self.animation = None
+            self.index = -1
+            return None
+        return self.animation.frame()
+
+    def repaint(self) -> None:
+        if not self.widget_alive() or self.index < 0 or self.index >= self.bar.count():
+            self.stop_wipe()
+            return
+        rect = self.bar.tabRect(self.index)
+        if rect.isValid():
+            strip = QRect(rect.left(), rect.bottom() - self.UNDERLINE_HEIGHT, rect.width(), self.UNDERLINE_HEIGHT + 1)
+            if strip.intersects(self.bar.visibleRegion().boundingRect()):
+                self.bar.update(strip)
+        if self.animation is not None and self.animation.finished:
+            self.animation = None
+            self.index = -1
+
+
 class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metaclass=PyQtWidgetMeta):
     """The workspace's tab bar: compact tabs sized to their title up to a width cap so at least
     three tabs fit across Android's tab strip, with overflowing titles scrolling like a banner
@@ -579,11 +626,19 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         self.waves: dict[str, QtTabWave] = {}
         self.growing: dict[str, TabGrowth] = {}
         self.marquee = QtTabMarquee(self)
-        self.destroyed.connect(lambda *_: self.marquee.stop_marquee())
+        self.wipe = QtTabWipe(self)
+        self._marquee_targets: list[tuple[object, QRect, float]] = []
+        self._marquee_dirty = True
+        self.currentChanged.connect(self._on_current_tab_changed)
+        self.destroyed.connect(lambda *_: (self.marquee.stop_marquee(), self.wipe.stop_wipe()))
         self._strip_width = 0
         self._scale_percent = 100
         self._hover_highlights = toad_platform.host.input_modality.hover_highlights
         self._line_metrics: dict[int, tuple[QTextLayout, float, float]] = {}
+
+    def _on_current_tab_changed(self, index: int) -> None:
+        self._marquee_dirty = True
+        self.wipe.start_wipe(index)
 
     def apply_scale(self, percent: int) -> None:
         """Rescale tab chrome dimensions, close buttons, and cached tab renders."""
@@ -776,7 +831,9 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         this tab's own edges and close button, which its wave never changes."""
         index = self.tab_of(mode)
         if index >= 0:
-            self.update(self._cached_title(index)[0])
+            rect = self._cached_title(index)[0]
+            if rect.intersects(self.visibleRegion().boundingRect()):
+                self.update(rect)
 
     def _cached_title(self, index: int) -> tuple[QRect, str]:
         """Cached text rectangle and full title for ``index``; derived directly from `tabRect`
@@ -816,33 +873,49 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         bold = (index == self.currentIndex()) or (wave is not None and wave.name_bold())
         return self.title_line(text, bold=bold).lineAt(0).naturalTextWidth() > rect.width() + 0.5
 
-    def _sync_marquee(self) -> None:
-        if not self.isVisible():
-            return
-        overflowing = any(self._tab_overflows(index) for index in range(self.count()))
-        self.marquee.follow_overflow(overflowing)
-
-    def _repaint_marquee_tabs(self, scrolls: dict[object, TitleScroll]) -> None:
-        any_overflow = False
-        elapsed = self.marquee.marquee_elapsed()
-        effect = self.marquee.marquee_effect
+    def _rebuild_marquee_targets(self) -> list[tuple[object, QRect, float]]:
+        targets: list[tuple[object, QRect, float]] = []
+        current_index = self.currentIndex()
+        waves = self.waves
         for index in range(self.count()):
             rect, text = self._cached_title(index)
             if rect.width() <= 0 or not text:
                 continue
             mode = self.tabData(index)
-            wave = self.waves.get(mode)
-            bold = (index == self.currentIndex()) or (wave is not None and wave.name_bold())
+            wave = waves.get(mode)
+            bold = (index == current_index) or (wave is not None and wave.name_bold())
             full_w = self.title_line(text, bold=bold).lineAt(0).naturalTextWidth()
-            key = index if mode is None else mode
-            if full_w <= rect.width() + 0.5:
-                scrolls.pop(key, None)
+            if full_w > rect.width() + 0.5:
+                targets.append((index if mode is None else mode, rect, full_w))
+        self._marquee_targets = targets
+        self._marquee_dirty = False
+        return targets
+
+    def _sync_marquee(self) -> None:
+        self._marquee_dirty = True
+        if not self.isVisible():
+            return
+        targets = self._rebuild_marquee_targets()
+        self.marquee.follow_overflow(bool(targets))
+
+    def _repaint_marquee_tabs(self, scrolls: dict[object, TitleScroll]) -> None:
+        targets = self._rebuild_marquee_targets() if self._marquee_dirty else self._marquee_targets
+        if not targets:
+            scrolls.clear()
+            self.marquee.follow_overflow(False)
+            return
+        elapsed = self.marquee.marquee_elapsed()
+        effect = self.marquee.marquee_effect
+        visible = self.visibleRegion().boundingRect()
+        active_keys = {key for key, _rect, _w in targets}
+        if len(scrolls) > len(active_keys):
+            for stale in [k for k in scrolls if k not in active_keys]:
+                scrolls.pop(stale, None)
+        for key, rect, full_w in targets:
+            if not rect.intersects(visible):
                 continue
-            any_overflow = True
             if scrolls.setdefault(key, TitleScroll(elapsed)).advance(effect, elapsed, full_w):
                 self.update(rect)  # the title moves; its tab and close button do not
-        if not any_overflow:
-            self.marquee.follow_overflow(False)
 
     def wave_span(self, wave: QtTabWave) -> tuple[int, int] | None:
         """The band's cells over the title of the tab ``wave`` runs in, padding included."""
@@ -969,6 +1042,17 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
             else:
                 drawn.draw(painter, QPointF(rect.left(), top))
             painter.restore()
+            if selected:
+                band = self.wipe.active_band(index)
+                if band is not None and band.end > band.start:
+                    start = max(0.0, band.start)
+                    end = min(1.0, band.end)
+                    if end > start:
+                        x1 = tab_rect.left() + round(tab_rect.width() * start)
+                        x2 = tab_rect.left() + round(tab_rect.width() * end)
+                        if x2 > x1:
+                            h = QtTabWipe.UNDERLINE_HEIGHT
+                            painter.fillRect(QRect(x1, tab_rect.bottom() - h + 1, x2 - x1, h), self.accent)
         if any_overflow and self.marquee.animation is None:
             self.marquee.follow_overflow(True)
 
@@ -1016,6 +1100,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         """Qt laid the tabs out again (one grew, closed, was renamed or moved): every remembered
         title place is where its tab was."""
         self._shown_titles.clear()
+        self._marquee_dirty = True
         super().tabLayoutChange()
 
     def showEvent(self, event) -> None:  # type: ignore[override]

@@ -323,9 +323,10 @@ class QtSidebarPanels(SidebarPanelColumn["QtPanelEntry"], QScrollArea, metaclass
         return entry.spec
 
     def panel_frame(self, entry: QtPanelEntry, collapsed: bool) -> QtSidebarPanelFrame:
+        controls = entry.header_controls()
         return QtSidebarPanelFrame(entry.spec, entry.widget, self._state, collapsed, self._holder,
-                                   header_controls=entry.controls,
-                                   show_header=self._show_headers or bool(entry.controls))
+                                   header_controls=controls,
+                                   show_header=self._show_headers or bool(controls))
 
     def _panel_stretch(self, panel: QtSidebarPanelFrame) -> int:
         """An open flex panel owns a stretch slot (`claims_room`); collapsed, it is its
@@ -353,6 +354,7 @@ class QtPanelEntry:
     build: Callable[[], QWidget]
     controls: tuple[QWidget, ...]
     identity: object
+    controls_of: Callable[[QWidget], tuple[QWidget, ...]] | None = None
 
     @classmethod
     def of(cls, spec: PanelSpec, widget: QWidget, controls: tuple[QWidget, ...], identity: object) -> QtPanelEntry:
@@ -362,6 +364,10 @@ class QtPanelEntry:
     @cached_property
     def widget(self) -> QWidget:
         return self.build()
+
+    def header_controls(self) -> tuple[QWidget, ...]:
+        """Header controls for this entry, resolved lazily when `controls_of` derives them from `widget`."""
+        return self.controls_of(self.widget) if self.controls_of is not None else self.controls
 
     def built(self) -> bool:
         return "widget" in vars(self)
@@ -431,7 +437,9 @@ class QtPanelMenu(PanelMenuModel[QtPanelEntry], QWidget, metaclass=PyQtWidgetMet
         self.picker.blockSignals(True)
         self.picker.clear()
         for entry in self.pages:
-            for widget in (entry.widget, *entry.controls):
+            if not entry.built():
+                continue
+            for widget in (entry.widget, *entry.header_controls()):
                 widget.hide()
                 widget.setParent(self)
         for page in self.pages.values():
@@ -472,14 +480,15 @@ class QtPanelMenu(PanelMenuModel[QtPanelEntry], QWidget, metaclass=PyQtWidgetMet
             widget = item.widget()
             if widget is not None:
                 widget.hide()
-        for control in entry.controls:
+        for control in entry.header_controls():
             control.setParent(self)
             self._controls_row.addWidget(control)
             control.show()
 
     def show_entry(self, entry: QtPanelEntry) -> None:
+        page = self.page(entry)
         self._show_header_controls(entry)
-        self.stack.setCurrentWidget(self.page(entry))
+        self.stack.setCurrentWidget(page)
 
     def select_identity(self, identity: object) -> bool:
         """Select the entry carrying ``identity`` if present, showing and remembering it."""

@@ -14,23 +14,22 @@ from dataclasses import dataclass
 
 from textual import constants
 from ui_theme.clock import AnimationClock
-from ui_theme.effects import Amount, Effect, Fade, Glide, Mix, NEW_TEXT, TextFade, Transition
+from ui_theme.effects import Amount, Effect, Fade, Glide, Mix, Motion, NEW_TEXT, TextFade
 from ui_theme.scheme import ThemeColour
 
 _TAB_DURATION = 0.15
-_TAB_FPS = 60
-TAB_OPEN = Transition(Amount, 0.0, 1.0, _TAB_DURATION, _TAB_FPS)
-TAB_CLOSE = Transition(Amount, 1.0, 0.0, _TAB_DURATION, _TAB_FPS)
+TAB_OPEN = Glide(Amount, 0.0, 1.0, _TAB_DURATION)
+TAB_CLOSE = Glide(Amount, 1.0, 0.0, _TAB_DURATION)
 # A reader following the end glides down to rows that arrived, over the time the first of them
 # takes to fade in (``ARRIVAL``'s `NEW_TEXT`), instead of jumping their whole height at once. It
 # is motion, so it moves on every frame the screen shows (120 on a Pixel 8a), not a fixed 60.
 FOLLOW_ARRIVAL = Glide(Amount, 0.0, 1.0, 0.25)
 # A row under the composer (the queue summary, the delivery controls) opens or closes its height
 # instead of appearing in one frame and pushing the history up.
-ROW_REVEAL = Transition(Amount, 0.0, 1.0, _TAB_DURATION, _TAB_FPS)
+ROW_REVEAL = Glide(Amount, 0.0, 1.0, _TAB_DURATION)
 # A scrollbar drawn over the text while it moves fades away once it has been still a moment,
 # rather than vanishing in one frame.
-SCROLLBAR_FADE = Transition(Amount, 1.0, 0.0, 0.3, _TAB_FPS)
+SCROLLBAR_FADE = Glide(Amount, 1.0, 0.0, 0.3)
 
 # A tapped message whose head is above the viewport glides its head to the top, rather than
 # the view jumping there in one frame.
@@ -100,14 +99,13 @@ ARRIVAL = Cascade(NEW_TEXT, span=0.4)
 
 
 @dataclass(frozen=True)
-class MarqueeSweep(Effect[Amount]):
+class MarqueeSweep(Motion[Amount]):
     """Continuous banner scroll for an overflowing label: pauses at the start, then scrolls at
-    `speed` units/s with `gap` units before wrapping back to zero."""
+    `speed` units/s with `gap` units before wrapping back to zero at the display's own rate."""
 
     speed: float
     pause: float
     gap: float
-    frames_per_second: float = 30.0
     duration: float | None = None
 
     def frame(self, elapsed: float) -> Amount:
@@ -146,7 +144,7 @@ class TitleScroll:
 
 
 # Overflowing tab titles banner-scroll on the shared clock after a 1 s readable pause.
-TAB_MARQUEE = MarqueeSweep(speed=28.0, pause=1.0, gap=14.0, frames_per_second=30.0)
+TAB_MARQUEE = MarqueeSweep(speed=28.0, pause=1.0, gap=14.0)
 
 
 def animations_enabled() -> bool:

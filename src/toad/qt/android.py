@@ -23,10 +23,9 @@ import time
 import traceback
 from collections.abc import Iterator
 
-from PySide6 import QtWidgets
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFont, QGuiApplication
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication
 
 from toad import paths
 from toad.fatal_trace import FatalTrace
@@ -142,14 +141,41 @@ def whole_pixel_ratio() -> None:
     QGuiApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.Round)
 
 
-def qt_widget_classes() -> Iterator[str]:
-    """The name of every widget class Qt itself defines, the names it keeps a class's font
-    under. They are read from the module by name: PySide makes a class when it is first asked
-    for, so the classes already made are only the ones something has used."""
-    for name in dir(QtWidgets):
-        made = getattr(QtWidgets, name)
-        if isinstance(made, type) and issubclass(made, QWidget):
-            yield name
+# Qt's QPlatformTheme::Font widget-class entries (qapplication.cpp). Passing class
+# names directly to QApplication.font(name) reads QApplicationPrivate::app_fonts in C++
+# without triggering PySide6's lazy creation of ~200 unused QtWidgets wrapper classes
+# before the splash screen paints (~89 ms desktop, ~250-300 ms Pixel 8a).
+_THEME_FONT_CLASSES: tuple[str, ...] = (
+    "QAbstractButton",
+    "QAbstractItemView",
+    "QCheckBox",
+    "QComboBox",
+    "QComboMenuItem",
+    "QDockWidget",
+    "QGroupBox",
+    "QHeaderView",
+    "QItemView",
+    "QLabel",
+    "QLineEdit",
+    "QListView",
+    "QMdiSubWindowTitleBar",
+    "QMenu",
+    "QMenuBar",
+    "QMessageBox",
+    "QPlainTextEdit",
+    "QPushButton",
+    "QRadioButton",
+    "QSpinBox",
+    "QTabBar",
+    "QTabWidget",
+    "QTextEdit",
+    "QTipLabel",
+    "QTitleBar",
+    "QToolBar",
+    "QToolButton",
+    "QTreeView",
+    "QWorkspaceTitleBar",
+)
 
 
 def fonts_in_points() -> None:
@@ -171,7 +197,7 @@ def fonts_in_points() -> None:
         return font
 
     default = QApplication.font()
-    of_class = {name: QApplication.font(name) for name in qt_widget_classes()}
+    of_class = {name: QApplication.font(name) for name in _THEME_FONT_CLASSES}
     QApplication.setFont(in_points(QFont(default)))
     for name, font in of_class.items():
         if font != default:

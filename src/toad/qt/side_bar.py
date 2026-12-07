@@ -482,11 +482,20 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
     def show_controls(self, shown: bool) -> None:
         self.controls.setVisible(shown)
 
-    def present(self) -> None:
+    _presented_state: tuple | None = None
+
+    def present(self, *, force: bool = False) -> None:
         """Draw the strip, the slider and the placement actions from the one layout."""
         folded = self.collapsed
-        side = self.placement.side
+        placement = self.placement
+        side = placement.side
         heading = self._heading()
+        alone = self.holds_alone
+        controls_wanted = self.controls_wanted
+        state = (folded, placement, heading, alone, controls_wanted)
+        if not force and state == self._presented_state:
+            return
+        self._presented_state = state
         self.toggle.present_toggle(folded, side, heading)
         self.toggle.show_turned(side.toggle_symbol(folded), heading)
         self.present_extent_track(self.slider)
@@ -502,18 +511,18 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
         self.content_stack.setVisible(not folded)
         # Holding the window alone there is nothing beside the bar to fold it for or to
         # grip: only its content shows.
-        alone = self.holds_alone
         self.toggle.setVisible(not alone)
         self.handle.setVisible(False)
-        self.controls.setVisible(self.controls_wanted and not alone)
+        self.controls.setVisible(controls_wanted and not alone)
 
-    def place(self, rect: QRect, cells: Size) -> None:
+    def place(self, rect: QRect, cells: Size, *, folded: bool | None = None) -> None:
         """Take ``rect`` (``cells`` in the chrome's grid) and lay the parts inside it."""
         if self.geometry() != rect:
             self.setGeometry(rect)
         self._cells = cells
+        effective_folded = self.collapsed if folded is None else folded
         local = QRect(0, 0, rect.width(), rect.height())
-        parts = self.surface_parts(cells)
+        parts = self.surface_parts(cells, folded=effective_folded)
         toggle_rect = cells_to_pixels(parts.toggle, cells, local)
         if self.toggle.geometry() != toggle_rect:
             self.toggle.setGeometry(toggle_rect)
@@ -522,7 +531,7 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
             self.handle.setGeometry(handle_rect)
         # Keep the hidden content stack at its last open width while folded so folding and
         # reopening never squish ConversationRows to width 0 and trigger an O(N^2) refit storm.
-        if not self.collapsed and parts.content.width > 0 and parts.content.height > 0:
+        if not effective_folded and parts.content.width > 0 and parts.content.height > 0:
             content_rect = self._held_content(cells_to_pixels(parts.content, cells, local))
             if self.content_stack.geometry() != content_rect:
                 self.content_stack.setGeometry(content_rect)
@@ -558,8 +567,11 @@ class PaneSlide(TransitionTarget):
         travel = 2 * (chrome.pixels(folded).center() - self.opened.center())
         horizontal = bar.placement.side.coordinate(Offset(1, 0)) != 0
         self.away = QPoint(travel.x(), 0) if horizontal else QPoint(0, travel.y())
+        # During a closing slide `bar.collapsed` is already True: lay out in the opened
+        # arrangement (`folded=False`) so the sidebar's real content slides smoothly out
+        # instead of stretching the narrow toggle strip across the full opened pane width.
         bar.content_stack.setVisible(True)
-        bar.place(self.opened, opened.region.size)
+        bar.place(self.opened, opened.region.size, folded=False)
         self.apply_amount(0.0 if opening else 1.0)
         self.start_transition(chrome.clock, SIDEBAR_ENTER if opening else SIDEBAR_EXIT)
 
@@ -582,7 +594,7 @@ class PaneSlide(TransitionTarget):
         self.chrome.slides.pop(self.bar, None)
         if not self.opening:
             self.bar.content_stack.setVisible(False)
-        self.bar.present()
+        self.bar.present(force=True)
         self.bar.place(self.chrome.pixels(self.target), self.target.region.size)
         if self.opening and self.chrome.pages.geometry() != self.pages:
             self.chrome.pages.setGeometry(self.pages)

@@ -165,7 +165,8 @@ class PresentedWindow:
                 self._presentation_host = host
                 # The window's own pop-up menu, drawn as the app window's is: a choice in
                 # this window lists in it, inside this window (`QtMenuChoice`).
-                QtMenu(self, QtMenu.of(host).renderer)
+                host_menu = QtMenu.of(host)
+                QtMenu(self, host_menu.renderer, host_menu.clock)
             self._presentation = presentation
             presentation.present(self, host)
         super().setVisible(visible)

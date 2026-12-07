@@ -332,6 +332,7 @@ class QtThreadCommsPanel(RelationshipPanel, SessionPanel, QScrollArea, metaclass
         self._search = search
         search.subscribe(lambda _text: self._reapply_search())
         self._states: dict[SessionIdentity, RelationshipTreeState] = {}
+        self._snapshots: dict[SessionIdentity, tuple[object, ThreadCommsSnapshot]] = {}
         self._snapshot: ThreadCommsSnapshot | None = None
         self._snapshot_identity: SessionIdentity | None = None
         self._revision: object = None
@@ -429,9 +430,20 @@ class QtThreadCommsPanel(RelationshipPanel, SessionPanel, QScrollArea, metaclass
         self._tree.fit_rows()
 
     def bind(self, view) -> None:
-        """Follow ``view``: the head reads its thread again, then the rows repaint."""
+        """Follow ``view``: the head reads its thread again, then apply any cached snapshot
+        for this thread immediately so reopening the right sidebar never flashes 'No thread'
+        before the async refresh settles."""
         self.head.identity_changed(view.thread_identity)
         super().bind(view)
+        identity = self.thread_identity
+        cached = self._snapshots.get(identity)
+        if cached is not None:
+            self._revision, snapshot = cached
+            self._snapshot_identity = identity
+            self._apply(snapshot)
+        elif identity != self._snapshot_identity and self._snapshot is None:
+            # Avoid flashing stale "No thread" text during the open slide while loading a real thread.
+            self._context.setText("Loading relationships…")
 
     @property
     def _categories(self) -> CategorySelection:
@@ -489,6 +501,9 @@ class QtThreadCommsPanel(RelationshipPanel, SessionPanel, QScrollArea, metaclass
             return
         self._snapshot_identity = identity
         self._revision = revision
+        self._snapshots[identity] = (revision, snapshot)
+        if len(self._snapshots) > 32:
+            self._snapshots.pop(next(iter(self._snapshots)))
         self._apply(snapshot)
 
     def show_source_unavailable(self, text: str) -> None:

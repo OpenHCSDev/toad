@@ -12,6 +12,7 @@ overflow rather than widening the window.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
@@ -508,32 +509,11 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
 
     def __init__(self, app, parent: QWidget | None = None, *, project_path: Path) -> None:
         self.app = app
-        search = SidebarFilter()
-        self.menu = QtPanelMenu(SidebarState())
-        super().__init__(search, self.menu, app.action_keys, parent)
-        self._comms_panel = QtThreadCommsPanel(app, search, self)
-        self._plan_panel = QtPlan(self)
-        self._project_panel = QtProjectPanel(project_path, parent=self)
+        self._search = SidebarFilter()
+        self._project_path = project_path
         # Shared per-thread context intents — survive widget retirement, as Textual's
         # `ContextSessionPanel.intents`.
         self._context_intents: dict[SessionIdentity, ContextTreeIntent] = {}
-        self._context_panel = QtContextExplorer(app, self._context_intents, self)
-        self._changes_panel = QtChangesPanel(app, self)
-        self._terminal_panel = QtTerminalPanel(app, self)
-        bodies = {panel.panel_type: panel for panel in (
-            self._comms_panel, self._plan_panel, self._project_panel,
-            self._changes_panel, self._terminal_panel, self._context_panel)}
-        # Each body is parented to this pane but no layout holds it until the menu adopts it
-        # as a page; a shown child with no layout draws at the pane's top-left over the band
-        # (the Project file tree did, on the phone). The menu shows a body when it adopts it.
-        for body in bodies.values():
-            body.setVisible(False)
-        controls = {CommsSidebarPanel: (self._comms_panel.sort,)}
-        # A family member with no Qt body is a missing port: building the pane fails on it.
-        self._roster = tuple(
-            QtPanelEntry.of(panel_type.panel_spec(), bodies[panel_type],
-                            controls.get(panel_type, ()), type(bodies[panel_type]))
-            for panel_type in ThreadSidebarPanel.members_with(ThreadSidebarPanel))
         self._view = NoConversationView()
         # The coordination revision the panels last read the bound view's thread at.
         self._shown_revision = None
@@ -541,28 +521,128 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
         # view changes; the roster panels follow every view.
         self._view_entries: tuple[QtPanelEntry, ...] = ()
         self._actions_task: asyncio.Task | None = None
+        self.menu = QtPanelMenu(SidebarState())
+        super().__init__(self._search, self.menu, app.action_keys, parent)
+
+        # Build each roster panel lazily on first access so app startup and collapsed-sidebar
+        # tab switches never construct or lay out six hidden panel trees.
+        builders: dict[type[ThreadSidebarPanel], tuple[type[QWidget], Callable[[], QWidget], Callable[[QWidget], tuple[QWidget, ...]] | None]] = {
+            panel_cls.panel_type: (panel_cls, builder, controls_of)
+            for panel_cls, builder, controls_of in (
+                (QtThreadCommsPanel, self._build_comms_panel, lambda panel: (panel.sort,)),
+                (QtPlan, self._build_plan_panel, None),
+                (QtProjectPanel, self._build_project_panel, None),
+                (QtChangesPanel, self._build_changes_panel, None),
+                (QtTerminalPanel, self._build_terminal_panel, None),
+                (QtContextExplorer, self._build_context_panel, None),
+            )
+        }
+        # A family member with no Qt body is a missing port: building the pane fails on it.
+        self._roster_by_type: dict[type[ThreadSidebarPanel], QtPanelEntry] = {}
+        roster: list[QtPanelEntry] = []
+        for panel_type in ThreadSidebarPanel.members_with(ThreadSidebarPanel):
+            widget_cls, builder, controls_of = builders[panel_type]
+            entry = QtPanelEntry(panel_type.panel_spec(), builder, (), widget_cls, controls_of=controls_of)
+            self._roster_by_type[panel_type] = entry
+            roster.append(entry)
+        self._roster = tuple(roster)
+
+    def _build_comms_panel(self) -> QtThreadCommsPanel:
+        panel = QtThreadCommsPanel(self.app, self._search, self)
+        panel.setVisible(False)
+        panel.bind(self._view)
+        return panel
+
+    def _build_plan_panel(self) -> QtPlan:
+        panel = QtPlan(self)
+        panel.setVisible(False)
+        panel.bind(self._view)
+        return panel
+
+    def _build_project_panel(self) -> QtProjectPanel:
+        path = (self._view.view_project() or self.app.project_dir).path
+        panel = QtProjectPanel(path, parent=self)
+        panel.setVisible(False)
+        return panel
+
+    def _build_changes_panel(self) -> QtChangesPanel:
+        panel = QtChangesPanel(self.app, self)
+        panel.setVisible(False)
+        panel.bind(self._view)
+        return panel
+
+    def _build_terminal_panel(self) -> QtTerminalPanel:
+        panel = QtTerminalPanel(self.app, self)
+        panel.setVisible(False)
+        panel.bind(self._view)
+        return panel
+
+    def _build_context_panel(self) -> QtContextExplorer:
+        panel = QtContextExplorer(self.app, self._context_intents, self)
+        panel.setVisible(False)
+        panel.bind(self._view)
+        return panel
+
+    @property
+    def _comms_panel(self) -> QtThreadCommsPanel:
+        return self._roster_by_type[QtThreadCommsPanel.panel_type].widget
+
+    @property
+    def _plan_panel(self) -> QtPlan:
+        return self._roster_by_type[QtPlan.panel_type].widget
+
+    @property
+    def _project_panel(self) -> QtProjectPanel:
+        return self._roster_by_type[QtProjectPanel.panel_type].widget
+
+    @property
+    def _changes_panel(self) -> QtChangesPanel:
+        return self._roster_by_type[QtChangesPanel.panel_type].widget
+
+    @property
+    def _terminal_panel(self) -> QtTerminalPanel:
+        return self._roster_by_type[QtTerminalPanel.panel_type].widget
+
+    @property
+    def _context_panel(self) -> QtContextExplorer:
+        return self._roster_by_type[QtContextExplorer.panel_type].widget
+
+    def show_project(self, path: Path) -> None:
+        self._project_path = path
+        entry = self._roster_by_type[QtProjectPanel.panel_type]
+        if entry.built():
+            entry.widget.show_project(path)
 
     def bind(self, view) -> None:
         """Follow the view the tab now shows: a conversation, or the welcome, whose
-        `NoConversationView` answers absent members. Every panel takes the view as it is,
-        and the view's own settings follow the roster. The window binds on every layout pass
-        (a drag lays out every frame) and on every observation update. The panels read the
-        view's thread at the bus's coordination revision, so they are bound again only when
-        either changed; the view's settings and actions are listed again only for a new view."""
+        `NoConversationView` answers absent members. Only already-realized panels bind here;
+        unrealized panels bind when first shown (`_build_*_panel`). The window binds on every
+        layout pass and observation update, so we skip when neither view nor revision changed."""
         revision = self.app.coordination_access.revision
         if view is self._view and revision is self._shown_revision:
             return
         listed = view is self._view
         self._view, self._shown_revision = view, revision
-        self._comms_panel.bind(view)
-        self._plan_panel.bind(view)
-        self._changes_panel.bind(view)
-        self._terminal_panel.bind(view)
-        self._context_panel.bind(view)
-        self._project_panel.show_project((view.view_project() or self.app.project_dir).path)
+        for panel_cls in (
+            QtThreadCommsPanel,
+            QtPlan,
+            QtChangesPanel,
+            QtTerminalPanel,
+            QtContextExplorer,
+        ):
+            entry = self._roster_by_type[panel_cls.panel_type]
+            if entry.built():
+                entry.widget.bind(view)
+        project_entry = self._roster_by_type[QtProjectPanel.panel_type]
+        if project_entry.built():
+            project_entry.widget.show_project((view.view_project() or self.app.project_dir).path)
         if listed:
             return
         self._release_view_entries()
+        # Keep the menu unbuilt while bound to the empty welcome placeholder (collapsed sidebar)
+        # so startup and collapsed-sidebar tab switches never construct Comms/Settings widgets.
+        if isinstance(view, NoConversationView):
+            return
         entries = self.thread_entries(view)
         self._view_entries = entries[len(self._roster):]
         self.menu.show_entries(entries)
@@ -615,6 +695,7 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
                             SessionSettingsPanel.panel_identity)
 
     def present(self) -> None:
-        self._comms_panel.present()
-        self._changes_panel.present()
-        self._context_panel.present()
+        for panel_cls in (QtThreadCommsPanel, QtChangesPanel, QtContextExplorer):
+            entry = self._roster_by_type[panel_cls.panel_type]
+            if entry.built():
+                entry.widget.present()

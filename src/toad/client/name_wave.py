@@ -15,7 +15,7 @@ from abc import ABC, abstractmethod
 
 from typing import ClassVar
 
-from ui_theme.effects import NAME_WAVE, Band, Effect
+from ui_theme.effects import NAME_WAVE, TAB_WIPE, Band, Effect
 
 from toad.motion import TAB_MARQUEE, MarqueeSweep
 
@@ -124,4 +124,19 @@ class TitleMarquee(ABC):
                 self.start_marquee()
         elif self.marquee_running():
             self.stop_marquee()
+
+
+class TabWipe(ABC):
+    """Shared chosen-tab underline wipe state driven by `ui_theme.effects.TAB_WIPE`."""
+
+    wipe_effect: ClassVar[Effect[Band]] = TAB_WIPE
+
+    @abstractmethod
+    def start_wipe(self, index: int) -> None: ...
+
+    @abstractmethod
+    def stop_wipe(self) -> None: ...
+
+    @abstractmethod
+    def active_band(self, index: int) -> Band | None: ...
 
