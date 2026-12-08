@@ -190,7 +190,7 @@ from toad.widgets.prompt import Prompt
 from toad.widgets.session_details import OperationalSessionDetails, SessionDetails
 from toad.widgets.shell_terminal import ShellTerminal
 from toad.widgets.splash_text import ThreadLoading
-from toad.widgets.terminal import Terminal
+from toad.widgets.terminal import Terminal, TerminalShellHost
 from toad.widgets.terminal_tool import TerminalTool
 from toad.widgets.throbber import AboveThrobber
 from toad.widgets.transcript_history import JumpToLatest, LineHistory, TranscriptHistory
@@ -940,44 +940,12 @@ class SourcesScope(DOMNode):
     def initial_editing_mode(self) -> EditingMode: ...
 
 
-class RequestedModeId(ABC):
-    """Optional agent mode identifier requested for Conversation.set_mode."""
-
-    async def apply_to_conversation(self, owner: Conversation) -> None:
-        pass
-
-    @classmethod
-    def from_optional(cls, value: str | None) -> RequestedModeId:
-        return AbsentRequestedModeId() if value is None else HeldRequestedModeId(value)
-
-
-@dataclass(frozen=True)
-class AbsentRequestedModeId(RequestedModeId):
-    """Absent `RequestedModeId` carrying no value."""
-
-
-@dataclass(frozen=True)
-class HeldRequestedModeId(RequestedModeId):
-    """Held `RequestedModeId` carrying its present value."""
-
-    value: str
-
-    async def apply_to_conversation(self, owner: Conversation) -> None:
-        agent = owner.agent_binding
-        error = await agent.set_mode(self.value)
-        if agent is not owner.agent_binding:
-            return
-        if error is not None:
-            owner.app.show_error(error, 'Set Mode')
-        elif (mode := agent.current_mode) is not None:
-            owner.feedback.flash(Content.from_markup('Mode changed to [b]$mode', mode=mode.name), style='success')
-
-
 class Conversation(
     AgentTurnEvents,
     FirstPromptTitle,
     ColumnLayout,
     GoalView[GoalSession],
+    TerminalShellHost,
     TranscriptView,
     FollowsLayoutPreferences,
     QueueEvidenceOwner,
@@ -1408,7 +1376,8 @@ class Conversation(
     @work
     @handles(input_events.ChangeMode)
     async def on_change_mode(self, event: input_events.ChangeMode) -> None:
-        await self.set_mode(RequestedModeId.from_optional(event.mode_id))
+        if event.mode_id is not None:
+            await self.set_mode(event.mode_id)
 
     @handles(input_events.ProviderLogin)
     def on_provider_login(self, event: input_events.ProviderLogin, message: CoreEventMessage) -> None:
@@ -1629,8 +1598,18 @@ class Conversation(
             self._active_plan = plan
             await self.post(plan)
 
-    async def set_mode(self, mode_id: RequestedModeId) -> None:
-        await mode_id.apply_to_conversation(self)
+    async def set_mode(self, mode_id: str) -> None:
+        agent = self.agent_binding
+        error = await agent.set_mode(mode_id)
+        if agent is not self.agent_binding:
+            return
+        if error is not None:
+            self.app.show_error(error, "Set Mode")
+        elif (mode := agent.current_mode) is not None:
+            self.feedback.flash(
+                Content.from_markup("Mode changed to [b]$mode", mode=mode.name),
+                style="success",
+            )
 
     @handles(input_events.HistoryMove)
     async def on_history_move(self, event: input_events.HistoryMove, message: CoreEventMessage) -> None:

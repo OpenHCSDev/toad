@@ -52,7 +52,7 @@ from textual.widgets import Static
 from toad.core.events import SessionSelected
 from toad.native_style import EllipsisOverflow, NoWrap, PointerCursor, TwoRows
 from toad.no_worker import NoWorker
-from toad.widgets.side_bar import SideBar
+from toad.widgets.side_bar import SideBar, SidebarVisibilityObserver
 from toad.client.sidebar_filter import SidebarFilter
 from textual import on
 from ui_theme.effects import NEW_MESSAGE
@@ -527,20 +527,6 @@ class SidebarGroup[RowT: "ListedRow"](MemberGroupLine, MemberRows[str], TargetRo
             self.sync_members(frozenset())
 
 
-class SearchFollower:
-    @on(events.Mount)
-    def on_mount(self) -> None:
-        self.watch(
-            self.query_ancestor(SideBar), "search", self._apply_search, init=True
-        )
-
-    def _apply_search(self, value: str) -> None:
-        # The sidebar wrote ``value`` into its filter first (`SideBar.watch_search` runs
-        # before watchers); the tree lists through that one owner.
-        self.filter = self.query_ancestor(SideBar).filter
-        self.sync_searched()
-
-
 class TargetTree(LineMenuTree, RowTree, HiddenActions, VisibleActions, StepsVerticalCursor, MovesHorizontalCursor,
                  Vertical, scopes={HiddenActions: (CursorCommand,)}):
     """Common row keyboard mechanics; specialized trees own data and state."""
@@ -905,3 +891,17 @@ class SelectsTargets(TargetTree):
             state.selected_targets = tuple(
                 identity for identity in state.selected_targets if identity in shown
             )
+
+
+class SearchFollower(SidebarVisibilityObserver):
+    @on(events.Mount)
+    def on_mount(self) -> None:
+        self.watch(
+            self.query_ancestor(SideBar), "search", self._apply_search, init=True
+        )
+
+    def _apply_search(self, value: str) -> None:
+        # The sidebar wrote ``value`` into its filter first (`SideBar.watch_search` runs
+        # before watchers); the tree lists through that one owner.
+        self.filter = self.query_ancestor(SideBar).filter
+        self.sync_searched()

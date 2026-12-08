@@ -944,6 +944,19 @@ class SideBar(
         widget: SidebarPanelWidget = None  # type: ignore[assignment]
         header_control: Widget | None = None
 
+        def page_children(self) -> tuple[Widget, ...]:
+            return (self.widget,) if self.header_control is None else (self.header_control, self.widget)
+
+        def make_collapsible(self, collapsed: bool) -> SideBarCollapsible:
+            frame = FlexSideBarCollapsible if self.flex else SideBarCollapsible
+            return frame(
+                self.widget,
+                title=self.title,
+                collapsed=collapsed,
+                id=self.id,
+                header_control=self.header_control,
+            )
+
     @property
     def placement_identity(self) -> type[SidebarPlacement]:
         return self._placement_identity
@@ -1434,8 +1447,7 @@ class PanelMenu(PanelMenuModel[SideBar.Panel], FillHeight, containers.Vertical):
         return entry.widget.panel_identity
 
     def realize_page(self, entry):
-        children = (() if entry.header_control is None else (entry.header_control,))
-        return PanelPage(*children, entry.widget, id=entry.id)
+        return PanelPage(*entry.page_children(), id=entry.id)
 
     def activate(self, widget):
         self.picker.value = next(entry for entry in self.entries if entry.widget is widget)

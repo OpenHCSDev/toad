@@ -31,7 +31,6 @@ from toad.widgets.thread_comms import RelationshipSort, RelationshipTreeState, T
 
 if TYPE_CHECKING:
     from toad.screens.main import MainScreen
-    from toad.widgets.session_thread_sidebar import SessionThreadSidebar
 
 
 class SessionPanel[W: SidebarPanelWidget](ThreadSidebarPanelBody, DeclaredFamily, affix="SessionPanel"):
@@ -92,7 +91,7 @@ class PlanSessionPanel(SessionPanel[Plan]):
     def make_widget(self, screen: MainScreen) -> Plan:
         return Plan(self.entries)
 
-    def update(self, sidebar: SessionThreadSidebar, entries: list[PlanItem]) -> None:
+    def update(self, sidebar, entries: list[PlanItem]) -> None:
         self.entries = entries
         if sidebar.panels_loaded:
             plan = next(panel.widget for owner, panel in zip(sidebar._panel_owners, sidebar.panels)

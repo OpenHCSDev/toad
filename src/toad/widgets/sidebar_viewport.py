@@ -51,10 +51,7 @@ class SidebarViewport(SidebarPanelColumn["SideBar.Panel"], StableGutter, Vertica
         return entry
 
     def panel_frame(self, entry, collapsed: bool):
-        from toad.widgets.side_bar import FlexSideBarCollapsible, SideBarCollapsible
-        frame = FlexSideBarCollapsible if entry.flex else SideBarCollapsible
-        return frame(entry.widget, title=entry.title, collapsed=collapsed, id=entry.id,
-                     header_control=entry.header_control)
+        return entry.make_collapsible(collapsed)
 
     CACHE_SUBTREE_GEOMETRY = True
 

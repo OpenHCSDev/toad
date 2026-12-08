@@ -40,10 +40,6 @@ class TranscriptLaidOutRow(ABC):
 
 if TYPE_CHECKING:
     from textual.widget import Widget
-    from toad.widgets.transcript_history import (
-        LineHistory,
-        TranscriptPageView,
-    )
 
 
 @dataclass(frozen=True)
@@ -51,10 +47,10 @@ class FragmentSpan(BlockSpan, FragmentLocation):
     """A block span placed in its page, carrying the message it belongs to."""
 
     fragment: TranscriptFragment = field(kw_only=True)
-    page: TranscriptPageView = field(kw_only=True)
+    page: object = field(kw_only=True)
 
     @classmethod
-    def in_page(cls, page: TranscriptPageView, fragment: TranscriptFragment,
+    def in_page(cls, page, fragment: TranscriptFragment,
                 first: int, span: BlockSpan) -> FragmentSpan:
         return cls(index=span.index, first=first + span.first, height=span.height,
                    drawn=span.drawn, fragment=fragment, page=page)
@@ -82,7 +78,7 @@ class RowChange(Fold):
     measure the page again. A page folds the changes of every fragment that changed."""
 
     @abstractmethod
-    def apply(self, page: TranscriptPageView) -> None: ...
+    def apply(self, page) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -92,7 +88,7 @@ class RepaintRows(Accumulates, RowChange):
     def including(self, repaint: RepaintRows) -> RepaintRows:
         return RepaintRows(self.rows + repaint.rows)
 
-    def apply(self, page: TranscriptPageView) -> None:
+    def apply(self, page) -> None:
         for row, lines in self.rows:
             page.repaint_row(row.slot, lines)
 
@@ -100,7 +96,7 @@ class RepaintRows(Accumulates, RowChange):
 class MeasureAgain(Absorbs, RowChange):
     """One fragment whose rows cannot keep their box sends the whole page to layout."""
 
-    def apply(self, page: TranscriptPageView) -> None:
+    def apply(self, page) -> None:
         page.range_changed()
 
 
@@ -136,7 +132,7 @@ class UndrawnFragment:
         """Whether a message of this height starting here needs its head placed."""
         return self.placement.head_hidden(self.rows.start, window, height)
 
-    def show(self, history: LineHistory) -> None:
+    def show(self, history) -> None:
         """Scroll just far enough that the fragment's rows are on screen; an undrawn one has none."""
 
 
@@ -147,7 +143,7 @@ UNDRAWN = UndrawnFragment()
 class DrawnFragment(UndrawnFragment):
     """The page that draws a fragment and its rows there."""
 
-    page: TranscriptPageView
+    page: object
     rows: range
 
     def first_drawn(self, rest: UndrawnFragment) -> UndrawnFragment:
@@ -163,7 +159,7 @@ class DrawnFragment(UndrawnFragment):
     def placement(self) -> Unplaced:
         return self.page.placement
 
-    def show(self, history: LineHistory) -> None:
+    def show(self, history) -> None:
         """Layout places only the pages near the screen. Pages follow one another
         without a gap, so the first placed page gives the window rows of every other."""
         pages = history.pages
@@ -184,7 +180,7 @@ class LaidOut(ABC):
     def replaced_by(self, lines: BlockLines) -> RowChange: ...
 
     @abstractmethod
-    def placement(self, page: TranscriptPageView) -> UndrawnFragment: ...
+    def placement(self, page) -> UndrawnFragment: ...
 
     @abstractmethod
     def placed(self, candidate: TranscriptFragment, key: FragmentKey, block: int) -> FragmentLocation: ...
@@ -196,7 +192,7 @@ class NotLaidOut(LaidOut):
     def replaced_by(self, lines: BlockLines) -> RowChange:
         return self.measured_again()
 
-    def placement(self, page: TranscriptPageView) -> UndrawnFragment:
+    def placement(self, page) -> UndrawnFragment:
         return UNDRAWN
 
     def placed(self, candidate: TranscriptFragment, key: FragmentKey, block: int) -> FragmentLocation:

@@ -277,6 +277,14 @@ class ScrollsVertically(Widget):
         self.styles.overflow_y = "auto"
 
 
+class DialogMaxHeight(ScrollsVertically):
+    """Caps a scrollable dialog list or form body at 45% of the viewport height."""
+
+    def apply_native_layout(self) -> None:
+        super().apply_native_layout()
+        self.styles.max_height = "45vh"
+
+
 class ClipOverflow(Widget):
     """Text cut at the edge is clipped without a marker."""
 

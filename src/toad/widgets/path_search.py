@@ -62,10 +62,6 @@ from toad.widgets.prompt_popup import (
 )
 
 
-if TYPE_CHECKING:
-    from toad.widgets.prompt import Prompt
-
-
 class PathContent(Content):
     _line_format = TextFormatSnapshot("left", "nowrap", "clip", 0)
 

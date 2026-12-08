@@ -480,7 +480,7 @@ class ChannelTree(
         return group.rows.get(selection.target) if group.members_visible else None
 
 
-class CommsSidebar(AutoHeight, SidebarVisibilityObserver, ChannelTree, SearchFollower):
+class CommsSidebar(AutoHeight, SearchFollower, ChannelTree):
     """The All bar: every channel the observed service lists, under New Session, its
     selection and expansion the app's, its scroll restored with its sidebar's."""
 

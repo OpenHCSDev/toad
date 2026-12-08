@@ -307,7 +307,6 @@ class ThreadCommsSidebar(
     AutoHeight,
     ShowsThreadIdentity,
     SidebarModelView,
-    SidebarVisibilityObserver,
     SearchFollower,
     SelectsTargets,
     OpensSelected,
