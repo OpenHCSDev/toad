@@ -29,10 +29,20 @@ class SshTerminal(TerminalOrigin):
 
 
 @dataclass(frozen=True)
+class TreeNodeExpansion:
+    """One sidebar tree node's saved open or closed state (channel name or section key)."""
+
+    key: str
+    expanded: bool
+
+
+@dataclass(frozen=True)
 class TerminalLayout:
-    """One terminal origin's saved sidebar placements and band splits; a role it lacks keeps
-    its initial placement, and an edge it lacks splits its band evenly."""
+    """One terminal origin's saved sidebar placements, band splits, and tree expansion state;
+    a role it lacks keeps its initial placement, an edge it lacks splits its band evenly, and
+    a tree node it lacks keeps its default expansion."""
 
     origin: type[TerminalOrigin]
     placements: tuple[SidebarPlacement, ...] = ()
     splits: tuple[BandSplit, ...] = ()
+    tree_expanded: tuple[TreeNodeExpansion, ...] = ()

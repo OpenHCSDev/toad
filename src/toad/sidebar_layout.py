@@ -32,7 +32,7 @@ from toad.sidebar_placement import (
 )
 from toad.client.sidebar_panels import PanelSpec
 from toad.pointer_gesture import GestureControl
-from toad.terminal_origin import TerminalLayout, TerminalOrigin
+from toad.terminal_origin import TerminalLayout, TerminalOrigin, TreeNodeExpansion
 
 if TYPE_CHECKING:
     from toad.client.application import ClientApplication
@@ -714,6 +714,19 @@ class SidebarLayout:
             return False
         others = tuple(split for split in self.terminal.splits if split.side is not side)
         self._save(replace(self.terminal, splits=(*others, BandSplit(side, percent))))
+        return True
+
+    def saved_tree_expanded(self) -> dict[str, bool]:
+        """The saved open/closed state of sidebar tree nodes for this terminal origin."""
+        return {entry.key: entry.expanded for entry in self.terminal.tree_expanded}
+
+    def set_tree_expanded(self, key: str, expanded: bool) -> bool:
+        """Record one sidebar tree node's open/closed state in this terminal origin's layout."""
+        saved = self.saved_tree_expanded()
+        if saved.get(key) is expanded:
+            return False
+        others = tuple(entry for entry in self.terminal.tree_expanded if entry.key != key)
+        self._save(replace(self.terminal, tree_expanded=(*others, TreeNodeExpansion(key, expanded))))
         return True
 
     def splits_before(self, identity: type[SidebarPlacement],

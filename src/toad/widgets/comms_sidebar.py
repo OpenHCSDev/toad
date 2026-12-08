@@ -165,7 +165,7 @@ class ChannelGroup(ChannelGroupRows, SidebarGroup["ThreadRow"]):
 
     def members_toggled(self) -> None:
         """The channel's open state is the sidebar navigation's, kept by name."""
-        self.sidebar.sidebar_state.expanded[self.row.target_name] = self.expanded
+        self.sidebar.sidebar_state.set_expanded(self.row.target_name, self.expanded)
         self.sidebar.group_toggled()
 
     def reveal_members(self) -> None:
@@ -433,7 +433,7 @@ class ChannelTree(
                 if key not in rows or key in self.groups or not self.is_attached:
                     continue  # Removed or mounted while the previous group mounted.
                 row = self.header_row(channel_target(key), key)
-                group = self.groups[key] = ChannelGroup(row, expanded=self.sidebar_state.expanded.get(
+                group = self.groups[key] = ChannelGroup(row, expanded=self.sidebar_state.is_expanded(
                     key, row.opens_expanded()))
                 group.present(rows[key])  # Its members sync once it is mounted.
                 await self.mount(group)

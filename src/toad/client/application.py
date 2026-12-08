@@ -299,7 +299,10 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost, Core
         self.session_navigation = SessionNavigation(self)
         self.thread_navigation = ThreadNavigator(self)
         self.thread_actions = ThreadActions(self)
-        self.sidebar_state = SidebarState()
+        self.sidebar_state = SidebarState(
+            expanded=self.sidebar_layout.saved_tree_expanded(),
+            on_expanded_changed=self._record_sidebar_expanded,
+        )
         self.tab_order = TabOrder(
             lambda identity: self.show_history_step(identity.mode_name),
             home=WELCOME,
@@ -436,6 +439,10 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost, Core
         with every other setting, so an arrangement outlives the run in every frontend."""
         return SidebarLayout(self.saved_settings, TerminalOrigin.of(),
                              alone=lambda: self.selected_mode == WELCOME)
+
+    def _record_sidebar_expanded(self, key: str, expanded: bool) -> None:
+        if self.sidebar_layout.set_tree_expanded(key, expanded):
+            self.keep_settings()
 
     def keep_settings(self) -> None:
         """A change meant for the next start (a sidebar moved, resized, folded) reaches the
