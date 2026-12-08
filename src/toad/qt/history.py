@@ -77,6 +77,7 @@ from toad.client.history_changes import PinnedHeader, PinsMessageHeader
 from toad.client.reader_position import (
     FragmentLocation,
     FragmentPosition,
+    ReaderPosition,
     TailPosition,
     UnloadedFragment,
 )
@@ -344,7 +345,7 @@ class QtHistoryWindow(
             self._last_viewport_width = width
             self._layout_width_measured = 0
             self.rows.width_changed()
-            self.rows_changed()
+            self.rows_changed(force_repaint=True)
 
     def floating_covers(self) -> tuple[list[QRect], list[QRect]]:
         """Only this window's two floating overlays (`sticky_header` and `jump_bar`),
@@ -531,7 +532,7 @@ class QtHistoryWindow(
             self._font_revision += 1
             self._layout_font_key = ""
             self.rows.width_changed()
-            self.rows_changed()
+            self.rows_changed(force_repaint=True)
             self.repin_header()
 
     def toggleable_fragments(self) -> tuple[HistoryFragment, ...]:
@@ -680,6 +681,29 @@ class QtHistoryWindow(
                     rows.styled_formatting(key, fragment, font, width)
         return needs_layout
 
+    def apply_status_updates(self, updates: list[tuple[HistoryFragment, Shown]]) -> None:
+        """Apply height-preserving notification status updates without wiping row heights,
+        re-running layout, or forcing a full-viewport repaint."""
+        if self.widget_gone or not updates:
+            return
+        font, width = self.font(), self.viewport_width()
+        model_rows = self.model_rows
+        rows = self.rows
+        unprepared: list[HistoryFragment] = []
+        for fragment, previous_shown in updates:
+            row = model_rows.row_of(fragment.key)
+            if width > 0 and rows.prepare_status_update(fragment, previous_shown, font, width, row):
+                if row >= 0 and self.row_is_visible(row):
+                    self.update_row(row)
+            else:
+                unprepared.append(fragment)
+        if unprepared:
+            self.prepare_changed_fragments(tuple(unprepared))
+            for fragment in unprepared:
+                row = model_rows.row_of(fragment.key)
+                if row >= 0 and self.row_is_visible(row):
+                    self.update_row(row)
+
     def fragment_height(self, fragment: HistoryFragment) -> int:
         if self.widget_gone:
             return 0
@@ -768,6 +792,18 @@ class QtHistoryWindow(
             with self.layout_scroll():
                 self.follow_end()
 
+    def keep_reader(self) -> None:
+        """Flush buffered scroll motion before a `HistoryChange` opens so `reader_position`
+        matches the live viewport rather than a 32 ms stale frame."""
+        self._flush_reader_scroll()
+        super().keep_reader()
+
+    def moved_during_change(self, position: ReaderPosition, rows: float) -> ReaderPosition:
+        """Qt's `model_rows` stay intact while async page loads await I/O and worker renders,
+        so viewport-tracked positions re-anchor directly to the live top row instead of
+        accumulating unbounded negative fractions across awaits."""
+        return position.moved_in_live_viewport(self, rows) if not self._layout_pending else position.shifted(rows)
+
     @asynccontextmanager
     async def tree_change(self):
         """Qt's rows are read again from the pages once the change to them is made; a window
@@ -776,7 +812,7 @@ class QtHistoryWindow(
             yield
         finally:
             if self.is_attached:
-                self.show_rows()
+                self.show_pages()
 
     def show_rows(self) -> None:
         """Read the rows again from the history's shown pages, then the draft after them."""
@@ -801,8 +837,8 @@ class QtHistoryWindow(
     ACTIVE_PREWARM_SLICE_SECONDS: ClassVar[float] = 0.0015
     """Tight per-frame budget for active-scroll tile prewarming on 120 Hz displays."""
 
-    ACTIVE_PREWARM_MAX_PAINT_MS: ClassVar[float] = 1.5
-    """Skip active-scroll tile prewarming whenever `paintEvent` itself spent >= 1.5 ms."""
+    ACTIVE_PREWARM_MAX_PAINT_MS: ClassVar[float] = 3.5
+    """Skip active-scroll tile prewarming whenever `paintEvent` itself spent >= 3.5 ms."""
 
     def after_paint(self, paint_elapsed_ms: float = 0.0) -> None:
         if self.widget_gone or not self.isVisible():
@@ -863,11 +899,13 @@ class QtHistoryWindow(
         first = max(0, bisect_right(self._offsets, max(0, scroll_y)) - 1)
         last = min(count - 1, bisect_right(self._offsets, min(total_h - 1, scroll_y + vp_h - 1)) - 1)
         direction = self._last_scroll_direction
-        reach = int(vp_h * reach_viewports)
+        ratio = vp.devicePixelRatioF()
+        bytes_per_logical_px = max(1.0, ceil(vp_w * ratio) * 4.0 * max(1.0, ratio))
+        max_prewarm_px = int((self.rows.pictures.limit * 0.35) / bytes_per_logical_px)
+        reach = min(int(vp_h * reach_viewports), max(vp_h, max_prewarm_px))
         rows = range(first - 1, -1, -1) if direction < 0 else range(last + 1, count)
         from_bottom = direction < 0
         font = self.font()
-        ratio = vp.devicePixelRatioF()
         img_format = BackingFormatWidget.from_optional(self).backing_image_format()
         bg_hex, bg_color, _fg = self.rows._theme_colours()
         palette = self.palette()
@@ -888,27 +926,44 @@ class QtHistoryWindow(
             covered += h
         return True
 
+    def _commit_layout_preserving_viewport(
+        self,
+        mutate: Callable[[], None],
+        *,
+        force_repaint: bool = False,
+        start_prewarm: bool = False,
+    ) -> None:
+        """Apply a geometry/row mutation and synchronous layout while suppressing intermediate
+        `scrollContentsBy` repaints; when visible row screen coordinates are identical before
+        and after, preserve `_painted_geometry_revision` with zero full-viewport repaint."""
+        if self.widget_gone:
+            return
+        self._flush_reader_scroll()
+        was_clean = (
+            not force_repaint
+            and not self.has_active_arrivals
+            and self._painted_geometry_revision == self._geometry_revision
+        )
+        before_visible = self.visible_geometry_snapshot() if was_clean else ()
+        with self._deferring_splice_repaint():
+            mutate()
+            spliced = self._splice_needs_repaint
+            self.request_reader_layout()
+        after_visible = self.visible_geometry_snapshot() if was_clean else ()
+        if was_clean and before_visible and after_visible == before_visible:
+            self._painted_geometry_revision = self._geometry_revision
+            if start_prewarm and not self.actively_scrolling and not self._tile_prewarm_timer.isActive():
+                self._last_paint_at = 0.0
+                self._tile_prewarm_timer.start(self.TILE_PREWARM_IDLE_MS)
+        elif force_repaint or spliced or was_clean:
+            self.viewport().update()
+
     def show_pages(self) -> None:
         """The rows as the pages show them now, laid out with the reader kept on their message.
         When rows prepend strictly above the viewport and layout compensation leaves every visible
         row at identical screen coordinates, preserve `_painted_geometry_revision` so `scrollContentsBy`
         keeps 100% GPU-blitted scrolling with zero full-viewport repaint."""
-        was_clean = (
-            not self.has_active_arrivals
-            and self._painted_geometry_revision == self._geometry_revision
-        )
-        before_visible = self.visible_geometry_snapshot() if was_clean else ()
-        with self._deferring_splice_repaint():
-            self.show_rows()
-            spliced = self._splice_needs_repaint
-        self.request_reader_layout()
-        if was_clean and before_visible and self.visible_geometry_snapshot() == before_visible:
-            self._painted_geometry_revision = self._geometry_revision
-            if not self.actively_scrolling and not self._tile_prewarm_timer.isActive():
-                self._last_paint_at = 0.0
-                self._tile_prewarm_timer.start(self.TILE_PREWARM_IDLE_MS)
-        elif spliced:
-            self.viewport().update()
+        self._commit_layout_preserving_viewport(self.show_rows, start_prewarm=True)
 
     def request_reader_layout(self) -> None:
         """One prefix-sum layout now, keeping the reader on their message and answering the
@@ -917,11 +972,11 @@ class QtHistoryWindow(
         self._flush_reader_scroll()
         answered = self.history_change.layout_requests
         with self.layout_scroll():
-            self.schedule_layout()
             self.execute_layout()
             self._top_page_cache = None
             self._visible_cache = None
             self.place_layout_reader()
+            self._reflowed = False
         self.history_change.finish_layout(answered)
         self.repin_header()
 
@@ -999,12 +1054,13 @@ class QtHistoryWindow(
         if not self.widget_gone:
             self._apply_opaque_background()
             self.rows.restyle()
-            self.rows_changed()
+            self.rows_changed(force_repaint=True)
 
-    def rows_repainted(self) -> None:
+    def rows_repainted(self, rows: tuple[int, ...] = ()) -> None:
         """Prepared rows, or a header the pin waited on, landed at the height they had."""
-        super().rows_repainted()
-        self.repin_header()
+        super().rows_repainted(rows)
+        if rows:
+            self.repin_header()
 
     def showEvent(self, event) -> None:  # type: ignore[override]
         """A hidden tab that deferred a latest jump, resize or background measure resumes once shown."""
@@ -1046,26 +1102,18 @@ class QtHistoryWindow(
         off-screen height adjustments leave every visible row at identical screen coordinates."""
         if not updates or self.widget_gone:
             return
-        self._flush_reader_scroll()
-        was_clean = (
-            not self.has_active_arrivals
-            and self._painted_geometry_revision == self._geometry_revision
-        )
-        before_visible = self.visible_geometry_snapshot() if was_clean else ()
-        for row, height, extent in updates:
-            self._set_row_geometry(row, height, extent, False)
-        self.request_reader_layout()
-        if was_clean and before_visible and self.visible_geometry_snapshot() == before_visible:
-            self._painted_geometry_revision = self._geometry_revision
-        else:
-            self.viewport().update()
 
-    def rows_changed(self) -> None:
+        def _apply() -> None:
+            for row, height, extent in updates:
+                self._set_row_geometry(row, height, extent, False)
+
+        self._commit_layout_preserving_viewport(_apply)
+
+    def rows_changed(self, *, force_repaint: bool = False) -> None:
         """Prepared rows changed height: lay them out again; the layout keeps the reader's
         message. A destroyed window has no reader to serve."""
         if not self.widget_gone:
-            self.request_reader_layout()
-            self.viewport().update()
+            self._commit_layout_preserving_viewport(self.schedule_layout, force_repaint=force_repaint)
 
     @property
     def reads_end(self) -> bool:
@@ -1083,6 +1131,8 @@ class QtHistoryWindow(
         """Pin the sticky header synchronously before blitting the viewport so the header tracks
         every scroll offset with zero 1-frame timer lag and `floating_covers()` sees its exact
         geometry for this frame."""
+        if self._defer_splice_repaint:
+            return
         if not self.widget_gone:
             self.sticky_header.pin(self.top_message_header())
         super().scrollContentsBy(dx, dy)

@@ -85,6 +85,15 @@ class Shown(ShownFragment):
     details_open: bool = False
     collapsed: bool = False
 
+    @property
+    def layout_shape(self) -> tuple[object, ...]:
+        """Structural display facets that affect block composition and row height."""
+        return (self.collapsed, self.details_open)
+
+    def preserves_height_from(self, previous: Shown) -> bool:
+        """Whether moving from `previous` to `self` changes only clipped single-line status text."""
+        return not self.collapsed and not self.details_open and self.layout_shape == previous.layout_shape
+
     def summary(self, title: str, role: type[LineRole], link: LineLink) -> Summary:
         """One clipped row whatever the title: state that arrives after layout
         (a notification answer) changes this text, never the fragment's height.
@@ -104,6 +113,10 @@ class MessageShown(Shown):
 
     style: WireMessageStyle = field(default_factory=MarkdownMessageStyle)
     status: NotificationStatus = field(default_factory=UncheckedNotifications)
+
+    @property
+    def layout_shape(self) -> tuple[object, ...]:
+        return (self.collapsed, self.details_open, self.style.body_type)
 
 
 @dataclass(frozen=True, slots=True)
@@ -496,6 +509,10 @@ class HistoryFragment(CursorRest):
         """A fragment shows when a filter selects any of its events' categories."""
         return not self.categories.isdisjoint(selected)
 
+    def trailing(self, shown: Shown) -> tuple[LineBlock, ...]:
+        """Blocks below the fragment's own text and files (e.g. notification status)."""
+        return ()
+
     @abstractmethod
     def blocks(self, shown: Shown) -> tuple[LineBlock, ...]:
         """What this fragment draws when shown so, one block per visual part; every frontend
@@ -521,10 +538,6 @@ class MessageLines(HistoryFragment):
     @abstractmethod
     def text(self, shown) -> tuple[LineBlock, ...]:
         """The message's own text."""
-
-    def trailing(self, shown) -> tuple[LineBlock, ...]:
-        """Blocks below the message's own text and files."""
-        return ()
 
     def blocks(self, shown):
         if shown.collapsed:

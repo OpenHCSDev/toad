@@ -234,12 +234,24 @@ class QtConversationHistory(DrawsBusMessages, SourceNotifications, ReadMarkedHis
         self.window.rows.hold_row(waiting, row)
 
     def apply_shown(self, changes: list[tuple[HistoryFragment, Shown]]) -> None:
-        """Apply a status or collapse/expand change synchronously. Lightweight inline
-        looks (e.g. first collapse of a message to its header + summary) prepare directly
-        with the warm renderer so first collapse lays out in one frame instead of waiting
-        on a RenderProcessPool round-trip."""
-        changed = tuple(fragment for fragment, shown in changes if fragment.request_show(shown))
-        if changed:
+        """Apply a status or collapse/expand change synchronously. Height-preserving status
+        updates (e.g. `UncheckedNotifications -> CheckedNotifications`) swap the clipped footer
+        inline without re-laying out or re-rendering body HTML; structural toggles lay out in one
+        frame on the warm renderer."""
+        status_updates: list[tuple[HistoryFragment, Shown]] = []
+        layout_changed: list[HistoryFragment] = []
+        for fragment, shown in changes:
+            previous = fragment.shown
+            if not fragment.request_show(shown):
+                continue
+            if shown.preserves_height_from(previous):
+                status_updates.append((fragment, previous))
+            else:
+                layout_changed.append(fragment)
+        if status_updates:
+            self.window.apply_status_updates(status_updates)
+        if layout_changed:
+            changed = tuple(layout_changed)
             self.window.model_rows.changed(changed)
             if self.window.prepare_changed_fragments(changed):
                 self.window.rows_changed()

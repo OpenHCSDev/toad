@@ -257,7 +257,7 @@ class HistoryChange:
 
     def moved(self, position: ReaderPosition, window: ReaderWindow, rows: float) -> ReaderPosition:
         """The kept message moves with the reader while the change is open."""
-        return position.shifted(rows)
+        return window.moved_during_change(position, rows)
 
     def check_follow(self, window: ReaderWindow) -> bool:
         """The change's own layout places a following reader."""

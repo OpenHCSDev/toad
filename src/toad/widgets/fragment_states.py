@@ -72,7 +72,7 @@ class FragmentSpan(BlockSpan, FragmentLocation):
     def laid_out(self, window: HistoryWindow) -> bool:
         return self.page.rows_measured and any(window.placements(self.bodies()))
 
-    def destination(self, window: HistoryWindow, fraction: float) -> float:
+    def destination(self, window: HistoryWindow, fraction: float, captured_height: int = 0) -> float:
         # A hidden child lands on the next drawn sibling, otherwise the previous.
         return window.row_of(self.page) + self.first + (fraction * self.height if self.drawn else 0)
 
