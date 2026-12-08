@@ -7,13 +7,12 @@ import sys
 import time
 from pathlib import Path
 
-from agent_comms.nominal.field_codec import FieldCodec, RootId
+from agent_comms.nominal.field_codec import FieldCodec, RootId, UiGrantId
 from agent_comms.transport.connector_profile import (
     BearerSecret,
     HttpsMcpEndpoint,
     UiConnectionProfile,
     UiCredential,
-    UiGrantId,
 )
 from agent_comms.transport.held_ui_profiles import HeldUiProfiles
 from yarl import URL
