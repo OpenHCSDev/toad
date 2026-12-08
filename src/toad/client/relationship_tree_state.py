@@ -35,8 +35,77 @@ class RelationshipPanel(PanelSource):
 
     wrong_bus_warning = "This view is on a different bus — switch to that bus to open it."
     changed_entry_warning = "This item changed — refreshed the list."
+    snapshot_cache_limit = 32
 
     _states: dict
+    _snapshots: dict
+    _snapshot: ThreadCommsSnapshot | None
+    _snapshot_identity: object
+    _revision: object
+
+    def init_relationship_panel(self, states: dict | None = None) -> None:
+        self._states = {} if states is None else states
+        self._snapshots = {}
+        self._snapshot = None
+        self._snapshot_identity = None
+        self._revision = None
+
+    def cached_relationship_snapshot(self, identity) -> ThreadCommsSnapshot | None:
+        cached = self._snapshots.get(identity)
+        if cached is None:
+            return None
+        self._revision, snapshot = cached
+        self._snapshot_identity = identity
+        self._snapshot = snapshot
+        return snapshot
+
+    def record_relationship_snapshot(
+        self, identity, revision: object, snapshot: ThreadCommsSnapshot
+    ) -> None:
+        self._snapshot_identity = identity
+        self._revision = revision
+        self._snapshot = snapshot
+        self._snapshots[identity] = (revision, snapshot)
+        if len(self._snapshots) > self.snapshot_cache_limit:
+            self._snapshots.pop(next(iter(self._snapshots)))
+
+    def clear_relationship_snapshot(self) -> None:
+        self._snapshot = None
+        self._snapshot_identity = None
+        self._revision = None
+
+    def reapply_unchanged_snapshot(self, snapshot: ThreadCommsSnapshot) -> None:
+        """Frontend hook when wire revision matches the cached snapshot."""
+
+    async def apply_relationship_snapshot(
+        self, snapshot: ThreadCommsSnapshot, *, still_current: Callable[[], bool]
+    ) -> None:
+        raise NotImplementedError
+
+    async def refresh_relationship_owner(
+        self,
+        access,
+        preparation,
+        identity,
+        *,
+        still_current: Callable[[], bool],
+    ) -> None:
+        """Read ``identity``'s wire revision and relationships once, caching across tabs."""
+        service = await self.observed_source(access, preparation, identity.root_path)
+        if service is None or not still_current():
+            return
+        revision = await preparation.run_thread(service.wire_revision)
+        if not still_current():
+            return
+        if identity == self._snapshot_identity and revision == self._revision:
+            if self._snapshot is not None:
+                self.reapply_unchanged_snapshot(self._snapshot)
+            return
+        snapshot = await preparation.run_thread(service.relationships, identity.thread_name())
+        if not still_current():
+            return
+        self.record_relationship_snapshot(identity, revision, snapshot)
+        await self.apply_relationship_snapshot(snapshot, still_current=still_current)
 
     @property
     def view_state(self) -> RelationshipTreeState:

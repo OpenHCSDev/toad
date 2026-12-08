@@ -163,17 +163,17 @@ class QtModelSelection(
         current_item = self.option_list.currentItem()
         return current_item.data(self.MODEL_ID_ROLE) if current_item is not None else None
 
-    def present_filtered_models(
+    def begin_model_rows(self) -> ModelListRows:
+        self.option_list.blockSignals(True)
+        self.option_list.clear()
+        return ModelListRows(self.option_list, self.MODEL_ID_ROLE)
+
+    def commit_model_rows(
         self,
-        rows: list[PickerRow],
+        presenter: ModelListRows,
         highlighted_index: int | None,
         summary: str,
     ) -> None:
-        self.option_list.blockSignals(True)
-        self.option_list.clear()
-        presenter = ModelListRows(self.option_list, self.MODEL_ID_ROLE)
-        for row in rows:
-            row.present(presenter)
         self.option_list.setCurrentRow(highlighted_index if highlighted_index is not None else -1)
         self.option_list.blockSignals(False)
         self.count_label.setText(summary)

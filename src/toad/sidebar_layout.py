@@ -440,7 +440,7 @@ class SurfaceParts:
     content: Region
 
 
-class SidebarToggleFace(metaclass=AbstractHooksMeta):
+class SidebarToggleFace(SidebarFoldGrip, metaclass=AbstractHooksMeta):
     """A sidebar's toggle strip as a frontend draws it — Textual's SideBarToggle, Qt's
     QtSideBarToggle. The edge owns the strip's text (its arrows around the heading); this
     base also declares the resting and hover colour roles once for both frontends."""

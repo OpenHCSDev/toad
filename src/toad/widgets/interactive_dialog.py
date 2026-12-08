@@ -104,9 +104,6 @@ class PromptDialog(
         self._error_widgets: dict[str, DialogErrorLabel] = {}
         self._other_multi_previous: dict[str, str] = {}
 
-    def dismiss_control(self) -> None:
-        self.cancel_dialog()
-
     def present_dialog(self, spec: DialogSpec) -> None:
         self._error_widgets.clear()
         self._other_multi_previous.clear()

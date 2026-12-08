@@ -358,11 +358,11 @@ class StepsVerticalCursor(MovesCursor):
 
 
 class ForwardsCursor(MovesCursor):
-    """Up and Down move the cursor of the child list that holds it; the widget names that child."""
+    """Up and Down move the cursor of the child list that holds it; defaults to `option_list`."""
 
     @property
-    @abstractmethod
-    def cursor_owner(self) -> MovesCursor: ...
+    def cursor_owner(self) -> MovesCursor:
+        return self.option_list
 
     def action_cursor_up(self) -> None:
         self.cursor_owner.action_cursor_up()

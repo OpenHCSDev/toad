@@ -24,7 +24,7 @@ from textual import on
 from toad.client.pending import ThreadOpening
 
 
-class SplashText(EffectInContent, Animated[TextFrame], Static):
+class SplashText(MutedText, EffectInContent, Animated[TextFrame], Static):
     """Shows ``TEXT`` plainly until its effect's frames arrive, then plays them.
 
     The frames are built in a render worker, once per colour scheme. A
@@ -64,7 +64,6 @@ class SplashText(EffectInContent, Animated[TextFrame], Static):
 
 
 class ThreadLoading(
-    MutedText,
     FillWidth,
     AutoHeight,
     NoMargin,

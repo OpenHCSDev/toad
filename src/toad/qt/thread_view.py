@@ -98,6 +98,9 @@ class QtThreadView(
     interactive_dialog: QtInteractiveDialog | None = None
     _model_dialog: QDialog | None = None
 
+    def view_project(self):
+        return self.project
+
     def open_model_picker(self, state: ThreadModelState):
         """Qt's picker over Core's state for this thread: one dialog at a time."""
         if self._model_dialog is not None and shiboken6.isValid(self._model_dialog):
@@ -110,11 +113,11 @@ class QtThreadView(
         dialog.open_picker()
         return dialog.selection
 
-    async def run_sign_in(self, command: tuple[str, ...]) -> int:
+    def sign_in_command(self, command: tuple[str, ...]) -> tuple[str, ...]:
         """A window has no terminal of its own: the sign-in runs in the terminal the platform
         opens (`Platform.in_terminal`), and the picker reads every CLI's models again once it
         closes."""
-        return await self.run_program(host.in_terminal(command))
+        return host.in_terminal(command)
 
     def _model_dialog_finished(self, result: int) -> None:
         dialog, self._model_dialog = self._model_dialog, None

@@ -226,6 +226,9 @@ class SidebarItem(DetailedLine, PaintedRowTone, QTreeWidgetItem):
         """A new line fits its text to the tree it just joined."""
         self.fit()
 
+    def copy_relationship_into(self, target) -> None:
+        """Override on relationship rows to transfer relationship metadata onto ``target``."""
+
     def take(self, line: SidebarItem) -> None:
         """A redraw's fresh ``line`` for this kept one: draw its text here."""
         self.draw(*line.drawn)

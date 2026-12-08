@@ -71,6 +71,16 @@ class QtHintTargetSource(HintTargetSource):
         return mapped.x(), mapped.y()
 
 
+class QtFocusHintSource(QtHintTargetSource):
+    """A Qt input widget whose primary hint target focuses the widget itself."""
+
+    def primary_hint_targets(self, host):
+        if not self.isVisible() or not self.isEnabled():
+            return ()
+        x, y = self.hint_anchor(self, host)
+        return (QtCallbackHintTarget(self, x, y, lambda: self.setFocus(Qt.FocusReason.ShortcutFocusReason)),)
+
+
 def collect_qt_hint_targets(host: QWidget, intent: HintIntent, *, exclude: QWidget | None = None) -> list[HintTarget]:
     """Walk visible descendants of `host`, skipping hidden subtrees and `exclude`, asking each
     `QtHintTargetSource` polymorphically for its targets under `intent`."""

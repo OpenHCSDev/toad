@@ -109,16 +109,5 @@ class QtCommandPaletteDialog(PresentedWindow, CommandPaletteView, QDialog):
         self.accept()
         run_palette_item(entry, schedule=asyncio.ensure_future)
 
-    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt virtual
-        if watched is self.search_input and event.type() == QEvent.Type.KeyPress:
-            key = event.key()  # type: ignore[attr-defined]
-            if key == Qt.Key.Key_Down and self.results.count():
-                self.results.setCurrentRow(min(self.results.currentRow() + 1, self.results.count() - 1))
-                return True
-            if key == Qt.Key.Key_Up and self.results.count():
-                self.results.setCurrentRow(max(self.results.currentRow() - 1, 0))
-                return True
-            if key == Qt.Key.Key_Escape:
-                self.reject()
-                return True
-        return super().eventFilter(watched, event)
+    def filter_list_controls(self) -> tuple[QWidget, QListWidget]:
+        return (self.search_input, self.results)

@@ -30,7 +30,7 @@ from toad.widgets.side_bar import SideBar
 from toad.widgets.splash_text import SplashText
 
 
-class SidebarBanner(WelcomeBanner, SplashText, MutedText, NoWrap):
+class SidebarBanner(WelcomeBanner, SplashText, NoWrap):
     """The app's name at the head of the comms sidebar, swept into the theme's colours each
     time the sidebar comes to hold the window."""
 

@@ -70,3 +70,15 @@ class BranchLine(DeclaredViews):
             if line.shown_in(node, strip):
                 with group.group(line.for_node(node, strip)) as members:
                     cls.draw_nodes(line.nodes(node), members, strip)
+
+
+class BranchGroupMember(BranchLine):
+    """Shared group-node expansion contract for both Qt (`BranchGroupLine`) and Textual (`BranchGroupRow`)."""
+
+    @classmethod
+    def shown_in(cls, node, strip) -> bool:
+        return bool(node.members())
+
+    @classmethod
+    def nodes(cls, node) -> tuple[object, ...]:
+        return node.members()

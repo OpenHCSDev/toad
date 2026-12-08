@@ -36,7 +36,7 @@ Search for slash commands by typing a few characters from the command.
 """
 
 
-class SlashComplete(PriorityActions, VisibleActions, ForwardsCursor, Submits, CompletionPopup):
+class SlashComplete(PriorityActions, VisibleActions, Submits, CompletionPopup):
     """A widget to auto-complete slash commands."""
 
     input = getters.query_one(widgets.Input)
@@ -126,10 +126,6 @@ class SlashComplete(PriorityActions, VisibleActions, ForwardsCursor, Submits, Co
             )
             rows.append(Option(columns.add_row(name, span_content((command.help_span,), colours)), id=command.command))
         return rows
-
-    @property
-    def cursor_owner(self) -> widgets.OptionList:
-        return self.option_list
 
     def submit(self) -> None:
         option_list = self.option_list

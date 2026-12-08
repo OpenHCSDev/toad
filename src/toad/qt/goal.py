@@ -143,7 +143,7 @@ class QtGoalSession(GoalControlsSession[CommsGoalSource]):
         self.bar.present_state()
 
 
-class QtGoalBar(QtCoreObserver, GoalBarOwner, GoalCollapse, QWidget, metaclass=PyQtWidgetMeta):
+class QtGoalBar(QtCoreObserver, GoalBarOwner, QWidget, metaclass=PyQtWidgetMeta):
     """The peer's goal over the composer, as the TUI's goal bar sits over its prompt: a
     secondary rule on top (Textual's `GoalEdge`), the state line, the objective scrolled
     within a fifth of the window (Textual's `20vh` cap) and the action row."""

@@ -52,9 +52,9 @@ class BranchView(OwnChannel, ObservedActivity):
         """The view whose composer opens a question's form."""
 
     @property
-    @abstractmethod
     def head_name(self) -> str:
         """The thread as its bar names it."""
+        return self.row.name
 
     def head_entries(self) -> tuple[MenuEntry, ...]:
         """What the head's menu offers (a held finger, or a right click): what the bar's view does

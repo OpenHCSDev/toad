@@ -26,3 +26,10 @@ class WidgetKeyedRows[KeyT](KeyedRows[KeyT]):
 
     def retire_row(self, row: Widget) -> None:
         row.remove()
+
+
+class PlacedWidgetKeyedRows[KeyT](WidgetKeyedRows[KeyT]):
+    """Keyed widget rows whose items know their own slot index via `row.place(index)`."""
+
+    def place_row(self, row: Widget, index: int) -> None:
+        row.place(index)

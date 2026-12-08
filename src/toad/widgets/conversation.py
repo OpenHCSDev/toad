@@ -829,11 +829,6 @@ class ConversationSessionBinding(
         """Release the view's acquired sources once, completing every step."""
         await self._source_resources.aclose()
 
-    def take_initial_prompt(self) -> str | None:
-        """Transfer pending input to its consumer before releasing this view."""
-        prompt, self._initial_prompt = self._initial_prompt, None
-        return prompt
-
     async def release_native_session(self) -> None:
         """Release this view's sources and agent before its tree is removed.
 
@@ -853,35 +848,22 @@ class ConversationSessionBinding(
         for history in self.contents.line_histories():
             history.state.resume_if_parked(history)
 
-    @work
-    async def session_ready(self) -> None:
-        """The agent (or the shell) can take input; page publication owns the splash."""
+    def session_ready_guard(self):
         presentation = self.transcript
-        if not presentation.binding.matches(self):
-            return
-        if self._native_agent_started_here:
-            welcome = self.launch.selected_agent(None, attrgetter("welcome"))
-            if welcome is not None:
+        return lambda: (
+            self.transcript is presentation
+            and presentation.binding.matches(self)
+        )
 
-                await self.post(MarkdownNote(welcome))
-                if (
-                    self.transcript is not presentation
-                    or not presentation.binding.matches(self)
-                ):
-                    return
-        self._native_agent_started_here = False
-        if self.agent_binding.configuration.model.requires_selection:
-            self.prompt.model_switcher.focus()
-            return
-        if self._initial_prompt is not None:
-            prompt = self._initial_prompt
-            if prompt.startswith("!"):
-                event = input_events.UserInputSubmitted(prompt[1:], shell=True)
-            else:
-                event = input_events.UserInputSubmitted(prompt, shell=False)
-            # After the composer holds its restored draft: a refused prompt joins that draft.
-            self.call_later(self.take_input, event)
-            self.take_initial_prompt()
+    async def present_welcome_note(self, text: str) -> None:
+        await self.post(MarkdownNote(text))
+
+    def focus_session_model_choice(self) -> None:
+        self.prompt.model_switcher.focus()
+
+    def submit_initial_prompt(self, event: input_events.UserInputSubmitted) -> None:
+        # After the composer holds its restored draft: a refused prompt joins that draft.
+        self.call_later(self.take_input, event)
 
     @handles(core_events.ConfigurationChanged)
     async def on_acp_configuration_changed(self, event: core_events.ConfigurationChanged) -> None:
@@ -1717,10 +1699,9 @@ class Conversation(
         if picked is not None and self.is_attached:
             await self.apply_thread_model_choice(picked)
 
-    async def run_sign_in(self, command: tuple[str, ...]) -> int:
+    def sign_in_context(self):
         """The sign-in takes the terminal while it runs, then the app comes back."""
-        with self.app.suspend():
-            return await self.run_program(command)
+        return self.app.suspend()
 
     async def change_project(self, path: Path) -> None:
         await self.agent_binding.change_project(self, path)

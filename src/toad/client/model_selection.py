@@ -19,6 +19,7 @@ import asyncio
 import shlex
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from functools import cached_property, partial
 from itertools import pairwise
@@ -189,6 +190,18 @@ class ModelSelectionCore:
     def highlighted_model_id(self) -> str | None: ...
 
     @abstractmethod
+    def begin_model_rows(self) -> RowPresenter:
+        """Prepare the row presenter for a filtered model listing."""
+
+    @abstractmethod
+    def commit_model_rows(
+        self,
+        presenter: RowPresenter,
+        highlighted_index: int | None,
+        summary: str,
+    ) -> None:
+        """Apply presented rows, ``highlighted_index``, and ``summary`` to native widgets."""
+
     def present_filtered_models(
         self,
         rows: list[PickerRow],
@@ -196,11 +209,10 @@ class ModelSelectionCore:
         summary: str,
     ) -> None:
         """Show ``rows``, the row at ``highlighted_index`` highlighted."""
-
-    def empty_summary(self) -> str:
-        if not self.choices and self.model_state.pending:
-            return f"Loading {self.choice_name}…"
-        return super().empty_summary()
+        presenter = self.begin_model_rows()
+        for row in rows:
+            row.present(presenter)
+        self.commit_model_rows(presenter, highlighted_index, summary)
 
     def group_rank(self, model: ModelChoice) -> int:
         """Where ``model``'s group sorts; a picker that groups nothing has one group."""
@@ -639,10 +651,19 @@ class ThreadModelPicking(ThreadConversationCommands):
         self.flash_error(f"{reason} Sign in there: {command}")
         return 0
 
-    @abstractmethod
+    def sign_in_command(self, command: tuple[str, ...]) -> tuple[str, ...]:
+        """Adapt ``command`` for the frontend's execution surface."""
+        return command
+
+    def sign_in_context(self) -> AbstractContextManager[object]:
+        """Context around running ``command`` (e.g. suspending the terminal UI)."""
+        return nullcontext()
+
     async def run_sign_in(self, command: tuple[str, ...]) -> int:
         """Run a sign-in program on this machine, where Core runs, for the person to answer;
         its exit status."""
+        with self.sign_in_context():
+            return await self.run_program(self.sign_in_command(command))
 
     @staticmethod
     async def run_program(command: tuple[str, ...]) -> int:

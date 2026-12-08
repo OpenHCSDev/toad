@@ -49,7 +49,7 @@ class QueueClear(ActingButton):
         await self.query_ancestor(QueueInspection).clear_queue()
 
 
-class QueueInspection(QueueInspectionOwner, ShadedScreen, CenteredScreen, SourceModal):
+class QueueInspection(QueueInspectionOwner, SourceModal):
     """Shows the selected conversation's queue and delivery status; `QueueInspectionOwner`
     owns the reading and the actions, shared with Qt's `QtQueueInspection`."""
 

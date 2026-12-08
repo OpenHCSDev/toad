@@ -37,9 +37,10 @@ class QtProjectPanel(ThreadSidebarPanelBody, ProjectView, QWidget):
     against this tree the same way they work against the Textual tree."""
 
     def __init__(self, root: Path, *, intent: TreeIntent = NO_TREE_INTENT,
-                 parent: QWidget | None = None) -> None:
+                 parent: QWidget | None = None, app=None) -> None:
         super().__init__(parent)
         self.setWindowFlags(Qt.WindowType.Widget)
+        self._app = app
         self._root = Path(root).resolve()
         self._intent: TreeIntent = intent
         self._model = QFileSystemModel(self)
@@ -75,6 +76,13 @@ class QtProjectPanel(ThreadSidebarPanelBody, ProjectView, QWidget):
         self._model.setRootPath("")
         self._model.setRootPath(str(self._root))
         self._tree.setRootIndex(self._model.index(str(self._root)))
+
+    def bind(self, view) -> None:
+        project = view.view_project()
+        if project is not None:
+            self.show_project(project.path)
+        elif self._app is not None:
+            self.show_project(self._app.project_dir.path)
 
     def show_project(self, path: Path) -> None:
         resolved = Path(path).resolve()
@@ -162,6 +170,6 @@ class ProjectPanelDeferredSidebarPanel(DeferredSidebarPanel):
     @classmethod
     def build(cls, pane) -> QtProjectPanel:
         path = (pane._view.view_project() or pane.app.project_dir).path
-        panel = QtProjectPanel(path, parent=pane)
+        panel = QtProjectPanel(path, parent=pane, app=pane.app)
         panel.setVisible(False)
         return panel

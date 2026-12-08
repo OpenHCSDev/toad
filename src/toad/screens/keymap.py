@@ -87,7 +87,7 @@ class KeymapReset(ActingButton):
         await self.query_ancestor(KeymapScreen).reset_selected_keys()
 
 
-class KeymapScreen(KeymapBrowsing, ShadedScreen, CenteredScreen, DismissibleScreen[None]):
+class KeymapScreen(KeymapBrowsing, ShadedScreen, DismissibleScreen[None]):
 
     def __init__(self, focused: frozenset[KeyInvocationId]) -> None:
         super().__init__()

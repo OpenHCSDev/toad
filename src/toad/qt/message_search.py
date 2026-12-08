@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
-from agent_comms.messaging.message_search_wire import MessageSearchHit, MessageSearchResult
+from agent_comms.messaging.message_search_wire import MessageSearchHit
 from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtWidgets import (
     QDialog,
@@ -53,7 +53,7 @@ class QtMessageSearchDialog(PresentedWindow, MessageSearchView, QDialog):
         top.setSpacing(UiGap.tight)
         self.query_input = QLineEdit(self)
         self.query_input.setObjectName("toad-search-input")
-        self.query_input.setPlaceholderText("Search messages across channels and DMs…")
+        self.query_input.setPlaceholderText(self.SEARCH_PLACEHOLDER)
         self.query_input.setClearButtonEnabled(True)
         self.query_input.returnPressed.connect(self._run_search)
         self.query_input.installEventFilter(self)
@@ -68,7 +68,7 @@ class QtMessageSearchDialog(PresentedWindow, MessageSearchView, QDialog):
         self.results.itemActivated.connect(lambda _item: self._open_selected())
         layout.addWidget(self.results, 1)
 
-        self.status_label = QLabel("Type a query and press Enter · Esc close", self)
+        self.status_label = QLabel(self.SEARCH_IDLE_STATUS, self)
         self.status_label.setObjectName("toad-search-status")
         layout.addWidget(self.status_label)
 
@@ -93,14 +93,12 @@ class QtMessageSearchDialog(PresentedWindow, MessageSearchView, QDialog):
             f" border-radius: 4px; padding: 4px 10px; }}"
         )
 
-    def _core(self) -> object | None:
-        current = self._app.coordination_access.open_current()
-        return current.core if current is not None else None
-
     def _run_search(self) -> None:
         task = asyncio.ensure_future(
             self.execute_search(
-                self.query_input.text(), self._core, self._app.preparation.run_thread
+                self.query_input.text(),
+                lambda: self.active_core(self._app),
+                self._app.preparation.run_thread,
             )
         )
         self._tasks.add(task)
@@ -114,32 +112,23 @@ class QtMessageSearchDialog(PresentedWindow, MessageSearchView, QDialog):
         self.accept()
         self.invoke_hit_navigation(self._app, hit, schedule=asyncio.ensure_future)
 
-    def present_search_results(self, result: MessageSearchResult) -> None:
+    def apply_search_results(
+        self,
+        rows: tuple[tuple[MessageSearchHit, str], ...],
+        summary: str,
+    ) -> None:
         self.results.clear()
-        for hit in result.hits:
-            row = QListWidgetItem(self.format_hit_row(hit))
+        for hit, label in rows:
+            row = QListWidgetItem(label)
             row.setData(self._HIT_ROLE, hit)
             row.setToolTip(f"#{hit.seq} · {hit.sender} → {hit.target} · {hit.timestamp}")
             self.results.addItem(row)
         if self.results.count():
             self.results.setCurrentRow(0)
-        self.status_label.setText(
-            f"{len(result.hits)} matches (scanned {result.scanned} recent messages)"
-        )
+        self.status_label.setText(summary)
 
     def present_search_error(self, message: str) -> None:
         self.status_label.setText(message)
 
-    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt virtual
-        if watched is self.query_input and event.type() == QEvent.Type.KeyPress:
-            key = event.key()  # type: ignore[attr-defined]
-            if key == Qt.Key.Key_Down and self.results.count():
-                self.results.setCurrentRow(min(self.results.currentRow() + 1, self.results.count() - 1))
-                return True
-            if key == Qt.Key.Key_Up and self.results.count():
-                self.results.setCurrentRow(max(self.results.currentRow() - 1, 0))
-                return True
-            if key == Qt.Key.Key_Escape:
-                self.reject()
-                return True
-        return super().eventFilter(watched, event)
+    def filter_list_controls(self) -> tuple[QWidget, QListWidget]:
+        return (self.query_input, self.results)

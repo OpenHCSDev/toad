@@ -523,7 +523,7 @@ class TeamClose(DockedBottom, NoMargin, DismissButton):
     """Its look is its bases."""
 
 
-class TeamPage(ShadedScreen, CenteredScreen, WidgetKeyedRows[ThreadIncarnation], CoreEventReceiver, DismissibleScreen[None]):
+class TeamPage(ShadedScreen, WidgetKeyedRows[ThreadIncarnation], CoreEventReceiver, DismissibleScreen[None]):
     """Current Core frames preserve table selection, focus and the conversation below.
 
     Owns a `TeamBoardState` — the toolkit-neutral owner shared with Qt's

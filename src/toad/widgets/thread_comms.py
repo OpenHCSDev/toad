@@ -321,12 +321,11 @@ class ThreadCommsSidebar(
         super().__init__()
         self._generation = 0
         self._refresh_task = None
-        self._revision = None
         self._filter_view = None
         self._filter_controls: dict[Checkbox, type[MessageCategory]] = {}
-        self._snapshot: ThreadCommsSnapshot | None = None
-        self._states = states if states is not None else {}
+        self.init_relationship_panel(states)
         self.groups: dict[type[RelationshipGroup], RelationshipRows] = {}
+        self._cleared_lifetime = False
 
 
     async def relationship_source(self, identity: ThreadIdentity) -> Observing | None:
@@ -387,8 +386,8 @@ class ThreadCommsSidebar(
         if self._refresh_task is not None:
             self._refresh_task.cancel()
             self._refresh_task = None
-        self._revision = None
-        self._snapshot = None
+        self.clear_relationship_snapshot()
+        self._cleared_lifetime = True
         # Old-root rows are hidden immediately, before a new query can finish.
         for group in self.groups.values():
             group.display = False
@@ -473,57 +472,55 @@ class ThreadCommsSidebar(
 
     async def _refresh_owner(self, identity: ThreadIdentity, generation):
         try:
-            service = await self.relationship_source(identity)
-            if service is None or generation != self._generation or not self.is_attached:
-                return
-            owner = identity.thread_name()
-            revision = await self.app.preparation.run_thread(service.wire_revision)
-            if revision == self._revision:
-                return
-            snapshot = await self.app.preparation.run_thread(service.relationships, owner)
-            # Visibility admits new reads; parking does not revoke work already
-            # owned by this retained panel. Identity changes and unmount do.
-            if generation != self._generation or not self.is_attached:
-                return
-            if self._snapshot is None and self.groups:
-                # Owner/root replacement is a new source lifetime. Do not
-                # adopt same-named native rows from the hidden previous tree.
-                await self.remove_children(list(self.groups.values()))
-                self.groups.clear()
-                if generation != self._generation or not self.is_attached:
-                    return
-            models = snapshot.groups_by_type
-            absent = self.groups.keys() - models.keys()
-            self._snapshot, self._revision = snapshot, revision
-            context = self.query_one(RelationshipContext)
-            context.update(Content(self.context_line(snapshot)), layout=False)
-            context.tooltip = self.context_tooltip(snapshot)
-            self.query_one(ShadowToggle).update(
-                Content(self.shadow_button_label(snapshot)), layout=False
+            await self.refresh_relationship_owner(
+                self.app.coordination_access,
+                self.app.preparation,
+                identity,
+                still_current=lambda: generation == self._generation and self.is_attached,
             )
-            control = self.query_ancestor(SidebarPanelHost).query_one_optional(
-                RelationshipSort
-            )
-            if control is not None:
-                control.update_groups(snapshot.sortable_groups)
-            with self.reconcile_members():
-                for identity, model in models.items():
-                    group = self.groups.get(identity)
-                    if group is None:
-                        # A new group reconciles once composed (on_mount).
-                        group = self.groups[identity] = RelationshipRows(
-                            model, self.view_state.expanded.get(identity, True)
-                        )
-                        await self.mount(group)
-                        if generation != self._generation or not self.is_attached:
-                            return
-                    group.display = True
-                    group.expanded = self.view_state.expanded.get(identity, True)
-                    group.present(model)
-            if absent:
-                await self.remove_children([self.groups.pop(key) for key in absent])
         except asyncio.CancelledError:
             raise
+
+    async def apply_relationship_snapshot(
+        self, snapshot: ThreadCommsSnapshot, *, still_current
+    ) -> None:
+        if self._cleared_lifetime and self.groups:
+            # Owner/root replacement is a new source lifetime. Do not
+            # adopt same-named native rows from the hidden previous tree.
+            await self.remove_children(list(self.groups.values()))
+            self.groups.clear()
+            if not still_current():
+                return
+        self._cleared_lifetime = False
+        models = snapshot.groups_by_type
+        absent = self.groups.keys() - models.keys()
+        context = self.query_one(RelationshipContext)
+        context.update(Content(self.context_line(snapshot)), layout=False)
+        context.tooltip = self.context_tooltip(snapshot)
+        self.query_one(ShadowToggle).update(
+            Content(self.shadow_button_label(snapshot)), layout=False
+        )
+        control = self.query_ancestor(SidebarPanelHost).query_one_optional(
+            RelationshipSort
+        )
+        if control is not None:
+            control.update_groups(snapshot.sortable_groups)
+        with self.reconcile_members():
+            for group_identity, model in models.items():
+                group = self.groups.get(group_identity)
+                if group is None:
+                    # A new group reconciles once composed (on_mount).
+                    group = self.groups[group_identity] = RelationshipRows(
+                        model, self.view_state.expanded.get(group_identity, True)
+                    )
+                    await self.mount(group)
+                    if not still_current():
+                        return
+                group.display = True
+                group.expanded = self.view_state.expanded.get(group_identity, True)
+                group.present(model)
+        if absent:
+            await self.remove_children([self.groups.pop(key) for key in absent])
 
     @property
     def member_keys(self):

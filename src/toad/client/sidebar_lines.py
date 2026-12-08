@@ -65,14 +65,18 @@ class MemberGroupLine:
         """The reader opened or closed the group; a group that remembers it overrides this."""
 
 
-class StripHeadLine(MemberGroupLine):
+class OpensCollapsed:
+    """A target line that opens collapsed instead of expanding its children by default."""
+
+    def opens_expanded(self) -> bool:
+        return False
+
+
+class StripHeadLine(OpensCollapsed, MemberGroupLine):
     """The line heading the bar beside a conversation's composer (a channel's, or a thread's):
     one compact row until opened, and activating it opens what it heads instead of reopening
     the tab already shown. Textual's `SelectedChannelHeaderRow` and Qt's `SelectedChannelLine`
     and `ThreadHeadLine`."""
-
-    def opens_expanded(self) -> bool:
-        return False
 
 
 class WelcomeSectionLine(MemberGroupLine):

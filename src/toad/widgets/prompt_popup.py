@@ -29,7 +29,7 @@ from toad.native_style import (
     SideMargin,
     SidePadding,
 )
-from toad.widget_actions import DismissibleControl
+from toad.widget_actions import DismissibleControl, ForwardsCursor
 from toad.widgets.selection import SelectionOptionList
 
 if TYPE_CHECKING:
@@ -189,7 +189,7 @@ class CompletionOptionList(
 
 
 
-class CompletionPopup(ScreenOverlay, PromptPopup):
+class CompletionPopup(ForwardsCursor, ScreenOverlay, PromptPopup):
     """Completion widgets appear above the editor; membership is derived."""
 
     requires_completion = True

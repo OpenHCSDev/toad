@@ -225,15 +225,15 @@ class ModelSelection(
         highlighted = self.option_list.highlighted_option
         return highlighted.id if highlighted is not None else None
 
-    def present_filtered_models(
+    def begin_model_rows(self) -> ModelOptionRows:
+        return ModelOptionRows()
+
+    def commit_model_rows(
         self,
-        rows: list[PickerRow],
+        presenter: ModelOptionRows,
         highlighted_index: int | None,
         summary: str,
     ) -> None:
-        presenter = ModelOptionRows()
-        for row in rows:
-            row.present(presenter)
         # Only the user moves the highlight with an OptionHighlighted; see on_option_highlighted.
         with self.option_list.prevent(OptionList.OptionHighlighted):
             self.option_list.set_options(presenter.options)
@@ -261,10 +261,6 @@ class ModelSelection(
         event.stop()
         if event.option_id is not None:
             self.select_model(event.option_id)
-
-    @property
-    def cursor_owner(self) -> SelectionOptionList:
-        return self.option_list
 
     def submit(self):
         connect = self.query_one(ConnectProvider)

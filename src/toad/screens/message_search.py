@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from agent_comms.messaging.message_search_wire import MessageSearchHit, MessageSearchResult
+from agent_comms.messaging.message_search_wire import MessageSearchHit
 from textual import on
 from textual.app import ComposeResult
 from textual.containers import Vertical
@@ -11,11 +11,11 @@ from textual.widgets import Input, OptionList, Static
 from textual.widgets.option_list import Option
 
 from toad.client.message_search import MessageSearchView
-from toad.screens.modal import CenteredScreen, DismissibleScreen, ModalPanel, ShadedScreen
+from toad.screens.modal import DismissibleScreen, ModalPanel, ShadedScreen
 
 
 class MessageSearchScreen(
-    MessageSearchView, ShadedScreen, CenteredScreen, DismissibleScreen, ModalScreen[None]
+    MessageSearchView, ShadedScreen, DismissibleScreen, ModalScreen[None]
 ):
     """Modal full-text message search across bus conversations for Textual."""
 
@@ -27,21 +27,21 @@ class MessageSearchScreen(
     def compose(self) -> ComposeResult:
         with ModalPanel():
             with Vertical():
-                yield Input(placeholder="Search messages across channels and DMs…", id="msg-search-input")
+                yield Input(placeholder=self.SEARCH_PLACEHOLDER, id="msg-search-input")
                 yield OptionList(id="msg-search-results")
-                yield Static("Type a query and press Enter · Esc close", id="msg-search-status")
+                yield Static(self.SEARCH_IDLE_STATUS, id="msg-search-status")
 
     def on_mount(self) -> None:
         self.query_one("#msg-search-input", Input).focus()
 
-    def _core(self) -> object | None:
-        current = self.app.coordination_access.open_current()
-        return current.core if current is not None else None
-
     @on(Input.Submitted, "#msg-search-input")
     def _on_submitted(self, event: Input.Submitted) -> None:
         self.run_worker(
-            self.execute_search(event.value, self._core, self.app.preparation.run_thread),
+            self.execute_search(
+                event.value,
+                lambda: self.active_core(self.app),
+                self.app.preparation.run_thread,
+            ),
             exclusive=True,
             group="message-search",
         )
@@ -54,15 +54,17 @@ class MessageSearchScreen(
             self.dismiss(None)
             self.invoke_hit_navigation(self.app, hit)
 
-    def present_search_results(self, result: MessageSearchResult) -> None:
+    def apply_search_results(
+        self,
+        rows: tuple[tuple[MessageSearchHit, str], ...],
+        summary: str,
+    ) -> None:
         options = self.query_one("#msg-search-results", OptionList)
         options.clear_options()
-        self._shown_hits = list(result.hits)
-        for hit in result.hits:
-            options.add_option(Option(self.format_hit_row(hit)))
-        self.query_one("#msg-search-status", Static).update(
-            f"{len(result.hits)} matches (scanned {result.scanned} recent messages)"
-        )
+        self._shown_hits = [hit for hit, _label in rows]
+        for _hit, label in rows:
+            options.add_option(Option(label))
+        self.query_one("#msg-search-status", Static).update(summary)
 
     def present_search_error(self, message: str) -> None:
         self.query_one("#msg-search-status", Static).update(message)

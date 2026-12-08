@@ -8,7 +8,6 @@ from textual.css._style_properties import Edges
 from textual.css.scalar import Scalar, Unit
 from textual.geometry import Spacing
 from textual.layouts.horizontal import HorizontalLayout
-from textual.screen import ModalScreen
 from textual.view import (
     AUTO,
     BoxView,
@@ -17,6 +16,7 @@ from textual.view import (
 from textual.widgets._select import SelectCurrent
 from textual.widgets import Input
 from toad.follows_theme import FollowsTheme
+from toad.screens.modal import DismissibleScreen
 from toad.widget_view import CenteredView
 from toad.window_presentation import BesideApp, FillsApp, WindowPresentation
 from toad.widgets.checkbox import Checkbox
@@ -81,7 +81,7 @@ class FormSelectCurrent(FramedControl, SelectCurrent):
         return self.parent.has_focus or self.parent.has_focus_within
 
 
-class FormModal[Result](FollowsTheme, CenteredView, ModalScreen[Result]):
+class FormModal[Result](FollowsTheme, CenteredView, DismissibleScreen[Result]):
     """Shared native modal presentation and theme invalidation lifecycle.
 
     The form package knows no app key bindings: an app's own modal mixes in beside it.

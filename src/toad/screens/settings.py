@@ -65,7 +65,6 @@ class DiscardAction(SettingsAction):
 class SettingsScreen(
     PriorityActions,
     FormModal[None],
-    DismissibleScreen[None],
     actions=(SettingsAction,),
     scopes={PriorityActions: (DismissAction,)},
 ):

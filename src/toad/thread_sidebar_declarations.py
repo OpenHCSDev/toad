@@ -26,6 +26,12 @@ class ThreadSidebarPanel(DeclaredFamily, affix="SidebarPanel"):
     panel_id: ClassVar[str | None] = None
     collapsed: ClassVar[bool] = False
     flex: ClassVar[bool] = False
+    deferred_qt_module: ClassVar[str | None] = None
+
+    @classmethod
+    def qt_panel_module(cls) -> str:
+        """Deferred Qt panel module name (`toad.qt.<name>`), derived from the declaration."""
+        return cls.deferred_qt_module or f"{cls.declared_name}_panel"
 
     @classmethod
     def panel_spec(cls) -> PanelSpec:
@@ -48,6 +54,7 @@ class CommsSidebarPanel(DmSidebarPanel):
     (`toad.client.coordination_panel`), then the thread's relationships."""
 
     heading = "Comms"
+    deferred_qt_module = "thread_comms_panel"
 
 
 class PlanSidebarPanel(ThreadSidebarPanel):
@@ -98,6 +105,13 @@ class ThreadSidebarPanelBody:
     @classmethod
     def panel_spec(cls) -> PanelSpec:
         return cls.panel_type.panel_spec()
+
+    def sidebar_controls(self) -> tuple[object, ...]:
+        """Header controls shown beside this panel's title; most panels have none."""
+        return ()
+
+    def present(self) -> None:
+        """Refresh this panel's visible contents when the sidebar presents."""
 
 
 class ThreadSidebarContents[Entry](metaclass=AbstractHooksMeta):

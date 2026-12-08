@@ -144,10 +144,6 @@ class SessionDetails(
         return self.query_ancestor(FlashHost)
 
     @property
-    def head_name(self) -> str:
-        return self.row.name
-
-    @property
     def on_screen(self) -> bool:
         return self.is_attached and self.screen.is_current
 

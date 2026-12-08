@@ -284,7 +284,6 @@ class PathSearch(
     PriorityActions,
     HiddenActions,
     VisibleActions,
-    ForwardsCursor,
     Submits,
     CompletionPopup,
     scopes={HiddenActions: (DismissAction, SubmitAction)},

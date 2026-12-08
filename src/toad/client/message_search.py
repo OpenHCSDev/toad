@@ -21,9 +21,17 @@ from agent_comms.transport.tools.sidebar import CommsSearchMessagesTool
 class MessageSearchView:
     """Shared search query/result state and navigation jump for bus message search."""
 
+    SEARCH_PLACEHOLDER = "Search messages across channels and DMs…"
+    SEARCH_IDLE_STATUS = "Type a query and press Enter · Esc close"
+
     def init_message_search(self, initial_target: str = "#any") -> None:
         self._search_target: str = initial_target or "#any"
         self._hits: tuple[MessageSearchHit, ...] = ()
+
+    @staticmethod
+    def active_core(app) -> object | None:
+        current = app.coordination_access.open_current()
+        return current.core if current is not None else None
 
     @property
     def search_target(self) -> str:
@@ -97,8 +105,21 @@ class MessageSearchView:
         self.present_search_results(result)
         return result
 
+    @staticmethod
+    def format_result_summary(result: MessageSearchResult) -> str:
+        return f"{len(result.hits)} matches (scanned {result.scanned} recent messages)"
+
     def present_search_results(self, result: MessageSearchResult) -> None:
-        """Render ``result`` in the concrete frontend dialog/screen."""
+        """Prepare formatted rows and summary once, then hand them to the frontend."""
+        rows = tuple((hit, self.format_hit_row(hit)) for hit in result.hits)
+        self.apply_search_results(rows, self.format_result_summary(result))
+
+    def apply_search_results(
+        self,
+        rows: tuple[tuple[MessageSearchHit, str], ...],
+        summary: str,
+    ) -> None:
+        """Render formatted search rows and status text in the concrete frontend dialog/screen."""
 
     def present_search_error(self, message: str) -> None:
         """Surface a search failure in the concrete frontend dialog/screen."""

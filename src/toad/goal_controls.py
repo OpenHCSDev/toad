@@ -68,9 +68,9 @@ class GoalSource(ABC):
     def matches_agent(self, agent) -> bool:
         """Whether `agent` is this source."""
 
-    @abstractmethod
     def invalidate_observation(self, observation) -> None:
         """Ask `observation` to read this source again."""
+        observation.schedule(self)
 
 
 class GoalControlsSession[Binding: GoalSource](metaclass=AbstractHooksMeta):
@@ -290,7 +290,7 @@ class GoalCollapse:
     collapsed: bool
 
 
-class GoalBarOwner(metaclass=AbstractHooksMeta):
+class GoalBarOwner(GoalCollapse, metaclass=AbstractHooksMeta):
     """The goal bar: one button per GoalInteraction, the state line, the goal's document and
     the standby row. Both frontends inherit it, build `actions` from `goal_interactions()`, and
     draw what `present_goal_document` and `present_goal_state` decide through the hooks."""

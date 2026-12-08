@@ -111,6 +111,10 @@ class DialogField(DeclaredFamily, affix="DialogField"):
     def initial_value(self) -> object:
         """Starting value before the user edits this field."""
 
+    def initial_value(self) -> object:
+        """Default initial value declared by this field."""
+        return self.default
+
     @abstractmethod
     def coerce(self, value: object) -> object:
         """Convert the UI's held value into its canonical Python value."""
@@ -135,11 +139,6 @@ class SingleSelectDialogField(DialogField):
     @property
     def is_quick_choice(self) -> bool:
         return not self.allow_other and bool(self.options)
-
-    def initial_value(self) -> str | None:
-        """Nothing is chosen until the person chooses, unless the asker declared a default: a first
-        option chosen for them approved a permission at a stray Enter."""
-        return self.default
 
     def coerce(self, value: object) -> str | None:
         if value is None:
@@ -166,9 +165,6 @@ class MultiSelectDialogField(DialogField):
     min_items: int | None = None
     max_items: int | None = None
     allow_other: bool = False
-
-    def initial_value(self) -> tuple[str, ...]:
-        return self.default
 
     def coerce(self, value: object) -> list[str]:
         if value is None:
@@ -206,9 +202,6 @@ class ConfirmDialogField(DialogField):
 
     default: bool = False
 
-    def initial_value(self) -> bool:
-        return self.default
-
     def coerce(self, value: object) -> bool:
         return bool(value)
 
@@ -226,9 +219,6 @@ class TextDialogField(DialogField):
     min_length: int | None = None
     max_length: int | None = None
     pattern: str | None = None
-
-    def initial_value(self) -> str:
-        return self.default
 
     def coerce(self, value: object) -> str:
         return "" if value is None else str(value)
@@ -448,6 +438,9 @@ class InteractiveDialogOwner:
 
     def init_dialog_owner(self) -> None:
         self._dialog_spec = None
+
+    def dismiss_control(self) -> None:
+        self.cancel_dialog()
         self._dialog_callback = None
         self._dialog_values: dict[str, object] = {}
         self._dialog_errors: dict[str, str] = {}

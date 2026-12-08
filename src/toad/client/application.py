@@ -31,9 +31,11 @@ from agent_comms.transport.tools.tailnet import CommsTailnetBusesTool, CommsTail
 from formbridge.operations import ExclusiveKind, OperationKind
 
 from toad.client.pending import BusConnecting, awaited
+from toad.app_core import CorePrewarm
 from toad.application_lifetime import ApplicationLifetime, ApplicationStart
 from toad.core.link_context_changed import CoreEventStream
 from toad.heap import HEAP
+from toad.neovim_editing import HostsNeovim
 from toad.client import bus_connect
 from toad.client.bus_selection import (
     BusChoice,
@@ -140,7 +142,7 @@ INACTIVE_PRESENCE = InactivePresence()
 SUSPENDED_PRESENCE = SuspendedPresence()
 
 
-class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost):
+class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost, CorePrewarm, HostsNeovim):
     """One launch's client state and its session operations, shared by every frontend."""
 
     input_attention: InputAttention

@@ -81,7 +81,14 @@ class CatalogField(CatalogModelField, ValueEditor, Button, shows=(ModelConfigOpt
             self.apply_catalog_choice(value)
 
 
-class CatalogFieldSelection(CatalogChoiceSelection, ModelSelection):
+class ModalModelSelection(ModelSelection):
+    """Modal dialog model selection whose Escape dismisses the hosting screen."""
+
+    def dismiss_control(self) -> None:
+        self.screen.dismiss(None)
+
+
+class CatalogFieldSelection(CatalogChoiceSelection, ModalModelSelection):
     def __init__(self, editor: CatalogField):
         self.editor = editor
         super().__init__()
@@ -95,9 +102,6 @@ class CatalogFieldSelection(CatalogChoiceSelection, ModelSelection):
 
     def select_model(self, model_id: str):
         self.screen.dismiss(model_id)
-
-    def dismiss_control(self) -> None:
-        self.screen.dismiss(None)
 
     @work(exclusive=True)
     async def connect_provider(self):
@@ -114,7 +118,7 @@ class CatalogFieldSelection(CatalogChoiceSelection, ModelSelection):
             self.search_input.focus()
 
 
-class CatalogChoiceDialog(ShadedScreen, CenteredScreen, ModalScreen[str]):
+class CatalogChoiceDialog(ShadedScreen, ModalScreen[str]):
     def __init__(self, editor: CatalogField):
         super().__init__()
         self.editor = editor
@@ -123,7 +127,7 @@ class CatalogChoiceDialog(ShadedScreen, CenteredScreen, ModalScreen[str]):
         yield CatalogFieldSelection(self.editor)
 
 
-class ThreadModelPicker(ThreadModelSelection, ModelSelection):
+class ThreadModelPicker(ThreadModelSelection, ModalModelSelection):
     """The thread tab's model picker on Textual, over Core's state for the thread: the same
     binding Qt's `QtThreadModelSelection` draws."""
 
@@ -142,12 +146,9 @@ class ThreadModelPicker(ThreadModelSelection, ModelSelection):
     def choose_pick(self, pick: ThreadModelPick) -> None:
         self.screen.dismiss(pick)
 
-    def dismiss_control(self) -> None:
-        self.screen.dismiss(None)
-
 
 class ThreadModelChoiceDialog(
-    ThreadModelChoiceView, ShadedScreen, CenteredScreen, ModalScreen[ThreadModelPick]
+    ThreadModelChoiceView, ShadedScreen, ModalScreen[ThreadModelPick]
 ):
     def __init__(self, model_state: ThreadModelState, history_scope: str):
         super().__init__()
@@ -311,7 +312,7 @@ class CommandForm(CommandFormCore, Confirms, DismissibleControl, Vertical, actio
         self.app.show_error(error, self.definition.label)
 
 
-class CommandDialog(CommandForm, ShadedScreen, CenteredScreen, DismissibleScreen[dict[str, str | None]]):
+class CommandDialog(CommandForm, ShadedScreen, DismissibleScreen[dict[str, str | None]]):
     """The shared operation form in its modal presentation."""
 
     def compose(self) -> ComposeResult:

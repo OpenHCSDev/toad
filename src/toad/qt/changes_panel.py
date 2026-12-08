@@ -303,8 +303,16 @@ class QtChangesPanel(ThreadSidebarPanelBody, ChangesPanelView, QWidget):
             )
         )
 
-    def present_changes(self, changes: CheckoutChanges) -> None:
-        self.header_label.setText(self.format_header(changes))
+    def apply_changes_presentation(
+        self,
+        changes: CheckoutChanges,
+        *,
+        header: str,
+        file_rows: tuple[tuple[str, str], ...],
+        selected_row: int,
+        diff_text: str,
+    ) -> None:
+        self.header_label.setText(header)
         self.restore_button.setVisible(bool(changes.snapshots))
         if changes.snapshots:
             latest = changes.snapshots[0]
@@ -313,20 +321,14 @@ class QtChangesPanel(ThreadSidebarPanelBody, ChangesPanelView, QWidget):
         self.file_list.blockSignals(True)
         try:
             self.file_list.clear()
-            all_item = QListWidgetItem(f"All changed files ({len(changes.files)})")
-            all_item.setData(self._FILE_ROLE, "")
-            self.file_list.addItem(all_item)
-            selected_row = 0
-            for idx, entry in enumerate(changes.files, start=1):
-                item = QListWidgetItem(self.format_file_row(entry))
-                item.setData(self._FILE_ROLE, entry.path)
+            for path, label in file_rows:
+                item = QListWidgetItem(label)
+                item.setData(self._FILE_ROLE, path)
                 self.file_list.addItem(item)
-                if entry.path == changes.selected_path:
-                    selected_row = idx
             self.file_list.setCurrentRow(selected_row)
         finally:
             self.file_list.blockSignals(False)
-        self.diff_view.setPlainText(self.format_diff_placeholder(changes))
+        self.diff_view.setPlainText(diff_text)
 
     def present_changes_error(self, message: str) -> None:
         self.status_label.setText(message)
