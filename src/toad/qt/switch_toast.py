@@ -12,7 +12,15 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, Q
 from PySide6.QtWidgets import QWidget
 from ui_theme.clock import AnimationClock
 
-from toad.client.switch_toast import TabSwitchToast
+from toad.client.switch_toast import (
+    CurrentToastRun,
+    NeighborToastRun,
+    PlacedToastRun,
+    SeparatorToastRun,
+    SwitchToastCard,
+    TabSwitchToast,
+    ToastRunRole,
+)
 from toad.motion import TransitionTarget
 from toad.qt.widget_animation import WidgetAnimation
 
@@ -38,6 +46,8 @@ class QtSwitchToast(TabSwitchToast, QWidget):
 
     _PAD_X = 18
     _PAD_Y = 12
+    _GAP_X = 12
+    _GAP_Y = 4
     _MARGIN_X = 12
     _RADIUS = 10.0
 
@@ -47,7 +57,8 @@ class QtSwitchToast(TabSwitchToast, QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.title = ""
+        self.card: SwitchToastCard | None = None
+        self._placements: tuple[PlacedToastRun, ...] = ()
         self._amount: float = 0.0
         self._swell: ToastSwell | None = None
         self._wait_task: asyncio.Task[None] | None = None
@@ -70,15 +81,22 @@ class QtSwitchToast(TabSwitchToast, QWidget):
             self._wait_task.cancel()
         self._wait_task = None
 
-    def _toast_font(self) -> QFont:
+    def _font_for(self, role: type[ToastRunRole]) -> QFont:
         font = QFont(self.app.font())
         pt = font.pointSizeF()
-        font.setPointSizeF((pt * 1.45) if pt > 0 else 16.0)
-        font.setBold(True)
+        base = pt if pt > 0 else 11.0
+        font.setPointSizeF(base * role.font_scale)
+        font.setBold(role.bold)
         return font
 
+    @staticmethod
+    def _measure_text(metrics: QFontMetrics, text: str) -> int:
+        if not text:
+            return 0
+        return max(metrics.horizontalAdvance(text), metrics.boundingRect(text).width()) + 10
+
     def _place_over(self, view: object) -> bool:
-        if not shiboken6.isValid(self) or not shiboken6.isValid(view):
+        if not shiboken6.isValid(self) or not shiboken6.isValid(view) or self.card is None:
             return False
         viewport = view.toast_viewport()
         if viewport is None or not shiboken6.isValid(viewport):
@@ -86,14 +104,29 @@ class QtSwitchToast(TabSwitchToast, QWidget):
         vp_rect = viewport.rect()
         if vp_rect.width() <= 2 * self._MARGIN_X or vp_rect.height() <= 24:
             return False
-        font = self._toast_font()
-        metrics = QFontMetrics(font)
+        cur_metrics = QFontMetrics(self._font_for(CurrentToastRun))
+        nb_metrics = QFontMetrics(self._font_for(NeighborToastRun))
+        sep_metrics = QFontMetrics(self._font_for(SeparatorToastRun))
         max_width = max(48, vp_rect.width() - 2 * self._MARGIN_X)
-        text_width = max(metrics.horizontalAdvance(self.title), metrics.boundingRect(self.title).width()) + 12
-        width = min(max_width, text_width + 2 * self._PAD_X)
-        height = min(vp_rect.height() - 16, metrics.height() + 2 * self._PAD_Y)
+        max_height = max(24, vp_rect.height() - 16)
+        width, height, placements = self.toast_layout().arrange_card(
+            self.card,
+            max_width=max_width,
+            max_height=max_height,
+            pad_x=self._PAD_X,
+            pad_y=self._PAD_Y,
+            gap_x=self._GAP_X,
+            gap_y=self._GAP_Y,
+            cur_w=self._measure_text(cur_metrics, self.card.current),
+            cur_h=cur_metrics.height(),
+            past_w=self._measure_text(nb_metrics, self.card.past.past_text()),
+            future_w=self._measure_text(nb_metrics, self.card.future.future_text()),
+            neighbor_h=nb_metrics.height(),
+            sep_w=max(sep_metrics.horizontalAdvance("‹"), sep_metrics.horizontalAdvance("›")) + 2,
+        )
         if width <= 0 or height <= 0:
             return False
+        self._placements = placements
         origin = viewport.mapTo(self.app, QPoint(
             vp_rect.x() + (vp_rect.width() - width) // 2,
             vp_rect.y() + (vp_rect.height() - height) // 2,
@@ -103,10 +136,10 @@ class QtSwitchToast(TabSwitchToast, QWidget):
             self.setGeometry(geo)
         return True
 
-    def show_toast_for(self, view: object, title: str) -> None:
+    def show_toast_for(self, view: object, card: SwitchToastCard) -> None:
         if not shiboken6.isValid(self) or not self.app.isVisible():
             return
-        self.title = title
+        self.card = card
         self._target_view = view
         if not self._place_over(view):
             self.retire()
@@ -155,7 +188,7 @@ class QtSwitchToast(TabSwitchToast, QWidget):
             self.hide()
 
     def paintEvent(self, event) -> None:  # type: ignore[override]
-        if self._amount <= 0.001 or not self.title:
+        if self._amount <= 0.001 or not self._placements:
             return
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -164,7 +197,6 @@ class QtSwitchToast(TabSwitchToast, QWidget):
         bg = QColor(renderer.theme(self.surface_colour))
         bg.setAlpha(235)
         border = QColor(renderer.theme(self.border_colour))
-        fg = QColor(renderer.theme(self.foreground_colour))
         rect = QRectF(self.rect()).adjusted(1.0, 1.0, -1.0, -1.0)
         path = QPainterPath()
         path.addRoundedRect(rect, self._RADIUS, self._RADIUS)
@@ -172,10 +204,15 @@ class QtSwitchToast(TabSwitchToast, QWidget):
         pen = QPen(border, 1.5)
         painter.setPen(pen)
         painter.drawPath(path)
-        font = self._toast_font()
-        painter.setFont(font)
-        painter.setPen(fg)
-        inner = self.rect().adjusted(self._PAD_X, 0, -self._PAD_X, 0)
-        elided = QFontMetrics(font).elidedText(self.title, Qt.TextElideMode.ElideRight, max(1, inner.width()))
-        painter.drawText(inner, Qt.AlignmentFlag.AlignCenter, elided)
+        for run in self._placements:
+            font = self._font_for(run.role)
+            painter.setFont(font)
+            painter.setPen(QColor(renderer.theme(run.role.colour)))
+            metrics = QFontMetrics(font)
+            fitted = run.label.fit(
+                max(1, run.width),
+                metrics.horizontalAdvance,
+                lambda text, w, m=metrics: m.elidedText(text, Qt.TextElideMode.ElideRight, w),
+            )
+            painter.drawText(QRect(run.x, run.y, run.width, run.height), Qt.AlignmentFlag.AlignCenter, fitted)
         painter.end()

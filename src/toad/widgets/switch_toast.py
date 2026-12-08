@@ -3,33 +3,28 @@
 from __future__ import annotations
 
 from collections.abc import Coroutine
-from typing import TYPE_CHECKING
 
 from metaclass_registry.mro_dispatch import handles
-from rich.cells import cell_len, set_cell_size
+from rich.cells import cell_len
 from rich.segment import Segment
 from rich.style import Style
+from textual import on
+from textual._paint_state import PaintState
+from textual.events import Mount, Show, Unmount
 from textual.geometry import Region
+from textual.screen import Screen
 from textual.strip import Strip
-from toad.screens.session_view import SessionView
 from ui_theme.effects import Amount
 
-from toad.client.switch_toast import TAB_TOAST, Swell, TabSwitchToast
+from toad.app_node import ToadNode
+from toad.client.switch_toast import TAB_TOAST, SwitchToastCard, TabSwitchToast, ToastRun
 from toad.core import events as core_events
 from toad.core_event_carrier import CoreEventReceiver
 from toad.frame_presentation import Animated
 from toad.large_text import LargeText
-from toad.app_node import ToadNode
 from toad.native_style import ScreenOverlay
+from toad.screens.session_view import SessionView
 from toad.widgets.conversation import Conversation
-from textual.events import Mount
-from textual import on
-from textual.events import Unmount
-from textual.events import Show
-
-if TYPE_CHECKING:
-    from textual._paint_state import PaintState
-    from textual.screen import Screen
 
 
 class SwitchToast(TabSwitchToast, CoreEventReceiver, ScreenOverlay, Animated[Amount], ToadNode):
@@ -53,9 +48,9 @@ class SwitchToast(TabSwitchToast, CoreEventReceiver, ScreenOverlay, Animated[Amo
 
     def __init__(self) -> None:
         super().__init__()
-        self.title = ""
-        # The name as drawn: three rows tall when that fits the viewport, else one.
-        self.lines: tuple[str, ...] = ()
+        self.card: SwitchToastCard | None = None
+        # Styled rows laid out by `SwitchToastLayout.terminal_rows`.
+        self.rows: tuple[tuple[ToastRun, ...], ...] = ()
         # The message viewport it was last fitted to, and where it sits in it, in screen cells.
         self.area = self.placed = Region()
         # The session whose messages it was last shown over.
@@ -82,10 +77,10 @@ class SwitchToast(TabSwitchToast, CoreEventReceiver, ScreenOverlay, Animated[Amo
     def schedule_toast_wait(self, coroutine: Coroutine[object, object, None]) -> None:
         self.run_worker(coroutine, group="switch-toast", exclusive=True, exit_on_error=False)
 
-    def show_toast_for(self, view: SessionView, title: str) -> None:
+    def show_toast_for(self, view: SessionView, card: SwitchToastCard) -> None:
         for area in self.viewport(view)[:1]:
             self.over = (view,)
-            self.show(title, area)
+            self.present(card, area)
 
     @handles(core_events.SessionSelected)
     def session_selected(self, event: core_events.SessionSelected) -> None:
@@ -110,9 +105,14 @@ class SwitchToast(TabSwitchToast, CoreEventReceiver, ScreenOverlay, Animated[Amo
         width, height = cls.framed(name_width, name_rows)
         return width <= cls.room(area) and height <= area.height
 
+    @staticmethod
+    def _row_cells(row: tuple[ToastRun, ...]) -> int:
+        return sum(cell_len(run.text) for run in row)
+
     @property
     def box(self) -> tuple[int, int]:
-        width, height = self.framed(max(map(cell_len, self.lines)), len(self.lines))
+        content_w = max((self._row_cells(row) for row in self.rows), default=0)
+        width, height = self.framed(content_w, len(self.rows))
         return min(width, self.room(self.area)), height
 
     def viewport(self, view: SessionView) -> tuple[Region, ...]:
@@ -122,8 +122,8 @@ class SwitchToast(TabSwitchToast, CoreEventReceiver, ScreenOverlay, Animated[Amo
                      for region in (conversation.window.scrollable_content_region,)
                      if self.holds(region, 1, 1))
 
-    def show(self, title: str, area: Region) -> None:
-        self.title = title
+    def present(self, card: SwitchToastCard, area: Region) -> None:
+        self.card = card
         self.fit(area)
         self.display = True
         self.run_effect(TAB_TOAST)
@@ -135,11 +135,20 @@ class SwitchToast(TabSwitchToast, CoreEventReceiver, ScreenOverlay, Animated[Amo
         self.display = False
 
     def fit(self, area: Region) -> bool:
-        """Fit and centre the name in the message viewport; whether its place or size changed."""
+        """Fit and centre the card in the message viewport; whether its place or size changed."""
+        if self.card is None:
+            return False
         self.area = area
-        large = LargeText.rows(self.title)
-        fits = self.holds(area, LargeText.width(self.title), len(large))
-        self.lines = large if fits else (self.title,)
+        layout = self.toast_layout()
+        large = LargeText.rows(self.card.current)
+        extra_rows = layout.terminal_extra_rows(self.card)
+        fits_large = self.holds(area, LargeText.width(self.card.current), len(large) + extra_rows)
+        max_inner = max(1, self.room(area) - 2 * self.MARGIN[1] - 2)
+        self.rows = layout.terminal_rows(
+            self.card,
+            max_inner=max_inner,
+            large_rows=large if fits_large else (),
+        )
         width, height = self.box
         placed = Region(area.x + (area.width - width) // 2,
                         area.y + (area.height - height) // 2, width, height)
@@ -179,28 +188,26 @@ class SwitchToast(TabSwitchToast, CoreEventReceiver, ScreenOverlay, Animated[Amo
             color=colours.mixed(self.background_colour, self.border_colour, amount).rich_color,
             bgcolor=background,
         )
-        name = Style(
-            color=colours.mixed(self.background_colour, self.foreground_colour, amount).rich_color,
-            bgcolor=background,
-            bold=True,
-        )
+        blank = Style(bgcolor=background)
         width, height = self.box
         inner = max(0, width - 2)
         if y == 0 or y == height - 1:
             left, right = ("╭", "╮") if y == 0 else ("╰", "╯")
             return Strip([Segment(left + "─" * inner + right, frame)], width)
         line = y - 1 - self.MARGIN[0]
-        text = self.lines[line] if 0 <= line < len(self.lines) else ""
-        if cell_len(text) > inner:
-            text = set_cell_size(text, max(0, inner - 1)) + "…"
-        padding = inner - cell_len(text)
-        return Strip(
-            [
-                Segment("│", frame),
-                Segment(
-                    " " * (padding // 2) + text + " " * (padding - padding // 2), name
-                ),
-                Segment("│", frame),
-            ],
-            width,
-        )
+        row = self.rows[line] if 0 <= line < len(self.rows) else ()
+        row_cells = self._row_cells(row)
+        padding = max(0, inner - row_cells)
+        left_pad = padding // 2
+        right_pad = padding - left_pad
+        segments = [Segment("│", frame), Segment(" " * left_pad, blank)]
+        for run in row:
+            style = Style(
+                color=colours.mixed(self.background_colour, run.role.colour, amount).rich_color,
+                bgcolor=background,
+                bold=run.role.bold,
+            )
+            segments.append(Segment(run.text, style))
+        segments.append(Segment(" " * right_pad, blank))
+        segments.append(Segment("│", frame))
+        return Strip(segments, width)

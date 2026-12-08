@@ -47,6 +47,7 @@ from toad.patch import DiffSettings
 from toad.setting_choices import (
     AlwaysSessionBar,
     HiddenUnreadCount,
+    HorizontalSwitchToastLayout,
     BlurNotification,
     ColumnAlignment,
     CompactInputBox,
@@ -58,6 +59,7 @@ from toad.setting_choices import (
     NavigationBarPosition,
     NotificationPolicy,
     PulseLoading,
+    SwitchToastLayout,
     SchemeName,
     Scrollbar,
     SessionBar,
@@ -236,6 +238,13 @@ class UiSettings(ConversationUiSettings):
         WireName("navigation-bar"),
     ] = TopNavigationBar
     """Show the menu, history arrows and tabs above the conversation or below it."""
+
+    switch_toast_layout: Annotated[
+        type[SwitchToastLayout], FieldLabel("Tab-switch overlay layout"),
+        FamilyChoices(SwitchToastLayout),
+        WireName("switch-toast-layout"),
+    ] = HorizontalSwitchToastLayout
+    """Arrange previous and next tab history neighbors horizontally (left/right) or vertically (above/below)."""
 
     flash_duration: Annotated[float, FieldLabel("Flash duration"), Ge(0.5)] = 3.0
     """Default duration of flash messages (in seconds)"""
