@@ -12,12 +12,12 @@ from ui_theme.effects import Wipe, Band
 from ui_theme.scheme import AccentColour, PrimaryColour
 
 from toad.frame_presentation import Animated, EffectInContent
-from toad.native_style import AutoWidth, NoWrap, OneRow
+from toad.native_style import AutoWidth, CenteredText, NoWrap, OneRow
 from textual.events import Mount
 from textual import on
 
 
-class FutureText(EffectInContent, AutoWidth, OneRow, NoWrap, Animated[Band], Static):
+class FutureText(EffectInContent, AutoWidth, CenteredText, OneRow, NoWrap, Animated[Band], Static):
     """Reveal one text from elapsed time, then leave it still."""
 
     native_theme = (NativeDeclaration.of(Styles.color, Variable(PrimaryColour.name)),)
@@ -30,10 +30,6 @@ class FutureText(EffectInContent, AutoWidth, OneRow, NoWrap, Animated[Band], Sta
         self.effect = Wipe(AccentColour, width=1 / length,
                            duration=(length + 1) / speed)
         super().__init__()
-
-    def apply_native_layout(self) -> None:
-        super().apply_native_layout()
-        self.styles.text_align = "center"
 
     @on(Mount)
     def on_mount(self) -> None:

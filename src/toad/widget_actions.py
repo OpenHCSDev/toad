@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from functools import lru_cache, partialmethod
 from operator import or_
 from types import MappingProxyType
-from typing import TYPE_CHECKING, ClassVar, Literal, TypeVar
+from typing import ClassVar, Literal, TypeVar
 
 from agent_comms.nominal.field_codec import FieldCodec, FieldPlan
 from formbridge.key_declarations import DeclaredKey, InputMode, KeyDeclaration, KeyDeclarationType, TextEntryMode, UndecodedKey
@@ -22,9 +22,11 @@ from textual.dom import DOMNode
 from formbridge.hint_keys import HintLabelStyle
 from formbridge.navigation_commands import SelectCursor
 from textual.navigation import MovesCursor, MovesHorizontalCursor
+from textual.widgets import TextArea
 
 from toad.app_node import ToadNode
 from toad.client.application_actions import DeclaredAction, ReplacesFrameworkAction
+from toad.core import session_requests
 from toad.widget_contracts import (
     ActivatesContract,
     DismissibleContract,
@@ -32,9 +34,6 @@ from toad.widget_contracts import (
     SelectsContract,
     SubmitsContract,
 )
-
-if TYPE_CHECKING:
-    from textual.widgets import TextArea
 
 
 Context = TypeVar("Context", bound=DOMNode)
@@ -414,8 +413,14 @@ class TogglesIrc(DeclaredWidgetActions, actions=(ToggleIrcAction,)):
 
 class CyclesSessions(DeclaredWidgetActions, actions=(SessionNavigationAction,)):
 
-    @abstractmethod
-    def navigate_session(self, direction: Literal[-1, 1]) -> None: ...
+    def can_navigate_session(self) -> bool:
+        return True
+
+    def navigate_session(self, direction: Literal[-1, 1]) -> None:
+        if self.can_navigate_session():
+            self.app.session_navigation.events.publish(
+                session_requests.SessionNavigate(direction)
+            )
 
 
 class CyclesFocus(DeclaredWidgetActions, actions=(FocusAction,)):

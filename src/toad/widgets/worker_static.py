@@ -54,9 +54,9 @@ class WorkerStatic(PreparedPaintSource, Static):
     class ExtentReady(Message):
         """This source request's final extent has committed to native layout."""
 
-    def __init__(self, content: RenderableType | RichSource | Content = "", *, expand: bool = False,
+    def __init__(self, source: RichSource = ContentSource(""), *, expand: bool = False,
                  shrink: bool = False, markup: bool = False, disabled: bool = False) -> None:
-        self._source: RichSource = self.source_for(content)
+        self._source: RichSource = source
         self._generation = 0
         self._wanted: _Preparation | None = None
         self._ready_request: _Preparation | None = None
@@ -68,9 +68,7 @@ class WorkerStatic(PreparedPaintSource, Static):
         super().__init__("Preparing preview…", markup=False, expand=expand, shrink=shrink, disabled=disabled)
 
     @staticmethod
-    def source_for(content) -> RichSource:
-        if isinstance(content, RichSource):
-            return content
+    def source_for(content: VisualType) -> RichSource:
         return ContentSource(content) if isinstance(content, Content) else RenderableSource(content)
 
     @classmethod
@@ -102,8 +100,7 @@ class WorkerStatic(PreparedPaintSource, Static):
         if self.is_attached:
             self.call_later(self._request_preparation, capture=True)
 
-    def set_source(self, content: RenderableType | RichSource) -> None:
-        source = self.source_for(content)
+    def set_source(self, source: RichSource) -> None:
         if self._source.same_source(source):
             # Source equality does not exempt independently changing native
             # style, width or selection. Acquire their original request as usual.
@@ -120,15 +117,15 @@ class WorkerStatic(PreparedPaintSource, Static):
             super().update("Preparing preview…")
         self._request_preparation(capture=True)
 
-    def update(self, content: VisualType | RichSource = "", *, layout: bool = True) -> None:
+    def update(self, content: VisualType = "", *, layout: bool = True) -> None:
         """The usual Static update entry point also uses CPU preparation.
 
         Actual prepared dimensions determine layout; no caller adapter is needed.
         Textual-only visuals with UI callbacks are not transferable Rich data.
         """
-        if not isinstance(content, (RichSource, Content)) and not is_renderable(content):
-            raise TypeError("WorkerStatic requires data-only Rich content or RichSource")
-        self.set_source(cast(RenderableType | RichSource, content))
+        if not isinstance(content, Content) and not is_renderable(content):
+            raise TypeError("WorkerStatic requires data-only Rich content")
+        self.set_source(self.source_for(content))
 
     def _request_preparation(self, *, capture: bool = False) -> None:
         if self._closed or self.is_leaving or not self.is_attached:

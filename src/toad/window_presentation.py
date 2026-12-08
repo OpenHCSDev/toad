@@ -10,13 +10,14 @@ its toolkit base, so a width class with no member in a frontend fails there, not
 
 from __future__ import annotations
 
-from abc import ABC
 from typing import ClassVar
+
+from agent_comms.nominal.declared_family import DeclaredFamily
 
 from toad.screen_width import ScreenWidth
 
 
-class WindowPresentation(ABC):
+class WindowPresentation(DeclaredFamily, declared_name=None):
     """How a window over the app is laid out on a screen of one width class."""
 
     width: ClassVar[ScreenWidth]
@@ -24,27 +25,20 @@ class WindowPresentation(ABC):
     @classmethod
     def for_width(cls, width: ScreenWidth) -> type[WindowPresentation]:
         """The member of this (toolkit's) family that lays a window out at `width`."""
-        pending, found = list(cls.__subclasses__()), []
-        while pending:
-            member = pending.pop()
-            pending.extend(member.__subclasses__())
-            if "width" in {name for ancestor in member.__mro__ for name in vars(ancestor)} \
-                    and member.width is width and member not in found:
-                found.append(member)
-        concrete = [member for member in found if not member.__abstractmethods__]
+        concrete = [member for member in cls.members_with(cls) if member.width is width]
         if len(concrete) != 1:
             raise TypeError(f"{cls.__qualname__} has {len(concrete)} presentations for {width.name}: "
                             f"{[member.__qualname__ for member in concrete]}")
         return concrete[0]
 
 
-class FillsApp(WindowPresentation):
+class FillsApp(WindowPresentation, declared_name=None):
     """A narrow screen's window: it takes the app's whole window, as a phone app's page does."""
 
     width = ScreenWidth.NARROW
 
 
-class BesideApp(WindowPresentation):
+class BesideApp(WindowPresentation, declared_name=None):
     """A wide screen's window: it leaves the app's content in view beside or under it."""
 
     width = ScreenWidth.WIDE

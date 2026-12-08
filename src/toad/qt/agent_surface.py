@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING
 
 from acp import schema
 from agent_comms.nominal.field_codec import FieldCodec, ToolCallId
@@ -29,15 +28,12 @@ from toad.permission_presentation import (
     DiffPermissionPresentation,
     InlinePermissionPresentation,
 )
-from toad.qt.conversation import DeferredQtSurface
+from toad.qt.conversation import DeferredQtSurface, QtConversation
 from toad.qt.history import QtHistoryWindow
 from toad.qt.transcript_fragments import QtToolTranscriptFragment
 from toad.qt.live_turn import QtLiveBlock
 from toad.tool_output import NoReadFile, ToolOutput
 from toad.surface_binding import NonPostingSurfaceBinding, ViewSurfaceBinding
-
-if TYPE_CHECKING:
-    from toad.qt.conversation import QtConversation
 
 
 @dataclass(eq=False)

@@ -59,11 +59,17 @@ class BranchTextRow(BranchRow, DetailedRow, NoPadding, PointerCursor, HoverSelec
     def detail(self) -> str:
         return self.line_detail
 
-    def draw(self, title: str | Content, detail: str, tooltip: str = "") -> None:
+    def draw(self, title: Content, detail: str, tooltip: str = "") -> None:
         self.line_detail = detail
         self.tooltip = Content(tooltip) if tooltip else None
-        rendered = title if isinstance(title, Content) else Content(title)
-        self.update(self.with_detail(rendered), layout=False)
+        self.update(self.with_detail(title), layout=False)
+
+    def presentation_of(self, node: object, tree: BranchTree) -> tuple[Content, str] | tuple[Content, str, str]:
+        raise NotImplementedError
+
+    def present(self, node: object, tree: BranchTree) -> None:
+        self.node = node
+        self.draw(*self.presentation_of(node, tree))
 
     @property
     def tree(self) -> BranchTree:
@@ -90,10 +96,9 @@ class BranchGroupRow(BranchGroupMember, MemberGroupLine, BranchTextRow, shows=(B
     def open_for(cls, node: BranchGroup, tree: BranchTree) -> bool:
         return tree.open_groups.get(node.label, bool(node.live))
 
-    def present(self, node: BranchGroup, tree: BranchTree) -> None:
-        self.node = node
+    def presentation_of(self, node: BranchGroup, tree: BranchTree) -> tuple[Content, str]:
         badge = Disclosure.badge(self.app.colours, self.open_for(node, tree))
-        self.draw(Content.assemble(badge, node.label), node.summary())
+        return Content.assemble(badge, node.label), node.summary()
 
     @property
     def members_open(self) -> bool:
@@ -118,8 +123,8 @@ class RunRow(BranchTextRow, shows=(BackgroundRun,)):
     def row_key(cls, node: BackgroundRun) -> str:
         return node.run_id
 
-    def present(self, node: BackgroundRun, tree: BranchTree) -> None:
-        self.draw(node.work, node.state.summary, str(node.log))
+    def presentation_of(self, node: BackgroundRun, tree: BranchTree) -> tuple[Content, str, str]:
+        return Content(node.work), node.state.summary, str(node.log)
 
 
 class QuestionRow(BranchTextRow, shows=(AskedQuestion,)):
@@ -129,9 +134,8 @@ class QuestionRow(BranchTextRow, shows=(AskedQuestion,)):
     def row_key(cls, node: AskedQuestion) -> str:
         return node.question_id
 
-    def present(self, node: AskedQuestion, tree: BranchTree) -> None:
-        self.node = node
-        self.draw(f"? {QuestionForm.of(node.question).summary}", "Asks you · Enter to answer")
+    def presentation_of(self, node: AskedQuestion, tree: BranchTree) -> tuple[Content, str]:
+        return Content(f"? {QuestionForm.of(node.question).summary}"), "Asks you · Enter to answer"
 
     def activate(self) -> None:
         self.tree.strip.open_question(self.node)
@@ -144,8 +148,8 @@ class BranchFailureRow(BranchTextRow, shows=(BaseException,)):
     def row_key(cls, node: BaseException) -> str:
         return "__branch_failure__"
 
-    def present(self, node: BaseException, tree: BranchTree) -> None:
-        self.draw("What it runs could not be read", str(node).partition("\n")[0], str(node))
+    def presentation_of(self, node: BaseException, tree: BranchTree) -> tuple[Content, str, str]:
+        return Content("What it runs could not be read"), str(node).partition("\n")[0], str(node)
 
 
 class BranchMembers(PlacedWidgetKeyedRows[tuple[type, str]]):

@@ -17,6 +17,8 @@ from agent_comms.messaging.message_search_wire import (
 )
 from agent_comms.transport.tools.sidebar import CommsSearchMessagesTool
 
+from toad.navigation_target import ChannelTarget
+
 
 class MessageSearchView:
     """Shared search query/result state and navigation jump for bus message search."""
@@ -59,8 +61,6 @@ class MessageSearchView:
     def open_hit_target(app, hit: MessageSearchHit) -> object:
         """Open the conversation that owns ``hit`` (channel or direct peer)."""
         if hit.target.startswith("#"):
-            from toad.navigation_target import ChannelTarget
-
             nav = app.workspace_sessions.navigation_owner()
             return ChannelTarget(hit.target).open(nav.navigation_context)
         peer = hit.sender if hit.target in ("user", "") else hit.target

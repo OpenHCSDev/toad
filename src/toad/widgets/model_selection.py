@@ -250,13 +250,13 @@ class ModelSelection(
         event.stop()
         self.submit()
 
-    @on(OptionList.OptionHighlighted, "SelectionOptionList")
+    @on(OptionList.OptionHighlighted, SelectionOptionList.__name__)
     def on_option_highlighted(self, event: OptionList.OptionHighlighted):
         """Arrow keys and the pointer: filter_models moves the highlight without this event."""
         event.stop()
         self.note_highlight_moved()
 
-    @on(OptionList.OptionSelected, "SelectionOptionList")
+    @on(OptionList.OptionSelected, SelectionOptionList.__name__)
     def on_option_selected(self, event: OptionList.OptionSelected):
         event.stop()
         if event.option_id is not None:

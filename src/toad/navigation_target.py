@@ -185,13 +185,12 @@ class KnownThreadTarget(ThreadTarget):
 
 
 class HistoryRoute:
-    """A route declaration registers its conversation kind exactly once."""
-
-    routes: ClassVar[dict[type[ConversationKind], type[HistoryRoute]]] = {}
+    """A route declaration serves one conversation kind through `NavigationTarget`'s family."""
 
     @classmethod
     @abstractmethod
     def for_name(cls, name: str) -> HistoryTarget: ...
+
 
 class HistoryTarget(ConfigurationTarget, HistoryRoute, NavigationTarget):
 
@@ -205,19 +204,18 @@ class HistoryTarget(ConfigurationTarget, HistoryRoute, NavigationTarget):
     @classmethod
     def for_conversation(cls, conversation: ConversationKind,
                          references: ThreadNames) -> HistoryTarget:
-        return HistoryRoute.routes[type(conversation)].for_name(conversation.destination(references).name)
+        kind = type(conversation)
+        matches = [member for member in HistoryRouted.members_with(HistoryRouted)
+                   if member.history_kind is kind]
+        if len(matches) != 1:
+            raise KeyError(kind)
+        return matches[0].for_name(conversation.destination(references).name)
 
 
 class HistoryRouted(HistoryTarget, declared_name=None):
     """Routed destinations supply their kind; the intermediate is not a destination."""
 
     history_kind: ClassVar[type[ConversationKind]]
-
-    def __init_subclass__(cls, **kwargs) -> None:
-        if cls.history_kind in HistoryRoute.routes:
-            raise TypeError(f"A history route already serves {cls.history_kind.__name__}")
-        super().__init_subclass__(**kwargs)
-        HistoryRoute.routes[cls.history_kind] = cls
 
     def prepare(self, source, me):
         """Resolve opening intent through Core before retaining a stable conversation key."""

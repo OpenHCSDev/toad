@@ -2,23 +2,21 @@
 from __future__ import annotations
 
 from inspect import isabstract
-from typing import ClassVar, Self
+from typing import Self
+
+from formbridge.forms.declared_fields import DeclaredViews
 
 
-class DeclaredWidget:
-    """Cooperative widget families register their declarations once; the message-pump
-    metaclass decides which are abstract, after __init_subclass__ has run, so membership
-    asks at read time."""
-
-    _members: ClassVar[list[type[DeclaredWidget]]] = []
-
-    def __init_subclass__(cls, **kwargs: object) -> None:
-        super().__init_subclass__(**kwargs)
-        DeclaredWidget._members.append(cls)
+class DeclaredWidget(DeclaredViews):
+    """Cooperative widget families derive concrete members from their inheritance tree;
+    the message-pump metaclass decides which are abstract, so membership filters at read time."""
 
     @classmethod
     def members(cls) -> tuple[type[Self], ...]:
         return tuple(
-            member for member in DeclaredWidget._members
-            if issubclass(member, cls) and not isabstract(member)
+            dict.fromkeys(
+                member
+                for member in super().members()
+                if member is not DeclaredWidget and not isabstract(member)
+            )
         )

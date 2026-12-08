@@ -380,8 +380,22 @@ class SidebarGroup[RowT: "ListedRow"](MemberGroupLine, MemberRows[str], TargetRo
     def accepts_toggle(self) -> bool:
         return self.accepts_members()
 
+    def ready_for_member_sync(self) -> bool:
+        return True
+
+    def before_member_sync(self) -> None:
+        """Hook run before reconciling member rows."""
+
+    def after_member_sync(self) -> None:
+        """Hook run after reconciling member rows."""
+
     def sync_members(self, changed: frozenset[str]) -> None:
         """Reconcile model-owned member rows and repaint the named members."""
+        if not self.member_container.is_attached or not self.ready_for_member_sync():
+            return
+        self.before_member_sync()
+        self.reconcile_rows(changed=changed)
+        self.after_member_sync()
 
     def watch_expanded(self, previous: bool, expanded: bool) -> None:
         self.row.refresh(layout=False)
@@ -816,8 +830,18 @@ class SelectsTargets(TargetTree):
         return True
 
     @abstractmethod
-    def row_for(self, selection):
+    def selection_group_key(self, selection):
         ...
+
+    @abstractmethod
+    def row_in_group(self, group, selection):
+        ...
+
+    def row_for(self, selection):
+        group = self.groups.get(self.selection_group_key(selection))
+        if group is None or not group.accepts_navigation():
+            return None
+        return self.row_in_group(group, selection)
 
     def row_selected(self, row: CommsRow) -> bool:
         return self.selection_for(row) in self.selection_state.selected_targets

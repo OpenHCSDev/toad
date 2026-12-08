@@ -37,9 +37,11 @@ class SidebarEdge(DeclaredFamily, affix="SidebarEdge"):
     conversation_minimum: ClassVar[int]
     collapsed_extent: ClassVar[int]
     """How many cells thick the collapsed bar is, across its edge."""
-    yields_to_keyboard: ClassVar[bool] = False
-    """Folded toggle strips on a bottom edge hide while a touch soft keyboard is open so the
-    composer sits flush above the keyboard."""
+
+    @classmethod
+    def shown_with_keyboard(cls, keyboard_open: bool, collapsed: bool) -> bool:
+        """Whether a sidebar on this edge remains visible while a soft keyboard is open."""
+        return True
 
     @classmethod
     @abstractmethod
@@ -58,8 +60,12 @@ class SidebarEdge(DeclaredFamily, affix="SidebarEdge"):
     def origin(cls, viewport: int, offset: int, extent: int) -> int: ...
 
     @classmethod
+    def region(cls, size: Size, span: SidebarGeometry, occupied: Spacing) -> Region:
+        return cls.region_at(cls.origin(cls.extent(size), span.offset, span.extent), size, span, occupied)
+
+    @classmethod
     @abstractmethod
-    def region(cls, size: Size, span: SidebarGeometry, occupied: Spacing) -> Region: ...
+    def region_at(cls, origin: int, size: Size, span: SidebarGeometry, occupied: Spacing) -> Region: ...
 
     @classmethod
     @abstractmethod
@@ -180,9 +186,8 @@ class WidthSidebarEdge(SidebarEdge):
         return point.x
 
     @classmethod
-    def region(cls, size: Size, span: SidebarGeometry, occupied: Spacing) -> Region:
-        return Region(cls.origin(size.width, span.offset, span.extent), occupied.top,
-                      span.extent, max(0, size.height - occupied.height))
+    def region_at(cls, origin: int, size: Size, span: SidebarGeometry, occupied: Spacing) -> Region:
+        return Region(origin, occupied.top, span.extent, max(0, size.height - occupied.height))
 
     @classmethod
     def pack(cls, extents: Sequence[int], folds: Sequence[type[SidebarFold]], viewport: Size,
@@ -256,9 +261,8 @@ class HeightSidebarEdge(SidebarEdge):
     """The narrowest a bar in a band gets, as wide as the narrowest left or right bar."""
 
     @classmethod
-    def region(cls, size: Size, span: SidebarGeometry, occupied: Spacing) -> Region:
-        return Region(span.cross_offset, cls.origin(size.height, span.offset, span.extent),
-                      span.cross_extent, span.extent)
+    def region_at(cls, origin: int, size: Size, span: SidebarGeometry, occupied: Spacing) -> Region:
+        return Region(span.cross_offset, origin, span.cross_extent, span.extent)
 
     @classmethod
     def pack(cls, extents: Sequence[int], folds: Sequence[type[SidebarFold]], viewport: Size,
@@ -347,7 +351,12 @@ class TopSidebarEdge(LeadingSidebarEdge, HeightSidebarEdge):
 class BottomSidebarEdge(TrailingSidebarEdge, HeightSidebarEdge):
     dock = "bottom"
     symbol = "↓"
-    yields_to_keyboard = True
+
+    @classmethod
+    def shown_with_keyboard(cls, keyboard_open: bool, collapsed: bool) -> bool:
+        """Folded toggle strips on a bottom edge hide while a touch soft keyboard is open so the
+        composer sits flush above the keyboard."""
+        return not (keyboard_open and collapsed)
 
     @classmethod
     def gutter(cls, extent: int) -> Spacing:

@@ -53,9 +53,6 @@ class ConfigurationSetting(DeclaredFamily, affix="ConfigurationSetting"):
     def picker_title(self) -> str:
         return self.option.name if self.option else self.label
 
-    def picker_settings(self) -> tuple[ConfigurationSetting, ...]:
-        return (self,) if self.available else ()
-
     async def recent_choices(self, scope: str) -> list[str]:
         return []
 
@@ -134,10 +131,6 @@ class BooleanConfigurationSetting(ConfigurationSetting):
 class ModelConfigurationSetting(ConfigurationSetting):
     label = "model"
     show_provider = True
-
-    def picker_settings(self) -> tuple[ConfigurationSetting, ...]:
-        # Provider setup remains reachable before a model is advertised.
-        return (self,)
 
     async def recent_choices(self, scope: str) -> list[str]:
         return await DB().recent_models(scope)
@@ -259,8 +252,7 @@ class AgentConfiguration:
     @property
     def picker_settings(self) -> tuple[ConfigurationSetting, ...]:
         model = self.model
-        return (*model.picker_settings(),
-                *(setting for setting in self.selections.values() if setting is not model))
+        return (model, *(setting for setting in self.selections.values() if setting is not model))
 
     def receive_current_mode(self, value: str) -> None:
         self.selections[self.mode.option.id] = self.mode.with_current(value)

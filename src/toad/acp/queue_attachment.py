@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from agent_comms.acp_extension import (
     IdentifiedInputStarted,
     InputStartedUpdate,
@@ -20,6 +22,26 @@ from toad.acp.projection_attachment import ProjectionAttachment
 
 class QueueActionRefused(Exception):
     """The captured queue cannot confirm or authorize this action; never replay it."""
+
+
+class StartedReceipt:
+    """Outcome of admitting one identified input-started update."""
+
+    def updates(self) -> tuple[IdentifiedInputStarted, ...]:
+        return ()
+
+
+IGNORED_START = StartedReceipt()
+
+
+@dataclass(frozen=True)
+class AcceptedStart(StartedReceipt):
+    """An identified input-started update accepted by this queue attachment."""
+
+    update: IdentifiedInputStarted
+
+    def updates(self) -> tuple[IdentifiedInputStarted, ...]:
+        return (self.update,)
 
 
 class QueueAttachment(ProjectionAttachment):
@@ -77,17 +99,22 @@ class QueueAttachment(ProjectionAttachment):
     def _identified_started(
         self, update: IdentifiedInputStarted, session_id: AcpSessionId,
     ) -> tuple[IdentifiedInputStarted, ...]:
+        return self._classify_started(update, session_id).updates()
+
+    def _classify_started(
+        self, update: IdentifiedInputStarted, session_id: AcpSessionId,
+    ) -> StartedReceipt:
         if not update.scope.matches_session(session_id):
-            return ()
+            return IGNORED_START
         if self._pending:
             self._observe_floor(update.scope)
             if len(self._pending_starts) >= self.MAX_PREBIND:
                 self._quarantine(uncertain=True)
             else:
                 self._pending_starts.append(update)
-            return ()
+            return IGNORED_START
         if self.quarantined or not self.scope.current_for(update.scope):
-            return ()
+            return IGNORED_START
         previous = self._last_started
         if (
             update.text is None
@@ -95,6 +122,6 @@ class QueueAttachment(ProjectionAttachment):
             or (previous is not None and previous.scope.current_for(update.scope)
                 and update.revision <= previous.revision)
         ):
-            return ()
+            return IGNORED_START
         self._last_started = update
-        return (update,)
+        return AcceptedStart(update)

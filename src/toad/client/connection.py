@@ -635,6 +635,10 @@ class Observation(ABC):
     def tab[Navigation](self, entry: SessionProjection[Navigation, Observing], sessions: Navigation):
         return entry.unobserved_tab()
 
+    def navigation_targets(self) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        """Sorted thread and channel names available for quick navigation."""
+        return ((), ())
+
     def tabs(self, sessions: SessionCollection[Observing]):
         return {entry.identity: self.tab(entry, sessions) for entry in sessions.members}
     def require(self, access: CoordinationAccess, selected: RouteSelection):
@@ -1080,6 +1084,12 @@ class Observing(Observation, ReferencedCore, RegistryReferenceSource, Relationsh
 
     def tab[Navigation](self, entry: SessionProjection[Navigation, Observing], sessions: Navigation):
         return entry.tab(sessions, self)
+
+    def navigation_targets(self) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        return (
+            tuple(sorted(self.sidebar.threads.rows)),
+            tuple(sorted(self.sidebar.channels.rows)),
+        )
 
     def show_sidebar(self, view: SidebarSubscriber[Observing, FailedObservation]) -> None:
         if self.is_current():

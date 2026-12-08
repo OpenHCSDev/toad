@@ -67,7 +67,7 @@ class ViewLabel(NameWave, Animated[Band], Static):
     def redraw(self) -> None:
         """A wave repaints only when its band reaches different terminal cells."""
         wave_only = self.wave_running() and not any(
-            self.effect_phase(fade).in_motion for fade in self.text_fades
+            self.effect_in_motion(fade) for fade in self.text_fades
         )
         if wave_only:
             self.wave_frame_drawn()
@@ -84,11 +84,10 @@ class ViewLabel(NameWave, Animated[Band], Static):
     def current(self) -> bool:
         return False
 
-    def render_line(self, y: int, paint: PaintState) -> Strip:
-        line = super().render_line(y, paint)
-        if self.wave_running() and y == 0:
-            # The frame is a span of the line; the backend owns how a span is inked.
-            line = self.effect_frame(self.name_wave).paint(self.app.colours, line)
+    def line_effect(self, y: int):
+        return self.name_wave if self.wave_running() and y == 0 else None
+
+    def decorate_line(self, line: Strip, y: int) -> Strip:
         current = self.current
         return self.emphasize(line, Style(bold=current or self.name_bold(), underline=current), y)
 

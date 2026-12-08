@@ -22,7 +22,7 @@ from textual.await_complete import AwaitComplete
 from toad.client.block_claim import block_claim
 from toad.client.history_preparation import NEWER_END
 from toad.client.history_state import PreparedReplacementViewportRequest, TranscriptState, WorkingTranscript
-from toad.client.prepared_pages import PreparedPageSource, SavedHistory
+from toad.client.prepared_pages import PreparedPageSource, PreparedTranscriptPage, SavedHistory
 from toad.client.reader_position import LatestPosition
 from toad.commit_claims import (
     CommitClaim,
@@ -34,7 +34,6 @@ from toad.transcript_preparation import TranscriptPageRenderTask
 
 if TYPE_CHECKING:
 
-    from toad.client.prepared_pages import PreparedTranscriptPage
     from toad.widgets.conversation import Conversation
     from toad.widgets.history_anchor import HistoryWindow
     from toad.widgets.transcript_history import CommittedHistory, TranscriptHistory

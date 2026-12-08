@@ -138,12 +138,8 @@ class QtCommandForm(CommandFormCore, QWidget, DismissibleContract, SubmitsContra
             self.update_confirmation()
 
     async def preparation_settled(self) -> bool:
-        try:
-            await asyncio.shield(self.preparation)
-        except Exception:
-            # The refresh reported its original error when it ended.
-            return False
-        return True
+        await asyncio.wait((self.preparation,))
+        return not self.preparation.cancelled() and self.preparation.exception() is None
 
     def start_confirmation(self, reading: Coroutine) -> None:
         self.confirmation.cancel()

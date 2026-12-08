@@ -165,21 +165,25 @@ class DetailsHistoricalSummary(MutedText, DetailsText):
 
 
 class DetailsAction(DetailsRow, DetailAction):
-    pass
+    async def act(self) -> None:
+        await self.act_on(self.query_ancestor(InputDeliveryDetails))
+
+    async def act_on(self, details: InputDeliveryDetails) -> None:
+        raise NotImplementedError
 
 
 class LoadHistory(DetailsAction):
     """Reads the earlier notices."""
 
-    async def act(self) -> None:
-        await self.query_ancestor(InputDeliveryDetails).load_history()
+    async def act_on(self, details: InputDeliveryDetails) -> None:
+        await details.load_history()
 
 
 class ClearHistory(DetailsAction):
     """Hides the earlier notices."""
 
-    async def act(self) -> None:
-        await self.query_ancestor(InputDeliveryDetails).clear_history()
+    async def act_on(self, details: InputDeliveryDetails) -> None:
+        await details.clear_history()
 
 
 class SessionOverview(DetailsText):

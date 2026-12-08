@@ -1012,11 +1012,11 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
             if self._ask is None and self.is_mounted:
                 self.prompt_text_area.focus()
 
-    @on(events.Click, "ModeInfo")
+    @on(events.Click, ModeInfo.__name__)
     def on_mode_info_click(self):
         self.mode_switcher.focus()
 
-    @on(events.Click, "AgentInfo")
+    @on(events.Click, AgentInfo.__name__)
     def on_agent_info_click(self):
         self.model_switcher.focus()
 
@@ -1269,9 +1269,6 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
             yield from self.compose_agent_info()
             yield StatusLine(markup=False).data_bind(status=Prompt.status)
             yield from self.compose_mode_controls()
-
-    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
-        return True
 
     def dismiss_control(self) -> None:
         if self.prompt_text_area.suggestion:

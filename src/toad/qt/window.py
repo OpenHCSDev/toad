@@ -116,10 +116,13 @@ from toad.qt.action_shortcuts import ActionKeys
 from toad.qt.application_state import settled_states
 from toad.qt.composer_strip import PeerThreadStrip
 from toad.qt.command_form import WindowCommandOrigin
+from toad.qt.command_palette import QtCommandPaletteDialog
 from toad.qt.composer import ChannelComposer, Composer, ComposerEditor, MessageComposer
 from toad.qt.conversation import QtConversation
 from toad.qt.host import QtCommsHost, ScreenWideWindow
 from toad.qt.history import QtWireHistory, RowPictures
+from toad.qt.message_search import QtMessageSearchDialog
+from toad.qt.settings_window import QtGlobalSettingsWindow
 from toad.qt.transcript_fragments import QtWireFragment
 from toad.menus import MenuCommand
 from toad.client.menu_entry import MenuEntry, strip_menu_markup as _strip_menu_markup_shared
@@ -128,7 +131,7 @@ from toad.qt.menu import QtMenu, platform_input
 # TransferMenuAction lists, so the menu offers Export and Import as Textual's does.
 from toad.client.transfers import Transfer
 from toad.qt.transfer import QtTransferDialog
-from toad.qt.channel_sort import QtChannelListSort
+from toad.qt.channel_sort import QtChannelListSort, QtChannelSortControl
 from toad.motion import animations_enabled
 from toad.qt.name_wave import QtSessionTabBar
 from toad.qt.sidebar_panel import QtPanelEntry, QtSidebarPanels, QtSidebarShell
@@ -1529,22 +1532,18 @@ class QtToadApp(ClientApplication, LayoutFollower, HintHostSurface, QtWorkspaceF
     async def open_command_palette(self) -> None:
         """Qt override of `ClientApplication.open_command_palette`. Opens the
         shared-UX `QtCommandPaletteDialog` over `CommandPaletteState`."""
-        from toad.qt.command_palette import QtCommandPaletteDialog
         dialog = QtCommandPaletteDialog(self)
         dialog.show()
 
     async def open_message_search(self) -> None:
         """Qt override of `ClientApplication.open_message_search`. Opens the
         shared-UX `QtMessageSearchDialog` over `MessageSearchView`."""
-        from toad.qt.message_search import QtMessageSearchDialog
         dialog = QtMessageSearchDialog(self)
         dialog.show()
 
     async def edit_settings(self) -> None:
         """Qt override of `ClientApplication.edit_settings`: open the dedicated app-level
         Global Settings window (separate from a view's right-sidebar object inspector)."""
-        from toad.qt.settings_window import QtGlobalSettingsWindow
-
         existing = getattr(self, "_global_settings_window", None)
         if existing is not None and existing.isVisible():
             existing.raise_()
@@ -1665,7 +1664,6 @@ class QtToadApp(ClientApplication, LayoutFollower, HintHostSurface, QtWorkspaceF
         )
 
     def open_channel_sort(self, channel: str) -> None:
-        from toad.qt.channel_sort import QtChannelSortControl
         if (group := self.sidebar_tree.groups.get(channel)) is not None:
             group.sort_choice.open_choices()
             return

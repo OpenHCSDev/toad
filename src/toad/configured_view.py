@@ -27,6 +27,7 @@ from toad.forms.presentation import FormInput, FormModal
 from toad.client.session_tracker import SidebarState
 from toad.client.sidebar_panels import ActionPropertiesPanel, ViewActionsPanel
 from toad.settings_scope import ViewSettingsScope
+from toad.client.command_draft import FinishesForm
 from toad.widgets.acting_button import DismissButton
 from toad.widgets.comms_command_dialog import CommandForm
 from toad.widgets.comms_menu import ActionMenu, ContextMenuItem
@@ -40,11 +41,8 @@ from toad.widgets.side_bar import (
 from toad.widgets.sidebar_viewport import SidebarHeader
 
 
-class FormSidebarPanel(FillHeight, SidebarPanelWidget):
+class FormSidebarPanel(FinishesForm, FillHeight, SidebarPanelWidget):
     """A sidebar panel backed by a form whose pending edits finish with the panel."""
-
-    def finish(self):
-        self.form.finish()
 
 
 class AgentProperties(SessionSettingsPanel, CoreEventReceiver, FormSidebarPanel):

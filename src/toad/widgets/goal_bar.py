@@ -95,12 +95,8 @@ class StandbyPulse(OneRow, Animated[Mix], Static):
             self.stop_effect(STANDBY_PULSE)
         self.update("◌" if self.active else "")
 
-    def render_line(self, y: int, paint: PaintState) -> Strip:
-        strip = super().render_line(y, paint)
-        if self.active:
-            frame = self.effect_frame(STANDBY_PULSE)
-            return frame.paint(self.app.colours, strip)
-        return strip
+    def line_effect(self, y: int):
+        return STANDBY_PULSE if self.active else None
 
 
 class GoalProgress(MutedText, GoalText):

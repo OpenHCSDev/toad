@@ -107,8 +107,18 @@ class MeasureAgain(Absorbs, RowChange):
 class UndrawnFragment:
     """No loaded page draws this fragment: it has no rows and the screen shows none."""
 
-    draws: ClassVar[bool] = False
     rows = range(0)
+
+    def first_drawn(self, rest: UndrawnFragment) -> UndrawnFragment:
+        """Return the first drawn placement between this placement and ``rest``."""
+        return rest
+
+    def has_drawn_rows(self) -> bool:
+        return False
+
+    def reveal_head(self, window: HistoryWindow, head_key: object) -> bool:
+        """Glide the head row into view when already drawn; an undrawn fragment has no row."""
+        return False
 
     @property
     def placement(self) -> Unplaced:
@@ -137,9 +147,17 @@ UNDRAWN = UndrawnFragment()
 class DrawnFragment(UndrawnFragment):
     """The page that draws a fragment and its rows there."""
 
-    draws = True
     page: TranscriptPageView
     rows: range
+
+    def first_drawn(self, rest: UndrawnFragment) -> UndrawnFragment:
+        return self
+
+    def has_drawn_rows(self) -> bool:
+        return True
+
+    def reveal_head(self, window: HistoryWindow, head_key: object) -> bool:
+        return window.animation_clock.enabled and self.page.fragment_row(head_key, 0).reveal_above(window)
 
     @property
     def placement(self) -> Unplaced:

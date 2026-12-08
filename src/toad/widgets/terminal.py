@@ -359,10 +359,13 @@ Tap escape *twice* to exit.
             await self.write_process_stdin(self.state.key_escape())
         self._escaping = False
 
+    def consumes_own_key(self, key: str) -> bool:
+        return key == "escape"
+
     def check_consume_key(self, key: str, character: str | None = None) -> bool:
         # Escape belongs to the child process / double-tap blur, not to an
         # ancestor's priority jump, cancellation or unmaximize binding.
-        return key == "escape" or super().check_consume_key(key, character)
+        return self.consumes_own_key(key) or super().check_consume_key(key, character)
 
     @on(events.Key)
     async def on_key(self, event: events.Key):
@@ -471,7 +474,7 @@ Tap escape *twice* to exit.
 class ControlledTerminal(Terminal):
     """A parent controller owns priority keys; every remaining key goes to the child."""
 
-    def check_consume_key(self, key: str, character: object = None) -> bool:
+    def consumes_own_key(self, key: str) -> bool:
         return False
 
 

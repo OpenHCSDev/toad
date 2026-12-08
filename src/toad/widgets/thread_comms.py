@@ -288,18 +288,18 @@ class RelationshipRows(RelationshipMemberRows, SidebarGroup[RelationshipRow]):
             threads.get(entry.person.thread.name) if entry.person is not None else None,
         )
 
-    def sync_members(self, changed: frozenset[str]) -> None:
-        """Reconcile member rows from this group's entries and the tree's derived thread rows."""
-        if not self.member_container.is_attached or not self.accepts_members():
-            return
-        tree = self.query_ancestor(ThreadCommsSidebar)
+    def ready_for_member_sync(self) -> bool:
+        return self.accepts_members()
+
+    def before_member_sync(self) -> None:
         empty = self.query_one_optional(RelationshipEmpty)
         if (self.model.entries or not self.expanded) and empty is not None:
             empty.remove()
         if self.expanded and not self.model.entries and empty is None:
             self.mount(RelationshipEmpty(self.model.empty_text))
-        self.reconcile_rows(changed=changed)
-        tree.apply_selection()
+
+    def after_member_sync(self) -> None:
+        self.query_ancestor(ThreadCommsSidebar).apply_selection()
 
 
 class ThreadCommsSidebar(
@@ -545,15 +545,11 @@ class ThreadCommsSidebar(
     def selection_for(self, row):
         return type(row.query_ancestor(RelationshipRows).model), row.entry.identity
 
-    def row_for(self, selection):
-        group = self.groups.get(selection[0])
-        row = (
-            group.rows.get(selection[1][1])
-            if group is not None
-            and group.members_visible
-            and group.accepts_navigation()
-            else None
-        )
+    def selection_group_key(self, selection):
+        return selection[0]
+
+    def row_in_group(self, group, selection):
+        row = group.rows.get(selection[1][1]) if group.members_visible else None
         return row if row is not None and row.entry.identity == selection[1] else None
 
     @property
@@ -622,13 +618,3 @@ class ThreadCommsSidebar(
             self.notify_comms_warning("No other agent threads available to shadow.")
             return
         ActionMenu.offer(self.screen, Region.from_offset(offset, (0, 0)), "Shadow / backseat", entries)
-
-    def relationship_extra_entries(self, row: RelationshipRow) -> tuple[MenuEntry, ...]:
-        if row.entry is None:
-            return ()
-        spec = self.shadow_toggle_spec(self._snapshot, row.entry)
-        if spec is None:
-            return ()
-        label, enabled = spec
-        target = row.entry.target
-        return (MenuEntry(label=label, run=lambda t=target, on=enabled: self._run_shadow_toggle(t, on)),)

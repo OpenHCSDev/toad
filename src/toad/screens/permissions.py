@@ -19,6 +19,8 @@ from ui_theme.scheme import BackgroundColour, PrimaryColour
 from toad.native_style import (
     AutoHeight,
     AutoWidth,
+    FillHeight,
+    FillWidth,
     NoPadding,
     SpacedAbove,
     SpacedAround,
@@ -42,12 +44,8 @@ class DiffOption(Option):
         super().__init__(prompt)
         self.diff_view = diff_view
 
-class FillArea(Widget):
+class FillArea(FillWidth, FillHeight):
     """Areas sharing the available permission-review space."""
-
-    def apply_native_layout(self) -> None:
-        super().apply_native_layout()
-        self.styles.width = self.styles.height = FILL
 
 
 class BackgroundArea(Widget):

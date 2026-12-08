@@ -408,7 +408,7 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
         self._client = client
         self.content = content
         self.content_stack = QWidget(self)
-        self.content_stack.setObjectName("SidebarContentStack")
+        self.content_stack.setObjectName("sidebar-content-stack")
         self.content_stack.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.controls = QWidget(self.content_stack)
         self.controls.setObjectName("SidebarBarControls")
@@ -446,7 +446,7 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
         controls_bg = renderer.theme(SidebarHeaderToneColour)
         controls_border = renderer.theme(SidebarSearchBorderToneColour)
         self.setStyleSheet(
-            f"QWidget#SidebarPane, QWidget#SidebarContentStack {{"
+            f"QWidget#SidebarPane, QWidget#sidebar-content-stack {{"
             f" background-color: {surface}; color: {ink}; }}"
             f"QWidget#SidebarBarControls {{"
             f" background-color: {controls_bg}; color: {ink};"
@@ -633,7 +633,7 @@ class QtWorkspaceChrome(StoredSidebarLayout, SidebarChromeArrangement[QtSideBar]
         return tuple(
             bar for bar in self.sidebars
             if self._available(bar.placement_identity)
-            and not (self._keyboard_open and bar.collapsed and bar.placement.side.yields_to_keyboard)
+            and bar.placement.side.shown_with_keyboard(self._keyboard_open, bar.collapsed)
         )
 
     def cells(self) -> Size:

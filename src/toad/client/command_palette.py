@@ -14,6 +14,7 @@ import inspect
 
 from toad.client.application_actions import ApplicationAction
 from toad.client.fuzzy import FuzzySearch
+from toad.navigation_target import ChannelTarget
 
 
 @dataclass(frozen=True)
@@ -67,52 +68,32 @@ class CommandPaletteState:
 
 
 def _navigation_items(app) -> list[PaletteItem]:
-    """Channel and thread quick-jump entries read from the active coordination snapshot."""
-    items: list[PaletteItem] = []
-    access = getattr(app, "coordination_access", None)
-    if access is None:
-        return items
-    try:
-        current = access.open_current()
-    except Exception:
-        return items
-    if current is None:
-        return items
-    snapshot = getattr(current, "snapshot", None)
-    if snapshot is not None and hasattr(snapshot, "threads"):
-        for name in sorted(snapshot.threads.keys()):
-            items.append(
-                PaletteItem(
-                    label=f"@{name}",
-                    category="Thread",
-                    description=f"Open direct conversation with @{name}",
-                    key_display="",
-                    run=lambda target=name: app.open_direct_messages(target),
-                )
-            )
-    channels = getattr(current, "channels", None)
-    if channels is not None:
-        channel_names = (
-            sorted(channels.keys())
-            if isinstance(channels, dict)
-            else sorted(getattr(ch, "name", "") for ch in channels if getattr(ch, "name", ""))
+    """Channel and thread quick-jump entries read from the active coordination observation."""
+    threads, channels = app.coordination_access.observation.navigation_targets()
+    items = [
+        PaletteItem(
+            label=f"@{name}",
+            category="Thread",
+            description=f"Open direct conversation with @{name}",
+            key_display="",
+            run=lambda target=name: app.open_direct_messages(target),
         )
-        for ch_name in channel_names:
-            items.append(
-                PaletteItem(
-                    label=ch_name,
-                    category="Channel",
-                    description=f"Open channel {ch_name}",
-                    key_display="",
-                    run=lambda target=ch_name: _open_channel(app, target),
-                )
-            )
+        for name in threads
+    ]
+    items.extend(
+        PaletteItem(
+            label=ch_name,
+            category="Channel",
+            description=f"Open channel {ch_name}",
+            key_display="",
+            run=lambda target=ch_name: _open_channel(app, target),
+        )
+        for ch_name in channels
+    )
     return items
 
 
 def _open_channel(app, channel_name: str) -> object:
-    from toad.navigation_target import ChannelTarget
-
     nav = app.workspace_sessions.navigation_owner()
     return ChannelTarget(channel_name).open(nav.navigation_context)
 

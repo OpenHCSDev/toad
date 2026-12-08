@@ -60,6 +60,7 @@ from toad.application_lifetime import TerminalApplicationLifetime
 from toad.client.application import ClientApplication
 from toad.client.resource_release import AsyncResourceRelease
 from toad.screens import comms, main  # noqa: F401 - register widget classes
+from toad.screens.message_search import MessageSearchScreen
 from toad.screens.workspace import WorkspaceScreen
 from toad.session_entry import TextualSessionEntry
 from toad.session_scope import SessionScope
@@ -294,7 +295,6 @@ class ToadApp(DeclaredWidgetActions, WorkspaceSessionShutdown, WorkspaceHost, Cl
         self.action_command_palette()
 
     async def open_message_search(self) -> None:
-        from toad.screens.message_search import MessageSearchScreen
         self.push_screen(MessageSearchScreen())
 
     @property

@@ -10,7 +10,7 @@ from textual.timer import Timer
 
 from toad.app_node import ToadNode
 from toad.flash_host import FlashNotice, FlashTone
-from toad.native_style import EllipsisOverflow, FillWidth, NoWrap, OneRow
+from toad.native_style import CenteredText, EllipsisOverflow, FillWidth, NoWrap, OneRow
 
 
 class FlashKind(DeclaresTheme, DeclaredFamily, affix="Flash"):
@@ -43,7 +43,7 @@ class ErrorFlash(FlashKind):
     pass
 
 
-class Flash(FlashNotice, OneRow, FillWidth, NoWrap, EllipsisOverflow, Static, ToadNode):
+class Flash(FlashNotice, CenteredText, OneRow, FillWidth, NoWrap, EllipsisOverflow, Static, ToadNode):
     """The transient notice; `FlashNotice` owns the flash procedure, this paints it."""
 
     flash_timer: var[Timer | None] = var(None)
@@ -52,10 +52,6 @@ class Flash(FlashNotice, OneRow, FillWidth, NoWrap, EllipsisOverflow, Static, To
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self.display = False
-
-    def apply_native_layout(self) -> None:
-        super().apply_native_layout()
-        self.styles.text_align = "center"
 
     def show_flash(self, content: str | Content, tone: type[FlashTone]) -> None:
         self.display = False

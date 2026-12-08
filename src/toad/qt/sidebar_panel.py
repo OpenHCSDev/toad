@@ -182,7 +182,7 @@ class QtSidebarSearch(SidebarSearchField, QtFocusHintSource, QLineEdit, metaclas
     def __init__(self, search: SidebarFilter, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowFlags(Qt.WindowType.Widget)
-        self.setObjectName("SidebarSearch")
+        self.setObjectName(QtSidebarSearch.__name__)
         self.setPlaceholderText(self.search_placeholder)
         self.setText(search.text)
         self.textChanged.connect(search.set_text)
@@ -202,11 +202,11 @@ class QtSidebarSearch(SidebarSearchField, QtFocusHintSource, QLineEdit, metaclas
         self.setPalette(palette)
         QtLineRenderer.apply_sheet(
             self,
-            f"QLineEdit#SidebarSearch {{"
+            f"QLineEdit#{QtSidebarSearch.__name__} {{"
             f" background-color: {bg}; color: {fg}; placeholder-text-color: {placeholder};"
             f" border: {border_w}px solid {border}; border-radius: 2px;"
             f" padding: {pad_y}px {pad_x}px; }}"
-            f"QLineEdit#SidebarSearch:focus {{"
+            f"QLineEdit#{QtSidebarSearch.__name__}:focus {{"
             f" border: {border_w}px solid {focus_border}; }}",
         )
 
@@ -285,7 +285,7 @@ class QtSidebarPanels(SidebarPanelColumn["QtPanelEntry"], QScrollArea, metaclass
                  parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowFlags(Qt.WindowType.Widget)
-        self.setObjectName("QtSidebarPanels")
+        self.setObjectName(QtSidebarPanels.__name__)
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.Shape.NoFrame)
         column = QWidget(self)
@@ -311,7 +311,7 @@ class QtSidebarPanels(SidebarPanelColumn["QtPanelEntry"], QScrollArea, metaclass
         surface = renderer.theme(SidebarPanelCollapse.panel_surface_colour)
         ink = renderer.theme(SidebarPanelCollapse.panel_foreground_colour)
         self.setStyleSheet(
-            f"QScrollArea#QtSidebarPanels, QWidget#QtSidebarPanelsHolder {{"
+            f"QScrollArea#{QtSidebarPanels.__name__}, QWidget#QtSidebarPanelsHolder {{"
             f" background-color: {surface}; color: {ink}; border: none; }}"
         )
         for panel in self.panels:
@@ -384,7 +384,7 @@ class QtPanelMenu(PanelMenuModel[QtPanelEntry], QWidget, metaclass=PyQtWidgetMet
     def __init__(self, navigation: SidebarState, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowFlags(Qt.WindowType.Widget)
-        self.setObjectName("QtPanelMenu")
+        self.setObjectName(QtPanelMenu.__name__)
         self.navigation = navigation
         self.entries = ()
         self.pages = {}
@@ -417,7 +417,7 @@ class QtPanelMenu(PanelMenuModel[QtPanelEntry], QWidget, metaclass=PyQtWidgetMet
         pad_x = scaled_px(8, scale)
         border_w = scaled_px(1, scale)
         self.setStyleSheet(
-            f"QWidget#QtPanelMenu {{ background-color: {surface}; color: {ink}; }}"
+            f"QWidget#{QtPanelMenu.__name__} {{ background-color: {surface}; color: {ink}; }}"
             f"QComboBox#QtPanelMenuPicker {{"
             f" background-color: {bg}; color: {ink};"
             f" border: {border_w}px solid {border}; border-radius: 0px;"

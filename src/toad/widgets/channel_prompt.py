@@ -102,7 +102,7 @@ class ChannelPrompt(MentionEditor, MessagePrompt):
     def replace_span(self, row: int, start: int, end: int, text: str) -> None:
         self.prompt_text_area.replace(text, (row, start), (row, end), maintain_selection_offset=False)
 
-    @on(OptionList.OptionSelected, "MentionList")
+    @on(OptionList.OptionSelected, MentionList.__name__)
     def mention_selected(self, event: OptionList.OptionSelected) -> None:
         event.stop()
         self.accept_mention()
