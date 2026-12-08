@@ -1552,6 +1552,7 @@ class QtStickyHeader(HeaderPin, QWidget):
         self.history_window = window
         self.documents: tuple[QTextDocument, ...] = ()
         self.drawn: tuple = ()
+        self._fast_drawn: tuple = ()
         self._content_drawn: tuple = ()
         self._full_height: int = 0
         self._push_y: int = 0
@@ -1597,10 +1598,17 @@ class QtStickyHeader(HeaderPin, QWidget):
         in `laid_out` and `_pixmap_cache` so scrolling and push-up transitions across message
         boundaries run at zero re-layout and zero re-rasterization cost."""
         window = self.history_window
+        fast_key = (
+            headers, x, width, push_y,
+            window._font_revision, window.rows.links_revision, id(window.rows.renderer),
+        )
+        if fast_key == self._fast_drawn:
+            return
         context = (width, window.rows._font_spec(window.font()), window.rows.links_revision, id(window.rows.renderer))
         content_drawn = (headers, x, context)
         drawn = (content_drawn, push_y)
         if drawn == self.drawn:
+            self._fast_drawn = fast_key
             return
         if content_drawn != self._content_drawn:
             _ctx, documents = self._resolve_documents(headers, width)
@@ -1612,11 +1620,13 @@ class QtStickyHeader(HeaderPin, QWidget):
         visible_height = max(0, self._full_height + push_y)
         if visible_height <= 0:
             self.drawn = drawn
+            self._fast_drawn = fast_key
             self._push_y = push_y
             self.show_pin(False)
             return
         old_height = self.height() if self.isVisible() else 0
         self.drawn = drawn
+        self._fast_drawn = fast_key
         self._push_y = push_y
         if self.width() != width or self.height() != visible_height:
             self.resize(width, visible_height)
@@ -1632,6 +1642,8 @@ class QtStickyHeader(HeaderPin, QWidget):
         self.update()
 
     def show_pin(self, shown: bool) -> None:
+        if not shown:
+            self._fast_drawn = ()
         if self.isVisible() != shown:
             self.setVisible(shown)
             self.history_window._floating_covers_cache = None
@@ -1859,6 +1871,8 @@ class QtHistoryWindow(
 
     history: QtConversationHistory
     _cached_font_line_spacing: tuple[QFont, int] | None = None
+    _font_revision: int = 0
+    _last_paint_at: float = 0.0
     _floating_covers_cache: tuple[list[QRect], list[QRect]] | None = None
     arrival_slide_distance: float = 36.0
     # `scroll_revision`, `history_change` and `keep_reader` are JumpsToLatest's (shared with Textual).
@@ -2228,6 +2242,7 @@ class QtHistoryWindow(
         super().changeEvent(event)
         if event.type() == QEvent.Type.FontChange and not self.widget_gone:
             self._cached_font_line_spacing = None
+            self._font_revision += 1
             self._layout_font_key = ""
             self.rows.width_changed()
             self.rows_changed()
@@ -2449,14 +2464,21 @@ class QtHistoryWindow(
     """Viewport heights ahead of the visible area kept warm in `RowPictures`."""
 
     def after_paint(self) -> None:
-        if not self.widget_gone and self.isVisible():
-            self._tile_prewarm_timer.start()
+        if self.widget_gone or self.actively_scrolling or not self.isVisible():
+            return
+        self._last_paint_at = monotonic()
+        if not self._tile_prewarm_timer.isActive():
+            self._tile_prewarm_timer.start(32)
 
     def _prewarm_tile_slice(self) -> None:
         """Rasterize off-screen `QImage` tiles in the current scroll direction within a tight
         3 ms budget so newly scrolled-in rows blit directly from `RowPictures` instead of
         running `QTextDocumentLayout::draw` synchronously inside `paintEvent`."""
-        if self.widget_gone or not self.isVisible():
+        if self.widget_gone or self.actively_scrolling or not self.isVisible():
+            return
+        remaining_ms = round(32 - (monotonic() - self._last_paint_at) * 1000)
+        if remaining_ms > 4:
+            self._tile_prewarm_timer.start(remaining_ms)
             return
         fragments = self.model_rows.fragments
         count = len(fragments)
@@ -2516,8 +2538,9 @@ class QtHistoryWindow(
         self.request_reader_layout()
         if was_clean and before_visible and self.visible_geometry_snapshot() == before_visible:
             self._painted_geometry_revision = self._geometry_revision
-            if not self._tile_prewarm_timer.isActive():
-                self._tile_prewarm_timer.start()
+            if not self.actively_scrolling and not self._tile_prewarm_timer.isActive():
+                self._last_paint_at = 0.0
+                self._tile_prewarm_timer.start(32)
         elif spliced:
             self.viewport().update()
 
@@ -2777,6 +2800,7 @@ class QtHistoryWindow(
         self.actively_scrolling = scrolling
         self.rows.set_scroll_paused(scrolling)
         if scrolling and not was_scrolling:
+            self._tile_prewarm_timer.stop()
             HEAP.reader_moved()
         elif was_scrolling and not scrolling:
             HEAP.reader_still()
@@ -2794,6 +2818,9 @@ class QtHistoryWindow(
                 self._settle()
             else:
                 self.request_preparation()
+            if not self.widget_gone and self.isVisible() and not self._tile_prewarm_timer.isActive():
+                self._last_paint_at = 0.0
+                self._tile_prewarm_timer.start(32)
 
     _travel_origin = 0.0
     """How far layout has moved the reader since the finger now scrolling them came down.
@@ -2888,11 +2915,20 @@ class QtHistoryWindow(
     def row_painted(self, fragment: HistoryFragment, rect: QRect) -> None:
         """A row whose text is on screen, beyond its header line, was seen.
 
-        Reads a cached `lineSpacing` (invalidated in `changeEvent(FontChange)`) so the
-        delegate's per-row `paint` skips both `QFontMetrics` allocations and C++ `QFont`
-        comparisons on every visible row during scroll."""
-        shown = rect.intersected(self._viewport.rect())
-        if shown == rect or shown.height() > 2 * self._font_line_spacing():
+        Uses integer viewport-height bounds and cached `lineSpacing` (invalidated in
+        `changeEvent(FontChange)`) so the delegate's per-row `paint` skips `QRect`
+        and `QFontMetrics` allocations on every visible row during 120 Hz scroll."""
+        vp_h = self._viewport.height()
+        top = rect.top()
+        bottom = rect.bottom()
+        if vp_h <= 0 or bottom < top:
+            return
+        if top >= 0 and bottom < vp_h:
+            self.history.retain_painted(fragment)
+            return
+        shown_top = top if top > 0 else 0
+        shown_bottom = bottom if bottom < vp_h - 1 else vp_h - 1
+        if shown_bottom - shown_top + 1 > 2 * self._font_line_spacing():
             self.history.retain_painted(fragment)
 
     def _font_line_spacing(self) -> int:

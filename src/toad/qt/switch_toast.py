@@ -8,7 +8,7 @@ from collections.abc import Coroutine
 
 import shiboken6
 from PySide6.QtCore import QPoint, QRect, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QImage, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 from ui_theme.clock import AnimationClock
 
@@ -59,6 +59,7 @@ class QtSwitchToast(TabSwitchToast, QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.card: SwitchToastCard | None = None
         self._placements: tuple[PlacedToastRun, ...] = ()
+        self._card_cache: tuple[tuple[int, int, int, float], QImage] | None = None
         self._amount: float = 0.0
         self._swell: ToastSwell | None = None
         self._wait_task: asyncio.Task[None] | None = None
@@ -127,6 +128,7 @@ class QtSwitchToast(TabSwitchToast, QWidget):
         if width <= 0 or height <= 0:
             return False
         self._placements = placements
+        self._card_cache = None
         origin = viewport.mapTo(self.app, QPoint(
             vp_rect.x() + (vp_rect.width() - width) // 2,
             vp_rect.y() + (vp_rect.height() - height) // 2,
@@ -163,6 +165,7 @@ class QtSwitchToast(TabSwitchToast, QWidget):
     def land_swell(self) -> None:
         self._swell = None
         self._target_view = None
+        self._card_cache = None
         self._amount = 0.0
         if shiboken6.isValid(self) and self.isVisible():
             self.hide()
@@ -183,36 +186,64 @@ class QtSwitchToast(TabSwitchToast, QWidget):
         self._cancel_wait()
         self._stop_swell()
         self._target_view = None
+        self._card_cache = None
         self._amount = 0.0
         if shiboken6.isValid(self) and self.isVisible():
             self.hide()
 
-    def paintEvent(self, event) -> None:  # type: ignore[override]
-        if self._amount <= 0.001 or not self._placements:
-            return
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.setOpacity(self._amount)
+    def _card_image(self, dpr: float) -> QImage:
+        """Render the toast card once at 1:1 physical pixels so every 120 Hz swell frame
+        alpha-blits a cached image instead of rebuilding `QPainterPath`, `QFontMetrics`,
+        elided strings, and antialiased glyphs on every tick."""
         renderer = self.app.renderer
+        width = max(1, self.width())
+        height = max(1, self.height())
+        key = (id(renderer.scheme), width, height, dpr)
+        cached = self._card_cache
+        if cached is not None and cached[0] == key:
+            return cached[1]
+        image = QImage(
+            max(1, round(width * dpr)),
+            max(1, round(height * dpr)),
+            QImage.Format.Format_ARGB32_Premultiplied,
+        )
+        image.fill(Qt.GlobalColor.transparent)
+        drawing = QPainter(image)
+        drawing.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        if dpr != 1.0:
+            drawing.scale(dpr, dpr)
         bg = QColor(renderer.theme(self.surface_colour))
         bg.setAlpha(235)
         border = QColor(renderer.theme(self.border_colour))
-        rect = QRectF(self.rect()).adjusted(1.0, 1.0, -1.0, -1.0)
+        rect = QRectF(0.0, 0.0, float(width), float(height)).adjusted(1.0, 1.0, -1.0, -1.0)
         path = QPainterPath()
         path.addRoundedRect(rect, self._RADIUS, self._RADIUS)
-        painter.fillPath(path, bg)
-        pen = QPen(border, 1.5)
-        painter.setPen(pen)
-        painter.drawPath(path)
+        drawing.fillPath(path, bg)
+        drawing.setPen(QPen(border, 1.5))
+        drawing.drawPath(path)
         for run in self._placements:
             font = self._font_for(run.role)
-            painter.setFont(font)
-            painter.setPen(QColor(renderer.theme(run.role.colour)))
+            drawing.setFont(font)
+            drawing.setPen(QColor(renderer.theme(run.role.colour)))
             metrics = QFontMetrics(font)
             fitted = run.label.fit(
                 max(1, run.width),
                 metrics.horizontalAdvance,
                 lambda text, w, m=metrics: m.elidedText(text, Qt.TextElideMode.ElideRight, w),
             )
-            painter.drawText(QRect(run.x, run.y, run.width, run.height), Qt.AlignmentFlag.AlignCenter, fitted)
+            drawing.drawText(QRect(run.x, run.y, run.width, run.height), Qt.AlignmentFlag.AlignCenter, fitted)
+        drawing.end()
+        self._card_cache = (key, image)
+        return image
+
+    def paintEvent(self, event) -> None:  # type: ignore[override]
+        if self._amount <= 0.001 or not self._placements:
+            return
+        painter = QPainter(self)
+        dpr = painter.device().devicePixelRatioF()
+        image = self._card_image(dpr)
+        painter.setOpacity(self._amount)
+        if dpr != 1.0:
+            painter.scale(1.0 / dpr, 1.0 / dpr)
+        painter.drawImage(0, 0, image)
         painter.end()

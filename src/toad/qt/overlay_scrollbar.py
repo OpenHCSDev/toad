@@ -94,9 +94,13 @@ class OverlayScrollBar(QScrollBar):
         top = round((self.value() - self.minimum()) / span * (height - thumb_h))
         return QRect(0, top, width, thumb_h)
 
-    def _dirty_thumb(self) -> None:
-        """Invalidate only the old and new handle rectangles instead of the full bar height."""
+    def _dirty_thumb(self, *, force: bool = True) -> None:
+        """Invalidate only the old and new handle rectangles instead of the full bar height.
+        When `force=False` (scroll value ticks), skip `update()` completely if the handle's
+        pixel rectangle did not move."""
         new_thumb = self._thumb_rect()
+        if not force and new_thumb == self._last_thumb:
+            return
         dirty = self._last_thumb.united(new_thumb) if not self._last_thumb.isEmpty() else new_thumb
         self._last_thumb = new_thumb
         if not dirty.isEmpty():
@@ -107,7 +111,7 @@ class OverlayScrollBar(QScrollBar):
         dirty bounding box stays tight around the moving thumb instead of the whole viewport."""
         if change == QAbstractSlider.SliderChange.SliderValueChange:
             if self.isVisible():
-                self._dirty_thumb()
+                self._dirty_thumb(force=False)
             else:
                 self._last_thumb = self._thumb_rect()
             return
