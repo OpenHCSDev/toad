@@ -134,6 +134,11 @@ class ReaderWindow:
     def request_reader_layout(self) -> None:
         """Ask for the layout that places the reader again."""
 
+    def moved_during_change(self, position: ReaderPosition, rows: float) -> ReaderPosition:
+        """Shift a kept position while an async DOM change is open; a window whose rows stay
+        unmutated until synchronous layout overrides to read the live viewport directly."""
+        return position.shifted(rows)
+
 
 class FragmentNotLoaded(LookupError):
     """A requested source fragment has no loaded page or drawn location."""
@@ -169,7 +174,7 @@ class FragmentLocation(ABC):
     def laid_out(self, window: ReaderWindow) -> bool: ...
 
     @abstractmethod
-    def destination(self, window: ReaderWindow, fraction: float) -> float: ...
+    def destination(self, window: ReaderWindow, fraction: float, captured_height: int = 0) -> float: ...
 
     def find_in(self, pages: Iterator[ReaderPage], position: FragmentPosition) -> FragmentLocation:
         """Already located; `UnloadedFragment` searches the remaining pages."""
@@ -200,7 +205,7 @@ class UnloadedFragment(FragmentLocation):
     def laid_out(self, window: ReaderWindow) -> bool:
         return False
 
-    def destination(self, window: ReaderWindow, fraction: float) -> float:
+    def destination(self, window: ReaderWindow, fraction: float, captured_height: int = 0) -> float:
         raise FragmentNotLoaded("The reader's source fragment has no drawn destination yet")
 
     def find_in(self, pages: Iterator[ReaderPage], position: FragmentPosition) -> FragmentLocation:
@@ -314,6 +319,11 @@ class ReaderPosition(ABC):
         """This position displaced by an explicit number of rows; positions not tied to an
         offset stay themselves."""
         return self
+
+    def moved_in_live_viewport(self, window: ReaderWindow, rows: float) -> ReaderPosition:
+        """Update this position when the reader scrolled against an unmutated live viewport:
+        explicit destinations keep their hold while viewport-tracked positions re-anchor live."""
+        return self.shifted(rows)
 
     def left_tail(self, window: ReaderWindow) -> ReaderPosition:
         """The position after the reader stopped following the latest message."""
@@ -440,6 +450,9 @@ class OffsetPosition(ReaderPosition):
             window.scroll_y = math.floor(destination)
         return abs(window.scroll_y - destination) < 1
 
+    def moved_in_live_viewport(self, window: ReaderWindow, rows: float) -> ReaderPosition:
+        return ReaderPosition.of(window)
+
     def shifted(self, rows: float) -> ReaderPosition:
         return replace(self, y=self.y + rows)
 
@@ -490,7 +503,7 @@ class FragmentPosition(OffsetPosition):
                     super().preparation_start(history))
 
     def destination(self, window: ReaderWindow) -> float:
-        return self.page(window).destination(window, self.fraction)
+        return self.page(window).destination(window, self.fraction, self.height)
 
     def shifted(self, rows: float) -> ReaderPosition:
         return replace(self, fraction=self.fraction + rows / self.height)
@@ -600,6 +613,9 @@ class ArrivalPosition(NativeReaderHolder, OffsetPosition):
         # Kept through its change, so every layout of the change places it
         # from its own page; afterwards the window reads where the reader is.
         # The reader leaving the tail replaces it through left_tail.
+        return self
+
+    def moved_in_live_viewport(self, window: ReaderWindow, rows: float) -> ReaderPosition:
         return self
 
 

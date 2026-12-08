@@ -45,6 +45,9 @@ class QtRowPreparation(BlockPreparation):
     pinned: tuple[Divider, ...]
     """The header the row pins, rendered on its own (`RenderedRow.pinned`): it need not be one of
     the row's blocks (a later part of a message pins a header only its first part draws)."""
+    trailing: int = 0
+    """How many trailing status blocks sit at the end of `self.blocks`; splitting them lets a
+    notification answer update the 1-line footer inline without re-rendering Markdown body HTML."""
 
     def render(self, renderer: QtLineRenderer | None = None) -> RenderedRow:
         base = renderer if renderer is not None else _cached_worker_renderer(self.scheme, self.links, self.diff)
@@ -61,7 +64,13 @@ class QtRowPreparation(BlockPreparation):
             if rendered_header is None:
                 rendered_header = bound.project_value(header)
             pinned_out.append((header, rendered_header))
-        return RenderedRow("".join(per_block), leading, tuple(pinned_out))
+        full_html = "".join(per_block)
+        prefix_html = (
+            "".join(per_block[:len(per_block) - self.trailing])
+            if 0 < self.trailing <= len(per_block)
+            else full_html
+        )
+        return RenderedRow(full_html, leading, tuple(pinned_out), prefix_html)
 
 
 @dataclass(frozen=True)
@@ -74,6 +83,8 @@ class RenderedRow(HtmlRow):
     window's top row among the row's header blocks."""
     pinned: tuple[tuple[Divider, str], ...]
     """Each header the row pins, and its rich text."""
+    prefix_html: str = ""
+    """Everything in `html` before the trailing status blocks, reused across status updates."""
 
 
 @dataclass(frozen=True)

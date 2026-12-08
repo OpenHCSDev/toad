@@ -147,6 +147,7 @@ class RowPictures(NativePresentation):
         # tile of it: (look, document, picture, weight). Holding the document keeps the one the
         # picture was drawn from alive, so its identity cannot pass to a new document.
         self.rows: OrderedDict = OrderedDict()
+        self._by_document: dict[int, set[object]] = {}
         self.bytes = 0
 
     @property
@@ -168,16 +169,55 @@ class RowPictures(NativePresentation):
         self.drop(key)
         weight = self.weight(picture.size())
         self.rows[key] = (look, document, picture, weight)
+        if document is not None:
+            self._by_document.setdefault(id(document), set()).add(key)
         self.bytes += weight
         while self.bytes > self.limit and len(self.rows) > 1:
-            _evicted_key, evicted = self.rows.popitem(last=False)
+            evicted_key, evicted = self.rows.popitem(last=False)
+            self._unindex_document(evicted[1], evicted_key)
             self.bytes -= evicted[3]
+
+    def _unindex_document(self, document: object, key: object) -> None:
+        if document is None:
+            return
+        doc_id = id(document)
+        keys = self._by_document.get(doc_id)
+        if keys is not None:
+            keys.discard(key)
+            if not keys:
+                del self._by_document[doc_id]
 
     def drop(self, key) -> None:
         entry = self.rows.pop(key, None)
         if entry is not None:
+            self._unindex_document(entry[1], key)
             self.bytes -= entry[3]
+
+    def drop_document(self, document: object) -> None:
+        """Evict every cached tile drawn from `document` as soon as the document is superseded."""
+        if document is None:
+            return
+        keys = self._by_document.pop(id(document), None)
+        if not keys:
+            return
+        for key in keys:
+            entry = self.rows.pop(key, None)
+            if entry is not None:
+                self.bytes -= entry[3]
+
+    def drop_document_tiles_from(self, document: object, min_tile_y: int) -> None:
+        """Evict only tiles at or below `min_tile_y` for an in-place status-patched document,
+        keeping all unchanged body tiles above the footer warm in the cache."""
+        if document is None:
+            return
+        keys = self._by_document.get(id(document))
+        if not keys:
+            return
+        for key in tuple(keys):
+            if key[1] >= min_tile_y:
+                self.drop(key)
 
     def clear(self) -> None:
         self.rows.clear()
+        self._by_document.clear()
         self.bytes = 0

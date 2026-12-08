@@ -119,7 +119,7 @@ class DetachedCanvas(ViewportCanvas):
     def rows_changed(self) -> None:
         pass
 
-    def rows_repainted(self) -> None:
+    def rows_repainted(self, rows: tuple[int, ...] = ()) -> None:
         pass
 
     def viewport_width(self) -> int:
@@ -220,6 +220,7 @@ class RowDocumentStore(ABC):
         self._suspend_release_timer.setInterval(self.SUSPEND_RELEASE_MS)
         self._suspend_release_timer.timeout.connect(self.release_documents)
         self._arrivals_moved_rows = False
+        self._dirty_visible_rows: set[int] = set()
         app = QGuiApplication.instance()
         if app is not None:
             app.applicationStateChanged.connect(self._application_state_changed)
@@ -301,6 +302,13 @@ class RowDocumentStore(ABC):
             self.preparer.prepare(key, prepare)
         return PendingRow(text)
 
+    def _on_document_discarded(self, document: QTextDocument) -> None:
+        """Hook called whenever a laid-out `QTextDocument` leaves `self._documents`."""
+
+    def has_prepared_look(self, key: Hashable) -> bool:
+        """Whether this row already has a rich prepared look to keep showing while a new one builds."""
+        return False
+
     def _key_metrics(self, key: Hashable) -> dict[int, RowMetrics]:
         widths = self._metrics.get(key)
         if widths is not None:
@@ -311,7 +319,9 @@ class RowDocumentStore(ABC):
         if len(self._metrics) > self.MAX_PREPARED_ROWS:
             evicted, evicted_widths = self._metrics.popitem(last=False)
             for width in evicted_widths:
-                self._documents.pop((evicted, width), None)
+                old_doc = self._documents.pop((evicted, width), None)
+                if old_doc is not None:
+                    self._on_document_discarded(old_doc)
         return widths
 
     def _record_measured_size(self, key: Hashable, width: int, size: QSize) -> None:
@@ -326,7 +336,9 @@ class RowDocumentStore(ABC):
         widths = self._metrics.pop(key, None)
         if widths is not None:
             for width in widths:
-                self._documents.pop((key, width), None)
+                old_doc = self._documents.pop((key, width), None)
+                if old_doc is not None:
+                    self._on_document_discarded(old_doc)
 
     def measured_size_for(self, key: Hashable, width: int) -> QSize | None:
         widths = self._metrics.get(key)
@@ -366,7 +378,8 @@ class RowDocumentStore(ABC):
             entry.extent = extent
         entry.record_initial_size(width, self, doc_size)
         if len(self._documents) > self.MAX_DOCUMENTS:
-            self._documents.popitem(last=False)
+            _evicted_key, evicted_doc = self._documents.popitem(last=False)
+            self._on_document_discarded(evicted_doc)
         return document
 
     def row_extent(self, key: Hashable, width: int) -> int:
@@ -435,7 +448,8 @@ class RowDocumentStore(ABC):
 
     def _moves_rows(self, key: Hashable, prepared: RowFormatting, awaited: bool) -> bool:
         """Invalidate row-slot height records without running synchronous `QTextDocument.setHtml`
-        inside worker-completion batches; visible rows repaint in place during active scroll."""
+        inside worker-completion batches; during active scroll, repaint a visible row in place only
+        when its height is unchanged or it is replacing a plain-text placeholder."""
         kept_sizes = self._row_size_keys.pop(key, ())
         moves = awaited and not kept_sizes
         for kept in kept_sizes:
@@ -443,14 +457,21 @@ class RowDocumentStore(ABC):
             if size is None:
                 continue
             cached_size = self.measured_size_for(key, size.width())
+            visible = self.view.row_is_visible(kept.row)
             if kept.estimated or cached_size is None or cached_size.height() != size.height():
                 kept.size = None
                 moves = True
                 self.view.invalidate_row_height(kept.row)
-                if self._scroll_paused and self.view.row_is_visible(kept.row):
-                    self.view.update_row(kept.row)
+                if visible:
+                    self._dirty_visible_rows.add(kept.row)
+                    if self._scroll_paused and not self.has_prepared_look(key):
+                        self.view.update_row(kept.row)
             else:
                 self._row_size_keys.setdefault(key, []).append(kept)
+                if visible:
+                    self._dirty_visible_rows.add(kept.row)
+                    if self._scroll_paused:
+                        self.view.update_row(kept.row)
         return moves
 
     def _update_viewport(self) -> None:
@@ -458,10 +479,14 @@ class RowDocumentStore(ABC):
             self._deferred_viewport_update = True
             return
         moved, self._arrivals_moved_rows = self._arrivals_moved_rows, False
+        dirty_visible = tuple(self._dirty_visible_rows)
+        self._dirty_visible_rows.clear()
         if moved:
             self.view.rows_changed()
-        else:
-            self.view.rows_repainted()
+            for row in dirty_visible:
+                self.view.update_row(row)
+        elif dirty_visible:
+            self.view.rows_repainted(dirty_visible)
 
     def _application_state_changed(self, announced: Qt.ApplicationState) -> None:
         """Defer dropping laid-out documents and tiles across brief Android app switches so
@@ -489,6 +514,7 @@ class RowDocumentStore(ABC):
         self._row_size_keys.clear()
         self._row_sizes_for = None
         self._unmeasured.clear()
+        self._dirty_visible_rows.clear()
 
     def ensure_row_sizes(self, font: QFont, width: int, count: int) -> None:
         layout = (font.key(), width)
@@ -498,6 +524,7 @@ class RowDocumentStore(ABC):
             self._row_sizes_for = layout
             self._row_sizes_font = QFont(font)
             self._unmeasured.clear()
+            self._dirty_visible_rows.clear()
 
     def splice_row_sizes(self, head: int, removed: int, added: int, changed: int) -> None:
         if self._row_sizes_for is None:
@@ -526,6 +553,12 @@ class RowDocumentStore(ABC):
                 self._unmeasured = {
                     r if r < head else r + delta
                     for r in self._unmeasured
+                    if r < head or r >= head + removed
+                }
+            if self._dirty_visible_rows:
+                self._dirty_visible_rows = {
+                    r if r < head else r + delta
+                    for r in self._dirty_visible_rows
                     if r < head or r >= head + removed
                 }
 
@@ -784,6 +817,7 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
         self._scroll_cover_cache: tuple[QRect, list[QRect], list[QRect], QRect, QRegion | None] | None = None
         self._defer_splice_repaint = False
         self._splice_needs_repaint = False
+        self._reflowed = False
         self._last_scroll_direction = -1
         self.viewport().setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
 
@@ -943,15 +977,13 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
         self.rows.mark_rows_changed(iter(indices))
         for row in indices:
             if 0 <= row < len(self._heights):
-                self._dirty_heights.discard(row)
-                self._heights[row] = -1
-                self._extents[row] = 0
-                self._estimated[row] = False
-                if row < self._dirty_offset_from:
-                    self._dirty_offset_from = row
+                self.invalidate_row_height(row)
         self._geometry_revision += 1
         self._layout_pending = True
-        self.viewport().update()
+        if self._defer_splice_repaint:
+            self._splice_needs_repaint = True
+        else:
+            self.viewport().update()
 
     def row_at_y(self, content_y: int) -> int:
         """Index of the row spanning `content_y` (content coordinates), or -1 when empty."""
@@ -1101,6 +1133,10 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
         width = self.viewport_width() or 800
         font_key = font.key()
         if width != self._layout_width_measured or font_key != self._layout_font_key or len(self._heights) != count:
+            if self._layout_width_measured > 0 and (
+                width != self._layout_width_measured or font_key != self._layout_font_key
+            ):
+                self._reflowed = True
             self._heights = [-1] * count
             self._extents = [0] * count
             self._estimated = [False] * count
@@ -1143,6 +1179,22 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
                     h, ext, est = self.rows.measure_row(row, fragments[row], font, width, allow_estimate=False)
                     self._set_row_geometry(row, h, ext, est)
                 covered += max(0, self._heights[row])
+        # During an upward fling, opportunistically measure already-prepared rows just above
+        # the viewport within 1.5 ms so incoming rows land at exact height instead of estimates.
+        if self.rows._scroll_paused and not self.reads_end and self._last_scroll_direction < 0:
+            ahead_reach = math.ceil(0.75 * vp_h)
+            ahead_deadline = time.monotonic() + 0.0015
+            covered = 0
+            for row in range(reader - 1, -1, -1):
+                if covered >= ahead_reach or time.monotonic() >= ahead_deadline:
+                    break
+                if self._heights[row] < 0 or self._estimated[row]:
+                    frag = fragments[row]
+                    key = self.rows.preparation_key_for(frag, font, width)
+                    if key in self.rows._prepared:
+                        h, ext, est = self.rows.measure_row(row, frag, font, width, allow_estimate=False)
+                        self._set_row_geometry(row, h, ext, est)
+                covered += max(0, self._heights[row])
         # Estimate any remaining unmeasured rows away from the reader (measured between frames).
         self._estimating = True
         try:
@@ -1176,8 +1228,9 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
             self.schedule_layout()
         self.viewport().update()
 
-    def rows_repainted(self) -> None:
-        self.viewport().update()
+    def rows_repainted(self, rows: tuple[int, ...] = ()) -> None:
+        for row in rows:
+            self.update_row(row)
 
     def floating_covers(self) -> tuple[list[QRect], list[QRect]]:
         """Return `(all_covers, opaque_covers)` for visible child widgets overlapping
@@ -1221,6 +1274,8 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
         return rect
 
     def scrollContentsBy(self, dx: int, dy: int) -> None:  # noqa: N802 - Qt virtual method name
+        if self._defer_splice_repaint:
+            return
         if dy != 0:
             # dy > 0 scrolls content downward (revealing older rows above the viewport -> -1).
             self._last_scroll_direction = -1 if dy > 0 else 1

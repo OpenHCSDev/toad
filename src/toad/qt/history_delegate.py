@@ -5,7 +5,7 @@ from __future__ import annotations
 from math import ceil, floor
 from time import monotonic
 
-from PySide6.QtCore import QRect, QRectF
+from PySide6.QtCore import QRect, QRectF, QSize
 from PySide6.QtGui import (
     QAbstractTextDocumentLayout,
     QColor,
@@ -16,6 +16,7 @@ from PySide6.QtGui import (
     QPainter,
     QPalette,
     QRegion,
+    QTextCursor,
     QTextDocument,
 )
 from PySide6.QtWidgets import QWidget
@@ -204,11 +205,13 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         """Data-only row work: Qt measures its monospace cell once; the worker owns HTML, of
         the row, of each leading block the pin measures on its own (the header blocks and the
         one after them) and of the header the row pins."""
+        trailing = 0 if fragment.shown.collapsed else len(fragment.trailing(fragment.shown))
         return self.block_preparation(fragment.line_blocks, font, width,
-                                      headed=fragment.header_blocks + 1, pinned=fragment.pinned_dividers)
+                                      headed=fragment.header_blocks + 1, pinned=fragment.pinned_dividers,
+                                      trailing=trailing)
 
     def block_preparation(self, blocks, font: QFont, width: int, *, headed: int = 0,
-                          pinned: tuple[Divider, ...] = ()) -> QtRowPreparation:
+                          pinned: tuple[Divider, ...] = (), trailing: int = 0) -> QtRowPreparation:
         cell, _line = self._font_metrics(font)
         return QtRowPreparation(
             blocks=blocks,
@@ -218,7 +221,38 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
             width=max(1, int((width - 8) / cell)),
             headed=headed,
             pinned=pinned,
+            trailing=trailing,
         )
+
+    def _on_document_discarded(self, document: QTextDocument) -> None:
+        self.pictures.drop_document(document)
+
+    def has_prepared_look(self, key) -> bool:
+        return self.last_shown.get(self.row_identity(key)) in self._prepared
+
+    def estimated_size(self, fragment: HistoryFragment, font: QFont, width: int) -> QSize:
+        """Estimate row height using the cached monospace glyph advance (`horizontalAdvance('0')`)
+        and accounting for message header, status footer, and paragraph spacing so unmeasured rows
+        on newly prepended pages stay close to their laid-out height."""
+        cell, line_h = self._font_metrics(font)
+        if not fragment.has_blocks:
+            return QSize(width, 0)
+        if fragment.shown.collapsed:
+            lines = 3 if fragment.message_header else 1
+            return QSize(width, lines * line_h + self.ROW_PADDING)
+        cols = max(1, int(max(1.0, width - 8.0) / cell))
+        text = self.row_text(fragment)
+        if text:
+            raw_lines = text.split("\n")
+            wrapped = sum(max(1, (len(line) + cols - 1) // cols) for line in raw_lines)
+            para_gaps = sum(1 for line in raw_lines if not line.strip())
+        else:
+            wrapped = 1
+            para_gaps = 0
+        extra_lines = (2 if fragment.part_position.index == 0 and fragment.message_header else 0) + (
+            1 if fragment.has_details else 0
+        )
+        return QSize(width, (wrapped + extra_lines) * line_h + para_gaps * 4 + self.ROW_PADDING)
 
     def prepared_look(self, key) -> RenderedRow | None:
         """The row's prepared formatting under `key`, or the look it last showed while a new
@@ -436,13 +470,100 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         html = self.renderer.at_width(cols, summary_fit=fit).html
         headed = fragment.header_blocks + 1
         pinned = fragment.pinned_dividers
+        trailing = 0 if fragment.shown.collapsed else len(fragment.trailing(fragment.shown))
+        per_block = tuple(html((block,)) for block in blocks)
+        full_html = "".join(per_block)
+        prefix_html = (
+            "".join(per_block[:len(per_block) - trailing])
+            if 0 < trailing <= len(per_block)
+            else full_html
+        )
         rendered = RenderedRow(
-            html(blocks),
-            tuple(html((block,)) for block in blocks[:headed]),
+            full_html,
+            per_block[:headed],
             tuple((header, html((header,))) for header in pinned),
+            prefix_html,
         )
         self._row_prepared(key, rendered)
         return key in self._prepared
+
+    def prepare_status_update(
+        self, fragment: HistoryFragment, previous_shown: Shown, font: QFont, width: int, row: int,
+    ) -> bool:
+        """Update a height-preserving notification status inline by reusing the cached body HTML
+        (`prefix_html`) and rendering only the 1-line clipped `Summary` block — zero worker
+        round-trip, zero re-layout, and immediate eviction of superseded `Checking` tiles."""
+        if self._stopped or width <= 0 or not fragment.has_blocks:
+            return False
+        old_key = self.drawn_key((fragment.key, previous_shown, fragment.revision), font, width)
+        new_key = self.fragment_key(fragment, font, width)
+        if old_key == new_key:
+            return True
+        old_rendered = self._prepared.get(old_key)
+        if old_rendered is None:
+            return False
+        trailing_blocks = fragment.trailing(fragment.shown)
+        if not trailing_blocks or not all(block.renders_inline for block in trailing_blocks):
+            return False
+        cell, _line, metrics = self._font_measurement(font)
+        cols = max(1, int((width - 8) / cell))
+        fit = MeasuredSummaryFit(max(1.0, width - 8.0), metrics.horizontalAdvance)
+        trailing_html = self.renderer.at_width(cols, summary_fit=fit).html(trailing_blocks)
+        new_rendered = RenderedRow(
+            old_rendered.prefix_html + trailing_html,
+            old_rendered.leading,
+            old_rendered.pinned,
+            old_rendered.prefix_html,
+        )
+        self._pending.discard(new_key)
+        self._prepared.pop(old_key, None)
+        self._prepared[new_key] = new_rendered
+        self.last_shown[self.row_identity(new_key)] = new_key
+        old_widths = self._metrics.pop(old_key, None)
+        if old_widths is not None:
+            for cached_w in old_widths:
+                old_doc = self._documents.pop((old_key, cached_w), None)
+                if old_doc is not None:
+                    self._rekey_status_document(old_doc, new_key, cached_w, trailing_html, len(trailing_blocks))
+            self._metrics[new_key] = old_widths
+        else:
+            old_doc = self._documents.pop((old_key, width), None)
+            if old_doc is not None:
+                self._rekey_status_document(old_doc, new_key, width, trailing_html, len(trailing_blocks))
+        if old_key in self._pin_threshold_cache:
+            self._pin_threshold_cache[new_key] = self._pin_threshold_cache.pop(old_key)
+        if 0 <= row < len(self._row_sizes):
+            kept = self._row_sizes[row]
+            if kept is not None and kept.key == old_key:
+                bucket = self._row_size_keys.get(old_key)
+                if bucket is not None:
+                    remaining = [item for item in bucket if item is not kept]
+                    if remaining:
+                        self._row_size_keys[old_key] = remaining
+                    else:
+                        del self._row_size_keys[old_key]
+                kept.key = new_key
+                self._row_size_keys.setdefault(new_key, []).append(kept)
+        return True
+
+    def _rekey_status_document(
+        self, document: QTextDocument, new_key, width: int, trailing_html: str, trailing_count: int,
+    ) -> None:
+        """Patch a single-line trailing `Summary` block in place on `document` (~0.15 ms) so
+        scrolling onto the row never re-runs full `QTextDocument.setHtml` inside `paintEvent`,
+        and evict only the bottom tile(s) overlapping that status block."""
+        if trailing_count == 1 and document.blockCount() >= 1:
+            block = document.lastBlock()
+            block_top = int(document.documentLayout().blockBoundingRect(block).top())
+            cursor = QTextCursor(block)
+            cursor.movePosition(QTextCursor.MoveOperation.StartOfBlock)
+            cursor.movePosition(QTextCursor.MoveOperation.EndOfBlock, QTextCursor.MoveMode.KeepAnchor)
+            cursor.removeSelectedText()
+            cursor.insertHtml(trailing_html)
+            self._documents[(new_key, width)] = document
+            self.pictures.drop_document_tiles_from(document, max(0, block_top // self.TILE))
+            return
+        self._on_document_discarded(document)
 
     TILE = 256
     """Pixels of a row's height one picture holds. A row is as tall as its message, and a
@@ -776,7 +897,11 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
                     )
                     self.pictures.keep(tile_key, look, document, picture)
                 if ratio != 1.0:
-                    painter.drawImage(floor(draw_x * ratio), floor(draw_y * ratio), picture)
+                    px_x = floor(draw_x * ratio + 0.5)
+                    px_y = floor(draw_y * ratio + 0.5)
+                    px_w = max(1, floor((draw_x + width) * ratio + 0.5) - px_x)
+                    px_h = max(1, floor((draw_y + height) * ratio + 0.5) - px_y)
+                    painter.drawImage(px_x, px_y, picture, 0, 0, px_w, px_h)
                 else:
                     painter.drawImage(draw_x, draw_y, picture)
         if needs_state:

@@ -144,9 +144,14 @@ class QtRowLocation(FragmentLocation):
     def laid_out(self, window: VirtualRowCanvas) -> bool:
         return True
 
-    def destination(self, window: VirtualRowCanvas, fraction: float) -> float:
+    def destination(self, window: VirtualRowCanvas, fraction: float, captured_height: int = 0) -> float:
         rect = window.row_rect(self.row)
-        return window.scroll_y + rect.top() + round(fraction * rect.height())
+        if captured_height > 0 and not window._reflowed:
+            into = round(fraction * captured_height)
+            offset = min(into, max(0, rect.height() - 1)) if into >= 0 else into
+        else:
+            offset = round(fraction * rect.height())
+        return window.scroll_y + rect.top() + offset
 
 
 class QtStickyHeader(HeaderPin, QWidget):
