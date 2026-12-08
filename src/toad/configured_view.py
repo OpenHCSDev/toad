@@ -305,7 +305,7 @@ class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
                 form.finish()
 
 
-class ObjectConfigurationDialog(FormModal[None], DismissibleScreen[None]):
+class ObjectConfigurationDialog(FormModal[None]):
     """The right-click Properties: the view's Settings page in a dialog."""
 
     def __init__(self, view):

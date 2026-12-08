@@ -3,7 +3,6 @@ from textual import containers
 from textual.css.native import Keyword, NativeDeclaration, Percent, Variable
 from textual.css.styles import Styles
 from textual.screen import ModalScreen as NativeModalScreen
-from textual.widget import Widget
 from ui_theme.scheme import BackgroundColour, PrimaryColour
 
 from toad.client.hints import HintHostSurface, OpenContextHintsAction, OpenHintsAction
@@ -33,7 +32,7 @@ class CenteredScreen(CenteredChildren):
 
 
 
-class ShadedScreen(Widget):
+class ShadedScreen(CenteredScreen):
     """The screen beneath shows through a light shade of the background."""
 
     native_theme = (

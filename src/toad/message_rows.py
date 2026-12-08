@@ -224,21 +224,26 @@ class SessionText(RouteHeader):
         return MessageRoute(self.owner, ())
 
 
+class SessionInputHeader:
+    """Incoming session input header: incoming direction and muted `input` sender span."""
+
+    outgoing: ClassVar[bool] = False
+
+    def sender_spans(self) -> tuple[Span, ...]:
+        return (Span("input", MutedRole),)
+
+
 @dataclass(frozen=True)
-class SessionInput(RouteHeader):
+class SessionInput(SessionInputHeader, RouteHeader):
     """Input to a thread's own session that did not come over the bus: typed, a harness
     notification or a delivered prompt. The header says only what is known: it is input."""
 
     owner: str
     timestamp: float
-    outgoing: ClassVar[bool] = False
 
     @property
     def route(self) -> MessageRoute:
         return MessageRoute("", (self.owner,))
-
-    def sender_spans(self) -> tuple[Span, ...]:
-        return (Span("input", MutedRole),)
 
 
 @dataclass(frozen=True)
@@ -258,13 +263,8 @@ class UnboundSessionText(RouteHeader):
 
 
 @dataclass(frozen=True)
-class UnboundSessionInput(UnboundSessionText):
+class UnboundSessionInput(SessionInputHeader, UnboundSessionText):
     """Input to an agent session no thread on the bus is bound to."""
-
-    outgoing: ClassVar[bool] = False
-
-    def sender_spans(self) -> tuple[Span, ...]:
-        return (Span("input", MutedRole),)
 
 
 class Speaker(ABC):

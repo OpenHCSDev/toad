@@ -429,12 +429,7 @@ class MainMenuButton(HeaderButton):
         return self.open_menu
 
     def open_menu(self) -> None:
-        from toad.client.application_actions import ApplicationMenuBranch
-
-        items = [
-            (item, f"{item.title} ▸") if isinstance(item, ApplicationMenuBranch) else item
-            for item in ApplicationAction.menu_tree(self.app)
-        ]
+        items = [item.textual_option() for item in ApplicationAction.menu_tree(self.app)]
         ContextMenu.show(
             self.screen,
             self.region,
@@ -443,21 +438,19 @@ class MainMenuButton(HeaderButton):
             callback=self.chosen,
         )
 
-    async def chosen(self, choice) -> None:
-        from toad.client.application_actions import ApplicationMenuBranch
+    def open_branch(self, branch) -> None:
+        ContextMenu.show(
+            self.screen,
+            self.region,
+            branch.title,
+            [item.textual_option() for item in branch.items],
+            callback=self.chosen,
+        )
 
+    async def chosen(self, choice) -> None:
         if choice is None:
             return
-        if isinstance(choice, ApplicationMenuBranch):
-            ContextMenu.show(
-                self.screen,
-                self.region,
-                choice.title,
-                list(choice.items),
-                callback=self.chosen,
-            )
-            return
-        await invoke(choice.apply, self.app)
+        await choice.activate_in_textual(self, invoke)
 
 
 class ThreeRowHeight:
@@ -567,7 +560,6 @@ class SidebarEdgeGrip(SidebarResizeGrip, CapturedDrag):
 
 class SideBarToggle(
     SidebarToggleFace,
-    SidebarFoldGrip,
     SidebarEdgeGrip,
     MutedText,
     CenteredContent,
@@ -645,16 +637,18 @@ class SideBarToggle(
         return False
 
 
+class HorizontalSidebarHandle(VisibleActions, StepsHorizontalCursor, ColourSelection):
+    """A focusable sidebar handle whose horizontal arrows resize and whose ink follows hover."""
+
+
 class SidebarSlider(
     SidebarExtentTrack,
     MutedText,
     OneRow,
     FillWidth,
     PointerCursor,
-    VisibleActions,
-    StepsHorizontalCursor,
+    HorizontalSidebarHandle,
     CapturedDrag,
-    ColourSelection,
     widgets.Static,
     can_focus=True,
 ):
@@ -767,10 +761,8 @@ class SidebarAction(
 class SidebarResizeHandle(
     SidebarEdgeGrip,
     NoPadding,
-    VisibleActions,
-    StepsHorizontalCursor,
+    HorizontalSidebarHandle,
     StepsVerticalCursor,
-    ColourSelection,
     widgets.Static,
     ToadNode,
     can_focus=True,
@@ -810,10 +802,8 @@ class SidebarResizeHandle(
 
 class BandSplitHandle(
     NoPadding,
-    VisibleActions,
-    StepsHorizontalCursor,
+    HorizontalSidebarHandle,
     CapturedDrag,
-    ColourSelection,
     widgets.Static,
     ToadNode,
     can_focus=True,

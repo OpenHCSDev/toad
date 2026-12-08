@@ -10,7 +10,7 @@ import os
 import shlex
 import shutil
 import subprocess
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -276,7 +276,14 @@ class ViewMenu(MenuBranch):
     branch_title = "View"
 
 
-class BusMenu(MenuBranch):
+class OpensWindow:
+    """An application action whose `apply` opens a window over the app: Settings, the team
+    board, the keymap, a transfer, the bus switcher. Each frontend presents every such window
+    through its one presentation owner (Qt's `PresentedWindow`), so the windows a reader can
+    open are this family's members, read wherever all of them must be checked."""
+
+
+class BusMenu(OpensWindow, MenuBranch):
     branch_title = "Bus"
 
 
@@ -291,12 +298,56 @@ class OpenInMenu(MenuBranch):
         return f"{self.branch_title}: {super().palette_label(app)}"
 
 
+class ApplicationMenuNode(ABC):
+    """One node in ``ApplicationAction.menu_tree``: either a leaf action or a submenu branch."""
+
+    @abstractmethod
+    def to_menu_entry(self, make_leaf) -> object:
+        """Convert this node into a frontend `MenuEntry` via ``make_leaf(command, label)``."""
+
+    @abstractmethod
+    def textual_option(self) -> tuple[ApplicationMenuNode, str]:
+        """Pair of `(choice, display_label)` for Textual's `ContextMenu`."""
+
+    @abstractmethod
+    async def activate_in_textual(self, button, invoke_command) -> None:
+        """Execute a leaf action or open this branch's submenu in Textual."""
+
+
 @dataclass(frozen=True)
-class ApplicationMenuBranch:
+class ApplicationMenuItem(ApplicationMenuNode):
+    """One leaf command in ``ApplicationAction.menu_tree``."""
+
+    command: ApplicationAction
+    label: str
+
+    def to_menu_entry(self, make_leaf) -> object:
+        return make_leaf(self.command, self.label)
+
+    def textual_option(self) -> tuple[ApplicationMenuNode, str]:
+        return (self, self.label)
+
+    async def activate_in_textual(self, button, invoke_command) -> None:
+        await invoke_command(self.command.apply, button.app)
+
+
+@dataclass(frozen=True)
+class ApplicationMenuBranch(ApplicationMenuNode):
     """One auto-discovered nested submenu in ``ApplicationAction.menu_tree``."""
 
     title: str
-    items: tuple[tuple[ApplicationAction, str], ...]
+    items: tuple[ApplicationMenuItem, ...]
+
+    def to_menu_entry(self, make_leaf) -> object:
+        children = tuple(item.to_menu_entry(make_leaf) for item in self.items)
+        return make_leaf.branch(self.title, children)
+
+    def textual_option(self) -> tuple[ApplicationMenuNode, str]:
+        return (self, f"{self.title} ▸")
+
+    async def activate_in_textual(self, button, invoke_command) -> None:
+        del invoke_command
+        button.open_branch(self)
 
 
 class ApplicationAction(DeclaredAction[ClientApplication], InMenu, affix="Action"):
@@ -348,22 +399,21 @@ class ApplicationAction(DeclaredAction[ClientApplication], InMenu, affix="Action
         )
 
     @classmethod
-    def menu_tree(
-        cls, app: ClientApplication
-    ) -> tuple[tuple[ApplicationAction, str] | ApplicationMenuBranch, ...]:
+    def menu_tree(cls, app: ClientApplication) -> tuple[ApplicationMenuNode, ...]:
         """Structured hamburger menu: top-level actions plus auto-discovered nested
         ``MenuBranch`` submenus, ordered by first appearance."""
-        grouped: dict[type[MenuBranch], list[tuple[ApplicationAction, str]]] = {}
-        order: list[tuple[ApplicationAction, str] | type[MenuBranch]] = []
+        grouped: dict[type[MenuBranch], list[ApplicationMenuItem]] = {}
+        order: list[ApplicationMenuItem | type[MenuBranch]] = []
         for command, label in cls.menu(app):
+            leaf = ApplicationMenuItem(command, label)
             branch = MenuBranch.menu_branch.__func__(type(command))
             if branch is None:
-                order.append((command, label))
+                order.append(leaf)
             else:
                 if branch not in grouped:
                     grouped[branch] = []
                     order.append(branch)
-                grouped[branch].append((command, label))
+                grouped[branch].append(leaf)
         return tuple(
             ApplicationMenuBranch(item.branch_title, tuple(grouped[item]))
             if isinstance(item, type) and issubclass(item, MenuBranch)
@@ -371,13 +421,6 @@ class ApplicationAction(DeclaredAction[ClientApplication], InMenu, affix="Action
             for item in order
         )
 
-
-
-class OpensWindow:
-    """An application action whose `apply` opens a window over the app: Settings, the team
-    board, the keymap, a transfer, the bus switcher. Each frontend presents every such window
-    through its one presentation owner (Qt's `PresentedWindow`), so the windows a reader can
-    open are this family's members, read wherever all of them must be checked."""
 
 
 # Declaration order is the order of the menu and the palette.
@@ -424,7 +467,7 @@ class DirectMessagesAction(NavigateMenu, ApplicationAction):
         app.session_navigation.direct_messages()
 
 
-class OpenBusAction(BusMenu, OpensWindow, ApplicationAction):
+class OpenBusAction(BusMenu, ApplicationAction):
     """Connect to this machine's bus or choose another machine."""
 
     title = "Switch bus"
@@ -481,7 +524,7 @@ class ResetZoomAction(ViewMenu, ApplicationAction):
         app.reset_message_font_scale()
 
 
-class TeamAction(BusMenu, OpensWindow, ApplicationAction, declared_name="team"):
+class TeamAction(BusMenu, ApplicationAction, declared_name="team"):
     """Open the live team board, including teammates' orders and original evidence."""
 
     title = "Team board"
@@ -492,7 +535,7 @@ class TeamAction(BusMenu, OpensWindow, ApplicationAction, declared_name="team"):
         await app.open_team_board()
 
 
-class CommsServersAction(BusMenu, OpensWindow, ApplicationAction, declared_name="comms_servers"):
+class CommsServersAction(BusMenu, ApplicationAction, declared_name="comms_servers"):
     """Open the live ZMQ comms server browser showing server status and connected CLIs."""
 
     title = "ZMQ servers"

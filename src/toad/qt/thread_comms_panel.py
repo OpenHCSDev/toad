@@ -47,7 +47,7 @@ from toad.client.menu_entry import MenuEntry
 from toad.client.relationship_row_menu import entry_target
 from toad.client.relationship_tree_state import RelationshipPanel, RelationshipTreeState
 from toad.client.sidebar_filter import SidebarFilter
-from toad.client.sidebar_lines import RelationshipLine
+from toad.client.sidebar_lines import OpensCollapsed, RelationshipLine
 from toad.client.sort_control import RelationshipOrder, ThreadSortForm
 from toad.client.theme_tones import TreeDisclosureHoverToneColour, TreeDisclosureToneColour
 from toad.qt.channel_sort import QtSortButton
@@ -147,7 +147,7 @@ class QtRelationshipEmptyItem(SidebarItem):
         self.draw("", text, "", "")
 
 
-class QtRelationshipItem(RelationshipLine, ConversationRow):
+class QtRelationshipItem(OpensCollapsed, RelationshipLine, ConversationRow):
     """One relationship row in the Comms tree, sharing `RelationshipLine.menu_entries` (Open,
     Copy name, Shadow toggle) and `ConversationRow` (alternating tones, waving name, hints,
     elided multiline detail, incremental `KeptLines` updates)."""
@@ -159,20 +159,19 @@ class QtRelationshipItem(RelationshipLine, ConversationRow):
         super().__init__(entry_target(entry))
         self.key = entry.target
 
-    def opens_expanded(self) -> bool:
-        return False
-
     def activate(self, window: ClientApplication) -> None:
         del window
         if self.available:
             self.menu_tree.panel.open_relationship_row(self.group, self.entry)
 
+    def copy_relationship_into(self, target: QtRelationshipItem) -> None:
+        target.group = self.group
+        target.entry = self.entry
+        target.available = self.available
+        target.target = self.target
+
     def take(self, line: SidebarItem) -> None:
-        if isinstance(line, QtRelationshipItem):
-            self.group = line.group
-            self.entry = line.entry
-            self.available = line.available
-            self.target = line.target
+        line.copy_relationship_into(self)
         super().take(line)
 
 
@@ -332,11 +331,7 @@ class QtThreadCommsPanel(RelationshipPanel, SessionPanel, QScrollArea, metaclass
         self._app = app
         self._search = search
         search.subscribe(lambda _text: self._reapply_search())
-        self._states: dict[SessionIdentity, RelationshipTreeState] = {}
-        self._snapshots: dict[SessionIdentity, tuple[object, ThreadCommsSnapshot]] = {}
-        self._snapshot: ThreadCommsSnapshot | None = None
-        self._snapshot_identity: SessionIdentity | None = None
-        self._revision: object = None
+        self.init_relationship_panel()
         self._refresh_task: asyncio.Task | None = None
         self._check_columns = 0
 
@@ -430,6 +425,9 @@ class QtThreadCommsPanel(RelationshipPanel, SessionPanel, QScrollArea, metaclass
         self._relayout_checks()
         self._tree.fit_rows()
 
+    def sidebar_controls(self) -> tuple[QWidget, ...]:
+        return (self.sort,)
+
     def bind(self, view) -> None:
         """Follow ``view``: the head reads its thread again, then apply any cached snapshot
         for this thread immediately so reopening the right sidebar never flashes 'No thread'
@@ -437,11 +435,9 @@ class QtThreadCommsPanel(RelationshipPanel, SessionPanel, QScrollArea, metaclass
         self.head.identity_changed(view.thread_identity)
         super().bind(view)
         identity = self.thread_identity
-        cached = self._snapshots.get(identity)
+        cached = self.cached_relationship_snapshot(identity)
         if cached is not None:
-            self._revision, snapshot = cached
-            self._snapshot_identity = identity
-            self._apply(snapshot)
+            self._apply(cached)
         elif identity != self._snapshot_identity and self._snapshot is None:
             # Avoid flashing stale "No thread" text during the open slide while loading a real thread.
             self._context.setText("Loading relationships…")
@@ -488,29 +484,23 @@ class QtThreadCommsPanel(RelationshipPanel, SessionPanel, QScrollArea, metaclass
             self._refresh_task = None
 
     async def _refresh_owner(self, identity) -> None:
-        app = self._app
-        service = await self.observed_source(app.coordination_access, app.preparation, identity.root_path)
-        if service is None or identity != self.thread_identity:
-            return
-        revision = await app.preparation.run_thread(service.wire_revision)
-        if identity == self._snapshot_identity and revision == self._revision:
-            if self._snapshot is not None:
-                self._tree.present_snapshot(self._snapshot, self._search)
-            return
-        snapshot = await app.preparation.run_thread(service.relationships, identity.thread_name())
-        if identity != self.thread_identity:
-            return
-        self._snapshot_identity = identity
-        self._revision = revision
-        self._snapshots[identity] = (revision, snapshot)
-        if len(self._snapshots) > 32:
-            self._snapshots.pop(next(iter(self._snapshots)))
+        await self.refresh_relationship_owner(
+            self._app.coordination_access,
+            self._app.preparation,
+            identity,
+            still_current=lambda: identity == self.thread_identity,
+        )
+
+    def reapply_unchanged_snapshot(self, snapshot: ThreadCommsSnapshot) -> None:
+        self._tree.present_snapshot(snapshot, self._search)
+
+    async def apply_relationship_snapshot(
+        self, snapshot: ThreadCommsSnapshot, *, still_current
+    ) -> None:
         self._apply(snapshot)
 
     def show_source_unavailable(self, text: str) -> None:
-        self._snapshot = None
-        self._snapshot_identity = None
-        self._revision = None
+        self.clear_relationship_snapshot()
         self._context.setText(text)
         self._shadow_button.setText(self.shadow_button_label(None))
         self._shadow_button.setEnabled(False)

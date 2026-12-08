@@ -74,7 +74,7 @@ class GoalCancel(DismissButton, GoalEditButton):
     """Leaves the objective as it was."""
 
 
-class GoalEdit(TakesInputContract, GoalEditorMentions, Confirms, ShadedScreen, CenteredScreen, CoreEventReceiver,
+class GoalEdit(TakesInputContract, GoalEditorMentions, Confirms, ShadedScreen, CoreEventReceiver,
                DismissibleScreen[None]):
     AUTO_FOCUS = "ChannelTextArea"
 

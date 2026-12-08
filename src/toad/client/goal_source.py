@@ -79,9 +79,6 @@ class CommsGoalSource(
     def matches_agent(self, agent) -> bool:
         return agent is self
 
-    def invalidate_observation(self, observation) -> None:
-        observation.schedule(self)
-
     def presentation_changed(self, observation) -> None:
         """Core announces a goal change as a change of its thread's presentation."""
         observation.invalidate()

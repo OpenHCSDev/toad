@@ -12,11 +12,11 @@ from textual.widgets import Static
 from toad.client.branch_view import BranchView
 from toad.client.question_form import QuestionForm
 from toad.client.sidebar_lines import MemberGroupLine
-from toad.client.thread_branch import BranchLine
+from toad.client.thread_branch import BranchGroupMember, BranchLine
 from toad.native_style import AutoHeight, NoPadding, PointerCursor
 from toad.tone_paint import AlternatingTone
 from toad.widget_actions import Activates
-from toad.widgets.keyed_rows import WidgetKeyedRows
+from toad.widgets.keyed_rows import PlacedWidgetKeyedRows
 from toad.widgets.selection import HoverSelection
 from toad.widgets.sidebar_tree import DetailedRow, Disclosure, TargetTree
 
@@ -79,20 +79,12 @@ class BranchTextRow(BranchRow, DetailedRow, NoPadding, PointerCursor, HoverSelec
         """A row that heads nothing has no members to show."""
 
 
-class BranchGroupRow(MemberGroupLine, BranchTextRow, shows=(BranchGroup,)):
+class BranchGroupRow(BranchGroupMember, MemberGroupLine, BranchTextRow, shows=(BranchGroup,)):
     """One kind of thing the thread heads, over the members its group lists."""
-
-    @classmethod
-    def shown_in(cls, node: BranchGroup, strip: BranchTree) -> bool:
-        return bool(node.members())
 
     @classmethod
     def row_key(cls, node: BranchGroup) -> str:
         return node.label
-
-    @classmethod
-    def nodes(cls, node: BranchGroup) -> tuple[object, ...]:
-        return node.members()
 
     @classmethod
     def open_for(cls, node: BranchGroup, tree: BranchTree) -> bool:
@@ -156,7 +148,7 @@ class BranchFailureRow(BranchTextRow, shows=(BaseException,)):
         self.draw("What it runs could not be read", str(node).partition("\n")[0], str(node))
 
 
-class BranchMembers(WidgetKeyedRows[tuple[type, str]]):
+class BranchMembers(PlacedWidgetKeyedRows[tuple[type, str]]):
     """The rows of one thread's branch, kept by kind and key through every redraw."""
 
     def __init__(self, tree: BranchTree) -> None:
@@ -184,9 +176,6 @@ class BranchMembers(WidgetKeyedRows[tuple[type, str]]):
         """Draw a row that is mounted: its ink and its tones are the app's."""
         if key in self.shown and key in self.rows:
             self.rows[key].present(self.shown[key][0], self.member_container)
-
-    def place_row(self, row: BranchRow, index: int) -> None:
-        row.place(index)
 
 
 class BranchTree(AutoHeight, TargetTree):

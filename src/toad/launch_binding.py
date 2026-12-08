@@ -7,6 +7,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from collections.abc import Callable
 from functools import partial
+from operator import attrgetter
 from time import time_ns
 
 from agent_comms.projects.checkouts import Checkout
@@ -18,6 +19,7 @@ from toad.client.agent_schema import AgentDefinition
 from toad.client.agents import read_agents
 from toad.client.db import DB
 from toad.core import session_requests
+from toad.core.input_events import UserInputSubmitted
 from toad.core.link_context_changed import CoreEventStream
 from toad.surface_binding import SurfaceBinding
 from toad.thread_identity import SessionIdentity
@@ -55,6 +57,56 @@ class AgentConversation(metaclass=AbstractHooksMeta):
         """No agent to start: show the shell's info and take input."""
         self.show_agent_info(self.operational_sources.agent_info(self))
         self.session_ready()
+
+    def take_initial_prompt(self) -> str | None:
+        """Transfer pending launch prompt to its consumer once."""
+        prompt, self._initial_prompt = self._initial_prompt, None
+        return prompt
+
+    @staticmethod
+    def initial_prompt_submission(prompt: str) -> UserInputSubmitted:
+        """Parse leading `!` shell prefix once for every frontend's initial prompt."""
+        if prompt.startswith("!"):
+            return UserInputSubmitted(prompt[1:], shell=True)
+        return UserInputSubmitted(prompt, shell=False)
+
+    def session_ready_guard(self) -> Callable[[], bool]:
+        """Return a check answering whether this view is still bound to the same transcript."""
+        return lambda: True
+
+    async def present_welcome_note(self, text: str) -> None:
+        """Present the bound agent's welcome note to the reader."""
+
+    def focus_session_model_choice(self) -> None:
+        """Focus the model chooser when the bound agent requires selecting a model first."""
+        self.focus_model_choice()
+
+    def submit_initial_prompt(self, event: UserInputSubmitted) -> None:
+        """Dispatch the launch's initial prompt once the session can take input."""
+        raise NotImplementedError
+
+    def session_ready(self) -> None:
+        """The agent (or shell) can take input: show any welcome once, focus the model chooser
+        if required, then dispatch the launch's initial prompt."""
+        self.run_worker(self._complete_session_ready, group="session-ready", exclusive=False)
+
+    async def _complete_session_ready(self) -> None:
+        still_bound = self.session_ready_guard()
+        if not still_bound():
+            return
+        if self._native_agent_started_here:
+            self._native_agent_started_here = False
+            welcome = self.launch.selected_agent(None, attrgetter("welcome"))
+            if welcome:
+                await self.present_welcome_note(welcome)
+                if not still_bound():
+                    return
+        if self.agent_binding.configuration.model.requires_selection:
+            self.focus_session_model_choice()
+            return
+        prompt = self.take_initial_prompt()
+        if prompt:
+            self.submit_initial_prompt(self.initial_prompt_submission(prompt))
 
     @abstractmethod
     def defer_agent_start(self) -> None:

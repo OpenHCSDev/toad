@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from abc import abstractmethod
 import asyncio
-from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
@@ -44,12 +43,7 @@ from toad.qt.metrics import delete_layout_widgets
 from toad.qt.sidebar_panel import QtPanelEntry, QtPanelMenu, QtSidebarShell
 from toad.thread_identity import SessionIdentity
 from toad.thread_sidebar_declarations import (
-    ChangesSidebarPanel,
-    CommsSidebarPanel,
-    ContextSidebarPanel,
-    PlanSidebarPanel,
     ProjectSidebarPanel,
-    TerminalSidebarPanel,
     ThreadSidebarContents,
     ThreadSidebarPanel,
 )
@@ -203,27 +197,18 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
         self.menu = QtPanelMenu(SidebarState())
         super().__init__(self._search, self.menu, app.action_keys, parent)
 
-        # Build and import each roster panel lazily on first access so app startup and
-        # collapsed-sidebar tab switches never import or lay out six hidden panel trees.
-        builders: dict[type[ThreadSidebarPanel], tuple[str, Callable[[QWidget], tuple[QWidget, ...]] | None]] = {
-            CommsSidebarPanel: ("thread_comms_panel", lambda panel: (panel.sort,)),
-            PlanSidebarPanel: ("plan_panel", None),
-            ProjectSidebarPanel: ("project_panel", None),
-            ChangesSidebarPanel: ("changes_panel", None),
-            TerminalSidebarPanel: ("terminal_panel", None),
-            ContextSidebarPanel: ("context_panel", None),
-        }
-        # A family member with no Qt body is a missing port: building the pane fails on it.
+        # Build and import each roster panel lazily on first access directly from
+        # `ThreadSidebarPanel` so a new declared panel joins Qt automatically without
+        # mirroring the roster in a second mapping.
         self._roster_by_type: dict[type[ThreadSidebarPanel], QtPanelEntry] = {}
         roster: list[QtPanelEntry] = []
         for panel_type in ThreadSidebarPanel.members_with(ThreadSidebarPanel):
-            module_name, controls_of = builders[panel_type]
             entry = QtPanelEntry(
                 panel_type.panel_spec(),
-                partial(self._build_sidebar_panel, module_name),
+                partial(self._build_sidebar_panel, panel_type.qt_panel_module()),
                 (),
                 panel_type,
-                controls_of=controls_of,
+                controls_of=lambda panel: panel.sidebar_controls(),
             )
             self._roster_by_type[panel_type] = entry
             roster.append(entry)
@@ -231,30 +216,6 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
 
     def _build_sidebar_panel(self, module_name: str) -> QWidget:
         return DeferredSidebarPanel.member_named(module_name).build(self)
-
-    @property
-    def _comms_panel(self):
-        return self._roster_by_type[CommsSidebarPanel].widget
-
-    @property
-    def _plan_panel(self):
-        return self._roster_by_type[PlanSidebarPanel].widget
-
-    @property
-    def _project_panel(self):
-        return self._roster_by_type[ProjectSidebarPanel].widget
-
-    @property
-    def _changes_panel(self):
-        return self._roster_by_type[ChangesSidebarPanel].widget
-
-    @property
-    def _terminal_panel(self):
-        return self._roster_by_type[TerminalSidebarPanel].widget
-
-    @property
-    def _context_panel(self):
-        return self._roster_by_type[ContextSidebarPanel].widget
 
     def show_project(self, path: Path) -> None:
         self._project_path = path
@@ -272,19 +233,9 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
             return
         listed = view is self._view and bool(self.menu.entries)
         self._view, self._shown_revision = view, revision
-        for panel_type in (
-            CommsSidebarPanel,
-            PlanSidebarPanel,
-            ChangesSidebarPanel,
-            TerminalSidebarPanel,
-            ContextSidebarPanel,
-        ):
-            entry = self._roster_by_type[panel_type]
+        for entry in self._roster:
             if entry.built():
                 entry.widget.bind(view)
-        project_entry = self._roster_by_type[ProjectSidebarPanel]
-        if project_entry.built():
-            project_entry.widget.show_project((view.view_project() or self.app.project_dir).path)
         if listed:
             return
         self._release_view_entries()
@@ -347,7 +298,6 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
         )
 
     def present(self) -> None:
-        for panel_type in (CommsSidebarPanel, ChangesSidebarPanel, ContextSidebarPanel):
-            entry = self._roster_by_type[panel_type]
+        for entry in self._roster:
             if entry.built():
                 entry.widget.present()

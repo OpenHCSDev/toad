@@ -185,7 +185,31 @@ class ChangesPanelView:
         return result
 
     def present_changes(self, changes: CheckoutChanges) -> None:
-        """Render ``changes`` in the concrete frontend widget."""
+        """Compute toolkit-neutral rows/labels once and hand them to the frontend."""
+        file_rows = [("", f"All changed files ({len(changes.files)})")]
+        selected_row = 0
+        for idx, entry in enumerate(changes.files, start=1):
+            file_rows.append((entry.path, self.format_file_row(entry)))
+            if entry.path == changes.selected_path:
+                selected_row = idx
+        self.apply_changes_presentation(
+            changes,
+            header=self.format_header(changes),
+            file_rows=tuple(file_rows),
+            selected_row=selected_row,
+            diff_text=self.format_diff_placeholder(changes),
+        )
+
+    def apply_changes_presentation(
+        self,
+        changes: CheckoutChanges,
+        *,
+        header: str,
+        file_rows: tuple[tuple[str, str], ...],
+        selected_row: int,
+        diff_text: str,
+    ) -> None:
+        """Render prepared changes strings and rows in the concrete frontend widget."""
 
     def present_changes_error(self, message: str) -> None:
         """Surface a read or git action failure in the concrete frontend widget."""

@@ -127,9 +127,6 @@ class QtMailboxView(QtThreadView, BoundSources):
 
     # ---- session_navigation.bind_opened hooks ----
 
-    def view_project(self) -> Checkout:
-        return self.project
-
     def bind_project(self, project: Checkout) -> None:
         """`session_navigation.bind_opened` calls `view.bind_project(project)`;
         mirrors `MainScreen.bind_project` at `screens/main.py:520`."""

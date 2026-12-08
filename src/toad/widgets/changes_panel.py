@@ -157,18 +157,24 @@ class ChangesPanel(ChangesPanelView, SidebarPanelWidget, Vertical):
             group="changes-action",
         )
 
-    def present_changes(self, changes: CheckoutChanges) -> None:
+    def apply_changes_presentation(
+        self,
+        changes: CheckoutChanges,
+        *,
+        header: str,
+        file_rows: tuple[tuple[str, str], ...],
+        selected_row: int,
+        diff_text: str,
+    ) -> None:
         if not self.is_mounted:
             return
-        self.query_one("#changes-header", Static).update(self.format_header(changes))
+        self.query_one("#changes-header", Static).update(header)
         options = self.query_one("#changes-files", OptionList)
         options.clear_options()
-        self._file_paths = [""]
-        options.add_option(Option(f"All changed files ({len(changes.files)})"))
-        for entry in changes.files:
-            self._file_paths.append(entry.path)
-            options.add_option(Option(self.format_file_row(entry)))
-        self.query_one("#changes-diff", Static).update(self.format_diff_placeholder(changes))
+        self._file_paths = [path for path, _label in file_rows]
+        for _path, label in file_rows:
+            options.add_option(Option(label))
+        self.query_one("#changes-diff", Static).update(diff_text)
 
     def present_changes_error(self, message: str) -> None:
         if self.is_mounted:

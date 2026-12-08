@@ -1,4 +1,6 @@
 """Shared rendering of the owning ANSI model; no terminal process lifetime."""
+from __future__ import annotations
+
 from dataclasses import dataclass
 
 from textual.geometry import Region, Size
@@ -7,14 +9,20 @@ from toad.ansi import BufferRepaint, TerminalDamage, TerminalRepaint
 
 
 @dataclass(frozen=True)
-class BufferBand(BufferRepaint):
-    """One buffer's rows in a terminal view: its whole band, and where its folded lines sit."""
+class ProjectedViewport:
+    """Shared viewport slice state read by both whole-viewport and per-buffer repaints."""
 
-    projection: "TerminalStateProjection"
-    whole_region: Region
-    line_offset: int
+    projection: TerminalStateProjection
     scroll_y: int
     visible_lines: frozenset[int]
+
+
+@dataclass(frozen=True)
+class BufferBand(ProjectedViewport, BufferRepaint):
+    """One buffer's rows in a terminal view: its whole band, and where its folded lines sit."""
+
+    whole_region: Region
+    line_offset: int
     width: int
 
     def whole(self) -> None:
@@ -31,12 +39,8 @@ class BufferBand(BufferRepaint):
 
 
 @dataclass(frozen=True)
-class ViewportRepaint(TerminalRepaint):
+class ViewportRepaint(ProjectedViewport, TerminalRepaint):
     """A terminal view at one scroll position, repainting what a write damaged."""
-
-    projection: "TerminalStateProjection"
-    scroll_y: int
-    visible_lines: frozenset[int]
 
     def repaint_all(self) -> None:
         self.projection.refresh()
@@ -47,12 +51,12 @@ class ViewportRepaint(TerminalRepaint):
         scrollback_height = state.scrollback_buffer.height
         alternate_height = state.alternate_buffer.height
         return (
-            BufferBand(self.projection, Region(0, 0, width, scrollback_height),
-                       0, self.scroll_y, self.visible_lines, width),
-            BufferBand(self.projection,
+            BufferBand(self.projection, self.scroll_y, self.visible_lines,
+                       Region(0, 0, width, scrollback_height), 0, width),
+            BufferBand(self.projection, self.scroll_y, self.visible_lines,
                        Region(0, scrollback_height - self.scroll_y, width,
                               scrollback_height + alternate_height),
-                       scrollback_height, self.scroll_y, self.visible_lines, width),
+                       scrollback_height, width),
         )
 
 

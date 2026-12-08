@@ -25,7 +25,7 @@ class NoPlan(Static):
         self.styles.text_style = Style(dim=True, italic=True)
 
 
-class PlanStatusCell(Widget):
+class PlanStatusCell(PrimaryText, Widget):
     """A cell of one plan entry shows as strongly as that entry's status says."""
 
     status: type[PlanStatus]
@@ -35,7 +35,7 @@ class PlanStatusCell(Widget):
         self.styles.opacity = self.status.opacity
 
 
-class PlanMarker(PrimaryText, PlanStatusCell, Static):
+class PlanMarker(PlanStatusCell, Static):
     ALLOW_SELECT = False
 
     def __init__(self, status: type[PlanStatus], marker: str) -> None:
@@ -43,7 +43,7 @@ class PlanMarker(PrimaryText, PlanStatusCell, Static):
         super().__init__(Content(marker))
 
 
-class PlanText(PrimaryText, PlanStatusCell, StrikeText):
+class PlanText(PlanStatusCell, StrikeText):
 
     def __init__(self, entry: PlanItem) -> None:
         self.status = entry.status

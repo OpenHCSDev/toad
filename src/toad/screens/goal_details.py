@@ -59,7 +59,7 @@ class GoalDetailsClose(SpacedAbove, DockedBottom, DismissButton):
     """Its look is its bases."""
 
 
-class GoalDetails(ShadedScreen, CenteredScreen, SourceModal):
+class GoalDetails(SourceModal):
     AUTO_FOCUS = "GoalDocument"
 
     def __init__(self, view: GoalView, *, history: RecordedGoalHistory):

@@ -112,9 +112,6 @@ class QtInteractiveDialog(
     def submit(self) -> None:
         self.commit_dialog()
 
-    def dismiss_control(self) -> None:
-        self.cancel_dialog()
-
     def present_dialog(self, spec: DialogSpec) -> None:
         self._clear_body()
         self._title.setText(spec.title)

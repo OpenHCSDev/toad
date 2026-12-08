@@ -221,8 +221,15 @@ class LinkTapHighlight(TapHighlight):
         return _href_selections(document, self.href, bg, fg)
 
 
+class PinnableTapHighlight(TapHighlight):
+    """Tap highlight that may remain pinned on the sticky header."""
+
+    def may_pin(self) -> bool:
+        return True
+
+
 @dataclass(frozen=True, slots=True)
-class HeaderTapHighlight(TapHighlight):
+class HeaderTapHighlight(PinnableTapHighlight):
     """Invert a tapped message's header divider — every wrapped header line and the flanking
     `<hr>` horizontal bars — wherever that header is drawn: its row, the pinned header, or
     first one and then the other when the tap's own collapse or expand moves it."""
@@ -235,9 +242,6 @@ class HeaderTapHighlight(TapHighlight):
 
     def on_pinned(self, index: int, top_page) -> bool:
         return top_page.message == self.message
-
-    def may_pin(self) -> bool:
-        return True
 
     def invalidate_in(self, window) -> None:
         for row, fragment in enumerate(window.model_rows.fragments):
@@ -289,16 +293,13 @@ class RowTapTarget(TapHighlight):
             window.update_row(row)
 
 
-class PinnedTapTarget(TapHighlight):
+class PinnedTapTarget(PinnableTapHighlight):
     """Tap target located on a pinned sticky header."""
 
     index: int
 
     def on_pinned(self, index: int, top_page) -> bool:
         return index == self.index
-
-    def may_pin(self) -> bool:
-        return True
 
     def invalidate_in(self, window) -> None:
         window.sticky_header.update()

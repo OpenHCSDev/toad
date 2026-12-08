@@ -87,9 +87,6 @@ class QtAcpSessionView(
 
     # ---- AgentOrigin: what the launch reads of the session it attaches to ----
 
-    def view_project(self) -> Checkout:
-        return self.project
-
     @property
     def is_current(self) -> bool:
         return self.is_current_session
@@ -115,21 +112,11 @@ class QtAcpSessionView(
             return self.session_details.name.display
         return self.launch.selected_agent("agent", lambda agent: agent.name)
 
-    def session_ready(self) -> None:
-        """The agent can take input: its welcome shows once, then the launch's first
-        prompt is sent (Textual's `Conversation.session_ready`)."""
-        if self._native_agent_started_here:
-            self._native_agent_started_here = False
-            welcome = self.launch.selected_agent(None, lambda agent: agent.welcome)
-            if welcome:
-                self.run_worker(lambda: self.present_help_note(welcome), group="welcome")
-        if self.agent_binding.configuration.model.requires_selection:
-            self.focus_model_choice()
-            return
-        prompt, self._initial_prompt = self._initial_prompt, None
-        if prompt:
-            event = UserInputSubmitted(prompt, shell=False)
-            self.run_worker(lambda: self.submissions.submit(event), group="submit", exclusive=False)
+    async def present_welcome_note(self, text: str) -> None:
+        await self.present_help_note(text)
+
+    def submit_initial_prompt(self, event: UserInputSubmitted) -> None:
+        self.run_worker(lambda: self.submissions.submit(event), group="submit", exclusive=False)
 
     @property
     def model_history_scope(self) -> str:

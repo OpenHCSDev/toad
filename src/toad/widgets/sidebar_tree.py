@@ -59,7 +59,7 @@ from ui_theme.effects import NEW_MESSAGE
 
 from toad.widgets.selection import HoverSelection, ViewLabel
 from toad.core_event_carrier import CoreEventReceiver
-from toad.widgets.keyed_rows import WidgetKeyedRows
+from toad.widgets.keyed_rows import PlacedWidgetKeyedRows
 from toad.navigation_target import NavigationTarget
 from toad.sidebar_model_view import SidebarModelView
 from toad.widgets.comms_menu import ActionMenu
@@ -326,7 +326,7 @@ class RowReconciliation:
         return row
 
 
-class SidebarGroup[RowT: "ListedRow"](MemberGroupLine, MemberRows[str], TargetRows["CommsRow"], WidgetKeyedRows[str], VerticalGroup):
+class SidebarGroup[RowT: "ListedRow"](MemberGroupLine, MemberRows[str], TargetRows["CommsRow"], PlacedWidgetKeyedRows[str], VerticalGroup):
     """A common header/disclosure and optional bounded member viewport."""
 
     leading_segments: tuple[HeaderSegment, ...] = (Disclosure(),)
@@ -456,9 +456,6 @@ class SidebarGroup[RowT: "ListedRow"](MemberGroupLine, MemberRows[str], TargetRo
 
     def update_row(self, key: str, row: RowT) -> None:
         self.show_member(key, row)
-
-    def place_row(self, row: RowT, index: int) -> None:
-        row.place(index)
 
     @property
     @abstractmethod

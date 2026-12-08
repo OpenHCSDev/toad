@@ -532,20 +532,40 @@ class ANSIClear(ANSICommand):
 
 @rich.repr.auto
 @dataclass(frozen=True, slots=True)
-class ANSIScrollMargin(ANSICommand):
-    """Set the scroll margin."""
+class ScrollMargin:
+    """Margins at the top and bottom of a window that won't scroll."""
 
     top: int | None = None
+    """Margin at the top (in lines), or `None` for no scroll margin set."""
     bottom: int | None = None
+    """Margin at the bottom (in lines), or `None` for no scroll margin set."""
 
     def __rich_repr__(self) -> rich.repr.Result:
         yield self.top
         yield self.bottom
 
+    def get_line_range(self, height: int) -> tuple[int, int]:
+        """Get the scrollable line range (inclusive).
+
+        Args:
+            height: terminal height.
+
+        Returns:
+            A tuple of the (exclusive) top and bottom line numbers that scroll.
+        """
+        return (
+            self.top or 0,
+            height - 1 if self.bottom is None else self.bottom,
+        )
+
+
+@rich.repr.auto
+@dataclass(frozen=True, slots=True)
+class ANSIScrollMargin(ScrollMargin, ANSICommand):
+    """Set the scroll margin."""
+
     async def apply(self, state: TerminalState) -> None:
-        top = self.top
-        bottom = self.bottom
-        state.buffer.scroll_margin = ScrollMargin(top, bottom)
+        state.buffer.scroll_margin = ScrollMargin(self.top, self.bottom)
         # Setting the scroll margins moves the cursor to (1, 1)
         buffer = state.buffer
         state._line_updated(buffer, buffer.cursor_line)
@@ -1056,34 +1076,6 @@ class LineRecord:
             else:
                 spans.append(span)
         self.content.spans = spans
-
-
-@rich.repr.auto
-class ScrollMargin(NamedTuple):
-    """Margins at the top and bottom of a window that won't scroll."""
-
-    top: int | None = None
-    """Margin at the top (in lines), or `None` for no scroll margin set."""
-    bottom: int | None = None
-    """Margin at the bottom (in lines), or `None` for no scroll margin set."""
-
-    def __rich_repr__(self) -> rich.repr.Result:
-        yield self.top
-        yield self.bottom
-
-    def get_line_range(self, height: int) -> tuple[int, int]:
-        """Get the scrollable line range (inclusive).
-
-        Args:
-            height: terminal height.
-
-        Returns:
-            A tuple of the (exclusive) top and bottom line numbers that scroll.
-        """
-        return (
-            self.top or 0,
-            height - 1 if self.bottom is None else self.bottom,
-        )
 
 
 class BufferRepaint(ABC):

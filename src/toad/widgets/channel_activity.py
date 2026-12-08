@@ -13,17 +13,15 @@ from toad.client.channel_scope import ConversationChannel, OwnChannel
 from toad.client.conversation import ConversationKind
 from toad.client.session_tracker import SidebarState
 from toad.client.sidebar_filter import MemberSearchField, SidebarFilter
+from toad.client.sidebar_lines import OpensCollapsed
 from toad.native_style import AutoHeight
 from toad.sidebar_changes import AllSidebarRows
 from toad.widgets.comms_sidebar import ChannelHeaderRow, ChannelTree
 from toad.widgets.side_bar import SidebarSearch
 
 
-class ClosedChannelHeaderRow(ChannelHeaderRow):
+class ClosedChannelHeaderRow(OpensCollapsed, ChannelHeaderRow):
     """A channel's header in a bar: one compact row until opened."""
-
-    def opens_expanded(self) -> bool:
-        return False
 
 
 class SelectedChannelHeaderRow(ClosedChannelHeaderRow):

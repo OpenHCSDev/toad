@@ -176,11 +176,29 @@ class PresentedWindow:
         goes where its presentation places it over the app window."""
         self._presentation.place(self, self._presentation_host)
 
+    def filter_list_controls(self) -> tuple[QWidget, object] | None:
+        """Optional `(input_widget, results_list)` pair whose Up/Down/Escape keys navigate the list."""
+        return None
+
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 (Qt override)
-        """The app window resized or turned while this window shows: place it again."""
+        """The app window resized or turned while this window shows: place it again.
+        Dialogs exposing `filter_list_controls()` also route Up/Down/Escape from their input."""
         if (watched is self._presentation_host and self.isVisible() and self._presentation is not None
                 and event.type() in (QEvent.Type.Resize, QEvent.Type.Move)):
             self._presentation.place(self, watched)
+        controls = self.filter_list_controls()
+        if controls is not None and watched is controls[0] and event.type() == QEvent.Type.KeyPress:
+            results = controls[1]
+            key = event.key()  # type: ignore[attr-defined]
+            if key == Qt.Key.Key_Down and results.count():
+                results.setCurrentRow(min(results.currentRow() + 1, results.count() - 1))
+                return True
+            if key == Qt.Key.Key_Up and results.count():
+                results.setCurrentRow(max(results.currentRow() - 1, 0))
+                return True
+            if key == Qt.Key.Key_Escape:
+                self.reject()
+                return True
         return super().eventFilter(watched, event)
 
     def keyPressEvent(self, event) -> None:  # noqa: N802 (Qt override)

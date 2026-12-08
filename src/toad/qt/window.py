@@ -236,7 +236,7 @@ class QtTabAt(TabElement):
     mode_name: str
 
 
-class QtWelcomeOrigin(HomeSessionOrigin, HomeNavigation):
+class QtWelcomeOrigin(HomeSessionOrigin):
     """Standalone origin for Qt's welcome tab: Qt's `Welcome` widget cannot inherit
     `ProjectSessionOrigin` itself because `SessionOrigin`'s `AbstractHooksMeta` clashes
     with QWidget's shiboken6 metaclass, so the origin is a sibling object the window
@@ -608,7 +608,7 @@ PRESENCE_TRANSITIONS: dict[Qt.ApplicationState, Callable[[ApplicationPresence, Q
 }
 
 
-class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, HintHostSurface, QtWorkspaceFrame, QtCommsHost, ScreenWideWindow, QWidget, metaclass=PyQtWidgetMeta):
+class QtToadApp(ClientApplication, LayoutFollower, HintHostSurface, QtWorkspaceFrame, QtCommsHost, ScreenWideWindow, QWidget, metaclass=PyQtWidgetMeta):
     """The shared client application on Qt, over the Core its connection selects: the threads,
     and a tab per open conversation; the bar under them is Toad's: the menu button, back
     and forward through the visit history, and the tabs."""
@@ -1676,7 +1676,6 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         """Project ``ApplicationAction.menu_tree(self)`` into compact nested ``MenuEntry``
         rows. Keys are shown from the action's declared binding; descriptions live on hover
         tooltips instead of widening every menu row."""
-        from toad.client.application_actions import ApplicationMenuBranch
 
         def leaf_entry(command, label: str) -> MenuEntry:
             declaration = type(command)
@@ -1688,15 +1687,10 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
                 description=command.description(),
             )
 
-        entries: list[MenuEntry] = []
-        for item in ApplicationAction.menu_tree(self):
-            if isinstance(item, ApplicationMenuBranch):
-                children = tuple(leaf_entry(cmd, lbl) for cmd, lbl in item.items)
-                entries.append(MenuEntry(label=item.title, run=lambda: None, children=children))
-            else:
-                command, label = item
-                entries.append(leaf_entry(command, label))
-        return tuple(entries)
+        leaf_entry.branch = lambda title, children: MenuEntry(
+            label=title, run=lambda: None, children=children
+        )
+        return tuple(item.to_menu_entry(leaf_entry) for item in ApplicationAction.menu_tree(self))
 
     def run_menu_action(self, work) -> None:
         """Schedule a menu command on this app's tracked MenuActionRun lane."""

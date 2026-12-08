@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 from abc import abstractmethod
+from typing import Self
 
 from agent_comms.acp_extension import TurnChangedUpdate
 from agent_comms.messaging.revision_views import StoresView
@@ -27,7 +28,7 @@ from toad.client.connection import FailedObservation, Observing
 from toad.client.sidebar_state import EMPTY
 from toad.client.subscribers import CallbackSubscription, SidebarSubscriber
 from toad.client.branch_view import BranchView
-from toad.client.thread_branch import BranchLine, BranchObservation
+from toad.client.thread_branch import BranchGroupMember, BranchLine, BranchObservation
 from toad.private_native_cursor import HiddenCursorStatus
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.sidebar_tree import (
@@ -70,8 +71,12 @@ class StatusDetailLine(SidebarItem):
 class StripLine(BranchLine, SidebarItem, metaclass=PyQtWidgetMeta):
     """The lines a thread's bar draws for its branch."""
 
+    @classmethod
+    def for_node(cls, node: object, strip: ThreadStrip) -> Self:
+        return cls(node)
 
-class BranchGroupLine(StripLine, GroupItem, shows=(BranchGroup,)):
+
+class BranchGroupLine(BranchGroupMember, StripLine, GroupItem, shows=(BranchGroup,)):
     """One kind of thing the thread heads, over the members its group lists."""
 
     def __init__(self, node: BranchGroup) -> None:
@@ -79,18 +84,6 @@ class BranchGroupLine(StripLine, GroupItem, shows=(BranchGroup,)):
         self.key = node.label
         self.has_live = bool(node.live)
         self.draw("", node.label, node.summary(), "")
-
-    @classmethod
-    def shown_in(cls, node: BranchGroup, strip: ThreadStrip) -> bool:
-        return bool(node.members())
-
-    @classmethod
-    def for_node(cls, node: BranchGroup, strip: ThreadStrip) -> BranchGroupLine:
-        return cls(node)
-
-    @classmethod
-    def nodes(cls, node: BranchGroup) -> tuple[object, ...]:
-        return node.members()
 
     def placed(self) -> None:
         super().placed()
@@ -106,10 +99,6 @@ class RunLine(StripLine, WavingItem, shows=(BackgroundRun,)):
         self.busy = run.state.still_running()
         self.draw("", run.work, run.state.summary, str(run.log))
 
-    @classmethod
-    def for_node(cls, node: BackgroundRun, strip: ThreadStrip) -> RunLine:
-        return cls(node)
-
 
 class QuestionLine(StripLine, shows=(AskedQuestion,)):
     """Something the thread asks the person: a tap opens the form it is answered in."""
@@ -120,10 +109,6 @@ class QuestionLine(StripLine, shows=(AskedQuestion,)):
         self.key = asked.question_id
         form = QuestionForm.of(asked.question)
         self.draw("?", form.summary, "Asks you · tap to answer", form.summary)
-
-    @classmethod
-    def for_node(cls, node: AskedQuestion, strip: ThreadStrip) -> QuestionLine:
-        return cls(node)
 
     def activate(self, window: ClientApplication) -> None:
         self.treeWidget().open_question(self.asked)
@@ -162,10 +147,6 @@ class ThreadStrip(ReadsBusy, RowFittedTree, BranchView, DrawsChannels, SidebarSu
         self.held_menu = HeldRowMenu(self, self)
         self.bind_row_fitting()
         self.hide()
-
-    @property
-    def head_name(self) -> str:
-        return self.row.name
 
     @abstractmethod
     def status_line(self) -> str:

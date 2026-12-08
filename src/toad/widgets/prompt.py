@@ -239,7 +239,7 @@ class StatusLine(
         self.tooltip = status
 
 
-class OpensQueue(Activates):
+class OpensQueue(StartsHidden, Activates):
     """A prompt control whose activation opens the conversation's queue menu."""
 
     def activate(self) -> None:
@@ -250,7 +250,6 @@ class QueueSummary(
     OpensQueue,
     ChangingText,
     MutedText,
-    StartsHidden,
     AutoHeight,
     TonePaint,
     Label,
@@ -265,7 +264,7 @@ class QueueSummary(
         self.styles.max_height = PromptComposer.queue_summary_lines
 
 
-class QueueHint(OpensQueue, SecondaryText, StartsHidden, SideMargin, AutoWidth, OneRow, NoWrap, Label,
+class QueueHint(OpensQueue, SecondaryText, SideMargin, AutoWidth, OneRow, NoWrap, Label,
                 can_focus=True):
     """The held count in the info bar while the delivery preview is off; selecting it
     opens the queue, as the summary does."""

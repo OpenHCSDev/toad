@@ -1014,16 +1014,21 @@ class SavedInspection(SettledInspection):
 
 
 @dataclass(frozen=True)
-class NativeInspection(SettledInspection):
-    native: NativeContextData
+class ResolvedNativeInspection(SettledInspection):
+    """A settled inspection whose native detail read already ran (present or unavailable)."""
 
     def receive_inspection(self, acquired) -> InspectionState:
         if self.same_source(acquired.inspection):
-            return NativeInspection(acquired.inspection, acquired.revision, self.native)
+            return replace(self, inspection=acquired.inspection, revision=acquired.revision)
         return acquired
 
     def needs_native(self, inspection: ContextInspection, force: bool) -> bool:
         return force or not self.same_source(inspection)
+
+
+@dataclass(frozen=True)
+class NativeInspection(ResolvedNativeInspection):
+    native: NativeContextData
 
     def with_native(self, inspection: ContextInspection, native: NativeContextData) -> InspectionState:
         if not self.same_source(inspection) or native == self.native:
@@ -1051,16 +1056,8 @@ class NativeInspection(SettledInspection):
 
 
 @dataclass(frozen=True)
-class UnavailableNativeInspection(SettledInspection):
+class UnavailableNativeInspection(ResolvedNativeInspection):
     error: str
-
-    def receive_inspection(self, acquired) -> InspectionState:
-        if self.same_source(acquired.inspection):
-            return UnavailableNativeInspection(acquired.inspection, acquired.revision, self.error)
-        return acquired
-
-    def needs_native(self, inspection: ContextInspection, force: bool) -> bool:
-        return force or not self.same_source(inspection)
 
     def _status_step(self, thread_name) -> str:
         return f"{thread_name} · {self.inspection.core.status}\nNative detail unavailable: {self.error}"

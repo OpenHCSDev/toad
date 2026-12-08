@@ -76,9 +76,6 @@ class AgentBase(AgentConnection):
             else True
         )
 
-    def invalidate_observation(self, observation: SessionObservation) -> None:
-        observation.schedule(self)
-
     async def project_changed(self, path: Path) -> None:
 
         self.project_root_path = path

@@ -11,7 +11,6 @@ sidebar's targets open from.
 from __future__ import annotations
 
 from toad.client.session_scope import HomeSessionOrigin
-from toad.navigation_context import HomeNavigation
 from toad.navigation_target import FeedTarget
 from toad.screens.session_view import SessionView
 from toad.thread_identity import SessionIdentity
@@ -20,7 +19,6 @@ from toad.widget_actions import TogglesIrc
 
 class WelcomeScreen(
     TogglesIrc,
-    HomeNavigation,
     HomeSessionOrigin,
     SessionView,
     can_focus=False,

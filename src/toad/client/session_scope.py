@@ -19,6 +19,7 @@ from metaclass_registry import AbstractHooksMeta
 
 from toad.agent_binding import AgentConnection, NoAgentConnection
 from toad.client.category_selection import CategorySelection, NoCategorySelection
+from toad.navigation_context import HomeNavigation
 from toad.navigation_target import NavigationTarget, NoTarget
 from toad.project_path_owner import CheckoutRoot
 from toad.thread_identity import NoThreadIdentity, SessionIdentity, ThreadIdentity
@@ -236,7 +237,7 @@ class ProjectSessionOrigin(SessionOrigin, SessionScope, CheckoutRoot):
         return selected_mode
 
 
-class HomeSessionOrigin(ProjectSessionOrigin):
+class HomeSessionOrigin(HomeNavigation, ProjectSessionOrigin):
     """Home, the welcome: every row and link opens from here whichever tab is shown
     (`TargetOpen`), so another tab being selected meanwhile, as a second tap's opening is,
     leaves its openings current. Textual's `WelcomeScreen` and Qt's `QtWelcomeOrigin`.

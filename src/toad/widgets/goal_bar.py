@@ -139,7 +139,7 @@ class GrabbedGoalEdge(GoalEdge):
     )
 
 
-class GoalBar(GoalBarOwner, GoalCollapse, ComposedWhenShown, SidePadding, VerticalGroup):
+class GoalBar(GoalBarOwner, ComposedWhenShown, SidePadding, VerticalGroup):
     collapsed: var[bool] = var(False)
     edge = ThemeState(GoalEdge)
     _separator_update_pending = False

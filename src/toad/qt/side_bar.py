@@ -190,7 +190,7 @@ class QtGripPointer(GestureControl):
             self._gesture.handle_qt_release(event, self)
 
 
-class QtSideBarToggle(QtGripPointer, SidebarToggleFace, SidebarFoldGrip, QtHintTargetSource, QLabel, metaclass=PyQtWidgetMeta):
+class QtSideBarToggle(QtGripPointer, SidebarToggleFace, QtHintTargetSource, QLabel, metaclass=PyQtWidgetMeta):
     """The toggle strip on the conversation-facing side, as Textual's `SideBarToggle`: the
     edge's arrows around the heading. A click shows or hides the pane; a drag resizes it
     exactly as the resize handle does. A column strip draws its heading turned to read along
