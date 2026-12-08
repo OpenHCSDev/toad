@@ -3,7 +3,7 @@
 import asyncio
 import re
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -23,6 +23,7 @@ from agent_comms.storage.typed_table import (
 from toad import paths
 from toad.client.agent_schema import AgentDefinition
 from toad.client.tab_identity import TabIdentity
+from toad.terminal_origin import TerminalOrigin
 from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
 
 SessionTimestamp = Annotated[RecordedTimestamp, TimestampText, Column(storage=TextStorage)]
@@ -101,6 +102,13 @@ class OpenTabRow(ToadTables, TypedTable, declared_name="open_tabs"):
 
 
 @dataclass(frozen=True)
+class SidebarExpansionRow(ToadTables, TypedTable, declared_name="sidebar_expansion"):
+    origin: Annotated[type[TerminalOrigin], Column(primary_key=True)]
+    key: Annotated[str, Column(primary_key=True)]
+    expanded: bool
+
+
+@dataclass(frozen=True)
 class ModelHistory(ToadTables, TypedTable, declared_name="model_history"):
     agent_identity: Annotated[str, Column(primary_key=True)]
     model_id: Annotated[str, Column(primary_key=True)]
@@ -156,6 +164,29 @@ class DB:
                     for row in OpenTabRow.select(db, scope=scope, order_by=("position",))]
 
         return await self._transaction(read)
+
+    def read_tree_expanded(self, origin: type[TerminalOrigin]) -> dict[str, bool]:
+        """Saved open/closed state of sidebar tree nodes for this terminal origin."""
+        def read(db: sqlite3.Connection) -> dict[str, bool]:
+            ToadDatabase.table_schema().install_schema(db, WriterOwnedFile())
+            return {
+                row.key: row.expanded
+                for row in SidebarExpansionRow.select(db, origin=origin)
+            }
+
+        return self.transaction(read)
+
+    async def save_tree_expanded(
+        self, origin: type[TerminalOrigin], expanded: Mapping[str, bool],
+    ) -> None:
+        """Persist this terminal origin's sidebar tree expansion state off the UI thread."""
+        snapshot = tuple(expanded.items())
+
+        def write(db: sqlite3.Connection) -> None:
+            for key, value in snapshot:
+                SidebarExpansionRow(origin, key, value).upsert(db)
+
+        await self._transaction(write)
 
     async def record_model_usage(
         self, agent_identity: str, model_id: str, *, last_used: int | None = None,
