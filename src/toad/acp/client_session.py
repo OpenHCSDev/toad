@@ -1,23 +1,20 @@
 """One captured session authority for ACP client-side effects."""
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, NoReturn
+from typing import NoReturn
 
+from acp.exceptions import RequestError
 from agent_comms.acp_extension import CoordinationChangedUpdate
+from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, NoAcpSessionId
 
 from toad.acp.queue_attachment import QueueActionRefused
 from toad.acp.session_binding import SessionBinding
 from toad.acp.status import StopReason, UnreportedStopReason
 from toad.client.session_disposition import SessionDisposition
 
-if TYPE_CHECKING:
-    from toad.acp.agent import Agent
-from acp.exceptions import RequestError
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, NoAcpSessionId
-
 
 @dataclass(frozen=True)
 class ClientSessionRequest:
-    agent: Agent
+    agent: object
     session_id: AcpSessionId | NoAcpSessionId
     disposition: SessionDisposition = field(init=False)
     binding: SessionBinding = field(init=False)

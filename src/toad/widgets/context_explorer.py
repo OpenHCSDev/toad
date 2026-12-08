@@ -517,7 +517,8 @@ class ContextExplorer(
                 return
             self.receive_inspection(acquired)
             status.update(self.state.status)
-            self.state.present(lambda current: self._inspection_acquired(previous, current, force))
+            if (current := self.state.held()) is not None:
+                self._inspection_acquired(previous, current, force)
         except asyncio.CancelledError:
             raise
 
@@ -588,7 +589,8 @@ class ContextExplorer(
         self.read()
 
     def present_results(self) -> None:
-        self.state.present(self._present)
+        if (held := self.state.held()) is not None:
+            self._present(held)
 
     @ContextSearchWork.work
     async def _search(self, captured: HoldingInspection, query: str, selected: ContextNode | None) -> None:

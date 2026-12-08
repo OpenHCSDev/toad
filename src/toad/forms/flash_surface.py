@@ -47,18 +47,25 @@ class TextualFlashSurface(FormFlashSurface):
             self._timer.stop()
             self._timer = None
 
+    @staticmethod
+    def _mounted_widget(target: object) -> Widget | None:
+        return target if isinstance(target, Widget) and target.is_mounted else None
+
     def target_visible(self, target: object) -> bool:
-        return isinstance(target, Widget) and target.is_mounted and bool(target.display)
+        widget = self._mounted_widget(target)
+        return widget is not None and bool(widget.display)
 
     def paint_target_rgba(
         self, target: object, rgba: tuple[int, int, int, int]
     ) -> None:
-        if not isinstance(target, Widget) or not target.is_mounted:
+        widget = self._mounted_widget(target)
+        if widget is None:
             return
         red, green, blue, alpha = rgba
-        target.styles.background = Color(red, green, blue, alpha / 255.0)
+        widget.styles.background = Color(red, green, blue, alpha / 255.0)
 
     def clear_target_flash(self, target: object) -> None:
-        if not isinstance(target, Widget) or not target.is_mounted:
+        widget = self._mounted_widget(target)
+        if widget is None:
             return
-        target.styles.background = None
+        widget.styles.background = None

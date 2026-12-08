@@ -558,10 +558,6 @@ class MainScreen(
         assert self.id is not None
         return self.id
 
-    @property
-    def navigation_project(self):
-        return self.project_path
-
     def open_mcp_inventory(self) -> None:
         """Open an inert package-owned snapshot; never locate a source checkout."""
         self.app.push_screen(

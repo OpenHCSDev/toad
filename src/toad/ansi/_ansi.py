@@ -243,9 +243,6 @@ class ANSIParser(StreamParser[tuple[str, str]]):
             )
 
 
-type ClearType = Literal["cursor_to_end", "cursor_to_beginning", "screen", "scrollback"]
-
-
 class ANSICommand(ABC):
     """A decoded terminal operation owns its effect."""
 
@@ -517,17 +514,20 @@ class ANSIStyle(ANSICommand):
 
 @rich.repr.auto
 @dataclass(frozen=True, slots=True)
-class ANSIClear(ANSICommand):
-    """Enumeration for clearing the 'screen'."""
-
-    clear: ClearType
-
-    def __rich_repr__(self) -> rich.repr.Result:
-        yield self.clear
+class ANSIClearScreen(ANSICommand):
+    """Clear the terminal buffer."""
 
     async def apply(self, state: TerminalState) -> None:
-        clear = self.clear
-        state.clear_buffer(clear)
+        state.clear_screen()
+
+
+@rich.repr.auto
+@dataclass(frozen=True, slots=True)
+class ANSIClearCursorToEnd(ANSICommand):
+    """Clear from the cursor to the end of the terminal buffer."""
+
+    async def apply(self, state: TerminalState) -> None:
+        state.clear_cursor_to_end()
 
 
 @rich.repr.auto
@@ -614,16 +614,24 @@ class ANSIWorkingDirectory(ANSICommand):
 
 @rich.repr.auto
 @dataclass(frozen=True, slots=True)
-class ANSICharacterSet(ANSICommand):
-    """Updated character set state."""
+class ANSIDesignateCharacterSet(ANSICommand):
+    """Designate a character set into a DEC slot."""
 
-    dec: DEC | None = None
-    dec_invoke: DECInvoke | None = None
+    dec: DEC
 
     async def apply(self, state: TerminalState) -> None:
-        dec = self.dec
-        dec_invoke = self.dec_invoke
-        state.dec_state.update(dec, dec_invoke)
+        state.dec_state.apply_dec(self.dec)
+
+
+@rich.repr.auto
+@dataclass(frozen=True, slots=True)
+class ANSIInvokeCharacterSet(ANSICommand):
+    """Invoke a designated DEC character set."""
+
+    dec_invoke: DECInvoke
+
+    async def apply(self, state: TerminalState) -> None:
+        state.dec_state.apply_invoke(self.dec_invoke)
 
 
 @rich.repr.auto
@@ -866,10 +874,14 @@ class ANSIStream:
         clear_range=(0, None), erase=True, update_background=True
     )
     CLEAR_LINE = ANSICursor(clear_range=(0, -1), erase=True, update_background=True)
-    CLEAR_SCREEN_CURSOR_TO_END = ANSIClear("cursor_to_end")
-    CLEAR_SCREEN_CURSOR_TO_BEGINNING = ANSIClear("cursor_to_beginning")
-    CLEAR_SCREEN = ANSIClear("screen")
-    CLEAR_SCREEN_SCROLLBACK = ANSIClear("scrollback")
+    CONTROL_CURSORS = {
+        "ri": ANSICursor(delta_y=-1, auto_scroll=True),
+        "ind": ANSICursor(delta_y=+1, auto_scroll=True),
+    }
+    CLEAR_SCREEN_CURSOR_TO_END = ANSIClearCursorToEnd()
+    CLEAR_SCREEN_CURSOR_TO_BEGINNING = ANSIClearScreen()
+    CLEAR_SCREEN = ANSIClearScreen()
+    CLEAR_SCREEN_SCROLLBACK = ANSIClearScreen()
 
     @classmethod
     @lru_cache(maxsize=1024)
@@ -1001,21 +1013,21 @@ class ANSIStream:
 
             case ["dec", dec]:
                 slot, character_set = list(dec)
-                yield ANSICharacterSet(
+                yield ANSIDesignateCharacterSet(
                     DEC(DesignateSequence.member_named(slot).slot, character_set)
                 )
 
             case ["dec_invoke", dec_invoke]:
-                yield ANSICharacterSet(
-                    dec_invoke=InvokeSequence.member_named(dec_invoke[0]).invocation
+                yield ANSIInvokeCharacterSet(
+                    InvokeSequence.member_named(dec_invoke[0]).invocation
                 )
 
             case ["control", code]:
-                if (control := CONTROL_CODES.get(code)) is not None:
-                    if control == "ri":  # control code
-                        yield ANSICursor(delta_y=-1, auto_scroll=True)
-                    elif control == "ind":
-                        yield ANSICursor(delta_y=+1, auto_scroll=True)
+                if (
+                    (control := CONTROL_CODES.get(code)) is not None
+                    and (cursor := self.CONTROL_CURSORS.get(control)) is not None
+                ):
+                    yield cursor
 
             case ["content", text]:
                 yield ANSIContent(text)
@@ -1369,14 +1381,14 @@ class DECState:
     def gr(self) -> str:
         return self.slots[self.gr_slot]
 
-    def update(self, dec: DEC | None, dec_invoke: DECInvoke | None) -> None:
-        if dec is not None:
-            self.slots[dec.slot] = dec.character_set
-        elif dec_invoke is not None:
-            if dec_invoke.shift:
-                self.shift = dec_invoke.shift
-            else:
-                dec_invoke.apply_slots(self)
+    def apply_dec(self, dec: DEC) -> None:
+        self.slots[dec.slot] = dec.character_set
+
+    def apply_invoke(self, dec_invoke: DECInvoke) -> None:
+        if dec_invoke.shift:
+            self.shift = dec_invoke.shift
+        else:
+            dec_invoke.apply_slots(self)
 
     def translate(self, text: str) -> str:
         translate_table: dict[int, str] | None
@@ -1650,23 +1662,21 @@ class TerminalState:
             position += len(folded_line.content)
         return position
 
-    def clear_buffer(self, clear: ClearType) -> None:
+    def clear_screen(self) -> None:
+        self.buffer.clear(self.advance_updates())
+
+    def clear_cursor_to_end(self) -> None:
         buffer = self.buffer
-        if clear == "screen":
-            buffer.clear(self.advance_updates())
-        elif clear == "cursor_to_end":
-            buffer.update_all()
-            folded_cursor_line = buffer.cursor_line
-            cursor_line, cursor_line_offset = buffer.cursor
-            while buffer.cursor_line >= len(buffer.folded_lines):
-                self.add_line(buffer, Text())
-            line = buffer.lines[cursor_line]
-            del buffer.lines[cursor_line + 1 :]
-            del buffer.line_to_fold[cursor_line + 1 :]
-            del buffer.folded_lines[folded_cursor_line + 1 :]
-            self.update_line(buffer, cursor_line, line.content[:cursor_line_offset])
-        else:
-            buffer.clear(self.advance_updates())
+        buffer.update_all()
+        folded_cursor_line = buffer.cursor_line
+        cursor_line, cursor_line_offset = buffer.cursor
+        while buffer.cursor_line >= len(buffer.folded_lines):
+            self.add_line(buffer, Text())
+        line = buffer.lines[cursor_line]
+        del buffer.lines[cursor_line + 1 :]
+        del buffer.line_to_fold[cursor_line + 1 :]
+        del buffer.folded_lines[folded_cursor_line + 1 :]
+        self.update_line(buffer, cursor_line, line.content[:cursor_line_offset])
 
     def scroll_buffer(self, direction: int, lines: int) -> None:
         """Scroll the buffer.

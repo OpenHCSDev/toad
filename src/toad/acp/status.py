@@ -1,8 +1,8 @@
 """Specification-spelled reasons and statuses own toolkit independent facts."""
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
+from typing import ClassVar
 
 from agent_comms.acp_tool_action import AcpToolAction
 from agent_comms.nominal.declared_family import DeclaredFamily
@@ -39,16 +39,11 @@ class RecordedToolCall:
 
 class StopReason(DeclaredFamily, affix='StopReason'):
     note = ''
-
-    @classmethod
-    def record_usage(cls, record: Callable[[], object]) -> None:
-        """Only a completed end-turn stop reason records model usage."""
+    records_usage: ClassVar[bool] = False
 
 
 class EndTurnStopReason(StopReason):
-    @classmethod
-    def record_usage(cls, record: Callable[[], object]) -> None:
-        record()
+    records_usage = True
 
 
 class MaxTokensStopReason(StopReason):
@@ -107,8 +102,12 @@ class ToolCallStatus(MroDispatch, DeclaredFamily, affix='ToolCallStatus'):
         self.call.status = "completed" if event.ok else "failed"
         # Saved output stays on its already-decoded result, not a JSON/SDK copy.
 
-    def project_output(self, parts, project):
-        """Only completed sends may replace reported output with a proved body."""
+    def resolve_output_parts(self, parts, resolved):
+        """Only completed sends replace reported output with resolved message bodies."""
+        return parts
+
+    def project_scope_output(self, parts, output_owner, scope):
+        """Only completed sends project reported output against a transcript scope."""
         return parts
 
     completed = False
@@ -161,8 +160,11 @@ class CompletedToolCallStatus(FinishedToolCallStatus):
     summary_suffix = ' ✔'
     summary_role = SuccessRole
 
-    def project_output(self, parts, project):
-        return project(parts)
+    def resolve_output_parts(self, parts, resolved):
+        return tuple(part.project_messages(resolved) for part in parts)
+
+    def project_scope_output(self, parts, output_owner, scope):
+        return output_owner.project_sent(parts, scope=scope)
 
 
 class FailedToolCallStatus(FinishedToolCallStatus):

@@ -118,12 +118,11 @@ class ProjectionAttachment:
 
     def _observe_floor(self, scope: CursorScope | QueueScope) -> None:
         old = self.floor
-        if (
-            old is None
-            or old.relation(scope).foreign
-            or old.relation(scope).ambiguous
-            or old.relation(scope).newer
-        ):
+        if old is None:
+            self.floor = scope
+            return
+        relation = old.relation(scope)
+        if relation.foreign or relation.ambiguous or relation.newer:
             self.floor = scope
 
     def bind(
