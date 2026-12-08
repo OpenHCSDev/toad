@@ -10,6 +10,7 @@ from threading import Lock
 from typing import ClassVar
 
 from agent_comms.nominal.declared_choice import DeclaredChoice, TitledChoice
+from rich.cells import cell_len, set_cell_size
 from textual.color import TRANSPARENT, Color
 from textual.css._style_properties import Edges
 from textual.css.types import AlignHorizontal
@@ -17,6 +18,15 @@ from textual.geometry import Spacing
 
 from toad.acp.status import ToolCallStatus
 from toad.client.platform import DesktopService, host
+from toad.client.switch_toast import (
+    CurrentToastRun,
+    NeighborToastRun,
+    PlacedToastRun,
+    SeparatorToastRun,
+    SwitchToastCard,
+    ToastLabel,
+    ToastRun,
+)
 
 
 @dataclass(frozen=True)
@@ -345,6 +355,260 @@ class BottomNavigationBar(NavigationBarPosition):
     @classmethod
     def around[W](cls, navigation: W, body: W) -> tuple[W, W]:
         return body, navigation
+
+
+def _clip_toast_cells(text: str, limit: int) -> str:
+    if limit <= 0:
+        return ""
+    if cell_len(text) <= limit:
+        return text
+    if limit == 1:
+        return "…"
+    return set_cell_size(text, limit - 1) + "…"
+
+
+class SwitchToastLayout(DeclaredChoice, affix="SwitchToastLayout"):
+    """How the tab-switch overlay arranges past, current, and future visit-history tabs."""
+
+    @classmethod
+    @abstractmethod
+    def arrange_card(
+        cls,
+        card: SwitchToastCard,
+        *,
+        max_width: int,
+        max_height: int,
+        pad_x: int,
+        pad_y: int,
+        gap_x: int,
+        gap_y: int,
+        cur_w: int,
+        cur_h: int,
+        past_w: int,
+        future_w: int,
+        neighbor_h: int,
+        sep_w: int,
+    ) -> tuple[int, int, tuple[PlacedToastRun, ...]]:
+        """Compute `(card_width, card_height, placements)` in pixel coordinates."""
+
+    @classmethod
+    @abstractmethod
+    def terminal_rows(
+        cls,
+        card: SwitchToastCard,
+        *,
+        max_inner: int,
+        large_rows: tuple[str, ...],
+    ) -> tuple[tuple[ToastRun, ...], ...]:
+        """Compute styled rows for the terminal switch toast inside `max_inner` cells."""
+
+    @classmethod
+    def terminal_extra_rows(cls, card: SwitchToastCard) -> int:
+        """Extra terminal rows taken by past/future neighbors around the active title."""
+        return 0
+
+
+class HorizontalSwitchToastLayout(SwitchToastLayout):
+    """Past on the left (`+N prev`), active tab centred, future on the right (`next +N`)."""
+
+    PAST_SEP: ClassVar[str] = "‹"
+    FUTURE_SEP: ClassVar[str] = "›"
+
+    @staticmethod
+    def _allocate_widths(
+        *,
+        available: int,
+        cur_w: int,
+        past_w: int,
+        future_w: int,
+        has_past: bool,
+        has_future: bool,
+    ) -> tuple[int, int, int]:
+        pw = past_w if has_past else 0
+        fw = future_w if has_future else 0
+        if pw + cur_w + fw <= available:
+            return pw, cur_w, fw
+        if has_past and has_future:
+            alloc_c = min(cur_w, max(available // 2, available - pw - fw))
+            rem = max(0, available - alloc_c)
+            half = rem // 2
+            if pw <= half:
+                alloc_p = pw
+                alloc_f = min(fw, rem - pw)
+            elif fw <= half:
+                alloc_f = fw
+                alloc_p = min(pw, rem - fw)
+            else:
+                alloc_p = half
+                alloc_f = rem - half
+            return alloc_p, alloc_c, alloc_f
+        if has_past:
+            alloc_c = min(cur_w, max((available * 2) // 3, available - pw))
+            return min(pw, max(0, available - alloc_c)), alloc_c, 0
+        if has_future:
+            alloc_c = min(cur_w, max((available * 2) // 3, available - fw))
+            return 0, alloc_c, min(fw, max(0, available - alloc_c))
+        return 0, min(cur_w, available), 0
+
+    @classmethod
+    def arrange_card(
+        cls,
+        card: SwitchToastCard,
+        *,
+        max_width: int,
+        max_height: int,
+        pad_x: int,
+        pad_y: int,
+        gap_x: int,
+        gap_y: int,
+        cur_w: int,
+        cur_h: int,
+        past_w: int,
+        future_w: int,
+        neighbor_h: int,
+        sep_w: int,
+    ) -> tuple[int, int, tuple[PlacedToastRun, ...]]:
+        max_inner = max(1, max_width - 2 * pad_x)
+        past_entries = card.past.past_entry()
+        future_entries = card.future.future_entry()
+        sep_slots = len(past_entries) + len(future_entries)
+        sep_total = sep_slots * (sep_w + 2 * gap_x)
+        text_avail = max(1, max_inner - sep_total)
+        alloc_p, alloc_c, alloc_f = cls._allocate_widths(
+            available=text_avail,
+            cur_w=cur_w,
+            past_w=past_w,
+            future_w=future_w,
+            has_past=bool(past_entries),
+            has_future=bool(future_entries),
+        )
+        used_sep_slots = int(bool(past_entries) and alloc_p > 0) + int(bool(future_entries) and alloc_f > 0)
+        total_inner = alloc_p + alloc_c + alloc_f + used_sep_slots * (sep_w + 2 * gap_x)
+        card_w = min(max_width, total_inner + 2 * pad_x)
+        content_h = max(cur_h, neighbor_h) if used_sep_slots else cur_h
+        card_h = min(max_height, content_h + 2 * pad_y)
+        runs: list[PlacedToastRun] = []
+        x = (card_w - total_inner) // 2
+        for label in past_entries:
+            if alloc_p > 0:
+                ny = (card_h - neighbor_h) // 2
+                runs.append(PlacedToastRun(x, ny, alloc_p, neighbor_h, label, NeighborToastRun))
+                x += alloc_p + gap_x
+                runs.append(PlacedToastRun(x, ny, sep_w, neighbor_h, ToastLabel(cls.PAST_SEP), SeparatorToastRun))
+                x += sep_w + gap_x
+        runs.append(PlacedToastRun(x, (card_h - cur_h) // 2, alloc_c, cur_h, ToastLabel(card.current), CurrentToastRun))
+        x += alloc_c
+        for label in future_entries:
+            if alloc_f > 0:
+                ny = (card_h - neighbor_h) // 2
+                x += gap_x
+                runs.append(PlacedToastRun(x, ny, sep_w, neighbor_h, ToastLabel(cls.FUTURE_SEP), SeparatorToastRun))
+                x += sep_w + gap_x
+                runs.append(PlacedToastRun(x, ny, alloc_f, neighbor_h, label, NeighborToastRun))
+        return card_w, card_h, tuple(runs)
+
+    @classmethod
+    def terminal_rows(
+        cls,
+        card: SwitchToastCard,
+        *,
+        max_inner: int,
+        large_rows: tuple[str, ...],
+    ) -> tuple[tuple[ToastRun, ...], ...]:
+        if not card.has_neighbors and large_rows:
+            return tuple((ToastRun(line, CurrentToastRun),) for line in large_rows)
+        past_entries = card.past.past_entry()
+        future_entries = card.future.future_entry()
+        sep_past = f" {cls.PAST_SEP} "
+        sep_future = f" {cls.FUTURE_SEP} "
+        sep_cells = len(past_entries) * cell_len(sep_past) + len(future_entries) * cell_len(sep_future)
+        text_avail = max(1, max_inner - sep_cells)
+        alloc_p, alloc_c, alloc_f = cls._allocate_widths(
+            available=text_avail,
+            cur_w=cell_len(card.current),
+            past_w=sum(cell_len(label.full_text) for label in past_entries),
+            future_w=sum(cell_len(label.full_text) for label in future_entries),
+            has_past=bool(past_entries),
+            has_future=bool(future_entries),
+        )
+        row: list[ToastRun] = []
+        for label in past_entries:
+            if alloc_p > 0:
+                row.append(ToastRun(label.fit(alloc_p, cell_len, _clip_toast_cells), NeighborToastRun))
+                row.append(ToastRun(sep_past, SeparatorToastRun))
+        row.append(ToastRun(_clip_toast_cells(card.current, alloc_c), CurrentToastRun))
+        for label in future_entries:
+            if alloc_f > 0:
+                row.append(ToastRun(sep_future, SeparatorToastRun))
+                row.append(ToastRun(label.fit(alloc_f, cell_len, _clip_toast_cells), NeighborToastRun))
+        return (tuple(row),)
+
+
+class VerticalSwitchToastLayout(SwitchToastLayout):
+    """Past above (`+N prev`), active tab in the middle, future below (`next +N`)."""
+
+    @classmethod
+    def arrange_card(
+        cls,
+        card: SwitchToastCard,
+        *,
+        max_width: int,
+        max_height: int,
+        pad_x: int,
+        pad_y: int,
+        gap_x: int,
+        gap_y: int,
+        cur_w: int,
+        cur_h: int,
+        past_w: int,
+        future_w: int,
+        neighbor_h: int,
+        sep_w: int,
+    ) -> tuple[int, int, tuple[PlacedToastRun, ...]]:
+        rows: list[tuple[ToastLabel, int, int, type]] = [
+            *((label, past_w, neighbor_h, NeighborToastRun) for label in card.past.past_entry()),
+            (ToastLabel(card.current), cur_w, cur_h, CurrentToastRun),
+            *((label, future_w, neighbor_h, NeighborToastRun) for label in card.future.future_entry()),
+        ]
+        max_inner = max(1, max_width - 2 * pad_x)
+        inner_w = min(max_inner, max(row_w for _, row_w, _, _ in rows))
+        card_w = inner_w + 2 * pad_x
+        total_h = sum(row_h for _, _, row_h, _ in rows) + gap_y * (len(rows) - 1)
+        card_h = min(max_height, total_h + 2 * pad_y)
+        y = (card_h - total_h) // 2
+        placed: list[PlacedToastRun] = []
+        for label, _, row_h, role in rows:
+            placed.append(PlacedToastRun(pad_x, y, inner_w, row_h, label, role))
+            y += row_h + gap_y
+        return card_w, card_h, tuple(placed)
+
+    @classmethod
+    def terminal_extra_rows(cls, card: SwitchToastCard) -> int:
+        return len(card.past.past_entry()) + len(card.future.future_entry())
+
+    @classmethod
+    def terminal_rows(
+        cls,
+        card: SwitchToastCard,
+        *,
+        max_inner: int,
+        large_rows: tuple[str, ...],
+    ) -> tuple[tuple[ToastRun, ...], ...]:
+        rows: list[tuple[ToastRun, ...]] = [
+            *(
+                (ToastRun(label.fit(max_inner, cell_len, _clip_toast_cells), NeighborToastRun),)
+                for label in card.past.past_entry()
+            ),
+        ]
+        if large_rows:
+            rows.extend((ToastRun(line, CurrentToastRun),) for line in large_rows)
+        else:
+            rows.append((ToastRun(_clip_toast_cells(card.current, max_inner), CurrentToastRun),))
+        rows.extend(
+            (ToastRun(label.fit(max_inner, cell_len, _clip_toast_cells), NeighborToastRun),)
+            for label in card.future.future_entry()
+        )
+        return tuple(rows)
 
 
 class LoadingStyle(DeclaredChoice, affix="Loading"):

@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Callable, Collection, Mapping
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 
 from agent_comms.execution.child_process import join_retirement
 
@@ -10,6 +11,34 @@ from toad.core.events import TabHistoryChanged
 from toad.client.db import DB, TabScope
 from toad.client.tab_identity import TabIdentity
 from toad.core.link_context_changed import CoreEventStream
+
+
+@dataclass(frozen=True, slots=True)
+class TabHistoryNeighbor:
+    """One adjacent stop in visit history and how many further stops lie beyond it."""
+
+    identity: TabIdentity
+    beyond: int
+
+
+@dataclass(frozen=True, slots=True)
+class TabHistoryPosition:
+    """Immediate past and future stops around the active visit cursor."""
+
+    previous: TabHistoryNeighbor | None = None
+    next: TabHistoryNeighbor | None = None
+
+    def previous_in(self, titles: Mapping[str, str]) -> tuple[str, int] | None:
+        if self.previous is None:
+            return None
+        title = titles.get(self.previous.identity.mode_name)
+        return (title, self.previous.beyond) if title else None
+
+    def next_in(self, titles: Mapping[str, str]) -> tuple[str, int] | None:
+        if self.next is None:
+            return None
+        title = titles.get(self.next.identity.mode_name)
+        return (title, self.next.beyond) if title else None
 
 
 class TabOrder:
@@ -116,6 +145,24 @@ class TabOrder:
             return index, self._visits[index]
         return None
 
+    def history_position(self, mode_name: str) -> TabHistoryPosition:
+        """Immediate past and future stops around `mode_name` when it sits at the cursor."""
+        if not (0 <= self._cursor < len(self._visits)):
+            return TabHistoryPosition()
+        if self._visits[self._cursor].mode_name != mode_name:
+            return TabHistoryPosition()
+        previous = (
+            TabHistoryNeighbor(self._visits[self._cursor - 1], self._cursor - 1)
+            if self._cursor > 0
+            else None
+        )
+        following = (
+            TabHistoryNeighbor(self._visits[self._cursor + 1], len(self._visits) - self._cursor - 2)
+            if self._cursor + 1 < len(self._visits)
+            else None
+        )
+        return TabHistoryPosition(previous, following)
+
     def navigate(self, direction: int) -> None:
         """The cursor moves when the step is taken: a switch runs over several frames, and
         a second step taken meanwhile counts from this one, not from where it started."""
@@ -139,6 +186,8 @@ class TabOrder:
         """A new visit: it drops the steps ahead of the cursor and becomes the newest."""
         if mode not in self:
             return
+        if 0 <= self._cursor < len(self._visits) and self._visits[self._cursor] == mode:
+            return
         del self._visits[self._cursor + 1 :]
         self._visits.append(mode)
         self._cursor = len(self._visits) - 1
@@ -147,13 +196,14 @@ class TabOrder:
     async def close(self, modes: Collection[TabIdentity]) -> None:
         async with self.editing():
             self._open[:] = (identity for identity in self._open if identity not in modes)
-        retained = []
+        retained: list[TabIdentity] = []
         cursor = -1
         for index, mode in enumerate(self._visits):
             if mode in self:
-                retained.append(mode)
+                if not retained or retained[-1] != mode:
+                    retained.append(mode)
                 if index <= self._cursor:
                     cursor = len(retained) - 1
-        if retained != self._visits:
+        if retained != self._visits or cursor != self._cursor:
             self._visits, self._cursor = retained, cursor
             self.events.publish(TabHistoryChanged())
