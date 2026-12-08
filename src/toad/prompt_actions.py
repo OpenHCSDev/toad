@@ -6,11 +6,6 @@ from textual.document._editing import VimMode
 from toad.widget_actions import Action, EngineKey
 from toad.core.input_events import UserInputSubmitted
 from agent_comms.messaging.message_files import FileUpload
-from typing import TYPE_CHECKING
-
-
-if TYPE_CHECKING:
-    from toad.widgets.prompt import PromptTextArea
 
 
 class PromptAction(Action, affix="Action"):
@@ -31,10 +26,10 @@ class StandardEditingAction(PromptAction):
     def available(self, editor):
         return editor.editing_mode.allows_application_commands
 
-    async def apply(self, editor: PromptTextArea) -> None:
+    async def apply(self, editor) -> None:
         editor.leave_modal_editor()
 
-    def engine_boundary(self, editor: PromptTextArea) -> bool:
+    def engine_boundary(self, editor) -> bool:
         if not editor.editing_mode.boundary_state.allows_application_commands:
             return False
         editor.leave_modal_editor()
@@ -50,7 +45,7 @@ class EnterShellAction(PromptAction):
     def available(self, editor):
         return editor.can_enter_shell
 
-    async def apply(self, editor: PromptTextArea) -> None:
+    async def apply(self, editor) -> None:
         editor.prompt.shell_mode = True
 
 
@@ -68,7 +63,7 @@ class AttachFileAction(MessageAction):
         """Offered while the composer's bus takes files (`ComposeAccess.takes_files`)."""
         return editor.prompt.takes_files
 
-    async def apply(self, editor: PromptTextArea) -> None:
+    async def apply(self, editor) -> None:
         editor.prompt.attach_file()
 
 
@@ -79,7 +74,7 @@ class SubmitInputAction(PromptAction, declared_name=None):
     def available(self, editor):
         return editor.submission_allowed
 
-    async def apply(self, editor: PromptTextArea) -> None:
+    async def apply(self, editor) -> None:
         editor.schedule_submission(self)
 
     def coalesce(self, following: SubmitInputAction) -> SubmitInputAction:
@@ -126,7 +121,7 @@ class CopyOrClearInputAction(PromptAction):
     def available(self, editor):
         return bool(editor.text)
 
-    async def apply(self, editor: PromptTextArea) -> None:
+    async def apply(self, editor) -> None:
         if editor.selected_text:
             editor.action_copy()
             return
@@ -142,7 +137,7 @@ class CompleteAction(PromptAction):
     keys = {TextEntryMode: ("tab",)}
     priority = True
 
-    async def apply(self, editor: PromptTextArea) -> None:
+    async def apply(self, editor) -> None:
         await editor.tab_complete()
 
 
@@ -152,7 +147,7 @@ class PasteClipboardAction(PromptAction):
     keys = {TextEntryMode: ("ctrl+v",)}
     priority = True
 
-    def apply(self, editor: PromptTextArea) -> None:
+    def apply(self, editor) -> None:
         editor.paste_clipboard()
 
 
@@ -163,5 +158,5 @@ class NewlineAction(PromptAction):
     priority = True
     show = True
 
-    async def apply(self, editor: PromptTextArea) -> None:
+    async def apply(self, editor) -> None:
         editor._replace_via_keyboard("\n", *editor.selection)

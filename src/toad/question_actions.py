@@ -1,16 +1,13 @@
 """Native question bindings, availability and selection share one declaration."""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar, Literal, Self
+from typing import ClassVar, Literal, Self
 from abc import abstractmethod
 
 from formbridge.key_declarations import TextEntryMode
 from textual.binding import Binding
 
 from toad.widget_actions import Action
-
-if TYPE_CHECKING:
-    from toad.widgets.question import Question
 
 
 class ChoiceQuestion:

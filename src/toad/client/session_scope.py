@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from pathlib import Path
-from typing import TYPE_CHECKING, Never
+from typing import Never
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.nominal.field_codec import AcpSessionId
@@ -24,10 +24,6 @@ from toad.navigation_target import NavigationTarget, NoTarget
 from toad.project_path_owner import CheckoutRoot
 from toad.thread_identity import NoThreadIdentity, SessionIdentity, ThreadIdentity
 from toad.transcript_scope import NoTranscript, TranscriptScope
-
-if TYPE_CHECKING:
-    from toad.client.conversation_sources import ConversationSources
-    from toad.client.session_sources import MailboxSources
 
 
 class SessionOrigin(metaclass=AbstractHooksMeta):
@@ -188,12 +184,12 @@ class BoundSources(SessionScope):
     (`operational_sources`: Textual's screen keeps them on its presentation, Qt's view on
     itself)."""
 
-    operational_sources: ConversationSources
+    operational_sources: object
 
     def session_settings_entries(self, contents) -> tuple:
         return self.operational_sources.session_settings_entries(contents, self)
 
-    def mailbox_sources(self) -> MailboxSources:
+    def mailbox_sources(self):
         """The sources of a thread whose input goes to Core's inbox. A frontend whose
         mailbox adds to them (Textual's, its prompt) answers its own."""
         from toad.client.session_sources import MailboxSources

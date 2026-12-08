@@ -35,10 +35,6 @@ if TYPE_CHECKING:
     from agent_comms.ui_model.message_category import AgentActivityBoundary
     from textual.screen import Screen
 
-    from toad.widgets.history_anchor import HistoryWindow
-    from toad.widgets.transcript_history import LineHistory
-    from toad.widgets.conversation import Conversation
-
 
 class CursorDirection(PageEnd, DeclaredFamily, affix="Cursor"):
     @abstractmethod
@@ -83,7 +79,7 @@ class BlockCursor(BlockInteraction, DeclaredFamily, affix="BlockCursor"):
         """Each cursor derives its widget selection from its own source membership."""
         ...
 
-    def present(self, conversation: Conversation, show: Callable[[BlockCursor], None]) -> None:
+    def present(self, conversation, show: Callable[[BlockCursor], None]) -> None:
         """A selected block receives keyboard focus before its deferred paint."""
         conversation.screen.set_focus(conversation.window)
         conversation.call_after_refresh(conversation._present_block_cursor, self, show)
@@ -109,14 +105,14 @@ class BlockCursor(BlockInteraction, DeclaredFamily, affix="BlockCursor"):
     def visible_region(self) -> Unplaced:
         return UNPLACED
 
-    def show_moved_to(self, window: HistoryWindow) -> None:
+    def show_moved_to(self, window) -> None:
         """Scroll for a keyboard move, which can land on a block out of view."""
 
-    def show_clicked(self, window: HistoryWindow) -> None:
+    def show_clicked(self, window) -> None:
         """Scroll for a click, which lands on a block that is already in view."""
         self.region.reveal_clicked(window)
 
-    def export_to_svg(self, conversation: Conversation) -> None:
+    def export_to_svg(self, conversation) -> None:
         """Only a cursor resting on one drawn block has something to export."""
 
 
@@ -148,7 +144,7 @@ class NoBlockCursor(FixedBlockCursor):
     def select(self, widget: Widget) -> bool:
         return False
 
-    def present(self, conversation: Conversation, show: Callable[[BlockCursor], None]) -> None:
+    def present(self, conversation, show: Callable[[BlockCursor], None]) -> None:
         conversation.window.anchor()
         conversation.prompt.focus()
 
@@ -192,10 +188,10 @@ class AtomicBlockCursor(FixedBlockCursor):
     def visible_region(self):
         return arranged(self.block)
 
-    def show_moved_to(self, window: HistoryWindow):
+    def show_moved_to(self, window):
         window.scroll_to_center(self.block, immediate=True)
 
-    def export_to_svg(self, conversation: Conversation) -> None:
+    def export_to_svg(self, conversation) -> None:
         from textual._compositor import Compositor
 
         compositor = Compositor()
@@ -210,7 +206,7 @@ class FragmentBlockCursor(BlockCursor):
     message (its fragment) and asks the history where its rows are.
     """
 
-    def __init__(self, block: LineHistory):
+    def __init__(self, block):
         super().__init__(block)
         self.fragment: CursorRest = NO_REST
 
@@ -275,13 +271,13 @@ class FragmentBlockCursor(BlockCursor):
 
     visible_region = region
 
-    def show_moved_to(self, window: HistoryWindow):
+    def show_moved_to(self, window):
         self.current.show_in(self.block)
 
-    def show_clicked(self, window: HistoryWindow):
+    def show_clicked(self, window):
         self.current.show_head(self, window)
 
-    async def show_clicked_head(self, fragment: TranscriptFragment, window: HistoryWindow) -> None:
+    async def show_clicked_head(self, fragment: TranscriptFragment, window) -> None:
         head = await self.block.reveal_message_head(fragment, lambda: self.fragment is fragment)
         if head is not fragment and self.fragment is fragment:
             self.fragment = head

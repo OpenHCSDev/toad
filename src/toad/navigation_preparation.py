@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Generic, TypeVar, cast
+from typing import Generic, TypeVar, cast
 
 from agent_comms.coordination.errors import Refused
 from agent_comms.nominal.declared_family import DeclaredFamily
@@ -24,9 +24,6 @@ from toad.client.tab_identity import SessionTabIdentity
 from toad.client.connection import Observing
 
 ResultT = TypeVar("ResultT")
-
-if TYPE_CHECKING:
-    from toad.thread_navigation import ThreadNavigator, ThreadOrigin
 
 
 class NavigationRequest(ABC, Generic[ResultT]):
@@ -193,10 +190,10 @@ class ThreadOpening:
 
     def __init__(
         self,
-        navigator: ThreadNavigator,
+        navigator,
         owner_mode: str,
         request: ThreadNavigationRequest,
-        origin: ThreadOrigin,
+        origin,
         identity: SessionTabIdentity,
     ) -> None:
         self.navigator, self.owner_mode = navigator, owner_mode

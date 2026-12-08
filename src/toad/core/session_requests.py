@@ -5,7 +5,7 @@ from __future__ import annotations
 from abc import abstractmethod
 from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING, Literal
+from typing import Literal
 
 from agent_comms.planning.command import Command
 from formbridge.operations import OperationKind
@@ -15,9 +15,6 @@ from toad.constants import WELCOME
 from toad.core.link_context_changed import CoreEvent
 from toad.navigation_context import NavigationContext
 from toad.navigation_target import NavigationTarget
-
-if TYPE_CHECKING:
-    from toad.session_navigation import SessionNavigation
 
 
 class SessionRequestApply(OperationKind):
@@ -29,7 +26,7 @@ class WorkspaceSessionRequest(Command, CoreEvent):
     """The workspace session manager applies each declared request."""
 
     @abstractmethod
-    async def apply(self, navigation: SessionNavigation) -> None: ...
+    async def apply(self, navigation) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -38,7 +35,7 @@ class SessionNavigate(WorkspaceSessionRequest):
 
     direction: Literal[-1, +1]
 
-    async def apply(self, navigation: SessionNavigation) -> None:
+    async def apply(self, navigation) -> None:
         modes = [tab.mode_name for tab in navigation.tabs]
         if navigation.app.selected_mode in modes:
             await navigation.app.select_session(
@@ -50,7 +47,7 @@ class SessionNavigate(WorkspaceSessionRequest):
 class SessionSwitch(WorkspaceSessionRequest):
     mode_name: str
 
-    async def apply(self, navigation: SessionNavigation) -> None:
+    async def apply(self, navigation) -> None:
         await navigation.app.select_session(self.mode_name)
 
 
@@ -60,7 +57,7 @@ class SessionNew(WorkspaceSessionRequest):
     agent: str
     prompt: str
 
-    async def apply(self, navigation: SessionNavigation) -> None:
+    async def apply(self, navigation) -> None:
         navigation.app.run_worker(partial(navigation.launch, self.agent,
             project=Checkout.checked(self.path), initial_prompt=self.prompt))
 
@@ -70,7 +67,7 @@ class SessionRename(WorkspaceSessionRequest):
     mode_name: str
     name: str
 
-    async def apply(self, navigation: SessionNavigation) -> None:
+    async def apply(self, navigation) -> None:
         name = self.name.strip()
         source = navigation.source(self.mode_name)
         if name and source is not None:
@@ -84,7 +81,7 @@ class SessionMove(WorkspaceSessionRequest):
     mode_name: str
     steps: int
 
-    async def apply(self, navigation: SessionNavigation) -> None:
+    async def apply(self, navigation) -> None:
         if entry := navigation.get(self.mode_name):
             await navigation.app.tab_order.move(entry.identity, self.steps)
             navigation.publish()
@@ -97,7 +94,7 @@ class TargetOpen(WorkspaceSessionRequest):
 
     target: NavigationTarget
 
-    async def apply(self, navigation: SessionNavigation) -> None:
+    async def apply(self, navigation) -> None:
 
         app = navigation.app
         await self.target.open(NavigationContext(app=app, owner_mode=WELCOME,
@@ -108,5 +105,5 @@ class TargetOpen(WorkspaceSessionRequest):
 class SessionClose(WorkspaceSessionRequest):
     mode_name: str
 
-    async def apply(self, navigation: SessionNavigation) -> None:
+    async def apply(self, navigation) -> None:
         await navigation.close(self.mode_name)

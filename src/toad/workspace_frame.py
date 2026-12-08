@@ -12,12 +12,9 @@ through one typed surface regardless of toolkit.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
 from toad.history_jump import JumpsToLatest
-
-if TYPE_CHECKING:
-    from toad.frame_presentation import FramePresentation
 
 
 @runtime_checkable
@@ -34,7 +31,7 @@ class WorkspaceFrame(Protocol):
         itself for its lifetime."""
 
     @property
-    def frame_presentation(self) -> FramePresentation:
+    def frame_presentation(self):
         """The frame's own presentation cycle; `.defer(owner, callback)` schedules work
         onto the next published frame."""
 

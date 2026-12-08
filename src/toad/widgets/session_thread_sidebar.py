@@ -1,5 +1,4 @@
 """Session side panels retain reader position while their view is parked."""
-from typing import TYPE_CHECKING
 from weakref import ref
 from agent_comms.messaging.display_references import ThreadReferenceReader
 from textual.worker import WorkerCancelled
@@ -24,9 +23,6 @@ from toad.widgets.session_thread_panels import (
     ThreadDetailsPanel,
 )
 from toad.widgets.project_panel import NO_PROJECT_VIEW
-
-if TYPE_CHECKING:
-    from toad.screens.main import MainScreen
 
 
 class SidebarThreadIdentity(ThreadReferenceReader[SessionIdentity]):
@@ -69,7 +65,7 @@ class ConversationThreadSidebar(ThreadIdentityScope, LazyThreadSidebar):
 class SessionThreadSidebar(LazyThreadSidebar, NativePresentation):
     """Keep warm panels until eviction releases their widgets."""
 
-    def __init__(self, screen: MainScreen) -> None:
+    def __init__(self, screen) -> None:
         self._owner = ref(screen)
         self._panel_owners = tuple(member() for member in SessionPanel.members_with(SessionPanel))
         self.plan = next(owner for owner in self._panel_owners if isinstance(owner, PlanSessionPanel))
@@ -91,7 +87,7 @@ class SessionThreadSidebar(LazyThreadSidebar, NativePresentation):
             except WorkerCancelled:
                 pass
 
-    async def retire_presentation(self, screen: MainScreen) -> None:
+    async def retire_presentation(self, screen) -> None:
         if not self.panels_loaded:
             # A partial mount is discarded rather than parked as a complete view.
             await self.evict(screen)
@@ -100,7 +96,7 @@ class SessionThreadSidebar(LazyThreadSidebar, NativePresentation):
         for panel in self.panels:
             panel.widget.sidebar_visibility_changed()
 
-    async def evict(self, screen: MainScreen) -> None:
+    async def evict(self, screen) -> None:
         """Release panels on eviction or close, preserving their reader position."""
         await self._cancel_panel_workers()
         for menu in self.query(PanelMenu):
@@ -125,7 +121,7 @@ class SessionThreadSidebar(LazyThreadSidebar, NativePresentation):
         """Absent panels consume the latest source value, never a replay buffer."""
         self.plan.update(self, entries)
 
-    def capture_panels(self, screen: MainScreen) -> None:
+    def capture_panels(self, screen) -> None:
         for owner, panel in zip(self._panel_owners, self.panels):
             owner.capture(panel.widget)
         screen._project_panel = NO_PROJECT_VIEW

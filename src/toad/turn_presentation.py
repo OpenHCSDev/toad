@@ -11,13 +11,8 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Awaitable, Callable
-from typing import TYPE_CHECKING
 
 from toad.response_delivery import ResponseDelivery
-
-if TYPE_CHECKING:
-
-    from toad.live_output import OutputStream
 
 
 class LiveBlock:
@@ -73,7 +68,7 @@ class TurnPresentation:
         """A new thought block holding `fragment`, not yet shown."""
 
     @abstractmethod
-    async def show_live_block(self, block: LiveBlock, stream: OutputStream) -> None:
+    async def show_live_block(self, block: LiveBlock, stream) -> None:
         """Show `block`, opened by `stream`, after the turn's earlier output."""
 
     def clear_draft(self) -> None:

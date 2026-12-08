@@ -355,14 +355,16 @@ class ToolContentDecoder(MroDispatch):
         self.part = PublishedSentMessageToolOutputPart(
             message, self.report.literal, MessageRow(original, message.scope.recipient.name))
 
+    def decode(self, item: object) -> ToolOutputPart:
+        self.dispatch_sync(item)
+        if self.part is not None:
+            return self.part
+        external = ExternalToolContentDecoder.decode_all(item, self.source)
+        return external if external is not None else UnrenderedToolOutputPart(item)
+
 
 def decode_content(item: object, source: TextSource = NoReadFile()) -> ToolOutputPart:
-    decoder = ToolContentDecoder(source)
-    decoder.dispatch_sync(item)
-    if decoder.part is not None:
-        return decoder.part
-    external = ExternalToolContentDecoder.decode_all(item, source)
-    return external if external is not None else UnrenderedToolOutputPart(item)
+    return ToolContentDecoder(source).decode(item)
 
 
 class ToolOutput:

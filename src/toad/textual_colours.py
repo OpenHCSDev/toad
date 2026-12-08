@@ -16,7 +16,7 @@ from abc import ABCMeta, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import lru_cache, partial
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
 from agent_comms.nominal.field_codec import FieldCodec
 from rich.color import Color as RichColor
@@ -102,9 +102,6 @@ from toad.client.view_settings import ApplicationSettings
 from toad.preferences import SavedSettings
 from toad.render_tasks import TextEffectRenderTask
 from toad.widgets.transcript_lines import LineTheme, RichLineRenderer, StyleTintPalette
-
-if TYPE_CHECKING:
-    from toad.app import ToadApp
 
 
 class _WalFileClosed(FileSystemEventHandler):
@@ -264,7 +261,7 @@ class TextualScheme:
 class TextualColours(BandCells, Backend[Theme, Color, Strip | Content, Strip], TerminalBackend[TerminalTheme]):
     """The app's colour depth, schemes, terminal palettes, line styles and animation clock."""
 
-    def __init__(self, app: ToadApp) -> None:
+    def __init__(self, app) -> None:
         self.app = app
         self.depth: type[ColourDepth] = ColourDepth.of_terminal(os.environ)
         self.wal_directory = WalFile.directory(os.environ)

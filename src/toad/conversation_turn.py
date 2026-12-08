@@ -19,8 +19,6 @@ from toad.turn_presentation import TurnPresentation
 if TYPE_CHECKING:
     from textual.widget import Widget
 
-    from toad.acp.agent import Agent
-
 
 class TurnOwner(DeclaredFamily, affix="Turn"):
     managed_id = None
@@ -216,7 +214,7 @@ class LocalTurnBinding(TurnBinding):
 class ManagedTurnBinding(TurnBinding):
     managed = True
 
-    def __init__(self, agent: Agent):
+    def __init__(self, agent):
         self.agent = agent
         self._owner = ManagedTurn()
         self.sequence = 0

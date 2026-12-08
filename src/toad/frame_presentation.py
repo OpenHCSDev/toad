@@ -6,7 +6,7 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import partial
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 from weakref import ref
 
 from agent_comms.nominal.declared_family import DeclaredFamily
@@ -22,9 +22,6 @@ from ui_theme.scheme import BackgroundColour, ThemeColour
 
 from toad.tone_paint import TonePaint
 from textual import on
-
-if TYPE_CHECKING:
-    from toad.screens.workspace import WorkspaceFrame
 
 
 class FrameState(DeclaredFamily, affix="Frame"):
@@ -119,14 +116,14 @@ class ClosedFrame(InactiveFrame):
 
 
 class FramePresentation:
-    def __init__(self, screen: WorkspaceFrame):
+    def __init__(self, screen):
         self._screen = ref(screen)
         self.state: FrameState = PendingFrame()
         self.callbacks: dict[tuple[Widget, Callable[[], object]], None] = {}
         self.presented = asyncio.Event()
 
     @property
-    def screen(self) -> WorkspaceFrame:
+    def screen(self):
         screen = self._screen()
         if screen is None:
             raise ReferenceError("Frame screen has retired")

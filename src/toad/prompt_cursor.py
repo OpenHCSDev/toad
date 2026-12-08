@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from types import FunctionType
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 from weakref import ref
 
 from agent_comms.nominal.declared_family import DeclaredFamily
@@ -16,9 +16,6 @@ from toad.core.input_events import HistoryMove
 from toad.cursor_movement import CursorMovement
 from toad.slash_command import SlashCommand
 from toad.widgets.prompt_popup import CompletionPopup
-
-if TYPE_CHECKING:
-    from toad.widgets.prompt import PromptTextArea
 
 
 class CommandText(DeclaredFamily, affix="Text"):
@@ -38,7 +35,7 @@ class CommandText(DeclaredFamily, affix="Text"):
     def highlight(self) -> tuple[Span, ...]:
         return (Span(self.text),)
 
-    def retreat(self, editor: PromptTextArea, movement: CursorMovement) -> None:
+    def retreat(self, editor, movement: CursorMovement) -> None:
         pass
 
 
@@ -70,10 +67,10 @@ class HistoryCursor(DeclaredFamily, affix="Cursor"):
 
     @classmethod
     @abstractmethod
-    def at_edge(cls, editor: PromptTextArea) -> bool: ...
+    def at_edge(cls, editor) -> bool: ...
 
     @classmethod
-    def try_move(cls, editor: PromptTextArea, select: bool, mode: EditingMode) -> bool:
+    def try_move(cls, editor, select: bool, mode: EditingMode) -> bool:
         if (mode.allows_history_navigation and editor.selection.is_empty
                 and not select):
             if cls.at_edge(editor):
@@ -82,12 +79,12 @@ class HistoryCursor(DeclaredFamily, affix="Cursor"):
         return False
 
     @classmethod
-    def move(cls, editor: PromptTextArea, select: bool) -> None:
+    def move(cls, editor, select: bool) -> None:
         if not cls.try_move(editor, select, editor.editing_mode):
             cls.native_action(editor, select)
 
     @classmethod
-    def try_input(cls, editor: PromptTextArea, action: FunctionType) -> bool:
+    def try_input(cls, editor, action: FunctionType) -> bool:
         return any(cursor.try_move(editor, False, editor.editing_mode)
                    for cursor in cls.members_with(cls) if cursor.native_action is action)
 
@@ -111,7 +108,7 @@ class NextHistoryCursor(HistoryCursor):
 
 
 class PromptCursor:
-    def __init__(self, editor: PromptTextArea):
+    def __init__(self, editor):
         self._editor = ref(editor)
 
     def changed(self, previous: Selection, current: Selection) -> None:

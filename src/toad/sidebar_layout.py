@@ -5,7 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, ClassVar, Protocol
+from typing import ClassVar, Protocol
 
 from agent_comms.nominal.declared_family import DeclaredFamily
 from metaclass_registry import AbstractHooksMeta
@@ -33,9 +33,6 @@ from toad.sidebar_placement import (
 from toad.client.sidebar_panels import PanelSpec
 from toad.pointer_gesture import GestureControl
 from toad.terminal_origin import TerminalLayout, TerminalOrigin
-
-if TYPE_CHECKING:
-    from toad.client.application import ClientApplication
 
 
 class PlacementControl(metaclass=AbstractHooksMeta):
@@ -234,7 +231,7 @@ class SidebarSurface(SidebarControlsOwner, metaclass=AbstractHooksMeta):
 
     @property
     @abstractmethod
-    def client(self) -> ClientApplication:
+    def client(self):
         """The application whose settings keep this surface's arrangement."""
 
     @abstractmethod

@@ -4,7 +4,6 @@ import asyncio
 from abc import ABC, abstractmethod
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 from weakref import ref
 
 from agent_comms.acp_extension import CoordinationChangedUpdate
@@ -28,10 +27,6 @@ from toad.client.session_sources import MailboxSources, SessionSources
 from toad.widgets.prompt import Prompt
 from toad.core import events as core_events
 from toad.transcript_publication import SessionTranscriptPresentation
-
-if TYPE_CHECKING:
-    from toad.app import ToadApp
-    from toad.screens.main import MainScreen
 
 
 class SessionSurfaceSlot(StartsHidden):
@@ -113,16 +108,16 @@ class SessionSurfaceLifetime(NativeEditorSelection, ABC):
         return NoAgentConnection()
 
     @abstractmethod
-    def compose_content(self, screen: MainScreen) -> Widget: ...
+    def compose_content(self, screen) -> Widget: ...
 
     @abstractmethod
-    async def prepare(self, screen: MainScreen) -> None: ...
+    async def prepare(self, screen) -> None: ...
 
     @abstractmethod
-    async def retire(self, screen: MainScreen) -> None: ...
+    async def retire(self, screen) -> None: ...
 
     @abstractmethod
-    async def close(self, screen: MainScreen) -> None: ...
+    async def close(self, screen) -> None: ...
 
 
 class EditorSessionSurfaceLifetime(SessionSurfaceLifetime):
@@ -137,7 +132,7 @@ class EditorSessionSurfaceLifetime(SessionSurfaceLifetime):
 
     @abstractmethod
     async def release_binding(
-        self, conversation: Conversation, screen: MainScreen
+        self, conversation: Conversation, screen
     ) -> None: ...
 
     @abstractmethod
@@ -151,7 +146,7 @@ class OperationalSessionSources(SessionSources):
 
         return Prompt(project=conversation.project_path, submissions=conversation.submissions)
 
-    def attach_started(self, screen: MainScreen, plan) -> None:
+    def attach_started(self, screen, plan) -> None:
         """An explicit Start action may attach the same retained view to its new owner."""
         self.load_plan = plan
         binding = screen.attach_agent_definition()
@@ -166,7 +161,7 @@ class OperationalSessionSources(SessionSources):
             await shell.attach(AttachedSurfaceBinding(conversation, shell.events))
         conversation.bind_agent(self.agent_binding)
 
-    async def detach(self, conversation: Conversation, screen: MainScreen) -> None:
+    async def detach(self, conversation: Conversation, screen) -> None:
         self.agent_binding = conversation.agent_binding
         self.shell = conversation._shell
         conversation._shell = None
@@ -247,25 +242,29 @@ class OperationalSessionPresentation(EditorSessionSurfaceLifetime, NativePresent
             for page in history.pages
         )
 
-    def compose_content(self, screen: MainScreen) -> Widget:
+    def compose_content(self, screen) -> Widget:
         return SessionSurfaceSlot()
 
-    async def prepare(self, screen: MainScreen) -> None:
+    async def prepare(self, screen) -> None:
         await screen.app.workspace_chrome.native.activate(screen)
 
-    async def retire(self, screen: MainScreen) -> None:
+    async def retire(self, screen) -> None:
         await screen.app.workspace_chrome.native.retire(screen)
 
     async def release_binding(
-        self, conversation: Conversation, screen: MainScreen
+        self, conversation: Conversation, screen
     ) -> None:
         await self.sources.detach(conversation, screen)
+
+    async def release_widget_binding(self, screen) -> None:
+        if self.widget is not None:
+            await self.release_binding(self.widget, screen)
 
     async def attach_binding(self, conversation: Conversation) -> None:
         await self.sources.present(conversation)
 
     async def apply_coordination(
-        self, screen: MainScreen, event: CoordinationChangedUpdate
+        self, screen, event: CoordinationChangedUpdate
     ) -> None:
         """Apply a coordination update's view work to this session's conversation.
 
@@ -281,7 +280,7 @@ class OperationalSessionPresentation(EditorSessionSurfaceLifetime, NativePresent
         conversation.input_histories.bind_scope(f"thread:{event.thread.name}")
 
     @asynccontextmanager
-    async def acquire(self, screen: MainScreen):
+    async def acquire(self, screen):
         """Mount owned resources before the workspace opens the view, then restore them.
 
         The workspace accepts the yielded native tree before operational
@@ -312,7 +311,7 @@ class OperationalSessionPresentation(EditorSessionSurfaceLifetime, NativePresent
             conversation.start_native_session()
         conversation.prompt.focus()
 
-    async def close(self, screen: MainScreen) -> None:
+    async def close(self, screen) -> None:
         await self.state.close()
         self.state = SessionViewState()
         async with AsyncResourceRelease() as release:
@@ -320,7 +319,7 @@ class OperationalSessionPresentation(EditorSessionSurfaceLifetime, NativePresent
             release.push_async_callback(self.transcript.close)
             await screen.app.workspace_chrome.native.dispose(screen)
 
-    async def evict(self, screen: MainScreen) -> None:
+    async def evict(self, screen) -> None:
         """Release the owned native tree while retaining its actual editor resource."""
         if (conversation := self.widget) is None:
             return
@@ -340,7 +339,7 @@ class OperationalSessionPresentation(EditorSessionSurfaceLifetime, NativePresent
         if self.widget is not None:
             self.widget.external_transcript_changed()
 
-    async def remove_native_tree(self, screen: MainScreen) -> None:
+    async def remove_native_tree(self, screen) -> None:
         if (conversation := self.widget) is None:
             return
         screen.content.detaching(screen)
@@ -353,9 +352,9 @@ class OperationalSessionPresentation(EditorSessionSurfaceLifetime, NativePresent
 class NativeSessionSurface:
     """Accept session-owned trees without moving their ancestry or copying their state."""
 
-    def __init__(self, app: ToadApp) -> None:
+    def __init__(self, app) -> None:
         self._app = ref(app)
-        self.view: MainScreen | None = None
+        self.view = None
         self._lock = asyncio.Lock()
 
     @property
@@ -370,7 +369,7 @@ class NativeSessionSurface:
             for presentation in view.retained_native_presentations()
         )
 
-    async def retire(self, screen: MainScreen) -> None:
+    async def retire(self, screen) -> None:
         async with self._lock:
             if self.view is not screen or self.widget is None:
                 return
@@ -381,7 +380,7 @@ class NativeSessionSurface:
             await screen.presentation.release_binding(conversation, screen)
             self.view = None
 
-    async def park(self, screen: MainScreen) -> None:
+    async def park(self, screen) -> None:
         """Park a warm tab: release the view pointer without teardown.
 
         The transcript, binding and widget tree stay live.  activate()
@@ -392,7 +391,7 @@ class NativeSessionSurface:
                 return
             self.view = None
 
-    async def activate(self, screen: MainScreen) -> None:
+    async def activate(self, screen) -> None:
         async with self._lock:
             if self.view is screen:
                 return
@@ -410,7 +409,7 @@ class NativeSessionSurface:
                 self.view = screen
             await self._trim_retained(conversation)
 
-    async def reconcile(self, screen: MainScreen) -> None:
+    async def reconcile(self, screen) -> None:
         """Completed rich-panel hydration changes the same native working set."""
         async with self._lock:
             if self.view is screen and self.widget is not None:
@@ -460,7 +459,7 @@ class NativeSessionSurface:
             if owner not in kept:
                 await owner.evict(screens[owner])
 
-    async def dispose(self, screen: MainScreen) -> None:
+    async def dispose(self, screen) -> None:
         """Finalize a live tree before pruning; a closed tab retains no editor. A parked tab
         keeps its binding on its widget (`park`), so closing one shown or hidden hands that
         binding to its sources, whose close then stops it: released only for the shown tab,
@@ -471,8 +470,7 @@ class NativeSessionSurface:
                 release.push_async_callback(owner.remove_native_tree, screen)
                 if self.view is screen:
                     self.view = None
-                if owner.widget is not None:
-                    await owner.release_binding(owner.widget, screen)
+                await owner.release_widget_binding(screen)
 
     async def close(self) -> None:
         async with self._lock:
