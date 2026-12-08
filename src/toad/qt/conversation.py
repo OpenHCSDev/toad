@@ -35,6 +35,7 @@ from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from toad.agent_binding import AgentConnection, NoAgentConnection
 from toad.agent_turn_events import AgentTurnEvents
 from toad.answer import Ask
+from toad.qt.history_adapter import QtHistoryNotifications
 from toad.qt.metrics import UiGap
 from toad.client.agent_bound import ObservedAgentBinding
 from toad.client.category_selection import CategorySelection
@@ -56,7 +57,7 @@ from toad.history_jump import JumpsHistory, JumpsToLatest
 from toad.menus import MenuCommand, MenuConversation
 from toad.qt.composer import Composer, ComposerHost
 from toad.qt.core_events import QtCoreObserver
-from toad.qt.history import QtHistoryNotifications, QtHistoryWindow
+from toad.qt.history import QtHistoryWindow
 from toad.qt.live_turn import QtLiveBlock, QtResponseBlock, QtThoughtBlock, QtUserInputBlock
 from toad.qt.menu import QtMenu
 from toad.qt.page import Page

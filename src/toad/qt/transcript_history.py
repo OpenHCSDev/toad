@@ -21,7 +21,7 @@ from __future__ import annotations
 from toad.client.committed_history import CommittedHistoryBase
 from toad.client.history_coverage import ReportsCoveredPages
 from toad.client.prepared_page import PreparedTranscriptPage, UnreadTranscriptPage
-from toad.qt.history import QtConversationHistory
+from toad.qt.history_adapter import QtConversationHistory
 from toad.qt.transcript_fragments import QT_FRAGMENT_CLASSES
 from toad.transcript_preparation import SavedTranscript
 

@@ -320,7 +320,7 @@ def test_qts_history_publishes_to_its_view_which_hears_it_on_its_loop_with_the_h
     from toad.core.source_events import TranscriptSourceWorkFinished
     from toad.core_event_carrier import CoreEventReceiver
     from toad.qt.core_events import QtCoreObserver, QtPublication
-    from toad.qt.history import QtConversationHistory
+    from toad.qt.history_adapter import QtConversationHistory
 
     # One way to hear a stream whole, for both frontends' views.
     assert CoreEventReceiver.subscribe_core is CoreObserver.subscribe_core is QtCoreObserver.subscribe_core
@@ -604,7 +604,7 @@ def test_a_host_that_composes_no_loading_splash_has_nothing_to_retire():
 
 
 def test_closing_a_qt_history_stops_the_rows_its_delegate_is_still_rendering():
-    from toad.qt.history import QtConversationHistory
+    from toad.qt.history_adapter import QtConversationHistory
 
     stopped = []
     # A concrete stand-in for the abstract history: close touches only its source and window.
@@ -714,7 +714,7 @@ def test_surface_settings_goal_workspace_and_history_sequences_live_on_their_sha
     from toad.qt.agent_surface import QtSurfaceBinding
     from toad.qt.conversation import QtConversation
     from toad.qt.goal import QtGoalSession
-    from toad.qt.history import QtConversationHistory
+    from toad.qt.history_adapter import QtConversationHistory
     from toad.qt.window import ConversationView, QtWorkspaceViews
     from toad.session_host import WorkspaceViews
     from toad.surface_binding import ViewSurfaceBinding
@@ -854,7 +854,7 @@ def test_committed_history_page_added_and_transcript_coverage_are_shared_across_
     from toad.client.source_resumption import ResumesSource
     from toad.core_event_carrier import CoreEventMessage
     from toad.qt.core_events import QtPublication
-    from toad.qt.history import QtConversationHistory
+    from toad.qt.history_adapter import QtConversationHistory
     from toad.qt.thread_view import QtThreadView
     from toad.qt.transcript_history import QtTranscriptHistory
     from toad.widgets.conversation import Conversation

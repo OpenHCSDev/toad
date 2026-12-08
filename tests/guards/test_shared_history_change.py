@@ -66,7 +66,7 @@ def test_both_frontends_windows_inherit_the_change_and_keep_only_their_native_st
 
 
 def test_a_qt_row_under_the_top_edge_names_the_readers_message_and_how_far_into_it():
-    from toad.qt.history import QtRowLocation, QtRowUnderTop
+    from toad.qt.history_overlays import QtRowLocation, QtRowUnderTop
 
     fragment = SimpleNamespace(key="message")
     position = QtRowUnderTop(None, fragment, 0, 400, 30, 120).reader_position(None)
@@ -82,7 +82,7 @@ def test_a_qt_row_under_the_top_edge_names_the_readers_message_and_how_far_into_
 
 def test_both_frontends_histories_place_an_arrival_through_the_shared_pager():
     from toad.client.history_pager import HistoryPager
-    from toad.qt.history import QtConversationHistory
+    from toad.qt.history_adapter import QtConversationHistory
     from toad.widgets.transcript_history import LineHistory
 
     for history in (LineHistory, QtConversationHistory):

@@ -17,7 +17,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from bisect import bisect_right
 from collections import OrderedDict
-from collections.abc import Callable, Hashable, Iterator
+from collections.abc import Hashable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cached_property
@@ -25,300 +25,23 @@ import math
 import time
 
 import shiboken6
-from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt, QTimer
+from PySide6.QtCore import QPoint, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import (
-    QAbstractTextDocumentLayout,
     QColor,
     QFont,
     QFontMetrics,
     QGuiApplication,
     QPainter,
-    QPalette,
     QRegion,
-    QTextCharFormat,
-    QTextCursor,
     QTextDocument,
-    QTextFormat,
-    QTextTable,
 )
 from PySide6.QtWidgets import QAbstractScrollArea, QWidget
 from pyqt_reactive.widgets.virtual_rows import PendingRow, RowFormatting, RowPreparer, ThreadRowPreparer
 
 from toad.qt.application_state import settled_states
 from toad.arrivals import SETTLED_ARRIVAL, ViewportArrivalState
-from toad.client.tap_flash import TapFeedback
-
-
-def _inverted_char_format(bg: QColor, fg: QColor, existing: QTextCharFormat) -> QTextCharFormat:
-    """Invert foreground and background on one tapped character run."""
-    fmt = QTextCharFormat(existing)
-    ink = existing.foreground().color() if existing.hasProperty(QTextFormat.Property.ForegroundBrush) else fg
-    if not ink.isValid() or ink == bg:
-        ink = fg
-    fmt.setForeground(bg)
-    fmt.setBackground(ink)
-    return fmt
-
-
-def _href_selections(document: QTextDocument, href: str, bg: QColor, fg: QColor) -> list[QAbstractTextDocumentLayout.Selection]:
-    """Build `PaintContext.selections` covering every character run in `document` with `anchorHref() == href`."""
-    selections: list[QAbstractTextDocumentLayout.Selection] = []
-    block = document.begin()
-    while block.isValid():
-        it = block.begin()
-        while not it.atEnd():
-            frag = it.fragment()
-            if frag.isValid() and frag.charFormat().anchorHref() == href:
-                cursor = QTextCursor(document)
-                cursor.setPosition(frag.position())
-                cursor.setPosition(frag.position() + frag.length(), QTextCursor.MoveMode.KeepAnchor)
-                sel = QAbstractTextDocumentLayout.Selection()
-                sel.cursor = cursor
-                sel.format = _inverted_char_format(bg, fg, frag.charFormat())
-                selections.append(sel)
-            it += 1
-        block = block.next()
-    return selections
-
-
-def _divider_tables(document: QTextDocument) -> list[tuple[QTextTable, QColor]]:
-    """Return every leading divider row `QTextTable` (1 row, 3 cols: `<hr> | title | <hr>`)
-    and its rule colour at the top of `document`. Multi-line headers (title + wrapped title +
-    timestamp) emit consecutive 3-column tables, so all of them flash together."""
-    tables: list[tuple[QTextTable, QColor]] = []
-    seen: set[int] = set()
-    block = document.begin()
-    while block.isValid():
-        table = QTextCursor(block).currentTable()
-        if table is None:
-            if block.text().strip():
-                break
-            block = block.next()
-            continue
-        if table.rows() != 1 or table.columns() != 3:
-            break
-        left_blk = table.cellAt(0, 0).firstCursorPosition().block()
-        right_blk = table.cellAt(0, 2).firstCursorPosition().block()
-        hr_prop = QTextFormat.Property.BlockTrailingHorizontalRulerWidth
-        if not (left_blk.blockFormat().hasProperty(hr_prop) and right_blk.blockFormat().hasProperty(hr_prop)):
-            break
-        tid = id(table)
-        if tid not in seen:
-            seen.add(tid)
-            tables.append((table, left_blk.blockFormat().background().color()))
-        block = block.next()
-    return tables
-
-
-def _header_selections(
-    document: QTextDocument,
-    bg: QColor,
-    fg: QColor,
-    tables: list[tuple[QTextTable, QColor]] | None = None,
-) -> list[QAbstractTextDocumentLayout.Selection]:
-    """Invert every text run across all leading message-header divider tables (or the first
-    non-empty block when no divider table is present)."""
-    selections: list[QAbstractTextDocumentLayout.Selection] = []
-    divider_tables = _divider_tables(document) if tables is None else tables
-    if divider_tables:
-        for table, hr_color in divider_tables:
-            ink = hr_color if hr_color.isValid() and hr_color != bg else fg
-            cell = table.cellAt(0, 1)
-            block = cell.firstCursorPosition().block()
-            last = cell.lastCursorPosition().block()
-            while block.isValid():
-                it = block.begin()
-                while not it.atEnd():
-                    frag = it.fragment()
-                    if frag.isValid() and frag.length() > 0:
-                        cursor = QTextCursor(document)
-                        cursor.setPosition(frag.position())
-                        cursor.setPosition(frag.position() + frag.length(), QTextCursor.MoveMode.KeepAnchor)
-                        sel = QAbstractTextDocumentLayout.Selection()
-                        sel.cursor = cursor
-                        fmt = QTextCharFormat(frag.charFormat())
-                        fmt.setForeground(bg)
-                        fmt.setBackground(ink)
-                        sel.format = fmt
-                        selections.append(sel)
-                    it += 1
-                if block == last:
-                    break
-                block = block.next()
-        return selections
-    block = document.begin()
-    while block.isValid() and not block.text().strip():
-        block = block.next()
-    if block.isValid():
-        it = block.begin()
-        while not it.atEnd():
-            frag = it.fragment()
-            if frag.isValid() and frag.length() > 0:
-                cursor = QTextCursor(document)
-                cursor.setPosition(frag.position())
-                cursor.setPosition(frag.position() + frag.length(), QTextCursor.MoveMode.KeepAnchor)
-                sel = QAbstractTextDocumentLayout.Selection()
-                sel.cursor = cursor
-                sel.format = _inverted_char_format(bg, fg, frag.charFormat())
-                selections.append(sel)
-            it += 1
-    return selections
-
-
-class TapHighlight(TapFeedback, ABC):
-    """What clickable text (or divider header + horizontal rules) is currently inverted in
-    response to a tap."""
-
-    def on_row(self, fragment) -> bool:
-        """Whether the row drawing `fragment` shows this highlight."""
-        return False
-
-    def on_pinned(self, index: int, top_page) -> bool:
-        """Whether line `index` of the header pinned for `top_page` shows this highlight."""
-        return False
-
-    def may_pin(self) -> bool:
-        """Whether the pinned header can show this highlight at all."""
-        return False
-
-    def invalidate_in(self, window) -> None:
-        """Repaint whichever surface of `window` shows this highlight (no-op for none)."""
-
-    def selections(self, document: QTextDocument, bg: QColor, fg: QColor) -> list[QAbstractTextDocumentLayout.Selection]:
-        return []
-
-    def paint_document(
-        self,
-        painter: QPainter,
-        document: QTextDocument,
-        palette: QPalette,
-        bg: QColor,
-        fg: QColor,
-        clip: QRectF | None = None,
-    ) -> None:
-        """Draw `document` with this tap highlight's inverted formatting."""
-        context = QAbstractTextDocumentLayout.PaintContext()
-        context.palette = palette
-        if clip is not None:
-            context.clip = clip
-        context.selections = self.selections(document, bg, fg)
-        document.documentLayout().draw(painter, context)
-
-
-class NoTapHighlight(TapHighlight):
-    """No active tap inversion."""
-
-
-NO_TAP_HIGHLIGHT = NoTapHighlight()
-
-
-class LinkTapHighlight(TapHighlight):
-    """Shared base for inverting one tapped `<a href>` span in either a row or pinned header."""
-
-    href: str
-
-    def selections(self, document: QTextDocument, bg: QColor, fg: QColor) -> list[QAbstractTextDocumentLayout.Selection]:
-        return _href_selections(document, self.href, bg, fg)
-
-
-class PinnableTapHighlight(TapHighlight):
-    """Tap highlight that may remain pinned on the sticky header."""
-
-    def may_pin(self) -> bool:
-        return True
-
-
-@dataclass(frozen=True, slots=True)
-class HeaderTapHighlight(PinnableTapHighlight):
-    """Invert a tapped message's header divider — every wrapped header line and the flanking
-    `<hr>` horizontal bars — wherever that header is drawn: its row, the pinned header, or
-    first one and then the other when the tap's own collapse or expand moves it."""
-
-    message: object
-    """The message's source identity, which all its parts share."""
-
-    def on_row(self, fragment) -> bool:
-        return fragment.part_position.index == 0 and fragment.source_identity == self.message
-
-    def on_pinned(self, index: int, top_page) -> bool:
-        return top_page.message == self.message
-
-    def invalidate_in(self, window) -> None:
-        for row, fragment in enumerate(window.model_rows.fragments):
-            if self.on_row(fragment):
-                window.update_row(row)
-        window.sticky_header.update()
-
-    def selections(self, document: QTextDocument, bg: QColor, fg: QColor) -> list[QAbstractTextDocumentLayout.Selection]:
-        return _header_selections(document, bg, fg)
-
-    def paint_document(
-        self,
-        painter: QPainter,
-        document: QTextDocument,
-        palette: QPalette,
-        bg: QColor,
-        fg: QColor,
-        clip: QRectF | None = None,
-    ) -> None:
-        tables = _divider_tables(document)
-        layout = document.documentLayout()
-        for table, hr_color in tables:
-            ink = hr_color if hr_color.isValid() and hr_color != bg else fg
-            painter.fillRect(layout.frameBoundingRect(table), ink)
-        context = QAbstractTextDocumentLayout.PaintContext()
-        context.palette = palette
-        if clip is not None:
-            context.clip = clip
-        context.selections = _header_selections(document, bg, fg, tables)
-        layout.draw(painter, context)
-        for table, _hr_color in tables:
-            for col in (0, 2):
-                brect = layout.blockBoundingRect(table.cellAt(0, col).firstCursorPosition().block())
-                if brect.width() > 0:
-                    painter.fillRect(QRectF(brect.left(), brect.center().y() - 0.5, brect.width(), 1.5), bg)
-
-
-class RowTapTarget(TapHighlight):
-    """Tap target located on an in-flow history row."""
-
-    key: object
-
-    def on_row(self, fragment) -> bool:
-        return fragment.key == self.key
-
-    def invalidate_in(self, window) -> None:
-        row = window.model_rows.row_of(self.key)
-        if row >= 0:
-            window.update_row(row)
-
-
-class PinnedTapTarget(PinnableTapHighlight):
-    """Tap target located on a pinned sticky header."""
-
-    index: int
-
-    def on_pinned(self, index: int, top_page) -> bool:
-        return index == self.index
-
-    def invalidate_in(self, window) -> None:
-        window.sticky_header.update()
-
-
-@dataclass(frozen=True, slots=True)
-class RowLinkTapHighlight(RowTapTarget, LinkTapHighlight):
-    """Invert the tapped `<a href>` text span inside one history row."""
-
-    key: object
-    href: str
-
-
-@dataclass(frozen=True, slots=True)
-class PinnedLinkTapHighlight(PinnedTapTarget, LinkTapHighlight):
-    """Invert the tapped `<a href>` text span inside a pinned sticky header."""
-
-    index: int
-    href: str
+from toad.qt.row_tiles import ABSENT_DIRECT_PAINT_CLIP, DirectPaintClip, HeldDirectPaintClip
+from toad.qt.tap_highlight import NO_TAP_HIGHLIGHT, TapHighlight
 
 
 class RowMetrics:
@@ -408,6 +131,12 @@ class DetachedCanvas(ViewportCanvas):
     def invalidate_row_height(self, row: int) -> None:
         pass
 
+    def row_is_visible(self, row: int) -> bool:
+        return False
+
+    def update_row(self, row: int, extra_bottom: int = 0) -> None:
+        pass
+
     def apply_measured_rows(self, updates: list[tuple[int, int, int]]) -> None:
         pass
 
@@ -459,7 +188,7 @@ class RowDocumentStore(ABC):
     MAX_PREPARED_ROWS = 10_000
     MAX_DOCUMENTS = 500
     ROW_PADDING = 0
-    MEASURE_SLICE_SECONDS = 0.003
+    MEASURE_SLICE_SECONDS = 0.002
     SUSPEND_RELEASE_MS = 60_000
 
     def __init__(self) -> None:
@@ -467,6 +196,7 @@ class RowDocumentStore(ABC):
         self.preparing = True
         self._stopped = False
         self._scroll_paused = False
+        self._deferred_viewport_update = False
         self._prepared: OrderedDict[Hashable, RowFormatting] = OrderedDict()
         self._pending: set[Hashable] = set()
         self._documents: OrderedDict[tuple[Hashable, int], QTextDocument] = OrderedDict()
@@ -501,11 +231,21 @@ class RowDocumentStore(ABC):
         self._suspend_release_timer.setParent(view)
 
     def set_scroll_paused(self, paused: bool) -> None:
-        """Pause background off-screen row measurement during active finger drag or fling."""
+        """Pause background off-screen row measurement and layout invalidations during active
+        finger drag or fling; flush deferred updates once motion settles."""
         if self._scroll_paused == paused:
             return
         self._scroll_paused = paused
-        if not paused and self._unmeasured and not self._measure_timer.isActive():
+        if paused:
+            if self._viewport_update_timer.isActive():
+                self._viewport_update_timer.stop()
+                self._deferred_viewport_update = True
+            return
+        if self._deferred_viewport_update:
+            self._deferred_viewport_update = False
+            if not self._viewport_update_timer.isActive():
+                self._viewport_update_timer.start()
+        if self._unmeasured and not self._measure_timer.isActive():
             self._measure_timer.start()
 
     @abstractmethod
@@ -524,7 +264,7 @@ class RowDocumentStore(ABC):
     def background_qcolor(self) -> QColor: ...
 
     @abstractmethod
-    def paint_row(self, painter: QPainter, row: int, fragment, rect: QRect, clip_region: QRegion | None) -> None: ...
+    def paint_row(self, painter: QPainter, row: int, fragment, rect: QRect, clip_region: DirectPaintClip) -> None: ...
 
     def begin_paint(
         self,
@@ -532,7 +272,7 @@ class RowDocumentStore(ABC):
         viewport_rect: QRect,
         *,
         animating: bool = False,
-        dirty: QRegion | None = None,
+        dirty: DirectPaintClip = ABSENT_DIRECT_PAINT_CLIP,
     ) -> None:
         """Optional per-frame hook invoked once before `paint_row` runs over visible rows."""
 
@@ -687,25 +427,36 @@ class RowDocumentStore(ABC):
         moved = self._moves_rows(key, prepared, awaited)
         if moved:
             self._arrivals_moved_rows = True
-        if (moved or awaited or had_kept) and not self._viewport_update_timer.isActive():
-            self._viewport_update_timer.start()
+        if moved or awaited or had_kept:
+            if self._scroll_paused:
+                self._deferred_viewport_update = True
+            elif not self._viewport_update_timer.isActive():
+                self._viewport_update_timer.start()
 
     def _moves_rows(self, key: Hashable, prepared: RowFormatting, awaited: bool) -> bool:
+        """Invalidate row-slot height records without running synchronous `QTextDocument.setHtml`
+        inside worker-completion batches; visible rows repaint in place during active scroll."""
         kept_sizes = self._row_size_keys.pop(key, ())
         moves = awaited and not kept_sizes
         for kept in kept_sizes:
             size = kept.size
             if size is None:
                 continue
-            if kept.estimated or self.measured_height(key, kept.font, size.width(), prepared) != size.height():
+            cached_size = self.measured_size_for(key, size.width())
+            if kept.estimated or cached_size is None or cached_size.height() != size.height():
                 kept.size = None
                 moves = True
                 self.view.invalidate_row_height(kept.row)
+                if self._scroll_paused and self.view.row_is_visible(kept.row):
+                    self.view.update_row(kept.row)
             else:
                 self._row_size_keys.setdefault(key, []).append(kept)
         return moves
 
     def _update_viewport(self) -> None:
+        if self._scroll_paused:
+            self._deferred_viewport_update = True
+            return
         moved, self._arrivals_moved_rows = self._arrivals_moved_rows, False
         if moved:
             self.view.rows_changed()
@@ -1242,6 +993,14 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
         left = -self.horizontalScrollBar().value()
         return QRect(left, top, w, h)
 
+    def row_is_visible(self, row: int) -> bool:
+        """Whether `row` currently intersects the viewport in O(1)."""
+        if row < 0 or row >= len(self._heights) or self._heights[row] <= 0:
+            return False
+        self._ensure_offsets()
+        top = self._offsets[row] - self.verticalScrollBar().value()
+        return top + self._heights[row] > 0 and top < self.viewport().height()
+
     def update_row(self, row: int, extra_bottom: int = 0) -> None:
         """Invalidate only `row`'s visible rectangle in the viewport (plus `extra_bottom`
         pixels below it while a local upward arrival slide is running)."""
@@ -1363,8 +1122,12 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
         self.rows.ensure_row_sizes(font, width, count)
         reader = min(count - 1, max(0, self.reader_row()))
         vp_h = max(1, self.viewport().height())
-        visible_reach = math.ceil(self.MEASURED_VIEWPORTS * vp_h)
-        offscreen_reach = math.ceil(self.OFFSCREEN_MEASURED_VIEWPORTS * vp_h)
+        if self.rows._scroll_paused:
+            visible_reach = vp_h
+            offscreen_reach = 0
+        else:
+            visible_reach = math.ceil(self.MEASURED_VIEWPORTS * vp_h)
+            offscreen_reach = math.ceil(self.OFFSCREEN_MEASURED_VIEWPORTS * vp_h)
         if self.reads_end:
             directions = ((range(reader - 1, -1, -1), visible_reach), (range(reader, count), offscreen_reach))
         else:
@@ -1501,6 +1264,7 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
             viewport.update(dirty)
 
     def paintEvent(self, event) -> None:  # type: ignore[override]
+        paint_started = time.monotonic()
         if self._layout_pending:
             self.do_layout()
         viewport = self.viewport()
@@ -1509,6 +1273,7 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
         clip = dirty.boundingRect().intersected(vp_rect)
         if clip.isEmpty():
             return
+        dirty_clip = HeldDirectPaintClip(dirty)
         painter = QPainter(viewport)
         animating = self.has_active_arrivals
         try:
@@ -1532,7 +1297,7 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
             first = max(0, bisect_right(self._offsets, max(0, top_y - slide_pad)) - 1)
             last = min(count - 1, bisect_right(self._offsets, min(total_h - 1, bot_y)) - 1)
             last_bottom = -1
-            self.rows.begin_paint(painter, vp_rect, animating=animating, dirty=dirty)
+            self.rows.begin_paint(painter, vp_rect, animating=animating, dirty=dirty_clip)
             try:
                 for row in range(first, last + 1):
                     h = self._heights[row]
@@ -1545,7 +1310,7 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
                         continue
                     row_w = max(vp_w, self._extents[row])
                     rect = QRect(-scroll_x, y, row_w, h)
-                    self.rows.paint_row(painter, row, fragments[row], rect, dirty)
+                    self.rows.paint_row(painter, row, fragments[row], rect, dirty_clip)
                     last_bottom = y + h
             finally:
                 self.rows.end_paint()
@@ -1575,9 +1340,9 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
                         uncovered = uncovered.subtracted(QRegion(rect))
                     if uncovered.subtracted(dirty).isEmpty():
                         self._painted_geometry_revision = self._geometry_revision
-        self.after_paint()
+        self.after_paint((time.monotonic() - paint_started) * 1000.0)
 
-    def after_paint(self) -> None:
+    def after_paint(self, paint_elapsed_ms: float = 0.0) -> None:
         """Hook invoked after `paintEvent` finishes; subclasses may warm off-screen tiles."""
 
     def resizeEvent(self, event) -> None:  # type: ignore[override]

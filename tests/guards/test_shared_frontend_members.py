@@ -41,7 +41,7 @@ def test_a_transfer_form_names_its_request_and_each_dialog_family_finds_its_memb
 
 def test_a_location_with_nothing_to_show_says_so_once():
     from toad.client.reader_position import FragmentLocation, UnloadedFragment
-    from toad.qt.history import QtRowLocation
+    from toad.qt.history_overlays import QtRowLocation
     from toad.widgets.fragment_states import FragmentSpan
 
     for member in ("tooltip", "selected_by", "bodies"):
@@ -136,7 +136,8 @@ def test_settings_agentless_presentation_and_source_refresh_are_the_shared_owner
     from toad.launch_binding import AgentConversation
     from toad.qt.acp_tab import QtAcpSessionView
     from toad.qt.conversation import QtConversation
-    from toad.qt.history import QtConversationHistory, QtHistoryWindow
+    from toad.qt.history_adapter import QtConversationHistory
+    from toad.qt.history import QtHistoryWindow
     from toad.qt.prompt_stack import QtInfoBar, QtSettingVisibility, QtStatusLine
     from toad.qt.settings_forms import QtSettingsProperties
     from toad.settings_scope import SettingsReader

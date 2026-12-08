@@ -23,6 +23,9 @@ from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.transport.request import CoreAccess
+from toad.qt.history_adapter import QtWireHistory
+from toad.qt.row_tiles import RowPictures
+
 from formbridge.operations import OperationKind
 from PySide6.QtCore import QFileSystemWatcher, QMargins, QPoint, QRect, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QKeySequence, QPalette, QScreen, QShortcut
@@ -121,7 +124,6 @@ from toad.qt.command_palette import QtCommandPaletteDialog
 from toad.qt.composer import ChannelComposer, Composer, ComposerEditor, MessageComposer
 from toad.qt.conversation import QtConversation
 from toad.qt.host import QtCommsHost, ScreenWideWindow
-from toad.qt.history import QtWireHistory, RowPictures
 from toad.qt.message_search import QtMessageSearchDialog
 from toad.qt.settings_window import QtGlobalSettingsWindow
 from toad.qt.transcript_fragments import QtWireFragment

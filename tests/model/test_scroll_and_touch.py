@@ -26,11 +26,14 @@ from toad.client.wire_pages import (
 from toad.key_modes import Standard, VimInsert
 from toad.markdown_links import LinkContext
 from toad.preferences import DiffSettings
-from toad.qt.history import HistoryRowDelegate, QtHistoryWindow, QtJumpBar, RowPictures
+from toad.qt.history import QtHistoryWindow
+from toad.qt.history_delegate import HistoryRowDelegate
+from toad.qt.history_overlays import QtJumpBar
 from toad.qt.lines import QtLineRenderer
 from toad.qt.name_wave import QtSessionTabBar, QtTabWave
 from toad.qt.overlay_scrollbar import OverlayScrollBar
 from toad.qt.prompt_stack import QtInfoBar
+from toad.qt.row_tiles import RowPictures
 from toad.qt.theme import current_scheme
 from toad.qt.virtual_scroll import VirtualRowCanvas
 from toad.qt.sidebar_tree import ConversationRows, SidebarItem, TreeItemRows
@@ -88,7 +91,6 @@ from toad.client.history_state import TRANSIENT_SOURCE_ERRORS
 from toad.client.sidebar_state import FailedSidebarState, SidebarStateMachine
 from toad.motion import AnimationClock
 from toad.qt.float_layer import QtFloatLayer
-from toad.qt.history import HistoryRowDelegate, RowPictures
 from toad.qt.transcript_history import QtTranscriptHistory
 from toad.qt.window import PRESENCE_TRANSITIONS
 from toad.client.history_pager import (

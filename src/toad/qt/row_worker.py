@@ -1,0 +1,123 @@
+"""Cross-process Qt history row HTML rendering declarations and worker batch tasks."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from PySide6.QtGui import QTextDocument
+from pyqt_reactive.widgets.virtual_rows import HtmlRow, RowFormatting
+from toad.client.line_blocks import BlockPreparation, Divider
+from toad.markdown_links import LinkContext
+from toad.patch import DiffSettings
+from toad.qt.lines import QtLineRenderer
+from toad.render_backend import RenderTask
+from ui_theme.scheme import ColourScheme
+
+_WORKER_RENDERER: tuple[tuple[ColourScheme, LinkContext, DiffSettings], QtLineRenderer] | None = None
+
+
+def _cached_worker_renderer(
+    scheme: ColourScheme, links: LinkContext, diff: DiffSettings,
+) -> QtLineRenderer:
+    """Reuse one `QtLineRenderer` per persistent render worker process across batches when
+    `(scheme, links, diff)` is unchanged instead of rebuilding `MarkdownIt` on every row."""
+    global _WORKER_RENDERER
+    key = (scheme, links, diff)
+    cached = _WORKER_RENDERER
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    renderer = QtLineRenderer(scheme, links, diff)
+    _WORKER_RENDERER = (key, renderer)
+    return renderer
+
+
+@dataclass(frozen=True)
+class QtRowPreparation(BlockPreparation):
+    """One Qt row's immutable presentation declarations, safe across either transport."""
+
+    scheme: ColourScheme
+    links: LinkContext
+    diff: DiffSettings
+    width: int
+    headed: int
+    """How many of the row's first blocks are also rendered each on its own (`RenderedRow.leading`)."""
+    pinned: tuple[Divider, ...]
+    """The header the row pins, rendered on its own (`RenderedRow.pinned`): it need not be one of
+    the row's blocks (a later part of a message pins a header only its first part draws)."""
+
+    def render(self, renderer: QtLineRenderer | None = None) -> RenderedRow:
+        base = renderer if renderer is not None else _cached_worker_renderer(self.scheme, self.links, self.diff)
+        bound = base.at_width(self.width)
+        per_block = tuple(bound.project_value(block) for block in self.blocks)
+        leading = per_block[:self.headed]
+        pinned_out: list[tuple[Divider, str]] = []
+        for header in self.pinned:
+            rendered_header: str | None = None
+            for i, block in enumerate(self.blocks):
+                if block == header:
+                    rendered_header = per_block[i]
+                    break
+            if rendered_header is None:
+                rendered_header = bound.project_value(header)
+            pinned_out.append((header, rendered_header))
+        return RenderedRow("".join(per_block), leading, tuple(pinned_out))
+
+
+@dataclass(frozen=True)
+class RenderedRow(HtmlRow):
+    """A history row as a render process hands it back: everything the window reads of the
+    row's rendering. The UI process renders nothing."""
+
+    leading: tuple[str, ...]
+    """Each leading block's rich text alone, in order: what the pin measures to place the
+    window's top row among the row's header blocks."""
+    pinned: tuple[tuple[Divider, str], ...]
+    """Each header the row pins, and its rich text."""
+
+
+@dataclass(frozen=True)
+class QtHistoryRowBatchRenderTask(RenderTask[tuple[RenderedRow, ...]]):
+    """Rows the shared pager asks be prepared ahead of drawing them, submitted through the
+    launch's `app.render_processes` as Textual's `TranscriptLinesBatchRenderTask` is.
+
+    The task carries each row's presentation declarations and nothing else; its result is
+    one formatting per row, in order. Which cache key a formatting lands under is the
+    delegate's own fact and never crosses the process boundary: a key that went to a worker
+    and came back was a copy that no longer matched the one the delegate asks under, so
+    every prepared row was dropped, rendered again inside the UI process, measured as an
+    estimate and laid out again when that second render landed (a 229-row scroll-back:
+    490 rows rendered twice, about 130 whole layouts).
+    """
+
+    rows: tuple[QtRowPreparation, ...]
+
+    def execute(self) -> tuple[RenderedRow, ...]:
+        renderer: QtLineRenderer | None = None
+        last_key: tuple[ColourScheme, LinkContext, DiffSettings] | None = None
+        results: list[RenderedRow] = []
+        for preparation in self.rows:
+            key = (preparation.scheme, preparation.links, preparation.diff)
+            if renderer is None or key != last_key:
+                renderer = _cached_worker_renderer(preparation.scheme, preparation.links, preparation.diff)
+                last_key = key
+            results.append(preparation.render(renderer))
+        return tuple(results)
+
+    def result_size(self, result: tuple[RowFormatting, ...]) -> int:
+        return 64 * (len(result) + 1)
+
+
+@dataclass(frozen=True)
+class PreparedOnFill(RowFormatting):
+    """A row's formatting prepared only when a measurement needs it: one that answers from its
+    cache never resolves it, so it never pays for the preparation. What it resolves to may be
+    the row's pending stand-in, which the measurement estimates instead of laying out."""
+
+    prepare: Callable[[], RowFormatting]
+
+    def resolved(self) -> RowFormatting:
+        return self.prepare().resolved()
+
+    def fill(self, document: QTextDocument) -> None:
+        self.prepare().fill(document)

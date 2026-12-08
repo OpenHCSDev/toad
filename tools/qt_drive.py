@@ -57,6 +57,8 @@ from toad.client.application import BusDiscovery
 from toad.client.application_actions import (
     ApplicationAction, NewSessionAction, NewThreadAction, OpenCheckoutAction, OpensWindow, QuitAction, SettingsAction,
 )
+from toad.qt.history_delegate import HistoryRowDelegate
+from toad.qt.history import QtHistoryWindow
 from toad.qt.presented_window import FilledWindow, PresentedWindow, QtWindowPresentation, window_width
 from toad.qt.settings_forms import QtSettingsProperties
 from toad.client.bus_submission import TypedText
@@ -2978,7 +2980,8 @@ class ArrivalScenario(Scenario):
                 refused.append(error.decode(errors="replace").strip()[-200:])
         # How long each arrival-handling call holds the loop: the pager's publish into the rows,
         # a relayout when a row's look lands, and the arrival repaint.
-        from toad.qt.history import QtConversationHistory as History, QtHistoryWindow as Window
+        from toad.qt.history_adapter import QtConversationHistory as History
+        from toad.qt.history import QtHistoryWindow as Window
         held: dict[str, list[float]] = {}
         timed = [(Window, "show_pages"), (Window, "rows_changed"), (Window, "show_draft"),
                  (Window, "request_reader_layout"), (History, "repaint")]
@@ -3537,7 +3540,6 @@ class FrameScenario(Scenario):
             timed(type(app), "present_panes", "present_panes")
             timed(type(app), "mark_current", "mark_current")
         if os.environ.get("FRAME_TIME_HISTORY"):
-            from toad.qt import history as qt_history
             from pyqt_reactive.widgets import virtual_rows
             def timed(owner, attribute, label):
                 original = getattr(owner, attribute)
@@ -3549,8 +3551,8 @@ class FrameScenario(Scenario):
                         timings.setdefault(label, []).append((time.perf_counter() - started) * 1000)
                 setattr(owner, attribute, wrapper)
             for name in ("rows_changed", "show_pages", "prepare_viewport", "respond_to_scroll", "repin_header"):
-                if hasattr(qt_history.QtHistoryWindow, name):
-                    timed(qt_history.QtHistoryWindow, name, f"window.{name}")
+                if hasattr(QtHistoryWindow, name):
+                    timed(QtHistoryWindow, name, f"window.{name}")
             timed(FragmentRowList, "show", "rows.show")
             timed(RowDocumentStore, "_row_prepared", "delegate._row_prepared")
         if os.environ.get("FRAME_TIME_OPEN"):
@@ -3558,7 +3560,6 @@ class FrameScenario(Scenario):
             from objectstate.lazy_factory import LazyDataclassFactory
             from pyqt_reactive.widgets import virtual_rows
             from toad.preferences import ScopeSettings
-            from toad.qt import history as qt_history
             def timed_open(owner, attribute, label):
                 original = owner.__dict__[attribute]
                 wrap = type(original) if isinstance(original, (staticmethod, classmethod)) else None
@@ -3584,12 +3585,12 @@ class FrameScenario(Scenario):
                 if name in delegate.__dict__:
                     timed_open(delegate, name, f"rows.{name}")
             for name in ("rows_changed", "show_pages"):
-                timed_open(qt_history.QtHistoryWindow, name, f"window.{name}")
+                timed_open(QtHistoryWindow, name, f"window.{name}")
             for name in ("new_document", "final_document_for"):
                 if name in delegate.__dict__:
                     timed_open(delegate, name, f"rows.{name}")
             for name in ("fragment_height", "block_row"):
-                timed_open(qt_history.HistoryRowDelegate, name, f"history.{name}")
+                timed_open(HistoryRowDelegate, name, f"history.{name}")
             # The composer's mount after the first paint, and whether its placeholder held its height.
             from toad.qt.conversation import QtConversation
             timed_open(QtConversation, "mount_composer", "open.composer_mount")

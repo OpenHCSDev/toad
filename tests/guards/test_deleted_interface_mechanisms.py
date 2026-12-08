@@ -26,7 +26,7 @@ def test_nominal_block_interaction_caller_closure():
 def test_channel_messages_are_drawn_by_the_line_history_alone():
     """The channel view has no paging, preparation or row widgets of its own."""
     from toad.client.history_pager import HistoryPager
-    from toad.qt.history import QtConversationHistory
+    from toad.qt.history_adapter import QtConversationHistory
     from toad.widgets.transcript_history import LineHistory, TranscriptHistory
     from toad.widgets.wire_history import WireHistory
 

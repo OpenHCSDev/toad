@@ -24,13 +24,13 @@ from toad.patch import (
     WrapModeEnabled,
     parse_patch,
 )
-from toad.qt.history import (
-    RowPictures,
-    HistoryRowDelegate,
+from toad.qt.history_delegate import HistoryRowDelegate
+from toad.qt.lines import QtLineRenderer
+from toad.qt.row_tiles import RowPictures
+from toad.qt.row_worker import (
     QtHistoryRowBatchRenderTask,
     QtRowPreparation,
 )
-from toad.qt.lines import QtLineRenderer
 from toad.qt.theme import current_scheme
 from toad.qt.virtual_scroll import VirtualRowCanvas
 from toad.render_processes import RenderProcessPool
