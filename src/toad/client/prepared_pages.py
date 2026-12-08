@@ -3,27 +3,16 @@ sources every frontend reads, the ranges a view draws, and the work that prepare
 the UI thread. Nothing here draws or imports a toolkit."""
 
 import asyncio
-import sys
-from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Callable, Iterable, Sequence
-from dataclasses import dataclass, field, replace
-from itertools import islice
-from math import ceil
+from abc import abstractmethod
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, replace
 from pathlib import Path
-from time import monotonic
 from typing import ClassVar
-from weakref import ReferenceType, ref
 
-from agent_comms.execution.transcript_sources import (
-    TranscriptCursor,
-    UnreadTranscriptCursor,
-)
+from agent_comms.execution.transcript_sources import TranscriptCursor
 from agent_comms.messaging.historical_wire import ConversationObservation, UnobservedConversation
 from agent_comms.messaging.message_page import MessagePage
-from agent_comms.messaging.sent_message import OutgoingMessageReference
-from agent_comms.nominal.field_codec import ContentExclude, FieldCodec
 from agent_comms.transcript.transcript_wire import TranscriptPage
-from agent_comms.ui_model.message_category import MessageCategory
 
 from toad.client.commands import NoTargetContext
 from toad.client.connection import CoordinationAccess, Observation
@@ -32,6 +21,12 @@ from toad.client.history_preparation import OLDER_END, PageEnd, PageRequest
 from toad.client.history_reads import NothingToRead, PaintedRead
 from toad.client.history_state import DEFERRED_WORK, SourceWork
 from toad.client.input_decision import TranscriptNotReady
+from toad.client.prepared_page import (
+    DrawnPage,
+    HeldProjection,
+    NoProjection,
+    PreparedTranscriptPage,
+)
 from toad.client.resource_release import ResourceRelease
 from toad.client.submission import ComposeAccess, SubmissionOwner, SubmissionStart, SubmittedText
 from toad.commit_claims import RETAINED_SOURCE_CLAIM, CommitClaim, RetainedBlockClaim
@@ -47,390 +42,9 @@ from toad.work_preparation import (
     ReusableWork,
     ScopedWork,
     ShallowCopiedValue,
-    ThreadWork,
-    UniqueRevision,
     WorkKey,
     WorkLane,
 )
-
-
-WHOLE_PAGE = sys.maxsize
-"""Rows asked of a page whose every fragment is wanted, up to the item limit."""
-
-
-class HoldsRows:
-    """Where rows are rendered and kept: the worker processes render them, and the frontend
-    holds each as what it draws (styled terminal lines, a Qt row's formatting). A mixin beside
-    a native widget, so it declares its hooks without ABC's metaclass.
-
-    Nothing else turns a row's blocks into what is drawn. A row the pager prepares ahead of the
-    reader (`HistoryPager.prepare_fragments`) and a row a view finds unprepared as it draws
-    (`RowsAsked`) go through the one loop here."""
-
-    @abstractmethod
-    async def render_rows(self, waiting: tuple[object, ...]) -> Sequence[object]:
-        """One row per waiting unit, rendered in the worker processes."""
-
-    @abstractmethod
-    def hold_row(self, waiting: object, row: object) -> None:
-        """Keep a rendered row as the unit's rows at the measure it was rendered for."""
-
-    async def render_and_hold(self, waiting: Iterable[object], batch: int,
-                           current: Callable[[], bool] = lambda: True) -> None:
-        """Render waiting units across two concurrent worker round trips whenever at least
-        four units wait so both render workers stay busy even on medium batches, then hold
-        each row. Stops between waves once no longer current."""
-        waiting = iter(waiting)
-        while current():
-            chunk = tuple(islice(waiting, 2 * batch))
-            if not chunk:
-                return
-            if len(chunk) >= 4:
-                mid = (len(chunk) + 1) // 2
-                wave = (chunk[:mid], chunk[mid:])
-                results = await asyncio.gather(*(self.render_rows(units) for units in wave))
-            else:
-                wave = (chunk,)
-                results = (await self.render_rows(chunk),)
-            if not current():
-                return
-            for units, rows in zip(wave, results, strict=True):
-                for unit, row in zip(units, rows, strict=True):
-                    self.hold_row(unit, row)
-
-
-class RowsAsked:
-    """Rows a view asks for one at a time, each as it draws a row nothing prepared (an
-    arrival, a look that changed in place, a width nothing was prepared at): gathered for one
-    turn of the event loop, since a layout asks for many, then prepared together by their
-    holder's one loop. A view has no other way to get a row rendered, so none is rendered in
-    the process that draws."""
-
-    def __init__(self, holder: HoldsRows, batch: int) -> None:
-        self.holder, self.batch = holder, batch
-        self.waiting: list[object] = []
-        self.sending: asyncio.Handle | None = None
-        self.running: set[asyncio.Task[None]] = set()
-
-    def ask(self, unit: object) -> None:
-        self.waiting.append(unit)
-        if self.sending is None:
-            self.sending = asyncio.get_running_loop().call_soon(self.send)
-
-    def send(self) -> None:
-        self.sending = None
-        waiting, self.waiting = self.waiting, []
-        preparing = asyncio.ensure_future(self.holder.render_and_hold(waiting, self.batch))
-        self.running.add(preparing)
-        preparing.add_done_callback(self.sent)
-
-    def sent(self, preparing: asyncio.Task[None]) -> None:
-        """The rows landed, or their render failed. Nothing awaits these rows, so a failure is
-        raised here, into the loop's error report: rows left plain with no error were the
-        failure nobody saw."""
-        self.running.discard(preparing)
-        if not preparing.cancelled():
-            preparing.result()
-
-    def drop(self) -> None:
-        """Forget the rows asked for and not yet sent."""
-        self.waiting.clear()
-        if self.sending is not None:
-            self.sending.cancel()
-            self.sending = None
-
-    def stop(self) -> None:
-        """Nothing lands after this: the rows being rendered are let go."""
-        for preparing in tuple(self.running):
-            preparing.cancel()
-
-
-class MeasuresFragments(HoldsRows):
-    """Where fragments are measured: the rows a fragment takes there at the current width, in
-    that frontend's own unit.
-
-    It is also where a fragment's rows are prepared before they are measured: the pager's
-    loop (`HistoryPager.prepare_fragments`) asks it which fragments still wait and has them
-    rendered and held (`HoldsRows.render_and_hold`)."""
-
-    @abstractmethod
-    def fragment_height(self, fragment: HistoryFragment) -> int: ...
-
-    def estimated_fragment_height(self, fragment: HistoryFragment) -> int:
-        """Cheap O(1) height estimate in this frontend's unit so `prepare_rows` sizes each
-        worker batch to `rows_needed` instead of over-rendering dozens of off-screen
-        viewports before publishing. Zero means unknown (use the full wave cap)."""
-        return 0
-
-    @property
-    @abstractmethod
-    def measurable(self) -> bool:
-        """Whether this destination has a width yet; before its first layout, nothing can
-        be prepared for it."""
-
-    @abstractmethod
-    def unprepared(self, fragment: HistoryFragment) -> tuple[object, ...]:
-        """The fragment as this destination will render it, when its rows at the current
-        measure are not held yet; nothing when they are."""
-
-
-class DrawnPage:
-    """A native view drawing one prepared page's range; a range change asks it to measure again."""
-
-    prepared: PreparedTranscriptPage
-
-    @abstractmethod
-    def range_changed(self) -> None: ...
-
-
-@dataclass
-class PreparedTranscriptPage:
-    """One transcript page's immutable fragments and the range a view draws."""
-
-    page: TranscriptPage
-    fragments: tuple[HistoryFragment, ...]
-    retained_bytes: int
-    outgoing_coverage: frozenset[OutgoingMessageReference] = field(kw_only=True)
-    fragment_range: tuple[int, int] | None = None
-
-    def __deepcopy__(self, memo):
-        """Copy page-local fields; keep the original source and fragments."""
-        return replace(self)
-
-    @classmethod
-    def measured(cls, page, fragments: tuple[HistoryFragment, ...], **view):
-        coverage = frozenset(reference for fragment in fragments
-                             for reference in fragment.outgoing_sources)
-        prepared = cls(page, fragments, 0, outgoing_coverage=coverage, **view)
-        prepared.measure_sources()
-        return prepared
-
-    @property
-    def source_payload_bytes(self) -> int:
-        return sum(256 + 4 * event.text_size for event in self.page.events)
-
-    def measure_sources(self) -> None:
-        """The page owns its events; each fragment owns only its acquired rows."""
-        self.retained_bytes = (256 + 64 * len(self.outgoing_coverage)
-                               + self.source_payload_bytes
-                               + sum(fragment.retained_bytes for fragment in self.fragments))
-
-    @classmethod
-    def empty(cls, page):
-        return cls.measured(page, ())
-
-    def project(self, fragments: tuple[HistoryFragment, ...]):
-        if len(fragments) == len(self.fragments) and all(
-                selected is original for selected, original in zip(fragments, self.fragments)):
-            return self.for_view()
-        return type(self).measured(self.page, fragments)
-
-    def configure(self, *, batch_size: int) -> None:
-        if self.fragment_range is None:
-            self.set_fragment_range(slice(max(0, len(self.fragments) - batch_size), len(self.fragments)))
-
-    @property
-    def fragments_in_range(self):
-        return self.fragments[self.start:self.stop]
-
-    async def prepare_rows(self, view, current: Callable[[], bool], *,
-                           target: MeasuresFragments, selected: frozenset[type[MessageCategory]],
-                           boundary: int, end: PageEnd, rows_needed: int, limit: int,
-                           wave_size: int = 0) -> int:
-        """Select one directional range from its actual rendered rows.
-
-        Latest destinations and ordinary edge travel use the same selection.
-        This is a staged page: its range cannot change the mounted reader until
-        the source owner publishes it under its original fences.
-        """
-        take = rows = 0
-        start = stop = boundary
-        indices = iter(end.indices(self, boundary))
-        batch_cap = wave_size or 2 * view.budget.batch_items
-        while take < limit and rows < rows_needed:
-            max_take = min(batch_cap, limit - take)
-            est_target = max(1, ceil((rows_needed - rows) * 1.25))
-            min_batch = min(4, max_take)
-            batch_indices: list[int] = []
-            est_rows = 0
-            for index in islice(indices, max_take):
-                batch_indices.append(index)
-                fragment = self.fragments[index]
-                if fragment.shown_in(selected):
-                    est = target.estimated_fragment_height(fragment)
-                    if est > 0:
-                        est_rows += est
-                        if len(batch_indices) >= min_batch and est_rows >= est_target:
-                            break
-            batch = tuple(batch_indices)
-            if not batch:
-                break
-            await view.prepare_fragments(tuple(self.fragments[index] for index in batch),
-                                         current, target=target, selected=selected)
-            if not current():
-                return 0
-            # Yield between synchronous UI-thread measurements (Qt QTextDocument layout)
-            # whenever a slice exceeds 2 ms so 120 Hz touch flings keep painting smoothly.
-            slice_start = monotonic()
-            for index in batch:
-                if monotonic() - slice_start >= 0.002:
-                    await asyncio.sleep(0)
-                    if not current():
-                        return 0
-                    slice_start = monotonic()
-                fragment = self.fragments[index]
-                take += 1
-                start, stop = min(start, index), max(stop, index + 1)
-                rows += (target.fragment_height(fragment)
-                         if fragment.shown_in(selected) else 0)
-                if rows >= rows_needed:
-                    break
-        self.set_fragment_range(slice(start, stop))
-        return rows
-
-    @property
-    def start(self):
-        return self.fragment_range[0]
-
-    @property
-    def stop(self):
-        return self.fragment_range[1]
-
-    def set_fragment_range(self, selected: slice) -> None:
-        self.fragment_range = selected.start, selected.stop
-
-    def capture_range(self) -> PageFragmentRange:
-        return PageFragmentRange(ref(self), self.start, self.stop, self.fragments[self.start:self.stop])
-
-    def restore_range(self, fragment_range: PageFragmentRange) -> None:
-        if fragment_range.page() is not self:
-            return
-        if len(fragment_range.members) != fragment_range.stop - fragment_range.start:
-            raise RuntimeError("Original transcript suppliers do not cover their range")
-        self.set_fragment_range(slice(fragment_range.start, fragment_range.stop))
-
-    # A page draws its selected fragments as lines: drawing moves a range,
-    # it never mounts or removes native members.
-    async def extend(
-        self, view: DrawnPage, prepared: PreparedTranscriptPage, current: Callable[[], bool],
-    ) -> bool:
-        """Accept the staged rows; the range owner alone combines its membership."""
-        if not current():
-            return False
-        if prepared.fragments is not self.fragments:
-            raise ValueError("Transcript input replacement requires a new prepared page")
-        selected = slice(min(self.start, prepared.start), max(self.stop, prepared.stop))
-        return self.replace_range(view, selected, current)
-
-    def replace_range(self, view: DrawnPage, selected: slice, current: Callable[[], bool]) -> bool:
-        if not current():
-            return False
-        if self.fragment_range != (selected.start, selected.stop):
-            self.set_fragment_range(selected)
-            view.range_changed()
-        return True
-
-    def same_source(self, other: PreparedTranscriptPage) -> bool:
-        """Keep original suppliers only when declared page content is unchanged."""
-        # Filtered/restyled results must retain their distinct supplier tuples.
-        # Core's content projection excludes read annotations without discarding
-        # the fresh witness carried by each acquired page.
-        return (self.fragments is other.fragments
-                and FieldCodec.project(self.page, ContentExclude)
-                == FieldCodec.project(other.page, ContentExclude))
-
-    def for_view(self) -> PreparedTranscriptPage:
-        """An independent view owns its drawing range and loaded source data.
-
-        The worker's immutable source/syntax remains reusable. Its stored page
-        never acquires a frontend document or another projection's lifetime.
-        """
-        return replace(self, fragment_range=None)
-
-
-@dataclass(frozen=True, eq=False)
-class PageFragmentRange:
-    """Reading demand holds this actual page's bounded source acquisitions.
-
-    Reader intent retains its bounded original members, never the whole page.
-    The drawn range can move independently of these source slots.
-    Another page or projection never owns them merely because its backend
-    interval happens to be equal.
-    """
-
-    page: ReferenceType[PreparedTranscriptPage] = field(repr=False)
-    start: int
-    stop: int
-    members: tuple[HistoryFragment, ...] = field(repr=False)
-
-    def __eq__(self, other):
-        if not isinstance(other, PageFragmentRange):
-            return NotImplemented
-        return ((page := self.page()) is not None and page is other.page()
-                and self.start == other.start and self.stop == other.stop)
-
-
-@dataclass(frozen=True)
-class FilteredTranscriptBatch:
-    prepared: PreparedTranscriptPage
-    stop: int
-
-
-@dataclass(frozen=True)
-class TranscriptFilterWork(ThreadWork[FilteredTranscriptBatch]):
-    """Select the next bounded presentation batch off-loop from source data."""
-
-    page: PreparedTranscriptPage
-    fragments: tuple[HistoryFragment, ...]
-    selected: frozenset[type[MessageCategory]]
-    stop: int
-    limit: int
-
-    async def identity(self, runtime: PreparationRuntime) -> WorkKey:
-        # This is a cursor operation, not a kept copy of the source history.
-        return WorkKey(type(self), UniqueRevision())
-
-    def result_size(self, result: FilteredTranscriptBatch) -> int:
-        return 64 + result.prepared.retained_bytes
-
-    def prepare(self) -> FilteredTranscriptBatch:
-        matches = []
-        stop = self.stop
-        if not self.selected:
-            return FilteredTranscriptBatch(self.page.project(()), 0)
-        while stop and len(matches) < self.limit:
-            stop -= 1
-            fragment = self.fragments[stop]
-            if fragment.shown_in(self.selected):
-                matches.append(fragment)
-        return FilteredTranscriptBatch(self.page.project(tuple(reversed(matches))), stop)
-
-
-class HeldProjection(ABC):
-    """The parked projection's pages, accounting and lifetime."""
-
-    held_pages: tuple[PreparedTranscriptPage, ...]
-
-    @property
-    @abstractmethod
-    def retained_source_bytes(self) -> int: ...
-
-    @abstractmethod
-    def measure_projection(self) -> None: ...
-
-    @abstractmethod
-    def close(self) -> None: ...
-
-
-class NoProjection(HeldProjection):
-    held_pages = ()
-    retained_source_bytes = 0
-
-    def measure_projection(self) -> None:
-        pass
-
-    def close(self) -> None:
-        pass
 
 
 class PreparedPageSource:
@@ -566,50 +180,6 @@ class PreparedPageSource:
         self._release_ranges()
 
 
-class TranscriptPageProjection(ABC):
-    @abstractmethod
-    async def project(self, page: PreparedTranscriptPage, runtime: PreparationRuntime) -> PreparedTranscriptPage:
-        pass
-
-
-@dataclass(frozen=True)
-class CategoryProjection(TranscriptPageProjection):
-    selected: frozenset[type[MessageCategory]]
-
-    def fragments_for(self, page: PreparedTranscriptPage):
-        return page.fragments
-
-    async def project(self, page: PreparedTranscriptPage, runtime: PreparationRuntime) -> PreparedTranscriptPage:
-        # Filter one source page on the model lane. The same bounded pager
-        # used for unfiltered history decides which widgets to show.
-        fragments = self.fragments_for(page)
-        matches = await runtime.submit(TranscriptFilterWork(
-            page, fragments, self.selected, len(fragments), len(fragments),
-        ))
-        return matches.prepared
-
-
-@dataclass(frozen=True)
-class RangeCategoryProjection(CategoryProjection):
-    boundary: PageFragmentRange
-
-    def fragments_for(self, page: PreparedTranscriptPage):
-        if self.boundary.page() is page:
-            return self.boundary.members
-        return super().fragments_for(page)
-
-
-class TranscriptNoProgress(ValueError):
-    """A page read returned no new edge while its end still claimed more."""
-
-    def __init__(self, request: PageRequest, through: TranscriptCursor, page: TranscriptPage) -> None:
-        super().__init__(
-            f"Transcript history made no cursor progress: {type(request.end).__name__} "
-            f"from {request.cursor!r} through {through!r} returned before={page.before!r} "
-            f"after={page.after!r} has_older={page.has_older} has_newer={page.has_newer} "
-            f"events={len(page.events)}")
-
-
 @dataclass(frozen=True)
 class SourcePageWork[Cursor = TranscriptCursor](RetainedBytesStorage[PreparedTranscriptPage], ReusableWork[PreparedTranscriptPage], ScopedWork[PreparedTranscriptPage]):
     """Read and prepare one page of a source off the UI thread; each kind of source owns how."""
@@ -632,17 +202,6 @@ class SourcePageWork[Cursor = TranscriptCursor](RetainedBytesStorage[PreparedTra
 
     @abstractmethod
     async def execute(self, runtime: PreparationRuntime, key: WorkKey) -> PreparedResult[PreparedTranscriptPage]: ...
-
-
-@dataclass(frozen=True)
-class UnreadTranscriptPage:
-    """The view before a saved page has been read, not a storage snapshot."""
-
-    events: tuple = ()
-    before: TranscriptCursor = field(default_factory=UnreadTranscriptCursor)
-    after: TranscriptCursor = field(default_factory=UnreadTranscriptCursor)
-    has_older: bool = False
-    has_newer: bool = False
 
 
 class ReplaceablePageSource(PreparedPageSource):
@@ -863,69 +422,3 @@ class ClosedHistory(ReplaceablePageSource):
 
 class FrozenClosedHistory(RetainedPageSource, ClosedHistory):
     """A local entry before any saved source retains only the empty prefix."""
-
-    async def latest(self, prepared: PreparedTranscriptPage) -> PreparedTranscriptPage:
-        return prepared.for_view()
-
-
-class ProjectedTranscriptSource(PreparedPageSource, HeldProjection):
-    """A projected prefix with a fixed boundary and ordinary bidirectional reads.
-
-    The boundary is the unread prefix of one main page. Earlier reads
-    stop at its native before cursor; reaching that cursor forwards returns the
-    kept boundary rather than overlapping the main mounted tail.
-    Only the boundary and the caller's bounded pages remain strongly kept.
-    """
-
-    def measure_projection(self) -> None:
-        self.measure_held(self.held_pages, self.projection_source)
-
-    def __init__(
-        self, boundary: PreparedTranscriptPage, source: PreparedPageSource,
-        projection: TranscriptPageProjection,
-    ) -> None:
-        super().__init__()
-        self.runtime, self.projection = source.runtime, projection
-        self.through = boundary.page.after
-        self._raw = source.prefix(boundary.page.before)
-        self.scope = self._raw.scope
-        self._boundary = boundary
-        self._projected_boundary: PreparedTranscriptPage | None = None
-
-    async def boundary(self) -> PreparedTranscriptPage:
-        if self._projected_boundary is None:
-            projected = await self.projection.project(self._boundary, self.runtime)
-            self._projected_boundary = replace(projected, page=replace(
-                projected.page, has_newer=False,
-                has_older=self._raw.has_older(projected.page),
-            ))
-        return self._projected_boundary
-
-    def prefix(self, through) -> PreparedPageSource:
-        return self._raw.prefix(through)
-
-    def _at_boundary(self, request: PageRequest) -> bool:
-        boundary = request.end.edge((self.through, self._boundary.page.before))
-        return self._raw.edge_reached(request, boundary)
-
-    async def _get(self, request: PageRequest) -> PreparedTranscriptPage:
-        if self._at_boundary(request):
-            return await self.boundary()
-        initial = await self._raw.get(request)
-        prepared = await self.projection.project(initial, self.runtime)
-        return await request.end.project(self, initial, prepared)
-
-    async def _prepare(self, request: PageRequest) -> None:
-        if self._at_boundary(request):
-            await self.boundary()
-        else:
-            await self._raw.prepare(request)
-
-    def _close_reader(self) -> None:
-        self._raw.close()
-        self._raw = ClosedHistory(self.through, self.runtime)
-        self._projected_boundary = None
-
-
-class _DrawingStopped(Exception):
-    """Unwind a source publication that no longer owns its drawing."""

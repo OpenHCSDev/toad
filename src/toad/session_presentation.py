@@ -17,12 +17,12 @@ from textual.widgets.text_area import TextAreaState
 
 from toad.agent_binding import NoAgentConnection
 from toad.agent_surface import AttachedSurfaceBinding
+from toad.client.presentation_budget import NativePresentation
 from toad.input_history import InputHistories
 from toad.native_style import StartsHidden
 from toad.client.resource_release import AsyncResourceRelease
 from toad.widgets.conversation import Conversation
 from toad.client.reader_position import ParkedPosition
-from toad.client.history_pager import NativePresentation
 from toad.widgets.prompt import MailboxPrompt
 from toad.client.session_sources import MailboxSources, SessionSources
 from toad.widgets.prompt import Prompt

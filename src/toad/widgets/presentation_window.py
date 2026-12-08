@@ -7,7 +7,8 @@ from dataclasses import dataclass
 from textual.geometry import Region
 from textual.widget import Widget
 
-from toad.client.history_pager import OffScreenRunway, PagingWindow, Runway
+from toad.client.paging_window import PagingWindow
+from toad.client.reader_travel import OffScreenRunway, Runway
 
 
 def protected_presentations(items: Iterable[Widget], endpoints: Iterable[Widget]) -> set[Widget]:

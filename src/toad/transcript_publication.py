@@ -55,6 +55,10 @@ from toad.client.committed_presentation import (
     retirement_candidates,
 )
 from toad.client.history_coverage import NO_COVERAGE, HistoryCoverage
+from toad.client.prepared_page import (
+    PreparedTranscriptPage,
+    UnreadTranscriptPage,
+)
 from toad.commit_claims import CommitEvidence, NativeCommitEvidence
 from toad.core.events import CoordinationObserved, ThreadRowsChanged
 from toad.core.link_context_changed import CoreEventStream
@@ -74,8 +78,6 @@ from toad.client.prepared_pages import (
     FrozenClosedHistory,
     FrozenSavedPrefix,
     PreparedPageSource,
-    PreparedTranscriptPage,
-    UnreadTranscriptPage,
 )
 from toad.client.history_state import (
     TRANSIENT_SOURCE_ERRORS,

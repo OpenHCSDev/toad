@@ -18,9 +18,9 @@ from metaclass_registry.mro_dispatch import handles
 from textual.app import ComposeResult
 from textual.content import Content
 
-from toad.client.history import WireSource
 from toad.client.submission import SubmissionStart
 from toad.client.conversation import ConversationKind
+from toad.client.wire_pages import WireSource
 from toad.conversation_submission import AgentInputSubmission, ConversationSubmissions
 from toad.core import events as core_events
 from toad.client.referenced_core import ReferencedCore

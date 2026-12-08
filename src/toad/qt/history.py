@@ -32,6 +32,25 @@ from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QT
 from PySide6.QtGui import QAbstractTextDocumentLayout, QColor, QDesktopServices, QFont, QFontMetrics, QFontMetricsF, QImage, QPainter, QPalette, QPen, QPixmap, QRegion, QScrollEvent, QTextDocument
 from PySide6.QtWidgets import QApplication, QPushButton, QScroller, QScrollerProperties, QWidget
 from pyqt_reactive.widgets.virtual_rows import HtmlRow, RowFormatting, RowPreparer
+from toad.client.paging_window import (
+    PagingWindow,
+    ReaderPlacement,
+)
+from toad.client.prepared_page import PreparedTranscriptPage
+from toad.client.presentation_budget import (
+    NativePresentation,
+    PresentationBudget,
+)
+from toad.client.reader_travel import (
+    DirectionalPreparation,
+    OffScreenRunway,
+    Runway,
+)
+from toad.client.row_preparation import (
+    HoldsRows,
+    MeasuresFragments,
+    RowsAsked,
+)
 from toad.core.link_context_changed import CoreEventStream
 from toad.qt.virtual_scroll import (
     FragmentRowList,
@@ -56,23 +75,14 @@ from toad.client.history import ReadMarkedHistory
 from toad.client.history_notifications import OneHistoryNotifications, SourceNotifications
 from toad.client.history_pager import (
     ConversationPager,
-    DirectionalPreparation,
     DrawsBusMessages,
     NativePager,
-    NativePresentation,
-    OffScreenRunway,
-    PagingWindow,
-    PresentationBudget,
-    ReaderPlacement,
-    Runway,
 )
 from toad.client.line_blocks import BlockPreparation, Divider, LineBlock, LineLink
 from toad.client.history_changes import HeaderPin, PinnedHeader, PinsMessageHeader, TopPage
 from toad.client.history_preparation import HistorySourceSnapshot
 from toad.client.history_state import LiveTranscript
-from toad.client.prepared_pages import (
-    ClosedHistory, HoldsRows, MeasuresFragments, PreparedTranscriptPage, RowsAsked,
-)
+from toad.client.prepared_pages import ClosedHistory
 from toad.client.reader_position import (
     FragmentLocation, FragmentPosition, ReaderPage, ReaderPosition, RowPosition, TailPosition,
     UnloadedFragment,

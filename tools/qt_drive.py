@@ -92,7 +92,7 @@ from toad.sidebar_placement import (
     ThreadSidebarPlacement,
     TopSidebarEdge,
 )
-from toad.client.history import ChannelDestination, WirePageBuffer
+from toad.client.wire_pages import ChannelDestination, WirePageBuffer
 from toad.qt.command_form import QtCommandDialog
 from toad.qt.keymap_screen import QtKeymapScreen
 from toad.command_catalog import CommandCatalog

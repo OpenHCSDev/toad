@@ -11,8 +11,8 @@ from PySide6.QtCore import QRect
 from PySide6.QtGui import QBrush, QColor, QTextDocument
 from PySide6.QtWidgets import QApplication, QTreeWidget, QTreeWidgetItem, QWidget
 from toad.client.fragments import Shown, WireMessage
-from toad.client.history import ObservedViewportRequest, RestyledViewportRequest
 from toad.client.history_state import LatestReplacementViewportRequest
+from toad.client.wire_pages import ObservedViewportRequest, RestyledViewportRequest
 from toad.key_modes import Standard, VimInsert
 from toad.markdown_links import LinkContext
 from toad.preferences import DiffSettings

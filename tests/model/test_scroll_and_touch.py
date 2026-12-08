@@ -11,8 +11,18 @@ from PySide6.QtCore import QRect
 from PySide6.QtGui import QBrush, QColor, QTextDocument
 from PySide6.QtWidgets import QApplication, QTreeWidget, QTreeWidgetItem, QWidget
 from toad.client.fragments import Shown, WireMessage
-from toad.client.history import ObservedViewportRequest, RestyledViewportRequest
 from toad.client.history_state import LatestReplacementViewportRequest
+from toad.client.presentation_budget import PresentationBudget
+from toad.client.reader_travel import (
+    DirectionalPreparation,
+    MovingPreparation,
+    Runway,
+)
+from toad.client.wire_pages import (
+    ObservedViewportRequest,
+    RestyledViewportRequest,
+    WireSource,
+)
 from toad.key_modes import Standard, VimInsert
 from toad.markdown_links import LinkContext
 from toad.preferences import DiffSettings
@@ -74,7 +84,6 @@ from toad.client.connection import (
     RemoteObserving,
     UnselectedRoute,
 )
-from toad.client.history import WireSource
 from toad.client.history_state import TRANSIENT_SOURCE_ERRORS
 from toad.client.sidebar_state import FailedSidebarState, SidebarStateMachine
 from toad.motion import AnimationClock
@@ -85,11 +94,7 @@ from toad.qt.window import PRESENCE_TRANSITIONS
 from toad.client.history_pager import (
     NEWER_END,
     OLDER_END,
-    DirectionalPreparation,
     HistoryPager,
-    MovingPreparation,
-    PresentationBudget,
-    Runway,
 )
 from toad.client.history_state import (
     LiveTranscript,

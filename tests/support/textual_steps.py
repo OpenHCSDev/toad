@@ -12,7 +12,7 @@ from toad.widgets.project_panel import ProjectPanel
 from toad.widgets.side_bar import PanelMenu, ThreadSidebar
 from toad.widgets.transcript_fragments import TEXTUAL_FRAGMENT_CLASSES
 from toad.widgets.transcript_history import TranscriptHistory
-from toad.work_preparation import RenderPreparation
+from toad.render_backend import RenderPreparation
 
 import asyncio
 

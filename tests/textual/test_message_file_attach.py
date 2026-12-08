@@ -6,8 +6,8 @@ import hashlib
 from agent_comms.messaging.channel_targets import ChannelTarget, CommandTarget
 
 from toad.client.conversation import ChannelConversation
-from toad.client.history import ChannelDestination
 from toad.client.message_files import PathSearchFilePicker
+from toad.client.wire_pages import ChannelDestination
 from toad.conversation_submission import OrdinaryInputSubmission
 from toad.preferences import SETTINGS
 from toad.screens.file_picker import FileBrowserScreen, PathSearchScreen

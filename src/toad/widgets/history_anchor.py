@@ -13,6 +13,15 @@ from weakref import WeakSet
 from metaclass_registry.mro_dispatch import handles
 from textual import events, on
 from toad.client.line_blocks import Divider
+from toad.client.paging_window import (
+    PagingWindow,
+    ReaderPlacement,
+)
+from toad.client.presentation_budget import PresentationBudget
+from toad.client.reader_travel import (
+    DirectionalPreparation,
+    OffScreenRunway,
+)
 from toad.reader_actions import LatestAction, PageDownAction, PageUpAction, ReaderAction
 from toad.widget_actions import NativeMethodKeys
 from textual.containers import VerticalScroll
@@ -28,7 +37,6 @@ from toad.no_worker import NO_TIMER, NoTimer
 from toad.workspace_frame import WorkspaceHosted
 from toad.widgets.message_row_owner import MessageRowOwner
 from toad.widgets.presentation_window import Unplaced, arranged
-from toad.client.history_pager import DirectionalPreparation, OffScreenRunway, PagingWindow, PresentationBudget, ReaderPlacement
 from toad.client.history_changes import (
     HistoryChange,
     NO_HISTORY_CHANGE,

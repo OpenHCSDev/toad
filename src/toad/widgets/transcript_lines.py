@@ -31,10 +31,10 @@ from rich.style import Style, Style as RichStyle
 from rich.syntax import Syntax
 from rich.text import Text
 from textual.strip import Strip
+from toad.client.row_preparation import MeasuresFragments
 from toad.work_preparation import RetainedBytesStorage
 from ui_theme.scheme import MutedColour, ThemeColour
 
-from toad.client.prepared_pages import MeasuresFragments
 from toad.core.projection import MroProjection
 from toad.client.line_painting import LineBlockPainter, LinkPresentation
 from toad.client.line_blocks import (

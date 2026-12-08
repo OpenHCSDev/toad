@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 from weakref import ref
 from agent_comms.messaging.display_references import ThreadReferenceReader
 from textual.worker import WorkerCancelled
+from toad.client.presentation_budget import NativePresentation
 from toad.plan import PlanItem
 from toad.thread_identity import (
     LocalThreadIdentity,
@@ -22,7 +23,6 @@ from toad.widgets.session_thread_panels import (
     SessionPanel,
     ThreadDetailsPanel,
 )
-from toad.client.history_pager import NativePresentation
 from toad.widgets.project_panel import NO_PROJECT_VIEW
 
 if TYPE_CHECKING:

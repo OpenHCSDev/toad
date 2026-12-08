@@ -38,7 +38,7 @@ from PySide6.QtWidgets import QApplication
 
 from agent_comms.projects.checkouts import Checkout
 from toad.client.connection import RemoteCoreConnection
-from toad.client.history import WirePageBuffer
+from toad.client.wire_pages import WirePageBuffer
 from toad.qt.client_start import open_app, run_qt_loop
 from toad.qt.glyph_fonts import install_glyph_fonts
 from toad.qt.theme import current_scheme

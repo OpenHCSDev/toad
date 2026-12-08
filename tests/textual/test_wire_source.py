@@ -20,10 +20,7 @@ from support.agents import AppAgents
 from support.roots import installed_wire
 
 from toad.client.conversation import ChannelConversation
-from toad.message_rows import IrcMessageStyle
-from toad.client.prepared_pages import Unchanged
-from toad.client.history_preparation import NEWER_END, OLDER_END, PageRequest
-from toad.client.history import (
+from toad.client.wire_pages import (
     AfterSequence,
     GrowingWireObservation,
     NothingRead,
@@ -32,6 +29,9 @@ from toad.client.history import (
     WirePage,
     WireSource,
 )
+from toad.message_rows import IrcMessageStyle
+from toad.client.prepared_pages import Unchanged
+from toad.client.history_preparation import NEWER_END, OLDER_END, PageRequest
 from toad.widgets.wire_history import MessageFragment, WireFragment
 
 

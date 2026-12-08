@@ -13,10 +13,8 @@ from textual.widgets import Static
 from toad.client.pending import AwaitsFirstPage
 from toad.block_navigation import ConversationBlock
 from toad.client.fragments import EvidencedFragment, MembershipText, WireMessage
-from toad.client.history import (
-    ReadMarkedHistory,
-    WirePageBuffer,
-)
+from toad.client.history import ReadMarkedHistory
+from toad.client.wire_pages import WirePageBuffer
 from toad.session_scope import SessionScope
 from toad.client.prepared_pages import ClosedHistory
 from toad.widgets.message_notifications import VisibleReadMarking
