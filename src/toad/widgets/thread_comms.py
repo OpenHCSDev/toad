@@ -462,12 +462,12 @@ class ThreadCommsSidebar(
         )
 
     async def _refresh(self, generation):
-        await self.thread_identity.inspect_owner(
-            lambda identity: self._refresh_owner(identity, generation),
-            lambda text: self.query_one(RelationshipContext).update(
-                Content(text), layout=False
-            ),
-        )
+        if (identity := self.thread_identity.bound_owner()) is None:
+            self.query_one(RelationshipContext).update(
+                Content(self.thread_identity.detached_status()), layout=False
+            )
+        else:
+            await self._refresh_owner(identity, generation)
 
     async def _refresh_owner(self, identity: ThreadIdentity, generation):
         try:

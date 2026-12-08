@@ -476,10 +476,10 @@ class QtThreadCommsPanel(RelationshipPanel, SessionPanel, QScrollArea, metaclass
             return
         self._refresh_task = asyncio.current_task()
         try:
-            await self.thread_identity.inspect_owner(
-                self._refresh_owner,
-                self.show_source_unavailable,
-            )
+            if (identity := self.thread_identity.bound_owner()) is None:
+                self.show_source_unavailable(self.thread_identity.detached_status())
+            else:
+                await self._refresh_owner(identity)
         finally:
             self._refresh_task = None
 

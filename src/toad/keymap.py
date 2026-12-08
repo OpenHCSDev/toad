@@ -23,8 +23,6 @@ from toad.widget_actions import DeclaredWidgetActions
 if TYPE_CHECKING:
     from formbridge.forms.declared_fields import DeclaredField
 
-    from toad.app import ToadApp
-
 
 class KeymapRefused(ValueError):
     """An invalid keyboard preference the editor may report to its user."""
@@ -301,11 +299,11 @@ class KeymapCatalog:
 
 
 @Effect
-def apply_keymap(app: ToadApp, field: DeclaredField) -> None:
+def apply_keymap(app, field: DeclaredField) -> None:
     app.follow_keymap()
 
 
-def report_broken_keymap(app: ToadApp) -> None:
+def report_broken_keymap(app) -> None:
     """Tell the user which saved shortcuts are not applied. Settings apply on Load, before a
     screen can show a notice, so the app calls this once it is mounted; the keymap screen
     lists the same entries for as long as they stay in the file."""

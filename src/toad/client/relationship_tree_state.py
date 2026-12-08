@@ -215,16 +215,15 @@ class RelationshipPanel(PanelSource):
 
     async def toggle_shadow(self, access, preparation, target: str, enabled: bool) -> None:
         """Toggle an event-driven backseat shadow watch on Core and refresh this panel."""
-
-        async def _toggle(identity) -> None:
-            service = await self.observed_source(access, preparation, identity.root_path)
-            if service is None:
-                return
-            await preparation.run_thread(service.set_shadow, identity.thread_name(), target, enabled)
-            if identity == self.thread_identity:
-                self.refresh_after_changed_entry()
-
-        await self.thread_identity.inspect_owner(_toggle, self.notify_comms_warning)
+        if (identity := self.thread_identity.bound_owner()) is None:
+            self.notify_comms_warning(self.thread_identity.detached_status())
+            return
+        service = await self.observed_source(access, preparation, identity.root_path)
+        if service is None:
+            return
+        await preparation.run_thread(service.set_shadow, identity.thread_name(), target, enabled)
+        if identity == self.thread_identity:
+            self.refresh_after_changed_entry()
 
     async def read_shadow_picker(
         self,
@@ -233,20 +232,15 @@ class RelationshipPanel(PanelSource):
         on_toggle: Callable[[str, bool], object],
     ) -> tuple[MenuEntry, ...]:
         """Read live peer agent threads and build toggleable shadow-watch menu entries."""
-        entries: tuple[MenuEntry, ...] = ()
-
-        async def _read(identity) -> None:
-            nonlocal entries
-            service = await self.observed_source(access, preparation, identity.root_path)
-            if service is None:
-                return
-            owner = identity.thread_name()
-            snapshot = await preparation.run_thread(service.relationships, owner)
-            candidates = await preparation.run_thread(service.shadow_candidates, owner)
-            entries = self.shadow_picker_entries(snapshot, candidates, on_toggle)
-
-        await self.thread_identity.inspect_owner(_read, lambda _text: None)
-        return entries
+        if (identity := self.thread_identity.bound_owner()) is None:
+            return ()
+        service = await self.observed_source(access, preparation, identity.root_path)
+        if service is None:
+            return ()
+        owner = identity.thread_name()
+        snapshot = await preparation.run_thread(service.relationships, owner)
+        candidates = await preparation.run_thread(service.shadow_candidates, owner)
+        return self.shadow_picker_entries(snapshot, candidates, on_toggle)
 
     def notify_comms_warning(self, message: str) -> None:
         raise NotImplementedError
@@ -274,26 +268,22 @@ class RelationshipPanel(PanelSource):
     ) -> None:
         """Open the relationship as it stands now: the list read again, and a relationship
         that changed since it was drawn is not opened."""
-        if not entry.available:
+        if not entry.available or (identity := self.thread_identity.bound_owner()) is None:
             return
         is_current = (lambda: True) if still_current is None else still_current
-
-        async def _open(identity) -> None:
-            if not is_current():
-                return
-            service = await self.observed_source(access, preparation, identity.root_path)
-            if service is None or not is_current():
-                return
-            snapshot = await preparation.run_thread(
-                service.relationships, identity.thread_name()
-            )
-            if not is_current():
-                return
-            current = snapshot.current_entry(group, entry)
-            if current is None:
-                self.notify_comms_warning(self.changed_entry_warning)
-                self.refresh_after_changed_entry()
-                return
-            self.open_relationship_target(access, entry_target(current))
-
-        await self.thread_identity.inspect_owner(_open, lambda _text: None)
+        if not is_current():
+            return
+        service = await self.observed_source(access, preparation, identity.root_path)
+        if service is None or not is_current():
+            return
+        snapshot = await preparation.run_thread(
+            service.relationships, identity.thread_name()
+        )
+        if not is_current():
+            return
+        current = snapshot.current_entry(group, entry)
+        if current is None:
+            self.notify_comms_warning(self.changed_entry_warning)
+            self.refresh_after_changed_entry()
+            return
+        self.open_relationship_target(access, entry_target(current))

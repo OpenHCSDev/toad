@@ -24,7 +24,6 @@ from textual.visual import Visual, VisualType
 from toad.app import ToadApp
 from toad.render_tasks import RichRenderTask
 from toad.rich_preparation import (
-    CapturedSelection,
     ContentSource,
     PreparedPaintSource,
     PreparedRichContent,
@@ -169,8 +168,11 @@ class WorkerStatic(PreparedPaintSource, Static):
                 request = replace(wanted, task=replace(wanted.task, presentation=presentation))
         else:
             selection = self.text_selection
-            source = self._source.capture_selection(CapturedSelection.from_optional(selection),
-                Visual.selection_style(self) if selection is not None else None)
+            source = (
+                self._source.with_selection(selection, Visual.selection_style(self))
+                if selection is not None
+                else self._source
+            )
             native_style = self.visual_style
             presentation = RichPresentation(
                 options, native_style.rich_style, link_style,

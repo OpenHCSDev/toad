@@ -188,42 +188,12 @@ class SessionStartFailed(RuntimeError):
     """A session's own startup failed; the app has already shown that error."""
 
 
-class ObservedWireRoot(ABC):
-    """Currently observed bus wire root path, or absence when detached."""
-
-    @abstractmethod
-    def target_for(self, owner: ShownPublication) -> NavigationTarget:
-        ...
-
-    @classmethod
-    def from_optional(cls, value: Path | None) -> ObservedWireRoot:
-        return AbsentObservedWireRoot() if value is None else HeldObservedWireRoot(value)
-
-
-@dataclass(frozen=True)
-class AbsentObservedWireRoot(ObservedWireRoot):
-    """Absent `ObservedWireRoot` carrying no value."""
-
-    def target_for(self, owner: ShownPublication) -> NavigationTarget:
-        return NoTarget()
-
-
-@dataclass(frozen=True)
-class HeldObservedWireRoot(ObservedWireRoot):
-    """Held `ObservedWireRoot` carrying its present value."""
-
-    value: Path
-
-    def target_for(self, owner: ShownPublication) -> NavigationTarget:
-        return owner.view.navigation_target if owner.view.belongs_to_wire(self.value) else NoTarget()
-
-
 @dataclass(frozen=True)
 class VisiblePublication:
     """What the workspace publishes when its source changes: this base publishes no view, so
     no root has a target in it. `ShownPublication` is the member that holds the selected view."""
 
-    def target_for(self, root: ObservedWireRoot) -> NavigationTarget:
+    def target_for(self, root: Path) -> NavigationTarget:
         return NoTarget()
 
 
@@ -234,8 +204,8 @@ class ShownPublication(VisiblePublication):
 
     view: SessionScope
 
-    def target_for(self, root: ObservedWireRoot) -> NavigationTarget:
-        return root.target_for(self)
+    def target_for(self, root: Path) -> NavigationTarget:
+        return self.view.navigation_target if self.view.belongs_to_wire(root) else NoTarget()
 
 
 class WorkspaceHost(CommsHost[Observing], NavigationHost):
@@ -319,16 +289,16 @@ class WorkspaceSessions(WorkspaceViews):
     def owns(self, view: SessionScope) -> bool:
         return self.source.current(view)
 
-    def visible_target(self, root: Path | None) -> NavigationTarget:
+    def visible_target(self, root: Path) -> NavigationTarget:
         """The selected logical destination, including while a modal covers its frame."""
-        return self._publication.target_for(ObservedWireRoot.from_optional(root))
+        return self._publication.target_for(root)
 
-    def target_for_mode(self, identity: str, root: Path | None) -> NavigationTarget:
+    def target_for_mode(self, identity: str, root: Path) -> NavigationTarget:
         """Resolve a transition's destination from its original workspace view."""
         view = self.views.get(identity)
         return (
             view.navigation_target
-            if root is not None and view is not None and view.belongs_to_wire(root)
+            if view is not None and view.belongs_to_wire(root)
             else NoTarget()
         )
 

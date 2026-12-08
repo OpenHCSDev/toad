@@ -36,6 +36,9 @@ if TYPE_CHECKING:
     from textual.widgets import TextArea
 
 
+type _VoidTask = asyncio.Task[None]
+
+
 class NeovimKey(DeclaredFamily, affix="Key"):
     """Only vocabulary differences are declared; native Neovim key names pass through."""
 
@@ -995,9 +998,10 @@ class NeovimHost(NeovimRequester, MroDispatch):
         self._sessions: dict[int, NeovimSession] = {}
         self._focused: NeovimSession = UNCLAIMED
         self._life: EngineLife = EngineLive()
+        self._lifetime: _VoidTask | None = None
 
     @cached_property
-    def ready(self) -> asyncio.Task[None]:
+    def ready(self) -> _VoidTask:
         self._child_ready: asyncio.Future[AttachedChild] = asyncio.get_running_loop().create_future()
         self._lifetime = self._application.start_neovim_task(self._run())
         return asyncio.create_task(self._start())
@@ -1237,7 +1241,7 @@ class HostsNeovim:
         if host is None or "ready" not in host.__dict__:
             return
         host.ready.cancel()
-        lifetime = getattr(host, "_lifetime", None)
+        lifetime = host._lifetime
         if lifetime is not None:
             lifetime.cancel()
             if isinstance(lifetime, asyncio.Task):
@@ -1325,7 +1329,7 @@ class NeovimEditing(VimMode, NeovimSession, HoldsBuffer):
         return cls
 
     @cached_property
-    def _started(self) -> asyncio.Task[None]:
+    def _started(self) -> _VoidTask:
         editor = self._receiver.require()
         self._host = ServesNeovim().host(editor)
         self._initial_lines = tuple(editor.neovim_document.lines)
@@ -1380,7 +1384,7 @@ class NeovimEditing(VimMode, NeovimSession, HoldsBuffer):
         await asyncio.gather(self._started, self._lifetime, return_exceptions=True)
         await self._lease.release()
 
-    async def _write_queued(self, started: asyncio.Task[None]) -> None:
+    async def _write_queued(self, started: _VoidTask) -> None:
         """Requests made before this buffer exists wait for it, in the order they were made."""
         await started
         while True:

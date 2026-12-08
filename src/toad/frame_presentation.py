@@ -275,13 +275,9 @@ class RowRun:
     def on_resize(self, event: events.Resize) -> None:
         self.drawn_rows = event.size.height
 
-    def cascade_rows(self) -> int:
-        """How many rows the run draws."""
-        return self.drawn_rows
-
     def row_position(self, y: int) -> float:
         """How far row `y` is through the run: 0 the first row, 1 the last."""
-        rows = self.cascade_rows()
+        rows = self.drawn_rows
         return y / (rows - 1) if rows > 1 else 0.0
 
 
