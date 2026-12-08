@@ -107,12 +107,8 @@ class DialogField(DeclaredFamily, affix="DialogField"):
         """Whether a lone field of this kind commits directly on a single option pick."""
         return False
 
-    @abstractmethod
     def initial_value(self) -> object:
         """Starting value before the user edits this field."""
-
-    def initial_value(self) -> object:
-        """Default initial value declared by this field."""
         return self.default
 
     @abstractmethod
@@ -438,12 +434,12 @@ class InteractiveDialogOwner:
 
     def init_dialog_owner(self) -> None:
         self._dialog_spec = None
-
-    def dismiss_control(self) -> None:
-        self.cancel_dialog()
         self._dialog_callback = None
         self._dialog_values: dict[str, object] = {}
         self._dialog_errors: dict[str, str] = {}
+
+    def dismiss_control(self) -> None:
+        self.cancel_dialog()
 
     @property
     def dialog_spec(self) -> DialogSpec | None:
