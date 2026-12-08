@@ -7,14 +7,13 @@ from types import SimpleNamespace
 import pytest
 
 from agent_comms.execution.launch_runtime import LaunchRuntime
-from agent_comms.nominal.field_codec import RootId
+from agent_comms.nominal.field_codec import RootId, UiGrantId
 from agent_comms.transport.connector_profile import (
     BearerSecret,
     HttpsMcpEndpoint,
     ReachedRoute,
     UiConnectionProfile,
     UiCredential,
-    UiGrantId,
 )
 from agent_comms.transport.held_ui_profiles import HeldUiProfiles, OpenableProfile
 from agent_comms.transport.tailnet_buses import (

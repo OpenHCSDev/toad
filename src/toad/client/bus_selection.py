@@ -13,7 +13,8 @@ from functools import partial
 from pathlib import Path
 from typing import ClassVar
 
-from agent_comms.transport.connector_profile import UiConnectionProfile, UiGrantId
+from agent_comms.nominal.field_codec import UiGrantId
+from agent_comms.transport.connector_profile import UiConnectionProfile
 from agent_comms.transport.held_ui_profiles import (
     HeldUiProfiles,
     OpenableProfile,

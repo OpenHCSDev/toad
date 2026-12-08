@@ -22,8 +22,9 @@ from agent_comms.messaging.read_basis import NamedViewer
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import ExternalThread
 import pytest
+from agent_comms.nominal.field_codec import UiGrantId
 from agent_comms.transport.connector_caller import GrantRefusedError, UiReadCaller
-from agent_comms.transport.connector_profile import HttpsMcpEndpoint, RecordedIssue, UiGrantId
+from agent_comms.transport.connector_profile import HttpsMcpEndpoint, RecordedIssue
 from agent_comms.transport.connector_store import (
     ConnectorStore,
     UiAccess,
