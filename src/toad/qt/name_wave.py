@@ -201,21 +201,15 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         if bucket is not None and bucket[0] is row:
             cached = bucket[1].get(variant)
             if cached is not None:
-                image, cached_wraps, cached_opaque = cached
+                image, cached_wraps = cached
                 draw_x = 0 if cached_wraps else rect.left()
-                draw_y = rect.top()
-                if cached_opaque or dpr != 1.0:
+                if dpr != 1.0:
                     painter.save()
-                    if cached_opaque:
-                        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
-                    if dpr != 1.0:
-                        painter.scale(1.0 / dpr, 1.0 / dpr)
-                        painter.drawImage(round(draw_x * dpr), round(draw_y * dpr), image)
-                    else:
-                        painter.drawImage(draw_x, draw_y, image)
+                    painter.scale(1.0 / dpr, 1.0 / dpr)
+                    painter.drawImage(round(draw_x * dpr), round(rect.top() * dpr), image)
                     painter.restore()
                 else:
-                    painter.drawImage(draw_x, draw_y, image)
+                    painter.drawImage(draw_x, rect.top(), image)
                 return
         frame = QRect(rect)
         if wraps:
@@ -323,19 +317,14 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
                 self._active_wave = None
                 local_painter.end()
         if bucket is None or bucket[0] is not row:
-            self._row_images[rid] = (row, {variant: (image, wraps, opaque)})
+            self._row_images[rid] = (row, {variant: (image, wraps)})
         else:
-            bucket[1][variant] = (image, wraps, opaque)
+            bucket[1][variant] = (image, wraps)
         self._row_image_count += 1
-        if opaque or dpr != 1.0:
+        if dpr != 1.0:
             painter.save()
-            if opaque:
-                painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
-            if dpr != 1.0:
-                painter.scale(1.0 / dpr, 1.0 / dpr)
-                painter.drawImage(round(frame.left() * dpr), round(frame.top() * dpr), image)
-            else:
-                painter.drawImage(frame.left(), frame.top(), image)
+            painter.scale(1.0 / dpr, 1.0 / dpr)
+            painter.drawImage(round(frame.left() * dpr), round(frame.top() * dpr), image)
             painter.restore()
         else:
             painter.drawImage(frame.left(), frame.top(), image)
@@ -1107,14 +1096,13 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
             chrome = tab_chrome.get(chrome_key)
             if chrome is None:
                 chrome = self._tab_chrome_image(index, tab_rect, chrome_key, dpr, close_hovered=close_hovered)
-            painter.save()
-            painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
             if dpr != 1.0:
+                painter.save()
                 painter.scale(1.0 / dpr, 1.0 / dpr)
                 painter.drawImage(round(tab_rect.left() * dpr), round(tab_rect.top() * dpr), chrome)
+                painter.restore()
             else:
                 painter.drawImage(tab_rect.left(), tab_rect.top(), chrome)
-            painter.restore()
             if rect.width() <= 0 or not shown:
                 continue
             mode = self.tabData(index)
