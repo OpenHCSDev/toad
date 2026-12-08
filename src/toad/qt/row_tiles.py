@@ -1,0 +1,183 @@
+"""Backing-store-matched physical-pixel QImage tile cache and paint-clip helpers for Qt history rows."""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from collections import OrderedDict
+from dataclasses import dataclass
+
+from PySide6.QtCore import QRect, QSize
+from PySide6.QtGui import QImage, QPainter, QPixmap, QRegion
+from PySide6.QtWidgets import QWidget
+from toad.client.presentation_budget import NativePresentation
+
+
+class BackingFormatWidget(ABC):
+    """Widget whose backing store may choose the row image format."""
+
+    @abstractmethod
+    def backing_image_format(self) -> QImage.Format:
+        ...
+
+    @classmethod
+    def from_optional(cls, value: QWidget | None) -> BackingFormatWidget:
+        return AbsentBackingFormatWidget() if value is None else HeldBackingFormatWidget(value)
+
+    @classmethod
+    def resolve(cls, widget: QWidget | None, painter: QPainter) -> QImage.Format:
+        """Match the live backing store's `QImage.Format` (e.g. `ARGB32_Premultiplied` on
+        Android `QRhiBackingStore`, `RGB32` on offscreen) so `CompositionMode_Source` tile
+        blits hit Qt's zero-conversion memcpy fast path instead of spawning 4-thread raster
+        format conversion."""
+        device = painter.device()
+        if isinstance(device, QImage) and device.format() != QImage.Format.Format_Invalid:
+            return device.format()
+        return cls.from_optional(widget).backing_image_format()
+
+
+@dataclass(frozen=True)
+class AbsentBackingFormatWidget(BackingFormatWidget):
+    """Absent `BackingFormatWidget` carrying no value."""
+
+    def backing_image_format(self) -> QImage.Format:
+        return QImage.Format.Format_ARGB32_Premultiplied
+
+
+@dataclass(frozen=True)
+class HeldBackingFormatWidget(BackingFormatWidget):
+    """Held `BackingFormatWidget` carrying its present value."""
+
+    value: QWidget
+
+    def backing_image_format(self) -> QImage.Format:
+        backing = self.value.backingStore()
+        if backing is not None:
+            paint_device = backing.paintDevice()
+            if isinstance(paint_device, QImage) and paint_device.format() != QImage.Format.Format_Invalid:
+                return paint_device.format()
+        return QImage.Format.Format_ARGB32_Premultiplied
+
+
+class DirectPaintClip(ABC):
+    """Optional clip region intersecting a history row rect."""
+
+    @abstractmethod
+    def shown_rect(self, rect: QRect) -> QRect:
+        ...
+
+    @abstractmethod
+    def intersected_rect(self, rect: QRect) -> DirectPaintClip:
+        ...
+
+    @abstractmethod
+    def intersected_region(self, region: QRegion) -> DirectPaintClip:
+        ...
+
+    @abstractmethod
+    def shown_and_multi(self, rect: QRect) -> tuple[QRect, QRegion | None]:
+        ...
+
+    @abstractmethod
+    def frame_cache(self) -> tuple[QRect | None, QRegion | None]:
+        ...
+
+    @classmethod
+    def from_optional(cls, value: QRegion | None) -> DirectPaintClip:
+        return ABSENT_DIRECT_PAINT_CLIP if value is None else HeldDirectPaintClip(value)
+
+
+@dataclass(frozen=True)
+class AbsentDirectPaintClip(DirectPaintClip):
+    """Absent `DirectPaintClip` carrying no value."""
+
+    def shown_rect(self, rect: QRect) -> QRect:
+        return rect
+
+    def intersected_rect(self, rect: QRect) -> DirectPaintClip:
+        return HeldDirectPaintClip(QRegion(rect))
+
+    def intersected_region(self, region: QRegion) -> DirectPaintClip:
+        return HeldDirectPaintClip(region)
+
+    def shown_and_multi(self, rect: QRect) -> tuple[QRect, QRegion | None]:
+        return rect, None
+
+    def frame_cache(self) -> tuple[QRect | None, QRegion | None]:
+        return None, None
+
+
+ABSENT_DIRECT_PAINT_CLIP = AbsentDirectPaintClip()
+
+
+@dataclass(frozen=True)
+class HeldDirectPaintClip(DirectPaintClip):
+    """Held `DirectPaintClip` carrying its present value."""
+
+    value: QRegion
+
+    def shown_rect(self, rect: QRect) -> QRect:
+        return self.value.boundingRect().intersected(rect)
+
+    def intersected_rect(self, rect: QRect) -> DirectPaintClip:
+        return HeldDirectPaintClip(self.value.intersected(QRegion(rect)))
+
+    def intersected_region(self, region: QRegion) -> DirectPaintClip:
+        return HeldDirectPaintClip(self.value.intersected(region))
+
+    def shown_and_multi(self, rect: QRect) -> tuple[QRect, QRegion | None]:
+        multi = self.value if self.value.rectCount() > 1 else None
+        return self.value.boundingRect().intersected(rect), multi
+
+    def frame_cache(self) -> tuple[QRect | None, QRegion | None]:
+        multi = self.value if self.value.rectCount() > 1 else None
+        return self.value.boundingRect(), multi
+
+
+class RowPictures(NativePresentation):
+    """Drawn rows kept as pictures, the most recently painted last to go: the paint bytes
+    Qt's histories retain (`NativePresentation.retained_paint_bytes`), within the app's one
+    limit on retained prepared work (`PreparationRuntime.max_bytes`), so the rows around
+    the reader scroll as pictures and neither a long history nor many open tabs hold a
+    picture for every row. Textual retains its rows as the lines its worker finished; a
+    row's pixels are what Qt has finished when its document is drawn."""
+
+    def __init__(self, limit: int) -> None:
+        self.limit = limit
+        # By the row's document (a row still being prepared: its fragment key) and the
+        # tile of it: (look, document, picture, weight). Holding the document keeps the one the
+        # picture was drawn from alive, so its identity cannot pass to a new document.
+        self.rows: OrderedDict = OrderedDict()
+        self.bytes = 0
+
+    @property
+    def retained_paint_bytes(self) -> int:
+        return self.bytes
+
+    @staticmethod
+    def weight(size: QSize) -> int:
+        return size.width() * size.height() * 4
+
+    def kept(self, key, look, document) -> QPixmap | None:
+        entry = self.rows.get(key)
+        if entry is None or entry[0] != look or entry[1] is not document:
+            return None
+        self.rows.move_to_end(key)
+        return entry[2]
+
+    def keep(self, key, look, document, picture: QPixmap) -> None:
+        self.drop(key)
+        weight = self.weight(picture.size())
+        self.rows[key] = (look, document, picture, weight)
+        self.bytes += weight
+        while self.bytes > self.limit and len(self.rows) > 1:
+            _evicted_key, evicted = self.rows.popitem(last=False)
+            self.bytes -= evicted[3]
+
+    def drop(self, key) -> None:
+        entry = self.rows.pop(key, None)
+        if entry is not None:
+            self.bytes -= entry[3]
+
+    def clear(self) -> None:
+        self.rows.clear()
+        self.bytes = 0

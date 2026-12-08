@@ -24,7 +24,7 @@ from toad.patch import DiffSettings
 from toad.prompt_actions import PasteClipboardAction
 from toad.qt.action_shortcuts import _qt_sequences
 from toad.qt.composer import Composer, ComposerEditor, HeldPasteMimePayload, QtMessageComposer, _qt_key_to_input
-from toad.qt.history import HistoryRowDelegate
+from toad.qt.history_delegate import HistoryRowDelegate
 from toad.qt.lines import QtLineRenderer
 from toad.qt.name_wave import PaintedRowTone, QtNameWaveDelegate, QtSessionTabBar
 from toad.qt.prompt_stack import QtEditingModeBadge
