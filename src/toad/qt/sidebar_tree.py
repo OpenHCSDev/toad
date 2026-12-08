@@ -35,7 +35,6 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QStyleOptionViewItem,
     QStyledItemDelegate,
-    QToolTip,
     QTreeWidget,
     QTreeWidgetItem,
     QTreeWidgetItemIterator,
@@ -1265,6 +1264,10 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtHintTargetSource):
                     self.viewport().update(self.visualRect(previous))
                 if next_hover.isValid():
                     self.viewport().update(self.visualRect(next_hover))
+                    item = self.itemFromIndex(next_hover)
+                    self.viewport().setToolTip(item.sort_tooltip_text() if item is not None else "")
+                else:
+                    self.viewport().setToolTip("")
         super().mouseMoveEvent(event)
 
     def leaveEvent(self, event) -> None:  # type: ignore[override]
@@ -1272,19 +1275,9 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtHintTargetSource):
             previous = self._hovered_sort
             self._hovered_sort = QPersistentModelIndex()
             self._sync_active_sort_item()
+            self.viewport().setToolTip("")
             self.viewport().update(self.visualRect(previous))
         super().leaveEvent(event)
-
-    def viewportEvent(self, event) -> bool:  # type: ignore[override]
-        if event.type() == QEvent.Type.ToolTip:
-            hit = self._sort_index_at(event.pos())
-            if hit is not None:
-                item = self.itemFromIndex(hit)
-                tip = item.sort_tooltip_text() if item is not None else ""
-                if tip:
-                    QToolTip.showText(event.globalPos(), tip, self.viewport())
-                    return True
-        return super().viewportEvent(event)
 
     def _visible_row_set(self) -> set[QTreeWidgetItem]:
         """Cached set of items intersecting the viewport; recomputed once per scroll, resize,
