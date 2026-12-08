@@ -270,10 +270,10 @@ class PreparedTranscriptPage:
             if not current():
                 return 0
             # Yield between synchronous UI-thread measurements (Qt QTextDocument layout)
-            # whenever a slice exceeds 4 ms so touch scrolling keeps painting at 60+ fps.
+            # whenever a slice exceeds 2 ms so 120 Hz touch flings keep painting smoothly.
             slice_start = monotonic()
             for index in batch:
-                if monotonic() - slice_start >= 0.004:
+                if monotonic() - slice_start >= 0.002:
                     await asyncio.sleep(0)
                     if not current():
                         return 0
