@@ -89,8 +89,8 @@ class CancelDialogButton(DialogActionButton):
 
 
 class PromptDialog(
-    DismissibleControl,
     InteractiveDialogOwner,
+    DismissibleControl,
     MroDispatch,
     SidePadding,
     StartsHidden,
