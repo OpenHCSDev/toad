@@ -13,6 +13,7 @@ from collections.abc import Awaitable, Callable, Iterable
 from contextlib import AsyncExitStack, asynccontextmanager, contextmanager
 from dataclasses import dataclass, fields, replace
 from functools import partial
+from itertools import islice
 from math import ceil
 from operator import ge, gt
 from time import get_clock_info, monotonic
@@ -32,6 +33,7 @@ from toad.client.history_preparation import (
 )
 from toad.client.source_resumption import ResumesSource
 from toad.client.history_state import (
+    TRANSIENT_SOURCE_ERRORS,
     LatestViewportRequest,
     LatestViewportState,
     LiveTranscript,
@@ -490,6 +492,55 @@ class HistoryPager(ResumesSource):
         """Run one read-ahead of the next page, replacing a running one."""
         self.run_worker(work, group="transcript-read-ahead", exclusive=True, exit_on_error=False)
 
+    def start_read_ahead(self, page: TranscriptPage, end: PageEnd, *, depth: int = 1) -> None:
+        """Warm the adjacent transport page, pre-render its entry fragments on the render
+        workers, and when moving fast (`depth > 1`) pipeline the page beyond it too —
+        skipping duplicate restarts when the same page/edge/depth is already in flight."""
+        source = self.page_source
+        if not source.has_more(end, page):
+            return
+        request = end.adjacent(page)
+        key = (source.reload_key(), end, request.cursor, depth)
+        if self._read_ahead_key == key:
+            return
+        self._read_ahead_key = key
+        self.read_ahead(partial(self._prefetch_ahead, self.source_snapshot(), source, page, end, depth, key))
+
+    async def _prefetch_ahead(
+        self,
+        snapshot: HistorySourceSnapshot,
+        source: PreparedPageSource,
+        page: TranscriptPage,
+        end: PageEnd,
+        depth: int,
+        key: tuple[object, ...],
+    ) -> None:
+        try:
+            next_page = await source.prepare_next_page(page, end)
+            if next_page is None or not snapshot.current(self) or self.page_source is not source:
+                return
+            current = lambda: snapshot.current(self) and self.page_source is source
+            tasks: list[Awaitable[object]] = []
+            if next_page.fragments and self.measurable:
+                entry = end.boundary(next_page)
+                sample = tuple(
+                    next_page.fragments[index]
+                    for index in islice(end.indices(next_page, entry), self.budget.batch_items)
+                )
+                if sample:
+                    tasks.append(self.prepare_fragments(
+                        sample, current, target=self, selected=self.selected_categories,
+                    ))
+            if depth > 1 and source.has_more(end, next_page.page):
+                tasks.append(source.prepare_next(next_page.page, end))
+            if tasks:
+                await asyncio.gather(*tasks)
+        except TRANSIENT_SOURCE_ERRORS:
+            return
+        finally:
+            if self._read_ahead_key == key:
+                self._read_ahead_key = None
+
     @abstractmethod
     def cancel_work(self) -> list:
         """Cancel this history's running source work; return what to join."""
@@ -508,6 +559,7 @@ class HistoryPager(ResumesSource):
         self.page_source = page_source
         self._source_observation = ResourceRelease()
         self.latest: LatestViewportState = NoLatestRequest()
+        self._read_ahead_key: tuple[object, ...] | None = None
         super().__init__(*args, **kwargs)
 
     @property
@@ -742,9 +794,9 @@ class HistoryPager(ResumesSource):
                 self.rows_published()
                 await self.remove_children(retired)
             if self.pages and source.has_older(self.pages[0].prepared.page):
-                # Warm the first older transport page immediately after open so the
-                # reader's first upward flick never stalls on a cold remote round-trip.
-                self.read_ahead(partial(source.prepare_next, self.pages[0].prepared.page, OLDER_END))
+                # Warm the first older transport page and pre-render its nearest fragments
+                # immediately after open so the first upward flick never stalls cold.
+                self.start_read_ahead(self.pages[0].prepared.page, OLDER_END, depth=1)
             return True
 
     @property
@@ -1016,13 +1068,13 @@ class HistoryPager(ResumesSource):
             # Speculation warms the same scoped runtime entry as the next
             # foreground request; it does not copy decoded pages into a widget.
             window.lookahead.demand.prepare_ahead(window.lookahead, self, staged.page, end)
-            # Mount 3-4 viewports per pass so fast phone flings build generous runway
-            # without stalling on a full 80-message page or thrashing every 2 viewports.
+            # Mount up to `demand.chunk_viewports` per pass (4 stationary, 8 on fast flings)
+            # so rapid phone flicks build deep runway without serial round-trip thrashing.
             if followed_end:
                 edge_chunk = max(1, missing)
             else:
                 vp = max(1, window.viewport_rows)
-                edge_chunk = max(vp * 3, min(max(1, missing), vp * 4))
+                edge_chunk = max(vp * 3, min(max(1, missing), vp * demand.chunk_viewports))
             await staged.prepare_rows(
                 self, current, target=self, selected=self.selected_categories, end=end,
                 boundary=end.edge_boundary(edge, local, staged),
@@ -1218,6 +1270,9 @@ class PreparationDemand(ABC):
     it.  Settling input removes velocity; it does not revoke the buffer.
     """
 
+    prefetch_pages: ClassVar[int] = 1
+    chunk_viewports: ClassVar[int] = 4
+
     @abstractmethod
     def rows(self, horizon: float) -> float: ...
 
@@ -1241,10 +1296,10 @@ class PreparationDemand(ABC):
         """Only a bounded destination counts the pages its request read."""
 
     def prepare_ahead(self, preparation: DirectionalPreparation, history: HistoryPager, page, end: PageEnd) -> None:
-        """Warm the adjacent transport page off the UI loop whenever this intent accepts `end`
-        so stationary runway fills and fast flings alike overlap network I/O with rendering."""
+        """Warm adjacent transport pages and pre-render entry fragments off the UI loop
+        whenever this intent accepts `end`, pipelining 2 pages ahead during fast flings."""
         if self.accepts_result(end):
-            history.read_ahead(partial(history.page_source.prepare_next, page, end))
+            history.start_read_ahead(page, end, depth=self.prefetch_pages)
 
     def destination_painted(self) -> PreparationDemand:
         return self
@@ -1263,6 +1318,9 @@ class MovingPreparation(PreparationDemand):
     between two reports says nothing about speed; the gesture's whole distance over
     its whole duration does, however the reports were batched.
     """
+
+    prefetch_pages: ClassVar[int] = 2
+    chunk_viewports: ClassVar[int] = 8
 
     travel: float
     seconds: float

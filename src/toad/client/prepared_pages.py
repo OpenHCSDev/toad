@@ -8,6 +8,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from itertools import islice
+from math import ceil
 from pathlib import Path
 from time import monotonic
 from typing import ClassVar
@@ -37,12 +38,15 @@ from toad.commit_claims import RETAINED_SOURCE_CLAIM, CommitClaim, RetainedBlock
 from toad.core.events import CoordinationObserved
 from toad.status_thread import NoStatusThread
 from toad.work_preparation import (
+    DirectValue,
     PreparationRuntime,
     PreparationScope,
     PreparedResult,
+    PreparedValue,
     RetainedBytesStorage,
     ReusableWork,
     ScopedWork,
+    ShallowCopiedValue,
     ThreadWork,
     UniqueRevision,
     WorkKey,
@@ -73,19 +77,21 @@ class HoldsRows:
 
     async def render_and_hold(self, waiting: Iterable[object], batch: int,
                            current: Callable[[], bool] = lambda: True) -> None:
-        """Render the waiting units in up to two concurrent `batch`-sized round trips so both
-        render workers stay busy, then hold each row. Stops between waves once no longer
-        current (the reader moved on, the page was replaced), so superseded work costs at
-        most the wave in flight."""
+        """Render waiting units across two concurrent worker round trips whenever at least
+        four units wait so both render workers stay busy even on medium batches, then hold
+        each row. Stops between waves once no longer current."""
         waiting = iter(waiting)
         while current():
-            wave = [units for _ in range(2) if (units := tuple(islice(waiting, batch)))]
-            if not wave:
+            chunk = tuple(islice(waiting, 2 * batch))
+            if not chunk:
                 return
-            if len(wave) == 1:
-                results = (await self.render_rows(wave[0]),)
-            else:
+            if len(chunk) >= 4:
+                mid = (len(chunk) + 1) // 2
+                wave = (chunk[:mid], chunk[mid:])
                 results = await asyncio.gather(*(self.render_rows(units) for units in wave))
+            else:
+                wave = (chunk,)
+                results = (await self.render_rows(chunk),)
             if not current():
                 return
             for units, rows in zip(wave, results, strict=True):
@@ -149,6 +155,12 @@ class MeasuresFragments(HoldsRows):
 
     @abstractmethod
     def fragment_height(self, fragment: HistoryFragment) -> int: ...
+
+    def estimated_fragment_height(self, fragment: HistoryFragment) -> int:
+        """Cheap O(1) height estimate in this frontend's unit so `prepare_rows` sizes each
+        worker batch to `rows_needed` instead of over-rendering dozens of off-screen
+        viewports before publishing. Zero means unknown (use the full wave cap)."""
+        return 0
 
     @property
     @abstractmethod
@@ -236,7 +248,21 @@ class PreparedTranscriptPage:
         indices = iter(end.indices(self, boundary))
         batch_cap = wave_size or 2 * view.budget.batch_items
         while take < limit and rows < rows_needed:
-            batch = tuple(islice(indices, min(batch_cap, limit - take)))
+            max_take = min(batch_cap, limit - take)
+            est_target = max(1, ceil((rows_needed - rows) * 1.25))
+            min_batch = min(4, max_take)
+            batch_indices: list[int] = []
+            est_rows = 0
+            for index in islice(indices, max_take):
+                batch_indices.append(index)
+                fragment = self.fragments[index]
+                if fragment.shown_in(selected):
+                    est = target.estimated_fragment_height(fragment)
+                    if est > 0:
+                        est_rows += est
+                        if len(batch_indices) >= min_batch and est_rows >= est_target:
+                            break
+            batch = tuple(batch_indices)
             if not batch:
                 break
             await view.prepare_fragments(tuple(self.fragments[index] for index in batch),
@@ -521,6 +547,13 @@ class PreparedPageSource:
         if self.has_more(end, page):
             await self.prepare(end.adjacent(page))
 
+    async def prepare_next_page(self, page: TranscriptPage, end: PageEnd) -> PreparedTranscriptPage | None:
+        """Warm and return the adjacent prepared page so read-ahead can pre-render its edge
+        fragments and chain the next transport page ahead during fast scrolling."""
+        if self.has_more(end, page):
+            return await self.get(end.adjacent(page))
+        return None
+
     def _close_reader(self) -> None:
         self.runtime.discard_scope(self.scope)
 
@@ -591,6 +624,11 @@ class SourcePageWork[Cursor = TranscriptCursor](RetainedBytesStorage[PreparedTra
     def work_key(self) -> WorkKey:
         # An older page is immutable as its source grows; a newer read ends at the source end.
         return WorkKey(type(self), self.request.end.work_revision(self.request, self.through), self.scope)
+
+    def store_result(self, result: PreparedTranscriptPage) -> PreparedValue[PreparedTranscriptPage]:
+        if not self.retain_result:
+            return DirectValue(result)
+        return ShallowCopiedValue(result, self.result_size(result))
 
     @abstractmethod
     async def execute(self, runtime: PreparationRuntime, key: WorkKey) -> PreparedResult[PreparedTranscriptPage]: ...
