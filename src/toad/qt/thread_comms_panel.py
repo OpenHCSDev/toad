@@ -541,14 +541,6 @@ class QtThreadCommsPanel(RelationshipPanel, SessionPanel, QScrollArea, metaclass
             return
         self._app.offer_entries(entries)
 
-    def relationship_extra_entries(self, line: QtRelationshipItem) -> tuple[MenuEntry, ...]:
-        spec = self.shadow_toggle_spec(self._snapshot, line.entry)
-        if spec is None:
-            return ()
-        label, enabled = spec
-        target = line.entry.target
-        return (MenuEntry(label=label, run=lambda t=target, on=enabled: self._run_shadow_toggle(t, on)),)
-
     def notify_comms_warning(self, message: str) -> None:
         self._app.show_warning(message, "Comms")
 

@@ -233,10 +233,11 @@ class CommsScreen(
                 self._content_error = error
         self._content_ready.set()
 
-    def activate_session(self) -> None:
+    def after_activation_callback(self):
         if chat := self.query_one_optional(CommsChatView):
             chat.attach_pooled_composer()
-            self.call_after_refresh(chat.prepare_prompt)
+            return chat.prepare_prompt
+        return None
 
 
 
@@ -278,8 +279,3 @@ class CommsScreen(
 
     async def open_direct_messages(self) -> None:
         await self.conversation.toggle_dm(self)
-
-    def navigate_session(self, direction: Literal[-1, 1]) -> None:
-        self.app.session_navigation.events.publish(
-            session_requests.SessionNavigate(direction)
-        )

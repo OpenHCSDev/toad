@@ -21,8 +21,8 @@ class LayoutFollower(metaclass=AbstractHooksMeta):
         """Read the current layout settings and place this widget by them."""
 
 
-class ConversationColumn:
-    """A conversation laid out in the settings' column: at most `column_width` cells wide
+class Column:
+    """A view laid out in the settings' column: at most `column_width` cells wide
     when the column is on, set where `column_alignment` puts it, its scrollbar
     `scrollbar.size` cells. Textual's `ColumnLayout` and Qt's conversation views read this."""
 

@@ -1614,15 +1614,20 @@ class Conversation(
     async def on_mcp_client_stopped(self, event: core_events.McpClientStopped) -> None:
         await self._clear_mcp_live()
 
+    _active_plan: ConversationPlan | None = None
+
     @handles(core_events.Plan)
     async def on_acp_plan(self, event: core_events.Plan) -> None:
-
-        if self.contents.children and isinstance(
-            (current_plan := self.contents.children[-1]), ConversationPlan
+        if (
+            self._active_plan is not None
+            and self.contents.children
+            and self.contents.children[-1] is self._active_plan
         ):
-            current_plan.entries = event.entries
+            self._active_plan.entries = event.entries
         else:
-            await self.post(ConversationPlan(event.entries))
+            plan = ConversationPlan(event.entries)
+            self._active_plan = plan
+            await self.post(plan)
 
     async def set_mode(self, mode_id: RequestedModeId) -> None:
         await mode_id.apply_to_conversation(self)

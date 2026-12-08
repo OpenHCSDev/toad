@@ -26,6 +26,7 @@ from agent_comms.messaging.exporting import (
 )
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
+from formbridge.forms.declared_fields import DeclaredViews
 from agent_comms.registry.thread_results import ImportDirectory
 from agent_comms.registry.thread_text import ExpectedSession
 
@@ -104,7 +105,7 @@ class DmScopeInput(ExportScopeInput):
 
 # The forms.
 
-class TransferForm:
+class TransferForm(DeclaredViews):
     """One transfer's input form. A frontend dialog inherits a member and supplies the
     native reads below, `show_error`, and `submit` (how the request leaves the dialog).
 
@@ -117,25 +118,37 @@ class TransferForm:
     request_kind: ClassVar[type[Transfer] | None] = None
     selected: CapturedSource
 
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        shows = (cls.request_kind,) if cls.request_kind is not None else ()
+        super().__init_subclass__(shows=shows, **kwargs)
+
     @classmethod
     def for_kind(cls, kind: type[Transfer]) -> type[Self]:
         """The member of this frontend's dialog family that composes `kind`."""
-        def members(family: type[TransferForm]) -> Iterator[type[TransferForm]]:
-            yield family
-            for member in family.__subclasses__():
-                yield from members(member)
-        for member in members(cls):
-            if member.request_kind is kind:
-                return member
-        raise LookupError(f"No {cls.__name__} composes {kind.declared_name}")
+        return cls.showing((kind,))
 
     def begin(self, selected: CapturedSource) -> None:
         """The route the composed request runs against."""
         self.selected = selected
 
     @abstractmethod
+    def request_path_text(self) -> str:
+        """The user-entered filesystem path for this transfer."""
+
+    @abstractmethod
+    def missing_path_error(self) -> str:
+        """Message shown when the required path input is blank."""
+
+    @abstractmethod
+    def request_arguments(self) -> tuple[object, ...]:
+        """Arguments after the expanded path passed to `request_kind`."""
+
     def compose_request(self) -> Transfer:
         """The typed request from the answers; a ValueError/TypeError says what is wrong."""
+        path = self.request_path_text().strip()
+        if not path:
+            raise ValueError(self.missing_path_error())
+        return self.request_kind(Path(path).expanduser(), *self.request_arguments())
 
     @abstractmethod
     def show_error(self, text: str) -> None:
@@ -207,14 +220,17 @@ class WireExportForm(TransferForm):
     @abstractmethod
     def chosen_scope(self) -> type[ExportScopeInput]: ...
 
-    def compose_request(self) -> Transfer:
-        path = self.destination_text().strip()
-        if not path:
-            raise ValueError("Choose an output path.")
+    def request_path_text(self) -> str:
+        return self.destination_text()
+
+    def missing_path_error(self) -> str:
+        return "Choose an output path."
+
+    def request_arguments(self) -> tuple[object, ...]:
         scope = self.chosen_scope().parse(self.target_text().strip())
         limit_text = self.limit_text().strip()
         limit = MaxBytesLimit(int(limit_text)) if limit_text else FullLimit()
-        return self.request_kind(Path(path).expanduser(), self.chosen_format().format(), scope, limit)
+        return (self.chosen_format().format(), scope, limit)
 
 
 class ThreadImportForm(TransferForm):
@@ -247,12 +263,17 @@ class ThreadImportForm(TransferForm):
     @abstractmethod
     def chosen_harness(self) -> type[Harness]: ...
 
-    def compose_request(self) -> Transfer:
-        source, name = self.source_text().strip(), self.name_text().strip()
-        if not source or not name:
-            raise ValueError("A source and a new thread name are required.")
-        return self.request_kind(
-            Path(source).expanduser(),
+    def request_path_text(self) -> str:
+        return self.source_text()
+
+    def missing_path_error(self) -> str:
+        return "A source and a new thread name are required."
+
+    def request_arguments(self) -> tuple[object, ...]:
+        name = self.name_text().strip()
+        if not name:
+            raise ValueError(self.missing_path_error())
+        return (
             self.chosen_harness(),
             name,
             FieldCodec.decode(ExpectedSession, self.session_text().strip() or None),

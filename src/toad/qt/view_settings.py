@@ -2,7 +2,7 @@
 
 `ConversationView` and `QtThreadView` inherit `QtViewSettings`: a changed setting's `Effect`
 reaches this view's widgets of a capability (`settings_widgets`), and the view itself is a
-`LayoutFollower` laying its conversation out in the settings' column (`ConversationColumn`),
+`LayoutFollower` laying its conversation out in the settings' column (`Column`),
 read through the view's own configuration, so a per-view override repaints the view at once.
 """
 
@@ -11,7 +11,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QWidget
 
-from toad.client.view_layout import ConversationColumn, LayoutFollower
+from toad.client.view_layout import Column, LayoutFollower
 from toad.qt.overlay_scrollbar import OverlayScrollBar
 
 
@@ -20,7 +20,7 @@ def capability_widgets(root: QWidget, widget_type: type) -> list:
     return [widget for widget in (root, *root.findChildren(QWidget)) if isinstance(widget, widget_type)]
 
 
-class QtViewSettings(LayoutFollower, ConversationColumn):
+class QtViewSettings(LayoutFollower, Column):
     """The view's settings scope as an `Effect` sees it, and its column layout."""
 
     _applied_layout_key: tuple | None = None

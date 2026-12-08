@@ -21,6 +21,7 @@ from urllib.request import urlopen
 from agent_comms.installer.native_build_inputs import Executable
 from agent_comms.installer.runtime_preparation import RuntimePreparation
 from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry import AutoRegisterMeta, RegistryFamily
 
 from toad.client.platform import AndroidPlatform, LinuxPlatform, MacPlatform, Platform, host
 
@@ -143,20 +144,15 @@ class ReleaseArchive:
 
 
 @dataclass(frozen=True)
-class Neovim(RuntimePreparation, Executable):
+class Neovim(RuntimePreparation, Executable, metaclass=AutoRegisterMeta):
     """The platform owns preparation and launch; the default is the verified release."""
 
-    implementations: ClassVar[dict[type[Platform], type[Neovim]]] = {}
-
-    def __init_subclass__(cls, *, system: type[Platform], **kwargs) -> None:
-        super().__init_subclass__(**kwargs)
-        if system in cls.implementations:
-            raise TypeError(f"Neovim already has an implementation for {system.system}")
-        cls.implementations[system] = cls
+    __registry_family__ = RegistryFamily(key_attribute="_platform_key", skip_if_no_key=True)
+    _platform_key: ClassVar[type[Platform] | None] = None
 
     def __new__(cls, prefix: Path = Path(sys.prefix), system: type[Platform] = host,
                 architecture: type[Architecture] | None = None):
-        return object.__new__(cls.implementations.get(system, cls))
+        return object.__new__(cls.__registry__.get(system, cls))
 
     program: ClassVar[str] = "nvim"
     version: ClassVar[str] = "0.12.4"
@@ -281,8 +277,10 @@ class Neovim(RuntimePreparation, Executable):
 
 
 @dataclass(frozen=True)
-class TermuxNeovim(Neovim, system=AndroidPlatform):
+class TermuxNeovim(Neovim):
     """Termux's package owns the Android binary and its runtime files."""
+
+    _platform_key = AndroidPlatform
 
     prefix: Path = Path(sys.base_prefix)
     system: type[Platform] = AndroidPlatform

@@ -194,11 +194,6 @@ class ChannelGroup(ChannelGroupRows, SidebarGroup["ThreadRow"]):
         name = self.row.target_name
         return self.sidebar.listed_members(shown, name, shown.channels.rows[name])
 
-    def sync_members(self, changed: frozenset[str]) -> None:
-        if not self.member_container.is_attached:
-            return  # A new group syncs once composed (on_mount).
-        self.reconcile_rows(changed=changed)
-
 
 class ChannelHeaderRow(ChannelRowFace, DetailedRow, GroupHeaderLine, ListedRow):
     """A channel group's header line: disclosure, the channel's name, unread and order,
@@ -476,11 +471,13 @@ class ChannelTree(
     def selection_for(self, row):
         return SidebarSelection(row.query_ancestor(ChannelGroup).row.target_name, row.target_name)
 
-    def row_for(self, selection):
-        group = self.groups.get(selection.channel)
-        if group is None or not group.accepts_navigation():
-            return None
-        return group.row if selection.target == selection.channel else group.rows.get(selection.target) if group.members_visible else None
+    def selection_group_key(self, selection):
+        return selection.channel
+
+    def row_in_group(self, group, selection):
+        if selection.target == selection.channel:
+            return group.row
+        return group.rows.get(selection.target) if group.members_visible else None
 
 
 class CommsSidebar(AutoHeight, SidebarVisibilityObserver, ChannelTree, SearchFollower):

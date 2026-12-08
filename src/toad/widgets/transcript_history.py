@@ -645,11 +645,13 @@ class LineHistory(DrawsBusMessages, SourceNotifications, OpensLinks, TranscriptS
 
     def fragment_placement(self, fragment: TranscriptFragment) -> UndrawnFragment:
         """The page that draws a fragment and its rows there, or that none does."""
-        return next((placement for page in self.pages
-                     if (placement := page.fragment_placement(fragment)).draws), UNDRAWN)
+        placement: UndrawnFragment = UNDRAWN
+        for page in reversed(self.pages):
+            placement = page.fragment_placement(fragment).first_drawn(placement)
+        return placement
 
     def draws_fragment(self, fragment: TranscriptFragment) -> bool:
-        return self.fragment_placement(fragment).draws
+        return self.fragment_placement(fragment).has_drawn_rows()
 
     def fragment_under_mouse(self, widget: Widget) -> FragmentLocation:
         """The fragment drawn under the pointer, when `widget` is one of this history's pages."""
@@ -697,10 +699,8 @@ class LineHistory(DrawsBusMessages, SourceNotifications, OpensLinks, TranscriptS
             return fragment
         # When the head is already laid out on the current page and animations are enabled,
         # glide its head smoothly into view through the shared `HeadReveal` transition.
-        if head_placement.draws and window.animation_clock.enabled:
-            placed_head = page.fragment_row(head.key, 0)
-            if placed_head.reveal_above(window):
-                return head
+        if head_placement.reveal_head(window, head.key):
+            return head
         # A head with no drawn child has no row to place the reader on.
         return await head.lines_for(width, theme).block_span(lambda span: span.drawn).placed_by(
             partial(self._place_reader_at_head, head, fragment, page, staged, current),

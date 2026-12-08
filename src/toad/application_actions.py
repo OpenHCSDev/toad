@@ -85,8 +85,6 @@ class SetFooterAction(System, ApplicationAction):
 class ToggleFooterAction(ViewMenu, ApplicationAction):
     """Toggle the key-shortcut bar at the bottom of Toad."""
 
-    show = True
-
     def label(self, app: ToadApp) -> str:
         return (
             "Hide footer shortcut bar"

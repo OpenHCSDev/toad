@@ -1,10 +1,10 @@
 """Column geometry shared by every viewed document."""
 from textual.containers import ScrollableContainer
-from toad.client.view_layout import ConversationColumn
+from toad.client.view_layout import Column
 from toad.settings_scope import SettingsReader
 
 
-class ColumnLayout(ConversationColumn, SettingsReader):
+class ColumnLayout(Column, SettingsReader):
     def apply_column_layout(self):
         ui = self.settings.ui
         self.styles.max_width = self.column_cells(ui)

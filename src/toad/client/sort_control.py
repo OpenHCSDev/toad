@@ -21,13 +21,14 @@ from typing import Annotated, ClassVar
 
 from agent_comms.display_order import ChannelSort, DisplayOrder, NameChannelSort, ThreadSort
 from agent_comms.transport.request import ToolRequest
+from agent_comms.transport.tools.sidebar import CommsSortChannelsTool
 from formbridge.forms.declared_fields import Placeholder
 from formbridge.utils.styling_utils import RESET_BUTTON_SYMBOL, RESET_BUTTON_TOOLTIP
 from python_introspect import FieldLabel
 
 from toad.client.application import ClientApplication
 from toad.client.menu_entry import MenuEntry, MenuInlineAction
-from toad.preferences import SETTINGS
+from toad.preferences import SETTINGS, ChannelListSettings
 from toad.setting_declarations import FamilyChoices
 from toad.sourced_state import ObjectSettingField, SourcedState
 
@@ -155,8 +156,12 @@ class ChannelFilterToggles:
     this in the MRO, so neither is restated abstract here."""
 
     @abstractmethod
+    def visibility_state_for(self, app: ClientApplication) -> SourcedState:
+        """The settings state on ``app`` that this menu's toggles write."""
+
     def visibility_state(self) -> SourcedState:
         """The settings state the menu's toggles write."""
+        return self.visibility_state_for(self.sort_app())
 
     def visibility_toggled(self) -> None:
         """A toggle was written to `visibility_state`."""
@@ -165,16 +170,10 @@ class ChannelFilterToggles:
         """Built-in default sort order for ``_reset_all`` when the order is not in ``ChannelListSettings``."""
         return None
 
-    def _field_is_modified(self, state: SourcedState, field: ObjectSettingField) -> bool:
-        if state.inherits_from_parent:
-            return field.overridden
-        return field.path.value in state.signature_diff_fields
-
     def _has_any_override(self) -> bool:
         state = self.visibility_state()
-        from toad.preferences import ChannelListSettings
         if any(
-            self._field_is_modified(state, state.field(f"sidebar.{name}"))
+            state.field_is_modified(state.field(f"sidebar.{name}"))
             for name in ChannelListSettings.__dataclass_fields__
         ):
             return True
@@ -189,13 +188,12 @@ class ChannelFilterToggles:
         provenance on hover tooltip; customized values stay bright with an inline ``↺``
         reset button on the same row instead of a separate per-field reset line."""
         state = self.visibility_state()
-        from toad.preferences import ChannelListSettings
         items: list[MenuEntry] = []
         for name in ChannelListSettings.__dataclass_fields__:
             field = state.field(f"sidebar.{name}")
             if isinstance(field.value, bool):
                 mark = "✓" if field.value else "○"
-                modified = self._field_is_modified(state, field)
+                modified = state.field_is_modified(field)
                 inline_reset = (
                     MenuInlineAction(
                         label=RESET_BUTTON_SYMBOL,
@@ -219,11 +217,7 @@ class ChannelFilterToggles:
                 label=f"{RESET_BUTTON_SYMBOL} Reset all",
                 run=self._reset_all,
                 inherited=not self._has_any_override(),
-                tooltip=(
-                    "Reset sort order and filters to inherited defaults"
-                    if state.inherits_from_parent
-                    else "Reset sort order and filters to built-in defaults"
-                ),
+                tooltip=state.reset_all_tooltip(),
             )
         )
         return items
@@ -238,7 +232,6 @@ class ChannelFilterToggles:
 
     def _reset_all(self) -> None:
         state = self.visibility_state()
-        from toad.preferences import ChannelListSettings
         for name in ChannelListSettings.__dataclass_fields__:
             field = state.field(f"sidebar.{name}")
             if field.allows_override:
@@ -255,7 +248,6 @@ class ChannelListOrder(ChannelFilterToggles, CommsSortWrite[ChannelSort], SortCo
     Textual's `ChannelListSort` and Qt's `QtChannelListSort` both inherit it."""
 
     def order_request(self, order: type[ChannelSort]) -> ToolRequest:
-        from agent_comms.transport.tools.sidebar import CommsSortChannelsTool
         return CommsSortChannelsTool(order=order)
 
     def default_sort_order(self) -> type[ChannelSort]:
@@ -283,9 +275,9 @@ class ChannelListOrder(ChannelFilterToggles, CommsSortWrite[ChannelSort], SortCo
             inline_action=inline_reset,
         )
 
-    def visibility_state(self) -> SourcedState:
+    def visibility_state_for(self, app: ClientApplication) -> SourcedState:
         """The global filters: every channel's, unless a channel holds its own."""
-        return self.sort_app().saved_settings.state
+        return app.saved_settings.state
 
     def visibility_toggled(self) -> None:
         self.schedule_settings_save(self.sort_app().saved_settings)
@@ -299,8 +291,8 @@ class ChannelMemberOrder(ChannelFilterToggles, SortControlBase[ThreadSort]):
 
     scope: str
 
-    def visibility_state(self) -> SourcedState:
-        return self.sort_app().channel_settings(self.scope)
+    def visibility_state_for(self, app: ClientApplication) -> SourcedState:
+        return app.channel_settings(self.scope)
 
     def update_order(self, order: object) -> None:  # type: ignore[override]
         super().update_order(self.sort_app().channel_thread_sort(self.scope))
@@ -311,14 +303,14 @@ class ChannelMemberOrder(ChannelFilterToggles, SortControlBase[ThreadSort]):
         field = state.field("sidebar.thread_sort")
         if order is not self.order:
             return MenuEntry(label=label, run=run)
-        is_inherited = state.inherits_from_parent and not field.overridden
+        is_inherited = state.is_field_inherited(field)
         inline_reset = (
             MenuInlineAction(
                 label=RESET_BUTTON_SYMBOL,
                 run=partial(self._reset_field, field),
                 tooltip=RESET_BUTTON_TOOLTIP,
             )
-            if state.inherits_from_parent and field.overridden
+            if state.can_reset_override(field)
             else None
         )
         return MenuEntry(

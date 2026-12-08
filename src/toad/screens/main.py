@@ -480,11 +480,11 @@ class MainScreen(
     def quote_loading_widget(self, text: str) -> Widget:
         return FutureText(Content(text))
 
-    def activate_session(self) -> None:
+    def after_activation_callback(self):
         # The identity is updated by ACP's coordination notification and
         # cached on this screen. Resolving it through the wire here can
         # block the first frame of every navigation on store I/O.
-        self.call_after_refresh(self._project_panel.refresh_if_visible)
+        return self._project_panel.refresh_if_visible
 
     def make_thread_sidebar(self) -> SessionThreadSidebar:
         return SessionThreadSidebar(self)
@@ -580,17 +580,14 @@ class MainScreen(
         """Open channels and DMs through Toad's native session modes."""
         await self.open_sidebar_target(event.target)
 
-    def navigate_session(self, direction: Literal[-1, 1]) -> None:
-        if self.id is not None:
-            self.app.session_navigation.events.publish(
-                session_requests.SessionNavigate(direction)
-            )
+    def can_navigate_session(self) -> bool:
+        return self.id is not None
 
     @handles(input_events.ProjectDirectoryUpdated)
     async def on_project_directory_update(self) -> None:
         self._project_panel.invalidate()
 
-    @on(DirectoryTree.FileSelected, "ProjectDirectoryTree")
+    @on(DirectoryTree.FileSelected, ProjectDirectoryTree.__name__)
     async def on_project_directory_tree_selected(self, event: Tree.NodeSelected):
         event.stop()
         if (data := event.node.data) is not None:

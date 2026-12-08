@@ -324,6 +324,10 @@ class AnimationEffects[FrameT: Frame](TonePaint):
     def effect_phase(self, effect: Effect[FrameT]) -> EffectPhase:
         return self.effects.get(effect, EFFECT_UNSTARTED).now()
 
+    def effect_in_motion(self, effect: Effect[FrameT]) -> bool:
+        """Whether ``effect`` is currently running on this widget."""
+        return self.effect_phase(effect).in_motion
+
     @on(events.Unmount)
     async def on_unmount(self) -> None:
         self.stop_effect()
@@ -412,5 +416,16 @@ class Animated[FrameT: Frame](AnimationEffects[FrameT], Widget, RowRun):
     # measurement taken while painting: reading self.size in render_line stalls a scrolling
     # container's paging (test_channel_scrolling's held paging stopped moving).
 
+    def line_effect(self, y: int) -> Effect | None:
+        """Optional single effect painted over line ``y`` after text fades."""
+        return None
+
+    def decorate_line(self, strip: Strip, y: int) -> Strip:
+        """Optional final per-line styling after effects have painted."""
+        return strip
+
     def render_line(self, y: int, paint: PaintState) -> Strip:
-        return self.paint_effects(super().render_line(y, paint), position=self.row_position(y))
+        strip = self.paint_effects(super().render_line(y, paint), position=self.row_position(y))
+        if (effect := self.line_effect(y)) is not None:
+            strip = self.effect_frame(effect).paint(self.app.colours, strip)
+        return self.decorate_line(strip, y)

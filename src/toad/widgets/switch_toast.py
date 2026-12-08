@@ -14,20 +14,21 @@ from textual.events import Mount, Show, Unmount
 from textual.geometry import Region
 from textual.screen import Screen
 from textual.strip import Strip
+from textual.widget import Widget
 from ui_theme.effects import Amount
 
 from toad.app_node import ToadNode
 from toad.client.switch_toast import TAB_TOAST, SwitchToastCard, TabSwitchToast, ToastRun
 from toad.core import events as core_events
 from toad.core_event_carrier import CoreEventReceiver
-from toad.frame_presentation import Animated
+from toad.frame_presentation import AnimationEffects
 from toad.large_text import LargeText
 from toad.native_style import ScreenOverlay
 from toad.screens.session_view import SessionView
 from toad.widgets.conversation import Conversation
 
 
-class SwitchToast(TabSwitchToast, CoreEventReceiver, ScreenOverlay, Animated[Amount], ToadNode):
+class SwitchToast(TabSwitchToast, CoreEventReceiver, ScreenOverlay, AnimationEffects[Amount], Widget, ToadNode):
     """The chosen tab's name, so the reader sees where they landed without finding the tab.
 
     It never takes focus or pointer input: clicks pass to what is under it.
@@ -175,7 +176,7 @@ class SwitchToast(TabSwitchToast, CoreEventReceiver, ScreenOverlay, Animated[Amo
 
     def redraw(self) -> None:
         """The clock's paint request: the toast leaves the layout once its swell ends."""
-        self.display = self.effect_phase(TAB_TOAST).in_motion
+        self.display = self.effect_in_motion(TAB_TOAST)
         self.repaint_lines()
 
     def render_line(self, y: int, paint: PaintState) -> Strip:

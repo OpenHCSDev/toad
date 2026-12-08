@@ -22,7 +22,21 @@ class SourcedState(ObjectState, ABC):
     """A settings state that says where each of its values comes from: a scope's settings over
     the scopes above it, or a scope of Core's agent settings over its ancestors."""
 
-    inherits_from_parent: ClassVar[bool] = True
+    def field_is_modified(self, field: ObjectSettingField) -> bool:
+        """Whether ``field`` differs from what this scope inherits."""
+        return field.overridden
+
+    def is_field_inherited(self, field: ObjectSettingField) -> bool:
+        """Whether ``field`` is currently showing a parent scope's value."""
+        return not field.overridden
+
+    def can_reset_override(self, field: ObjectSettingField) -> bool:
+        """Whether ``field`` holds a local scope override that can be reset."""
+        return field.overridden
+
+    def reset_all_tooltip(self) -> str:
+        """Tooltip for resetting all sort order and filter toggles in this scope."""
+        return "Reset sort order and filters to inherited defaults"
 
     @abstractmethod
     def source_text(self, path: str) -> str:
@@ -57,7 +71,17 @@ class WholeState(SourcedState):
     """A state whose own declarations are the ones its fields show, and which may hold every
     one of them: the global settings, and each scope of Core's agent settings."""
 
-    inherits_from_parent = False
+    def field_is_modified(self, field: ObjectSettingField) -> bool:
+        return field.path.value in self.signature_diff_fields
+
+    def is_field_inherited(self, field: ObjectSettingField) -> bool:
+        return False
+
+    def can_reset_override(self, field: ObjectSettingField) -> bool:
+        return False
+
+    def reset_all_tooltip(self) -> str:
+        return "Reset sort order and filters to built-in defaults"
 
     @property
     def defaults(self) -> ObjectState:

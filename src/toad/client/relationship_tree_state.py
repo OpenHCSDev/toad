@@ -27,6 +27,34 @@ class RelationshipTreeState:
     selected_targets: tuple[tuple[type, tuple[str, str]], ...] = ()
 
 
+@dataclass(frozen=True)
+class ShadowToggleOption:
+    """Optional shadow/backseat action for a relationship row."""
+
+    def menu_entries(self, run: Callable[[str, bool], object]) -> tuple[MenuEntry, ...]:
+        return ()
+
+
+NO_SHADOW_TOGGLE = ShadowToggleOption()
+
+
+@dataclass(frozen=True)
+class ShadowToggle(ShadowToggleOption):
+    """A concrete shadow/backseat toggle bound to one target thread."""
+
+    label: str
+    enabled: bool
+    target: str
+
+    def menu_entries(self, run: Callable[[str, bool], object]) -> tuple[MenuEntry, ...]:
+        return (
+            MenuEntry(
+                label=self.label,
+                run=lambda target=self.target, enabled=self.enabled: run(target, enabled),
+            ),
+        )
+
+
 class RelationshipPanel(PanelSource):
     """The thread sidebar's Comms panel as both frontends hold it: Textual's
     `ThreadCommsSidebar` and Qt's `QtThreadCommsPanel` inherit this. It keeps each thread's
@@ -133,25 +161,31 @@ class RelationshipPanel(PanelSource):
         count = len(cls.shadowed_targets(snapshot))
         return f"Shadowing {count} ▾" if count else "Shadow ▾"
 
+    @staticmethod
+    def _can_shadow_entry(snapshot: ThreadCommsSnapshot, entry: RelationshipEntry) -> bool:
+        if not entry.available or entry.kind != "thread" or entry.target == snapshot.owner:
+            return False
+        person = entry.person
+        return person is not None and bool(person.thread.role.executor(person.thread))
+
     @classmethod
-    def shadow_toggle_spec(
+    def _shadow_toggle(
         cls,
-        snapshot: ThreadCommsSnapshot | None,
+        snapshot: ThreadCommsSnapshot,
         entry: RelationshipEntry,
-    ) -> tuple[str, bool] | None:
-        if snapshot is None:
-            return None
+    ) -> ShadowToggleOption:
         if entry.target in cls.shadowed_targets(snapshot):
-            return ("Stop shadowing", False)
-        if (
-            entry.available
-            and entry.kind == "thread"
-            and entry.person is not None
-            and entry.person.thread.role.executor(entry.person.thread)
-            and entry.target != snapshot.owner
-        ):
-            return ("Shadow / backseat", True)
-        return None
+            return ShadowToggle("Stop shadowing", False, entry.target)
+        if cls._can_shadow_entry(snapshot, entry):
+            return ShadowToggle("Shadow / backseat", True, entry.target)
+        return NO_SHADOW_TOGGLE
+
+    def relationship_extra_entries(self, line) -> tuple[MenuEntry, ...]:
+        snapshot = self._snapshot
+        entry = line.entry
+        if snapshot is None or entry is None:
+            return ()
+        return self._shadow_toggle(snapshot, entry).menu_entries(self._run_shadow_toggle)
 
     @classmethod
     def shadow_picker_entries(

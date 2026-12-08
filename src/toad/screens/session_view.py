@@ -1,7 +1,9 @@
 """Logical session surfaces hosted by the one native WorkspaceScreen."""
 
+from collections.abc import Callable
 from textual.containers import Center, Vertical
 from textual.view import FILL, WidgetView
+from toad.native_style import FillHeight, FillWidth
 from textual.color import Color
 from textual.layout import Layout
 from toad.configured_view import ActionProperties, ConfiguredView
@@ -33,15 +35,13 @@ class SessionView(
     DeclaredWidgetActions,
     VisibleReadMarking,
     CoreEventReceiver,
+    FillWidth,
+    FillHeight,
     Vertical,
     SessionScope,
 ):
     title = reactive("")
     sub_title = reactive("")
-
-    def apply_native_layout(self) -> None:
-        super().apply_native_layout()
-        self.styles.width = self.styles.height = FILL
 
     def close_core_events(self) -> None:
         """Retire this logical source's descendants before its tab entry disappears."""
@@ -109,8 +109,15 @@ class SessionView(
     def identity_changed(self, previous: SessionIdentity) -> None:
         """A source may synchronize its dependent sessions after a real change."""
 
+    def after_activation_callback(self) -> Callable[[], object] | None:
+        """Return a post-refresh callback to schedule when this session becomes active."""
+        return None
+
     def activate_session(self) -> None:
         """Bind surface-local observers before its selected frame."""
+        callback = self.after_activation_callback()
+        if callback is not None:
+            self.call_after_refresh(callback)
 
     async def prepare_navigation(self) -> bool:
         """Reconcile only this logical source's sidebar navigation and observers."""

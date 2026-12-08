@@ -11,6 +11,7 @@ from __future__ import annotations
 from abc import abstractmethod
 from collections.abc import Awaitable
 from dataclasses import dataclass
+from functools import partial
 
 from agent_comms.acp_extension import CoordinationChangedUpdate
 from agent_comms.coordination.errors import CoordinationReadUnavailable, ReadAgain
@@ -68,7 +69,7 @@ async def read_coordination_state(identity: SessionIdentity, access) -> Coordina
     """Core's answer for the identity's thread, read off the frontend's loop; a view with no
     thread has nothing to read."""
     return await identity.navigation_target(
-        lambda thread: _answered(identity, access, thread), lambda: _no_thread(identity))
+        partial(_answered, identity, access), partial(_no_thread, identity))
 
 
 async def _answered(identity: SessionIdentity, access, thread: str) -> CoordinationStateReport:

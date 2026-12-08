@@ -44,6 +44,3 @@ class SessionPanel(ThreadSidebarPanelBody):
         """Follow ``view``; `present()` paints its state at once."""
         self._view = view
         self.present()
-
-    def present(self) -> None:
-        """Repaint from `self._view`. Concrete panels override."""

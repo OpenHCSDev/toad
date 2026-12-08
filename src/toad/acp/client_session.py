@@ -7,10 +7,10 @@ from agent_comms.acp_extension import CoordinationChangedUpdate
 from toad.acp.queue_attachment import QueueActionRefused
 from toad.acp.session_binding import SessionBinding
 from toad.acp.status import StopReason, UnreportedStopReason
+from toad.client.session_disposition import SessionDisposition
 
 if TYPE_CHECKING:
     from toad.acp.agent import Agent
-    from toad.client.session_disposition import SessionDisposition
 from acp.exceptions import RequestError
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, NoAcpSessionId
 

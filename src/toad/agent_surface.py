@@ -5,32 +5,34 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 from metaclass_registry.mro_dispatch import handles
+from textual.message import Message
+from textual.widget import Widget
 
-from toad.acp.agent_controller import ProcessTaskRunner
+from toad.acp.agent_controller import AgentController, ProcessTaskRunner
+from toad.acp.permission_controller import PermissionRequest
+from toad.acp.terminal_controller import TerminalController
+from toad.acp.terminal_owner import OperationalTerminalOwner
+from toad.ansi import TerminalState
+from toad.answer import Answer
+from toad.core.link_context_changed import CoreEventStream, Publication
 from toad.permission_presentation import (
     DialogPermissionPresentation,
     DiffPermissionPresentation,
     InlinePermissionPresentation,
 )
-from toad.shell_output import ShellCommandOutput, ShellTerminalOutput
+from toad.screens.permissions import PermissionReview
+from toad.shell_output import ShellCommandOutput, ShellOutput, ShellTerminalOutput
 from toad.surface_binding import ViewSurfaceBinding
+from toad.terminal_execution import TerminalExecution
+from toad.tool_output import ToolOutput, decode_content
+from toad.widgets.acp_content import ACPToolCallContent
+from toad.widgets.outgoing_message import OutgoingMessage
+from toad.widgets.shell_result import ShellResult
+from toad.widgets.shell_terminal import ShellTerminal
+from toad.widgets.terminal_tool import TerminalTool
 
 if TYPE_CHECKING:
-    from textual.message import Message
-    from textual.widget import Widget
-
-    from toad.acp.agent_controller import AgentController
-    from toad.acp.permission_controller import PermissionRequest
-    from toad.acp.terminal_controller import TerminalController
-    from toad.acp.terminal_owner import OperationalTerminalOwner
-    from toad.ansi import TerminalState
-    from toad.answer import Answer
-    from toad.core.link_context_changed import CoreEventStream
-    from toad.core.link_context_changed import Publication
-    from toad.shell_output import ShellOutput
-    from toad.terminal_execution import TerminalExecution
     from toad.widgets.conversation import Conversation
-    from toad.widgets.terminal_tool import TerminalTool
 
 
 class AttachedSurfaceBinding(ViewSurfaceBinding):
@@ -55,8 +57,6 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
         return self.owns_publication(message, target) and widget.is_attached
 
     async def show_tool_call(self, message, target: Conversation, status):
-        from toad.tool_output import ToolOutput
-        from toad.widgets.outgoing_message import OutgoingMessage
         from toad.widgets.tool_call import ToolCall
 
         event = message.event
@@ -110,16 +110,12 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
 
     @handles(ShellCommandOutput)
     async def show_shell_command(self, output: ShellCommandOutput, target: Conversation):
-        from toad.widgets.shell_result import ShellResult
-
         if not any(result.source is output for result in target.contents.query(ShellResult)):
             await target.post(ShellResult(output))
 
     @handles(ShellTerminalOutput)
     async def show_shell_terminal(self, output: ShellTerminalOutput, target: Conversation):
         if output.terminal is None:
-            from toad.widgets.shell_terminal import ShellTerminal
-
             terminal = next(
                 (terminal for terminal in target.query(ShellTerminal) if terminal.state is output.state), None
             )
@@ -141,8 +137,6 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
         view: Conversation,
         request: PermissionRequest,
     ):
-        from toad.screens.permissions import PermissionReview
-
         screen = PermissionReview(request, view, presentation.diffs, self)
         app = view.app
         if not request.watch(self, screen.retire):
@@ -164,9 +158,6 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
         view: Conversation,
         request: PermissionRequest,
     ):
-        from toad.tool_output import decode_content
-        from toad.widgets.acp_content import ACPToolCallContent
-
         parts = tuple(
             preview for item in presentation.parts if (preview := decode_content(item).permission_preview()) is not None
         )
@@ -210,8 +201,6 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
         return target.post_message(message) if target is not None else False
 
     def publish_terminal(self, controller: TerminalController, terminal_id: str, execution: TerminalExecution):
-        from toad.widgets.terminal_tool import TerminalTool
-
         return self.post(TerminalTool.Projection(self, controller, terminal_id, execution))
 
     def owns_terminal(self, projection: TerminalTool.Projection, target: Conversation):
@@ -223,8 +212,6 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
     async def present_terminal(self, projection: TerminalTool.Projection, target: Conversation):
         if not self.owns_terminal(projection, target):
             return
-        from toad.widgets.terminal_tool import TerminalTool
-
         shown = [tool for tool in target.query(TerminalTool) if tool.terminal_id == projection.terminal_id]
         for existing in shown:
             if existing.execution is projection.execution:

@@ -220,7 +220,15 @@ class CommandDraft:
         """Repaint the editor for a choice whose options changed."""
 
 
-class CommandFormCore(CommandDraft):
+class FinishesForm:
+    """Commits whatever is still being edited into the owned form."""
+
+    def finish(self) -> None:
+        """Commit whatever is being edited into the form state."""
+        self.form.finish()
+
+
+class CommandFormCore(FinishesForm, CommandDraft):
     """Shared Apply state machine for native command forms.
 
     Textual's ``CommandForm`` and Qt's ``QtCommandForm`` inherit this: they supply the
@@ -229,10 +237,6 @@ class CommandFormCore(CommandDraft):
     once. Previously both frontends restated the state machine with minor variations,
     letting the two drift.
     """
-
-    def finish(self) -> None:
-        """Commit whatever is being edited into the form state. Called before Apply reads it."""
-        self.form.finish()
 
     def dismiss_control(self) -> None:
         """An embedded form discards its draft without closing the containing view."""

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 
 import asyncio
+import traceback
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -383,7 +384,6 @@ class BusSubmissionExecution(SubmissionExecution):
                 # Nothing is listening for this exception any more, but it is real and the
                 # silent-swallow pattern (PR #2013 ModuleNotFoundError) is what we're
                 # ruling out: traceback to stderr so logcat / dev tooling sees it.
-                import traceback
                 traceback.print_exception(type(exc), exc, exc.__traceback__)
             task.add_done_callback(_surface_late_exc)
             return RefusedMessage()
