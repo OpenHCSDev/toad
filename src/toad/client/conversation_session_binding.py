@@ -16,15 +16,12 @@ methods one at a time; this Protocol gives the interim type surface.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
+from agent_comms.registry.thread_presentation import ThreadPresentation
 from toad.client.thread_read import ThreadRead
 from toad.agent_binding import AgentConnection
-
-
-if TYPE_CHECKING:
-    from agent_comms.registry.thread_presentation import ThreadPresentation
-    from toad.core import events as core_events
+from toad.core import events as core_events
 
 
 @runtime_checkable

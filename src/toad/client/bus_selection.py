@@ -49,12 +49,18 @@ def release_ui_grant(grant_id: UiGrantId, now: float) -> None:
             entry.path.unlink(missing_ok=True)
 
 
+def as_openable_profile(entry: object) -> OpenableProfile | None:
+    """Single foreign-type boundary for `OpenableProfile` (expired/unreadable entries return None)."""
+    return entry if isinstance(entry, OpenableProfile) else None
+
+
 def openable_held(now: float) -> tuple[OpenableProfile, ...]:
     """Every held UI profile this machine can open: filters `HeldUiProfiles.held` to its
-    `OpenableProfile` members (other members are expired or unreadable). Shared helper so
-    callers don't restate the `isinstance(entry, OpenableProfile)` guard."""
-    return tuple(entry for entry in HeldUiProfiles.held(now)
-                 if isinstance(entry, OpenableProfile))
+    `OpenableProfile` members (other members are expired or unreadable)."""
+    return tuple(
+        openable for entry in HeldUiProfiles.held(now)
+        if (openable := as_openable_profile(entry)) is not None
+    )
 
 
 class ProfileArgument:

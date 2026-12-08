@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import ClassVar
 
 from agent_comms.registry.relationships import (
     RelationshipEntry,
@@ -149,17 +150,17 @@ class RelationshipPanel(PanelSource):
     def context_tooltip(snapshot) -> str:
         return snapshot.incoming_basis
 
+    DEFAULT_SHADOW_BUTTON_LABEL: ClassVar[str] = "Shadow ▾"
+
     @staticmethod
-    def shadowed_targets(snapshot: ThreadCommsSnapshot | None) -> frozenset[str]:
-        if snapshot is None:
-            return frozenset()
+    def shadowed_targets(snapshot: ThreadCommsSnapshot) -> frozenset[str]:
         group = snapshot.groups_by_type.get(ShadowingRelationshipGroup)
         return frozenset(group.entries) if group is not None else frozenset()
 
     @classmethod
-    def shadow_button_label(cls, snapshot: ThreadCommsSnapshot | None) -> str:
+    def shadow_button_label(cls, snapshot: ThreadCommsSnapshot) -> str:
         count = len(cls.shadowed_targets(snapshot))
-        return f"Shadowing {count} ▾" if count else "Shadow ▾"
+        return f"Shadowing {count} ▾" if count else cls.DEFAULT_SHADOW_BUTTON_LABEL
 
     @staticmethod
     def _can_shadow_entry(snapshot: ThreadCommsSnapshot, entry: RelationshipEntry) -> bool:
@@ -190,7 +191,7 @@ class RelationshipPanel(PanelSource):
     @classmethod
     def shadow_picker_entries(
         cls,
-        snapshot: ThreadCommsSnapshot | None,
+        snapshot: ThreadCommsSnapshot,
         candidates: tuple[str, ...],
         on_toggle: Callable[[str, bool], object],
     ) -> tuple[MenuEntry, ...]:

@@ -1,15 +1,9 @@
 """Saved transcript availability and bus-input proof have separate owners."""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from toad.transcript_publication import TranscriptPresentation
-    from toad.widgets.native_history import NativeHistory
-
 
 class SessionHistoryDetails:
-    def __init__(self, transcript: TranscriptPresentation | None, native: NativeHistory):
+    def __init__(self, transcript, native):
         self.transcript = transcript
         self.native = native
 

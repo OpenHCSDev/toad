@@ -352,7 +352,7 @@ class QtThreadCommsPanel(RelationshipPanel, SessionPanel, QScrollArea, metaclass
         context_row.addWidget(self._context, 1)
         self._shadow_button = QtTextButton(self._body)
         self._shadow_button.setObjectName("toad-thread-shadow-toggle")
-        self._shadow_button.setText(self.shadow_button_label(None))
+        self._shadow_button.setText(self.DEFAULT_SHADOW_BUTTON_LABEL)
         self._shadow_button.setToolTip(
             "Toggle event-driven backseat shadow watches for this thread"
         )
@@ -502,7 +502,7 @@ class QtThreadCommsPanel(RelationshipPanel, SessionPanel, QScrollArea, metaclass
     def show_source_unavailable(self, text: str) -> None:
         self.clear_relationship_snapshot()
         self._context.setText(text)
-        self._shadow_button.setText(self.shadow_button_label(None))
+        self._shadow_button.setText(self.DEFAULT_SHADOW_BUTTON_LABEL)
         self._shadow_button.setEnabled(False)
         self._tree.clear_snapshot()
 

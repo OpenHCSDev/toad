@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from metaclass_registry.mro_dispatch import handles
 from toad.commit_claims import (
     CommitBarrierClaim,
@@ -10,9 +8,6 @@ from toad.commit_claims import (
     RetainedBlockClaim,
 )
 from toad.core.projection import MroProjection
-
-if TYPE_CHECKING:
-    from textual.widget import Widget
 
 
 class CommitBarrier:
@@ -24,7 +19,7 @@ class BlockClaims(MroProjection[CommitClaim]):
 
     # object, not Widget: a history's MRO reaches Widget before its CommitParticipant base.
     @handles(object)
-    def retained(self, widget: Widget) -> CommitClaim:
+    def retained(self, widget: object) -> CommitClaim:
         return RetainedBlockClaim()
 
     @handles(CommitParticipant)

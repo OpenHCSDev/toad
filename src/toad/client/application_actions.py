@@ -86,7 +86,7 @@ class KeyFamilyMeta(FamilyMeta, KeyDeclarationType):
 
     def saved_key_name(cls) -> str:
         """The name this member is saved under: declared in its own body, else its class."""
-        return cast(str, vars(cls).get("saved_key", cls.__qualname__))
+        return cast(str, cls.saved_key) if "saved_key" in cls.__dict__ else cls.__qualname__
 
     @staticmethod
     def saved_name_of(identity: str) -> str | None:
@@ -281,7 +281,7 @@ class MenuBranch(InApplicationMenu):
         return next(
             (base for base in cls.__mro__
              if base is not MenuBranch and issubclass(base, MenuBranch)
-             and base.__dict__.get("branch_title")),
+             and "branch_title" in base.__dict__ and base.branch_title),
             None,
         )
 

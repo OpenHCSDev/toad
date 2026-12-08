@@ -10,16 +10,12 @@ backends call `.begin_submission(...)`, `.prompt(...)` and friends through the o
 from __future__ import annotations
 
 from abc import abstractmethod
-from typing import TYPE_CHECKING
 
 from toad.client.input_decision import InputDecision
 from toad.goal_controls import GoalSource
 from toad.client.submission import SubmissionStart
 from toad.conversation_submission import AgentInputSubmission, ConversationSubmissions
 from toad.submission_queue import QueueSource
-
-if TYPE_CHECKING:
-    from toad.widgets.conversation import Conversation
 
 
 class ConversationSources(QueueSource):
@@ -33,26 +29,26 @@ class ConversationSources(QueueSource):
         return ()
 
     @abstractmethod
-    def status_row(self, conversation: Conversation): ...
+    def status_row(self, conversation): ...
 
     @abstractmethod
-    def agent_info(self, conversation: Conversation) -> str: ...
+    def agent_info(self, conversation) -> str: ...
 
     @abstractmethod
-    def thread_presented(self, conversation: Conversation) -> None: ...
+    def thread_presented(self, conversation) -> None: ...
 
     @abstractmethod
     def begin_submission(self, owner: ConversationSubmissions, submission: AgentInputSubmission) -> SubmissionStart: ...
 
     @abstractmethod
-    def input_decision(self, conversation: Conversation) -> InputDecision: ...
+    def input_decision(self, conversation) -> InputDecision: ...
 
     @abstractmethod
-    def start_agent(self, conversation: Conversation) -> None: ...
+    def start_agent(self, conversation) -> None: ...
 
     @abstractmethod
-    def external_transcript_changed(self, conversation: Conversation) -> None: ...
+    def external_transcript_changed(self, conversation) -> None: ...
 
     @abstractmethod
-    def goal_source(self, conversation: Conversation) -> GoalSource:
+    def goal_source(self, conversation) -> GoalSource:
         """Where the conversation reads and changes its owner's goal."""

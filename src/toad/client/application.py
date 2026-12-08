@@ -24,7 +24,7 @@ from agent_comms.display_order import ThreadSort
 from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
 from agent_comms.registry.agent_settings_wire import ChannelSettingsScope
 from agent_comms.registry.roster_visibility import RosterVisibility
-from agent_comms.transport.held_ui_profiles import HeldUiProfiles, OpenableProfile
+from agent_comms.transport.held_ui_profiles import HeldUiProfiles
 from agent_comms.transport.tailnet_buses import PeerBus
 from agent_comms.transport.tailnet_profiles import AskedPeer, HoldingPeerProfile, TailnetProfiles
 from agent_comms.transport.tools.tailnet import CommsTailnetBusesTool, CommsTailnetProfileTool
@@ -44,6 +44,7 @@ from toad.client.bus_selection import (
     HeldBus,
     TailnetAnswer,
     TailnetUnanswered,
+    as_openable_profile,
 )
 from toad.client.agent_processes import AgentProcesses
 from toad.client.connection import CoreConnection
@@ -174,7 +175,10 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost, Core
         applies them all once its widgets exist (`SavedSettings.apply_all`)."""
         from toad.preferences import SavedSettings
         path = SavedSettings.path()
-        raw = json.loads(path.read_text("utf-8")) if path.exists() else {}
+        try:
+            raw = json.loads(path.read_text("utf-8"))
+        except FileNotFoundError:
+            raw = {}
         return SavedSettings(raw, applied=self.apply_setting_effect, report_error=self.settings_not_saved)
 
     def settings_not_saved(self, error: Exception) -> None:
@@ -331,18 +335,20 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost, Core
         """Switch this session onto a bus the reader picked."""
         self.run_operation(BusSwitch, partial(self.switch_bus, choice))
 
+    def _open_held_profile(self, path, failure_prefix: str) -> None:
+        held = HeldUiProfiles.entry(path, time.time())
+        openable = as_openable_profile(held)
+        if openable is not None:
+            self.open_bus(HeldBus(openable))
+            return
+        self.show_warning(f"{failure_prefix}: {held.label()}", "Bus")
+
     def open_held_profile(self, path) -> None:
         """Open the bus a newly-held profile names. Used by the bus-connect paste flow
         (`bus_connect._hold_pasted_profile`) after `hold_ui_profile` wrote the profile to
         the held directory. Reports through the warning channel when the held file is not
         openable, mirroring the failure path in `asked_peer` so a bad paste does not raise."""
-        match HeldUiProfiles.entry(path, time.time()):
-            case OpenableProfile() as openable:
-                self.open_bus(HeldBus(openable))
-            case held:
-                self.show_warning(
-                    f"Pasted profile cannot open its bus: {held.label()}", "Bus",
-                )
+        self._open_held_profile(path, "Pasted profile cannot open its bus")
 
     async def switch_bus(self, choice: BusChoice) -> None:
         """Swap the connection, not the app.
@@ -391,12 +397,9 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost, Core
         """
         match asked:
             case HoldingPeerProfile(path=path):
-                match HeldUiProfiles.entry(path, time.time()):
-                    case OpenableProfile() as openable:
-                        self.open_bus(HeldBus(openable))
-                    case held:
-                        self.show_warning(f"{asked.found.peer.name} handed over a profile this "
-                                          f"machine cannot open: {held.label()}", "Bus")
+                self._open_held_profile(
+                    path, f"{asked.found.peer.name} handed over a profile this machine cannot open",
+                )
             case _:
                 self.offer_bus_connect(bus_connect.decision_for(asked, self))
 
@@ -590,15 +593,8 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost, Core
 
     def active_checkout_path(self) -> Path:
         """Checkout path of the currently viewed thread/session, falling back to project_dir."""
-        sessions = getattr(self, "workspace_sessions", None)
-        if sessions is not None:
-            owner = getattr(sessions, "navigation_owner", None)
-            if callable(owner):
-                nav = owner()
-                view_proj = getattr(nav, "view_project", None)
-                if callable(view_proj) and (proj := view_proj()) is not None:
-                    return proj.path
-        return self.session_navigation.selected_project().path
+        project = self.workspace_sessions.navigation_owner().view_project()
+        return project.path if project is not None else self.session_navigation.selected_project().path
 
     @property
     def welcome_hints(self) -> str:
