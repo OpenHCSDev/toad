@@ -11,7 +11,6 @@ polishes it, so a scroll area added later scrolls by finger without opting in.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
 
 from PySide6.QtCore import QObject, Qt
 from PySide6.QtGui import QGuiApplication
@@ -22,7 +21,7 @@ class FingerScrollGesture(ABC):
     """What a drag on a scroll area's viewport means on this platform."""
 
     @abstractmethod
-    def grab(self, viewport: QWidget, on_motion: Callable[[int, bool], None]) -> None:
+    def grab(self, viewport: QWidget) -> None:
         """Make a drag on ``viewport`` scroll it, if this platform's drags should."""
 
     def attach(self, application: QApplication, granted: FingerScrolling) -> None:
@@ -79,27 +78,19 @@ class TouchAsMouse(FingerScrollGesture):
         QScrollerProperties.setDefaultScrollerProperties(properties)
         super().attach(application, granted)
 
-    def grab(self, viewport: QWidget, on_motion: Callable[[int, bool], None]) -> None:
+    def grab(self, viewport: QWidget) -> None:
         """Grab once per viewport: calling `QScroller.grabGesture` again unregisters and
         deletes the live `QFlickGestureRecognizer`, leaving `QGestureManager::getState`
         with a dangling recognizer pointer when a widget repolishes during gesture delivery."""
         if QScroller.grabbedGesture(viewport).value <= Qt.GestureType.CustomGesture.value:
             QScroller.grabGesture(viewport, QScroller.ScrollerGestureType.LeftMouseButtonGesture)
-            source_id = id(viewport)
-            scroller = QScroller.scroller(viewport)
-            scroller.stateChanged.connect(
-                lambda state, sid=source_id: on_motion(
-                    sid, state in (QScroller.State.Dragging, QScroller.State.Scrolling)
-                )
-            )
-            viewport.destroyed.connect(lambda *_, sid=source_id: on_motion(sid, False))
 
 
 class MouseAndWheel(FingerScrollGesture):
     """A drag is the mouse's own: it selects text in a field or moves a row. Holding it for
     scrolling would stop a form's text from being selected by dragging across it."""
 
-    def grab(self, viewport: QWidget, on_motion: Callable[[int, bool], None]) -> None:
+    def grab(self, viewport: QWidget) -> None:
         pass
 
     def attach(self, application: QApplication, granted: FingerScrolling) -> None:
@@ -115,16 +106,6 @@ class FingerScrolling(QProxyStyle):
         super().__init__()
         self.setParent(application)
         self.gesture = gesture
-        self._scroll_motion_listeners: list[Callable[[int, bool], None]] = []
-
-    def bind_scroll_motion(self, listener: Callable[[int, bool], None]) -> None:
-        """Subscribe ``listener(source_id, moving)`` to every finger scroller's motion state."""
-        if listener not in self._scroll_motion_listeners:
-            self._scroll_motion_listeners.append(listener)
-
-    def notify_scroll_motion(self, source_id: int, moving: bool) -> None:
-        for listener in self._scroll_motion_listeners:
-            listener(source_id, moving)
 
     @classmethod
     def install(cls, application: QApplication, gesture: FingerScrollGesture) -> FingerScrolling:
@@ -141,7 +122,7 @@ class FingerScrolling(QProxyStyle):
 
     def held(self, widget: QObject) -> None:
         if isinstance(widget, QAbstractScrollArea):
-            self.gesture.grab(widget.viewport(), self.notify_scroll_motion)
+            self.gesture.grab(widget.viewport())
 
     def polish(self, arg) -> None:  # type: ignore[override]
         self.held(arg)

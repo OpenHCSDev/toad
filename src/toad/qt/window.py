@@ -73,7 +73,6 @@ from toad.app_core import CorePrewarm
 from toad.client.application import ACTIVE_PRESENCE, ApplicationPresence, ClientApplication
 from toad.qt.workspace_frame import QtWorkspaceFrame
 from ui_theme.clock import AnimationClock
-from toad.qt.finger_scrolling import FingerScrollGesture, FingerScrolling
 from toad.qt.widget_animation import DisplayScreen, frame_interval, sync_qt_animation_interval
 from toad.workspace_frame import WorkspaceFrame
 from toad.client.session_scope import NoConversationView
@@ -641,7 +640,6 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         self._animation_timer.timeout.connect(self._tick_animation)
         self._animation_interval: float | None = None
         self._animations_paused = False
-        self._scroll_animation_pauses: set[int] = set()
         self._layout_pending = False
         self._presence: ApplicationPresence = ACTIVE_PRESENCE
         self.animation_clock = AnimationClock(self._schedule_animation, enabled=animations_enabled())
@@ -870,9 +868,6 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         )
         self.winId()
         FingerPress.install(QApplication.instance()).watch(WatchedWindow.from_optional(self.windowHandle()))
-        FingerScrolling.install(
-            QApplication.instance(), FingerScrollGesture.of_platform()
-        ).bind_scroll_motion(self.set_scroll_animations_paused)
         self.windowHandle().safeAreaMarginsChanged.connect(self.fit_safe_area)
         self._safe_area_resync_pending = False
         self._ime_watcher = self._watch_android_ime_inset()
@@ -1069,7 +1064,7 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
         self._animation_interval = interval
         if not shiboken6.isValid(self._animation_timer):
             return
-        if interval is None or self._animations_paused or self._scroll_animation_pauses:
+        if interval is None or self._animations_paused:
             self._animation_timer.stop()
         else:
             self._animation_timer.start(max(1, int(interval * 1000)))
@@ -1079,17 +1074,6 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
             return
         self._animations_paused = paused
         self._schedule_animation(self._animation_interval)
-
-    def set_scroll_animations_paused(self, source_id: int, moving: bool) -> None:
-        """Pause background tab/wave animations while any finger scroller is in motion so
-        marquee and wave repaints never expand dirty bounding boxes across scrolling frames."""
-        was_paused = bool(self._scroll_animation_pauses)
-        if moving:
-            self._scroll_animation_pauses.add(source_id)
-        else:
-            self._scroll_animation_pauses.discard(source_id)
-        if bool(self._scroll_animation_pauses) != was_paused:
-            self._schedule_animation(self._animation_interval)
 
     def _tick_animation(self) -> None:
         self.animation_clock.tick()
