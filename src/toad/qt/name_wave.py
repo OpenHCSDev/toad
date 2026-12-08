@@ -28,28 +28,6 @@ from toad.qt.hints import QtCallbackHintTarget, QtHintTargetSource
 from toad.qt.widget_animation import WidgetAnimation
 
 
-def _blit_device_image(
-    painter: QPainter, x: float, y: float, image: QImage, dpr: float, *, opaque: bool = False
-) -> None:
-    """Blit a `devicePixelRatio == 1.0` physical-pixel `QImage` at 1:1 device coordinates.
-
-    Cancelling Qt's logical->physical scale via `painter.scale(1 / dpr, 1 / dpr)` puts
-    `QRasterPaintEngine::drawImage` onto its `TxTranslate` fast path (pure SIMD `memcpy`
-    when `opaque=True` on `Format_RGB32`) instead of scalar `qt_scale_image_32bit`."""
-    if opaque or dpr != 1.0:
-        painter.save()
-        if opaque:
-            painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
-        if dpr != 1.0:
-            painter.scale(1.0 / dpr, 1.0 / dpr)
-            painter.drawImage(round(x * dpr), round(y * dpr), image)
-        else:
-            painter.drawImage(round(x), round(y), image)
-        painter.restore()
-    else:
-        painter.drawImage(round(x), round(y), image)
-
-
 class QtWaveBandCache(BandCells):
     """Shared baked accent-band `QTextLayout` cache for Qt widgets waving a band across a bold
     title.
@@ -224,14 +202,20 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
             cached = bucket[1].get(variant)
             if cached is not None:
                 image, cached_wraps, cached_opaque = cached
-                _blit_device_image(
-                    painter,
-                    0 if cached_wraps else rect.left(),
-                    rect.top(),
-                    image,
-                    dpr,
-                    opaque=cached_opaque,
-                )
+                draw_x = 0 if cached_wraps else rect.left()
+                draw_y = rect.top()
+                if cached_opaque or dpr != 1.0:
+                    painter.save()
+                    if cached_opaque:
+                        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+                    if dpr != 1.0:
+                        painter.scale(1.0 / dpr, 1.0 / dpr)
+                        painter.drawImage(round(draw_x * dpr), round(draw_y * dpr), image)
+                    else:
+                        painter.drawImage(draw_x, draw_y, image)
+                    painter.restore()
+                else:
+                    painter.drawImage(draw_x, draw_y, image)
                 return
         frame = QRect(rect)
         if wraps:
@@ -343,7 +327,18 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         else:
             bucket[1][variant] = (image, wraps, opaque)
         self._row_image_count += 1
-        _blit_device_image(painter, frame.left(), frame.top(), image, dpr, opaque=opaque)
+        if opaque or dpr != 1.0:
+            painter.save()
+            if opaque:
+                painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+            if dpr != 1.0:
+                painter.scale(1.0 / dpr, 1.0 / dpr)
+                painter.drawImage(round(frame.left() * dpr), round(frame.top() * dpr), image)
+            else:
+                painter.drawImage(frame.left(), frame.top(), image)
+            painter.restore()
+        else:
+            painter.drawImage(frame.left(), frame.top(), image)
 
     def sizeHint(self, option: QStyleOptionViewItem, index):  # type: ignore[override]
         """Wave bolding and accent-band format ranges preserve `prepared.size`, so sizeHint
@@ -1112,7 +1107,14 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
             chrome = tab_chrome.get(chrome_key)
             if chrome is None:
                 chrome = self._tab_chrome_image(index, tab_rect, chrome_key, dpr, close_hovered=close_hovered)
-            _blit_device_image(painter, tab_rect.left(), tab_rect.top(), chrome, dpr, opaque=True)
+            painter.save()
+            painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+            if dpr != 1.0:
+                painter.scale(1.0 / dpr, 1.0 / dpr)
+                painter.drawImage(round(tab_rect.left() * dpr), round(tab_rect.top() * dpr), chrome)
+            else:
+                painter.drawImage(tab_rect.left(), tab_rect.top(), chrome)
+            painter.restore()
             if rect.width() <= 0 or not shown:
                 continue
             mode = self.tabData(index)
@@ -1156,10 +1158,17 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
                 # A moving title is its picture moved, not its text laid out again: 1:1 physical
                 # pixels via `painter.scale(1 / dpr, 1 / dpr)`, zero `qt_scale_image_32bit`.
                 image = self.title_image(drawn, painter.pen().color(), dpr)
-                _blit_device_image(painter, x, top, image, dpr)
-                second_x = x + full_w + gap
-                if second_x < rect.right():
-                    _blit_device_image(painter, second_x, top, image, dpr)
+                if dpr != 1.0:
+                    painter.scale(1.0 / dpr, 1.0 / dpr)
+                    painter.drawImage(round(x * dpr), round(top * dpr), image)
+                    second_x = x + full_w + gap
+                    if second_x < rect.right():
+                        painter.drawImage(round(second_x * dpr), round(top * dpr), image)
+                else:
+                    painter.drawImage(round(x), round(top), image)
+                    second_x = x + full_w + gap
+                    if second_x < rect.right():
+                        painter.drawImage(round(second_x), round(top), image)
             else:
                 drawn.draw(painter, QPointF(rect.left(), top))
             painter.restore()
