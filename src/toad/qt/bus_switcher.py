@@ -30,16 +30,17 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from toad.client.application import ClientApplication
 from toad.client.bus_selection import (
     BusListing,
     BusPickerHost,
     BusSwitcherPrompt,
     PickerRow,
 )
+from toad.qt.bus_address import BusAddress
 from toad.qt.metrics import UiGap
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.sidebar_tree import BusRow, ConversationRows, KeptLines, OpenSection
-from toad.qt.window import BusAddress, QtToadApp
 
 class QtBusSwitcher(BusListing, QFrame):
     """The modal-style bus switcher Qt opens from the hamburger.
@@ -50,7 +51,7 @@ class QtBusSwitcher(BusListing, QFrame):
     through the shared `BusListing.redraw`/`KeptLines` flow Welcome uses.
     """
 
-    def __init__(self, window: QtToadApp) -> None:
+    def __init__(self, window: ClientApplication) -> None:
         super().__init__(window)
         self.setWindowFlags(Qt.WindowType.Widget)
         self._host = window

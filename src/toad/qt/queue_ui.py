@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import asyncio
 from functools import partial
-from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -22,6 +21,7 @@ from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.widgets.fitted_text import WrappedText
 
 from toad.client.line_blocks import FailureRole, MutedRole
+from toad.client.prompt_composer import PromptComposer
 from toad.client.queue_inspection import QueueDeliveryControls, QueueInspectionOwner
 from toad.conversation_submission import ConversationSubmissions
 from toad.qt.lines import QtLineRenderer
@@ -35,15 +35,12 @@ from toad.qt.tap_flash import TapFlashControl
 # Qt's QWIDGETSIZE_MAX, which PySide does not export: no maximum height.
 QWIDGETSIZE_MAX = (1 << 24) - 1
 
-if TYPE_CHECKING:
-    from toad.qt.composer import Composer
-
 
 class QtActivatedText(TapFlashControl, ActivatesContract, WrappedText):
     """Muted text a press activates (Textual's ``Activates`` + ``SecondaryText``); it wraps
     and flashes inverted on tap through `TapFlashControl`."""
 
-    def __init__(self, composer: Composer, text: str = "") -> None:
+    def __init__(self, composer: PromptComposer, text: str = "") -> None:
         super().__init__(text)
         self.composer = composer
         self.bind_tap_ink(composer.renderer, MutedRole.colour, left_align=True)
@@ -112,7 +109,7 @@ class RowReveal(RowRest, WidgetAnimation, TransitionTarget):
         self.animation.stop()  # The new reveal starts where this one is.
 
     @classmethod
-    def toggle(cls, row: QWidget, wanted: bool, composer: Composer) -> None:
+    def toggle(cls, row: QWidget, wanted: bool, composer: PromptComposer) -> None:
         """Show or hide `row` as the shared queue state says, moving only when that changes."""
         if row.reveal.ends_shown(row) == wanted:
             return
@@ -126,14 +123,19 @@ class RowReveal(RowRest, WidgetAnimation, TransitionTarget):
             row.setMaximumHeight(QWIDGETSIZE_MAX)
             row.setVisible(wanted)
 
+    @staticmethod
+    def _animates_in(composer: PromptComposer) -> bool:
+        return composer.host.app.animation_clock.enabled and composer.isVisible()
+
     @classmethod
-    def resized(cls, row: QWidget, before: int, composer: Composer) -> None:
+    def resized(cls, row: QWidget, before: int, composer: PromptComposer) -> None:
         """A shown row whose contents changed its height moves from `before`, the height it
         showed, to its new one; a reveal already running turns toward the new height there."""
-        clock = composer.host.app.animation_clock
-        if (row.isHidden() or row.reveal.closing()
-                or not (clock.enabled and composer.isVisible()) or cls.height_of(row) == before):
+        if not cls._animates_in(composer) or row.isHidden() or row.reveal.closing():
             return  # A closing row closes; a hidden or unwatched one has nothing to move.
+        if cls.height_of(row) == before:
+            return
+        clock = composer.host.app.animation_clock
         row.reveal.turn_around()  # Turned around from the height it has reached.
         row.setFixedHeight(before)  # Held where it was: a layout would take the new height at once.
         row.reveal = cls(row, clock, True)
@@ -160,7 +162,7 @@ class QtOpensQueue(QtActivatedText):
     """Muted text that opens the queue inspection when pressed, hidden until it has words:
     the summary strip and the info bar's held count."""
 
-    def __init__(self, composer: Composer) -> None:
+    def __init__(self, composer: PromptComposer) -> None:
         super().__init__(composer)
         self.setToolTip("Show queued messages and delivery status.")
         self.hide()
@@ -180,7 +182,7 @@ class QtQueueSummary(QtOpensQueue):
     line and back in one frame. Without the cap every longer preview grew the strip again, and
     every frame of that growth resized and repainted the history above."""
 
-    def __init__(self, composer: Composer) -> None:
+    def __init__(self, composer: PromptComposer) -> None:
         super().__init__(composer)
         self.setContentsMargins(UiGap.frame, 0, UiGap.frame, 0)
         self.reveal: RowRest = ROW_REST
@@ -214,7 +216,7 @@ class QtQueueHint(QtOpensQueue):
 class QtDeliveryControls(QueueDeliveryControls, QWidget, metaclass=PyQtWidgetMeta):
     """Textual's ``DeliveryControls`` row; `QueueDeliveryControls` owns its text."""
 
-    def __init__(self, composer: Composer) -> None:
+    def __init__(self, composer: PromptComposer) -> None:
         super().__init__(composer)
         self.setWindowFlags(Qt.WindowType.Widget)
         row = QHBoxLayout(self)

@@ -165,7 +165,7 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         # What the clock's frame stored, read here once a row a frame: asking the line
         # by methods cost 16 Python calls a frame in the gate's count. Never read
         # `option.state` here — PySide6 constructs a Python `QStyle.StateFlag` enum per call.
-        running = item is not None and item.animation is not None
+        running = item is not None and item.wave_active
         span = item.painted_span if running else None
         dpr = view._paint_dpr or painter.device().devicePixelRatioF()
         vp_width = view._paint_vp_width or self._viewport.width()
@@ -379,7 +379,7 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
             running, _span = self._active_wave
         else:
             item = self.parent().itemFromIndex(index)
-            running = item is not None and item.animation is not None
+            running = item is not None and item.wave_active
         if not running:
             return prepared
         pid = id(prepared)
@@ -410,6 +410,7 @@ class QtClockedWave(NameWave):
     A leaf says which clock that is and what a frame repaints."""
 
     animation = None
+    wave_active = False
 
     def wave_clock(self):
         """The app's animation clock, as this wave's owner reaches it."""
@@ -428,11 +429,13 @@ class QtClockedWave(NameWave):
 
     def start_wave(self) -> None:
         self.animation = self.wave_clock().start(self.name_wave, self)
+        self.wave_active = True
 
     def stop_wave(self) -> None:
         if self.animation is not None:
             self.animation.stop()
             self.animation = None
+        self.wave_active = False
         self.wave_frame_drawn()  # no band now: the idle line, if a band was drawn
 
     def repaint(self) -> None:

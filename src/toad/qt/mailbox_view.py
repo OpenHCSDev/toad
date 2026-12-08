@@ -27,6 +27,7 @@ from PySide6.QtCore import Qt
 from toad.client.session_disposition import UnopenedSessionDisposition
 from toad.client.session_scope import BoundSources
 from toad.qt.composer import MailboxComposer
+from toad.qt.qt_types import UnitTask
 from toad.qt.thread_view import QtThreadView
 from toad.thread_identity import NoThreadIdentity, ThreadIdentity
 
@@ -76,7 +77,7 @@ class QtMailboxView(QtThreadView, BoundSources):
         self.operational_sources = self.mailbox_sources()
         self._status_revision: ReadState = NoRevision()
         self._status_scope: object = None
-        self._status_task: asyncio.Task[None] | None = None
+        self._status_task: UnitTask | None = None
 
     def composer_class(self) -> type[MailboxComposer]:
         """Textual's `MailboxSessionSources.prompt`: a `MailboxPrompt`."""

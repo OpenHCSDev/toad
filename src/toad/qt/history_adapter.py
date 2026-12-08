@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from abc import ABC
 from collections import deque
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
 from functools import cached_property, partial
 
 from PySide6.QtCore import QTimer
@@ -93,33 +91,6 @@ class SourceTask(asyncio.Task):
 
     async def wait(self) -> None:
         await asyncio.gather(self, return_exceptions=True)
-
-
-class TaskGroupKey(ABC):
-    """Optional group key under which a conversation worker task was tracked."""
-
-    def clear_group_task(self, task: SourceTask, owner: QtConversationHistory) -> None:
-        pass
-
-    @classmethod
-    def from_optional(cls, value: str | None) -> TaskGroupKey:
-        return AbsentTaskGroupKey() if value is None else HeldTaskGroupKey(value)
-
-
-@dataclass(frozen=True)
-class AbsentTaskGroupKey(TaskGroupKey):
-    """Absent `TaskGroupKey` carrying no value."""
-
-
-@dataclass(frozen=True)
-class HeldTaskGroupKey(TaskGroupKey):
-    """Held `TaskGroupKey` carrying its present value."""
-
-    value: str
-
-    def clear_group_task(self, task: SourceTask, owner: QtConversationHistory) -> None:
-        if owner._grouped_tasks.get(self.value) is task:
-            del owner._grouped_tasks[self.value]
 
 
 class QtConversationHistory(DrawsBusMessages, SourceNotifications, ReadMarkedHistory, ConversationPager,
@@ -335,12 +306,15 @@ class QtConversationHistory(DrawsBusMessages, SourceNotifications, ReadMarkedHis
         self._tasks.add(task)
         if group is not None:
             self._grouped_tasks[group] = task
-        task.add_done_callback(partial(self._worker_done, TaskGroupKey.from_optional(group)))
+            task.add_done_callback(partial(self._grouped_worker_done, group))
+        else:
+            task.add_done_callback(self._tasks.discard)
         return task
 
-    def _worker_done(self, group: TaskGroupKey, task: SourceTask) -> None:
+    def _grouped_worker_done(self, group: str, task: SourceTask) -> None:
         self._tasks.discard(task)
-        group.clear_group_task(task, self)
+        if self._grouped_tasks.get(group) is task:
+            del self._grouped_tasks[group]
 
     def cancel_work(self) -> list:
         tasks = list(self._tasks)

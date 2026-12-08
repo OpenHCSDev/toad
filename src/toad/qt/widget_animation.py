@@ -11,56 +11,22 @@ gone is never touched.
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 import ctypes
-from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
 import shiboken6
 from PySide6 import QtCore
-from PySide6.QtGui import QScreen
 from PySide6.QtWidgets import QWidget
-from toad.client import platform as toad_platform
 from ui_theme.clock import AnimationClock
 
+from toad.client import platform as toad_platform
 
 
-class DisplayScreen(ABC):
-    """Display screen queried for its refresh rate."""
-
-    @abstractmethod
-    def refresh_rate(self):
-        ...
-
-    @classmethod
-    def from_optional(cls, value: QScreen | None) -> DisplayScreen:
-        return AbsentDisplayScreen() if value is None else HeldDisplayScreen(value)
-
-
-@dataclass(frozen=True)
-class AbsentDisplayScreen(DisplayScreen):
-    """Absent `DisplayScreen` carrying no value."""
-
-    def refresh_rate(self):
-        return 0.0
-
-
-@dataclass(frozen=True)
-class HeldDisplayScreen(DisplayScreen):
-    """Held `DisplayScreen` carrying its present value."""
-
-    value: QScreen
-
-    def refresh_rate(self):
-        return toad_platform.host.display_refresh_rate(self.value.refreshRate())
-
-
-def frame_interval(screen: DisplayScreen) -> float:
-    """Seconds between the frames `screen` shows: one over its refresh rate (a Pixel 8a's 120 Hz),
-    or 60 Hz where it reports none (offscreen, some remote displays). Motion ticks at it
-    (`ui_theme.effects.DisplayRate`); the window's clock and the activity sweep both read it here."""
-    rate = screen.refresh_rate()
+def frame_interval(rate: float) -> float:
+    """Seconds between the frames at `rate` Hz (a Pixel 8a's 120 Hz), or 60 Hz where a display
+    reports none (offscreen, some remote displays). Motion ticks at it (`ui_theme.effects.DisplayRate`);
+    the window's clock and the activity sweep both read it here."""
     return 1 / (rate if rate >= 20 else 60)
 
 

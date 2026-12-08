@@ -14,14 +14,15 @@ platform that cannot spawn agent processes never attaches one (`AgentProcesses`)
 from __future__ import annotations
 
 from operator import attrgetter
-from typing import TYPE_CHECKING
 
 from agent_comms.nominal.field_codec import NoAcpSessionId
+from agent_comms.projects.checkouts import Checkout
 from metaclass_registry.mro_dispatch import handles
 from PySide6.QtCore import QTimer
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 
 from toad.agent_binding import AgentConnection
+from toad.client.application import ClientApplication
 from toad.client.session_entry import NativeSessionEntry
 from toad.client.session_scope import BoundSources
 from toad.client.tab_identity import SessionTabIdentity
@@ -31,15 +32,10 @@ from toad.core.configuration_events import ChangeConfiguration, ChangeModel
 from toad.core.input_events import UserInputSubmitted
 from toad.launch_binding import AgentBinding, AgentConversation, AgentOrigin
 from toad.qt.composer import ProjectComposer
+from toad.qt.session_entry import QtSessionEntry
 from toad.qt.thread_view import QtThreadView
-from toad.qt.window import QtSessionEntry
 from toad.session_titles import FirstPromptTitle, SessionTitles
 from toad.thread_identity import NoThreadIdentity
-
-if TYPE_CHECKING:
-    from agent_comms.projects.checkouts import Checkout
-
-    from toad.qt.window import QtToadApp
 
 
 class QtAcpSessionView(
@@ -57,7 +53,7 @@ class QtAcpSessionView(
 
     def __init__(
         self,
-        app: QtToadApp,
+        app: ClientApplication,
         project: Checkout,
         binding: AgentBinding,
         session_pk: int,
@@ -219,7 +215,7 @@ class QtNativeSessionEntry(QtSessionEntry, NativeSessionEntry, shows=(SessionTab
 
     @staticmethod
     def session_view(
-        app: QtToadApp,
+        app: ClientApplication,
         project: Checkout,
         binding: AgentBinding,
         *,

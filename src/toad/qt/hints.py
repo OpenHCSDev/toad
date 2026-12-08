@@ -34,6 +34,7 @@ from toad.client.hints import (
     HintTargetSource,
 )
 from toad.qt.lines import QtLineRenderer
+from toad.qt.qt_types import as_qwidget
 
 
 @dataclass(frozen=True)
@@ -71,14 +72,25 @@ class QtHintTargetSource(HintTargetSource):
         return mapped.x(), mapped.y()
 
 
-class QtFocusHintSource(QtHintTargetSource):
-    """A Qt input widget whose primary hint target focuses the widget itself."""
+class QtSingleHintTarget(QtHintTargetSource):
+    """A Qt control exposing one primary Vimium hint target anchored at its top-left.
+
+    Availability (mounted, visible, enabled) is checked once by `QtCallbackHintTarget.available()`
+    during collection, so single-target controls never repeat visibility guards or 0/1 tuples."""
+
+    def activate_hint_target(self) -> object:
+        raise NotImplementedError
 
     def primary_hint_targets(self, host):
-        if not self.isVisible() or not self.isEnabled():
-            return ()
         x, y = self.hint_anchor(self, host)
-        return (QtCallbackHintTarget(self, x, y, lambda: self.setFocus(Qt.FocusReason.ShortcutFocusReason)),)
+        return (QtCallbackHintTarget(self, x, y, self.activate_hint_target),)
+
+
+class QtFocusHintSource(QtSingleHintTarget):
+    """A Qt input widget whose primary hint target focuses the widget itself."""
+
+    def activate_hint_target(self) -> object:
+        return self.setFocus(Qt.FocusReason.ShortcutFocusReason)
 
 
 def collect_qt_hint_targets(host: QWidget, intent: HintIntent, *, exclude: QWidget | None = None) -> list[HintTarget]:
@@ -99,8 +111,9 @@ def collect_qt_hint_targets(host: QWidget, intent: HintIntent, *, exclude: QWidg
                 ):
                     targets.append(target)
         for child in widget.children():
-            if isinstance(child, QWidget):
-                _walk(child)
+            child_widget = as_qwidget(child)
+            if child_widget is not None:
+                _walk(child_widget)
 
     _walk(host)
     return targets
@@ -157,8 +170,9 @@ class QtHintOverlay(HintSessionState, QWidget, metaclass=PyQtWidgetMeta):
         self.clear_session()
         if was_visible:
             self.hide()
-        if restore and original is not None and shiboken6.isValid(original) and original.isVisible():
-            original.setFocus(Qt.FocusReason.OtherFocusReason)
+        if restore and original is not None:
+            if shiboken6.isValid(original) and original.isVisible():
+                original.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:  # type: ignore[override]
         if not self.isVisible():

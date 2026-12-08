@@ -20,6 +20,7 @@ from ui_theme.scheme import ColourScheme
 from toad.client.commands import CommandRefused
 from toad.client.host import CommsHost, Severity, post_crash_to_sink
 from toad.client.pending import PendingWork
+from toad.qt.qt_types import UnitFuture
 from toad.work_preparation import PreparationRuntime
 
 
@@ -88,7 +89,7 @@ class QtCommsHost(CommsHost, UiThreadDispatcher):
         running.add_done_callback(self.operations[kind].discard)
         running.add_done_callback(self.operation_finished)
 
-    def operation_finished(self, running: asyncio.Future[None]) -> None:
+    def operation_finished(self, running: UnitFuture) -> None:
         """A failed operation reaches the failure owner, as a failed Textual worker does;
         a cancelled one was stopped on purpose."""
         if not running.cancelled() and (error := running.exception()) is not None:

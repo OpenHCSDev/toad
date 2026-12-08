@@ -38,6 +38,7 @@ from toad.qt.host import QtCommsHost
 from toad.qt.thread_view import DeferredModelPicker
 from toad.widget_contracts import DismissibleContract, SubmitsContract
 from toad.qt.presented_window import PresentedWindow
+from toad.qt.qt_types import UnitFuture
 from toad.qt.scrolled_page import QtScrolledPage
 
 
@@ -60,9 +61,9 @@ class QtCommandForm(CommandFormCore, QWidget, DismissibleContract, SubmitsContra
         self.init_draft(definition, target, fields, core)
         self._alive = True
         loop = asyncio.get_running_loop()
-        self.preparation: asyncio.Future[None] = loop.create_future()
+        self.preparation: UnitFuture = loop.create_future()
         self.preparation.set_result(None)
-        self.confirmation: asyncio.Future[None] = loop.create_future()
+        self.confirmation: UnitFuture = loop.create_future()
         self.confirmation.set_result(None)
         title = WrappedText(f"{definition.label} — {target}")
         self.form = DeclaredForm(self.state, host.theme.color_scheme)
@@ -127,7 +128,7 @@ class QtCommandForm(CommandFormCore, QWidget, DismissibleContract, SubmitsContra
             self.host.float_layer.while_pending(ChoicesPreparation, preparation))
         self.preparation.add_done_callback(self.preparation_ended)
 
-    def preparation_ended(self, task: asyncio.Future[None]) -> None:
+    def preparation_ended(self, task: UnitFuture) -> None:
         if task.cancelled() or not self.draft_alive():
             return
         try:
@@ -146,7 +147,7 @@ class QtCommandForm(CommandFormCore, QWidget, DismissibleContract, SubmitsContra
         self.confirmation = asyncio.ensure_future(reading)
         self.confirmation.add_done_callback(self.confirmation_ended)
 
-    def confirmation_ended(self, task: asyncio.Future[None]) -> None:
+    def confirmation_ended(self, task: UnitFuture) -> None:
         if task.cancelled():
             return
         try:

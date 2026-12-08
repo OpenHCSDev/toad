@@ -55,7 +55,7 @@ from toad.client.block_menu import BlockMenu
 from toad.client.input_modality import InputModality
 from toad.client.menu_entry import MenuEntry, MenuRowDisplay
 from toad.motion import TransitionTarget
-from toad.qt.hints import QtCallbackHintTarget, QtHintTargetSource
+from toad.qt.hints import QtSingleHintTarget
 from toad.qt.lines import QtLineRenderer
 from toad.qt.metrics import UiGap, delete_layout_widgets
 from toad.qt.widget_animation import WidgetAnimation
@@ -66,7 +66,7 @@ def platform_input() -> type[InputModality]:
     return toad_platform.host.input_modality
 
 
-class QtMenuRow(QtHintTargetSource, QWidget, metaclass=PyQtWidgetMeta):
+class QtMenuRow(QtSingleHintTarget, QWidget, metaclass=PyQtWidgetMeta):
     """One menu row: a bold key column (when the menu's modality shows keys) and a label
     column that fills the rest. Under touch the description is a second line elided to the
     row's width; under keys it follows the label. A click fires the entry's action; the
@@ -77,11 +77,8 @@ class QtMenuRow(QtHintTargetSource, QWidget, metaclass=PyQtWidgetMeta):
     panel opened over two tabs, qasync's loop ran no callbacks once the window closed, and
     this button row did not. The cause inside the QFrame row is not established."""
 
-    def primary_hint_targets(self, host):
-        if not self.isVisible() or not self.isEnabled():
-            return ()
-        x, y = self.hint_anchor(self, host)
-        return (QtCallbackHintTarget(self, x, y, self._fire),)
+    def activate_hint_target(self) -> object:
+        return self._fire()
 
     def __init__(self, entry: MenuEntry, menu: MenuRowDisplay, chosen: Callable[[MenuEntry], None],
                  parent: QWidget | None = None) -> None:

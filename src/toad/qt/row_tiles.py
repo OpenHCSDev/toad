@@ -10,52 +10,34 @@ from PySide6.QtCore import QRect, QSize
 from PySide6.QtGui import QImage, QPainter, QPixmap, QRegion
 from PySide6.QtWidgets import QWidget
 from toad.client.presentation_budget import NativePresentation
+from toad.qt.qt_types import qimage_format
 
 
-class BackingFormatWidget(ABC):
-    """Widget whose backing store may choose the row image format."""
-
-    @abstractmethod
-    def backing_image_format(self) -> QImage.Format:
-        ...
-
-    @classmethod
-    def from_optional(cls, value: QWidget | None) -> BackingFormatWidget:
-        return AbsentBackingFormatWidget() if value is None else HeldBackingFormatWidget(value)
-
-    @classmethod
-    def resolve(cls, widget: QWidget | None, painter: QPainter) -> QImage.Format:
-        """Match the live backing store's `QImage.Format` (e.g. `ARGB32_Premultiplied` on
-        Android `QRhiBackingStore`, `RGB32` on offscreen) so `CompositionMode_Source` tile
-        blits hit Qt's zero-conversion memcpy fast path instead of spawning 4-thread raster
-        format conversion."""
-        device = painter.device()
-        if isinstance(device, QImage) and device.format() != QImage.Format.Format_Invalid:
-            return device.format()
-        return cls.from_optional(widget).backing_image_format()
+def widget_backing_format(widget: QWidget) -> QImage.Format:
+    """Match a widget's live backing store `QImage.Format` so tile blits hit memcpy fast paths."""
+    backing = widget.backingStore()
+    if backing is not None:
+        fmt = qimage_format(backing.paintDevice())
+        if fmt is not None:
+            return fmt
+    return QImage.Format.Format_ARGB32_Premultiplied
 
 
-@dataclass(frozen=True)
-class AbsentBackingFormatWidget(BackingFormatWidget):
-    """Absent `BackingFormatWidget` carrying no value."""
-
-    def backing_image_format(self) -> QImage.Format:
-        return QImage.Format.Format_ARGB32_Premultiplied
+def painter_backing_format(painter: QPainter) -> QImage.Format:
+    """Return `painter.device()`'s valid `QImage.Format`, or `ARGB32_Premultiplied`."""
+    fmt = qimage_format(painter.device())
+    return fmt if fmt is not None else QImage.Format.Format_ARGB32_Premultiplied
 
 
-@dataclass(frozen=True)
-class HeldBackingFormatWidget(BackingFormatWidget):
-    """Held `BackingFormatWidget` carrying its present value."""
-
-    value: QWidget
-
-    def backing_image_format(self) -> QImage.Format:
-        backing = self.value.backingStore()
-        if backing is not None:
-            paint_device = backing.paintDevice()
-            if isinstance(paint_device, QImage) and paint_device.format() != QImage.Format.Format_Invalid:
-                return paint_device.format()
-        return QImage.Format.Format_ARGB32_Premultiplied
+def resolve_backing_format(widget: QWidget, painter: QPainter) -> QImage.Format:
+    """Match the live backing store's `QImage.Format` (e.g. `ARGB32_Premultiplied` on
+    Android `QRhiBackingStore`, `RGB32` on offscreen) so `CompositionMode_Source` tile
+    blits hit Qt's zero-conversion memcpy fast path instead of spawning 4-thread raster
+    format conversion."""
+    fmt = qimage_format(painter.device())
+    if fmt is not None:
+        return fmt
+    return widget_backing_format(widget)
 
 
 class DirectPaintClip(ABC):

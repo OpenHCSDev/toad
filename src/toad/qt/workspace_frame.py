@@ -83,10 +83,3 @@ class QtWorkspaceFrame(JumpsHistory):
     def reader_kept(self, window: JumpsToLatest) -> None:
         """Qt lays a window out in one step: no layout is paused between its steps for a
         kept reader to replace."""
-
-
-def _check_protocol() -> None:
-    # Import-time structural check: QtToadApp (QtWorkspaceFrame + ClientApplication +
-    # QtCommsHost) must still satisfy the WorkspaceFrame protocol. This runs a cheap
-    # attribute check so a future refactor that drops one of the hooks surfaces here.
-    _ = WorkspaceFrameProto  # keep the import live for the check below

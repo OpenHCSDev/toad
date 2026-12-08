@@ -15,19 +15,16 @@ from PySide6.QtWidgets import QPushButton, QToolButton
 from ui_theme.scheme import BackgroundColour, ThemeColour
 
 from toad.client.tap_flash import TapFeedback
-from toad.qt.hints import QtCallbackHintTarget, QtHintTargetSource
+from toad.qt.hints import QtSingleHintTarget
 from toad.qt.lines import QtLineRenderer
 
 
-class TapFlashControl(TapFeedback, QtHintTargetSource):
+class TapFlashControl(TapFeedback, QtSingleHintTarget):
     """Mixin giving any Qt text button or label a 160 ms ink/background inversion flash on tap,
-    and declaring it as a primary Vimium hint target via `QtHintTargetSource`."""
+    and declaring it as a primary Vimium hint target via `QtSingleHintTarget`."""
 
-    def primary_hint_targets(self, host):
-        if not self.isVisible() or not self.isEnabled():
-            return ()
-        x, y = self.hint_anchor(self, host)
-        return (QtCallbackHintTarget(self, x, y, self.click),)
+    def activate_hint_target(self) -> object:
+        return self.click()
 
     _tap_flashing: bool = False
     _tap_flash_timer: QTimer | None = None

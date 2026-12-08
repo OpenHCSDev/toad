@@ -29,6 +29,7 @@ from ui_theme.scheme import (
 from toad.client.message_search import MessageSearchView
 from toad.qt.metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
+from toad.qt.qt_types import as_qwidget
 
 
 class QtMessageSearchDialog(PresentedWindow, MessageSearchView, QDialog):
@@ -37,7 +38,7 @@ class QtMessageSearchDialog(PresentedWindow, MessageSearchView, QDialog):
     _HIT_ROLE = Qt.ItemDataRole.UserRole
 
     def __init__(self, app, parent: QWidget | None = None) -> None:
-        qt_parent = parent if parent is not None else (app if isinstance(app, QWidget) else None)
+        qt_parent = parent if parent is not None else as_qwidget(app)
         super().__init__(qt_parent)
         self._app = app
         self._tasks: set[asyncio.Task] = set()

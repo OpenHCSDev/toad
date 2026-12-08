@@ -31,7 +31,6 @@ from toad.client.thread_branch import BranchGroupMember, BranchLine, BranchObser
 from toad.private_native_cursor import HiddenCursorStatus
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.sidebar_tree import (
-    ConversationRows,
     DrawsChannels,
     GroupItem,
     HeldRowMenu,
@@ -123,9 +122,9 @@ class BranchFailureLine(SidebarItem):
         self.draw("", "What it runs could not be read", str(error).partition("\n")[0], str(error))
 
 
-class ThreadStrip(ReadsBusy, RowFittedTree, BranchView, DrawsChannels, SidebarSubscriber[Observing, FailedObservation],
+class ThreadStrip(ReadsBusy, BranchView, DrawsChannels, SidebarSubscriber[Observing, FailedObservation],
                   SessionStatusTitle, QtCoreObserver,
-                  ConversationRows, metaclass=PyQtWidgetMeta):
+                  RowFittedTree, metaclass=PyQtWidgetMeta):
     """A thread's bar: one head line and what it heads. The view's status thread binds the
     observed row into it; the bar is shown while the row has something to say or the view works,
     and its head's name waves while the view works."""

@@ -11,12 +11,8 @@ chain so both views can inherit it without the cycle.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
+from toad.client.application import ClientApplication
 from toad.navigation_context import NavigationOwner, NoNavigationOwner
-
-if TYPE_CHECKING:
-    from toad.qt.window import QtToadApp
 
 
 class Page:
@@ -54,7 +50,7 @@ class Page:
     async def wait_content_ready(self) -> None:
         """Wait until this page's initial content is ready to show a tab-switch toast."""
 
-    def shown(self, window: QtToadApp) -> None:
+    def shown(self, window: ClientApplication) -> None:
         """Selected: read again."""
         self.reload()
 
@@ -62,5 +58,5 @@ class Page:
 class NonTranscriptPage(Page):
     """Pages whose shown hook marks no transcript active."""
 
-    def shown(self, window: QtToadApp) -> None:
+    def shown(self, window: ClientApplication) -> None:
         ...

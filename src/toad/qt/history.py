@@ -55,8 +55,8 @@ from toad.qt.history_overlays import (
     QtTopRow,
 )
 from toad.qt.row_tiles import (
-    BackingFormatWidget,
     RowPictures,
+    widget_backing_format,
 )
 from toad.qt.tap_highlight import (
     NO_TAP_HIGHLIGHT,
@@ -906,7 +906,7 @@ class QtHistoryWindow(
         rows = range(first - 1, -1, -1) if direction < 0 else range(last + 1, count)
         from_bottom = direction < 0
         font = self.font()
-        img_format = BackingFormatWidget.from_optional(self).backing_image_format()
+        img_format = widget_backing_format(self)
         bg_hex, bg_color, _fg = self.rows._theme_colours()
         palette = self.palette()
         deadline = monotonic() + slice_seconds

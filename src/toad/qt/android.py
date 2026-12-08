@@ -52,9 +52,12 @@ class SessionRecord:
     PATH = KEPT / "state" / "android-lifecycle.log"
 
     def __init__(self, now: float) -> None:
-        self.previous = self.PATH.read_text().splitlines() if self.PATH.is_file() else []
         self.PATH.parent.mkdir(parents=True, exist_ok=True)
-        self.log = self.PATH.open("w", buffering=1)
+        self.log = self.PATH.open("a+", buffering=1)
+        self.log.seek(0)
+        self.previous = self.log.read().splitlines()
+        self.log.seek(0)
+        self.log.truncate()
         self.write(now, "started")
 
     def write(self, when: float, event: str) -> None:
@@ -106,8 +109,8 @@ def _install_excepthook() -> None:
                 args=(saved_path, "android_uncaught", f"Toad uncaught: {kind.__name__}"),
                 daemon=True,
             ).start()
-        except BaseException:  # the hook must not raise, or Python's default handler aborts
-            pass
+        except Exception as error:  # the hook must not raise, or Python's default handler aborts
+            sys.stderr.write(f"android excepthook report failed: {error!r}\n")
         previous(kind, value, tb)
 
     sys.excepthook = hook

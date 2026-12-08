@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Callable
 
 from toad.client.input_attention import InputAttention
+from toad.qt.qt_types import UnitTask
 
 
 class QtWindowAttention(InputAttention):
@@ -22,7 +23,7 @@ class QtWindowAttention(InputAttention):
         self.deliveries.add(task)
         task.add_done_callback(self.delivered)
 
-    def delivered(self, task: asyncio.Task[None]) -> None:
+    def delivered(self, task: UnitTask) -> None:
         self.deliveries.discard(task)
         task.result()
 

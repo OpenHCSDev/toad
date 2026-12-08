@@ -22,6 +22,11 @@ class SourcedState(ObjectState, ABC):
     """A settings state that says where each of its values comes from: a scope's settings over
     the scopes above it, or a scope of Core's agent settings over its ancestors."""
 
+    @property
+    def visual_scope_id(self) -> str:
+        """Scope identifier shown in visual headers and badges; defaults to `scope_id`."""
+        return self.scope_id
+
     def field_is_modified(self, field: ObjectSettingField) -> bool:
         """Whether ``field`` differs from what this scope inherits."""
         return field.overridden
