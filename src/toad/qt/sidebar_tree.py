@@ -247,6 +247,9 @@ class SidebarItem(DetailedLine, PaintedRowTone, QTreeWidgetItem):
         """Toggle this item's expanded state when its disclosure button is pressed."""
         self.setExpanded(not self.isExpanded())
 
+    def expansion_changed(self, expanded: bool) -> None:
+        """Record a user's expand/collapse choice when this line persists its tree state."""
+
     def wave_span(self) -> tuple[int, int] | None:
         """The title characters the name wave covers now; None for a line that is not
         waving (`ConversationRow` waves while its thread works)."""
@@ -337,7 +340,12 @@ class OpensExpandedItem(SidebarItem):
 
     def placed(self) -> None:
         super().placed()
-        self.setExpanded(self.opens_expanded())
+        tree = self.treeWidget()
+        if tree is None:
+            self.setExpanded(self.opens_expanded())
+            return
+        with tree.restoring_expansion():
+            self.setExpanded(self.opens_expanded())
 
 
 class OpenSection(WelcomeSectionLine, SidebarSection, OpensExpandedItem):
@@ -353,6 +361,9 @@ class OpenSection(WelcomeSectionLine, SidebarSection, OpensExpandedItem):
     @property
     def sidebar_state(self):
         return self.treeWidget().window.sidebar_state
+
+    def expansion_changed(self, expanded: bool) -> None:
+        self.sidebar_state.set_welcome_section_open(self.section_title, expanded)
 
 
 class StatusSection(SidebarStatusLine, SidebarSection):
@@ -606,6 +617,16 @@ class ChannelLine(HeaderLine, ChannelEntry):
         )
         return True
 
+    def opens_expanded(self) -> bool:
+        default = super().opens_expanded()
+        tree = self.treeWidget()
+        return default if tree is None else tree.window.sidebar_state.is_expanded(self.target_name, default)
+
+    def expansion_changed(self, expanded: bool) -> None:
+        tree = self.treeWidget()
+        if tree is not None:
+            tree.window.sidebar_state.set_expanded(self.target_name, expanded)
+
     @property
     def narrows_members(self) -> bool:
         return self.isExpanded()
@@ -617,6 +638,9 @@ class ChannelLine(HeaderLine, ChannelEntry):
 
 class SelectedChannelLine(StripHeadLine, GroupItem, ChannelLine):
     """The selected channel's row, heading the bar under its composer."""
+
+    def expansion_changed(self, expanded: bool) -> None:
+        return None
 
 
 class NewSessionRow(NewSessionControl, SidebarItem):
@@ -725,7 +749,7 @@ class TreeItemRows[KeyT](KeyedRows[KeyT]):
         if tree is None:
             self._order_rows_immediate(position)
             return
-        with tree.batching_row_tones():
+        with tree.batching_row_tones(), tree.restoring_expansion():
             self._order_rows_immediate(position)
 
     def _order_rows_immediate(self, position) -> None:
@@ -1099,6 +1123,7 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtHintTargetSource):
         self.setSelectionMode(QTreeWidget.SelectionMode.NoSelection)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._tone_batch_depth = 0
+        self._restoring_expansion = 0
         self._dirty_tone_parents: dict[int, tuple[QTreeWidgetItem, int]] = {}
         self._paint_vp_width = 0
         self._paint_dpr = 0.0
@@ -1423,14 +1448,27 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtHintTargetSource):
             self.doItemsLayout()
             self.viewport().update()
 
+    @contextmanager
+    def restoring_expansion(self) -> Iterator[None]:
+        """Suppress saving tree expansion while placing or reordering rows programmatically."""
+        self._restoring_expansion += 1
+        try:
+            yield
+        finally:
+            self._restoring_expansion -= 1
+
     def _on_item_expanded(self, item: SidebarItem) -> None:
         self._visible_rows_cache = None
         self._sync_item_disclosure(item)
         self._fit_expanded_children(item)
+        if self._restoring_expansion == 0:
+            item.expansion_changed(True)
 
     def _on_item_collapsed(self, item: SidebarItem) -> None:
         self._visible_rows_cache = None
         self._sync_item_disclosure(item)
+        if self._restoring_expansion == 0:
+            item.expansion_changed(False)
 
     def _fit_expanded_children(self, item: SidebarItem) -> None:
         """Fit children revealed when a collapsed group expands (skipped during resize)."""

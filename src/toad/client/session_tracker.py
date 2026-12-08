@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from time import time
 from typing import Iterable, Sequence
@@ -96,6 +97,10 @@ class SidebarSelection:
     target: str
 
 
+def _ignore_expanded(_key: str, _expanded: bool) -> None:
+    return None
+
+
 @dataclass
 class SidebarState:
     expanded: dict[str, bool] = field(default_factory=dict)
@@ -104,6 +109,20 @@ class SidebarState:
     selected_targets: tuple[SidebarSelection, ...] = ()
     panel_scroll_y: float = 0
     panel_identity: object = None
+    on_expanded_changed: Callable[[str, bool], None] = field(
+        default=_ignore_expanded, repr=False, compare=False
+    )
+
+    def is_expanded(self, key: str, default: bool) -> bool:
+        """Current open/closed state for one tree node, falling back to its default."""
+        return self.expanded.get(key, default)
+
+    def set_expanded(self, key: str, value: bool) -> None:
+        """Record a user's tree expansion choice and notify the persistence owner."""
+        if self.expanded.get(key) is value:
+            return
+        self.expanded[key] = value
+        self.on_expanded_changed(key, value)
 
     def is_panel_collapsed(self, title: str, default: bool = False) -> bool:
         """Current collapsed state for a panel keyed by title; `default` is the
@@ -126,10 +145,10 @@ class SidebarState:
     def welcome_section_open(self, title: str) -> bool:
         """Whether the welcome's section under ``title`` is open: open until the reader closes
         it, and as the reader left it whenever the listing is drawn again."""
-        return self.expanded.get(f"welcome:{title}", True)
+        return self.is_expanded(f"welcome:{title}", True)
 
     def set_welcome_section_open(self, title: str, value: bool) -> None:
-        self.expanded[f"welcome:{title}"] = value
+        self.set_expanded(f"welcome:{title}", value)
 
     def preserve_selected_target(self) -> None:
         """Keep the newly selected row in selected_targets when a prior selection existed."""
