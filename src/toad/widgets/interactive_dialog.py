@@ -25,10 +25,10 @@ from toad.client.interactive_dialog import (
 )
 from toad.widget_actions import DismissibleControl
 from toad.native_style import (
+    DialogMaxHeight,
     FillWidth,
     MutedText,
     PrimaryText,
-    ScrollsVertically,
     SidePadding,
     SpacedBelow,
     StartsHidden,
@@ -47,10 +47,8 @@ class DialogErrorLabel(FillWidth, widgets.Label):
     """Per-field validation error text."""
 
 
-class DialogFieldsContainer(ScrollsVertically, containers.VerticalGroup):
-    def apply_native_layout(self) -> None:
-        super().apply_native_layout()
-        self.styles.max_height = "45vh"
+class DialogFieldsContainer(DialogMaxHeight, containers.VerticalGroup):
+    """Scrollable dialog field list capped to 45% of viewport height."""
 
 
 class DialogActionsRow(containers.HorizontalGroup):

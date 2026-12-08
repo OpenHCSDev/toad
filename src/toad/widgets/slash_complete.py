@@ -16,11 +16,7 @@ from toad.slash_command_results import SlashCommandResults
 from toad.visuals.columns import Columns
 from toad.widgets.inline_message import span_content
 from toad.slash_command import SlashCommand
-from toad.widgets.prompt_popup import CompletionInput, CompletionOptionList, CompletionPopup
-
-
-if TYPE_CHECKING:
-    from toad.widgets.prompt import Prompt
+from toad.widgets.prompt_popup import CompletionInput, CompletionOptionList, CompletionPopup, PromptHost
 
 
 class SlashCompleteInput(CompletionInput):
@@ -59,9 +55,8 @@ class SlashComplete(PriorityActions, VisibleActions, Submits, CompletionPopup):
         self.results = SlashCommandResults(case_sensitive=False)
 
     @classmethod
-    def for_prompt(cls, prompt: Prompt) -> Self | None:
-        from toad.widgets.prompt import Prompt
-        return cls().data_bind(slash_commands=Prompt.slash_commands)
+    def for_prompt(cls, prompt: PromptHost) -> Self | None:
+        return cls().data_bind(slash_commands=type(prompt).slash_commands)
 
     def cursor_changed(self, movement) -> None:
         if movement.entered_slash:

@@ -29,6 +29,7 @@ from toad.native_style import (
     StableGutter,
 )
 from toad.widgets.acting_button import DismissButton
+from toad.widgets.comms_command_dialog import CommandButton, CommandButtons
 from toad.widgets.model_selection import (
     ModelSelection,
     SelectionBounds,
@@ -127,20 +128,7 @@ class PopupSessionForm(StableGutter, SessionForm):
         self.scroll_to_widget(event.widget, animate=False, immediate=True)
 
 
-class SessionSettingsButtons(DockedBottom, AutoHeight, containers.Horizontal):
-    def apply_native_layout(self) -> None:
-        super().apply_native_layout()
-        self.styles.height = 3
-        self.styles.align_horizontal = "center"
-
-
-class SessionSettingsButton(AutoWidth, SideMargin, Button):
-    def apply_native_layout(self) -> None:
-        super().apply_native_layout()
-        self.styles.min_width = 12
-
-
-class FinishSessionSettings(DismissButton, SessionSettingsButton):
+class FinishSessionSettings(DismissButton, CommandButton):
     """Close the panel after its live settings have been chosen."""
 
 
@@ -159,7 +147,7 @@ class ModelSwitcher(
     def compose_content(self) -> ComposeResult:
         self.form = PopupSessionForm.for_prompt(self.prompt)
         yield self.form
-        with SessionSettingsButtons():
+        with CommandButtons():
             yield FinishSessionSettings("Done", variant="primary")
 
     def configuration_changed(self) -> None:

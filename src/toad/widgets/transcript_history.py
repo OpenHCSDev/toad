@@ -124,11 +124,6 @@ from toad.widgets.transcript_lines import (
 )
 
 
-if TYPE_CHECKING:
-
-    from toad.widgets.conversation import Contents, Conversation
-
-
 class HistoryEdge(MutedText, OneRow, PointerCursor, Activates, Static, can_focus=True):
 
     class Requested(Message):
@@ -181,8 +176,9 @@ class LaidOutRow(LaidOut, TranscriptLaidOutRow):
         same = candidate.key == key
         wanted = block if same else 0
         # No drawn child at or after the wanted one: the candidate places nothing.
-        return self.lines.block_span(lambda span: span.drawn and span.index >= wanted).placed_by(
-            partial(self._place_candidate, candidate, same, block), UnloadedFragment)
+        if (span := self.lines.block_span(lambda span: span.drawn and span.index >= wanted)) is None:
+            return UnloadedFragment()
+        return self._place_candidate(candidate, same, block, span)
 
 
 class TranscriptPageView(
@@ -447,8 +443,9 @@ class TranscriptPageView(
         if slot < 0:
             return UnloadedFragment()
         fragment, first, lines = self._layout[slot]
-        return lines.block_span(lambda span: span.contains(row - first)).placed_by(
-            partial(FragmentSpan.in_page, self, fragment, first), UnloadedFragment)
+        if (span := lines.block_span(lambda span: span.contains(row - first))) is None:
+            return UnloadedFragment()
+        return FragmentSpan.in_page(self, fragment, first, span)
 
     def visible_rows(self, window: HistoryWindow, margin: int = 0) -> Iterator[tuple[TranscriptFragment, range, Lines]]:
         """Each loaded fragment in the window's viewport, widened by `margin` rows each way,
@@ -559,7 +556,7 @@ class LineHistory(DrawsBusMessages, SourceNotifications, OpensLinks, TranscriptS
         return max(0, self.size.width - self.scrollbar_gutter.width)
 
     async def prepare_rows(self, current: Callable[[], bool], *, window: HistoryWindow,
-                           target: Contents, selected: frozenset[type[MessageCategory]],
+                           target, selected: frozenset[type[MessageCategory]],
                            rows_needed: int) -> None:
         """Prepare the destination before its first native layout can expose raw rows."""
         window.prepare_history(self)
@@ -706,9 +703,9 @@ class LineHistory(DrawsBusMessages, SourceNotifications, OpensLinks, TranscriptS
         if head_placement.reveal_head(window, head.key):
             return head
         # A head with no drawn child has no row to place the reader on.
-        return await head.lines_for(width, theme).block_span(lambda span: span.drawn).placed_by(
-            partial(self._place_reader_at_head, head, fragment, page, staged, current),
-            partial(settled, fragment))
+        if (span := head.lines_for(width, theme).block_span(lambda span: span.drawn)) is None:
+            return fragment
+        return await self._place_reader_at_head(head, fragment, page, staged, current, span)
 
     async def _place_reader_at_head(self, head: TranscriptFragment, fragment: TranscriptFragment,
                                     page: TranscriptPageView, staged: PreparedTranscriptPage,
@@ -852,7 +849,7 @@ class CommittedHistory(LineHistory, CommittedHistoryBase):
     Textual's `LineHistory` so TUI gets Textual-widget bases alongside the shared body.
     Qt's `qt/history.py:QtTranscriptHistory` is the parallel pairing on the Qt side."""
 
-class ConversationHistory[ViewT: "Conversation"](LineHistory, ConversationPager):
+class ConversationHistory[ViewT](LineHistory, ConversationPager):
     """A conversation owns its source binding and initial history state."""
 
     page_source: ReplaceablePageSource
@@ -872,7 +869,7 @@ class ConversationHistory[ViewT: "Conversation"](LineHistory, ConversationPager)
                    view=view, notification_view=notification_view, source_state=cls.initial_state(view))
 
 
-class TranscriptHistory[ViewT: "Conversation"](CommittedHistory, ConversationHistory[ViewT], ReportsCoveredPages):
+class TranscriptHistory[ViewT](CommittedHistory, ConversationHistory[ViewT], ReportsCoveredPages):
     """The line history of a saved transcript.
 
     Its pages stand in for the conversation's live blocks: it reports which

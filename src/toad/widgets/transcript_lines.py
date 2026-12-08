@@ -16,8 +16,6 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from toad.textual_colours import TextualColours
-    from toad.widgets.transcript_fragments import TranscriptFragment
-    from toad.widgets.transcript_history import LaidOut, RowChange
 
 from metaclass_registry.mro_dispatch import handles
 from rich._wrap import divide_line
@@ -581,19 +579,8 @@ class LinePreparation(BlockPreparation):
         return BlockLines(width, self, renderer)
 
 
-class NoBlockSpan:
-    """The walk of a block's measured children accepted none."""
-
-    def placed_by[Placed](self, place: Callable[[BlockSpan], Placed], missing: Callable[[], Placed]) -> Placed:
-        """What the caller makes of the accepted child; `missing` when there is none."""
-        return missing()
-
-
-NO_BLOCK_SPAN = NoBlockSpan()
-
-
 @dataclass(frozen=True)
-class BlockSpan(NoBlockSpan):
+class BlockSpan:
     """One source child's measured rows in its containing lines."""
 
     index: int
@@ -604,14 +591,11 @@ class BlockSpan(NoBlockSpan):
     def contains(self, row: int) -> bool:
         return self.first <= row < self.first + self.height
 
-    def placed_by[Placed](self, place: Callable[[BlockSpan], Placed], missing: Callable[[], Placed]) -> Placed:
-        return place(self)
-
 
 class BlockLines(Lines):
     """A viewport retains immutable references to block-owned row snapshots."""
 
-    def request_styling(self, request: Callable[[], object]) -> None:
+    def schedule_styling(self, owner) -> None:
         """Styled rows need no render."""
 
     def styled_or(self, unstyled: Callable[[], BlockLines]) -> BlockLines:
@@ -628,7 +612,7 @@ class BlockLines(Lines):
     def rewrap(self, width: int) -> BlockLines:
         return self if self.width == width else self.preparation.wrap(width, self.renderer)
 
-    def block_span(self, accepts: Callable[[BlockSpan], bool]) -> NoBlockSpan:
+    def block_span(self, accepts: Callable[[BlockSpan], bool]) -> BlockSpan | None:
         """Find a requested child in one walk of the block-owned measurements."""
         first = 0
         for index, block in enumerate(self.prepared_blocks):
@@ -636,7 +620,7 @@ class BlockLines(Lines):
             if accepts(span):
                 return span
             first += span.height
-        return NO_BLOCK_SPAN
+        return None
 
     @cached_property
     def prepared_blocks(self) -> tuple[PreparedLines, ...]:
@@ -662,8 +646,8 @@ class NoStyledLines(BlockLines):
     def rewrap(self, width: int) -> NoStyledLines:
         return self if self.width == width else NoStyledLines(width)
 
-    def request_styling(self, request: Callable[[], object]) -> None:
-        request()
+    def schedule_styling(self, owner) -> None:
+        owner.call_later(owner._request_render)
 
     def styled_or(self, unstyled: Callable[[], BlockLines]) -> BlockLines:
         return unstyled()
@@ -699,7 +683,7 @@ class RowAcquisition(ABC):
     def plain(self, width: int, renderer: RichLineRenderer, blocks: tuple[LineBlock, ...]) -> MeasuredRows:
         return self.current_for(renderer.theme).rewrapped_plain(width, renderer, blocks)
 
-    def replacing(self, row: LaidOut, width: int, theme: LineTheme) -> RowChange:
+    def replacing(self, row, width: int, theme: LineTheme):
         """What these rows ask of the page row they replace."""
         return self.current_for(theme).replaced_at(row, width)
 
@@ -710,7 +694,7 @@ class RowAcquisition(ABC):
     def holds(self, lines: BlockLines) -> bool: ...
 
     @abstractmethod
-    def replaced_at(self, row: LaidOut, width: int) -> RowChange: ...
+    def replaced_at(self, row, width: int): ...
 
     @abstractmethod
     def standing_in_for(self, previous: RowAcquisition) -> RowAcquisition:
@@ -739,7 +723,7 @@ class NoRows(RowAcquisition):
     def holds(self, lines: BlockLines) -> bool:
         return False
 
-    def replaced_at(self, row: LaidOut, width: int) -> RowChange:
+    def replaced_at(self, row, width: int):
         """Nothing drawable yet: the page measures again once rows exist."""
         return row.measured_again()
 
@@ -771,7 +755,7 @@ class MeasuredRows(RowAcquisition):
         self.lines = self.lines.rewrap(width)
         return self
 
-    def replaced_at(self, row: LaidOut, width: int) -> RowChange:
+    def replaced_at(self, row, width: int):
         return row.replaced_by(self.viewed(width))
 
     def standing_in_for(self, previous: RowAcquisition) -> RowAcquisition:
@@ -833,7 +817,7 @@ class TranscriptLinesRenderTask(
     def current_for(self, view) -> bool:
         return self.context.current_for(view) and self.preparation.theme is view.app.colours.line_theme
 
-    def hold(self, view, fragment: TranscriptFragment, lines: LinePreparation) -> bool:
+    def hold(self, view, fragment, lines: LinePreparation) -> bool:
         return self.current_for(view) and fragment.hold_lines(
             self, lines.wrap(view.line_width, view.app.colours.line_renderer)
         )

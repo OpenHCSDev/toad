@@ -96,15 +96,15 @@ from toad.widget_actions import (
     Action, DismissibleControl, HiddenActions, LocalMethodKeys, NativeMethodKeys,
 )
 from toad.widgets.condensed_path import CondensedPath
-from toad.widgets.highlighted_textarea import HighlightedTextArea
+from toad.widgets.highlighted_textarea import HighlightedTextArea, MarkdownHighlight, ShellHighlight
 from toad.widgets.inline_message import span_content
 from toad.widgets.model_switcher import ModelSwitcher
 from toad.widgets.path_search import LeftInsetPadding, PathSearch
-from toad.widgets.prompt_popup import CompletionPopup, InfoPopup, PaddedOptionRows, PromptPopup
+from toad.widgets.prompt_popup import CompletionPopup, InfoPopup, PaddedOptionRows, PromptHost, PromptPopup
 from toad.answer import Ask
 from toad.widgets.interactive_dialog import PromptDialog
 from toad.widgets.question import PromptQuestion, Question
-from toad.widgets.selection import ChangingText, InlineSelection, SelectionOptionList
+from toad.widgets.selection import ChangingText, InlineSelection
 from toad.widgets.slash_complete import SlashComplete
 
 class ModeSwitcher(
@@ -119,7 +119,6 @@ class ModeSwitcher(
     ScreenOverlay,
     HiddenOverflow,
     PaddedOptionRows,
-    SelectionOptionList,
 ):
     """Shown only while focused: it opens on focus and closes on blur."""
 
@@ -779,7 +778,7 @@ class TextAreaDraftState(DraftEditorState):
 
 
 class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingEffects, TonePaint,
-             containers.VerticalGroup, ToadNode, PromptComposer, actions=(PromptFrameAction,)):
+             containers.VerticalGroup, ToadNode, PromptComposer, PromptHost, actions=(PromptFrameAction,)):
     """The Textual composer; `PromptComposer` owns its submissions, queue, glyph and draft
     decisions, shared with Qt's `Composer`."""
     # `TonePaint` comes first in the bases, so its `tone` would hide the composer's own.
@@ -1145,7 +1144,7 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
             if shell
             else self.settings.ui.input.placeholder
         )
-        editor.highlight_language = "shell" if shell else "markdown"
+        editor.highlight_language = ShellHighlight if shell else MarkdownHighlight
         self.prompt_label.refresh()
 
     def enter_insert(self) -> None:
@@ -1337,7 +1336,7 @@ class MessagePrompt(MessagePromptComposer, Prompt):
         self.prompt_text_area.placeholder = self.simple_placeholder or (
             f"Message {self.agent_info.plain or 'thread'}"
         )
-        self.prompt_text_area.highlight_language = "markdown"
+        self.prompt_text_area.highlight_language = MarkdownHighlight
         self.prompt_label.refresh()
 
     def compose_info_popups(self) -> ComposeResult:

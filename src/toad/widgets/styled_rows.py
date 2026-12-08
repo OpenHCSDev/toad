@@ -121,7 +121,7 @@ class StyledRows(RestylesOnTheme, LinkedRows, ToadNode, Widget):
     @height_dependency(INDEPENDENT_HEIGHT)
     def get_content_height(self, container: Size, viewport: Size, width: int) -> int:
         # The styled rows at this width; the container's height is never read.
-        self._styled.request_styling(partial(self.call_later, self._request_render))
+        self._styled.schedule_styling(self)
         return self._lines(width).height
 
     def painted_row(self, strip: Strip, y: int) -> Strip:

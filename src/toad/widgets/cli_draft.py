@@ -129,7 +129,7 @@ class CliDraft(AutoHeight, ReferenceRendering, ConversationBlock, LinkedRows, Wi
         if width != self._width:
             self._width = width
             self._lines = self._lines.rewrap(width)
-            self._lines.request_styling(partial(self.call_later, self._request_render))
+            self._lines.schedule_styling(self)
         return self._lines.height
 
     def render_line(self, y: int, paint: PaintState) -> Strip:

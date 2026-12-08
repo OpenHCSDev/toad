@@ -45,10 +45,6 @@ from textual.geometry import Region
 from textual import on
 
 
-if TYPE_CHECKING:
-    from toad.widgets.conversation import Conversation
-
-
 class StripTitle(ContextActivation, CollapsibleTitle):
     """The thread heading its bar, over its status: a right click offers what its view does with it."""
 
@@ -204,7 +200,7 @@ class SessionDetails(
 class OperationalSessionDetails(SessionDetails):
     """The agent's status source is available before its disclosure is mounted."""
 
-    def __init__(self, conversation: Conversation, **kwargs) -> None:
+    def __init__(self, conversation, **kwargs) -> None:
         self.conversation = conversation
         super().__init__(**kwargs)
 

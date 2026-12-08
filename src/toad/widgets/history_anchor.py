@@ -58,8 +58,6 @@ from toad.client.reader_position import (
 
 if TYPE_CHECKING:
     from toad.transcript_source_preparation import TranscriptSourcePreparation
-    from toad.widgets.conversation import Contents
-    from toad.widgets.transcript_history import FragmentSpan, TranscriptPageView
 
 
 
@@ -215,10 +213,10 @@ class HistoryWindow(FollowsTail, NativeMethodKeys, WorkspaceHosted, MroProjectio
                                     message.size.width)
         return PinnedHeader((), 0, 0)
 
-    _placed_pages: tuple[tuple[tuple[TranscriptPageView, int], ...], object] = ((), None)
+    _placed_pages: tuple[tuple[tuple[object, int], ...], object] = ((), None)
     """The last published placement of this window's drawn pages, and the map it came from."""
 
-    def placed_pages(self) -> tuple[tuple[TranscriptPageView, int], ...]:
+    def placed_pages(self) -> tuple[tuple[object, int], ...]:
         """The drawn pages and their first rows, as the published geometry placed them.
 
         Keyed on the published map itself, which is the publication: the compositor
@@ -265,11 +263,11 @@ class HistoryWindow(FollowsTail, NativeMethodKeys, WorkspaceHosted, MroProjectio
             self.arrive((message.block,), glide_keys=())
 
     @cached_property
-    def page_views(self) -> WeakSet[TranscriptPageView]:
+    def page_views(self) -> WeakSet[Widget]:
         """Every transcript page mounted in this window; a page adds itself when it mounts."""
         return WeakSet()
 
-    def park_reader(self, contents: Contents) -> ParkedPosition:
+    def park_reader(self, contents) -> ParkedPosition:
         """The reader's tab is being left: keep their place until its history is drawn again."""
         self.stop_arrival_motion()
         self.app.animator.force_stop_animation(self, "scroll_y", complete=False)

@@ -48,18 +48,16 @@ if TYPE_CHECKING:
     from textual.widget import Widget
 
     from toad.block_navigation import FragmentBlockCursor
-    from toad.widgets.history_anchor import HistoryWindow
-    from toad.widgets.transcript_history import LineHistory
 
 
 class TextualCursorRest(CursorRest):
     """No rest in a Textual history: it draws nowhere, selects nothing and shows nothing."""
 
-    def drawn_in(self, history: LineHistory) -> CursorRest:
+    def drawn_in(self, history) -> CursorRest:
         """This rest while `history` draws it; no rest once it does not."""
         return self
 
-    def selects(self, owner: Widget, history: LineHistory) -> bool:
+    def selects(self, owner: Widget, history) -> bool:
         """Whether resting here selects `owner`: no rest selects nothing."""
         return False
 
@@ -67,14 +65,14 @@ class TextualCursorRest(CursorRest):
     def block_menu(self) -> tuple[MenuCommand, ...]:
         return ()
 
-    def placement_in(self, history: LineHistory) -> Unplaced:
+    def placement_in(self, history) -> Unplaced:
         """Where the screen shows the rest: nowhere, until a fragment is rested on."""
         return UNPLACED
 
-    def show_in(self, history: LineHistory) -> None:
+    def show_in(self, history) -> None:
         """Scroll a keyboard move's rest into view; no rest has nothing to show."""
 
-    def show_head(self, cursor: FragmentBlockCursor, window: HistoryWindow) -> None:
+    def show_head(self, cursor: FragmentBlockCursor, window) -> None:
         """Scroll a clicked rest's message head into view."""
 
 
@@ -106,19 +104,19 @@ class TranscriptFragment(_TranscriptFragment, TextualCursorRest):
         self.invalidate_lines()
         return True
 
-    def drawn_in(self, history: LineHistory) -> CursorRest:
+    def drawn_in(self, history) -> CursorRest:
         return self if history.draws_fragment(self) else NO_REST
 
-    def selects(self, owner: Widget, history: LineHistory) -> bool:
+    def selects(self, owner: Widget, history) -> bool:
         return owner is history
 
-    def placement_in(self, history: LineHistory) -> Unplaced:
+    def placement_in(self, history) -> Unplaced:
         return history.fragment_shown(self)
 
-    def show_in(self, history: LineHistory) -> None:
+    def show_in(self, history) -> None:
         history.show_fragment(self)
 
-    def show_head(self, cursor: FragmentBlockCursor, window: HistoryWindow) -> None:
+    def show_head(self, cursor: FragmentBlockCursor, window) -> None:
         cursor.block.run_worker(cursor.show_clicked_head(self, window), group="message-heading", exclusive=True)
 
     @cached_property

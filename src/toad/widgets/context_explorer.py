@@ -558,7 +558,7 @@ class ContextExplorer(
     @ContextPresentationWork.work
     async def _present(self, captured: HoldingInspection) -> None:
         if self.intent.query:
-            self._search(captured, self.intent.query, self.intent.selected)
+            self._search(captured, self.intent.query)
             return
         ContextSearchWork.cancel_all(self)
         # The acquired inspection owns its source projection. Building all
@@ -593,13 +593,14 @@ class ContextExplorer(
             self._present(held)
 
     @ContextSearchWork.work
-    async def _search(self, captured: HoldingInspection, query: str, selected: ContextNode | None) -> None:
+    async def _search(self, captured: HoldingInspection, query: str) -> None:
+        selected = self.intent.selected
+        description = self.intent.search_description()
         status = self.query_one(ContextStatus)
         status.update("Searching original public context…")
         matches = await captured.find(query, selected)
         if not self._searching(captured, query, selected):
             return
-        description = selected.search_description() if selected is not None else "Current public context"
         self.query_one(ContextTree).search_results(matches, description, query)
         status.update(f"{len(matches)} matching sources · first 100 shown · {description}")
 

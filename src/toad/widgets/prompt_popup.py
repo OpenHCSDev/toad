@@ -32,8 +32,9 @@ from toad.native_style import (
 from toad.widget_actions import DismissibleControl, ForwardsCursor
 from toad.widgets.selection import SelectionOptionList
 
-if TYPE_CHECKING:
-    from toad.widgets.prompt import Prompt
+
+class PromptHost(Widget):
+    """Contract base for the prompt container that hosts prompt popups."""
 
 
 class PromptPopup(DismissibleControl, DeclaredWidget, VerticalGroup):
@@ -50,13 +51,12 @@ class PromptPopup(DismissibleControl, DeclaredWidget, VerticalGroup):
 
     @classmethod
     @abstractmethod
-    def for_prompt(cls, prompt: Prompt) -> Self | None:
+    def for_prompt(cls, prompt: PromptHost) -> Self | None:
         """Construct and bind this case, or decline this kind of composer."""
 
     @property
-    def prompt(self) -> Prompt:
-        from toad.widgets.prompt import Prompt
-        return self.query_ancestor(Prompt)
+    def prompt(self) -> PromptHost:
+        return self.query_ancestor(PromptHost)
 
     def apply_native_layout(self) -> None:
         super().apply_native_layout()
@@ -166,7 +166,7 @@ class CompletionInput(SideMargin, SidePadding, Input):
 
 
 
-class PaddedOptionRows(Widget):
+class PaddedOptionRows(SelectionOptionList):
     """Each option row keeps one cell either side."""
 
     native_components = {
@@ -183,7 +183,6 @@ class CompletionOptionList(
     NoWrap,
     EllipsisOverflow,
     PaddedOptionRows,
-    SelectionOptionList,
 ):
     """A completion popup's candidates: one clipped line each, filling the popup."""
 
@@ -200,7 +199,7 @@ class CompletionPopup(ForwardsCursor, ScreenOverlay, PromptPopup):
         self.styles.height = 16
 
     @classmethod
-    def cursor_changed_in(cls, prompt: Prompt, movement: CursorMovement) -> None:
+    def cursor_changed_in(cls, prompt: PromptHost, movement: CursorMovement) -> None:
         for popup in prompt.query(cls):
             popup.cursor_changed(movement)
 

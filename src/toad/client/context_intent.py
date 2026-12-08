@@ -54,6 +54,9 @@ class ContextTreeIntent:
     def selected_key(self) -> str | None:
         return None if self.selected is None else self.selected.key
 
+    def search_description(self) -> str:
+        return "Current public context" if self.selected is None else self.selected.search_description()
+
     def select(self, node: ContextNode) -> None:
         self.selected = node
 

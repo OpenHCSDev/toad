@@ -1,4 +1,5 @@
 from __future__ import annotations
+from abc import ABC, abstractmethod
 import re
 from typing import Sequence
 
@@ -55,8 +56,32 @@ class TextualHighlightTheme(HighlightTheme):
     }
 
 
+class HighlightLanguage(ABC):
+    """Syntax-highlighting mode for `HighlightedTextArea`."""
+
+    @classmethod
+    @abstractmethod
+    def highlight_lines(cls, area: HighlightedTextArea, text: str) -> list[Content]: ...
+
+
+class MarkdownHighlight(HighlightLanguage):
+    """Highlight prompt text as Markdown with `@file` references."""
+
+    @classmethod
+    def highlight_lines(cls, area: HighlightedTextArea, text: str) -> list[Content]:
+        return area.highlight_markdown(text).split("\n", allow_blank=True)[:-1]
+
+
+class ShellHighlight(HighlightLanguage):
+    """Highlight prompt text as a shell command."""
+
+    @classmethod
+    def highlight_lines(cls, area: HighlightedTextArea, text: str) -> list[Content]:
+        return area.highlight_shell(text).split("\n", allow_blank=True)
+
+
 class HighlightedTextArea(TextArea):
-    highlight_language = reactive("markdown")
+    highlight_language: reactive[type[HighlightLanguage]] = reactive(lambda: MarkdownHighlight)
 
     def __init__(
         self,
@@ -97,17 +122,7 @@ class HighlightedTextArea(TextArea):
                 self._highlight_lines = [content]
                 return self._highlight_lines
 
-            language = self.highlight_language
-            if language == "markdown":
-                content = self.highlight_markdown(text)
-                content_lines = content.split("\n", allow_blank=True)[:-1]
-                self._highlight_lines = content_lines
-            elif language == "shell":
-                content = self.highlight_shell(text)
-                content_lines = content.split("\n", allow_blank=True)
-                self._highlight_lines = content_lines
-            else:
-                raise ValueError("highlight_language must be `markdown` or `shell`")
+            self._highlight_lines = self.highlight_language.highlight_lines(self, text)
         return self._highlight_lines
 
     def highlight_slash_command(self, text: str) -> Content:

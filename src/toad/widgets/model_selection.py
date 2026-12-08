@@ -31,13 +31,13 @@ from toad.core_event_carrier import CoreEventReceiver
 from toad.native_style import (
     AutoHeight,
     Borderless,
+    DialogMaxHeight,
     EllipsisOverflow,
     MutedText,
     NoPadding,
     NoWrap,
     OneRow,
     PointerCursor,
-    ScrollsVertically,
     SecondaryText,
     SidePadding,
     SpacedAround,
@@ -96,15 +96,14 @@ class ModelSearchInput(CyclesFocusedControl, Input):
 
 
 class ModelOptionList(
+    DialogMaxHeight,
     StableGutter,
-    ScrollsVertically,
     Borderless,
     AutoHeight,
     NoPadding,
     NoWrap,
     EllipsisOverflow,
     PaddedOptionRows,
-    SelectionOptionList,
 ):
     native_components = {
         OptionListComponent.OPTION_HIGHLIGHTED: (
@@ -113,10 +112,6 @@ class ModelOptionList(
             NativeDeclaration.of(Styles.text_style, Variable(BlockCursorTextStyle.name)),
         ),
     }
-
-    def apply_native_layout(self) -> None:
-        super().apply_native_layout()
-        self.styles.max_height = "45vh"
 
 
 class ModelOptionRows(RowPresenter):
