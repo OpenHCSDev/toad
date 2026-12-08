@@ -487,6 +487,10 @@ class GlobalSettingsState(WholeState):
     def source_text(self, path: str) -> str:
         return "Global setting"
 
+    def is_field_marked(self, path: str, changed: bool) -> bool:
+        """At Global scope, mark only fields changed since the last save."""
+        return changed
+
 
 @dataclass(frozen=True)
 class ScopeSettingsDocument:

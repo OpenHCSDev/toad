@@ -29,6 +29,7 @@ from agent_comms.registry.agent_settings_wire import (
 )
 from agent_comms.transport.request import CoreAccess
 from agent_comms.transport.tools.settings_tools import CommsAgentSettingsTool, CommsSetAgentSettingsTool
+from formbridge.forms.declared_fields import DeclaredField
 from formbridge.forms.parameter_form_service import ParameterFormService
 from pydantic import JsonValue
 
@@ -53,12 +54,17 @@ class SettingsSection:
 
 
 class SettingsPanel(SettingsPanelMeta, SectionDrawing):
-    """The Settings page: a scope chosen from the view's chain, then that scope's sections."""
+    """The one Settings page for both frontends, at Global or view scope: scope header, live
+    search across every section, collapsible sections with Reset All, and Core's agent settings."""
 
     loading_text: ClassVar[str] = "Loading agent settings…"
+    search_placeholder: ClassVar[str] = "Search settings"
+    reset_all_label: ClassVar[str] = "Reset All"
 
     _chain: AgentSettingsChain | None
     _agent_text: str
+    _filter_term: str
+    _editing_registered: bool
 
     def init_settings(
         self, app, view=None, *, scope: AgentSettingsScope | None = None
@@ -74,15 +80,124 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
             self._selected = target
         self._chain = None
         self._agent_text = self.loading_text
+        self._filter_term = ""
+        self._editing_registered = False
         self.section_state = SidebarState()
         """Which sections are open, by title."""
 
-    def section_spec(self, title: str) -> PanelSpec:
-        """The collapsible a section is framed in; a section opens closed."""
-        return PanelSpec(title=title, flex=False, collapsed=True)
+    @staticmethod
+    def reset_all_tooltip(label: str) -> str:
+        return f"Reset all parameters in {label} to defaults"
 
-    def section_collapsed(self, title: str) -> bool:
-        return self.section_state.is_panel_collapsed(title, True)
+    def default_section_collapsed(self, index: int) -> bool:
+        """Sidebar settings open compact (all collapsed); Global Settings opens its first section."""
+        return True if self._settings_view is not None else index > 0
+
+    def section_spec(self, title: str, *, index: int = 0) -> PanelSpec:
+        """The collapsible a section is framed in."""
+        return PanelSpec(title=title, flex=False, collapsed=self.default_section_collapsed(index))
+
+    def section_collapsed(self, title: str, *, index: int = 0) -> bool:
+        return self.section_state.is_panel_collapsed(title, self.default_section_collapsed(index))
+
+    # Open-edit session lifecycle (shared by Global Settings modals and sidebar panels).
+
+    def start_editing(self) -> None:
+        """While open, saving `saved_settings` first flushes edits still being typed here."""
+        if not self._editing_registered:
+            self._settings_app.saved_settings.open_edits.append(self.finish)
+            self._editing_registered = True
+
+    def stop_editing(self) -> None:
+        if self._editing_registered:
+            self._editing_registered = False
+            open_edits = self._settings_app.saved_settings.open_edits
+            if self.finish in open_edits:
+                open_edits.remove(self.finish)
+
+    def discard(self) -> None:
+        """Throw away unsaved edits on `saved_settings`; every form repaints from restored state."""
+        self._settings_app.saved_settings.discard()
+
+    # Shared search & Reset All owners (no per-frontend copies).
+
+    @property
+    def filter_term(self) -> str:
+        return self._filter_term
+
+    def filter_sections(self, term: str) -> None:
+        self._filter_term = term.strip().lower()
+        self.apply_section_filter(self._filter_term)
+
+    @staticmethod
+    def field_matches(field: DeclaredField, term: str) -> bool:
+        return not term or term in field.search_text
+
+    def section_matches(self, section: SettingsSection, term: str) -> bool:
+        if not term or term in section.title.lower():
+            return True
+        return any(part.matches(self, term) for part in section.parts)
+
+    def tree_field_matches(self, field: DeclaredField, term: str) -> bool:
+        if not term:
+            return True
+        state = field.state
+        prefix = f"{field.path.value}."
+        return any(
+            self.field_matches(state.field(leaf.value), term)
+            for leaf in state.parameter_structure.leaf_paths()
+            if (leaf.value == field.path.value or leaf.value.startswith(prefix)) and state.admits(leaf.value)
+        )
+
+    def group_matches(self, group: AgentSettingField, term: str) -> bool:
+        if not term or self.field_matches(group, term):
+            return True
+        state = group.state
+        prefix = f"{group.path.value}."
+        return any(
+            self.field_matches(state.field(leaf.value), term)
+            for leaf in state.parameter_structure.leaf_paths()
+            if leaf.value == group.path.value or leaf.value.startswith(prefix)
+        )
+
+    def agent_groups_match(self, term: str) -> bool:
+        if not term:
+            return True
+        if self.agent_state() is None:
+            return False
+        return any(self.group_matches(group, term) for group in self.agent_groups())
+
+    def reset_section(self, section: SettingsSection) -> None:
+        self.finish()
+        for part in section.parts:
+            part.reset(self)
+
+    def reset_tree_field(self, field: DeclaredField) -> None:
+        state = field.state
+        prefix = f"{field.path.value}."
+        for leaf in state.parameter_structure.leaf_paths():
+            if (leaf.value == field.path.value or leaf.value.startswith(prefix)) and state.admits(leaf.value):
+                state.reset_parameter(leaf.value)
+
+    def reset_agent_group(self, group: AgentSettingField) -> None:
+        state = self.agent_state()
+        if state is None:
+            return
+        self.finish()
+        prefix = f"{group.path.value}."
+        for leaf in state.parameter_structure.leaf_paths():
+            if leaf.value == group.path.value or leaf.value.startswith(prefix):
+                state.reset_parameter(leaf.value)
+
+    def reset_agent_groups(self) -> None:
+        state = self.agent_state()
+        if state is None:
+            return
+        for group in self.agent_groups():
+            prefix = f"{group.path.value}."
+            for leaf in state.parameter_structure.leaf_paths():
+                if leaf.value == group.path.value or leaf.value.startswith(prefix):
+                    state.reset_parameter(leaf.value)
 
     # The page.
 
@@ -107,11 +222,13 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
         """Draw the scope header and every section of this object's scope."""
         self.show_scope(self._selected)
         self.clear_sections()
-        for section in self.sections():
-            self.open_section(section.title)
+        for index, section in enumerate(self.sections()):
+            self.open_section(section, index=index)
             for part in section.parts:
                 part.draw(self)
         self.sections_drawn()
+        if self._filter_term:
+            self.apply_section_filter(self._filter_term)
 
     def agent_state(self) -> AgentScopeState | None:
         """Core's agent settings at the chosen scope, once Core answered."""
@@ -201,15 +318,25 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
         """Remove every section the page shows."""
 
     @abstractmethod
-    def open_section(self, title: str) -> None:
+    def open_section(self, section: SettingsSection, *, index: int = 0) -> None:
         """Start a collapsible section; the parts drawn next go into it."""
 
     def sections_drawn(self) -> None:
         """Every section's parts are drawn; a frontend that builds a section whole adds them now."""
 
     @abstractmethod
+    def apply_section_filter(self, term: str) -> None:
+        """Filter visible settings across all sections by normalized lowercase ``term``."""
+
     def agent_settings_changed(self) -> None:
-        """Core's agent settings arrived or failed: the agent part shows them now."""
+        """Core's agent settings arrived or failed: rebuild the agent part and reapply active search."""
+        self.rebuild_agent_part()
+        if self._filter_term:
+            self.apply_section_filter(self._filter_term)
+
+    @abstractmethod
+    def rebuild_agent_part(self) -> None:
+        """Replace the frontend's rendered agent-part widgets after Core answered."""
 
     @abstractmethod
     def finish(self) -> None:

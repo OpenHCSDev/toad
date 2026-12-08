@@ -262,6 +262,7 @@ The Sidebar contains additonal information associated with the conversation.
 """
 
     Contents = SidebarPanelContents
+    header_row_type = ViewportHeader
     expanded_min_height = 1
     """Rows an open panel keeps; a collapsed panel is its one title row."""
 
@@ -309,7 +310,7 @@ The Sidebar contains additonal information associated with the conversation.
         if self.header_control is None:
             yield self._title
         else:
-            with ViewportHeader():
+            with self.header_row_type():
                 yield self._title
                 yield self.header_control
         with self.contents:

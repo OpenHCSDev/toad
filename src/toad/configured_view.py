@@ -1,5 +1,6 @@
 """A viewed object's state and its two presentations, inherited by files and conversations."""
-from functools import cached_property
+from collections import ChainMap
+from functools import cached_property, partial
 from agent_comms.registry.agent_settings_wire import AgentSettingsScope
 from formbridge.forms.declared_fields import DeclaredField
 from metaclass_registry.mro_dispatch import handles
@@ -7,16 +8,22 @@ from textual import containers, events, on, work
 from textual._callback import invoke
 from textual.geometry import Region
 from textual.widget import Widget
-from textual.widgets import OptionList, Select, Static
+from textual.widgets import Input, OptionList, Select, Static
 from textual.widgets.select import NoBlankChoiceSelect
 from toad.client.session_settings import SessionSettingsPanel
-from toad.client.settings_panel import SettingsPanel
+from toad.client.settings_panel import SettingsPanel, SettingsSection as DeclaredSettingsSection
 from toad.core.events import ConfigurationChanged
 from toad.core_event_carrier import CoreEventReceiver
-from toad.forms.object_configuration import ObjectFieldView, SectionFormView
+from toad.forms.form_view import ValueView
+from toad.forms.object_configuration import (
+    ObjectFieldView,
+    ObjectGroupView,
+    ResetAllButton,
+    SectionFormView,
+)
 from toad.native_style import FillHeight
 from toad.screens.modal import DismissibleScreen, ModalPanel
-from toad.forms.presentation import FormModal
+from toad.forms.presentation import FormInput, FormModal
 from toad.client.session_tracker import SidebarState
 from toad.client.sidebar_panels import ActionPropertiesPanel, ViewActionsPanel
 from toad.settings_scope import ViewSettingsScope
@@ -30,6 +37,7 @@ from toad.widgets.side_bar import (
     SidebarPanelWidget,
     ThreadSidebar,
 )
+from toad.widgets.sidebar_viewport import SidebarHeader
 
 
 class FormSidebarPanel(FillHeight, SidebarPanelWidget):
@@ -118,35 +126,87 @@ class ViewActions(ViewActionsPanel, FillHeight, SidebarPanelWidget):
 class SettingsSection(SideBarCollapsible):
     """One section of the Settings page: whether it is open is the page's to keep."""
 
+    header_row_type = SidebarHeader
+
+    def __init__(
+        self,
+        *children: Widget,
+        title: str,
+        collapsed: bool,
+        header_control: Widget | None = None,
+    ) -> None:
+        self._filtering = False
+        super().__init__(
+            *children,
+            title=title,
+            collapsed=collapsed,
+            header_control=header_control,
+        )
+
     @property
     def panel_state(self):
         return self.query_ancestor(SettingsProperties).section_state
 
+    def watch_collapsed(self, collapsed: bool) -> None:
+        if not self._filtering:
+            super().watch_collapsed(collapsed)
+
+    def show_filtered(self, *, visible: bool, force_expanded: bool, saved_collapsed: bool) -> None:
+        self.display = visible
+        self._filtering = True
+        try:
+            self.collapsed = False if (visible and force_expanded) else saved_collapsed
+        finally:
+            self._filtering = False
+
 
 class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
-    """The Settings page in Textual: this view's scope header, then each section of that
-    object's scope as a collapsible holding its forms."""
+    """The Settings page in Textual: this scope's header, live search, then each section of
+    that scope as a collapsible holding its forms and Reset All control."""
 
-    def __init__(self, view) -> None:
+    def __init__(
+        self,
+        view=None,
+        *,
+        app=None,
+        scope: AgentSettingsScope | None = None,
+    ) -> None:
         super().__init__()
-        self.init_settings(view.app, view)
+        owner_app = view.app if view is not None else app
+        self.init_settings(owner_app, view, scope=scope)
         self._scope_header = Static("", markup=False)
+        self.search = FormInput(placeholder=self.search_placeholder)
+        self.search.listen(Input.Changed, self._searched)
         self._sections = containers.VerticalScroll()
-        self._drawn: list[tuple[str, list[Widget]]] = []
+        self._drawn: list[tuple[DeclaredSettingsSection, int, list[Widget], list[SectionFormView]]] = []
+        self._section_entries: list[tuple[SettingsSection, DeclaredSettingsSection, int, list[SectionFormView]]] = []
         self._forms: list[SectionFormView] = []
-        self._agent_hosts: list[containers.VerticalGroup] = []
+        self._agent_hosts: list[tuple[containers.VerticalGroup, list[SectionFormView], list[SectionFormView]]] = []
+        self.show_page()
 
     def compose(self):
         yield self._scope_header
-        yield self._sections
+        yield self.search
+        with self._sections:
+            yield from (widget for widget, _section, _index, _forms in self._section_entries)
+
+    @property
+    def values(self) -> ChainMap[str, ValueView]:
+        """Every single-value view across every section on this page, by dotted path."""
+        return ChainMap(*(form.values for form in self._forms))
+
+    def _searched(self, message: Input.Changed) -> None:
+        message.stop()
+        self.filter_sections(message.value)
 
     @on(events.Mount)
     def open_page(self) -> None:
-        self.show_page()
+        self.start_editing()
         self.run_worker(self.load_agent_settings(), group="settings-load", exclusive=True)
 
     @on(events.Unmount)
     def stop_settings(self) -> None:
+        self.stop_editing()
         for group in ("settings-load", "settings-save"):
             self.workers.cancel_group(self, group)
         self.close_agent_settings_chain()
@@ -161,41 +221,83 @@ class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
         self._scope_header.update(scope.label)
 
     def clear_sections(self) -> None:
-        self._drawn, self._forms, self._agent_hosts = [], [], []
-        self._sections.remove_children()
+        self._drawn, self._section_entries, self._forms, self._agent_hosts = [], [], [], []
+        if self._sections.is_mounted:
+            self._sections.remove_children()
 
-    def open_section(self, title: str) -> None:
-        self._drawn.append((title, []))
+    def open_section(self, section: DeclaredSettingsSection, *, index: int = 0) -> None:
+        self._drawn.append((section, index, [], []))
 
     def draw_tree_part(self, field: DeclaredField) -> None:
         form = SectionFormView(field.state, ObjectFieldView.of(field.state, field.path.value))
         self._forms.append(form)
-        self._drawn[-1][1].append(form)
+        self._drawn[-1][2].append(form)
+        self._drawn[-1][3].append(form)
 
     def draw_agent_part(self) -> None:
-        host = containers.VerticalGroup(*self.agent_widgets())
-        self._agent_hosts.append(host)
-        self._drawn[-1][1].append(host)
+        widgets, agent_forms = self.agent_widgets()
+        host = containers.VerticalGroup(*widgets)
+        section_forms = self._drawn[-1][3]
+        self._agent_hosts.append((host, section_forms, agent_forms))
+        self._drawn[-1][2].append(host)
+        section_forms.extend(agent_forms)
 
-    def agent_widgets(self) -> tuple[Widget, ...]:
+    def agent_widgets(self) -> tuple[tuple[Widget, ...], list[SectionFormView]]:
         state = self.agent_state()
         if state is None:
-            return (Static(self.agent_text, markup=False),)
-        forms = tuple(SectionFormView(state, [ObjectFieldView.from_field(group)])
-                      for group in self.agent_groups())
+            return (Static(self.agent_text, markup=False),), []
+        forms = [
+            SectionFormView(
+                state,
+                [ObjectGroupView(group, on_reset=partial(self.reset_agent_group, group))],
+            )
+            for group in self.agent_groups()
+        ]
         self._forms.extend(forms)
-        return forms
+        return tuple(forms), forms
 
     def sections_drawn(self) -> None:
-        self._sections.mount_all(SettingsSection(*parts, title=title, collapsed=self.section_collapsed(title))
-                                 for title, parts in self._drawn)
+        entries = []
+        for section, index, parts, section_forms in self._drawn:
+            reset_all = ResetAllButton(section.title, partial(self.reset_section, section))
+            widget = SettingsSection(
+                *parts,
+                title=section.title,
+                collapsed=self.section_collapsed(section.title, index=index),
+                header_control=reset_all,
+            )
+            entries.append((widget, section, index, section_forms))
+        self._section_entries = entries
+        if self._sections.is_mounted:
+            self._sections.mount_all(widget for widget, _section, _index, _forms in entries)
 
-    def agent_settings_changed(self) -> None:
-        for host in self._agent_hosts:
-            replaced = set(host.children)
-            self._forms = [form for form in self._forms if form not in replaced]
+    def apply_section_filter(self, term: str) -> None:
+        for widget, section, index, section_forms in self._section_entries:
+            title_matched = bool(term) and term in section.title.lower()
+            form_term = "" if title_matched else term
+            matched = not term or title_matched
+            for form in section_forms:
+                form.filter(form_term)
+                if term and any(part.display for part in form.parts):
+                    matched = True
+            widget.show_filtered(
+                visible=matched,
+                force_expanded=bool(term),
+                saved_collapsed=self.section_collapsed(section.title, index=index),
+            )
+
+    def rebuild_agent_part(self) -> None:
+        updated_hosts = []
+        for host, section_forms, previous_forms in self._agent_hosts:
+            previous = set(previous_forms)
+            self._forms = [form for form in self._forms if form not in previous]
+            section_forms[:] = [form for form in section_forms if form not in previous]
             host.remove_children()
-            host.mount_all(self.agent_widgets())
+            widgets, new_forms = self.agent_widgets()
+            section_forms.extend(new_forms)
+            host.mount_all(widgets)
+            updated_hosts.append((host, section_forms, new_forms))
+        self._agent_hosts = updated_hosts
 
     def finish(self) -> None:
         for form in self._forms:

@@ -24,7 +24,7 @@ import traceback
 from collections.abc import Iterator
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QFont, QGuiApplication
+from PySide6.QtGui import QFont, QGuiApplication, QSurfaceFormat
 from PySide6.QtWidgets import QApplication
 
 from toad import paths
@@ -205,10 +205,26 @@ def fonts_in_points() -> None:
             QApplication.setFont(in_points(font), name)
 
 
+def configure_surface_format() -> None:
+    """Configure Android's default `QSurfaceFormat` for opaque, non-blocking 120 Hz frames.
+
+    Android's SurfaceFlinger composites at VSync via triple-buffered BufferQueue and never
+    tears, whereas `eglSwapInterval(1)` stalls the Qt main thread ~7 ms inside `eglSwapBuffers`
+    every frame and aliases with `QUnifiedTimer` down to 35-48 FPS. Requesting `swapInterval=0`
+    and `alphaBufferSize=0` lets opaque windows submit frames without VSync blocking, use
+    `QImage::Format_RGB32` (skipping per-frame transparent clears), and composite without
+    full-screen alpha blending."""
+    surface = QSurfaceFormat.defaultFormat()
+    surface.setSwapInterval(0)
+    surface.setAlphaBufferSize(0)
+    QSurfaceFormat.setDefaultFormat(surface)
+
+
 def main() -> None:
     FatalTrace.enabled()  # before Qt: a native crash anywhere after this leaves every thread's stack
     _install_excepthook()
     whole_pixel_ratio()
+    configure_surface_format()
     # Qt's accessibility bridge is switched off by the APK's activity before Qt's layout
     # exists (tools/android/keepalive ToadActivity.onCreate sets QT_ANDROID_DISABLE_ACCESSIBILITY):
     # Qt reads it from Java while the activity is created, before this Python runs.

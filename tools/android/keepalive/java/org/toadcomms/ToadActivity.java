@@ -70,9 +70,22 @@ public class ToadActivity extends PythonActivity {
 
     /** Highest refresh rate available at the current display resolution (120 Hz on Pixel 8a). */
     private float targetRefreshRate = 0f;
+    private float lastReportedRefreshRate = 0f;
     private boolean surfaceLayoutListenerAttached = false;
     private final java.util.Set<SurfaceView> hookedSurfaceViews =
             java.util.Collections.newSetFromMap(new java.util.WeakHashMap<SurfaceView, Boolean>());
+
+    private void writeDisplayRefreshHz(float hz) {
+        if (hz <= 0f || hz == lastReportedRefreshRate) {
+            return;
+        }
+        lastReportedRefreshRate = hz;
+        java.io.File file = new java.io.File(getCacheDir(), "display_refresh_hz");
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(file)) {
+            out.write(Float.toString(hz).getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        } catch (java.io.IOException ignored) {
+        }
+    }
 
     private Display currentDisplay() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -151,6 +164,7 @@ public class ToadActivity extends PythonActivity {
             }
         }
         targetRefreshRate = best.getRefreshRate();
+        writeDisplayRefreshHz(targetRefreshRate);
         WindowManager.LayoutParams lp = getWindow().getAttributes();
         boolean changed = false;
         if (lp.preferredDisplayModeId != best.getModeId()) {

@@ -8,14 +8,13 @@ from __future__ import annotations
 
 import json
 from abc import abstractmethod
-from collections.abc import Callable, Iterable, Iterator
-from functools import partial
+from collections.abc import Iterable, Iterator
 from typing import ClassVar
 
 from agent_comms.nominal.field_codec import FieldCodec
 from toad.sourced_state import ObjectSettingField
 
-from formbridge.forms.declared_fields import DeclaredField, DeclaredViews, FormPage, form_pages
+from formbridge.forms.declared_fields import DeclaredField, DeclaredViews
 from formbridge.forms.form_following import FollowedFieldView, FollowedValueView, FollowingForm
 from formbridge.forms.parameter_form_service import ParameterFormService
 from formbridge.forms.value_editing import ControlConstruction, LineEditing, SelectEditing, ValueEditing
@@ -280,18 +279,6 @@ class FieldForm(FollowingForm):
     def whole(cls, state: ObjectState):
         """Every shown field of the state on one form."""
         return cls(state, cls.field_family.of(state))
-
-    @classmethod
-    def pages(cls, state: ObjectState) -> dict[FormPage, Callable[[], FieldForm]]:
-        """Each page the top-level fields declare, in declaration order, and how to build its
-        form: a page's views are built when it is shown (`LazyPages`), not when it is listed."""
-        shown = {field.path: (parameter, field) for parameter, field in cls.field_family.shown(state)}
-        return {page: partial(cls.page_form, state, tuple(shown[path] for path in paths))
-                for page, paths in form_pages(state, shown).items()}
-
-    @classmethod
-    def page_form(cls, state: ObjectState, shown: tuple[tuple, ...]) -> FieldForm:
-        return cls(state, [cls.field_family.part(field) for field in shown])
 
     def filter(self, term: str) -> None:
         self.filter_parts(term)

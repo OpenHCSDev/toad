@@ -639,7 +639,7 @@ class WireSource(MroProjection[SourceObservation], BusQueueSource, ConversationS
     fixed_core: CoreAccess | None = field(default=None, kw_only=True)
     fragments: type[EvidencedFragment] = field(kw_only=True)
     tail_limit: int = 20
-    page_limit: int = 40
+    page_limit: int = 80
 
     @property
     def core(self) -> CoreAccess:

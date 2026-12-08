@@ -70,18 +70,18 @@ class PresentationBudget:
     satisfy a widget budget.
     """
 
-    max_items: Annotated[int, gt] = 24
-    batch_items: Annotated[int, gt] = 12
+    max_items: Annotated[int, gt] = 64
+    batch_items: Annotated[int, gt] = 20
     first_paint_batch_items: Annotated[int, gt] = 4
-    reserve_batches: Annotated[int, ge] = 4
+    reserve_batches: Annotated[int, ge] = 6
     minimum_widgets: Annotated[int, gt] = 300
     widgets_per_row: Annotated[int, ge] = 10
-    buffer_viewports: Annotated[int, gt] = 5
+    buffer_viewports: Annotated[int, gt] = 8
     first_paint_viewports: Annotated[float, gt] = 1.25
     destination_pages: Annotated[int, gt] = 4
-    lookahead_seconds: Annotated[float, gt] = 2.0
+    lookahead_seconds: Annotated[float, gt] = 3.0
     delivery_safety_factor: Annotated[float, gt] = 3.0
-    scroll_idle_seconds: Annotated[float, gt] = 0.2
+    scroll_idle_seconds: Annotated[float, gt] = 0.4
 
     def __post_init__(self) -> None:
         for declaration in fields(self):
@@ -741,6 +741,10 @@ class HistoryPager(ResumesSource):
                     self._publish_arrivals(arrivals, continuing=continuing)
                 self.rows_published()
                 await self.remove_children(retired)
+            if self.pages and source.has_older(self.pages[0].prepared.page):
+                # Warm the first older transport page immediately after open so the
+                # reader's first upward flick never stalls on a cold remote round-trip.
+                self.read_ahead(partial(source.prepare_next, self.pages[0].prepared.page, OLDER_END))
             return True
 
     @property
@@ -1012,12 +1016,13 @@ class HistoryPager(ResumesSource):
             # Speculation warms the same scoped runtime entry as the next
             # foreground request; it does not copy decoded pages into a widget.
             window.lookahead.demand.prepare_ahead(window.lookahead, self, staged.page, end)
-            # Prepare a responsive 2-viewport chunk before mounting so new rows land above a
-            # fast phone fling immediately instead of hoarding an entire 40-message page across
-            # multiple worker waves while the reader hits scroll_y == 0. Remaining messages in
-            # the fetched page extend locally (`local=True`) on the next frame while
-            # `prepare_ahead` prefetches the next transport page in parallel.
-            edge_chunk = max(1, missing) if followed_end else max(1, window.viewport_rows) * 2
+            # Mount 3-4 viewports per pass so fast phone flings build generous runway
+            # without stalling on a full 80-message page or thrashing every 2 viewports.
+            if followed_end:
+                edge_chunk = max(1, missing)
+            else:
+                vp = max(1, window.viewport_rows)
+                edge_chunk = max(vp * 3, min(max(1, missing), vp * 4))
             await staged.prepare_rows(
                 self, current, target=self, selected=self.selected_categories, end=end,
                 boundary=end.edge_boundary(edge, local, staged),
@@ -1236,7 +1241,10 @@ class PreparationDemand(ABC):
         """Only a bounded destination counts the pages its request read."""
 
     def prepare_ahead(self, preparation: DirectionalPreparation, history: HistoryPager, page, end: PageEnd) -> None:
-        """Only measured movement speculates beyond its current destination."""
+        """Warm the adjacent transport page off the UI loop whenever this intent accepts `end`
+        so stationary runway fills and fast flings alike overlap network I/O with rendering."""
+        if self.accepts_result(end):
+            history.read_ahead(partial(history.page_source.prepare_next, page, end))
 
     def destination_painted(self) -> PreparationDemand:
         return self
@@ -1285,10 +1293,6 @@ class MovingPreparation(PreparationDemand):
 
     def accepts_result(self, end: PageEnd) -> bool:
         return end.accepts_velocity(self.velocity)
-
-    def prepare_ahead(self, preparation: DirectionalPreparation, history, page, end: PageEnd) -> None:
-        if self.accepts_result(end):
-            history.read_ahead(partial(history.page_source.prepare_next, page, end))
 
 
 @dataclass

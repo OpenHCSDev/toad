@@ -983,6 +983,9 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
         self._painted_geometry_revision = -1
         self._estimating = False
         self._scroll_cover_cache: tuple[QRect, list[QRect], list[QRect], QRect, QRegion | None] | None = None
+        self._defer_splice_repaint = False
+        self._splice_needs_repaint = False
+        self._last_scroll_direction = -1
         self.viewport().setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
 
     @property
@@ -1092,7 +1095,50 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
             self._dirty_offset_from = head
         self._geometry_revision += 1
         self._layout_pending = True
-        self.viewport().update()
+        if self._defer_splice_repaint:
+            self._splice_needs_repaint = True
+        else:
+            self.viewport().update()
+
+    @contextmanager
+    def _deferring_splice_repaint(self) -> Iterator[None]:
+        """Defer viewport invalidation across a splice + layout + scroll-compensation pass so
+        purely off-screen prepends above the viewport keep GPU-blitted pixels intact."""
+        was_deferring = self._defer_splice_repaint
+        self._defer_splice_repaint = True
+        self._splice_needs_repaint = False
+        try:
+            yield
+        finally:
+            self._defer_splice_repaint = was_deferring
+
+    def visible_geometry_snapshot(self) -> tuple[tuple[object, int, int], ...]:
+        """Return `(fragment.key, viewport_y, height)` for every row intersecting the viewport."""
+        fragments = self.model_rows.fragments
+        count = len(fragments)
+        if count == 0 or len(self._heights) != count:
+            return ()
+        vp_h = self.viewport().height()
+        if vp_h <= 0:
+            return ()
+        self._ensure_offsets()
+        scroll_y = self.verticalScrollBar().value()
+        total_h = self._offsets[count]
+        if scroll_y >= total_h:
+            return ()
+        first = max(0, bisect_right(self._offsets, max(0, scroll_y)) - 1)
+        last = min(count - 1, bisect_right(self._offsets, min(total_h - 1, scroll_y + vp_h - 1)) - 1)
+        out: list[tuple[object, int, int]] = []
+        for row in range(first, last + 1):
+            h = self._heights[row]
+            if h <= 0:
+                continue
+            y = self._offsets[row] - scroll_y
+            if y >= vp_h:
+                break
+            if y + h > 0:
+                out.append((fragments[row].key, y, h))
+        return tuple(out)
 
     def _rows_data_changed(self, indices: list[int]) -> None:
         self.rows.mark_rows_changed(iter(indices))
@@ -1364,6 +1410,9 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
         return rect
 
     def scrollContentsBy(self, dx: int, dy: int) -> None:  # noqa: N802 - Qt virtual method name
+        if dy != 0:
+            # dy > 0 scrolls content downward (revealing older rows above the viewport -> -1).
+            self._last_scroll_direction = -1 if dy > 0 else 1
         viewport = self.viewport()
         if self._painted_geometry_revision != self._geometry_revision or self.has_active_arrivals:
             viewport.update()
@@ -1478,6 +1527,10 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
                         uncovered = uncovered.subtracted(QRegion(rect))
                     if uncovered.subtracted(dirty).isEmpty():
                         self._painted_geometry_revision = self._geometry_revision
+        self.after_paint()
+
+    def after_paint(self) -> None:
+        """Hook invoked after `paintEvent` finishes; subclasses may warm off-screen tiles."""
 
     def resizeEvent(self, event) -> None:  # type: ignore[override]
         width_changed = event.size().width() != event.oldSize().width()

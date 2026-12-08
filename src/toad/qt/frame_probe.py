@@ -59,7 +59,9 @@ from PySide6.QtGui import QFontMetricsF, QImage
 from PySide6.QtWidgets import QApplication, QWidget
 
 from toad import paths
+from toad.client import platform as toad_platform
 from toad.frame_work import FrameWork
+from toad.qt.widget_animation import qt_animation_interval_ms
 from toad.stack_sampler import StackSampler
 
 
@@ -190,10 +192,12 @@ class FrameProbe(QObject):
         pixels = "none" if painted is None else (
             f"{painted.format().name if isinstance(painted, QImage) else type(painted).__name__} "
             f"depth={painted.depth()} {painted.width()}x{painted.height()}")
+        effective_hz = toad_platform.host.display_refresh_rate(screen.refreshRate())
         return (f"display window={type(window).__name__} {window.width()}x{window.height()} "
                 f"ratio={window.devicePixelRatioF():.3f} logical_dpi={screen.logicalDotsPerInch():.1f} "
                 f"font={window.font().pointSizeF():.1f}pt/{QFontMetricsF(window.font()).height():.2f}px "
-                f"screen={screen.refreshRate():.0f}Hz depth={screen.depth()} "
+                f"screen={effective_hz:.0f}Hz(qt={screen.refreshRate():.0f}Hz) "
+                f"qt_anim_ms={qt_animation_interval_ms()} depth={screen.depth()} "
                 f"surface={handle.surfaceType().name} swap_interval asked={asked.swapInterval()} got={got.swapInterval()} "
                 f"rgba={got.redBufferSize()}/{got.greenBufferSize()}/{got.blueBufferSize()}/{got.alphaBufferSize()} "
                 f"backing_store={pixels}")

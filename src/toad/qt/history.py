@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 from abc import ABC, abstractmethod
+from bisect import bisect_right
 
 import shiboken6
 from collections import OrderedDict, deque
@@ -646,6 +647,81 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         document.documentLayout().draw(drawing, context)
         drawing.restore()
 
+    def _rasterize_tile(
+        self,
+        document: QTextDocument,
+        palette: QPalette,
+        left: int,
+        top: int,
+        width: int,
+        height: int,
+        ratio: float,
+        img_format: QImage.Format,
+        bg_color: QColor,
+    ) -> QImage:
+        """Rasterize one `(left, top, width, height)` tile of `document` into a 1:1 physical-pixel
+        backing-store-matched `QImage`."""
+        picture = QImage(
+            max(1, ceil(width * ratio)),
+            max(1, ceil(height * ratio)),
+            img_format,
+        )
+        picture.fill(bg_color)
+        drawing = QPainter(picture)
+        if ratio != 1.0:
+            drawing.scale(ratio, ratio)
+        self._paint_tile_document(drawing, palette, document, left, top, width, height)
+        drawing.end()
+        return picture
+
+    def prewarm_row_tiles(
+        self,
+        fragment: HistoryFragment,
+        font: QFont,
+        width: int,
+        row_h: int,
+        ratio: float,
+        img_format: QImage.Format,
+        bg_hex: str,
+        bg_color: QColor,
+        palette: QPalette,
+        *,
+        from_bottom: bool,
+        deadline: float,
+    ) -> bool:
+        """Pre-rasterize cached `QImage` tiles for one prepared off-screen row until `deadline`.
+        Returns True when every tile of `fragment` is warm, False when `deadline` expired."""
+        if not fragment.has_blocks or row_h <= 0:
+            return True
+        document = self.final_document_for(fragment, font, width)
+        if document is None:
+            return True
+        rect_w = max(width, self.hinted_width(self.preparation_key_for(fragment, font, width), width))
+        look = (rect_w, row_h, ratio, bg_hex, img_format)
+        row_id = id(document)
+        tile_h = self.TILE
+        tile_w = self.TILE_X
+        y_count = (row_h + tile_h - 1) // tile_h
+        x_count = (rect_w + tile_w - 1) // tile_w
+        y_indices = range(y_count - 1, -1, -1) if from_bottom else range(y_count)
+        pictures_kept = self.pictures.kept
+        for tile_y in y_indices:
+            top = tile_y * tile_h
+            height = min(tile_h, row_h - top)
+            for tile_x in range(x_count):
+                left = tile_x * tile_w
+                w = min(tile_w, rect_w - left)
+                tile_key = (row_id, tile_y, tile_x)
+                if pictures_kept(tile_key, look, document) is not None:
+                    continue
+                if monotonic() >= deadline:
+                    return False
+                picture = self._rasterize_tile(
+                    document, palette, left, top, w, height, ratio, img_format, bg_color,
+                )
+                self.pictures.keep(tile_key, look, document, picture)
+        return True
+
     def _paint_document_direct(
         self,
         painter: QPainter,
@@ -849,23 +925,16 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
                 if picture is None:
                     if palette is None:
                         palette = device.palette() if device is not None else QPalette()
-                    picture = QImage(
-                        max(1, ceil(width * ratio)),
-                        max(1, ceil(height * ratio)),
-                        img_format,
-                    )
-                    picture.fill(bg_color)
-                    drawing = QPainter(picture)
-                    if ratio != 1.0:
-                        drawing.scale(ratio, ratio)
                     if document is not None:
-                        self._paint_tile_document(drawing, palette, document, left, top, width, height)
+                        target_doc = document
                     else:
                         if plain_doc is None:
                             plain_doc = self.new_document(font, self.layout_width(rect_w))
                             plain_doc.setPlainText(self.row_text(fragment))
-                        self._paint_tile_document(drawing, palette, plain_doc, left, top, width, height)
-                    drawing.end()
+                        target_doc = plain_doc
+                    picture = self._rasterize_tile(
+                        target_doc, palette, left, top, width, height, ratio, img_format, bg_color,
+                    )
                     self.pictures.keep(tile_key, look, document, picture)
                 if ratio != 1.0:
                     painter.drawImage(floor(draw_x * ratio), floor(draw_y * ratio), picture)
@@ -1850,6 +1919,10 @@ class QtHistoryWindow(
         self._tap_highlight_timer.setSingleShot(True)
         self._tap_highlight_timer.setInterval(self.tap_highlight.tap_flash_duration_ms)
         self._tap_highlight_timer.timeout.connect(self._clear_tap_highlight)
+        self._tile_prewarm_timer = QTimer(self)
+        self._tile_prewarm_timer.setSingleShot(True)
+        self._tile_prewarm_timer.setInterval(0)
+        self._tile_prewarm_timer.timeout.connect(self._prewarm_tile_slice)
         self.verticalScrollBar().valueChanged.connect(self.scrolled)
         self._scroll_frame_timer = QTimer(self)
         self._scroll_frame_timer.setTimerType(Qt.TimerType.PreciseTimer)
@@ -2364,10 +2437,84 @@ class QtHistoryWindow(
                                    for fragment in page.shown_fragments) + self.draft
                              + tuple(block.fragment() for block in self.live_blocks))
 
+    TILE_PREWARM_SLICE_SECONDS: ClassVar[float] = 0.003
+    """Hard per-tick UI budget for pre-rasterizing off-screen tiles ahead of scrolling."""
+
+    TILE_PREWARM_VIEWPORTS: ClassVar[float] = 1.5
+    """Viewport heights ahead of the visible area kept warm in `RowPictures`."""
+
+    def after_paint(self) -> None:
+        if not self.widget_gone and self.isVisible() and not self._tile_prewarm_timer.isActive():
+            self._tile_prewarm_timer.start()
+
+    def _prewarm_tile_slice(self) -> None:
+        """Rasterize off-screen `QImage` tiles in the current scroll direction within a tight
+        3 ms budget so newly scrolled-in rows blit directly from `RowPictures` instead of
+        running `QTextDocumentLayout::draw` synchronously inside `paintEvent`."""
+        if self.widget_gone or not self.isVisible():
+            return
+        fragments = self.model_rows.fragments
+        count = len(fragments)
+        if count == 0 or len(self._heights) != count:
+            return
+        vp = self._viewport
+        vp_w, vp_h = vp.width(), vp.height()
+        if vp_w <= 0 or vp_h <= 0:
+            return
+        self._ensure_offsets()
+        scroll_y = self._vbar.value()
+        total_h = self._offsets[count]
+        if total_h <= 0:
+            return
+        first = max(0, bisect_right(self._offsets, max(0, scroll_y)) - 1)
+        last = min(count - 1, bisect_right(self._offsets, min(total_h - 1, scroll_y + vp_h - 1)) - 1)
+        direction = self._last_scroll_direction
+        reach = int(vp_h * self.TILE_PREWARM_VIEWPORTS)
+        rows = range(first - 1, -1, -1) if direction < 0 else range(last + 1, count)
+        from_bottom = direction < 0
+        font = self.font()
+        ratio = vp.devicePixelRatioF()
+        img_format = BackingFormatWidget.from_optional(self).backing_image_format()
+        bg_hex, bg_color, _fg = self.rows._theme_colours()
+        palette = self.palette()
+        deadline = monotonic() + self.TILE_PREWARM_SLICE_SECONDS
+        covered = 0
+        for row in rows:
+            if covered >= reach:
+                return
+            h = self._heights[row]
+            if h <= 0:
+                continue
+            finished = self.rows.prewarm_row_tiles(
+                fragments[row], font, vp_w, h, ratio, img_format, bg_hex, bg_color, palette,
+                from_bottom=from_bottom, deadline=deadline,
+            )
+            if not finished:
+                if not self._tile_prewarm_timer.isActive():
+                    self._tile_prewarm_timer.start()
+                return
+            covered += h
+
     def show_pages(self) -> None:
-        """The rows as the pages show them now, laid out with the reader kept on their message."""
-        self.show_rows()
+        """The rows as the pages show them now, laid out with the reader kept on their message.
+        When rows prepend strictly above the viewport and layout compensation leaves every visible
+        row at identical screen coordinates, preserve `_painted_geometry_revision` so `scrollContentsBy`
+        keeps 100% GPU-blitted scrolling with zero full-viewport repaint."""
+        was_clean = (
+            not self.has_active_arrivals
+            and self._painted_geometry_revision == self._geometry_revision
+        )
+        before_visible = self.visible_geometry_snapshot() if was_clean else ()
+        with self._deferring_splice_repaint():
+            self.show_rows()
+            spliced = self._splice_needs_repaint
         self.request_reader_layout()
+        if was_clean and before_visible and self.visible_geometry_snapshot() == before_visible:
+            self._painted_geometry_revision = self._geometry_revision
+            if not self._tile_prewarm_timer.isActive():
+                self._tile_prewarm_timer.start()
+        elif spliced:
+            self.viewport().update()
 
     def request_reader_layout(self) -> None:
         """One prefix-sum layout now, keeping the reader on their message and answering the
@@ -2480,6 +2627,7 @@ class QtHistoryWindow(
         super().hideEvent(event)
         self.actively_scrolling = False
         self._settle_timer.stop()
+        self._tile_prewarm_timer.stop()
         self.rows._measure_timer.stop()
 
     def resizeEvent(self, event) -> None:  # type: ignore[override]

@@ -1,45 +1,27 @@
-"""The settings form: every setting the user may edit, one tab per declared page, searched by label."""
+"""Global Settings screen in Textual: the shared `SettingsProperties` page pinned to `GlobalSettingsScope()`."""
 
 from __future__ import annotations
 
 from collections import ChainMap
-from collections.abc import Iterable
 
+from agent_comms.registry.agent_settings_wire import GlobalSettingsScope
 from formbridge.key_declarations import TextEntryMode
-from textual import containers, events
+from textual import containers
 from textual.app import ComposeResult
-
-from textual.view import (
-    FILL,
-    WidgetView,
-)
-from textual.widgets import ContentSwitcher, Input, Tab, Tabs
-from toad.widgets.footer import ToadFooter
-from textual.geometry import Spacing
 from textual.color import Color
+from textual.geometry import Spacing
+from textual.view import WidgetView
 
-from toad.forms.presentation import PanelPresentation
+from toad.configured_view import SettingsProperties
+from toad.forms.form_view import ValueView
+from toad.forms.presentation import FormInput, FormModal, PanelPresentation
 from toad.screen_width import ScreenWidth
-from toad.form_family import SchemeChoosing
-from toad.settings_editing import SettingsEditing
-from toad.forms.editors import SelectEditor
-from toad.forms.form_view import FormView, ValueView
-import toad.forms.thread_model_editor as _thread_model_registration  # noqa: F401
-from toad.forms.presentation import FormInput, FormModal
 from toad.screens.modal import DismissibleScreen
 from toad.widget_actions import DismissAction, PriorityActions, WidgetAction
-from toad.setting_choices import SchemeName
-from toad.app_node import ToadNode
+from toad.widgets.footer import ToadFooter
 
 
-class SchemeEditor(SchemeChoosing, SelectEditor, ToadNode, shows=(SchemeName,)):
-    """A colour scheme's name, picked from the schemes the running app has (pywal's included)."""
-
-    def scheme_names(self) -> Iterable[str]:
-        return self.app.colours.schemes
-
-
-class SettingsPanel(WidgetView, containers.Vertical):
+class SettingsDrawer(WidgetView, containers.Vertical):
     """The side of the screen the settings are shown in."""
 
     height = None
@@ -49,19 +31,6 @@ class SettingsPanel(WidgetView, containers.Vertical):
     @property
     def width(self):
         return PanelPresentation.for_width(ScreenWidth(self.screen.horizontal_breakpoint)).panel_width()
-
-
-class SettingsSearch(WidgetView, containers.VerticalGroup):
-    """Stays above the settings while they scroll."""
-
-    dock = "top"
-    padding = Spacing(1, 0, 1, 0)
-
-
-class SettingsPages(WidgetView, ContentSwitcher):
-    """The page of settings whose tab is active; the others stay mounted and hidden."""
-
-    height = FILL
 
 
 class SettingsAction(WidgetAction, affix="Action"):
@@ -94,63 +63,43 @@ class DiscardAction(SettingsAction):
 
 
 class SettingsScreen(
-    SettingsEditing,
     PriorityActions,
     FormModal[None],
     DismissibleScreen[None],
     actions=(SettingsAction,),
     scopes={PriorityActions: (DismissAction,)},
 ):
+    """App-level Global Settings drawer backed by the one shared `SettingsProperties` page."""
+
     align_horizontal = "right"
     align_vertical = "top"
 
     def __init__(self) -> None:
         super().__init__()
-        self.search = FormInput(placeholder="Search settings")
-        self.build_pages()
-        # The page switcher keeps every page mounted (hidden while another is shown), so
-        # every page is shown, and built, as the screen composes.
-        for number, page in enumerate(self.listed):
-            self.page(page).id = f"settings-page-{number}"
-        self.listen(Tabs.TabActivated, self.page_chosen)
-        self.search.listen(Input.Changed, self.searched)
-        self.listen(events.Mount, self.opened)
-        self.listen(events.Unmount, self.closed)
+        self.settings_panel = SettingsProperties(app=self.app, scope=GlobalSettingsScope())
 
     def compose(self) -> ComposeResult:
-        with SettingsPanel():
-            with SettingsSearch():
-                yield self.search
-            yield Tabs(*(Tab(page.title, id=form.id) for page, form in self.pages.items()))
-            with SettingsPages(initial=next(iter(self.pages.values())).id):
-                yield from self.pages.values()
+        with SettingsDrawer():
+            yield self.settings_panel
         yield ToadFooter()
 
-    @classmethod
-    def form_type(cls):
-        return FormView
-
-    def opened(self, event: events.Mount) -> None:
-        self.start_editing()
-
-    def closed(self, event: events.Unmount) -> None:
-        self.stop_editing()
+    @property
+    def search(self) -> FormInput:
+        return self.settings_panel.search
 
     @property
     def values(self) -> ChainMap[str, ValueView]:
-        """Every single-value view on every page, by dotted path."""
-        return ChainMap(*(form.values for form in self.pages.values()))
+        """Every single-value view across every section on the page, by dotted path."""
+        return self.settings_panel.values
 
-    def page_chosen(self, message: Tabs.TabActivated) -> None:
-        message.stop()
-        self.query_one(SettingsPages).current = message.tab.id
+    def discard(self) -> None:
+        self.settings_panel.discard()
 
-    def searched(self, message: Input.Changed) -> None:
-        message.stop()
-        self.filter_pages(message.value)
+    def finish(self) -> None:
+        self.settings_panel.finish()
 
     def dismiss_control(self) -> None:
         """Leave with every edit sent; the settings are saved once the screen is gone."""
-        self.finish()
+        self.settings_panel.finish()
         super().dismiss_control()
 
