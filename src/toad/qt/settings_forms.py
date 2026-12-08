@@ -43,17 +43,6 @@ from toad.qt.sidebar_panel import QtSidebarPanelFrame
 from toad.sourced_state import SourcedState, SourcedStateWording
 
 
-def _app_color_scheme(app, renderer=None) -> ColorScheme:
-    """Resolve the active ``ColorScheme`` from the Qt app's theme manager or line renderer."""
-    theme = getattr(app, "theme", None)
-    if theme is not None and getattr(theme, "color_scheme", None) is not None:
-        return theme.color_scheme
-    scheme = getattr(renderer, "scheme", None)
-    if scheme is not None:
-        return ColorScheme.from_theme(scheme)
-    return WidgetTheme.from_optional(None).scheme
-
-
 def object_form(state: ObjectState, path: str = "",
                 wording: PlaceholderWording = DEFAULT_WORDING,
                 *, exclude_params: list[str] | None = None,
@@ -77,18 +66,18 @@ def sourced_form(state: SourcedState, path: str = "",
                  color_scheme: ColorScheme | None = None) -> ParameterFormManager:
     """A settings state's form whose labels each name where the value comes from, and whose
     unset fields preview the value they inherit; fields not admitted by this scope are omitted."""
-    visual_scope = getattr(state, "visual_scope_id", state.scope_id) if scope_id is None else scope_id
+    visual_scope = state.visual_scope_id if scope_id is None else scope_id
     return object_form(state, path, SourcedStateWording(),
                        exclude_params=state.excluded_fields(path) or None,
                        scope_id=visual_scope,
                        color_scheme=color_scheme)
 
 
-def finish_typing(form: QWidget | None) -> None:
+def finish_typing(form: QWidget) -> None:
     """Commit text still being typed into a form: its field loses focus, which is when each
     of OpenHCS's editors commits."""
     focused = QApplication.focusWidget()
-    if form is not None and focused is not None and form.isAncestorOf(focused):
+    if focused is not None and form.isAncestorOf(focused):
         focused.clearFocus()
 
 
@@ -135,7 +124,7 @@ class QtSessionProperties(SessionSettingsPanel, QtScrolledPage, metaclass=PyQtWi
             return
         self._form = object_form(
             self._state,
-            color_scheme=_app_color_scheme(getattr(self.view, "app", None)),
+            color_scheme=self.view.app.theme.color_scheme,
         )
         self.column.addWidget(self._form, 1)
         self._state.on_state_changed(self._selected)
@@ -145,7 +134,8 @@ class QtSessionProperties(SessionSettingsPanel, QtScrolledPage, metaclass=PyQtWi
             self.view.publish_core(event)
 
     def finish(self) -> None:
-        finish_typing(self._form)
+        if self._form is not None:
+            finish_typing(self._form)
 
     def release_page(self) -> None:
         if self._subscription is not None:
@@ -199,7 +189,11 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
         self._page_ready = True
 
     def _color_scheme(self) -> ColorScheme:
-        return _app_color_scheme(self._settings_app, self._renderer)
+        if self._settings_app is not None:
+            return self._settings_app.theme.color_scheme
+        if self._renderer is not None:
+            return ColorScheme.from_theme(self._renderer.scheme)
+        return WidgetTheme.from_optional(None).scheme
 
     def _on_theme_changed(self) -> None:
         if self._renderer is not None:

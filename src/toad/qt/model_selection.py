@@ -44,6 +44,7 @@ from toad.client.model_selection import (
     ThreadModelState,
 )
 from toad.qt.presented_window import PresentedWindow
+from toad.qt.qt_types import UnitTask
 from toad.qt.thread_view import DeferredModelPicker
 from toad.widget_contracts import DismissibleContract, SubmitsContract
 
@@ -95,7 +96,7 @@ class QtModelSelection(
         self._on_connect = on_connect
         super().__init__(parent)
         self.init_model_selection()
-        self._recents_task: asyncio.Task[None] | None = None
+        self._recents_task: UnitTask | None = None
         self.search_input = QLineEdit(self)
         self.search_input.setPlaceholderText(f"Search {self.choice_name} or providers…")
         self.search_input.setClearButtonEnabled(True)

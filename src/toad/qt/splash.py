@@ -14,6 +14,7 @@ from ui_theme.scheme import BackgroundColour, ColourScheme, MutedColour, Primary
 
 from toad.qt.banner import Banner
 from toad.qt.glyph_fonts import install_glyph_fonts
+from toad.qt.qt_types import as_qwidget
 
 
 class QtSplash(QWidget):
@@ -57,9 +58,12 @@ class StepAside(QObject):
         super().__init__(application)
         self.splash = splash
 
+    def _is_other_window(self, watched: QObject) -> bool:
+        widget = as_qwidget(watched)
+        return widget is not None and widget.isWindow() and widget is not self.splash
+
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        if (event.type() == QEvent.Type.Show and isinstance(watched, QWidget)
-                and watched.isWindow() and watched is not self.splash):
+        if event.type() == QEvent.Type.Show and self._is_other_window(watched):
             QApplication.instance().removeEventFilter(self)
             self.splash.close()
             self.splash.deleteLater()

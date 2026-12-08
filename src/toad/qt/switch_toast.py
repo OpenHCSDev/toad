@@ -22,6 +22,7 @@ from toad.client.switch_toast import (
     ToastRunRole,
 )
 from toad.motion import TransitionTarget
+from toad.qt.qt_types import UnitTask
 from toad.qt.widget_animation import WidgetAnimation
 
 
@@ -62,7 +63,7 @@ class QtSwitchToast(TabSwitchToast, QWidget):
         self._card_cache: tuple[tuple[int, int, int, float], QImage] | None = None
         self._amount: float = 0.0
         self._swell: ToastSwell | None = None
-        self._wait_task: asyncio.Task[None] | None = None
+        self._wait_task: UnitTask | None = None
         self._target_view: object | None = None
         self.hide()
 

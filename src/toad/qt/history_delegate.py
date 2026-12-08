@@ -31,9 +31,10 @@ from toad.patch import PREFORMATTED
 from toad.qt.lines import MeasuredSummaryFit, QtLineRenderer
 from toad.qt.row_tiles import (
     ABSENT_DIRECT_PAINT_CLIP,
-    BackingFormatWidget,
     DirectPaintClip,
     RowPictures,
+    painter_backing_format,
+    resolve_backing_format,
 )
 from toad.qt.row_worker import (
     PreparedOnFill,
@@ -740,7 +741,11 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         if cached_fmt is not None and cached_fmt[0] == dev_id and cached_fmt[1] == wid_id:
             img_format = cached_fmt[2]
         else:
-            img_format = BackingFormatWidget.resolve(device, painter)
+            img_format = (
+                resolve_backing_format(device, painter)
+                if device is not None
+                else painter_backing_format(painter)
+            )
             self._backing_format_cache = (dev_id, wid_id, img_format)
         bg_hex, bg_color, fg_color = self._theme_colours()
         layout_w = self.layout_width(viewport_width) if viewport_width else 0

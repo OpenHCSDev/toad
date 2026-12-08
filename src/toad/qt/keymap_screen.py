@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QVBoxLayout,
 )
-from toad.qt.window import QtToadApp
+from toad.client.application import ClientApplication
 from ui_theme.scheme import (
     BackgroundColour,
     BlockCursorBackgroundColour,
@@ -44,7 +44,7 @@ class QtKeymapScreen(PresentedWindow, KeymapBrowsing, QDialog):
     """Modal keymap browser: heading, search, focus filter, the action × mode table,
     the selection's summary, the keys field with Apply/Reset/Close, and a status line."""
 
-    def __init__(self, app: QtToadApp, focused: frozenset[KeyInvocationId]) -> None:
+    def __init__(self, app: ClientApplication, focused: frozenset[KeyInvocationId]) -> None:
         super().__init__(app)
         self.app = app
         self.setWindowTitle("Keyboard shortcuts")

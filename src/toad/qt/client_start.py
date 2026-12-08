@@ -29,6 +29,7 @@ from toad.qt.finger_press import FingerPress
 from toad.qt.finger_scrolling import FingerScrollGesture, FingerScrolling
 from toad.qt.frame_probe import FrameProbe
 from toad.qt.menu import QtChoiceBox
+from toad.qt.qt_types import UnitFuture
 from toad.qt.window import QtToadApp
 from toad.render_processes import RenderProcessPool
 from toad.work_preparation import PreparationRuntime
@@ -72,7 +73,7 @@ async def serve(connection: CoreConnection, project: Checkout, scheme: ColourSch
     QApplication.event (zero application-wide event filter overhead) and completes `asked`."""
     app = await open_app(connection, project, scheme, agent, opening)
     application = QApplication.instance()
-    asked: asyncio.Future[None] = asyncio.get_running_loop().create_future()
+    asked: UnitFuture = asyncio.get_running_loop().create_future()
 
     def ask() -> None:
         if not asked.done():

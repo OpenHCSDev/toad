@@ -40,6 +40,7 @@ from pyqt_reactive.widgets.virtual_rows import PendingRow, RowFormatting, RowPre
 
 from toad.qt.application_state import settled_states
 from toad.arrivals import SETTLED_ARRIVAL, ViewportArrivalState
+from toad.qt.qt_types import as_qwidget
 from toad.qt.row_tiles import ABSENT_DIRECT_PAINT_CLIP, DirectPaintClip, HeldDirectPaintClip
 from toad.qt.tap_highlight import NO_TAP_HIGHLIGHT, TapHighlight
 
@@ -1243,12 +1244,13 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
         covers: list[QRect] = []
         opaque: list[QRect] = []
         for child in self.children():
-            if isinstance(child, QWidget) and child is not viewport and child.isVisible():
-                geo = child.geometry()
+            widget = as_qwidget(child)
+            if widget is not None and widget is not viewport and widget.isVisible():
+                geo = widget.geometry()
                 if geo.intersects(area):
                     rect = geo.intersected(area).translated(-top_left)
                     covers.append(rect)
-                    if child.testAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent):
+                    if widget.testAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent):
                         opaque.append(rect)
         return covers, opaque
 

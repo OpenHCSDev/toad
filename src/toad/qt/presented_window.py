@@ -180,11 +180,15 @@ class PresentedWindow:
         """Optional `(input_widget, results_list)` pair whose Up/Down/Escape keys navigate the list."""
         return None
 
+    def _follows_host_geometry(self, watched: QObject, event: QEvent) -> bool:
+        if watched is not self._presentation_host or not self.isVisible():
+            return False
+        return event.type() in (QEvent.Type.Resize, QEvent.Type.Move)
+
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 (Qt override)
         """The app window resized or turned while this window shows: place it again.
         Dialogs exposing `filter_list_controls()` also route Up/Down/Escape from their input."""
-        if (watched is self._presentation_host and self.isVisible() and self._presentation is not None
-                and event.type() in (QEvent.Type.Resize, QEvent.Type.Move)):
+        if self._presentation is not None and self._follows_host_geometry(watched, event):
             self._presentation.place(self, watched)
         controls = self.filter_list_controls()
         if controls is not None and watched is controls[0] and event.type() == QEvent.Type.KeyPress:

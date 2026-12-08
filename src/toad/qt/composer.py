@@ -105,6 +105,7 @@ from toad.qt.prompt_stack import QtInfoBar
 from toad.slash_command import SlashCommand
 from toad.slash_command_results import CommandMatch, SlashCommandResults
 from toad.qt.metrics import UiGap, delete_layout_widgets
+from toad.qt.qt_types import as_qimage
 from toad.qt.tap_flash import QtPushButton
 
 
@@ -708,6 +709,8 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtFocusHintSource):
 
     def focusOutEvent(self, event) -> None:
         super().focusOutEvent(event)
+        if self.composer.app._focused_editor is self:
+            self.composer.app._focused_editor = None
         self.composer.focus_changed(False)
 
     def tell_place(self) -> None:
@@ -743,6 +746,7 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtFocusHintSource):
 
     def focusInEvent(self, event) -> None:
         super().focusInEvent(event)
+        self.composer.app._focused_editor = self
         self._ensure_mode_attached()
         self.composer.focus_changed(True)
         # Only raise Android's soft keyboard on an explicit tap/click (MouseFocusReason),
@@ -838,7 +842,7 @@ class HeldPasteMimePayload(PasteMimePayload):
             return False
         if self.value.hasImage():
             data = self.value.imageData()
-            image = data if isinstance(data, QImage) else QImage(data)
+            image = as_qimage(data) or QImage(data)
             if not image.isNull():
                 owner._paste_qimage(image)
                 return True

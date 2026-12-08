@@ -29,7 +29,7 @@ from toad.core.projection import MroProjection
 from toad.link_opening import OpensLineLinks
 from toad.project_link import ExternalProjectLink, ProjectFileLink
 from toad.qt.lines import QtLineRenderer
-from toad.qt.row_tiles import BackingFormatWidget
+from toad.qt.row_tiles import resolve_backing_format
 from toad.qt.tap_highlight import (
     NO_TAP_HIGHLIGHT,
     HeaderTapHighlight,
@@ -335,7 +335,7 @@ class QtStickyHeader(HeaderPin, QWidget):
         if cached_fmt is not None and cached_fmt[0] == dev_id:
             img_format = cached_fmt[1]
         else:
-            img_format = BackingFormatWidget.resolve(self, painter)
+            img_format = resolve_backing_format(self, painter)
             self._backing_format_cache = (dev_id, img_format)
         key = (self._content_drawn, self.width(), self._full_height, dpr, bg_hex, img_format)
         image = self._pixmap_cache.get(key)

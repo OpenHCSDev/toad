@@ -204,10 +204,8 @@ class QtChangesPanel(ThreadSidebarPanelBody, ChangesPanelView, QWidget):
 
     def _core(self) -> object | None:
         access = self._app.coordination_access
-        if self._view is not None and getattr(self._view, "coordination_root", None):
-            observed = access.observing(self._view.coordination_root)
-            if observed is not None and observed.core is not None:
-                return observed.core
+        if self._view is not None and self._view.coordination_root:
+            return access.observing(self._view.coordination_root).core
         current = access.open_current()
         return current.core if current is not None else None
 

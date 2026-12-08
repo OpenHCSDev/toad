@@ -48,19 +48,22 @@ from __future__ import annotations
 
 import asyncio
 import gc
+import inspect
 import os
 import sys
 import threading
 import time
+import types
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QRect, Qt, QTimer
-from PySide6.QtGui import QFontMetricsF, QImage
+from PySide6.QtGui import QFontMetricsF
 from PySide6.QtWidgets import QApplication, QWidget
 
 from toad import paths
 from toad.client import platform as toad_platform
 from toad.frame_work import FrameWork
+from toad.qt.qt_types import qimage_format
 from toad.qt.widget_animation import qt_animation_interval_ms
 from toad.stack_sampler import StackSampler
 
@@ -189,9 +192,12 @@ class FrameProbe(QObject):
         screen, asked, got = handle.screen(), handle.requestedFormat(), handle.format()
         store = window.backingStore()
         painted = store.paintDevice() if store is not None else None
-        pixels = "none" if painted is None else (
-            f"{painted.format().name if isinstance(painted, QImage) else type(painted).__name__} "
-            f"depth={painted.depth()} {painted.width()}x{painted.height()}")
+        if painted is None:
+            pixels = "none"
+        else:
+            fmt = qimage_format(painted)
+            label = fmt.name if fmt is not None else type(painted).__name__
+            pixels = f"{label} depth={painted.depth()} {painted.width()}x{painted.height()}"
         effective_hz = toad_platform.host.display_refresh_rate(screen.refreshRate())
         return (f"display window={type(window).__name__} {window.width()}x{window.height()} "
                 f"ratio={window.devicePixelRatioF():.3f} logical_dpi={screen.logicalDotsPerInch():.1f} "
@@ -238,7 +244,11 @@ class FrameProbe(QObject):
     @staticmethod
     def named(what: object) -> str:
         """A coroutine's code or a callback's function, by its qualified name."""
-        return getattr(what, "co_qualname", None) or getattr(what, "__qualname__", None) or type(what).__name__
+        if isinstance(what, types.CodeType):
+            return what.co_qualname
+        if inspect.isroutine(what):
+            return what.__qualname__
+        return type(what).__name__
 
     def loop_line(self) -> str:
         """The span's costliest asyncio work: each coroutine's steps (or plain callback's
@@ -404,7 +414,8 @@ class TimedHandles:
         callback = handle._callback  # the handle's own record of what it runs
         task = getattr(callback, "__self__", None)
         if isinstance(task, asyncio.Task):
-            return getattr(task.get_coro(), "cr_code", task)
+            coro = task.get_coro()
+            return coro.cr_code if isinstance(coro, types.CoroutineType) else task
         return getattr(callback, "__func__", callback)
 
     @staticmethod

@@ -12,31 +12,39 @@ import asyncio
 import os
 
 import shiboken6
-from time import time
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import ClassVar
 from functools import partial
 from pathlib import Path
 
-from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.transport.request import CoreAccess
+from toad.qt.bus_switcher import QtBusSwitcher
+from toad.qt.keymap_screen import QtKeymapScreen
+from toad.qt.page import NonTranscriptPage, Page
+from toad.qt.metrics import UiGap, scaled_px
+from toad.qt.disclosure_tree import _scrollbar_qss
+from toad.qt.qt_types import UnitTask
+from toad.qt.sidebar_tree import (
+    ChannelActivitySidebar,
+    ConversationRow,
+    QtSidebarBuses,
+    Sidebar,
+)
+from toad.qt.team_board_screen import QtTeamBoardScreen
+import toad.qt.acp_tab  # noqa: F401 - registers QtNativeSessionEntry on QtSessionEntry
 from toad.qt.history_adapter import QtWireHistory
 from toad.qt.row_tiles import RowPictures
 
-from formbridge.operations import OperationKind
 from PySide6.QtCore import QFileSystemWatcher, QMargins, QPoint, QRect, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QKeySequence, QPalette, QScreen, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
-    QGridLayout,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
-    QPushButton,
     QScrollArea,
     QScrollBar,
     QScroller,
@@ -44,7 +52,6 @@ from PySide6.QtWidgets import (
     QAbstractSpinBox,
     QSpinBox,
     QStackedWidget,
-    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -58,10 +65,10 @@ from toad.client.hints import (
     PrimaryHint,
 )
 from toad.client.wire_pages import WireSource
-from toad.keymap import KeyInvocationId
-from toad.neovim_editing import HostsNeovim
-from toad.qt.finger_press import FingerPress, WatchedWindow
+from toad.qt.bus_address import BusAddress
+from toad.qt.finger_press import FingerPress
 from toad.qt.hints import QtHintOverlay
+from toad.qt.session_entry import QtSessionEntry
 from toad.qt.switch_toast import QtSwitchToast
 from toad.qt.mailbox_view import QtMailboxView
 from toad.qt.opening_view import QtOpeningSessionView
@@ -72,24 +79,16 @@ from pyqt_reactive.theming import ColorScheme
 
 from toad.client.theme_tones import InputPlaceholderToneColour, WorkspaceTabTones
 
-from toad.client.pending import ActionRunning, awaited
-from toad.app_core import CorePrewarm
 from toad.client.application import ACTIVE_PRESENCE, ApplicationPresence, ClientApplication
 from toad.qt.workspace_frame import QtWorkspaceFrame
 from ui_theme.clock import AnimationClock
-from toad.qt.widget_animation import DisplayScreen, frame_interval, sync_qt_animation_interval
-from toad.workspace_frame import WorkspaceFrame
+from toad.qt.widget_animation import frame_interval, sync_qt_animation_interval
 from toad.client.session_scope import NoConversationView
-from toad.client.application_actions import ApplicationAction, MenuActionRun, NewSessionAction
+from toad.client.application_actions import ApplicationAction, MenuActionRun
 from toad.client.bus_connect import BusConnectDecision
-from toad.client.bus_selection import BusAddressEntry, BusChoice, BusListing, BusPickerHost, TailnetAnswer
-from toad.client.bus_submission import SubmissionView
+from toad.client.bus_selection import BusChoice, BusListing, TailnetAnswer
 from toad.submission_queue import NoQueueSource, QueueSource
-from toad.client.connection import (
-    CoreConnection,
-    FailedObservation,
-    Observing,
-)
+from toad.client.connection import CoreConnection
 from toad.client.conversation import ConversationKind
 from toad.client.conversation_capabilities import ConversationSource
 from toad.client.history import WireView
@@ -100,22 +99,18 @@ from toad.client.platform import host
 from toad.client.line_blocks import MutedRole
 from toad.qt.banner import Banner
 from toad.client.welcome import WelcomeLocation
-from toad.client.referenced_core import ReferencedCore
 from toad.client.session_scope import NoSessionOrigin, SessionOrigin, SessionScope
-from toad.client.subscribers import SidebarSubscriber
-from toad.sidebar_contracts import GroupedSidebar
 from toad.client.tab_identity.kinds import CommsTab
 from toad.constants import WELCOME
 from toad.core import session_requests
 from toad.core.events import CoordinationObserved, ExternalTranscriptChanged, TabHistoryChanged
 from toad.launch_binding import AgentBinding, NoAgent
 from toad.launch_opening import LaunchOpening, NoLaunchOpening
-from toad.navigation_context import HomeNavigation, NavigationOwner
+from toad.navigation_context import NavigationOwner
 from toad.session_navigation import TabElement
 from toad.client.session_scope import HomeSessionOrigin
-from toad.client.sidebar_panels import PanelSpec
 from toad.navigation_context import ConversationViewNavigation
-from toad.navigation_target import HistoryRouted, NavigationTarget
+from toad.navigation_target import NavigationTarget
 from toad.qt.action_shortcuts import ActionKeys
 from toad.qt.application_state import settled_states
 from toad.qt.composer_strip import PeerThreadStrip
@@ -127,7 +122,6 @@ from toad.qt.host import QtCommsHost, ScreenWideWindow
 from toad.qt.message_search import QtMessageSearchDialog
 from toad.qt.settings_window import QtGlobalSettingsWindow
 from toad.qt.transcript_fragments import QtWireFragment
-from toad.menus import MenuCommand
 from toad.client.menu_entry import MenuEntry, strip_menu_markup as _strip_menu_markup_shared
 from toad.qt.menu import QtMenu, platform_input
 # Imported at load, not in open_transfer: this declares the Transfer members the shared
@@ -152,15 +146,13 @@ from toad.qt.placement import ThreadSettingsPane
 from toad.qt.side_bar import QtSideBar, QtWorkspaceChrome
 from toad.qt.interactive_dialog import QtInteractiveDialog
 from toad.qt.question import QtQuestion
-from toad.session_host import SessionEntries, SessionNavigator, WorkspaceViews
+from toad.session_host import SessionNavigator, WorkspaceViews
 from toad.sidebar_layout import CHANNELS_PANEL
 from toad.sidebar_placement import (
     ChannelsSidebarPlacement,
     SidebarPlacement,
     ThreadSidebarPlacement,
 )
-from toad.status_thread import StatusThread
-from toad.target_commands import TargetContext
 from toad.work_preparation import PreparationRuntime
 
 
@@ -201,34 +193,6 @@ class ObservedSource(ConversationSource):
 
 
 
-
-
-
-
-from toad.qt.page import NonTranscriptPage, Page  # re-export: callers already import Page from here
-from toad.qt.metrics import UiGap, scaled_px
-from toad.qt.sidebar_tree import (
-    ChannelActivitySidebar,
-    ConversationRow,
-    QtSidebarBuses,
-    Sidebar,
-    _scrollbar_qss,
-)
-
-
-class BusAddress(BusAddressEntry, QLineEdit):
-    """Where a reader types a machine to add by hand, under the welcome's Buses
-    (`BusAddressEntry`, the field Textual's picker inherits too)."""
-
-    def __init__(self, host: BusPickerHost) -> None:
-        super().__init__(placeholderText=self.address_placeholder)
-        self.returnPressed.connect(lambda: self.submit_address(host))
-
-    def typed_address(self) -> str:
-        return self.text()
-
-    def clear_address(self) -> None:
-        self.clear()
 
 
 
@@ -278,39 +242,6 @@ class Welcome(NonTranscriptPage, NoConversationView, QWidget):
     def workspace_navigation_owner(self, views):
         """Home navigates through the welcome's origin, as Textual's `WelcomeScreen` does."""
         return views.home_origin
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-class QtSessionEntry(SessionEntries):
-    """The Qt window's entry family."""
 
 
 class QtHistorySessionEntry(QtSessionEntry, HistorySessionEntry, shows=(CommsTab,)):
@@ -646,6 +577,8 @@ class QtToadApp(ClientApplication, LayoutFollower, HintHostSurface, QtWorkspaceF
         self._animation_timer.timeout.connect(self._tick_animation)
         self._animation_interval: float | None = None
         self._animations_paused = False
+        self._focused_editor: QWidget | None = None
+        self._global_settings_window: QtGlobalSettingsWindow | None = None
         self._layout_pending = False
         self._presence: ApplicationPresence = ACTIVE_PRESENCE
         self.animation_clock = AnimationClock(self._schedule_animation, enabled=animations_enabled())
@@ -655,7 +588,7 @@ class QtToadApp(ClientApplication, LayoutFollower, HintHostSurface, QtWorkspaceF
         # One background task per transfer kind, cancelled + replaced when the same
         # kind is submitted again (Qt analog of Textual's run_worker exclusive=True).
         # Populated by `start_transfer_task`; the dict is the live registry.
-        self._transfer_tasks: dict[type[Transfer], asyncio.Task[None]] = {}
+        self._transfer_tasks: dict[type[Transfer], UnitTask] = {}
         self.workspace_sessions = QtWorkspaceViews(self)
         # Each sidebar is a toggle bar and the pane it opens. The channels-and-threads list and
         # the open thread's view settings are the two panes' content; the move and float
@@ -797,7 +730,6 @@ class QtToadApp(ClientApplication, LayoutFollower, HintHostSurface, QtWorkspaceF
         # Bus switcher: inline overlay panel for the hamburger "Switch bus" entry.
         # Registered as a `BusListing` so `tailnet_answered` routes answers to it
         # while shown (same shape as Welcome, which is always registered).
-        from toad.qt.bus_switcher import QtBusSwitcher
         # Welcome is always a BusListing; the switcher registers/deregisters
         # itself while shown so answers reach both.
         self._bus_listings: list[BusListing] = [self.sidebar_buses]
@@ -873,7 +805,7 @@ class QtToadApp(ClientApplication, LayoutFollower, HintHostSurface, QtWorkspaceF
             ),
         )
         self.winId()
-        FingerPress.install(QApplication.instance()).watch(WatchedWindow.from_optional(self.windowHandle()))
+        FingerPress.install(QApplication.instance()).watch(self.windowHandle())
         self.windowHandle().safeAreaMarginsChanged.connect(self.fit_safe_area)
         self._safe_area_resync_pending = False
         self._ime_watcher = self._watch_android_ime_inset()
@@ -1065,21 +997,25 @@ class QtToadApp(ClientApplication, LayoutFollower, HintHostSurface, QtWorkspaceF
     # Tabs: SessionNavigation owns the open entries, TabOrder their order, the saved roster
     # and the visit history; the bar draws the shared tab projection.
 
-    def _schedule_animation(self, interval: float | None) -> None:
-        """The clock's one timer: tick every ``interval`` seconds, or stop."""
-        self._animation_interval = interval
+    def _apply_animation_timer(self) -> None:
         if not shiboken6.isValid(self._animation_timer):
             return
+        interval = self._animation_interval
         if interval is None or self._animations_paused:
             self._animation_timer.stop()
         else:
             self._animation_timer.start(max(1, int(interval * 1000)))
 
+    def _schedule_animation(self, interval: float | None) -> None:
+        """The clock's one timer: tick every ``interval`` seconds, or stop."""
+        self._animation_interval = interval
+        self._apply_animation_timer()
+
     def set_animations_paused(self, paused: bool) -> None:
         if self._animations_paused == paused:
             return
         self._animations_paused = paused
-        self._schedule_animation(self._animation_interval)
+        self._apply_animation_timer()
 
     def _tick_animation(self) -> None:
         self.animation_clock.tick()
@@ -1088,7 +1024,8 @@ class QtToadApp(ClientApplication, LayoutFollower, HintHostSurface, QtWorkspaceF
         """The clock's frame interval is the screen's this window is on: it follows the window to
         another screen, and a screen that changes its refresh rate (a phone's adaptive 60/120 Hz)."""
         screen = self.windowHandle().screen()
-        interval = frame_interval(DisplayScreen.from_optional(screen))
+        rate = toad_platform.host.display_refresh_rate(screen.refreshRate()) if screen is not None else 0.0
+        interval = frame_interval(rate)
         self.animation_clock.frame_interval = interval
         sync_qt_animation_interval(interval)
         if screen is not None and screen not in self._display_screens:
@@ -1508,9 +1445,11 @@ class QtToadApp(ClientApplication, LayoutFollower, HintHostSurface, QtWorkspaceF
         """No text field holds the keyboard, or the composer's modal editor is in command entry
         (Neovim's Normal mode), as Textual's prompt answers `allows_application_commands`."""
         focused = QApplication.focusWidget()
-        if isinstance(focused, ComposerEditor):
-            return focused.allows_application_commands
-        return focused is None or not focused.testAttribute(Qt.WidgetAttribute.WA_InputMethodEnabled)
+        if focused is None:
+            return True
+        if focused is self._focused_editor:
+            return self._focused_editor.allows_application_commands
+        return not focused.testAttribute(Qt.WidgetAttribute.WA_InputMethodEnabled)
 
     def hints_available(self) -> bool:
         """Vimium UI hints yield while a text field owns keys, as the tab keys do."""
@@ -1527,7 +1466,6 @@ class QtToadApp(ClientApplication, LayoutFollower, HintHostSurface, QtWorkspaceF
         shared-UX `QtKeymapScreen` modal; both frontends consume the same
         `KeymapBrowserState` so the browser logic lives once in
         `toad.client.keymap_browser`."""
-        from toad.qt.keymap_screen import QtKeymapScreen
         focused = self.action_keys.focused_invocations()
         dialog = QtKeymapScreen(self, focused)
         dialog.show()
@@ -1544,17 +1482,20 @@ class QtToadApp(ClientApplication, LayoutFollower, HintHostSurface, QtWorkspaceF
         dialog = QtMessageSearchDialog(self)
         dialog.show()
 
+    def _clear_global_settings_window(self, _code: int = 0) -> None:
+        self._global_settings_window = None
+
     async def edit_settings(self) -> None:
         """Qt override of `ClientApplication.edit_settings`: open the dedicated app-level
         Global Settings window (separate from a view's right-sidebar object inspector)."""
-        existing = getattr(self, "_global_settings_window", None)
+        existing = self._global_settings_window
         if existing is not None and existing.isVisible():
             existing.raise_()
             existing.activateWindow()
             return
         dialog = QtGlobalSettingsWindow(self)
         self._global_settings_window = dialog
-        dialog.finished.connect(lambda _code: setattr(self, "_global_settings_window", None))
+        dialog.finished.connect(self._clear_global_settings_window)
         dialog.show()
 
     async def open_team_board(self) -> None:
@@ -1562,7 +1503,6 @@ class QtToadApp(ClientApplication, LayoutFollower, HintHostSurface, QtWorkspaceF
         shared-UX `QtTeamBoardScreen`; both frontends subscribe to the same
         `TeamHudChanged` / `TeamHudFailed` Core events and route them through
         `toad.client.team_board.TeamBoardState` for identical filtering."""
-        from toad.qt.team_board_screen import QtTeamBoardScreen
         dialog = QtTeamBoardScreen(self)
         dialog.show()
 
@@ -1764,7 +1704,7 @@ class QtToadApp(ClientApplication, LayoutFollower, HintHostSurface, QtWorkspaceF
         """A person's selection: its visit is recorded as its tab is shown."""
         self.switch(mode, self.tab_order.record_visit)
 
-    def show_history_step(self, mode: str) -> asyncio.Task[None]:
+    def show_history_step(self, mode: str) -> UnitTask:
         """A history step, whose visit TabOrder recorded when it took the step. TabOrder
         does not wait on the switch, so it runs as its own task, as Textual's does."""
         return asyncio.ensure_future(self.step_to(mode))
@@ -1857,4 +1797,4 @@ class QtToadApp(ClientApplication, LayoutFollower, HintHostSurface, QtWorkspaceF
 # `toad.qt.acp_tab` can read `Page` and `QtSessionEntry` from here; module-level import
 # (rather than `from … import …`) so a partially initialised acp_tab in the same thread
 # of entry still resolves on the second half of its own file after window.py returns.
-import toad.qt.acp_tab  # noqa: E402, F401
+

@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from toad.qt.disclosure_tree import QtDisclosureTree
 from toad.qt.session_panel import SessionPanel
 from toad.client.context_intent import ContextInspectionReader, ContextTreeIntent
 from toad.core.context_inspection import (
@@ -42,7 +43,6 @@ from toad.core.context_inspection import (
 from toad.thread_identity import SessionIdentity
 from toad.thread_sidebar_declarations import ContextSidebarPanel
 from toad.qt.metrics import UiGap
-from toad.qt.sidebar_tree import QtDisclosureTree
 from toad.qt.placement import DeferredSidebarPanel
 from toad.qt.tap_flash import QtPushButton
 

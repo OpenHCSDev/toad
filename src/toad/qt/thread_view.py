@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Awaitable, Iterable, Sequence
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
 from functools import partial
 
@@ -20,6 +20,7 @@ import shiboken6
 from PySide6.QtWidgets import QDialog, QVBoxLayout
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.widgets.fitted_text import ElidedLine
+from toad.client.application import ClientApplication
 from toad.client.model_selection import ThreadModelPicking, ThreadModelState
 from toad.client.platform import host
 from toad.client.session_tracker import SessionDetails
@@ -44,9 +45,6 @@ from toad.qt.question import QtQuestion
 from toad.qt.transcript_history import QtTranscriptHistory
 from toad.transcript_publication import BoundView
 
-if TYPE_CHECKING:
-    from toad.qt.window import QtToadApp
-
 
 class DeferredModelPicker(
     DeclaredFamily,
@@ -62,7 +60,7 @@ class DeferredModelPicker(
 
     @classmethod
     @abstractmethod
-    def create_dialog(cls, state: ThreadModelState, scope: str, app: QtToadApp) -> QDialog: ...
+    def create_dialog(cls, state: ThreadModelState, scope: str, app: ClientApplication) -> QDialog: ...
 
 
 class QtThreadView(
@@ -143,7 +141,7 @@ class QtThreadView(
         QtInputDeliveryDetails(
             self, self.app.renderer, self.thread_activity.overview(), DeliveryView()).open()
 
-    def _lay_out_thread(self, app: QtToadApp, title: str, incarnation) -> None:
+    def _lay_out_thread(self, app: ClientApplication, title: str, incarnation) -> None:
         """Build the view's column: `title` centred over the transcript, and under it the
         rows of `_setup_prompt_stack` for `incarnation` (None for a view with no managed
         thread, which has no goal bar). Call from the subclass `__init__` after
@@ -166,7 +164,7 @@ class QtThreadView(
         `BoundView.thread_scope` reads it on bind to observe the thread."""
         return self.thread_identity.transcript_scope()
 
-    def _setup_transcript(self, app: QtToadApp) -> None:
+    def _setup_transcript(self, app: ClientApplication) -> None:
         """Build the conversation and its transcript stack, as `_lay_out_thread` does first.
 
         `TranscriptPresentation` (made by `_setup_conversation`) comes before
@@ -221,7 +219,7 @@ class QtThreadView(
         self.reload()
         self.publish_selected_thread()
 
-    def _setup_prompt_stack(self, app: QtToadApp, layout: QVBoxLayout, incarnation) -> None:
+    def _setup_prompt_stack(self, app: ClientApplication, layout: QVBoxLayout, incarnation) -> None:
         """Mount, under the transcript, the rows Textual's `Conversation.compose` yields
         after its window, in its order: flash, session status, goal bar, prompt. The session status is the thread's
         bar, whose name waves while the view works, so there is no sweep row.
@@ -243,7 +241,7 @@ class QtThreadView(
         self.reserve_composer(self._composer_slot, lambda: self.composer_class()(self, app.renderer),
                               partial(self._composer_mounted, app), kind=self.composer_class())
 
-    def _composer_mounted(self, app: QtToadApp, composer: Composer) -> None:
+    def _composer_mounted(self, app: ClientApplication, composer: Composer) -> None:
         # Under the composer, as on a channel: the question an agent asks (a permission, a
         # confirmation), hidden until asked. Built once so re-attaching a pooled composer
         # reuses the existing controls.

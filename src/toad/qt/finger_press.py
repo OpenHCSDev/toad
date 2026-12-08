@@ -23,8 +23,6 @@ a right-click, because a mouse has one.
 
 from __future__ import annotations
 
-from abc import ABC
-from dataclasses import dataclass
 from weakref import WeakSet
 
 import shiboken6
@@ -87,34 +85,6 @@ class Press:
         return False
 
 
-class WatchedWindow(ABC):
-    """Optional top-level QWindow watched by FingerPress."""
-
-    def install_filter(self, owner: FingerPress) -> None:
-        pass
-
-    @classmethod
-    def from_optional(cls, value: QWindow | None) -> WatchedWindow:
-        return AbsentWatchedWindow() if value is None else HeldWatchedWindow(value)
-
-
-@dataclass(frozen=True)
-class AbsentWatchedWindow(WatchedWindow):
-    """Absent `WatchedWindow` carrying no value."""
-
-
-@dataclass(frozen=True)
-class HeldWatchedWindow(WatchedWindow):
-    """Held `WatchedWindow` carrying its present value."""
-
-    value: QWindow
-
-    def install_filter(self, owner: FingerPress) -> None:
-        if self.value not in owner._windows:
-            owner._windows.add(self.value)
-            self.value.installEventFilter(owner)
-
-
 class FingerPress(QObject, GestureControl):
     """The application's one classifier of presses (see the module): a `GestureControl` fed
     every press its windows receive."""
@@ -145,10 +115,21 @@ class FingerPress(QObject, GestureControl):
         # (`_withheld`): the press was held, or its tap claimed.
         self.withholding = False
 
-    def watch(self, window: WatchedWindow) -> None:
+    _MOUSE_EVENTS = frozenset(
+        (QEvent.Type.MouseButtonPress, QEvent.Type.MouseMove, QEvent.Type.MouseButtonRelease)
+    )
+
+    def watch(self, window: QWindow) -> None:
         """Install this press classifier on ``window`` alone, keeping timer, paint and
         child-widget events out of Python."""
-        window.install_filter(self)
+        if window not in self._windows:
+            self._windows.add(window)
+            window.installEventFilter(self)
+
+    def _on_focus_window_changed(self) -> None:
+        window = self._application.focusWindow()
+        if window is not None:
+            self.watch(window)
 
     def _set_app_filter(self, active: bool) -> None:
         """Install on QApplication only for the brief span a held press or claimed tap needs
@@ -175,26 +156,26 @@ class FingerPress(QObject, GestureControl):
         held: FingerPress | None = application.findChild(cls)
         if held is not None:
             for window in application.topLevelWindows():
-                held.watch(WatchedWindow.from_optional(window))
+                held.watch(window)
             return held
         classifier = cls(application)
         for window in application.topLevelWindows():
-            classifier.watch(WatchedWindow.from_optional(window))
-        application.focusWindowChanged.connect(lambda window: classifier.watch(WatchedWindow.from_optional(window)))
+            classifier.watch(window)
+        application.focusWindowChanged.connect(classifier._on_focus_window_changed)
         return classifier
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         # A press is seen once, at its window, before Qt routes it down to a widget (and
         # before QScroller holds it back); a widget's copy of the same press is not counted.
-        if not isinstance(event, QMouseEvent):
+        kind = event.type()
+        if kind not in self._MOUSE_EVENTS:
             return False
         if not isinstance(watched, QWindow):
             # The window has taken the event; only the widget is kept from it: a held press's
             # moves are the menu's, and its release (or a claimed tap's) is no click.
-            if event.type() == QEvent.Type.MouseMove:
+            if kind == QEvent.Type.MouseMove:
                 return self.press is not None and self.gesture.takes_pointer
-            return self.withholding and event.type() == QEvent.Type.MouseButtonRelease and self._withheld(watched, event)
-        kind = event.type()
+            return self.withholding and kind == QEvent.Type.MouseButtonRelease and self._withheld(watched, event)
         if kind == QEvent.Type.MouseButtonPress and event.button() == Qt.MouseButton.LeftButton:
             if self.press is None:
                 self._began(watched, event)

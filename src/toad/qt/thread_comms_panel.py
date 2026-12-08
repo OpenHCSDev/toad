@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
+from toad.qt.disclosure_tree import _scrollbar_qss
 from ui_theme.scheme import ForegroundColour, MutedColour
 
 from toad.client.application import ClientApplication
@@ -53,10 +54,10 @@ from toad.client.theme_tones import TreeDisclosureHoverToneColour, TreeDisclosur
 from toad.qt.channel_sort import QtSortButton
 from toad.qt.metrics import UiGap
 from toad.qt.session_panel import SessionPanel
+from toad.qt.qt_types import UnitFuture
 from toad.qt.sidebar_tree import (
     ChannelEntry,
     ConversationRow,
-    ConversationRows,
     HeldRowMenu,
     KeptLines,
     OpensExpandedItem,
@@ -64,7 +65,6 @@ from toad.qt.sidebar_tree import (
     SidebarItem,
     SidebarSection,
     ThreadLine,
-    _scrollbar_qss,
 )
 from toad.qt.tap_flash import QtTextButton
 from toad.thread_identity import NoThreadIdentity, SessionIdentity
@@ -91,7 +91,7 @@ class QtCoordinationStatus(CoordinationStatusView, QWidget, metaclass=PyQtWidget
     def __init__(self, app, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.app = app
-        self._read: asyncio.Future[None] | None = None
+        self._read: UnitFuture | None = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
@@ -230,7 +230,7 @@ class QtRelationshipTargetItem(QtRelationshipItem):
             self.draw("", entry.target, summary, tooltip)
 
 
-class QtRelationshipTree(RowFittedTree, ConversationRows):
+class QtRelationshipTree(RowFittedTree):
     """The Comms panel's relationship tree, built on the shared `ConversationRows` +
     `RowFittedTree` + `HeldRowMenu` + `KeptLines` family (matching the left sidebar and
     composer strips)."""

@@ -24,8 +24,6 @@ from __future__ import annotations
 
 import asyncio
 import time
-from abc import ABC, abstractmethod
-from dataclasses import dataclass
 from functools import partial
 
 from PySide6.QtCore import Qt
@@ -44,46 +42,17 @@ from PySide6.QtWidgets import (
 )
 
 from agent_comms.team.board_actions import BoardActionOffer
-from agent_comms.team.team_hud import TeamBoardCut, TeamHud
+from agent_comms.team.team_hud import TeamHud
 from agent_comms.transport.request import CoreAccess
+from toad.client.application import ClientApplication
 from toad.client.subscribers import CallbackSubscription
 from toad.client.team_board import BoardCommand, TeamBoardState, TeamHudChanged, TeamMemberBoard
 from toad.core.events import TeamHudFailed
 from toad.qt.core_events import QtCoreObserver
+from toad.qt.disclosure_tree import QtDisclosureTree
 from toad.qt.metrics import UiGap
-from toad.qt.sidebar_tree import QtDisclosureTree
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.presented_window import PresentedWindow
-from toad.qt.window import QtToadApp
-
-class BoardStateCut(ABC):
-    """Optional board state cut carrying changed teammate keys."""
-
-    @abstractmethod
-    def changed_keys(self):
-        ...
-
-    @classmethod
-    def from_optional(cls, value: TeamBoardCut | None) -> BoardStateCut:
-        return AbsentBoardStateCut() if value is None else HeldBoardStateCut(value)
-
-
-@dataclass(frozen=True)
-class AbsentBoardStateCut(BoardStateCut):
-    """Absent `BoardStateCut` carrying no value."""
-
-    def changed_keys(self):
-        return frozenset()
-
-
-@dataclass(frozen=True)
-class HeldBoardStateCut(BoardStateCut):
-    """Held `BoardStateCut` carrying its present value."""
-
-    value: TeamBoardCut
-
-    def changed_keys(self):
-        return self.value.changed
 
 
 class QtTeamBoardScreen(PresentedWindow, QtCoreObserver, QDialog):
@@ -94,7 +63,7 @@ class QtTeamBoardScreen(PresentedWindow, QtCoreObserver, QDialog):
     this to `TeamBoardState.team_name_filter`, so the apply-side filter is
     one shared method — not a per-frontend branch."""
 
-    def __init__(self, app: QtToadApp, team_name: str = "") -> None:
+    def __init__(self, app: ClientApplication, team_name: str = "") -> None:
         self.members = {}
         super().__init__()
         self.setParent(app)
@@ -102,7 +71,7 @@ class QtTeamBoardScreen(PresentedWindow, QtCoreObserver, QDialog):
         self.resize(900, 650)
         self.app = app  # QtCoreObserver's AppScoped expects this
         self.state = TeamBoardState(team_name_filter=team_name)
-        self.state.observe(lambda cut: self._state_changed(BoardStateCut.from_optional(cut)))
+        self.state.observe(lambda cut: self._state_changed(cut.changed if cut is not None else frozenset()))
         self._attached = False
 
         layout = QVBoxLayout(self)
@@ -152,7 +121,7 @@ class QtTeamBoardScreen(PresentedWindow, QtCoreObserver, QDialog):
     def _on_hud_failed(self, event: TeamHudFailed) -> None:
         self.state.apply_hud_failure(event.error)
 
-    def _state_changed(self, cut: BoardStateCut) -> None:
+    def _state_changed(self, changed: frozenset) -> None:
         """Reconcile only identities named by Core's atomic publication."""
         if self.state.last_error is not None:
             message = " ".join(str(self.state.last_error).splitlines())
@@ -172,12 +141,11 @@ class QtTeamBoardScreen(PresentedWindow, QtCoreObserver, QDialog):
             if index >= 0:
                 self.tabs.removeTab(index)
             view.deleteLater()
-        changed = cut.changed_keys()
         for index, (key, hud) in enumerate(huds.items()):
             view = self.members.get(key)
             if view is None:
                 view = QtTeamMemberView(
-                    self.state, hud, self.coordination.open_current().core, self.app.preparation, self,
+                    self.state, hud, self.coordination.open_current().core, self.app.preparation, self.app.renderer, self,
                 )
                 self.members[key] = view
                 self.tabs.insertTab(index, view, hud.teammate.name)
@@ -208,7 +176,7 @@ class QtTeamMemberView(TeamMemberBoard, QWidget):
         self._render()
 
     def __init__(self, state: TeamBoardState, hud: TeamHud, core: CoreAccess, preparation,
-                 parent: QWidget | None = None) -> None:
+                 renderer, parent: QWidget | None = None) -> None:
         self.groups = {}
         self.rows = {}
         self.action_buttons: dict[BoardActionOffer, QPushButton] = {}
@@ -249,7 +217,7 @@ class QtTeamMemberView(TeamMemberBoard, QWidget):
 
         self.tree = QtDisclosureTree(self)
         self.tree.setColumnCount(1)
-        app.renderer.themed(self.tree, lambda: self.tree.sync_disclosure_colours(app.renderer))
+        renderer.themed(self.tree, lambda: self.tree.sync_disclosure_colours(renderer))
         layout.addWidget(self.tree, 1)
 
         self._render()
