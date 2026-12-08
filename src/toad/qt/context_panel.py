@@ -159,10 +159,10 @@ class QtContextExplorer(ContextInspectionReader, SessionPanel, QWidget, metaclas
             return
         self._refresh_task = asyncio.current_task()
         try:
-            await self.thread_identity.inspect_owner(
-                lambda identity: self._refresh_owner(identity, force=force),
-                self._show_detached,
-            )
+            if (identity := self.thread_identity.bound_owner()) is None:
+                self._show_detached(self.thread_identity.detached_status())
+            else:
+                await self._refresh_owner(identity, force=force)
         finally:
             self._refresh_task = None
 

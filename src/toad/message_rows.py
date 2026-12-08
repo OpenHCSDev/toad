@@ -224,7 +224,7 @@ class SessionText(RouteHeader):
         return MessageRoute(self.owner, ())
 
 
-class SessionInputHeader:
+class SessionInputHeader(RouteHeader):
     """Incoming session input header: incoming direction and muted `input` sender span."""
 
     outgoing: ClassVar[bool] = False
@@ -234,7 +234,7 @@ class SessionInputHeader:
 
 
 @dataclass(frozen=True)
-class SessionInput(SessionInputHeader, RouteHeader):
+class SessionInput(SessionInputHeader):
     """Input to a thread's own session that did not come over the bus: typed, a harness
     notification or a delivered prompt. The header says only what is known: it is input."""
 

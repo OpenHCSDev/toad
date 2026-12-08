@@ -91,33 +91,6 @@ class ToadLoadingIndicator(TransparentBackground, LoadingIndicator):
     """Loading shows over the widget it replaces without a tinted backdrop."""
 
 
-
-class BusPickResult(ABC):
-    """Result of the bus picker dialog: either a chosen PickerRow or dismissal."""
-
-    def picked_bus(self, owner: ToadApp) -> None:
-        pass
-
-    @classmethod
-    def from_optional(cls, value: PickerRow | None) -> BusPickResult:
-        return AbsentBusPickResult() if value is None else HeldBusPickResult(value)
-
-
-@dataclass(frozen=True)
-class AbsentBusPickResult(BusPickResult):
-    """Absent `BusPickResult` carrying no value."""
-
-
-@dataclass(frozen=True)
-class HeldBusPickResult(BusPickResult):
-    """Held `BusPickResult` carrying its present value."""
-
-    value: PickerRow
-
-    def picked_bus(self, owner: ToadApp) -> None:
-        self.value.chosen(owner)
-
-
 class ToadApp(DeclaredWidgetActions, WorkspaceSessionShutdown, WorkspaceHost, ClientApplication, Transfers, actions=(ApplicationAction,), inherit_bindings=False):
     """The top level app."""
 
@@ -195,10 +168,6 @@ class ToadApp(DeclaredWidgetActions, WorkspaceSessionShutdown, WorkspaceHost, Cl
         self.call_from_thread(self.exit, Succeeded(runtime))
         raise asyncio.CancelledError
 
-    def picked_bus(self, row: BusPickResult) -> None:
-        """The picked row says what picking it does; a dismissed picker changes nothing."""
-        row.picked_bus(self)
-
     def tailnet_answered(self, answer: TailnetAnswer) -> None:
         self.tailnet_answers.publish(answer)
 
@@ -270,7 +239,7 @@ class ToadApp(DeclaredWidgetActions, WorkspaceSessionShutdown, WorkspaceHost, Cl
     # The default notice stays on the base so a Qt frontend still gets the menu item.
 
     def open_bus_switcher(self) -> None:
-        self.push_screen(BusChoices(), lambda row: self.picked_bus(BusPickResult.from_optional(row)))
+        self.push_screen(BusChoices(), lambda row: None if row is None else row.chosen(self))
 
     async def edit_settings(self) -> None:
         self.run_worker(self._edit_settings_worker)

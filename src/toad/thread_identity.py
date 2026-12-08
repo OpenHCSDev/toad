@@ -82,8 +82,9 @@ class SessionIdentity(ABC):
     def detached_status(self) -> str:
         return f"{self.display_thread()} · {self.display_root()}"
 
-    async def inspect_owner(self, read_owner, show_detached) -> None:
-        show_detached(self.detached_status())
+    def bound_owner(self) -> ThreadIdentity | None:
+        """The managed thread identity when bound, else None."""
+        return None
 
     def thread_incarnation(self) -> ThreadIncarnation:
         raise ValueError("Session has no managed thread incarnation")
@@ -190,8 +191,8 @@ class ThreadIdentity(NamedThreadIdentity):
         """A managed thread keeps its declared name and incarnation."""
         return self
 
-    async def inspect_owner(self, read_owner, show_detached) -> None:
-        await read_owner(self)
+    def bound_owner(self) -> ThreadIdentity:
+        return self
 
     def bind_history(self, histories) -> None:
         histories.bind_scope(f"thread:{self.thread_name()}")

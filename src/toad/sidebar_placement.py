@@ -149,7 +149,7 @@ class SidebarEdge(DeclaredFamily, affix="SidebarEdge"):
         return cls.sign * order
 
 
-class LeadingSidebarEdge:
+class LeadingSidebarEdge(SidebarEdge, declared_name=None):
     sign = 1
 
     @classmethod
@@ -157,7 +157,7 @@ class LeadingSidebarEdge:
         return offset
 
 
-class TrailingSidebarEdge:
+class TrailingSidebarEdge(SidebarEdge, declared_name=None):
     sign = -1
 
     @classmethod

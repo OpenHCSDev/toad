@@ -60,7 +60,7 @@ from ui_theme.effects import NEW_MESSAGE
 from toad.widgets.selection import HoverSelection, ViewLabel
 from toad.core_event_carrier import CoreEventReceiver
 from toad.widgets.keyed_rows import PlacedWidgetKeyedRows
-from toad.navigation_target import NavigationTarget
+from toad.navigation_target import NavigationTarget, NoTarget
 from toad.sidebar_model_view import SidebarModelView
 from toad.widgets.comms_menu import ActionMenu
 from toad.tone_paint import AlternatingTone
@@ -629,10 +629,13 @@ class TargetTree(LineMenuTree, RowTree, HiddenActions, VisibleActions, StepsVert
     def navigation_root(self):
         ...
 
+    def _visible_target(self) -> NavigationTarget:
+        if (root := self.navigation_root) is None:
+            return NoTarget()
+        return self.app.workspace_sessions.visible_target(root)
+
     def row_current(self, row: CommsRow) -> bool:
-        return self.app.workspace_sessions.visible_target(self.navigation_root).matches(
-            row.target
-        )
+        return self._visible_target().matches(row.target)
 
     def rows_for_target(self, target: NavigationTarget):
         return tuple(
@@ -641,7 +644,7 @@ class TargetTree(LineMenuTree, RowTree, HiddenActions, VisibleActions, StepsVert
 
     @property
     def current_rows(self):
-        target = self.app.workspace_sessions.visible_target(self.navigation_root)
+        target = self._visible_target()
         return tuple(
             row
             for group in self.navigation_groups
@@ -652,13 +655,11 @@ class TargetTree(LineMenuTree, RowTree, HiddenActions, VisibleActions, StepsVert
 
     @handles(SessionSelected)
     def session_selected(self, event: SessionSelected) -> None:
-        if not self.rows:
+        if not self.rows or (root := self.navigation_root) is None:
             return
         workspace = self.app.workspace_sessions
-        previous = workspace.target_for_mode(
-            event.previous_mode, self.navigation_root
-        )
-        current = workspace.visible_target(self.navigation_root)
+        previous = workspace.target_for_mode(event.previous_mode, root)
+        current = workspace.visible_target(root)
         for row in set(self.rows_for_target(previous)).symmetric_difference(
             self.rows_for_target(current)
         ):

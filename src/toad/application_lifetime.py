@@ -34,9 +34,6 @@ from toad.launch_opening import LaunchOpening, NoLaunchOpening
 if TYPE_CHECKING:
     from ssl import SSLContext
 
-    from toad.app import ToadApp
-    from toad.client.application import ClientApplication
-
 
 class ApplicationStart(OperationKind):
     """The application's startup: restoring tabs, then attaching its monitors."""
@@ -61,7 +58,7 @@ class ApplicationExit(OperationKind):
 class UsageReports:
     """All producers use one opt-in policy, identity and external HTTP boundary."""
 
-    def __init__(self, app: ToadApp) -> None:
+    def __init__(self, app) -> None:
         self.app = app
 
     @cached_property
@@ -130,7 +127,7 @@ class TabRestore:
     last tab that came back, newly prepared entries to register together, and the tabs whose
     target is gone."""
 
-    app: ClientApplication
+    app: object
     navigation: SessionNavigation
     opener: Callable[[], Awaitable[object]]
     prepared: list[SessionEntry] = field(default_factory=list)
@@ -196,7 +193,7 @@ class ApplicationLifetime:
         """Install the sole one-shot observer for the next owned startup."""
         ApplicationLifetime._startup_hook = ApplicationLifetime._startup_hook.install(observer)
 
-    def __init__(self, app: ClientApplication, resumed_session: AcpSessionId | NoAcpSessionId,
+    def __init__(self, app, resumed_session: AcpSessionId | NoAcpSessionId,
                  opening: LaunchOpening = NoLaunchOpening()) -> None:
         self.app = app
         # The agent session the launch asked to resume, if it named one.
@@ -400,7 +397,7 @@ class TerminalApplicationLifetime(ApplicationLifetime):
 
         setproctitle.setproctitle(title)
 
-    def __init__(self, app: ToadApp, resumed_session: AcpSessionId | NoAcpSessionId,
+    def __init__(self, app, resumed_session: AcpSessionId | NoAcpSessionId,
                  opening: LaunchOpening = NoLaunchOpening()) -> None:
         super().__init__(app, resumed_session, opening)
         self.quit_warning_deadline = 0.0

@@ -497,10 +497,10 @@ class ContextExplorer(
 
     @ContextReadWork.work
     async def read(self, *, force: bool = False) -> None:
-        await self.thread_identity.inspect_owner(
-            lambda identity: self._read_owner(identity, force=force),
-            self.query_one(ContextStatus).update,
-        )
+        if (identity := self.thread_identity.bound_owner()) is None:
+            self.query_one(ContextStatus).update(self.thread_identity.detached_status())
+        else:
+            await self._read_owner(identity, force=force)
         # Once this read has stopped, observe again: the revision may have moved while it ran.
         self.call_later(self._observed)
 

@@ -46,12 +46,18 @@ class Unscoped(PreparationScope):
 UNSCOPED = Unscoped()
 
 
-class WorkRevision(ABC):
-    """A key's declared, bounded metadata charge; never a source graph."""
+class SizedEntry(ABC):
+    """A preparation key or cached value that declares its bounded byte charge."""
+
+    __slots__ = ()
 
     @property
     @abstractmethod
     def size(self) -> int: ...
+
+
+class WorkRevision(SizedEntry):
+    """A key's declared, bounded metadata charge; never a source graph."""
 
 
 class UniqueRevision(WorkRevision):
@@ -71,15 +77,10 @@ class WorkKey:
     scope: PreparationScope = UNSCOPED
 
 
-class PreparedValue(ABC, Generic[ResultT]):
+class PreparedValue(SizedEntry, Generic[ResultT]):
     """Declaration-selected retained representation, delivered only by a worker."""
 
     __slots__ = ()
-
-    @property
-    @abstractmethod
-    def size(self) -> int:
-        """The retained bytes owned by this prepared representation."""
 
     @classmethod
     def accept(cls, value: object) -> PreparedValue:
@@ -173,15 +174,11 @@ type PreparedResult[ResultT] = tuple[PreparedValue[ResultT], int, PreparationSto
 class PreparationStorage[ResultT](ABC):
     """The producing operation owns representation, cost and reuse policy."""
 
-    retain_result = False
-
     def result_size(self, result: ResultT) -> int:
         return 0
 
     def store_result(self, result: ResultT) -> PreparedValue[ResultT]:
-        if not self.retain_result:
-            return DirectValue(result)
-        return CopiedValue(result, self.result_size(result))
+        return DirectValue(result)
 
     def finish_result(self, key: WorkKey, result: ResultT) -> PreparedResult[ResultT]:
         """Finish representation and retained cost within the executing worker.
@@ -196,17 +193,39 @@ class PreparationStorage[ResultT](ABC):
         self, key: WorkKey, prepared: PreparedValue[ResultT],
     ) -> PreparedResult[ResultT]:
         """Account for the original representation without encoding it again."""
-        size = (prepared.size + getsizeof(key) + key.revision.size
-                if self.retain_result else 0)
-        return prepared, size, self
+        return prepared, 0, self
+
+    def cache_result(
+        self,
+        runtime: PreparationRuntime,
+        key: WorkKey,
+        prepared: PreparedValue[ResultT],
+        size: int,
+    ) -> None:
+        """Unretained work delivers its result without occupying runtime cache bytes."""
 
 
 class ReusableStorage(PreparationStorage[ResultT]):
-    retain_result = True
-
     @abstractmethod
     def result_size(self, result: ResultT) -> int:
         """Reusable producers declare their payload charge."""
+
+    def store_result(self, result: ResultT) -> PreparedValue[ResultT]:
+        return CopiedValue(result, self.result_size(result))
+
+    def finish_prepared(
+        self, key: WorkKey, prepared: PreparedValue[ResultT],
+    ) -> PreparedResult[ResultT]:
+        return prepared, prepared.size + getsizeof(key) + key.revision.size, self
+
+    def cache_result(
+        self,
+        runtime: PreparationRuntime,
+        key: WorkKey,
+        prepared: PreparedValue[ResultT],
+        size: int,
+    ) -> None:
+        runtime._retain_result(key, prepared, size)
 
 
 class RetainedBytesStorage(ReusableStorage[ResultT]):
@@ -415,15 +434,17 @@ class PreparationRuntime(ThreadScheduler):
 
     async def _execute(self, key: WorkKey, work: PreparationWork[ResultT]) -> PreparedValue[ResultT]:
         prepared, size, storage = await work.execute(self, key)
-        if storage.retain_result:
-            if not self._abandoned(key) and size <= self.max_bytes:
-                while self._ready and (len(self._ready) >= self.max_entries
-                                       or self.retained_bytes + size > self.max_bytes):
-                    _, (_, old_size) = self._ready.popitem(last=False)
-                    self.retained_bytes -= old_size
-                self._ready[key] = prepared, size
-                self.retained_bytes += size
+        storage.cache_result(self, key, prepared, size)
         return prepared
+
+    def _retain_result(self, key: WorkKey, prepared: PreparedValue[object], size: int) -> None:
+        if not self._abandoned(key) and size <= self.max_bytes:
+            while self._ready and (len(self._ready) >= self.max_entries
+                                   or self.retained_bytes + size > self.max_bytes):
+                _, (_, old_size) = self._ready.popitem(last=False)
+                self.retained_bytes -= old_size
+            self._ready[key] = prepared, size
+            self.retained_bytes += size
 
     async def aclose(self) -> None:
         self._closed = True
