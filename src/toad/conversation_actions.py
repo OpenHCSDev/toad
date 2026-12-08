@@ -6,10 +6,6 @@ from textual.widgets.text_area import VimMode
 from textual.binding import Binding
 from toad.widget_actions import Action, ExclusiveKeys
 from toad.block_navigation import CursorDirection, DownCursor, UpCursor
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from toad.widgets.conversation import Conversation
 
 
 class ConversationAction(Action, affix="Action"):
@@ -22,7 +18,7 @@ class BlockCursorAction(ConversationAction, declared_name=None):
     direction: type[CursorDirection]
     group = Binding.Group(description="Cursor")
 
-    def apply(self, conversation: Conversation) -> None:
+    def apply(self, conversation) -> None:
         conversation.move_cursor(self.direction())
 
 
@@ -43,7 +39,7 @@ class SelectBlockAction(ConversationAction):
     keys = {TextEntryMode: ("enter",)}
     show = True
 
-    async def apply(self, conversation: Conversation) -> None:
+    async def apply(self, conversation) -> None:
         await conversation.select_block()
 
 
@@ -53,10 +49,10 @@ class InterruptAction(ConversationAction):
     keys = {TextEntryMode: ("ctrl+c",)}
     show = True
 
-    def available(self, conversation: Conversation) -> bool:
+    def available(self, conversation) -> bool:
         return bool(conversation.terminal_action_state)
 
-    async def apply(self, conversation: Conversation) -> None:
+    async def apply(self, conversation) -> None:
         await conversation.interrupt_shell()
 
 

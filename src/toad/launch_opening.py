@@ -7,13 +7,10 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
 from toad.core.session_requests import TargetOpen
 from toad.navigation_target import NavigationTarget
-
-if TYPE_CHECKING:
-    from toad.client.application import ClientApplication
 
 
 class LaunchOpening(ABC):
@@ -37,7 +34,7 @@ class LaunchOpening(ABC):
         return OpensTarget(name)
 
     @abstractmethod
-    async def open(self, app: ClientApplication) -> None:
+    async def open(self, app) -> None:
         """Open what the launch named, once the saved tabs are back."""
 
 
@@ -45,7 +42,7 @@ class LaunchOpening(ABC):
 class NoLaunchOpening(LaunchOpening):
     """The launch named nothing: the restored tabs are the start."""
 
-    async def open(self, app: ClientApplication) -> None:
+    async def open(self, app) -> None:
         pass
 
 
@@ -56,6 +53,6 @@ class OpensTarget(LaunchOpening):
 
     name: str
 
-    async def open(self, app: ClientApplication) -> None:
+    async def open(self, app) -> None:
 
         await TargetOpen(NavigationTarget.named(self.name)).apply(app.session_navigation)

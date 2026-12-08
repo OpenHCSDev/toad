@@ -9,7 +9,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, replace
 from functools import partial
-from typing import TYPE_CHECKING, Self, TypeGuard
+from typing import TYPE_CHECKING, Self
 
 from agent_comms.acp_extension import (
     InputStartedUpdate,
@@ -92,14 +92,6 @@ from toad.client.view_binding_protocols import BoundViewHost
 if TYPE_CHECKING:
     from textual.widget import Widget
 
-    from toad.widgets.conversation import (
-        Contents,
-        Conversation,
-        ConversationSessionBinding,
-    )
-    from toad.widgets.history_anchor import HistoryWindow
-    from toad.widgets.transcript_history import CommittedHistory, TranscriptHistory
-
 
 @dataclass(frozen=True)
 class BoundFrame:
@@ -137,7 +129,7 @@ class BoundFrame:
 class TranscriptPublication(BoundFrame, ABC):
     """Holds the source, resources and generation for one read and publication."""
 
-    def restored(self, owner: TranscriptPresentation, window: HistoryWindow) -> None:
+    def restored(self, owner: TranscriptPresentation, window) -> None:
         """A restored tab publishes its source again."""
         owner.source_requests.submit(self)
 
@@ -357,7 +349,7 @@ class Uncaptured:
         """No view refreshes; a caller checked currency first and never reaches this."""
         raise TranscriptChanged()
 
-    def restored(self, owner: TranscriptPresentation, window: HistoryWindow) -> None:
+    def restored(self, owner: TranscriptPresentation, window) -> None:
         """A restored tab with nothing to publish lets its reader's held place go."""
         window.reader_position.release(window)
 
@@ -615,10 +607,10 @@ async def _joined(work: Awaitable[None]) -> None:
 class ViewBinding:
     """The native view's binding and its view-dependent operations."""
 
-    def matches(self, view: ConversationSessionBinding) -> TypeGuard[Conversation]:
+    def matches(self, view) -> bool:
         return False
 
-    def bound_to(self, view: Conversation):
+    def bound_to(self, view):
         return view.transcript_binding()
 
     @property
@@ -648,7 +640,7 @@ class ViewBinding:
         return AwaitComplete.nothing()
 
     @property
-    def history(self) -> TranscriptHistory:
+    def history(self):
         raise ValueError("Saved history requires a bound view")
 
     def observe_thread(self, owner: TranscriptPresentation) -> None:
@@ -668,7 +660,7 @@ class ViewBinding:
     def cancel_workers(self):
         return ()
 
-    def covered(self, owner: TranscriptPresentation, coverage: CoverageEvent, history: CommittedHistory):
+    def covered(self, owner: TranscriptPresentation, coverage: CoverageEvent, history):
         return AwaitComplete.nothing()
 
     def reset_reader(self) -> None:
@@ -738,10 +730,10 @@ class BoundView(ViewBinding):
         # tree so Qt doesn't have to shadow Textual's query_children semantics.
         self._history = view.transcript_history
 
-    def matches(self, view: ConversationSessionBinding) -> TypeGuard[Conversation]:
+    def matches(self, view) -> bool:
         return self.view is view
 
-    def bound_to(self, view: Conversation):
+    def bound_to(self, view):
         if not self.matches(view):
             raise ValueError("Transcript already has a native publisher")
         return self
@@ -763,7 +755,7 @@ class BoundView(ViewBinding):
         return self.window.is_attached and self.contents.is_attached
 
     @property
-    def history(self) -> TranscriptHistory:
+    def history(self):
         return self._history
 
     @property
@@ -878,7 +870,7 @@ class BoundView(ViewBinding):
         publication = self.capture(owner, CanonicalSourcePublication)
         view.after_refresh(partial(moment.refresh, publication))
 
-    async def reveal_retained(self, owner: TranscriptPresentation, history: TranscriptHistory) -> None:
+    async def reveal_retained(self, owner: TranscriptPresentation, history) -> None:
         view = self.view
         if not view.is_attached:
             return
@@ -906,7 +898,7 @@ class BoundView(ViewBinding):
     def cancel_workers(self):
         return self.view.cancel_publications()
 
-    def covered(self, owner: TranscriptPresentation, coverage: CoverageEvent, history: CommittedHistory):
+    def covered(self, owner: TranscriptPresentation, coverage: CoverageEvent, history):
         view = self.view
         if history in view.live_blocks:
             owner.events.publish(coverage)
@@ -1024,7 +1016,7 @@ class TranscriptPresentation(TranscriptPages, EntryPlacement):
     async def keep_before_later_history(self, entry: ChronologicalEntry, cursor: TranscriptCursor) -> None:
         await self.binding.keep_before_later_history(self, entry, cursor)
 
-    def bind(self, view: Conversation) -> ViewBinding:
+    def bind(self, view) -> ViewBinding:
         if self.closed:
             raise ValueError("Transcript lifetime has ended")
         binding = self.binding.bound_to(view)
@@ -1165,7 +1157,7 @@ class TranscriptPresentation(TranscriptPages, EntryPlacement):
             return
         self.demand.permits_retry(self)
 
-    def source_work_finished(self, view: Conversation) -> None:
+    def source_work_finished(self, view) -> None:
         if self.binding.matches(view):
             self.retry()
 
@@ -1186,7 +1178,7 @@ class TranscriptPresentation(TranscriptPages, EntryPlacement):
             for source in reversed(documents):
                 release.callback(source.close)
 
-    async def detach(self, view: Conversation) -> None:
+    async def detach(self, view) -> None:
         """A view-owned transcript has no remaining consumer after detach."""
         if self.binding.matches(view):
             await self.close()
@@ -1199,7 +1191,7 @@ class TranscriptPresentation(TranscriptPages, EntryPlacement):
             await joined.joined()
 
     def retire_presentations(
-        self, contents: Contents, output: LiveOutput, candidates: Sequence[Widget]
+        self, contents, output: LiveOutput, candidates: Sequence[Widget]
     ) -> AwaitComplete:
         """Withdraw covered native paint now; join teardown outside source locks.
 
@@ -1223,7 +1215,7 @@ class TranscriptPresentation(TranscriptPages, EntryPlacement):
         )
         return AwaitComplete(join_retirement(retirement))
 
-    async def _retire_presentations(self, contents: Contents, output: LiveOutput, candidates: Sequence[Widget]) -> None:
+    async def _retire_presentations(self, contents, output: LiveOutput, candidates: Sequence[Widget]) -> None:
         try:
             await output.retire_presentations(candidates)
         finally:
@@ -1262,7 +1254,7 @@ class SessionTranscriptPresentation(TranscriptPresentation):
                 await replacement
                 self.bind_thread_observation()
 
-    async def detach(self, view: Conversation) -> None:
+    async def detach(self, view) -> None:
         if not self.binding.matches(view):
             return
         self._thread_observation.close()

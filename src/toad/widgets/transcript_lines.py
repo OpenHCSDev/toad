@@ -12,10 +12,6 @@ from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from itertools import chain, count, zip_longest
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from toad.textual_colours import TextualColours
 
 from metaclass_registry.mro_dispatch import handles
 from rich._wrap import divide_line
@@ -119,7 +115,7 @@ class LineTheme:
         )
 
     @classmethod
-    def of(cls, colours: TextualColours) -> LineTheme:
+    def of(cls, colours) -> LineTheme:
         # Native ANSI text retains its distinct dim attribute rather than a palette guess.
         muted = colours.ink.muted(colours.colour(MutedColour))
         return cls(

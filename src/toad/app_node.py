@@ -2,16 +2,7 @@
 
 from __future__ import annotations
 
-from abc import abstractmethod
-from typing import TYPE_CHECKING
-
-from textual import events
-from textual.dom import DOMNode
-from textual import on
 from toad.settings_scope import SettingsReader
-
-if TYPE_CHECKING:
-    from toad.app import ToadApp
 
 
 class AppScoped:
@@ -20,7 +11,7 @@ class AppScoped:
     widgets, without dragging DOMNode into the Qt metaclass's MRO.
     """
 
-    app: ToadApp
+    app: object
 
 
 class ToadNode(AppScoped, SettingsReader):

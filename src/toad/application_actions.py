@@ -8,7 +8,7 @@ from textual.widgets.text_area import VimMode
 
 from functools import partial
 from collections.abc import Iterator
-from typing import TYPE_CHECKING, Self
+from typing import Self
 from textual.command import DiscoveryHit, Hit, Hits, Provider
 from agent_comms.nominal.field_codec import FieldCodec
 from toad.preferences import SETTINGS
@@ -27,9 +27,6 @@ from toad.client.command_palette import (
     run_palette_item,
 )
 from toad.sidebar_placement import LeftSidebarEdge, RightSidebarEdge, SidebarEdge
-
-if TYPE_CHECKING:
-    from toad.app import ToadApp
 
 
 # OpenBusAction, SettingsAction, TeamAction, KeymapAction hoisted to
@@ -54,7 +51,7 @@ class OpenUrlAction(System, ApplicationAction):
                 return cls(url)
         raise ValueError("open_url requires one URL")
 
-    def apply(self, app: ToadApp) -> None:
+    def apply(self, app) -> None:
         app.open_url(self.url)
 
 
@@ -69,7 +66,7 @@ class SetFooterAction(System, ApplicationAction):
                 return cls(visible)
         raise ValueError("set_footer requires one boolean")
 
-    async def apply(self, app: ToadApp) -> None:
+    async def apply(self, app) -> None:
         app.saved_settings.set(SETTINGS.ui.footer, self.visible)
         await app.saved_settings.save()
         app.notify(
@@ -85,28 +82,28 @@ class SetFooterAction(System, ApplicationAction):
 class ToggleFooterAction(ViewMenu, ApplicationAction):
     """Toggle the key-shortcut bar at the bottom of Toad."""
 
-    def label(self, app: ToadApp) -> str:
+    def label(self, app) -> str:
         return (
             "Hide footer shortcut bar"
             if app.settings.ui.footer
             else "Show footer shortcut bar"
         )
 
-    async def apply(self, app: ToadApp) -> None:
+    async def apply(self, app) -> None:
         await SetFooterAction(not app.settings.ui.footer).apply(app)
 
 
 class HelpQuitAction(ReplacesFrameworkAction, System, YieldingKey, ApplicationAction):
     keys = {TextEntryMode: ("ctrl+c",)}
 
-    async def apply(self, app: ToadApp) -> None:
+    async def apply(self, app) -> None:
         app.application.confirm_quit()
 
 
 class VimSidebarAction(WorkspaceKeyAction, declared_name=None):
     side: type[SidebarEdge]
 
-    async def apply(self, app: ToadApp) -> None:
+    async def apply(self, app) -> None:
         app.workspace_chrome.toggle_sidebar(self.side)
 
 

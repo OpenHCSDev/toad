@@ -21,9 +21,6 @@ from toad.surface_binding import SurfaceBinding
 if TYPE_CHECKING:
     from agent_comms.registry.thread_presentation import ExistingSessionLoadPlan
 
-    from toad.screens.main import MainScreen
-    from toad.widgets.conversation import Conversation, ConversationSessionBinding
-
 
 class AgentBase(AgentConnection):
     """Base class for an 'agent'."""
@@ -53,15 +50,15 @@ class AgentBase(AgentConnection):
         return (self.process,)
 
     async def reconnect_session(
-        self, source: MainScreen, plan: ExistingSessionLoadPlan
+        self, source, plan: ExistingSessionLoadPlan
     ) -> None:
         await self.session.reconnect(plan)
 
-    async def change_project(self, view: Conversation, path: Path) -> None:
+    async def change_project(self, view, path: Path) -> None:
         project = await self.update_project(str(path))
         view.flash_success(f"Project changed to {project}")
 
-    def request_compaction(self, view: Conversation, instructions) -> None:
+    def request_compaction(self, view, instructions) -> None:
         view.compact_context(instructions)
 
     def begin_submission(self, owner, submission):
@@ -86,37 +83,37 @@ class AgentBase(AgentConnection):
         """The thread's status line: an agent with no thread shows its context use."""
         return self.context_measurement.status()
 
-    def refresh_context(self, view: Conversation) -> None:
+    def refresh_context(self, view) -> None:
         view.thread_status = self.status_text()
 
     async def compact_context(self, instructions) -> None:
         await self.controller.compact_context(instructions)
 
-    async def cancel_turn(self, view: Conversation) -> None:
+    async def cancel_turn(self, view) -> None:
         await view.cancel_bound_turn(self)
 
     def accepts_message(self, message) -> bool:
         return message.publisher is self and message.event.session_id == self.session_id
 
-    def refresh_projection(self, view: ConversationSessionBinding) -> None:
+    def refresh_projection(self, view) -> None:
         view.thread_status = self.status_text()
         view.turns.bound()
         view.submissions.publish_pending()
         view.delivery_observation.invalidate()
 
-    def start_session(self, view: ConversationSessionBinding) -> None:
+    def start_session(self, view) -> None:
         if self.ready:
             view.session_ready()
 
     def start_agent(
-        self, sources: QueueSource, view: Conversation
+        self, sources: QueueSource, view
     ) -> None:
         """A connected agent is not created a second time."""
 
-    def update_view(self, view: ConversationSessionBinding) -> None:
+    def update_view(self, view) -> None:
         view.apply_bound_agent(self)
 
-    def connected(self, view: ConversationSessionBinding) -> None:
+    def connected(self, view) -> None:
         view.agent_connected(self)
 
     @property
@@ -130,7 +127,7 @@ class AgentBase(AgentConnection):
     def attach_surface(self, binding: SurfaceBinding) -> None:
         binding.close()
 
-    async def retire_surface(self, surface: Conversation) -> None:
+    async def retire_surface(self, surface) -> None:
         await self.stop()
 
     def observed_thread(self) -> tuple[str, str] | None:

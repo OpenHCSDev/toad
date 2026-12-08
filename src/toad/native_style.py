@@ -176,12 +176,15 @@ class DockedBottom(Widget):
         self.styles.dock = "bottom"
 
 
+CENTER_MIDDLE = ("center", "middle")
+
+
 class CenteredChildren(Widget):
     """Lays its children out in its centre."""
 
     def apply_native_layout(self) -> None:
         super().apply_native_layout()
-        self.styles.align = ("center", "middle")
+        self.styles.align = CENTER_MIDDLE
 
 
 class CenteredContent(Widget):
@@ -189,7 +192,7 @@ class CenteredContent(Widget):
 
     def apply_native_layout(self) -> None:
         super().apply_native_layout()
-        self.styles.content_align = ("center", "middle")
+        self.styles.content_align = CENTER_MIDDLE
 
 
 class CenteredText(Widget):

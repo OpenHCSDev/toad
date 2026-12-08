@@ -24,7 +24,7 @@ from toad.client.sidebar_panels import PanelSpec
 from toad.preferences import SETTINGS
 from dataclasses import dataclass
 from agent_comms.nominal.declared_family import DeclaredFamily
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
 from textual import containers, events, on, widgets
 from textual.app import ComposeResult
@@ -85,9 +85,6 @@ from toad.pointer_gesture import NO_GESTURE, Gesture, GestureControl, PressedGes
 from toad.sidebar_placement import HeightSidebarEdge, SidebarEdge, SidebarPlacement, ThreadSidebarPlacement
 from toad.widgets.sidebar_viewport import SidebarViewport, ViewportHeader
 from toad.app_node import ToadNode
-
-if TYPE_CHECKING:
-    from toad.app import ToadApp
 
 
 @dataclass(frozen=True)
@@ -1218,7 +1215,7 @@ class SideBar(
         self.layout_controls.display = shown
 
     @property
-    def client(self) -> ToadApp:
+    def client(self):
         return self.app
 
     def lay_out(self) -> None:

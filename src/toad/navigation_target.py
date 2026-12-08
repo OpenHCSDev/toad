@@ -132,7 +132,7 @@ class ThreadScopedSettings:
     name: str
 
     def settings_target(self, view) -> tuple[AgentSettingsScope, str]:
-        checkout = view.view_project() if hasattr(view, "view_project") else None
+        checkout = view.view_project()
         project = (
             checkout.path.name
             if checkout is not None

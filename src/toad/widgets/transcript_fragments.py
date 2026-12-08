@@ -47,8 +47,6 @@ from toad.widgets.transcript_lines import (
 if TYPE_CHECKING:
     from textual.widget import Widget
 
-    from toad.block_navigation import FragmentBlockCursor
-
 
 class TextualCursorRest(CursorRest):
     """No rest in a Textual history: it draws nowhere, selects nothing and shows nothing."""
@@ -72,7 +70,7 @@ class TextualCursorRest(CursorRest):
     def show_in(self, history) -> None:
         """Scroll a keyboard move's rest into view; no rest has nothing to show."""
 
-    def show_head(self, cursor: FragmentBlockCursor, window) -> None:
+    def show_head(self, cursor, window) -> None:
         """Scroll a clicked rest's message head into view."""
 
 
@@ -116,7 +114,7 @@ class TranscriptFragment(_TranscriptFragment, TextualCursorRest):
     def show_in(self, history) -> None:
         history.show_fragment(self)
 
-    def show_head(self, cursor: FragmentBlockCursor, window) -> None:
+    def show_head(self, cursor, window) -> None:
         cursor.block.run_worker(cursor.show_clicked_head(self, window), group="message-heading", exclusive=True)
 
     @cached_property

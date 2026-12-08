@@ -2,7 +2,6 @@
 
 from contextlib import AsyncExitStack
 from functools import partial
-from typing import TYPE_CHECKING
 
 from metaclass_registry.mro_dispatch import handles
 from textual.message import Message
@@ -31,12 +30,9 @@ from toad.widgets.shell_result import ShellResult
 from toad.widgets.shell_terminal import ShellTerminal
 from toad.widgets.terminal_tool import TerminalTool
 
-if TYPE_CHECKING:
-    from toad.widgets.conversation import Conversation
-
 
 class AttachedSurfaceBinding(ViewSurfaceBinding):
-    def __init__(self, target: Conversation, events: CoreEventStream):
+    def __init__(self, target, events: CoreEventStream):
         self.lend(target, target.subscribe_core(events))
 
     def prepare(self, controller: AgentController) -> None:
@@ -46,7 +42,7 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
     async def _post_native(
         self,
         message: Publication,
-        target: Conversation,
+        target,
         widget: Widget,
         retirement: AsyncExitStack,
     ):
@@ -56,7 +52,7 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
         await target.post(widget, new_block=True)
         return self.owns_publication(message, target) and widget.is_attached
 
-    async def show_tool_call(self, message, target: Conversation, status):
+    async def show_tool_call(self, message, target, status):
         from toad.widgets.tool_call import ToolCall
 
         event = message.event
@@ -109,12 +105,12 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
             await self.dispatch(output, target)
 
     @handles(ShellCommandOutput)
-    async def show_shell_command(self, output: ShellCommandOutput, target: Conversation):
+    async def show_shell_command(self, output: ShellCommandOutput, target):
         if not any(result.source is output for result in target.contents.query(ShellResult)):
             await target.post(ShellResult(output))
 
     @handles(ShellTerminalOutput)
-    async def show_shell_terminal(self, output: ShellTerminalOutput, target: Conversation):
+    async def show_shell_terminal(self, output: ShellTerminalOutput, target):
         if output.terminal is None:
             terminal = next(
                 (terminal for terminal in target.query(ShellTerminal) if terminal.state is output.state), None
@@ -127,14 +123,14 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
         if (target := self.target) is not None:
             target.app.show_error(error, "Unable to start shell; check your settings")
 
-    def permission_changed(self, view: Conversation) -> None:
+    def permission_changed(self, view) -> None:
         view.refresh_bindings()
 
     @handles(DiffPermissionPresentation)
     async def show_file_permission(
         self,
         presentation: DiffPermissionPresentation,
-        view: Conversation,
+        view,
         request: PermissionRequest,
     ):
         screen = PermissionReview(request, view, presentation.diffs, self)
@@ -155,7 +151,7 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
     async def show_inline_permission(
         self,
         presentation: InlinePermissionPresentation,
-        view: Conversation,
+        view,
         request: PermissionRequest,
     ):
         parts = tuple(
@@ -179,7 +175,7 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
     async def show_dialog_permission(
         self,
         presentation: DialogPermissionPresentation,
-        view: Conversation,
+        view,
         request: PermissionRequest,
     ):
         view.open_dialog(presentation.spec, partial(request.resolve, self))
@@ -203,13 +199,13 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
     def publish_terminal(self, controller: TerminalController, terminal_id: str, execution: TerminalExecution):
         return self.post(TerminalTool.Projection(self, controller, terminal_id, execution))
 
-    def owns_terminal(self, projection: TerminalTool.Projection, target: Conversation):
+    def owns_terminal(self, projection: TerminalTool.Projection, target):
         """Same original surface, controller lifetime and acquired address."""
         if not self.owns(target):
             return False
         return projection.controller.owner.owns_terminal_projection(self, projection)
 
-    async def present_terminal(self, projection: TerminalTool.Projection, target: Conversation):
+    async def present_terminal(self, projection: TerminalTool.Projection, target):
         if not self.owns_terminal(projection, target):
             return
         shown = [tool for tool in target.query(TerminalTool) if tool.terminal_id == projection.terminal_id]

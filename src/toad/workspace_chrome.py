@@ -1,6 +1,5 @@
 """Fixed native workspace chrome; logical session switches never reparent it."""
 
-from typing import TYPE_CHECKING
 from textual.app import ComposeResult
 from textual.containers import Horizontal
 from textual.geometry import Offset, Size, Spacing
@@ -24,9 +23,6 @@ from toad.session_presentation import NativeSessionSurface
 from toad.session_scope import SessionScope
 from toad.sidebar_layout import SidebarChromeArrangement, SidebarLayout
 from toad.sidebar_placement import SidebarEdge
-
-if TYPE_CHECKING:
-    from toad.app import ToadApp
 
 
 class WorkspaceHeader(FollowsLayoutPreferences, TonePaint, WidgetView, Horizontal):
@@ -54,7 +50,7 @@ class WorkspaceChrome(SidebarChromeArrangement[SideBar], VerticalLayout):
     def sidebar_layout(self) -> SidebarLayout:
         return self.app.sidebar_layout
 
-    def __init__(self, app: ToadApp) -> None:
+    def __init__(self, app) -> None:
         self.app = app
         self.navigation = WorkspaceHeader()
         self.channels = ChannelsSidebar()

@@ -21,7 +21,6 @@ from textual.widget import Widget
 from textual.widgets import Static
 from textual.visual import Visual, VisualType
 
-from toad.app import ToadApp
 from toad.render_tasks import RichRenderTask
 from toad.rich_preparation import (
     ContentSource,
@@ -135,7 +134,6 @@ class WorkerStatic(PreparedPaintSource, Static):
         if self.outer_size.width <= 0:
             return
         app = self.app
-        assert isinstance(app, ToadApp)
         auto_width = self.styles.is_auto_width
         parent = self.parent
         # Native layout already assigned the parent's inner box. Wrapping
@@ -194,7 +192,6 @@ class WorkerStatic(PreparedPaintSource, Static):
 
     async def _prepare(self) -> None:
         app = self.app
-        assert isinstance(app, ToadApp)
         try:
             while not self._closed and self.is_attached:
                 request = self._wanted

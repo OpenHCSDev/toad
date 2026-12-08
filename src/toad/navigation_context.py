@@ -5,17 +5,13 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from agent_comms.projects.checkouts import Checkout
-from typing import TYPE_CHECKING
 
 from toad.constants import WELCOME
-
-if TYPE_CHECKING:
-    from toad.app import ToadApp
 
 
 @dataclass(frozen=True)
 class NavigationContext:
-    app: ToadApp
+    app: object
     owner_mode: str
     project_path: Checkout
     actor: str
@@ -70,7 +66,7 @@ class NavigationOwner:
         await target.open(self.navigation_context)
 
     @property
-    def navigation_app(self) -> ToadApp:
+    def navigation_app(self):
         """The app this owner's notices go to."""
         return self.navigation_context.app
 
@@ -95,11 +91,11 @@ class NoNavigationOwner(NavigationOwner):
 
     shows_channels = False
 
-    def __init__(self, app: ToadApp) -> None:
+    def __init__(self, app) -> None:
         self.app = app
 
     @property
-    def navigation_app(self) -> ToadApp:
+    def navigation_app(self):
         return self.app
 
     @property

@@ -12,7 +12,6 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from functools import cached_property
-from typing import TYPE_CHECKING
 
 from agent_comms.registry.agent_settings_wire import AgentSettingsScope
 from objectstate import ObjectState, ObjectStateRegistry
@@ -22,9 +21,6 @@ from toad.client.sidebar_panels import PanelSpec
 from toad.command_catalog import CommandCatalog
 from toad.setting_declarations import Effect
 from toad.sourced_state import SourcedState
-
-if TYPE_CHECKING:
-    from toad.preferences import SavedSettings, ToadSettings
 
 
 class SettingsReading:
@@ -122,10 +118,10 @@ class ViewSettingsOwner:
 class ApplicationSettings:
     """An application's own ToadSettings lifecycle, inherited by ClientApplication and ThemedApp."""
 
-    _saved_settings: SavedSettings | None = None
+    _saved_settings: object = None
 
     @property
-    def saved_settings(self) -> SavedSettings:
+    def saved_settings(self):
         """The settings holder this launch reads and writes, opened lazily on first access."""
         if self._saved_settings is None:
             self._saved_settings = self.open_settings()
@@ -133,18 +129,18 @@ class ApplicationSettings:
         return self._saved_settings
 
     @saved_settings.setter
-    def saved_settings(self, value: SavedSettings) -> None:
+    def saved_settings(self, value) -> None:
         if self._saved_settings is value:
             return
         self._saved_settings = value
         ObjectStateRegistry.register(value.state)
 
     @abstractmethod
-    def open_settings(self) -> SavedSettings:
+    def open_settings(self):
         """Build the initial SavedSettings for this application."""
 
     @property
-    def settings(self) -> ToadSettings:
+    def settings(self):
         """The settings in use, to read from; `saved_settings` changes and saves them."""
         return self.saved_settings.current
 

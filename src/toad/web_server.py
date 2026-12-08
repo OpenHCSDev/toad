@@ -25,7 +25,6 @@ from pathlib import Path
 from urllib.parse import quote, urlsplit
 
 import platformdirs
-import toad
 from aiohttp import web
 from textual_serve.server import Server
 
@@ -311,8 +310,9 @@ class ToadWebServer(Server):
         cls, authentication: BrowserAuthentication, toad_args: tuple[str, ...]
     ) -> None:
 
+        assert __package__ is not None
         command = shlex.join(
-            [sys.executable, "-m", toad.__name__, *(toad_args or (".",))]
+            [sys.executable, "-m", __package__, *(toad_args or (".",))]
         )
         server = cls(command, authentication, title="Agent Comms")
         TerminalApplicationLifetime.set_process_title("toad serve")

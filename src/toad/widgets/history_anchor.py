@@ -7,7 +7,6 @@ from collections.abc import Iterable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from functools import cached_property, partial
-from typing import TYPE_CHECKING
 from weakref import WeakSet
 
 from metaclass_registry.mro_dispatch import handles
@@ -54,12 +53,6 @@ from toad.client.reader_position import (
     ReaderPosition,
     TailPosition,
 )
-
-
-if TYPE_CHECKING:
-    from toad.transcript_source_preparation import TranscriptSourcePreparation
-
-
 
 
 class HistoryWindow(FollowsTail, NativeMethodKeys, WorkspaceHosted, MroProjection[tuple[MessageRowOwner, ...]],
@@ -305,7 +298,7 @@ class HistoryWindow(FollowsTail, NativeMethodKeys, WorkspaceHosted, MroProjectio
                 for widget in block.walk_children(with_self=True):
                     widget.repaint_lines()
 
-    def prepare_history(self, history: TranscriptSourcePreparation) -> None:
+    def prepare_history(self, history) -> None:
         """A history about to be mounted loads the page ranges the kept position needs."""
         self.reader_position.prepare_history(history)
         if self.follows_tail:
@@ -409,7 +402,7 @@ class HistoryWindow(FollowsTail, NativeMethodKeys, WorkspaceHosted, MroProjectio
         return asyncio.Lock()
 
     @cached_property
-    def histories(self) -> WeakSet[TranscriptSourcePreparation]:
+    def histories(self) -> WeakSet:
         """Mounted pagers register themselves; status checks need no DOM scan."""
         return WeakSet()
 

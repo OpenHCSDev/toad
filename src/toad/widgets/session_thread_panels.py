@@ -6,7 +6,6 @@ identity — heading, panel id, collapsed and flex defaults — so Qt's `ThreadS
 can iterate the same family without pulling Textual in.
 """
 from abc import abstractmethod
-from typing import TYPE_CHECKING
 from agent_comms.nominal.declared_family import DeclaredFamily
 from textual.widget import Widget
 from toad.thread_sidebar_declarations import (
@@ -29,9 +28,6 @@ from toad.widgets.side_bar import SideBar, SidebarPanelWidget
 from toad.thread_identity import SessionIdentity
 from toad.widgets.thread_comms import RelationshipSort, RelationshipTreeState, ThreadCommsSidebar
 
-if TYPE_CHECKING:
-    from toad.screens.main import MainScreen
-
 
 class SessionPanel[W: SidebarPanelWidget](ThreadSidebarPanelBody, DeclaredFamily, affix="SessionPanel"):
     """Only small reader intent survives; the panel is a view of Core state. Identity
@@ -50,12 +46,12 @@ class SessionPanel[W: SidebarPanelWidget](ThreadSidebarPanelBody, DeclaredFamily
         return self.panel_type.panel_id
 
     @abstractmethod
-    def make_widget(self, screen: MainScreen) -> W: ...
+    def make_widget(self, screen) -> W: ...
 
     def make_header(self) -> Widget | None:
         return None
 
-    def compose_panel(self, screen: MainScreen) -> SideBar.Panel:
+    def compose_panel(self, screen) -> SideBar.Panel:
         panel = self.panel_spec()
         return SideBar.Panel(title=panel.title, widget=self.make_widget(screen),
                              flex=panel.flex, collapsed=panel.collapsed, id=panel.id,
@@ -75,7 +71,7 @@ class CommsSessionPanel(ThreadDetailsPanel, SessionPanel[ThreadCommsSidebar]):
     def __init__(self) -> None:
         self.states: dict[SessionIdentity, RelationshipTreeState] = {}
 
-    def make_widget(self, screen: MainScreen) -> ThreadCommsSidebar:
+    def make_widget(self, screen) -> ThreadCommsSidebar:
         return ThreadCommsSidebar(states=self.states)
 
     def make_header(self) -> RelationshipSort:
@@ -88,7 +84,7 @@ class PlanSessionPanel(SessionPanel[Plan]):
     def __init__(self) -> None:
         self.entries: list[PlanItem] = []
 
-    def make_widget(self, screen: MainScreen) -> Plan:
+    def make_widget(self, screen) -> Plan:
         return Plan(self.entries)
 
     def update(self, sidebar, entries: list[PlanItem]) -> None:
@@ -107,7 +103,7 @@ class ProjectSessionPanel(SessionPanel[ProjectPanel]):
     def __init__(self) -> None:
         self.intent: TreeIntent = NO_TREE_INTENT
 
-    def make_widget(self, screen: MainScreen) -> ProjectPanel:
+    def make_widget(self, screen) -> ProjectPanel:
         screen._project_panel = RestorableProjectPanel(screen.project_path.path, intent=self.intent)
         return screen._project_panel
 
@@ -118,14 +114,14 @@ class ProjectSessionPanel(SessionPanel[ProjectPanel]):
 class ChangesSessionPanel(ThreadDetailsPanel, SessionPanel[ChangesPanel]):
     panel_type = ChangesSidebarPanel
 
-    def make_widget(self, screen: MainScreen) -> ChangesPanel:
+    def make_widget(self, screen) -> ChangesPanel:
         return ChangesPanel(screen.project_path.path)
 
 
 class TerminalSessionPanel(ThreadDetailsPanel, SessionPanel[TerminalPanel]):
     panel_type = TerminalSidebarPanel
 
-    def make_widget(self, screen: MainScreen) -> TerminalPanel:
+    def make_widget(self, screen) -> TerminalPanel:
         return TerminalPanel(screen.project_path.path)
 
 

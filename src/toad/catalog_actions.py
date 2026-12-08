@@ -2,13 +2,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 from agent_comms.nominal.declared_family import DeclaredFamily
 from toad.client.agent_schema import Command
-
-if TYPE_CHECKING:
-    from toad.screens.action_modal import ActionModal
 
 
 @dataclass(frozen=True)
@@ -40,7 +36,7 @@ class CatalogCommandAction(DeclaredFamily, affix="Action"):
     def description(self) -> str:
         return self.command.description
 
-    def command_complete(self, modal: ActionModal, return_code: int) -> None:
+    def command_complete(self, modal, return_code: int) -> None:
         modal.enable_button()
 
 
@@ -49,7 +45,7 @@ class RunAction(CatalogCommandAction):
 
 
 class LoginAction(CatalogCommandAction):
-    def command_complete(self, modal: ActionModal, return_code: int) -> None:
+    def command_complete(self, modal, return_code: int) -> None:
         if return_code == 0:
             modal.dismiss(0)
         else:

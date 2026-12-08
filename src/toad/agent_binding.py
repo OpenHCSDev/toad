@@ -35,15 +35,6 @@ if TYPE_CHECKING:
     from agent_comms.nominal.field_codec import GoalId
     from agent_comms.registry.thread_presentation import ExistingSessionLoadPlan
 
-    from toad.conversation_submission import (
-        AgentInputSubmission,
-        ConversationSubmissions,
-    )
-    from toad.screens.main import MainScreen
-    from toad.session_observation import SessionObservation
-    from toad.session_presentation import OperationalSessionSources
-    from toad.widgets.conversation import Conversation, ConversationSessionBinding
-
 
 class _UnboundConfigurationSetting:
     """Empty configuration slot for `NoAgentConnection`, avoiding ACP SDK imports at cold start."""
@@ -137,7 +128,7 @@ class AgentConnection(GoalSource):
     def borrowed_processes(self): ...
 
     @abstractmethod
-    async def reconnect_session(self, source: MainScreen, plan: ExistingSessionLoadPlan) -> None: ...
+    async def reconnect_session(self, source, plan: ExistingSessionLoadPlan) -> None: ...
 
     def thread_read(self):
 
@@ -152,28 +143,28 @@ class AgentConnection(GoalSource):
         return model.name + (f" · {level}" if level else "")
 
     @abstractmethod
-    def attach_view(self, view: ConversationSessionBinding) -> None: ...
+    def attach_view(self, view) -> None: ...
 
     @abstractmethod
-    def refresh_projection(self, view: ConversationSessionBinding) -> None: ...
+    def refresh_projection(self, view) -> None: ...
 
     @abstractmethod
-    def start_session(self, view: ConversationSessionBinding) -> None: ...
+    def start_session(self, view) -> None: ...
 
     @abstractmethod
-    def start_agent(self, sources: OperationalSessionSources, view: Conversation) -> None: ...
+    def start_agent(self, sources, view) -> None: ...
 
     @abstractmethod
-    def update_view(self, view: ConversationSessionBinding) -> None: ...
+    def update_view(self, view) -> None: ...
 
     @abstractmethod
-    def connected(self, view: ConversationSessionBinding) -> None: ...
+    def connected(self, view) -> None: ...
 
     @abstractmethod
     def accepts_message(self, message: Publication) -> bool: ...
 
     @abstractmethod
-    def begin_submission(self, owner: ConversationSubmissions, submission: AgentInputSubmission) -> SubmissionStart: ...
+    def begin_submission(self, owner, submission) -> SubmissionStart: ...
 
     @abstractmethod
     def accepts_failed_input(self, message: Publication) -> bool: ...
@@ -209,28 +200,28 @@ class NoAgentConnection(AgentConnection):
     def configuration(self):
         return _UnboundAgentConfiguration(self)
 
-    async def retire_surface(self, view: Conversation) -> None:
+    async def retire_surface(self, view) -> None:
         """There is no native surface to retire."""
 
-    def attach_view(self, view: ConversationSessionBinding) -> None:
+    def attach_view(self, view) -> None:
         """There is no event stream to subscribe to."""
 
-    def refresh_projection(self, view: ConversationSessionBinding) -> None:
+    def refresh_projection(self, view) -> None:
         """There is no native projection to read."""
 
-    def start_session(self, view: ConversationSessionBinding) -> None:
+    def start_session(self, view) -> None:
         view.start_unbound_session()
 
-    def start_agent(self, sources: OperationalSessionSources, view: Conversation) -> None:
+    def start_agent(self, sources, view) -> None:
         sources.create_agent(view)
 
-    def update_view(self, view: ConversationSessionBinding) -> None:
+    def update_view(self, view) -> None:
         view.show_agent_info("shell")
 
-    def connected(self, view: ConversationSessionBinding) -> None:
+    def connected(self, view) -> None:
         """There is no connected-agent notification."""
 
-    def detach_surface(self, view: Conversation) -> None:
+    def detach_surface(self, view) -> None:
         """There is no agent subscription to detach."""
 
     def accepts_message(self, message: Publication) -> bool:
@@ -245,7 +236,7 @@ class NoAgentConnection(AgentConnection):
     async def project_changed(self, path: Path) -> None:
         """There is no native session project to persist."""
 
-    def refresh_context(self, view: Conversation) -> None:
+    def refresh_context(self, view) -> None:
         """There is no native measurement to display."""
 
     async def set_model(self, model_id: str) -> str:
@@ -257,10 +248,10 @@ class NoAgentConnection(AgentConnection):
     async def compact_context(self, instructions) -> None:
         """No native context exists to compact."""
 
-    async def cancel_turn(self, view: Conversation) -> None:
+    async def cancel_turn(self, view) -> None:
         """No native turn exists to cancel."""
 
-    def begin_submission(self, owner: ConversationSubmissions, submission: AgentInputSubmission):
+    def begin_submission(self, owner, submission):
         return owner.unbound(submission, self.readiness_refusal)
 
     def accepts_failed_input(self, message: Publication) -> bool:
@@ -275,14 +266,14 @@ class NoAgentConnection(AgentConnection):
     def borrowed_processes(self):
         return ()
 
-    async def reconnect_session(self, source: MainScreen, plan: ExistingSessionLoadPlan) -> None:
+    async def reconnect_session(self, source, plan: ExistingSessionLoadPlan) -> None:
         source.presentation.sources.attach_started(source, plan)
 
-    async def change_project(self, view: Conversation, path: Path) -> None:
+    async def change_project(self, view, path: Path) -> None:
         view.flash_error("Project changes require an agent-comms session")
 
-    def request_compaction(self, view: Conversation, instructions) -> None:
+    def request_compaction(self, view, instructions) -> None:
         view.flash_error("Context compaction requires an agent-comms session")
 
-    def invalidate_observation(self, observation: SessionObservation) -> None:
+    def invalidate_observation(self, observation) -> None:
         """No native source exists to schedule a read against."""
