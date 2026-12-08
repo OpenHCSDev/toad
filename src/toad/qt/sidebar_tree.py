@@ -32,20 +32,20 @@ from PySide6.QtGui import (
     QPolygonF,
 )
 from PySide6.QtWidgets import (
-    QHBoxLayout,
     QHeaderView,
-    QLabel,
     QStyleOptionViewItem,
     QStyledItemDelegate,
+    QToolTip,
     QTreeWidget,
     QTreeWidgetItem,
     QTreeWidgetItemIterator,
     QWidget,
 )
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
-from pyqt_reactive.widgets.fitted_text import ElidedLine
 from pyqt_reactive.widgets.shared.list_item_delegate import LAYOUT_ROLE, MultilinePreviewItemDelegate
 from pyqt_reactive.widgets.shared.styled_text_layout import Segment, StyledTextLayout
+from toad.client.line_blocks import MutedRole
+from toad.qt.menu import QtMenu
 from toad.qt.sidebar_panel import QtSidebarSearch
 from toad.qt.hints import QtCallbackHintTarget, QtHintTargetSource
 from ui_theme.scheme import AlternateRowToneColour, SidebarToneColour, ThemeColour
@@ -177,8 +177,10 @@ class SidebarItem(DetailedLine, PaintedRowTone, QTreeWidgetItem):
     animation: object | None = None
     drawn: tuple[str, str, str, str] = ("", "", "", "")
     _painted_tone: QBrush | None = None
-    _fitted_layout: tuple[str, str, str] | None = None
+    _fitted_layout: tuple[str, str, str, str] | None = None
     _disclosure_state: int = 0
+    _sort_pill_text: str = ""
+    _sort_pill_width: int = 0
     row_tones: ClassVar[tuple[type[ThemeColour], type[ThemeColour]]] = (
         SidebarToneColour,
         AlternateRowToneColour,
@@ -213,7 +215,7 @@ class SidebarItem(DetailedLine, PaintedRowTone, QTreeWidgetItem):
             name = metrics.elidedText(name, right, max(1, width - metrics.horizontalAdvance(prefix)))
             summary = metrics.elidedText(summary, right,
                                          max(1, width - metrics.horizontalAdvance(self.detail_text(""))))
-        fitted = (name, prefix, summary)
+        fitted = (name, prefix, summary, "")
         if fitted == self._fitted_layout:
             return False
         self._fitted_layout = fitted
@@ -232,11 +234,12 @@ class SidebarItem(DetailedLine, PaintedRowTone, QTreeWidgetItem):
     def retired(self) -> None:
         """The line leaves the tree; a line running nothing has nothing to stop."""
 
-    def remount_widgets(self) -> None:
-        """Re-attach any Qt item widgets detached when the item was moved in its tree."""
+    def sort_tooltip_text(self) -> str:
+        """Tooltip for this line's trailing sort pill, or empty when it has none."""
+        return ""
 
-    def sync_disclosure_gutter(self, gutter: int) -> None:
-        """Adjust any overlaid row widget to clear this item's left disclosure button."""
+    def open_sort_menu(self, anchor: QPoint) -> None:
+        """Open this line's trailing sort menu at ``anchor`` when it owns one."""
 
     def toggle_disclosure(self) -> None:
         """Toggle this item's expanded state when its disclosure button is pressed."""
@@ -373,9 +376,11 @@ class WavingItem(QtClockedWave, SidebarItem):
 
     busy = False
     """Whether what the line names works now."""
+    _tree: ConversationRows | None = None
 
     def placed(self) -> None:
         super().placed()
+        self._tree = self.treeWidget()
         self.follow_activity(self.busy)
 
     def take(self, line: SidebarItem) -> None:
@@ -384,17 +389,20 @@ class WavingItem(QtClockedWave, SidebarItem):
         self.follow_activity(self.busy)
 
     def retired(self) -> None:
+        self._tree = None
         self.stop_wave()
 
     def wave_clock(self):
         return self.treeWidget().window.animation_clock
 
     def wave_visible(self) -> bool:
-        tree = self.treeWidget()
-        if tree is None or not tree.isVisible():
-            return False
-        rect = tree.visualItemRect(self)
-        return not rect.isEmpty() and tree.viewport().rect().intersects(rect)
+        tree = self._tree
+        if tree is None:
+            tree = self.treeWidget()
+            if tree is None:
+                return False
+            self._tree = tree
+        return tree._shown_on_screen and self in tree._visible_row_set()
 
     def repaint_wave(self) -> None:
         tree = self.treeWidget()
@@ -501,13 +509,12 @@ class ChannelEntry(ChannelRowFace, ConversationRow):
         self.draw(text.badge, text.label, text.summary, text.tooltip)
 
 
-class ChannelLine(ChannelEntry):
-    """A channel line in the Channels sidebar: its first row is a `HeaderLineControl` (the
-    name elided before the channel's order), so the tree's own text draws only the summary
-    beneath it."""
+class ChannelLine(HeaderLine, ChannelEntry):
+    """A channel line in the Channels sidebar: its first row elides the name before the
+    always-visible unread badge and trailing member-order pill, painted directly by
+    `QtNameWaveDelegate` with zero child `QWidget`s in the tree viewport."""
 
-    header: HeaderLineControl | None = None
-    sort_choice: QtChannelSortControl
+    sort_choice: QtChannelSortControl | None = None
     order: type[ThreadSort]
 
     @classmethod
@@ -516,52 +523,94 @@ class ChannelLine(ChannelEntry):
         line.order = channel.order
         return line
 
-    def _mount_header(self) -> None:
-        """Create and attach this channel line's `HeaderLineControl` (also called after a
-        tree reorder, because `QTreeWidgetItem.takeChild` schedules the previous itemWidget
-        for deferred deletion)."""
+    def _on_sort_changed(self) -> None:
         tree = self.treeWidget()
-        self.sort_choice = QtChannelSortControl(tree.window, self.target_name)
-        self.sort_choice.update_order(self.order)
-        self.header = HeaderLineControl(self.sort_choice)
-        self.header.set_disclosure_gutter(tree.disclosure_gutter() if self._disclosure_state else 0)
-        tree.setItemWidget(self, 0, self.header)
-        badge, label, _, _ = self.drawn
-        self.header.show_title(label, badge)
+        if tree is None:
+            return
+        self.fit()
+        rect = tree.visualItemRect(self)
+        if not rect.isEmpty():
+            tree.viewport().update(rect)
 
-    def sync_disclosure_gutter(self, gutter: int) -> None:
-        if self.header is not None:
-            self.header.set_disclosure_gutter(gutter)
+    def _sort_menu_anchor(self) -> QPoint:
+        tree = self.treeWidget()
+        if tree is None:
+            return QPoint()
+        item_rect = tree.visualItemRect(self)
+        pill = tree.sort_pill_rect(self, item_rect)
+        if not pill.isEmpty():
+            return tree.viewport().mapToGlobal(pill.bottomLeft())
+        return QtMenu.anchor_of(tree)
 
     def placed(self) -> None:
-        """The line's own first row is drawn by a widget, which a tree takes only for an item in it."""
+        tree = self.treeWidget()
+        self.sort_choice = QtChannelSortControl(
+            tree.window,
+            self.target_name,
+            tree,
+            on_changed=self._on_sort_changed,
+            anchor_provider=self._sort_menu_anchor,
+        )
+        self.sort_choice.update_order(self.order)
         super().placed()
-        self._mount_header()
-
-    def remount_widgets(self) -> None:
-        self._mount_header()
 
     def take(self, line: ChannelLine) -> None:
         super().take(line)
         self.order = line.order
-        self.sort_choice.update_order(line.order)
+        if self.sort_choice is not None:
+            self.sort_choice.update_order(line.order)
+
+    def sort_tooltip_text(self) -> str:
+        return self.sort_choice.sort_tooltip if self.sort_choice is not None else ""
+
+    def open_sort_menu(self, anchor: QPoint) -> None:
+        if self.sort_choice is not None:
+            self.sort_choice.open_choices(anchor)
+
+    def fit(self) -> bool:
+        """Elide the channel title so its unread badge always shows and, when wide enough
+        for at least 8 title chars, reserve room on the right for the painted sort pill."""
+        badge, label, summary, _ = self.drawn
+        badge_text = self.badge_stretch(badge)
+        sort_label = self.sort_choice.sort_label if self.sort_choice is not None else ""
+        tree = self.treeWidget()
+        if tree is not None:
+            width = tree.line_width(self)
+            metrics = tree.fontMetrics()
+            right = Qt.TextElideMode.ElideRight
+            badge_w = metrics.horizontalAdvance(badge_text) if badge else 0
+            sort_w = (metrics.horizontalAdvance(sort_label) + 8) if sort_label else 0
+            min_title = metrics.averageCharWidth() * 8
+            show_sort = bool(sort_label) and width >= min_title + badge_w + UiGap.tight + sort_w
+            self._sort_pill_text = sort_label if show_sort else ""
+            self._sort_pill_width = (sort_w - 8) if show_sort else 0
+            reserved = badge_w + (UiGap.tight + sort_w if show_sort else 0)
+            name = metrics.elidedText(label, right, max(1, width - reserved)) + badge_text
+            summary = metrics.elidedText(
+                summary, right, max(1, width - metrics.horizontalAdvance(self.detail_text("")))
+            )
+        else:
+            self._sort_pill_text = ""
+            self._sort_pill_width = 0
+            name = label + badge_text
+        fitted = (name, "", summary, self._sort_pill_text)
+        if fitted == self._fitted_layout:
+            return False
+        self._fitted_layout = fitted
+        self.setData(
+            0,
+            LAYOUT_ROLE,
+            StyledTextLayout(name=Segment(name), status_prefix="", detail_line=summary, multiline=True),
+        )
+        return True
 
     @property
     def narrows_members(self) -> bool:
         return self.isExpanded()
 
-    def first_line(self) -> tuple[str, str]:
-        """The header draws the first row; the tree's text is the summary alone."""
-        return "", ""
-
     def wave_cells(self) -> tuple[int, int] | None:
-        """The header draws the first row; the tree delegate has no title text to wave."""
+        """Channel headers do not run a name wave."""
         return None
-
-    def draw(self, badge: str, label: str, summary: str, tooltip: str) -> None:
-        super().draw(badge, label, summary, tooltip)
-        if self.header is not None:
-            self.header.show_title(label, badge)
 
 
 class SelectedChannelLine(StripHeadLine, GroupItem, ChannelLine):
@@ -682,12 +731,9 @@ class TreeItemRows[KeyT](KeyedRows[KeyT]):
         out_of_place = sum(1 for index, row in enumerate(ordered) if self.parent.child(index) is not row)
         if not out_of_place:
             return
-        tree = self.parent.treeWidget()
-        # When more than one child moves and none carries a Qt itemWidget (e.g. a channel's
-        # thread rows), replace children in one bulk takeChildren/addChildren pair (2 signals)
-        # instead of N individual takeChild/insertChild pairs (2N signals that each clear the
-        # delegate cache and trigger O(N^2) sizeHint/StyledTextRenderer.prepare storms).
-        if out_of_place > 1 and (tree is None or not any(tree.itemWidget(row, 0) is not None for row in ordered)):
+        # Replace children in one bulk takeChildren/addChildren pair (2 signals) instead of N
+        # individual takeChild/insertChild pairs (2N signals that each clear the delegate cache).
+        if out_of_place > 1:
             states = [(group, group.isExpanded(), group.isSelected()) for row in ordered for group in row.subtree()]
             self.parent.takeChildren()
             self.parent.addChildren(ordered)
@@ -701,7 +747,6 @@ class TreeItemRows[KeyT](KeyedRows[KeyT]):
                 self.parent.takeChild(self.parent.indexOfChild(row))
                 self.parent.insertChild(index, row)
                 for group, opened, selected in states:
-                    group.remount_widgets()
                     group.setExpanded(opened)
                     group.setSelected(selected)
 
@@ -1005,6 +1050,12 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtHintTargetSource):
         for item, rect in self._visible_row_items():
             x, y = self.hint_anchor(vp, host, QPoint(rect.left() + 4, rect.top() + 2))
             targets.append(QtCallbackHintTarget(vp, x, y, lambda it=item: self.activate(it)))
+            if item._sort_pill_text:
+                pill = self.sort_pill_rect(item, rect)
+                if not pill.isEmpty():
+                    sx, sy = self.hint_anchor(vp, host, pill.topLeft())
+                    anchor = vp.mapToGlobal(pill.bottomLeft())
+                    targets.append(QtCallbackHintTarget(vp, sx, sy, lambda it=item, pt=anchor: it.open_sort_menu(pt)))
         return targets
 
     def context_hint_targets(self, host):
@@ -1021,9 +1072,17 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtHintTargetSource):
     def __init__(self, window: ClientApplication, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.window = window
-        # One column: a line's text spans the row, as Textual's rows do. A channel line's
-        # order control lies over the right end of its first line (`HeaderLineControl`).
+        # One column: a line's text spans the row, as Textual's rows do. Channel lines paint
+        # their trailing sort pill directly in `QtNameWaveDelegate` with zero child widgets.
         self.setColumnCount(1)
+        self._sort_ink = QColor(148, 163, 184)
+        self._sort_hover_ink = QColor(241, 245, 249)
+        self._sort_hover_bg = QColor(51, 65, 85, 160)
+        self._hovered_sort = QPersistentModelIndex()
+        self._pressed_sort = QPersistentModelIndex()
+        self._sort_active_item: QTreeWidgetItem | None = None
+        self._shown_on_screen = False
+        self._visible_rows_cache: set[QTreeWidgetItem] | None = None
         window.renderer.themed(self, self.paint_colours)
         self.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         # Row backgrounds come polymorphically from each item's shared `row_tones`
@@ -1039,7 +1098,6 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtHintTargetSource):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._tone_batch_depth = 0
         self._dirty_tone_parents: dict[int, tuple[QTreeWidgetItem, int]] = {}
-        self._editor_geometries_dirty = False
         self._paint_vp_width = 0
         self._paint_dpr = 0.0
         self._paint_active = True
@@ -1092,6 +1150,9 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtHintTargetSource):
             f"QScrollBar:horizontal {{ height: {bar}px; }}",
         )
         self._tone_brushes: dict[type[ThemeColour], QBrush] = {}
+        self._sort_ink = QColor(renderer.theme(MutedRole.colour))
+        self._sort_hover_ink = QColor(ink_hex)
+        self._sort_hover_bg = QColor(hover_bg)
         self.sync_disclosure_colours(renderer)
         self._paint_subtree_row_tones(self.invisibleRootItem())
         previous = self.itemDelegateForColumn(0)
@@ -1103,31 +1164,156 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtHintTargetSource):
             self,
         )
         self.setItemDelegateForColumn(0, self.delegate)
-        self.delegate.sizeHintChanged.connect(self._sync_editor_geometries)
         if previous is not None:
             previous.deleteLater()
 
-    _GEOMETRY_ROLES = frozenset({
-        int(LAYOUT_ROLE),
-        int(Qt.ItemDataRole.SizeHintRole),
-        int(Qt.ItemDataRole.FontRole),
-        int(Qt.ItemDataRole.DisplayRole),
-    })
+    def sort_pill_rect(self, item: SidebarItem, item_rect: QRect) -> QRect:
+        """Right-aligned first-row bounding box for a channel row's painted sort pill."""
+        if not item._sort_pill_text or item._sort_pill_width <= 0 or item_rect.isEmpty():
+            return QRect()
+        pad_x = 4
+        width = item._sort_pill_width + pad_x * 2
+        height = self.fontMetrics().lineSpacing()
+        left = item_rect.right() - MultilinePreviewItemDelegate.TEXT_INSET_X - width + 1
+        top = item_rect.top() + MultilinePreviewItemDelegate.TEXT_INSET_Y
+        return QRect(left, top, width, height)
 
-    def _sync_editor_geometries(self, *_args) -> None:
-        if self._tone_batch_depth > 0:
-            self._editor_geometries_dirty = True
+    def paint_sort_pill(
+        self,
+        painter: QPainter,
+        pill_rect: QRect,
+        text: str,
+        *,
+        hovered: bool = False,
+    ) -> None:
+        if pill_rect.isEmpty() or not text:
             return
-        self.updateEditorGeometries()
+        painter.save()
+        if hovered:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(self._sort_hover_bg)
+            painter.drawRoundedRect(pill_rect, 3.0, 3.0)
+        painter.setFont(self.font())
+        painter.setPen(self._sort_hover_ink if hovered else self._sort_ink)
+        painter.drawText(pill_rect, Qt.AlignmentFlag.AlignCenter, text)
+        painter.restore()
 
-    def dataChanged(self, top_left, bottom_right, roles=()) -> None:  # type: ignore[override]
-        """Keep `HeaderLineControl` item widgets aligned when any row's height changes:
-        `QTreeView::dataChanged` updates row heights for painting without calling
-        `updateEditorGeometries`, which otherwise leaves channel headers below a
-        height-changing row shifted over the summary line beneath them."""
-        super().dataChanged(top_left, bottom_right, roles)
-        if not roles or any(role in self._GEOMETRY_ROLES for role in roles):
-            self._sync_editor_geometries()
+    def _sort_index_at(self, pos: QPoint):
+        index = self.indexAt(pos)
+        if not index.isValid():
+            return None
+        item = self.itemFromIndex(index)
+        if item is None or not item._sort_pill_text:
+            return None
+        if self.sort_pill_rect(item, self.visualRect(index)).contains(pos):
+            return index
+        return None
+
+    def _sync_active_sort_item(self) -> None:
+        if self._pressed_sort.isValid():
+            self._sort_active_item = self.itemFromIndex(self._pressed_sort)
+        elif self._hovered_sort.isValid():
+            self._sort_active_item = self.itemFromIndex(self._hovered_sort)
+        else:
+            self._sort_active_item = None
+
+    def mousePressEvent(self, event) -> None:  # type: ignore[override]
+        if event.button() == Qt.MouseButton.LeftButton:
+            hit = self._sort_index_at(event.position().toPoint())
+            if hit is not None:
+                self._pressed_sort = QPersistentModelIndex(hit)
+                self._sync_active_sort_item()
+                self.viewport().update(self.visualRect(hit))
+                event.accept()
+                return
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:  # type: ignore[override]
+        if event.button() == Qt.MouseButton.LeftButton and self._pressed_sort.isValid():
+            pressed = self._pressed_sort
+            self._pressed_sort = QPersistentModelIndex()
+            self._sync_active_sort_item()
+            item = self.itemFromIndex(pressed)
+            hit = self._sort_index_at(event.position().toPoint())
+            rect = self.visualRect(pressed)
+            if item is not None:
+                self.viewport().update(rect)
+                if hit is not None and hit == pressed:
+                    pill = self.sort_pill_rect(item, rect)
+                    anchor = self.viewport().mapToGlobal(pill.bottomLeft() if not pill.isEmpty() else rect.bottomRight())
+                    item.open_sort_menu(anchor)
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+    def mouseDoubleClickEvent(self, event) -> None:  # type: ignore[override]
+        if event.button() == Qt.MouseButton.LeftButton and self._sort_index_at(event.position().toPoint()) is not None:
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:  # type: ignore[override]
+        if self._hover_tracks_disclosure:
+            hit = self._sort_index_at(event.position().toPoint())
+            next_hover = QPersistentModelIndex(hit) if hit is not None else QPersistentModelIndex()
+            if next_hover != self._hovered_sort:
+                previous = self._hovered_sort
+                self._hovered_sort = next_hover
+                self._sync_active_sort_item()
+                if previous.isValid():
+                    self.viewport().update(self.visualRect(previous))
+                if next_hover.isValid():
+                    self.viewport().update(self.visualRect(next_hover))
+        super().mouseMoveEvent(event)
+
+    def leaveEvent(self, event) -> None:  # type: ignore[override]
+        if self._hovered_sort.isValid():
+            previous = self._hovered_sort
+            self._hovered_sort = QPersistentModelIndex()
+            self._sync_active_sort_item()
+            self.viewport().update(self.visualRect(previous))
+        super().leaveEvent(event)
+
+    def viewportEvent(self, event) -> bool:  # type: ignore[override]
+        if event.type() == QEvent.Type.ToolTip:
+            hit = self._sort_index_at(event.pos())
+            if hit is not None:
+                item = self.itemFromIndex(hit)
+                tip = item.sort_tooltip_text() if item is not None else ""
+                if tip:
+                    QToolTip.showText(event.globalPos(), tip, self.viewport())
+                    return True
+        return super().viewportEvent(event)
+
+    def _visible_row_set(self) -> set[QTreeWidgetItem]:
+        """Cached set of items intersecting the viewport; recomputed once per scroll, resize,
+        or structural change in O(visible rows) instead of calling `visualItemRect` on every
+        waving item at 120 Hz."""
+        cached = self._visible_rows_cache
+        if cached is not None:
+            return cached
+        visible: set[QTreeWidgetItem] = set()
+        if self._shown_on_screen:
+            vp_rect = self.viewport().rect()
+            item = self.itemAt(0, 0)
+            while item is not None:
+                rect = self.visualItemRect(item)
+                if rect.top() > vp_rect.bottom():
+                    break
+                if not rect.isEmpty() and rect.intersects(vp_rect):
+                    visible.add(item)
+                item = self.itemBelow(item)
+        self._visible_rows_cache = visible
+        return visible
+
+    def scrollContentsBy(self, dx: int, dy: int) -> None:  # type: ignore[override]
+        self._visible_rows_cache = None
+        super().scrollContentsBy(dx, dy)
+
+    def doItemsLayout(self) -> None:  # type: ignore[override]
+        self._visible_rows_cache = None
+        super().doItemsLayout()
 
     def _row_tone_brush(self, tone: type[ThemeColour]) -> QBrush:
         brush = self._tone_brushes.get(tone)
@@ -1151,16 +1337,12 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtHintTargetSource):
                     for parent, start in dirty:
                         if shiboken6.isValid(parent) and parent.treeWidget() is self:
                             self._paint_children_tones(parent, start)
-                if self._editor_geometries_dirty:
-                    self._editor_geometries_dirty = False
-                    self.updateEditorGeometries()
+                    self._visible_rows_cache = None
 
     def _sync_item_disclosure(self, item: QTreeWidgetItem) -> None:
         if not isinstance(item, SidebarItem):
             return
         state = (2 if item.isExpanded() else 1) if item.childCount() > 0 else 0
-        gutter = self.disclosure_gutter() if state else 0
-        item.sync_disclosure_gutter(gutter)
         if item._disclosure_state != state:
             had_button = bool(item._disclosure_state)
             item._disclosure_state = state
@@ -1189,6 +1371,7 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtHintTargetSource):
                 self._paint_subtree_row_tones(child)
 
     def _paint_row_tones_from(self, parent_index, first: int, _last: int) -> None:
+        self._visible_rows_cache = None
         parent = self.itemFromIndex(parent_index) if parent_index.isValid() else self.invisibleRootItem()
         if parent is None:
             return
@@ -1245,10 +1428,12 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtHintTargetSource):
             self.viewport().update()
 
     def _on_item_expanded(self, item: SidebarItem) -> None:
+        self._visible_rows_cache = None
         self._sync_item_disclosure(item)
         self._fit_expanded_children(item)
 
     def _on_item_collapsed(self, item: SidebarItem) -> None:
+        self._visible_rows_cache = None
         self._sync_item_disclosure(item)
 
     def _fit_expanded_children(self, item: SidebarItem) -> None:
@@ -1260,10 +1445,17 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtHintTargetSource):
 
     def showEvent(self, event) -> None:  # type: ignore[override]
         super().showEvent(event)
+        self._shown_on_screen = True
+        self._visible_rows_cache = None
         vp = self.viewport()
         self._paint_vp_width = vp.width()
         self._paint_dpr = vp.devicePixelRatioF()
         self._paint_active = self.isActiveWindow()
+
+    def hideEvent(self, event) -> None:  # type: ignore[override]
+        self._shown_on_screen = False
+        self._visible_rows_cache = None
+        super().hideEvent(event)
 
     def changeEvent(self, event) -> None:  # type: ignore[override]
         super().changeEvent(event)
@@ -1274,6 +1466,7 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtHintTargetSource):
         """A new width fits every currently visible line's text again; collapsed groups fit
         lazily on expansion."""
         super().resizeEvent(event)
+        self._visible_rows_cache = None
         vp = self.viewport()
         self._paint_vp_width = vp.width()
         self._paint_dpr = vp.devicePixelRatioF()
@@ -1312,63 +1505,6 @@ class NoopNavigation(NavigationRefresh):
 
     def apply(self) -> None:
         return
-
-
-class HeaderLineControl(HeaderLine, QWidget):
-    """A channel line's first row: its name, elided before the control that ends the row,
-    as Textual's header line ends in its `ChannelSortSegment`. Presses beside the control
-    pass through to the tree, so the line still opens."""
-
-    def __init__(self, control: QWidget) -> None:
-        super().__init__()
-        self.setWindowFlags(Qt.WindowType.Widget)
-        # The name elides; its unread badge follows it and always shows, as Textual's
-        # header line draws the title, then `ChannelUnreadSegment`, then the order.
-        self.title = ElidedLine("")
-        self.badge = QLabel("")
-        self._control = control
-        # The badge follows the title one cell after it (`HeaderLine.badge_stretch`); one
-        # gap separates them from the order.
-        self._row = QHBoxLayout(self)
-        self._row.setContentsMargins(0, 0, 0, 0)
-        self._row.setSpacing(0)
-        self._row.addWidget(self.title, 1, Qt.AlignmentFlag.AlignTop)
-        self._row.addWidget(self.badge, 0, Qt.AlignmentFlag.AlignTop)
-        self._row.addSpacing(UiGap.tight)
-        self._row.addWidget(control, 0, Qt.AlignmentFlag.AlignTop)
-        for label in (self.title, self.badge):
-            label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-
-    def set_disclosure_gutter(self, gutter: int) -> None:
-        if self._row.contentsMargins().left() == gutter:
-            return
-        self._row.setContentsMargins(gutter, 0, 0, 0)
-        self._fit_control()
-
-    def _fit_control(self) -> None:
-        """Keep the channel name readable when the sidebar is narrow by hiding the trailing
-        sort pill whenever showing it would leave fewer than ~8 characters for the title."""
-        min_title = self.title.fontMetrics().averageCharWidth() * 8
-        badge_w = self.badge.sizeHint().width() if self.badge.isVisible() else 0
-        left_margin = self._row.contentsMargins().left()
-        needed = left_margin + min_title + badge_w + UiGap.tight + self._control.sizeHint().width()
-        self._control.setVisible(self.width() >= needed)
-
-    def resizeEvent(self, event) -> None:  # type: ignore[override]
-        super().resizeEvent(event)
-        self._fit_control()
-
-    def show_title(self, label: str, badge: str) -> None:
-        self.title.setText(label)
-        self.badge.setText(self.badge_stretch(badge))
-        self.badge.setVisible(bool(badge))
-        self._fit_control()
-
-    def mousePressEvent(self, event) -> None:  # type: ignore[override]
-        event.ignore()
-
-    def mouseReleaseEvent(self, event) -> None:  # type: ignore[override]
-        event.ignore()
 
 
 class QtChannelGroup(ChannelGroupRows, TreeItemRows[str]):

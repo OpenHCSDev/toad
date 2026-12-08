@@ -181,6 +181,8 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         bg_rgba = item._painted_rgba if item is not None else 0
         disclosure = item._disclosure_state if item is not None else 0
         disc_hover = disclosure > 0 and view._disclosure_active_item is item
+        sort_pill = item._sort_pill_text if item is not None else ""
+        sort_hover = bool(sort_pill) and view._sort_active_item is item
         variant = (
             running,
             span,
@@ -196,6 +198,8 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
             bg_rgba,
             disclosure,
             disc_hover,
+            sort_pill,
+            sort_hover,
         )
         bucket = self._row_images.get(rid)
         if bucket is not None and bucket[0] is row:
@@ -290,6 +294,13 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
                     )
                     local_painter.setClipRect(local_option.rect)
                     titled.paint(local_painter, self._text_origin, inks)
+                if sort_pill:
+                    view.paint_sort_pill(
+                        local_painter,
+                        view.sort_pill_rect(item, QRect(0, 0, width, height)),
+                        sort_pill,
+                        hovered=sort_hover,
+                    )
             finally:
                 local_painter.end()
         else:
@@ -313,6 +324,13 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
                     )
                 else:
                     super().paint(local_painter, local_option, index)
+                if sort_pill:
+                    view.paint_sort_pill(
+                        local_painter,
+                        view.sort_pill_rect(item, QRect(0, 0, width, height)),
+                        sort_pill,
+                        hovered=sort_hover,
+                    )
             finally:
                 self._active_wave = None
                 local_painter.end()
@@ -437,7 +455,7 @@ class QtTabWave(QtClockedWave):
         return self.bar.clock
 
     def wave_visible(self) -> bool:
-        return self.bar.isVisible()
+        return self.bar.is_tab_visible(self.mode)
 
     def wave_cells(self) -> tuple[int, int] | None:
         return self.bar.wave_span(self)
@@ -655,6 +673,8 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         self._line_metrics: dict[int, tuple[QTextLayout, float, float]] = {}
         self._pressed_close_index = -1
         self._hovered_close_index = -1
+        self._shown_on_screen = False
+        self._mode_index: dict[str, int] | None = None
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
         if self._hover_highlights:
             self.setMouseTracking(True)
@@ -764,6 +784,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         if current == entries:
             return False
         self._shown_titles.clear()
+        self._mode_index = None
         if [mode for _, mode in current] == [mode for _, mode in entries]:
             for index, (title, _) in enumerate(entries):
                 if current[index][0] != title:
@@ -905,9 +926,30 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         for tab in tabs:
             self.waves.setdefault(tab.mode_name, QtTabWave(self, tab.mode_name)).follow_activity(tab.busy)
 
+    def _mode_to_index(self) -> dict[str, int]:
+        cached = self._mode_index
+        if cached is not None:
+            return cached
+        mapping: dict[str, int] = {}
+        for index in range(self.count()):
+            data = self.tabData(index)
+            if isinstance(data, str):
+                mapping[data] = index
+        self._mode_index = mapping
+        return mapping
+
     def tab_of(self, mode: str) -> int:
         """The index of the tab showing ``mode``, or -1 when the bar shows none."""
-        return next((index for index in range(self.count()) if self.tabData(index) == mode), -1)
+        return self._mode_to_index().get(mode, -1)
+
+    def is_tab_visible(self, mode: str) -> bool:
+        """Whether ``mode``'s tab is currently visible inside the tab strip viewport."""
+        if not self._shown_on_screen:
+            return False
+        index = self.tab_of(mode)
+        if index < 0:
+            return False
+        return self._cached_title(index)[0].intersects(self._visible_rect())
 
     def repaint_tab(self, mode: str) -> None:
         """Paint the title of the one tab showing ``mode``; the others' pixels stand, and so do
@@ -1219,16 +1261,23 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         """Qt laid the tabs out again (one grew, closed, was renamed or moved): every remembered
         title place is where its tab was."""
         self._shown_titles.clear()
+        self._mode_index = None
         self._marquee_dirty = True
         super().tabLayoutChange()
 
     def showEvent(self, event) -> None:  # type: ignore[override]
         super().showEvent(event)
+        self._shown_on_screen = True
         self._sync_marquee()
+
+    def hideEvent(self, event) -> None:  # type: ignore[override]
+        self._shown_on_screen = False
+        super().hideEvent(event)
 
     def resizeEvent(self, event) -> None:  # type: ignore[override]
         self._shown_titles.clear()
         self._tab_chrome.clear()
+        self._mode_index = None
         super().resizeEvent(event)
         self._sync_marquee()
 
