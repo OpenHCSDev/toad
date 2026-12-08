@@ -851,14 +851,9 @@ class InspectionState(DeclaredFamily, affix="Inspection"):
     def same_source(self, inspection: ContextInspection) -> bool:
         return False
 
-    def present[Result](self, consumer: Callable[[HoldingInspection], Result]) -> None:
-        """A detached or unacquired owner has no inspection to present."""
-
-    def present_acquired[Result](
-        self, previous: InspectionState, consumer: Callable[[HoldingInspection], Result]
-    ) -> None:
-        """Publish acquired answers through this inspection's resource state."""
-        self.present(consumer)
+    def held(self) -> HoldingInspection | None:
+        """A detached or unacquired owner holds no inspection."""
+        return None
 
     def with_native(self, inspection: ContextInspection, native: NativeContextData) -> InspectionState:
         return self
@@ -866,8 +861,8 @@ class InspectionState(DeclaredFamily, affix="Inspection"):
     def native_failed(self, inspection: ContextInspection, error: Exception) -> InspectionState:
         return self
 
-    def prepare_native[Result](self, consumer: Callable[[HoldingInspection], Result]) -> None:
-        """An owner without an inspection cannot accept native context work."""
+    def schedule_native(self, reader) -> None:
+        """An owner without a live holding inspection cannot accept native context work."""
 
     def presentation_current(self, captured: HoldingInspection) -> bool:
         return False
@@ -940,17 +935,14 @@ class HoldingInspection(RevisionedInspection):
     def needs_native(self, inspection: ContextInspection, force: bool) -> bool:
         return force or self.inspection_differs(inspection)
 
-    def present[Result](self, consumer: Callable[[HoldingInspection], Result]) -> None:
-        consumer(self)
+    def held(self) -> HoldingInspection | None:
+        return self
 
-    def present_acquired[Result](
-        self, previous: InspectionState, consumer: Callable[[HoldingInspection], Result]
-    ) -> None:
+    def should_present_acquired(self, previous: InspectionState) -> bool:
         # A recorded-only acquisition is not the replacement for an already
         # painted native context. Keep that original tree while native reads
         # join; success or refusal publishes the actual replacement below.
-        if not previous.contains_native(bool):
-            self.present(consumer)
+        return not previous.contains_native(bool)
 
     def groups(self):
         return (*self.inspection.core.groups(self.inspection),
@@ -958,8 +950,8 @@ class HoldingInspection(RevisionedInspection):
                 ("Imported instructions · historical, not current", self.inspection.imported(), False),
                 ("Recorded requests · this page's source evidence", self.inspection.recorded(), False))
 
-    def prepare_native[Result](self, consumer: Callable[[HoldingInspection], Result]) -> None:
-        consumer(self)
+    def schedule_native(self, reader) -> None:
+        reader.start_native_read(self)
 
     def with_native(self, inspection: ContextInspection, native: NativeContextData) -> InspectionState:
         return NativeInspection(self.inspection, self.revision, native) if self.same_source(inspection) else self
@@ -996,16 +988,14 @@ class HoldingInspection(RevisionedInspection):
 class SettledInspection(HoldingInspection, declared_name=None):
     """A holding inspection whose native phase is already settled, so acquisitions publish immediately."""
 
-    def present_acquired[Result](
-        self, previous: InspectionState, consumer: Callable[[HoldingInspection], Result]
-    ) -> None:
-        self.present(consumer)
+    def should_present_acquired(self, previous: InspectionState) -> bool:
+        return True
 
 
 class SavedInspection(SettledInspection):
     """Only saved context is available; there is no native read to schedule."""
 
-    def prepare_native[Result](self, consumer: Callable[[HoldingInspection], Result]) -> None:
+    def schedule_native(self, reader) -> None:
         pass
 
     def _status_step(self, thread_name) -> str:

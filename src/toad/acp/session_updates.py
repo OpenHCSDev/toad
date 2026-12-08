@@ -34,14 +34,11 @@ from toad.live_output import ResponseStream, ThoughtStream
 from toad.plan import decode_plan
 from toad.project_link import AcpLogLink
 
-if TYPE_CHECKING:
-    from toad.acp.agent import Agent
-
 
 class SessionUpdateEffect(MroDispatch):
     """Effect registrations consume official SDK declarations, never raw shapes."""
 
-    def __init__(self, agent: Agent, consumer: CommsUpdateConsumer):
+    def __init__(self, agent, consumer: CommsUpdateConsumer):
         self.agent, self.consumer = agent, consumer
 
     def require_supported(self, notification: SessionNotification):
@@ -96,7 +93,7 @@ class SessionUpdateEffect(MroDispatch):
 
 
 class MessageContentEffect(MroDispatch):
-    def __init__(self, agent: Agent):
+    def __init__(self, agent):
         self.agent = agent
 
     @handles(TextContentBlock)
@@ -125,7 +122,7 @@ class ThoughtContentEffect(MessageContentEffect):
 
 
 class AgentContentEffect(MessageContentEffect):
-    def __init__(self, agent: Agent, stream: ResponseStream):
+    def __init__(self, agent, stream: ResponseStream):
         super().__init__(agent)
         self.stream = stream
 
@@ -137,7 +134,7 @@ class AgentContentEffect(MessageContentEffect):
 
 
 class SessionNotificationOwner(ClientRequestOwner):
-    def __init__(self, agent: Agent):
+    def __init__(self, agent):
         super().__init__(agent)
         self.lock = asyncio.Lock()
 

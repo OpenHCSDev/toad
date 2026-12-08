@@ -184,7 +184,8 @@ class QtContextExplorer(ContextInspectionReader, SessionPanel, QWidget, metaclas
             return
         self.receive_inspection(acquired)
         self._status.setText(self.state.status)
-        self.state.present(lambda current: self._inspection_acquired(previous, current, force))
+        if (current := self.state.held()) is not None:
+            self._inspection_acquired(previous, current, force)
 
     def show_source_unavailable(self, text: str) -> None:
         self._status.setText(text)
@@ -302,7 +303,8 @@ class QtContextExplorer(ContextInspectionReader, SessionPanel, QWidget, metaclas
 
     def _on_search(self) -> None:
         self.intent.query = self._search.text().strip()
-        self.state.present(self._render_present)
+        if (held := self.state.held()) is not None:
+            self._render_present(held)
 
     def _on_refresh(self) -> None:
         self.present(force=True)

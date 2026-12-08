@@ -4,20 +4,23 @@ from __future__ import annotations
 
 import asyncio
 from abc import ABC, abstractmethod
+from collections.abc import Awaitable, Callable, Coroutine
 from functools import partial
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 from acp.exceptions import RequestError
 from agent_comms.acp_extension import (
     ClearQueueRequest,
     CommsRequest,
     CompactRequest,
+    InputFailedUpdate,
     PromptRequest,
     QueuePromptRequest,
+    QueueScope,
     SendNowRequest,
+    TranscriptSnapshotUpdate,
     encode_request,
 )
-from agent_comms.acp_extension import InputFailedUpdate
 from agent_comms.execution.acp_failure import ACPFailure, RequestFailure
 from agent_comms.nominal.field_codec import NoAcpSessionId
 
@@ -39,15 +42,6 @@ from toad.core.events import (
 from toad.plan import PlanDisplayState, PlanItem
 from toad.render_backend import Renderer, RenderTask
 from toad.surface_binding import DetachedSurfaceBinding, SurfaceBinding
-
-if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Coroutine
-    from pathlib import Path
-
-    from acp.schema import AvailableCommand
-    from agent_comms.acp_extension import QueueScope, TranscriptSnapshotUpdate
-
-    from toad.acp.agent import Agent
 
 
 class TaskRunner(ABC):
@@ -71,7 +65,7 @@ class ProcessTaskRunner(TaskRunner):
 class AgentController(OperationalTerminalOwner):
     """One operational source; the surface is an optional weak projection."""
 
-    def __init__(self, agent: Agent, transcripts: CoordinationTranscriptReader) -> None:
+    def __init__(self, agent, transcripts: CoordinationTranscriptReader) -> None:
         super().__init__(agent)
         self.surface: SurfaceBinding = DetachedSurfaceBinding()
         self.task_runner: TaskRunner = ThreadTaskRunner()
@@ -79,7 +73,7 @@ class AgentController(OperationalTerminalOwner):
         self.prompt_in_flight = 0
         self.transcripts = transcripts
         self.session = SessionBinding(NoAcpSessionId())
-        self.commands: list[AvailableCommand] = []
+        self.commands: list[object] = []
         self.plan_display = PlanDisplayState()
 
     def bind_session(self, session_id) -> None:
@@ -159,7 +153,7 @@ class AgentController(OperationalTerminalOwner):
         self.plan_display.update(entries)
         self.agent.events.publish(Plan(entries))
 
-    def publish_commands(self, commands: list[AvailableCommand]) -> None:
+    def publish_commands(self, commands: list[object]) -> None:
 
         self.commands = commands
         self.agent.events.publish(AvailableCommandsUpdate())

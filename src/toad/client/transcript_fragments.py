@@ -498,7 +498,7 @@ class ToolSlot(FragmentSlot):
         return tuple(message for part in self.parts for message in part.sent_reports)
 
     def fragments(self, resolved: ResolvedSent) -> tuple[TranscriptFragment, ...]:
-        parts = self.call.project_output(self.parts, partial(ToolOutput.apply_sent, resolved=resolved))
+        parts = self.call.resolve_output_parts(self.parts, resolved)
         return (self.build.classes.tool(tuple(self.events), starts_agent_activity=self.starts_activity,
                                         tool_call=self.call, output_parts=parts),)
 

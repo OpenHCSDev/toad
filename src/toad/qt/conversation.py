@@ -604,7 +604,7 @@ class QtConversation(
         return self.mode
 
     @property
-    def navigation_project(self):
+    def project_path(self):
         return self.app.project_dir
 
     # ---- Block menu — MenuConversation implementation shared by channels, DMs, mailboxes and ACP tabs ----

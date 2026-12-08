@@ -139,17 +139,14 @@ class AgentConversation(metaclass=AbstractHooksMeta):
         self.turns.finish_client()
         self.before_turn_settle()
         model = self.agent_binding.configuration.model.selected
-        if model is not None:
-            stop_reason.record_usage(
+        if model is not None and stop_reason.records_usage:
+            self.run_worker(
                 partial(
-                    self.run_worker,
-                    partial(
-                        DB().record_model_usage,
-                        self.model_history_scope,
-                        model.value,
-                        last_used=time_ns(),
-                    ),
-                )
+                    DB().record_model_usage,
+                    self.model_history_scope,
+                    model.value,
+                    last_used=time_ns(),
+                ),
             )
         await self.output.settle()
         await self.before_turn_boundary()

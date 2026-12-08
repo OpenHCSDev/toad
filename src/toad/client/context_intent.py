@@ -123,10 +123,12 @@ class ContextInspectionReader(PanelSource):
         raise NotImplementedError
 
     def older_requests(self) -> None:
-        self.state.present(lambda current: self._change_page(current.inspection.page.older))
+        if (current := self.state.held()) is not None:
+            self._change_page(current.inspection.page.older)
 
     def newer_requests(self) -> None:
-        self.state.present(lambda current: self._change_page(current.inspection.page.newer))
+        if (current := self.state.held()) is not None:
+            self._change_page(current.inspection.page.newer)
 
     def _change_page(self, cursor: ContextManifestCursor) -> None:
         """Destination selection ends the acquired page's lifetime now, not when the
@@ -146,15 +148,15 @@ class ContextInspectionReader(PanelSource):
             older=current.inspection.page.has_older(),
             newer=current.inspection.page.has_newer(),
         )
-        if previous.inspection_differs(current.inspection) or force:
-            current.present_acquired(previous, self.present_inspection)
+        if (previous.inspection_differs(current.inspection) or force) and current.should_present_acquired(previous):
+            self.present_inspection(current)
         if previous.needs_native(current.inspection, force):
             source_changed = not previous.same_source(current.inspection)
             if source_changed and self.native_running():
                 self.cancel_native_read()
             if force or source_changed or not self.native_running():
                 self.set_status_text(current.status)
-                current.prepare_native(self.start_native_read)
+                current.schedule_native(self)
 
     async def _run_native_read(self, captured: HoldingInspection) -> None:
         try:
@@ -171,5 +173,6 @@ class ContextInspectionReader(PanelSource):
     def _native_acquired(self, updated: InspectionState) -> None:
         if updated is not self.state:
             self.state = updated
-            updated.present(self.present_inspection)
+            if (held := updated.held()) is not None:
+                self.present_inspection(held)
         self.set_status_text(updated.status)

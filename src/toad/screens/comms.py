@@ -128,12 +128,6 @@ class CommsScreen(
         """A conversation tab belongs to no session, so it has no session transcript."""
         return NoSessionOrigin(self.id or "conversation tab")
 
-    @property
-    def navigation_project(self) -> Checkout:
-        return self.project_path
-
-
-
     def make_thread_sidebar(self):
         return ConversationThreadSidebar(self, self.conversation.sidebar_threads())
 

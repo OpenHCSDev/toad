@@ -148,18 +148,13 @@ class ThreadViewNavigation:
         """The tab this view is."""
 
     @property
-    @abstractmethod
-    def navigation_project(self) -> Checkout:
-        """The project the view's thread works in."""
-
-    @property
     def navigation_target(self):
         from toad.navigation_target import NoTarget, ThreadTarget
         return self.thread_identity.navigation_target(ThreadTarget, NoTarget)
 
     @property
     def navigation_context(self) -> NavigationContext:
-        return NavigationContext(self.app, self.navigation_mode, self.navigation_project,
+        return NavigationContext(self.app, self.navigation_mode, self.project_path,
                                  self.thread_identity.thread_name())
 
 
@@ -170,11 +165,6 @@ class ConversationViewNavigation:
     a channel's configuration actions reach both."""
 
     @property
-    @abstractmethod
-    def navigation_project(self) -> Checkout:
-        """The project the tab's threads work in."""
-
-    @property
     def navigation_target(self):
         from toad.navigation_target import HistoryTarget
         names = self.app.coordination_access.observation.observed().sidebar.observation.thread_names()
@@ -182,5 +172,5 @@ class ConversationViewNavigation:
 
     @property
     def navigation_context(self) -> NavigationContext:
-        return NavigationContext(self.app, WELCOME, self.navigation_project,
+        return NavigationContext(self.app, WELCOME, self.project_path,
                                  self.thread_identity.thread_name())

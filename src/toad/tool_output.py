@@ -402,8 +402,7 @@ class ToolOutput:
 
     @classmethod
     def capture_projection(cls, status, scope):
-        return status.project_output(cls.capture_parts(status.call),
-                                     partial(cls.project_sent, scope=scope))
+        return status.project_scope_output(cls.capture_parts(status.call), cls, scope)
 
     def replace(
         self, tool_call: object, *, parts: tuple[ToolOutputPart, ...] | None = None,
