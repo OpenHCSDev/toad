@@ -53,7 +53,7 @@ class HeldDisplayScreen(DisplayScreen):
     value: QScreen
 
     def refresh_rate(self):
-        return self.value.refreshRate()
+        return toad_platform.host.display_refresh_rate(self.value.refreshRate())
 
 
 def frame_interval(screen: DisplayScreen) -> float:
@@ -64,6 +64,14 @@ def frame_interval(screen: DisplayScreen) -> float:
     return 1 / (rate if rate >= 20 else 60)
 
 
+_qt_animation_interval_ms: int | None = None
+
+
+def qt_animation_interval_ms() -> int | None:
+    """The interval (ms) last applied to Qt's global `QUnifiedTimer`, if resolved."""
+    return _qt_animation_interval_ms
+
+
 @lru_cache(maxsize=1)
 def _qt_unified_timer_api() -> tuple[object, object] | None:
     """Resolve Qt's `QUnifiedTimer::instance()` and `QUnifiedTimer::setTimingInterval(int)`
@@ -72,23 +80,29 @@ def _qt_unified_timer_api() -> tuple[object, object] | None:
     `QAbstractAnimation` at 60 Hz even on a 120 Hz panel."""
     name = toad_platform.host.qt_core_library
     bundled = Path(QtCore.__file__).resolve().parent / "Qt" / "lib" / name
-    target = str(bundled) if bundled.is_file() else name
-    try:
-        lib = ctypes.CDLL(target)
-        get_instance = lib._ZN13QUnifiedTimer8instanceEv
-        set_interval = lib._ZN13QUnifiedTimer17setTimingIntervalEi
-    except (OSError, AttributeError):
-        return None
-    get_instance.restype = ctypes.c_void_p
-    get_instance.argtypes = []
-    set_interval.restype = None
-    set_interval.argtypes = [ctypes.c_void_p, ctypes.c_int]
-    return get_instance, set_interval
+    candidates: tuple[str | None, ...] = (
+        (str(bundled), name, None) if bundled.is_file() else (name, None)
+    )
+    for target in candidates:
+        try:
+            lib = ctypes.CDLL(target)
+            get_instance = lib._ZN13QUnifiedTimer8instanceEv
+            set_interval = lib._ZN13QUnifiedTimer17setTimingIntervalEi
+        except (OSError, AttributeError):
+            continue
+        get_instance.restype = ctypes.c_void_p
+        get_instance.argtypes = []
+        set_interval.restype = None
+        set_interval.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        return get_instance, set_interval
+    return None
 
 
 def sync_qt_animation_interval(seconds: float) -> int | None:
     """Drive Qt's global `QUnifiedTimer` (which ticks `QScroller` kinetic scrolling and
-    `QAbstractAnimation`) at the active screen's frame interval (8 ms on a 120 Hz Pixel 8a)."""
+    `QAbstractAnimation`) at the active screen's frame interval (8 ms on a 120 Hz Pixel 8a,
+    16 ms on a 60 Hz display — floored so rounding never under-ticks 60 Hz to 17 ms / 58.8 Hz)."""
+    global _qt_animation_interval_ms
     api = _qt_unified_timer_api()
     if api is None:
         return None
@@ -96,8 +110,9 @@ def sync_qt_animation_interval(seconds: float) -> int | None:
     timer_ptr = get_instance()
     if not timer_ptr:
         return None
-    interval_ms = max(1, round(seconds * 1000))
+    interval_ms = max(1, int(seconds * 1000))
     set_interval(timer_ptr, interval_ms)
+    _qt_animation_interval_ms = interval_ms
     return interval_ms
 
 

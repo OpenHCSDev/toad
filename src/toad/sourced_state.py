@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from abc import ABC, abstractmethod
+from functools import cached_property
 from typing import ClassVar
 
 from agent_comms.nominal.field_codec import FieldCodec
@@ -38,6 +39,10 @@ class SourcedState(ObjectState, ABC):
 
     def field(self, path: str) -> ObjectSettingField:
         return ObjectSettingField(self, self.parameter_structure.path(path))
+
+    def is_field_marked(self, path: str, changed: bool) -> bool:
+        """Whether the field at ``path`` shows its marker: overridden on scoped layers."""
+        return self.field(path).overridden
 
     def excluded_fields(self, parent_path: str = "") -> list[str]:
         """Direct child field names of ``parent_path`` that this scope does not admit."""
@@ -82,6 +87,18 @@ class ObjectSettingField(DeclaredField):
     @property
     def overridden(self) -> bool:
         return self.allows_override and self.state.parameters[self.path.value] is not None
+
+    def marked(self, changed: bool) -> bool:
+        return self.state.is_field_marked(self.path.value, changed)
+
+    @cached_property
+    def search_text(self) -> str:
+        """What a search matches: concrete declared labels along the path plus the path itself."""
+        labels = " ".join(
+            self.state.field(step.value).label
+            for step in self.state.parameter_structure.ancestors(self.path)
+        )
+        return f"{labels} {self.path.value}".lower()
 
     @property
     def source_text(self) -> str:

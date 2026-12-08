@@ -1,0 +1,56 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: toolchain <toolchain@localhost>
+Date: Mon, 7 Dec 2026 19:48:00 -0500
+Subject: [PATCH 6/6] QRasterBackingStore & compositor: honor opaque requestedFormat on Android
+
+QAndroidPlatformIntegration::createPlatformOpenGLContext forces alphaBufferSize=8
+on the EGL config, so window()->format().hasAlpha() is always true on Android even
+for opaque windows. Check window()->requestedFormat().hasAlpha() so opaque windows
+get Format_RGB32 (skipping per-frame transparent clears in beginPaint) and draw
+through the no-blend pipeline when no render-to-texture widgets are present.
+
+Not upstream. Toad carries it (tools/android/qt-patches).
+---
+ src/gui/painting/qbackingstoredefaultcompositor.cpp | 4 +++-
+ src/gui/painting/qrasterbackingstore.cpp            | 4 ++--
+ 2 files changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/src/gui/painting/qbackingstoredefaultcompositor.cpp b/src/gui/painting/qbackingstoredefaultcompositor.cpp
+index 289a701b..6c15f4ad 100644
+--- a/src/gui/painting/qbackingstoredefaultcompositor.cpp
++++ b/src/gui/painting/qbackingstoredefaultcompositor.cpp
+@@ -817,7 +817,9 @@ QPlatformBackingStore::FlushResult QBackingStoreDefaultCompositor::flush(QPlatfo
+             }
+         }
+ 
+-        cb->setGraphicsPipeline(premultiplied ? m_psPremulBlend.get() : m_psBlend.get());
++        const bool opaqueBackingStore = !translucentBackground && textureWidgetCount == 0
++                                        && !premultiplied && !window->requestedFormat().hasAlpha();
++        cb->setGraphicsPipeline(opaqueBackingStore ? m_psNoBlend.get() : (premultiplied ? m_psPremulBlend.get() : m_psBlend.get()));
+ 
+         // Backingstore texture with the normal widgets.
+         if (m_texture) {
+diff --git a/src/gui/painting/qrasterbackingstore.cpp b/src/gui/painting/qrasterbackingstore.cpp
+index a3c8f102..f741c211 100644
+--- a/src/gui/painting/qrasterbackingstore.cpp
++++ b/src/gui/painting/qrasterbackingstore.cpp
+@@ -32,7 +32,7 @@ void QRasterBackingStore::resize(const QSize &size, const QRegion &staticContents
+ 
+ QImage::Format QRasterBackingStore::format() const
+ {
+-    if (window()->format().hasAlpha())
++    if (window()->requestedFormat().hasAlpha())
+         return QImage::Format_ARGB32_Premultiplied;
+     else
+         return QImage::Format_RGB32;
+@@ -88,7 +88,7 @@ void QRasterBackingStore::beginPaint(const QRegion &region)
+         qt_rhiBackingStoreNotePainted(this, devPainted);
+     }
+ 
+-    if (!m_image.hasAlphaChannel() || !window()->format().hasAlpha())
++    if (!m_image.hasAlphaChannel() || !window()->requestedFormat().hasAlpha())
+         return;
+ 
+     QPainter painter(&m_image);
+-- 
+2.54.0

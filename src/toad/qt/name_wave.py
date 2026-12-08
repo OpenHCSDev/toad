@@ -13,7 +13,7 @@ from math import ceil
 import shiboken6
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QSize, Qt
 from PySide6.QtGui import QColor, QCursor, QFont, QImage, QPainter, QPixmap, QTextCharFormat, QTextLayout
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QScrollArea, QStyle, QStyleOptionTab, QStyleOptionViewItem, QStylePainter, QTabBar, QToolButton, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QScrollArea, QStyle, QStyleOptionTab, QStyleOptionViewItem, QTabBar, QToolButton, QWidget
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.widgets.shared.list_item_delegate import MultilinePreviewItemDelegate
 from pyqt_reactive.widgets.shared.list_item_text_rendering import PreparedTextLayout
@@ -972,9 +972,12 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         return image
 
     def paintEvent(self, event) -> None:  # type: ignore[override]
-        painter = QStylePainter(self)
+        painter = QPainter(self)
         dpr = self.devicePixelRatioF()
         dirty = event.region()  # its bounding box spans the untouched tabs between two dirty ones
+        dirty_box = dirty.boundingRect()
+        dirty_left = dirty_box.left()
+        dirty_right = dirty_box.right()
         count = self.count()
         current_index = self.currentIndex()
         hover_index = (
@@ -993,6 +996,10 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         any_overflow = False
         for index in range(count):
             tab_rect = self.tabRect(index)
+            if tab_rect.right() < dirty_left:
+                continue
+            if tab_rect.left() > dirty_right:
+                break
             if not dirty.intersects(tab_rect):
                 # A wave or marquee repaints its own tab: untouched tabs skip all layout work.
                 continue

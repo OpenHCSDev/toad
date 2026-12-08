@@ -16,11 +16,14 @@ from ui_theme.scheme import PrimaryColour
 from textual.widgets import Select
 from textual.widgets._select import SelectOverlay
 
+from toad.configured_view import SettingsSection
 from toad.forms import editors
 from formbridge.forms.declared_fields import DeclaredField, FieldPath
 from toad.forms.form_view import ValueView
+from toad.forms.object_configuration import SchemeEditor
 from toad.preferences import INTERFACE, SETTINGS, SavedSettings, ToadSettings
-from toad.screens.settings import SchemeEditor, SettingsScreen
+from toad.screens.settings import SettingsScreen
+from toad.setting_declarations import SettingsDeclaration
 from toad.setting_effects import Effect
 from toad.widgets.footer import ToadFooter
 
@@ -44,7 +47,7 @@ def badge_shown(app, field):
 
 
 @dataclass(frozen=True)
-class ExperimentSettings(AnnotatedDataclassValidationMixin):
+class ExperimentSettings(SettingsDeclaration):
     badge: Annotated[str, FieldLabel("Badge"), Shouted(), badge_shown] = "HELLO"
     """Shown beside the title."""
 
@@ -87,6 +90,9 @@ def marked(app, path):
 
 
 async def edit_text(ui, widget, value):
+    for section in widget.ancestors_with_self:
+        if isinstance(section, SettingsSection):
+            section.collapsed = False
     widget.value = value
     widget.focus()
     await ui.step()

@@ -132,6 +132,10 @@ class QtSidebarPanelFrame(SidebarPanelCollapse, QFrame, metaclass=PyQtWidgetMeta
         Textual tab wrote through the same owner) so the Qt panel reflects it."""
         self._present_collapse()
 
+    def set_collapsed_view(self, collapsed: bool) -> None:
+        """Temporarily show expanded or collapsed without overwriting `SidebarState`."""
+        self._show_collapsed(collapsed)
+
     def _header_press(self, event) -> None:  # type: ignore[override]
         if event.button() == Qt.MouseButton.LeftButton:
             event.accept()

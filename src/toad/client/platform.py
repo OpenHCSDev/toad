@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 import platform
 import shlex
 from typing import ClassVar, Literal, Mapping
@@ -96,6 +97,11 @@ class Platform(DeclaredFamily, affix="Platform"):
         return matrix.get(cls.key, matrix.get("*"))
 
     @classmethod
+    def display_refresh_rate(cls, reported_hz: float) -> float:
+        """Effective display refresh rate (Hz) for animation and scroller pacing."""
+        return reported_hz
+
+    @classmethod
     def desktop(cls) -> DesktopService:
         return DesktopService()
 
@@ -144,6 +150,23 @@ class AndroidPlatform(Platform):
     input_modality = TouchInput
     has_desktop_tools = False
     qt_core_library = "libQt6Core_arm64-v8a.so"
+
+    @classmethod
+    def display_refresh_rate(cls, reported_hz: float) -> float:
+        """Honor the refresh rate `ToadActivity.requestHighRefreshRate` negotiated on the
+        Android display (e.g. 120 Hz on Pixel 8a), because `QAndroidPlatformScreen` reads
+        `Display.getRefreshRate()` once at startup while idle at 60 Hz and never refreshes it."""
+        inset_file = os.environ.get("TOAD_IME_INSET_FILE")
+        if inset_file:
+            refresh_file = Path(inset_file).with_name("display_refresh_hz")
+            if refresh_file.is_file():
+                try:
+                    target_hz = float(refresh_file.read_text(encoding="ascii").strip())
+                except (OSError, ValueError):
+                    target_hz = 0.0
+                if target_hz > reported_hz:
+                    return target_hz
+        return reported_hz
 
     @classmethod
     def open_window(cls, window) -> None:

@@ -57,6 +57,14 @@ class SectionPart(ABC):
     def draw(self, page: SectionDrawing) -> None:
         """Draw this part through the frontend's ``page``."""
 
+    @abstractmethod
+    def reset(self, page: SectionDrawing) -> None:
+        """Reset every admitted parameter owned by this part through ``page``."""
+
+    @abstractmethod
+    def matches(self, page: SectionDrawing, term: str) -> bool:
+        """Whether any field owned by this part matches lowercase search ``term``."""
+
 
 @dataclass(frozen=True)
 class TreePart(SectionPart):
@@ -75,6 +83,12 @@ class TreePart(SectionPart):
     def draw(self, page: SectionDrawing) -> None:
         page.draw_tree_part(self.field)
 
+    def reset(self, page: SectionDrawing) -> None:
+        page.reset_tree_field(self.field)
+
+    def matches(self, page: SectionDrawing, term: str) -> bool:
+        return page.tree_field_matches(self.field, term)
+
 
 class AgentPart(SectionPart):
     """Core's agent settings at the page's scope: the layer Core owns for that scope."""
@@ -86,6 +100,12 @@ class AgentPart(SectionPart):
 
     def draw(self, page: SectionDrawing) -> None:
         page.draw_agent_part()
+
+    def reset(self, page: SectionDrawing) -> None:
+        page.reset_agent_groups()
+
+    def matches(self, page: SectionDrawing, term: str) -> bool:
+        return page.agent_groups_match(term)
 
 
 class SectionDrawing(metaclass=AbstractHooksMeta):
@@ -99,6 +119,22 @@ class SectionDrawing(metaclass=AbstractHooksMeta):
     @abstractmethod
     def draw_agent_part(self) -> None:
         """Core's agent settings for the page's scope, or why they are not there yet."""
+
+    @abstractmethod
+    def reset_tree_field(self, field: DeclaredField) -> None:
+        """Reset every admitted parameter under ``field`` back to its inherited or default value."""
+
+    @abstractmethod
+    def reset_agent_groups(self) -> None:
+        """Reset every Core agent setting group read at this scope."""
+
+    @abstractmethod
+    def tree_field_matches(self, field: DeclaredField, term: str) -> bool:
+        """Whether any admitted leaf under ``field`` matches lowercase search ``term``."""
+
+    @abstractmethod
+    def agent_groups_match(self, term: str) -> bool:
+        """Whether any Core agent setting group or leaf at this scope matches ``term``."""
 
 
 class AgentLayerSection(SettingsDeclaration):

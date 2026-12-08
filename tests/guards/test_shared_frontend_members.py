@@ -130,14 +130,15 @@ def test_hoisted_frontend_owners_for_mentions_sidebars_context_and_agent_turns()
 
 def test_settings_agentless_presentation_and_source_refresh_are_the_shared_owners():
     from toad.client.history import ReadMarkedHistory
+    from toad.client.settings_panel import SettingsPanel
     from toad.client.view_settings import SettingsReading, ViewSettingsOwner
+    from toad.configured_view import SettingsProperties
     from toad.launch_binding import AgentConversation
     from toad.qt.acp_tab import QtAcpSessionView
     from toad.qt.conversation import QtConversation
     from toad.qt.history import QtConversationHistory, QtHistoryWindow
     from toad.qt.prompt_stack import QtInfoBar, QtSettingVisibility, QtStatusLine
-    from toad.screens.settings import SettingsScreen
-    from toad.settings_editing import SettingsEditing
+    from toad.qt.settings_forms import QtSettingsProperties
     from toad.settings_scope import SettingsReader
     from toad.widgets.conversation import Conversation
     from toad.widgets.wire_history import WireHistory
@@ -145,7 +146,18 @@ def test_settings_agentless_presentation_and_source_refresh_are_the_shared_owner
     _owned_by(ViewSettingsOwner, "configuration_state", QtConversation)
     _owned_by(AgentConversation, "present_without_agent", Conversation, QtAcpSessionView)
     _owned_by(ReadMarkedHistory, "refresh_source", WireHistory, QtConversationHistory)
-    _owned_by(SettingsEditing, "edited_settings", SettingsScreen)
+    for member in (
+        "start_editing",
+        "stop_editing",
+        "discard",
+        "filter_sections",
+        "reset_section",
+        "reset_tree_field",
+        "reset_agent_group",
+        "reset_agent_groups",
+        "section_matches",
+    ):
+        _owned_by(SettingsPanel, member, SettingsProperties, QtSettingsProperties)
     # Reading the settings of the view a widget sits in is one parent; Textual finds the
     # view among its ancestors, a Qt widget is handed it.
     for reader in (SettingsReader, QtStatusLine, QtInfoBar, QtHistoryWindow):

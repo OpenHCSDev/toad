@@ -12,9 +12,11 @@ import asyncio
 from functools import partial
 
 from agent_comms.registry.agent_settings_wire import AgentSettingsScope
+from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
     QApplication,
     QLabel,
+    QLineEdit,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -30,8 +32,10 @@ from pyqt_reactive.widgets.shared.clickable_help_components import GroupBoxWithH
 from ui_theme.scheme import ForegroundColour
 
 from toad.client.session_settings import SessionSettingsPanel
-from toad.client.settings_panel import SettingsPanel
+from toad.client.settings_panel import SettingsPanel, SettingsSection
+from toad.client.sidebar_filter import SidebarSearchField
 from toad.core.events import ConfigurationChanged
+from toad.qt.lines import QtLineRenderer
 from toad.qt.metrics import delete_layout_widgets
 from toad.qt.placement import DeferredQtPanel
 from toad.qt.scrolled_page import QtScrolledPage
@@ -167,14 +171,21 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
         self._alive = True
         self._tasks: set[asyncio.Task] = set()
         self._forms: list[ParameterFormManager] = []
-        self._agent_hosts: list[QVBoxLayout] = []
-        self._section: tuple[QtSidebarPanelFrame, QVBoxLayout, list, list] | None = None
-        self._unbuilt: list[tuple[QtSidebarPanelFrame, QVBoxLayout, list, list]] = []
+        self._agent_hosts: list[tuple[QVBoxLayout, list[ParameterFormManager], list[tuple[GroupBoxWithHelp, object, ParameterFormManager]]]] = []
+        self._section: tuple[QtSidebarPanelFrame, SettingsSection, QVBoxLayout, list, list[ParameterFormManager], list[tuple[GroupBoxWithHelp, object, ParameterFormManager]]] | None = None
+        self._sections: list[tuple[QtSidebarPanelFrame, SettingsSection, QVBoxLayout, list, list[ParameterFormManager], list[tuple[GroupBoxWithHelp, object, ParameterFormManager]]]] = []
+        self._unbuilt: list[tuple[QtSidebarPanelFrame, SettingsSection, QVBoxLayout, list, list[ParameterFormManager], list[tuple[GroupBoxWithHelp, object, ParameterFormManager]]]] = []
 
         self.column.setSpacing(6)
         self.scope_header = QLabel(self.widget())
         self.scope_header.setObjectName("toad-settings-scope-header")
         self.column.addWidget(self.scope_header)
+        self.search = QLineEdit(self.widget())
+        self.search.setObjectName("toad-settings-search")
+        self.search.setPlaceholderText(self.search_placeholder)
+        self.search.setClearButtonEnabled(True)
+        self.search.textChanged.connect(self.filter_sections)
+        self.column.addWidget(self.search)
         self.sections_layout = QVBoxLayout()
         self.sections_layout.setContentsMargins(0, 0, 0, 0)
         self.sections_layout.setSpacing(6)
@@ -183,6 +194,7 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
         self._page_ready = False
         if self._renderer is not None:
             self._renderer.themed(self, self._on_theme_changed)
+        self.start_editing()
         self.show_page()
         self._page_ready = True
 
@@ -194,6 +206,21 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
             fg = self._renderer.theme(ForegroundColour)
             self.scope_header.setStyleSheet(
                 f"#toad-settings-scope-header {{ color: {fg}; font-weight: bold; }}"
+            )
+            bg = self._renderer.theme(SidebarSearchField.search_background_colour)
+            search_fg = self._renderer.theme(SidebarSearchField.search_foreground_colour)
+            placeholder = self._renderer.theme(SidebarSearchField.search_placeholder_colour)
+            border = self._renderer.theme(SidebarSearchField.search_border_colour)
+            focus_border = self._renderer.theme(SidebarSearchField.search_focus_border_colour)
+            palette = self.search.palette()
+            palette.setColor(QPalette.ColorRole.PlaceholderText, QColor(placeholder))
+            self.search.setPalette(palette)
+            QtLineRenderer.apply_sheet(
+                self.search,
+                f"QLineEdit#toad-settings-search {{"
+                f" background-color: {bg}; color: {search_fg}; placeholder-text-color: {placeholder};"
+                f" border: 1px solid {border}; border-radius: 2px; padding: 3px 6px; }}"
+                f"QLineEdit#toad-settings-search:focus {{ border: 1px solid {focus_border}; }}",
             )
         else:
             self.scope_header.setStyleSheet("#toad-settings-scope-header { font-weight: bold; }")
@@ -223,67 +250,50 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
         self.scope_header.setText(scope.label)
 
     def clear_sections(self) -> None:
-        self._forms, self._agent_hosts, self._unbuilt = [], [], []
+        self._forms, self._agent_hosts, self._sections, self._unbuilt = [], [], [], []
+        self._section = None
         delete_layout_widgets(self.sections_layout, keep=1)
 
     def _make_reset_all_button(self, label: str, callback, parent: QWidget | None = None) -> QPushButton:
-        button = QPushButton("Reset All", parent)
+        button = QPushButton(self.reset_all_label, parent)
         button.setMaximumWidth(80)
         button.setFixedHeight(CURRENT_LAYOUT.button_height)
-        button.setToolTip(f"Reset all parameters in {label} to defaults")
+        button.setToolTip(self.reset_all_tooltip(label))
         ResetButtonStyler.apply(button, self._color_scheme())
         button.clicked.connect(lambda _checked=False: callback())
         return button
 
-    def open_section(self, title: str) -> None:
+    def open_section(self, section: SettingsSection, *, index: int = 0) -> None:
         body = QWidget()
         layout = QVBoxLayout(body)
         layout.setContentsMargins(0, 4, 0, 0)
         layout.setSpacing(6)
-        resetters: list = []
         reset_all = self._make_reset_all_button(
-            title, partial(self._reset_section, resetters), self.widget()
+            section.title, partial(self.reset_section, section), self.widget()
         )
         frame = QtSidebarPanelFrame(
-            self.section_spec(title), body, self.section_state,
-            self.section_collapsed(title), self.widget(),
+            self.section_spec(section.title, index=index),
+            body,
+            self.section_state,
+            self.section_collapsed(section.title, index=index),
+            self.widget(),
             header_controls=(reset_all,),
         )
         if self._renderer is not None:
             self._renderer.themed(frame, partial(frame.paint_theme, self._renderer))
         self.sections_layout.insertWidget(self.sections_layout.count() - 1, frame)
-        self._section = (frame, layout, [], resetters)
-        self._unbuilt.append(self._section)
-
-    def _reset_section(self, resetters: list) -> None:
-        self.finish()
-        for reset in resetters:
-            reset()
-
-    def _reset_tree_field(self, field) -> None:
-        state = field.state
-        prefix = f"{field.path.value}."
-        for leaf in state.parameter_structure.leaf_paths():
-            if (leaf.value == field.path.value or leaf.value.startswith(prefix)) and state.admits(leaf.value):
-                state.reset_parameter(leaf.value)
-
-    def _reset_agent_groups(self) -> None:
-        state = self.agent_state()
-        if state is None:
-            return
-        for group in self.agent_groups():
-            prefix = f"{group.path.value}."
-            for leaf in state.parameter_structure.leaf_paths():
-                if leaf.value == group.path.value or leaf.value.startswith(prefix):
-                    state.reset_parameter(leaf.value)
+        entry = (frame, section, layout, [], [], [])
+        self._section = entry
+        self._sections.append(entry)
+        self._unbuilt.append(entry)
 
     def draw_tree_part(self, field) -> None:
-        self._section[2].append(partial(self.build_tree_part, field))
-        self._section[3].append(partial(self._reset_tree_field, field))
+        entry = self._section
+        entry[3].append(partial(self.build_tree_part, entry, field))
 
     def draw_agent_part(self) -> None:
-        self._section[2].append(self.build_agent_part)
-        self._section[3].append(self._reset_agent_groups)
+        entry = self._section
+        entry[3].append(partial(self.build_agent_part, entry))
 
     def sections_drawn(self) -> None:
         """A section's forms are built when it first opens, at the width the page has then:
@@ -297,14 +307,25 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
     def section_toggled(self, section, collapsed: bool) -> None:
         if not collapsed and section in self._unbuilt:
             self.build_section(section)
+            if self.filter_term:
+                self._apply_entry_filter(section, self.filter_term)
 
     def build_section(self, section) -> None:
         self._unbuilt.remove(section)
-        _frame, layout, builders, _resetters = section
+        _frame, _declared, layout, builders, _forms, _agent_boxes = section
         for build in builders:
             layout.addWidget(build())
 
-    def build_tree_part(self, field) -> QWidget:
+    def _register_form_filter_hook(self, entry, form: ParameterFormManager) -> None:
+        form.register_form_build_completion_callback(
+            partial(self._on_form_build_completed, entry, form)
+        )
+
+    def _on_form_build_completed(self, entry, form: ParameterFormManager) -> None:
+        if self._alive and self.filter_term and form in self._forms:
+            self._apply_entry_filter(entry, self.filter_term)
+
+    def build_tree_part(self, entry, field) -> QWidget:
         form = sourced_form(
             field.state,
             field.path.value,
@@ -312,18 +333,20 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
             color_scheme=self._color_scheme(),
         )
         self._forms.append(form)
+        entry[4].append(form)
+        self._register_form_filter_hook(entry, form)
         return form
 
-    def build_agent_part(self) -> QWidget:
+    def build_agent_part(self, entry) -> QWidget:
         host = QWidget()
         layout = QVBoxLayout(host)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
-        self._agent_hosts.append(layout)
-        self.fill_agent_part(layout)
+        self._agent_hosts.append((layout, entry[4], entry[5]))
+        self.fill_agent_part(entry, layout, entry[4], entry[5])
         return host
 
-    def fill_agent_part(self, layout: QVBoxLayout) -> None:
+    def fill_agent_part(self, entry, layout: QVBoxLayout, section_forms: list, agent_boxes: list) -> None:
         state = self.agent_state()
         if state is None:
             label = QLabel(self.agent_text)
@@ -345,21 +368,80 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
                 color_scheme=color_scheme,
             )
             self._forms.append(form)
-            reset_all = self._make_reset_all_button(group.label, form.reset_all_parameters, group_box)
+            section_forms.append(form)
+            agent_boxes.append((group_box, group, form))
+            self._register_form_filter_hook(entry, form)
+            reset_all = self._make_reset_all_button(
+                group.label, partial(self.reset_agent_group, group), group_box
+            )
             group_box.addResetAllTitleWidget(reset_all)
             group_box.content_layout.addWidget(form)
             layout.addWidget(group_box)
 
-    def agent_settings_changed(self) -> None:
-        for layout in self._agent_hosts:
-            replaced = [layout.itemAt(index).widget() for index in range(layout.count())]
-            self._forms = [
-                form for form in self._forms
-                if not any(widget is not None and (form is widget or widget.isAncestorOf(form))
-                           for widget in replaced)
-            ]
+    def _filter_qt_form(self, form: ParameterFormManager, term: str) -> bool:
+        matched = False
+        form_widget = form._form_widget
+        for param_name, widget in form.widgets.items():
+            full_path = f"{form.field_id}.{param_name}" if form.field_id else param_name
+            field_ok = self.field_matches(form.state.field(full_path), term)
+            row = widget
+            while row is not None and row.parentWidget() is not form_widget:
+                row = row.parentWidget()
+            if row is not None:
+                row.setVisible(field_ok)
+            if field_ok:
+                matched = True
+        for child in form.nested_managers.values():
+            child_ok = self._filter_qt_form(child, term)
+            child.setVisible(child_ok)
+            if child_ok:
+                matched = True
+        return matched
+
+    def _apply_entry_filter(self, entry, term: str) -> None:
+        frame, declared, _layout, _builders, section_forms, agent_boxes = entry
+        if not term:
+            frame.setVisible(True)
+            for form in section_forms:
+                self._filter_qt_form(form, "")
+            for group_box, _group, _form in agent_boxes:
+                group_box.setVisible(True)
+            frame.present()
+            return
+
+        if not self.section_matches(declared, term):
+            frame.setVisible(False)
+            return
+
+        if entry in self._unbuilt:
+            self.build_section(entry)
+        title_matched = term in declared.title.lower()
+        form_term = "" if title_matched else term
+        agent_form_ids = {id(form) for _box, _group, form in agent_boxes}
+        for form in section_forms:
+            if id(form) not in agent_form_ids:
+                self._filter_qt_form(form, form_term)
+        for group_box, group, form in agent_boxes:
+            group_ok = title_matched or self.group_matches(group, term)
+            group_box.setVisible(group_ok)
+            if group_ok:
+                self._filter_qt_form(form, "" if (title_matched or self.field_matches(group, term)) else term)
+        frame.setVisible(True)
+        frame.set_collapsed_view(False)
+
+    def apply_section_filter(self, term: str) -> None:
+        for entry in self._sections:
+            self._apply_entry_filter(entry, term)
+
+    def rebuild_agent_part(self) -> None:
+        for layout, section_forms, agent_boxes in self._agent_hosts:
+            entry = next(item for item in self._sections if item[4] is section_forms)
+            replaced_forms = {form for _box, _group, form in agent_boxes}
+            self._forms = [form for form in self._forms if form not in replaced_forms]
+            section_forms[:] = [form for form in section_forms if form not in replaced_forms]
+            agent_boxes.clear()
             delete_layout_widgets(layout)
-            self.fill_agent_part(layout)
+            self.fill_agent_part(entry, layout, section_forms, agent_boxes)
 
     def finish(self) -> None:
         for form in self._forms:
@@ -367,12 +449,16 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
 
     def release_page(self) -> None:
         self._alive = False
+        self.stop_editing()
         self.finish()
         for task in tuple(self._tasks):
             if not task.done():
                 task.cancel()
         self._tasks.clear()
         self._forms = []
+        self._sections = []
+        self._unbuilt = []
+        self._agent_hosts = []
         self.close_agent_settings_chain()
         self.deleteLater()
 

@@ -11,6 +11,7 @@ polishes it, so a scroll area added later scrolls by finger without opting in.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 
 from PySide6.QtCore import QObject, Qt
 from PySide6.QtGui import QGuiApplication
@@ -21,7 +22,7 @@ class FingerScrollGesture(ABC):
     """What a drag on a scroll area's viewport means on this platform."""
 
     @abstractmethod
-    def grab(self, viewport: QWidget) -> None:
+    def grab(self, viewport: QWidget, on_motion: Callable[[int, bool], None]) -> None:
         """Make a drag on ``viewport`` scroll it, if this platform's drags should."""
 
     def attach(self, application: QApplication, granted: FingerScrolling) -> None:
@@ -49,26 +50,56 @@ class TouchAsMouse(FingerScrollGesture):
     (1.3 mm). Qt's own 5 mm left the page still under a moving finger and then jumping to it
     (Tristan's phone, 2026-11-30)."""
 
+    MAX_VELOCITY = 2.8
+    """Peak kinetic fling speed in m/s. Qt's default 0.5 m/s caps a 430 dpi phone at ~3.5
+    viewports/s; 2.8 m/s matches native Android OverScroller fast flicks."""
+
+    DECELERATION = 0.22
+    """Kinetic deceleration in m/s² so fast flicks travel smoothly without crawling."""
+
+    DRAG_VELOCITY_SMOOTHING = 0.45
+    """Blend factor for launch velocity (Qt's 0.8 lags quick thumb flicks)."""
+
+    ACCELERATING_FLICK_SPEEDUP = 4.0
+    """Multiplier when rapid consecutive flicks compound in the same direction."""
+
+    MOUSE_PRESS_DELAY = 0.12
+    """Seconds QScroller waits before forwarding an unmoved press as a tap (Qt default 0.25s)."""
+
     def attach(self, application: QApplication, granted: FingerScrolling) -> None:
         # A scroller takes the default properties when it is made, so they go first.
         properties = QScrollerProperties()
-        properties.setScrollMetric(QScrollerProperties.ScrollMetric.DragStartDistance, self.START)
+        metric = QScrollerProperties.ScrollMetric
+        properties.setScrollMetric(metric.DragStartDistance, self.START)
+        properties.setScrollMetric(metric.MaximumVelocity, self.MAX_VELOCITY)
+        properties.setScrollMetric(metric.DecelerationFactor, self.DECELERATION)
+        properties.setScrollMetric(metric.DragVelocitySmoothingFactor, self.DRAG_VELOCITY_SMOOTHING)
+        properties.setScrollMetric(metric.AcceleratingFlickSpeedupFactor, self.ACCELERATING_FLICK_SPEEDUP)
+        properties.setScrollMetric(metric.MousePressEventDelay, self.MOUSE_PRESS_DELAY)
         QScrollerProperties.setDefaultScrollerProperties(properties)
         super().attach(application, granted)
 
-    def grab(self, viewport: QWidget) -> None:
+    def grab(self, viewport: QWidget, on_motion: Callable[[int, bool], None]) -> None:
         """Grab once per viewport: calling `QScroller.grabGesture` again unregisters and
         deletes the live `QFlickGestureRecognizer`, leaving `QGestureManager::getState`
         with a dangling recognizer pointer when a widget repolishes during gesture delivery."""
         if QScroller.grabbedGesture(viewport).value <= Qt.GestureType.CustomGesture.value:
             QScroller.grabGesture(viewport, QScroller.ScrollerGestureType.LeftMouseButtonGesture)
+            source_id = id(viewport)
+            scroller = QScroller.scroller(viewport)
+            scroller.stateChanged.connect(
+                lambda state, sid=source_id: on_motion(
+                    sid, state in (QScroller.State.Dragging, QScroller.State.Scrolling)
+                )
+            )
+            viewport.destroyed.connect(lambda *_, sid=source_id: on_motion(sid, False))
 
 
 class MouseAndWheel(FingerScrollGesture):
     """A drag is the mouse's own: it selects text in a field or moves a row. Holding it for
     scrolling would stop a form's text from being selected by dragging across it."""
 
-    def grab(self, viewport: QWidget) -> None:
+    def grab(self, viewport: QWidget, on_motion: Callable[[int, bool], None]) -> None:
         pass
 
     def attach(self, application: QApplication, granted: FingerScrolling) -> None:
@@ -84,6 +115,16 @@ class FingerScrolling(QProxyStyle):
         super().__init__()
         self.setParent(application)
         self.gesture = gesture
+        self._scroll_motion_listeners: list[Callable[[int, bool], None]] = []
+
+    def bind_scroll_motion(self, listener: Callable[[int, bool], None]) -> None:
+        """Subscribe ``listener(source_id, moving)`` to every finger scroller's motion state."""
+        if listener not in self._scroll_motion_listeners:
+            self._scroll_motion_listeners.append(listener)
+
+    def notify_scroll_motion(self, source_id: int, moving: bool) -> None:
+        for listener in self._scroll_motion_listeners:
+            listener(source_id, moving)
 
     @classmethod
     def install(cls, application: QApplication, gesture: FingerScrollGesture) -> FingerScrolling:
@@ -100,9 +141,8 @@ class FingerScrolling(QProxyStyle):
 
     def held(self, widget: QObject) -> None:
         if isinstance(widget, QAbstractScrollArea):
-            self.gesture.grab(widget.viewport())
+            self.gesture.grab(widget.viewport(), self.notify_scroll_motion)
 
     def polish(self, arg) -> None:  # type: ignore[override]
-        if isinstance(arg, QAbstractScrollArea):
-            self.gesture.grab(arg.viewport())
+        self.held(arg)
         super().polish(arg)
