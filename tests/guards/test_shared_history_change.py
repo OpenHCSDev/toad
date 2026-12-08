@@ -7,7 +7,7 @@ import asyncio
 from contextlib import asynccontextmanager, contextmanager
 from types import SimpleNamespace
 
-from toad.client.history_pager import ReaderPlacement
+from toad.client.paging_window import ReaderPlacement
 from toad.client.reader_position import FragmentPosition
 from toad.history_jump import JumpsToLatest
 
@@ -92,7 +92,7 @@ def test_both_frontends_histories_place_an_arrival_through_the_shared_pager():
 
 def test_a_paused_source_observes_the_scope_its_pager_view_owns():
     """A Qt pager is not a widget and has no Textual ancestor tree to search."""
-    from toad.client.history import WirePageBuffer
+    from toad.client.wire_pages import WirePageBuffer
     from toad.client.history_state import WaitingSourceWork
     from toad.client.prepared_pages import PreparedPageSource
     from toad.core.events import CoordinationObserved

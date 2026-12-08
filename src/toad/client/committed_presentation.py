@@ -7,7 +7,7 @@ from collections.abc import Awaitable, Callable, Iterable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING, Literal, Self
+from typing import Literal, Self
 
 from agent_comms.acp_extension import TranscriptDraftUpdate, TranscriptSnapshotUpdate
 from agent_comms.coordination.errors import TranscriptChanged
@@ -20,10 +20,12 @@ from metaclass_registry.mro_dispatch import handles
 from textual.await_complete import AwaitComplete
 
 from toad.client.block_claim import block_claim
+from toad.client.committed_history import CommittedHistoryBase
 from toad.client.history_preparation import NEWER_END
 from toad.client.history_state import PreparedReplacementViewportRequest, TranscriptState, WorkingTranscript
-from toad.client.prepared_pages import PreparedPageSource, PreparedTranscriptPage, SavedHistory
-from toad.client.reader_position import LatestPosition
+from toad.client.prepared_page import PreparedTranscriptPage
+from toad.client.prepared_pages import PreparedPageSource, SavedHistory
+from toad.client.reader_position import LatestPosition, ReaderWindow
 from toad.commit_claims import (
     CommitClaim,
     CommitEvidence,
@@ -31,12 +33,6 @@ from toad.commit_claims import (
 )
 from toad.core.projection import MroProjection
 from toad.transcript_preparation import TranscriptPageRenderTask
-
-if TYPE_CHECKING:
-
-    from toad.widgets.conversation import Conversation
-    from toad.widgets.history_anchor import HistoryWindow
-    from toad.widgets.transcript_history import CommittedHistory, TranscriptHistory
 
 
 class DraftCoverage(MroProjection[bool]):
@@ -68,11 +64,11 @@ def required_sequences(widgets: Iterable[object]) -> frozenset[int]:
 
 @dataclass(frozen=True)
 class PreparedCommit(DeclaredViews):
-    history: CommittedHistory
+    history: CommittedHistoryBase
     sequences: frozenset[int]
 
     @classmethod
-    async def capture(cls, view: Conversation, history: TranscriptHistory, page: TranscriptPage,
+    async def capture(cls, view, history: CommittedHistoryBase, page: TranscriptPage,
                       sequences: frozenset[int]) -> Self:
         """A retained reader accepts coverage without preparing replacement paint."""
         return cls(history, sequences)
@@ -96,18 +92,18 @@ class PreparedCommit(DeclaredViews):
 class PreparedPageCommit(PreparedCommit, shows=(PreparedPageSource,)):
     """Publish the acquired destination page through the live-block handoff."""
 
-    history: TranscriptHistory
+    history: CommittedHistoryBase
     page: PreparedTranscriptPage
 
     @classmethod
     async def read_snapshot[Snapshot](
-        cls, read: Callable[..., Awaitable[Snapshot]], history: CommittedHistory,
+        cls, read: Callable[..., Awaitable[Snapshot]], history: CommittedHistoryBase,
     ) -> Snapshot:
         """Replacement needs the complete destination, even for a closed prefix."""
         return await read()
 
     @classmethod
-    async def capture(cls, view: Conversation, history: TranscriptHistory, page: TranscriptPage, sequences: frozenset[int]) -> Self:
+    async def capture(cls, view, history: CommittedHistoryBase, page: TranscriptPage, sequences: frozenset[int]) -> Self:
         classes = history.fragment_classes
         files = await view.transcript.page_files(page, classes)
         prepared = await TranscriptPageRenderTask(page, classes, files).prepared(view.app.preparation)
@@ -139,7 +135,7 @@ class PreparedAppendCommit(PreparedPageCommit, shows=(SavedHistory,)):
 
     @classmethod
     async def read_snapshot[Snapshot](
-        cls, read: Callable[..., Awaitable[Snapshot]], history: CommittedHistory,
+        cls, read: Callable[..., Awaitable[Snapshot]], history: CommittedHistoryBase,
     ) -> Snapshot:
         return await read(position=history.page_source.through.later_page())
 
@@ -180,7 +176,7 @@ class CommitPlan(ABC):
         return False
 
     async def read_snapshot[Snapshot](
-        self, read: Callable[..., Awaitable[Snapshot]], history: CommittedHistory,
+        self, read: Callable[..., Awaitable[Snapshot]], history: CommittedHistoryBase,
     ) -> Snapshot:
         """The source declares acquisition; its result fixes this read's publication."""
         source = PreparedPageCommit.showing(type(history.page_source).__mro__)
@@ -201,16 +197,16 @@ class CommitPlan(ABC):
         return snapshot
 
     @abstractmethod
-    def current(self, window: HistoryWindow) -> bool:
+    def current(self, window: ReaderWindow) -> bool:
         pass
 
-    def permits(self, view: Conversation, candidates: Iterable[object]) -> bool:
+    def permits(self, view, candidates: Iterable[object]) -> bool:
         return not view.protected_blocks(candidates)
 
-    def ready(self, history: CommittedHistory) -> bool:
+    def ready(self, history: CommittedHistoryBase) -> bool:
         return history.source_ready
 
-    async def prepare(self, view: Conversation, history: TranscriptHistory,
+    async def prepare(self, view, history: CommittedHistoryBase,
                       page: TranscriptPage, captured: frozenset[object]) -> PreparedCommit:
         """Share exact wire coverage; each destination owns its render action."""
         sequences = TranscriptCoverage(page.events).sequences
@@ -226,19 +222,19 @@ class CommitPlan(ABC):
         """Apply source metadata only after the final retirement checks."""
 
     @asynccontextmanager
-    async def publication(self, view: Conversation, prepared: PreparedCommit):
+    async def publication(self, view, prepared: PreparedCommit):
         async with view.window.preserve_history():
             yield
 
-    def finish(self, view: Conversation, cursor: TranscriptCursor) -> None:
+    def finish(self, view, cursor: TranscriptCursor) -> None:
         """A retained viewport does not claim that newer records were painted."""
 
 
 class FollowTailCommit(CommitPlan):
-    def __init__(self, window: HistoryWindow) -> None:
+    def __init__(self, window: ReaderWindow) -> None:
         self.revision = window.scroll_revision
 
-    def current(self, window: HistoryWindow) -> bool:
+    def current(self, window: ReaderWindow) -> bool:
         return window.follows_tail and window.scroll_revision == self.revision
 
     def preparation_for_source(self, source: type[PreparedPageCommit]) -> type[PreparedPageCommit]:
@@ -260,7 +256,7 @@ class FollowTailCommit(CommitPlan):
 
 
 class RetainViewportCommit(CommitPlan):
-    def current(self, window: HistoryWindow) -> bool:
+    def current(self, window: ReaderWindow) -> bool:
         # Extending the source leaves the loaded rows and reader position intact.
         # Retirement checks the current viewport again when applying the change.
         return not window.follows_tail
@@ -273,7 +269,7 @@ class RetainViewportCommit(CommitPlan):
         prepared.history.retain_committed(cursor)
 
 
-def commit_plan(window: HistoryWindow) -> CommitPlan:
+def commit_plan(window: ReaderWindow) -> CommitPlan:
     return FollowTailCommit(window) if window.follows_tail else RetainViewportCommit()
 
 

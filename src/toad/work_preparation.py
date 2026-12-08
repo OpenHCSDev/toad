@@ -6,16 +6,13 @@ import asyncio
 from abc import ABC, abstractmethod
 from collections import OrderedDict
 from collections.abc import Callable
+from contextvars import Context
 from copy import deepcopy
 from dataclasses import dataclass, replace
 from enum import Enum
-from functools import cached_property
 import pickle
 from sys import getsizeof
-from typing import TYPE_CHECKING, ClassVar, Generic, TypeVar, cast
-
-if TYPE_CHECKING:
-    from toad.render_backend import Renderer, RenderTask
+from typing import ClassVar, Generic, TypeVar, cast
 
 ResultT = TypeVar("ResultT")
 
@@ -269,33 +266,21 @@ class ThreadWork(PreparationStorage[ResultT], PreparationWork[ResultT]):
         return await runtime.run_thread(lambda: self.finish_result(key, self.prepare()))
 
 
-class RendererWork(PreparationWork[ResultT]):
-    lane = WorkLane.RENDER
+class WorkRenderer(ABC):
+    """The renderer boundary PreparationRuntime submits work through and shuts down."""
 
-    task: RenderTask[ResultT]
+    @abstractmethod
+    def execution_context(self) -> Context: ...
 
-    async def execute(
-        self, runtime: PreparationRuntime, key: WorkKey,
-    ) -> PreparedResult[ResultT]:
-        submission = await runtime.run_thread(lambda: self.submission)
-        prepared = await runtime.renderer.capture_submitted(self.task, submission)
-        return await runtime.run_thread(self.task.finish_prepared, key, prepared)
+    @staticmethod
+    @abstractmethod
+    async def wait_for_work(pending: asyncio.Future) -> None: ...
 
-    @cached_property
-    def submission(self) -> bytes:
-        """The task pickled once, off the loop: the bytes a render child receives, and for
-        most tasks also the bytes their cache key hashes. Pickling holds the interpreter
-        lock, so pickling the same task twice made painting wait twice."""
-        return pickle.dumps(self.task, protocol=5)
+    @abstractmethod
+    async def capture_submitted(self, task, submission: bytes) -> PreparedValue: ...
 
-
-@dataclass(frozen=True)
-class RenderPreparation(RendererWork[ResultT]):
-    task: RenderTask[ResultT]
-    scope: PreparationScope = UNSCOPED
-
-    async def identity(self, runtime: PreparationRuntime) -> WorkKey:
-        return await self.task.preparation_identity(self, runtime)
+    @abstractmethod
+    async def aclose(self) -> None: ...
 
 
 class ThreadScheduler:
@@ -316,7 +301,7 @@ class PreparationRuntime(ThreadScheduler):
     native consumers may mutate tokens without corrupting another view's result.
     """
 
-    def __init__(self, renderer: Renderer, *, max_entries: int = 256,
+    def __init__(self, renderer: WorkRenderer, *, max_entries: int = 256,
                  max_bytes: int = 64 * 1024 * 1024, max_pending: int = 32) -> None:
         for name, value in (("max_entries", max_entries), ("max_bytes", max_bytes), ("max_pending", max_pending)):
             if isinstance(value, bool) or not isinstance(value, int) or value < 1:

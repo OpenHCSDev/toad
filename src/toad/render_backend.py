@@ -7,6 +7,8 @@ import pickle
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
 from contextvars import Context, ContextVar, copy_context
+from dataclasses import dataclass
+from functools import cached_property
 from hashlib import sha256
 from types import get_original_bases
 from typing import ClassVar, Generic, TypeVar, cast, get_args, get_origin
@@ -14,14 +16,19 @@ from typing import ClassVar, Generic, TypeVar, cast, get_args, get_origin
 from agent_comms.nominal.declared_family import DeclaredFamily
 
 from toad.work_preparation import (
+    UNSCOPED,
     ContentRevision,
     PreparationRuntime,
+    PreparationScope,
     PreparationStorage,
+    PreparationWork,
+    PreparedResult,
     PreparedValue,
-    RenderPreparation,
     SerializedStorage,
     UniqueRevision,
     WorkKey,
+    WorkLane,
+    WorkRenderer,
 )
 
 ResultT = TypeVar("ResultT")
@@ -110,7 +117,43 @@ class ReusableRenderTask(SerializedStorage[ResultT], ContentAddressedRenderTask[
     """Content-addressed work whose independent deliveries decode serialized data."""
 
 
-class Renderer(ABC):
+class RendererWork(PreparationWork[ResultT]):
+    lane = WorkLane.RENDER
+
+    task: RenderTask[ResultT]
+
+    async def execute(
+        self, runtime: PreparationRuntime, key: WorkKey,
+    ) -> PreparedResult[ResultT]:
+        # `preparation_identity` already pickled `submission` off-loop for content-addressed
+        # tasks; read the cached bytes directly and account size inline (three integer adds)
+        # instead of burning two extra semaphore + thread-pool + GIL hops per render batch.
+        submission = (
+            self.submission
+            if "submission" in self.__dict__
+            else await runtime.run_thread(lambda: self.submission)
+        )
+        prepared = await runtime.renderer.capture_submitted(self.task, submission)
+        return self.task.finish_prepared(key, prepared)
+
+    @cached_property
+    def submission(self) -> bytes:
+        """The task pickled once, off the loop: the bytes a render child receives, and for
+        most tasks also the bytes their cache key hashes. Pickling holds the interpreter
+        lock, so pickling the same task twice made painting wait twice."""
+        return pickle.dumps(self.task, protocol=5)
+
+
+@dataclass(frozen=True)
+class RenderPreparation(RendererWork[ResultT]):
+    task: RenderTask[ResultT]
+    scope: PreparationScope = UNSCOPED
+
+    async def identity(self, runtime: PreparationRuntime) -> WorkKey:
+        return await self.task.preparation_identity(self, runtime)
+
+
+class Renderer(WorkRenderer):
     def __init__(self) -> None:
         self._submissions: set[asyncio.Task] = set()
 
@@ -208,10 +251,6 @@ class Renderer(ABC):
     ) -> PreparedValue[ResultT]:
         """Prepare a task its preparation already pickled: the bytes a worker receives."""
         return await self.capture(task)
-
-    @abstractmethod
-    async def aclose(self) -> None:
-        """Close this client's owned work and transport resources."""
 
 
 class PreparedRenderer(Renderer):

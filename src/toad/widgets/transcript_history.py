@@ -40,6 +40,16 @@ from toad.block_navigation import ConversationEntry, FragmentBlockCursor
 from toad.client.history_coverage import ReportsCoveredPages
 from toad.client.committed_history import CommittedHistoryBase
 from toad.client.history_pager import ConversationPager, DrawsBusMessages, HistoryPager, NativePager
+from toad.client.page_projection import (
+    ProjectedTranscriptSource,
+    RangeCategoryProjection,
+)
+from toad.client.prepared_page import (
+    PageFragmentRange,
+    PreparedTranscriptPage,
+    UnreadTranscriptPage,
+)
+from toad.client.presentation_budget import PresentationBudget
 from toad.entry_placement import EntryPlacement
 from toad.message_rows import RecordedMessageClock
 from toad.native_style import (
@@ -55,13 +65,8 @@ from toad.transcript_filter import Filtered, FilterState, SeekingFilter
 from toad.transcript_preparation import SavedTranscript
 from toad.client.prepared_pages import (
     ClosedHistory,
-    PageFragmentRange,
     PreparedPageSource,
-    PreparedTranscriptPage,
-    ProjectedTranscriptSource,
-    RangeCategoryProjection,
     ReplaceablePageSource,
-    UnreadTranscriptPage,
 )
 from toad.transcript_source_preparation import TranscriptSourcePreparation
 from toad.client.history_state import (
@@ -88,7 +93,6 @@ from toad.widgets.linked_rows import (
 from toad.client.history_notifications import HistoryNotifications, SourceNotifications
 from toad.client.history_preparation import NEWER_END, OLDER_END
 from toad.widgets.presentation_window import UNPLACED, PointerRows, Unplaced, arranged
-from toad.client.history_pager import PresentationBudget
 from toad.widgets.selection import HoverSelection
 from toad.widgets.transcript_fragments import (
     TEXTUAL_FRAGMENT_CLASSES,
@@ -749,10 +753,7 @@ class LineHistory(DrawsBusMessages, SourceNotifications, OpensLinks, TranscriptS
                     continue
                 if not current():
                     return False
-                if (page.prepared.start == page_range.start and page.prepared.stop == page_range.stop
-                        and len(page.prepared.fragments_in_range) == len(page_range.members)
-                        and all(fragment is member for fragment, member in
-                                zip(page.prepared.fragments_in_range, page_range.members))):
+                if page_range.matches_drawn(page.prepared):
                     continue
                 await self.prepare_fragments(page_range.members, current,
                                              selected=self.selected_categories, target=self)

@@ -12,31 +12,29 @@ import asyncio
 from abc import abstractmethod
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
 
 from toad.client.fragments import FragmentKey
 from toad.client.reader_position import (
     BlockPosition,
+    FragmentLocation,
     FragmentPosition,
+    ReaderPage,
     ReaderPosition,
+    ReaderWindow,
 )
 
 
 from toad.client.line_blocks import Divider
 from toad.client.transcript_fragments import TranscriptFragment
 
-if TYPE_CHECKING:
-    from toad.widgets.history_anchor import HistoryWindow
-    from toad.widgets.transcript_history import FragmentSpan, TranscriptPageView
-
 
 class TopPage:
     """No drawn page reaches the window's top row or below it: live blocks hold the reader."""
 
-    def reader_position(self, window: HistoryWindow) -> ReaderPosition:
+    def reader_position(self, window: ReaderWindow) -> ReaderPosition:
         return BlockPosition.of(window)
 
-    def pinned_header(self, window: HistoryWindow) -> PinnedHeader:
+    def pinned_header(self, window: ReaderWindow) -> PinnedHeader:
         return window.live_message_header()
 
 
@@ -44,14 +42,14 @@ class TopPage:
 class PageBelowTop(TopPage):
     """The nearest drawn page starts below the top row: the reader is on its first row."""
 
-    page: TranscriptPageView
+    page: ReaderPage
     first: int
 
-    def span(self, window: HistoryWindow) -> FragmentSpan:
+    def span(self, window: ReaderWindow) -> FragmentLocation:
         """The measured child drawn on the top row, or the page's first one."""
         return self.page.fragment_at(max(0, int(window.scroll_y - self.first))).location()
 
-    def reader_position(self, window: HistoryWindow) -> ReaderPosition:
+    def reader_position(self, window: ReaderWindow) -> ReaderPosition:
         span = self.span(window)
         return FragmentPosition(span.fragment.key, (window.scroll_y - self.first - span.first) / span.height,
                                 span.height, block=span.index)
@@ -61,7 +59,7 @@ class PageBelowTop(TopPage):
 class PageUnderTop(PageBelowTop):
     """A drawn page holds the top row; its message pins its header in the flow's own column."""
 
-    def pinned_header(self, window: HistoryWindow) -> PinnedHeader:
+    def pinned_header(self, window: ReaderWindow) -> PinnedHeader:
         span = self.span(window)
         row = int(window.scroll_y - self.first)
         return FragmentRowUnderTop(span.fragment, span.index, row - span.first,
@@ -158,10 +156,10 @@ class NoHistoryChange:
 
     layout_requests = 0
 
-    def moved(self, position: ReaderPosition, window: HistoryWindow, rows: float) -> ReaderPosition:
+    def moved(self, position: ReaderPosition, window: ReaderWindow, rows: float) -> ReaderPosition:
         return ReaderPosition.of(window)
 
-    def check_follow(self, window: HistoryWindow) -> bool:
+    def check_follow(self, window: ReaderWindow) -> bool:
         """Keep a following reader on the tail; True when that scrolled the window. A glide
         to the tail owns the way there."""
         if not window.follows_tail or window.gliding_to_end():
@@ -181,7 +179,7 @@ class NoHistoryChange:
         """No change waits on a layout."""
 
     @asynccontextmanager
-    async def opened(self, window: HistoryWindow):
+    async def opened(self, window: ReaderWindow):
         """One change and the layout that shows it.
 
         A body worker owns its own tree change and a nested pager may take
@@ -232,7 +230,7 @@ class HistoryChange:
     laid_out: bool = field(default=False, init=False)
     """Whether a layout has shown this change's final rows (and put the reader on the kept position)."""
 
-    def request_layout(self, window: HistoryWindow) -> None:
+    def request_layout(self, window: ReaderWindow) -> None:
         # Layouts during the change do not show its final rows.
         # Arm the event before making that layout actionable.
         self.layout_requests += 1
@@ -257,15 +255,15 @@ class HistoryChange:
     async def wait(self) -> None:
         await self.layout_ready.wait()
 
-    def moved(self, position: ReaderPosition, window: HistoryWindow, rows: float) -> ReaderPosition:
+    def moved(self, position: ReaderPosition, window: ReaderWindow, rows: float) -> ReaderPosition:
         """The kept message moves with the reader while the change is open."""
         return position.shifted(rows)
 
-    def check_follow(self, window: HistoryWindow) -> bool:
+    def check_follow(self, window: ReaderWindow) -> bool:
         """The change's own layout places a following reader."""
         return False
 
     @asynccontextmanager
-    async def opened(self, window: HistoryWindow):
+    async def opened(self, window: ReaderWindow):
         """A change inside another joins it."""
         yield

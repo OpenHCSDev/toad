@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import asyncio
 
-from toad.client.prepared_pages import HoldsRows, RowsAsked
+from toad.client.row_preparation import HoldsRows, RowsAsked
 
 
 class RecordedRows(HoldsRows):

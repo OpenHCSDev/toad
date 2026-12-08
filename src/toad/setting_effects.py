@@ -8,7 +8,7 @@ if TYPE_CHECKING:
 
 
 from toad.client.history import WireView
-from toad.client.history_pager import PagingWindow
+from toad.client.paging_window import PagingWindow
 from toad.client.prompt_composer import PromptSettingEffects
 from toad.client.prompt_stack import SettingVisible
 from toad.client.view_layout import LayoutFollower

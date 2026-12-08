@@ -392,8 +392,8 @@ def _metadata_boundary():
     from metaclass_registry.mro_dispatch import handles
 
     from toad.core.projection import MroProjection
-    from toad.client.prepared_pages import PreparedTranscriptPage
-    from toad.client.history import WireCut, WirePage
+    from toad.client.prepared_page import PreparedTranscriptPage
+    from toad.client.wire_pages import WireCut, WirePage
 
     class ValueMetadata(MroProjection[dict]):
         @handles(object)

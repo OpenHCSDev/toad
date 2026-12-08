@@ -17,6 +17,7 @@ from support.context_reads import DirectCoreAccess
 from support.agents import AppAgents
 from support.roots import installed_wire
 
+from toad.client.wire_pages import WireSource
 from toad.constants import ALL_COMMS_TARGET
 from toad.client.conversation import (
     ChannelConversation,
@@ -29,7 +30,6 @@ from toad.navigation_target import DirectTarget, FeedTarget, HistoryTarget
 from toad.client.referenced_core import ReferencedCore
 from toad.client.conversation import CommsViewKey
 from toad.status_thread import NoStatusThread
-from toad.client.history import WireSource
 from toad.widgets.wire_history import WireFragment
 
 

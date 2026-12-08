@@ -13,7 +13,12 @@ from typing import ClassVar
 from toad.client.fragments import FragmentKey
 from toad.client.history_preparation import NEWER_END, OLDER_END, PageEnd
 from toad.client.history_state import LatestViewportRequest
-from toad.client.prepared_pages import DrawnPage, PageFragmentRange, PreparedTranscriptPage, _DrawingStopped
+from toad.client.prepared_page import (
+    DrawnPage,
+    PageFragmentRange,
+    PreparedTranscriptPage,
+)
+from toad.client.row_preparation import _DrawingStopped
 
 
 class ReaderPage(DrawnPage):

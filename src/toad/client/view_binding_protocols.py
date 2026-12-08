@@ -17,7 +17,8 @@ from typing import TYPE_CHECKING, ClassVar
 from agent_comms.execution.transcript_sources import DraftFold
 from metaclass_registry.mro_dispatch import handles
 
-from toad.client.prepared_pages import PreparedPageSource, PreparedTranscriptPage
+from toad.client.prepared_page import PreparedTranscriptPage
+from toad.client.prepared_pages import PreparedPageSource
 from toad.client.session_scope import SessionScope
 from toad.client.transcript_history_contract import TranscriptHistoryContract
 from toad.core.events import ThreadRowsChanged

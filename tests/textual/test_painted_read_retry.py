@@ -3,8 +3,8 @@
 import asyncio
 
 from agent_comms.messaging.read_basis import ChannelConversation
+from toad.client.wire_pages import WirePageBuffer
 from toad.widgets.comms_chat import CommsChatView
-from toad.client.history import WirePageBuffer
 
 
 async def test_painted_read_recovers_when_scope_changes_before_ack(workspace, monkeypatch):

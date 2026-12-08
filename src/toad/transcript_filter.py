@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from contextlib import ExitStack
-from typing import TYPE_CHECKING
 
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.ui_model.message_category import all_categories
@@ -13,11 +12,8 @@ from toad.client.history_preparation import (
     HistorySourceSnapshot,
     PageRequest,
 )
-from toad.client.prepared_pages import NoProjection, _DrawingStopped
-
-if TYPE_CHECKING:
-    from textual.worker import Worker
-    from toad.widgets.transcript_history import LineHistory, ProjectedTranscriptHistory
+from toad.client.prepared_page import NoProjection
+from toad.client.row_preparation import _DrawingStopped
 
 
 class NoProjectionOverlay:
@@ -58,14 +54,14 @@ class FilterState(DeclaredFamily, affix="Filter"):
     has_older = False
     scan_available = False
 
-    def __init__(self, owner: LineHistory):
+    def __init__(self, owner):
         self.owner = owner
-        self.overlay: NoProjectionOverlay | ProjectedTranscriptHistory = NoProjectionOverlay()
+        self.overlay = NoProjectionOverlay()
         self.demand: ScanDemand = AutomaticScanDemand()
-        self.worker: Worker | None = None
+        self.worker = None
 
     @classmethod
-    def for_selection(cls, owner: LineHistory) -> FilterState:
+    def for_selection(cls, owner) -> FilterState:
         selected = owner.selected_categories
         if selected == all_categories():
             return NoFilter(owner)
@@ -128,7 +124,7 @@ class FilterState(DeclaredFamily, affix="Filter"):
                 history.request_page(end)
                 return
 
-    def start_scan(self) -> Worker | None:
+    def start_scan(self):
         if self.scanning or not self.owner.source_ready:
             return None
         if not self.scan_available:
@@ -253,9 +249,7 @@ class SeekingFilter(ActiveFilter, NoFilter):
 
 
 class Filtered(ActiveFilter):
-    overlay: ProjectedTranscriptHistory
-
-    def __init__(self, owner: LineHistory, projection: ProjectedTranscriptHistory):
+    def __init__(self, owner, projection):
         super().__init__(owner)
         self.overlay = projection
 

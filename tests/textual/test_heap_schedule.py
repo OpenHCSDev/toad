@@ -67,7 +67,7 @@ def test_both_frontends_and_the_shared_reader_tell_the_one_heap():
     import inspect
 
     from toad.client.application import ClientApplication
-    from toad.client.history_pager import DirectionalPreparation
+    from toad.client.reader_travel import DirectionalPreparation
     from toad.qt.thread_view import QtThreadView
     from toad.widgets.conversation import Conversation
 

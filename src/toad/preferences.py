@@ -37,6 +37,7 @@ from python_introspect import AnnotatedDataclassValidationMixin, FieldLabel
 from toad import atomic, paths
 from toad import setting_effects as effects
 from formbridge.forms.declared_fields import DeclaredField, FieldPath, FormPage, Multiline
+from toad.client.presentation_budget import PresentationBudget
 from toad.core.link_context_changed import CoreEventStream
 from toad.core.preference_events import PreferenceChanged
 from toad.hint_labels import HintLabels, NextLetterHintLabels
@@ -78,7 +79,6 @@ from toad.client.message_files import FilePicker, WindowFilePicker
 from toad.client.prompt_composer import PromptSettingEffects
 from toad.terminal_origin import TerminalLayout
 from toad.version import CheckedVersionMonitor, VersionMonitor
-from toad.client.history_pager import PresentationBudget
 
 
 @dataclass(frozen=True)

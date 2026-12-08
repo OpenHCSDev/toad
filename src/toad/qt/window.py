@@ -54,6 +54,7 @@ from toad.client.hints import (
     OpenHintsAction,
     PrimaryHint,
 )
+from toad.client.wire_pages import WireSource
 from toad.keymap import KeyInvocationId
 from toad.neovim_editing import HostsNeovim
 from toad.qt.finger_press import FingerPress, WatchedWindow
@@ -88,7 +89,7 @@ from toad.client.connection import (
 )
 from toad.client.conversation import ConversationKind
 from toad.client.conversation_capabilities import ConversationSource
-from toad.client.history import WireSource, WireView
+from toad.client.history import WireView
 from toad.client.history_entry import HistorySessionEntry
 from toad.application_lifetime import ApplicationStart
 from toad.client import platform as toad_platform

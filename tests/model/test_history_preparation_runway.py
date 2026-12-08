@@ -6,8 +6,10 @@ from types import SimpleNamespace
 from toad.client.history_pager import (
     NEWER_END,
     OLDER_END,
+)
+from toad.client.presentation_budget import PresentationBudget
+from toad.client.reader_travel import (
     DirectionalPreparation,
-    PresentationBudget,
     Runway,
 )
 
@@ -54,7 +56,7 @@ def test_settling_removes_velocity_without_revoking_the_runway():
 
 
 def test_default_budget_keeps_generous_upward_runway_and_fast_fling_lookahead():
-    from toad.client.history import WireSource
+    from toad.client.wire_pages import WireSource
 
     budget = PresentationBudget()
     assert budget.buffer_viewports >= 5
