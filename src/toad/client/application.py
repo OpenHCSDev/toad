@@ -77,6 +77,11 @@ class SettingsKept(OperationKind, ExclusiveKind):
     a newer change's write replaces one still running."""
 
 
+class SidebarExpansionKept(OperationKind, ExclusiveKind):
+    """Writes sidebar tree expansion state to ToadDatabase off the UI thread;
+    a newer toggle coalesces into one snapshot write."""
+
+
 @awaited(BusConnecting)
 class BusSwitch(OperationKind):
     """Switches the application onto a bus the reader chose."""
@@ -299,14 +304,15 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost, Core
         self.session_navigation = SessionNavigation(self)
         self.thread_navigation = ThreadNavigator(self)
         self.thread_actions = ThreadActions(self)
+        db = DB()
         self.sidebar_state = SidebarState(
-            expanded=self.sidebar_layout.saved_tree_expanded(),
+            expanded=db.read_tree_expanded(TerminalOrigin.of()),
             on_expanded_changed=self._record_sidebar_expanded,
         )
         self.tab_order = TabOrder(
             lambda identity: self.show_history_step(identity.mode_name),
             home=WELCOME,
-            db=DB(),
+            db=db,
             scopes=lambda: self.coordination_access.connection.tab_scopes(),
         )
         self._session_tracker = SessionTracker(self.tab_order)
@@ -440,9 +446,15 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost, Core
         return SidebarLayout(self.saved_settings, TerminalOrigin.of(),
                              alone=lambda: self.selected_mode == WELCOME)
 
-    def _record_sidebar_expanded(self, key: str, expanded: bool) -> None:
-        if self.sidebar_layout.set_tree_expanded(key, expanded):
-            self.keep_settings()
+    def _record_sidebar_expanded(self, _key: str, _expanded: bool) -> None:
+        snapshot = dict(self.sidebar_state.expanded)
+        self.run_operation(
+            SidebarExpansionKept,
+            partial(self._save_sidebar_expanded, snapshot),
+        )
+
+    async def _save_sidebar_expanded(self, snapshot: dict[str, bool]) -> None:
+        await (await self.get_db()).save_tree_expanded(TerminalOrigin.of(), snapshot)
 
     def keep_settings(self) -> None:
         """A change meant for the next start (a sidebar moved, resized, folded) reaches the

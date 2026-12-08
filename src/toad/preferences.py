@@ -549,6 +549,8 @@ class ScopeSettings(SourcedState):
                          if self.admits(path.value))
 
     def admits(self, path: str) -> bool:
+        if path not in self.parameters:
+            return False
         field = self.field(path)
         owner = field.owner_type
         return (issubclass(owner, SettingsDeclaration)
