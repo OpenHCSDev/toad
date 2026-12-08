@@ -209,7 +209,7 @@ class HistoryTarget(ConfigurationTarget, HistoryRoute, NavigationTarget):
                    if member.history_kind is kind]
         if len(matches) != 1:
             raise KeyError(kind)
-        return matches[0].for_name(conversation.destination(references).name)
+        return matches[0].for_name(conversation.navigation_name(references))
 
 
 class HistoryRouted(HistoryTarget, declared_name=None):

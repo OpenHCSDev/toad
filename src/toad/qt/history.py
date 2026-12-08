@@ -255,6 +255,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         self._frame_paint: tuple[QWidget | None, QFont, float, QImage.Format, str, QColor, QColor, int] | None = None
         self._frame_source_mode = False
         self._frame_dirty: tuple[QRegion | None, QRect | None, QRegion | None] = (None, None, None)
+        self._frame_tile_misses = 0
         self._tile_paint_context = QAbstractTextDocumentLayout.PaintContext()
 
     @staticmethod
@@ -703,6 +704,8 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         Returns True when every tile of `fragment` is warm, False when `deadline` expired."""
         if not fragment.has_blocks or row_h <= 0:
             return True
+        if monotonic() >= deadline:
+            return False
         document = self.final_document_for(fragment, font, width)
         if document is None:
             return True
@@ -795,6 +798,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         dirty: QRegion | None = None,
     ) -> None:
         self._frame_paint = self._resolve_frame_paint(painter, viewport_rect.width())
+        self._frame_tile_misses = 0
         # Keep `CompositionMode_Source` as the frame fast path even when an arrival animation is
         # running; only the arriving row itself temporarily switches to `SourceOver` + opacity.
         self._frame_source_mode = True
@@ -933,6 +937,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
                 tile_key = (row_id, tile_y, tile_x)
                 picture = pictures_kept(tile_key, look, document)
                 if picture is None:
+                    self._frame_tile_misses += 1
                     if palette is None:
                         palette = device.palette() if device is not None else QPalette()
                     if document is not None:
@@ -2517,14 +2522,26 @@ class QtHistoryWindow(
     TILE_PREWARM_SLICE_SECONDS: ClassVar[float] = 0.003
     """Hard per-tick UI budget for pre-rasterizing off-screen tiles ahead of scrolling."""
 
-    TILE_PREWARM_VIEWPORTS: ClassVar[float] = 2.5
+    TILE_PREWARM_VIEWPORTS: ClassVar[float] = 4.5
     """Viewport heights ahead of the visible area kept warm in `RowPictures`."""
 
     TILE_PREWARM_IDLE_MS: ClassVar[int] = 16
     """Minimum quiet interval after paint before background tile prewarming starts."""
 
+    ACTIVE_PREWARM_VIEWPORTS: ClassVar[float] = 2.0
+    """Ahead-of-viewport runway opportunistically refilled after blit-only active-scroll frames."""
+
+    ACTIVE_PREWARM_SLICE_SECONDS: ClassVar[float] = 0.0015
+    """Tight per-frame budget for active-scroll tile prewarming on 120 Hz displays."""
+
     def after_paint(self) -> None:
-        if self.widget_gone or self.actively_scrolling or not self.isVisible():
+        if self.widget_gone or not self.isVisible():
+            return
+        if self.actively_scrolling:
+            # On a pure cache-hit blit frame (~1 ms), use leftover 120 Hz headroom to rasterize
+            # one ahead-tile so super-fast multi-viewport flings never outrun the idle runway.
+            if self.rows._frame_tile_misses == 0:
+                self._prewarm_tiles(self.ACTIVE_PREWARM_VIEWPORTS, self.ACTIVE_PREWARM_SLICE_SECONDS)
             return
         self._last_paint_at = monotonic()
         if not self._tile_prewarm_timer.isActive():
@@ -2540,23 +2557,30 @@ class QtHistoryWindow(
         if remaining_ms > 4:
             self._tile_prewarm_timer.start(remaining_ms)
             return
+        if not self._prewarm_tiles(self.TILE_PREWARM_VIEWPORTS, self.TILE_PREWARM_SLICE_SECONDS):
+            if not self._tile_prewarm_timer.isActive():
+                self._tile_prewarm_timer.start()
+
+    def _prewarm_tiles(self, reach_viewports: float, slice_seconds: float) -> bool:
+        """Rasterize off-screen tiles up to `reach_viewports` ahead within `slice_seconds`.
+        Returns True when the full reach is warm, False when `slice_seconds` expired."""
         fragments = self.model_rows.fragments
         count = len(fragments)
         if count == 0 or len(self._heights) != count:
-            return
+            return True
         vp = self._viewport
         vp_w, vp_h = vp.width(), vp.height()
         if vp_w <= 0 or vp_h <= 0:
-            return
+            return True
         self._ensure_offsets()
         scroll_y = self._vbar.value()
         total_h = self._offsets[count]
         if total_h <= 0:
-            return
+            return True
         first = max(0, bisect_right(self._offsets, max(0, scroll_y)) - 1)
         last = min(count - 1, bisect_right(self._offsets, min(total_h - 1, scroll_y + vp_h - 1)) - 1)
         direction = self._last_scroll_direction
-        reach = int(vp_h * self.TILE_PREWARM_VIEWPORTS)
+        reach = int(vp_h * reach_viewports)
         rows = range(first - 1, -1, -1) if direction < 0 else range(last + 1, count)
         from_bottom = direction < 0
         font = self.font()
@@ -2564,11 +2588,11 @@ class QtHistoryWindow(
         img_format = BackingFormatWidget.from_optional(self).backing_image_format()
         bg_hex, bg_color, _fg = self.rows._theme_colours()
         palette = self.palette()
-        deadline = monotonic() + self.TILE_PREWARM_SLICE_SECONDS
+        deadline = monotonic() + slice_seconds
         covered = 0
         for row in rows:
             if covered >= reach:
-                return
+                return True
             h = self._heights[row]
             if h <= 0:
                 continue
@@ -2577,10 +2601,9 @@ class QtHistoryWindow(
                 from_bottom=from_bottom, deadline=deadline,
             )
             if not finished:
-                if not self._tile_prewarm_timer.isActive():
-                    self._tile_prewarm_timer.start()
-                return
+                return False
             covered += h
+        return True
 
     def show_pages(self) -> None:
         """The rows as the pages show them now, laid out with the reader kept on their message.

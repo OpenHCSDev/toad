@@ -77,6 +77,10 @@ class ConversationKind(MessageDestination, DeclaredFamily, affix="Conversation")
     @abstractmethod
     def destination(self, references: ThreadNames) -> NamedTarget: ...
 
+    def navigation_name(self, references: ThreadNames) -> str:
+        """Navigation/settings address: uses observed names when read, else the birth name."""
+        return self.destination(references).name
+
     @abstractmethod
     def retained_target(self) -> NamedTarget: ...
 
@@ -310,6 +314,9 @@ class DmConversation(ConversationKind):
         receives the old peer's messages."""
         return references.thread(self.peer).target()
 
+    def navigation_name(self, references: ThreadNames) -> str:
+        return references.known_thread_name(self.peer)
+
     def retained_target(self) -> IncarnationThreadTarget:
         return IncarnationThreadTarget(self.peer)
 
@@ -390,6 +397,9 @@ class PersonalConversation(ChannelHistory):
 
     def destination(self, references: ThreadNames) -> ChannelTarget:
         return PersonalChannelTarget(PersonalChannelTarget.address(references.thread(self.owner).name))
+
+    def navigation_name(self, references: ThreadNames) -> str:
+        return PersonalChannelTarget.address(references.known_thread_name(self.owner))
 
     def label(self, references: ThreadNames) -> str:
         return references.thread(self.owner).read(PERSONAL_CHANNEL_LABEL)
