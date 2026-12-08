@@ -447,6 +447,16 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         formatting = PreparedOnFill(lambda: self.styled_formatting(key, fragment, font, width))
         return self.measured_height(key, font, width, formatting)
 
+    def estimated_fragment_height(self, fragment: HistoryFragment, font: QFont, width: int) -> int:
+        """Exact cached pixel height when already laid out, else O(1) character-wrap estimate."""
+        if not fragment.has_blocks or width <= 0:
+            return 0
+        key = self.fragment_key(fragment, font, width)
+        size = self.measured_size_for(key, width)
+        if size is not None:
+            return size.height()
+        return self.estimated_size(fragment, font, width).height()
+
     def final_document_for(self, fragment: HistoryFragment, font: QFont, width: int) -> QTextDocument | None:
         """Laid-out document for `fragment` at `width`. While a new look of a previously drawn
         row is still being prepared on the worker, returns the previous look's document cached
@@ -995,6 +1005,24 @@ class RowPictures(NativePresentation):
         self.bytes = 0
 
 
+_WORKER_RENDERER: tuple[tuple[ColourScheme, LinkContext, DiffSettings], QtLineRenderer] | None = None
+
+
+def _cached_worker_renderer(
+    scheme: ColourScheme, links: LinkContext, diff: DiffSettings,
+) -> QtLineRenderer:
+    """Reuse one `QtLineRenderer` per persistent render worker process across batches when
+    `(scheme, links, diff)` is unchanged instead of rebuilding `MarkdownIt` on every row."""
+    global _WORKER_RENDERER
+    key = (scheme, links, diff)
+    cached = _WORKER_RENDERER
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    renderer = QtLineRenderer(scheme, links, diff)
+    _WORKER_RENDERER = (key, renderer)
+    return renderer
+
+
 @dataclass(frozen=True)
 class QtRowPreparation(BlockPreparation):
     """One Qt row's immutable presentation declarations, safe across either transport."""
@@ -1009,10 +1037,22 @@ class QtRowPreparation(BlockPreparation):
     """The header the row pins, rendered on its own (`RenderedRow.pinned`): it need not be one of
     the row's blocks (a later part of a message pins a header only its first part draws)."""
 
-    def render(self) -> RenderedRow:
-        html = QtLineRenderer(self.scheme, self.links, self.diff).at_width(self.width).html
-        return RenderedRow(html(self.blocks), tuple(html((block,)) for block in self.blocks[:self.headed]),
-                           tuple((header, html((header,))) for header in self.pinned))
+    def render(self, renderer: QtLineRenderer | None = None) -> RenderedRow:
+        base = renderer if renderer is not None else _cached_worker_renderer(self.scheme, self.links, self.diff)
+        bound = base.at_width(self.width)
+        per_block = tuple(bound.project_value(block) for block in self.blocks)
+        leading = per_block[:self.headed]
+        pinned_out: list[tuple[Divider, str]] = []
+        for header in self.pinned:
+            rendered_header: str | None = None
+            for i, block in enumerate(self.blocks):
+                if block == header:
+                    rendered_header = per_block[i]
+                    break
+            if rendered_header is None:
+                rendered_header = bound.project_value(header)
+            pinned_out.append((header, rendered_header))
+        return RenderedRow("".join(per_block), leading, tuple(pinned_out))
 
 
 @dataclass(frozen=True)
@@ -1060,7 +1100,16 @@ class QtHistoryRowBatchRenderTask(RenderTask[tuple[RenderedRow, ...]]):
     rows: tuple[QtRowPreparation, ...]
 
     def execute(self) -> tuple[RenderedRow, ...]:
-        return tuple(preparation.render() for preparation in self.rows)
+        renderer: QtLineRenderer | None = None
+        last_key: tuple[ColourScheme, LinkContext, DiffSettings] | None = None
+        results: list[RenderedRow] = []
+        for preparation in self.rows:
+            key = (preparation.scheme, preparation.links, preparation.diff)
+            if renderer is None or key != last_key:
+                renderer = _cached_worker_renderer(preparation.scheme, preparation.links, preparation.diff)
+                last_key = key
+            results.append(preparation.render(renderer))
+        return tuple(results)
 
     def result_size(self, result: tuple[RowFormatting, ...]) -> int:
         return 64 * (len(result) + 1)
@@ -1207,6 +1256,9 @@ class QtConversationHistory(DrawsBusMessages, SourceNotifications, ReadMarkedHis
 
     def fragment_height(self, fragment: HistoryFragment) -> int:
         return self.window.fragment_height(fragment)
+
+    def estimated_fragment_height(self, fragment: HistoryFragment) -> int:
+        return self.window.estimated_fragment_height(fragment)
 
     @property
     def measurable(self) -> bool:
@@ -1940,7 +1992,7 @@ class QtHistoryWindow(
         self._tap_highlight_timer.timeout.connect(self._clear_tap_highlight)
         self._tile_prewarm_timer = QTimer(self)
         self._tile_prewarm_timer.setSingleShot(True)
-        self._tile_prewarm_timer.setInterval(32)
+        self._tile_prewarm_timer.setInterval(16)
         self._tile_prewarm_timer.timeout.connect(self._prewarm_tile_slice)
         self.verticalScrollBar().valueChanged.connect(self.scrolled)
         self._scroll_frame_timer = QTimer(self)
@@ -2361,6 +2413,11 @@ class QtHistoryWindow(
             return 0
         return self.rows.fragment_height(fragment, self.font(), self.viewport_width())
 
+    def estimated_fragment_height(self, fragment: HistoryFragment) -> int:
+        if self.widget_gone:
+            return 0
+        return self.rows.estimated_fragment_height(fragment, self.font(), self.viewport_width())
+
     def visible_fragments(self) -> tuple[HistoryFragment, ...]:
         """Fragments intersecting the viewport, cached per `(scroll_y, geometry_revision, height)`
         and computed by walking forward from the top row instead of a second `QListView::indexAt`."""
@@ -2460,15 +2517,18 @@ class QtHistoryWindow(
     TILE_PREWARM_SLICE_SECONDS: ClassVar[float] = 0.003
     """Hard per-tick UI budget for pre-rasterizing off-screen tiles ahead of scrolling."""
 
-    TILE_PREWARM_VIEWPORTS: ClassVar[float] = 1.5
+    TILE_PREWARM_VIEWPORTS: ClassVar[float] = 2.5
     """Viewport heights ahead of the visible area kept warm in `RowPictures`."""
+
+    TILE_PREWARM_IDLE_MS: ClassVar[int] = 16
+    """Minimum quiet interval after paint before background tile prewarming starts."""
 
     def after_paint(self) -> None:
         if self.widget_gone or self.actively_scrolling or not self.isVisible():
             return
         self._last_paint_at = monotonic()
         if not self._tile_prewarm_timer.isActive():
-            self._tile_prewarm_timer.start(32)
+            self._tile_prewarm_timer.start(self.TILE_PREWARM_IDLE_MS)
 
     def _prewarm_tile_slice(self) -> None:
         """Rasterize off-screen `QImage` tiles in the current scroll direction within a tight
@@ -2476,7 +2536,7 @@ class QtHistoryWindow(
         running `QTextDocumentLayout::draw` synchronously inside `paintEvent`."""
         if self.widget_gone or self.actively_scrolling or not self.isVisible():
             return
-        remaining_ms = round(32 - (monotonic() - self._last_paint_at) * 1000)
+        remaining_ms = round(self.TILE_PREWARM_IDLE_MS - (monotonic() - self._last_paint_at) * 1000)
         if remaining_ms > 4:
             self._tile_prewarm_timer.start(remaining_ms)
             return
@@ -2540,7 +2600,7 @@ class QtHistoryWindow(
             self._painted_geometry_revision = self._geometry_revision
             if not self.actively_scrolling and not self._tile_prewarm_timer.isActive():
                 self._last_paint_at = 0.0
-                self._tile_prewarm_timer.start(32)
+                self._tile_prewarm_timer.start(self.TILE_PREWARM_IDLE_MS)
         elif spliced:
             self.viewport().update()
 
@@ -2820,7 +2880,7 @@ class QtHistoryWindow(
                 self.request_preparation()
             if not self.widget_gone and self.isVisible() and not self._tile_prewarm_timer.isActive():
                 self._last_paint_at = 0.0
-                self._tile_prewarm_timer.start(32)
+                self._tile_prewarm_timer.start(self.TILE_PREWARM_IDLE_MS)
 
     _travel_origin = 0.0
     """How far layout has moved the reader since the finger now scrolling them came down.

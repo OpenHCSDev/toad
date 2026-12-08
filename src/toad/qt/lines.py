@@ -75,8 +75,9 @@ class QtLineRenderer(LineBlockPainter[str]):
         self.links = links
         self.followers: list[Callable[[], None]] = []
         """What repaints when this renderer's scheme or diff marks change (`follows_theme`)."""
-        # HTML emission only; a source line break stays a line, as Rich draws soft breaks.
-        self.markdown = MarkdownIt("gfm-like", {"breaks": True, "highlight": self.highlight})
+        # HTML emission only; MessageMarkdownParser owns token parsing and linkify, so
+        # skip eager LinkifyIt regex compilation inside this emission-only renderer.
+        self.markdown = MarkdownIt("gfm-like", {"breaks": True, "linkify": False, "highlight": self.highlight})
         self.markdown.renderer.rules["link_open"] = self.link_open
         self._bind_palette(scheme, diff)
         self.width = 1
@@ -133,8 +134,21 @@ class QtLineRenderer(LineBlockPainter[str]):
         return bound
 
     def at_width(self, width: int, *, summary_fit: SummaryFit = CELL_SUMMARY_FIT) -> QtLineRenderer:
-        """Draw at this many monospace cells, optionally fitting `Summary` rows to exact pixels."""
-        return self.bound(width=max(1, width), summary_fit=summary_fit)
+        """Draw at this many monospace cells, optionally fitting `Summary` rows to exact pixels.
+        Reuses the palette-bound `MarkdownIt` renderer and token-attribute cache without
+        recompiling parser state."""
+        view = object.__new__(type(self))
+        view.links = self.links
+        view.followers = []
+        view.markdown = self.markdown
+        view.scheme = self.scheme
+        view.diff = self.diff
+        view.terminal = self.terminal
+        view.syntax = self.syntax
+        view._token_attrs = self._token_attrs
+        view.width = max(1, width)
+        view.summary_fit = summary_fit
+        return view
 
     def with_links(self, links: LinkContext) -> QtLineRenderer:
         return self.bound(links=links)

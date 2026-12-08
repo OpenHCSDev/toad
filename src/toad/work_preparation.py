@@ -7,7 +7,7 @@ from abc import ABC, abstractmethod
 from collections import OrderedDict
 from collections.abc import Callable
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from functools import cached_property
 import pickle
@@ -111,6 +111,25 @@ class CopiedValue(PreparedValue[ResultT]):
 
     def materialize(self) -> ResultT:
         return deepcopy(self.value)
+
+
+@dataclass(frozen=True, slots=True)
+class ShallowCopiedValue(PreparedValue[ResultT]):
+    """A cached immutable-payload dataclass whose per-consumer copy is a shallow `replace`
+    (such as `PreparedTranscriptPage`): delivered directly on the event loop without a
+    gratuitous `asyncio.to_thread` hop."""
+
+    value: ResultT
+    size: int
+
+    def materialize(self) -> ResultT:
+        return replace(self.value)
+
+    async def deliver(self, scheduler: ThreadScheduler) -> ResultT:
+        return replace(self.value)
+
+    async def deliver_accepted(self, task) -> ResultT:
+        return task.accept_result(replace(self.value))
 
 
 @dataclass(frozen=True, slots=True)

@@ -791,11 +791,15 @@ class WirePageWork(SourcePageWork[WireCut]):
     def retain_result(self) -> bool:
         return self.request.cursor.kept
 
+    def _read_and_finish(self, key):
+        prepared = self.loader.read(self.request, self.through)
+        return self.finish_result(key, prepared)
+
     async def execute(self, runtime, key):
-        prepared = await runtime.run_thread(self.loader.read, self.request, self.through)
+        result = await runtime.run_thread(self._read_and_finish, key)
         if self.scope.closed:
             raise asyncio.CancelledError
-        return await runtime.run_thread(self.finish_result, key, prepared)
+        return result
 
 
 @dataclass(frozen=True)

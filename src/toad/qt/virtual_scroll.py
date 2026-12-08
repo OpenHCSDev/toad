@@ -683,9 +683,11 @@ class RowDocumentStore(ABC):
             evicted, _ = self._prepared.popitem(last=False)
             self._drop_key_metrics(evicted)
         self._drop_key_metrics(key)
-        if self._moves_rows(key, prepared, awaited):
+        had_kept = key in self._row_size_keys
+        moved = self._moves_rows(key, prepared, awaited)
+        if moved:
             self._arrivals_moved_rows = True
-        if not self._viewport_update_timer.isActive():
+        if (moved or awaited or had_kept) and not self._viewport_update_timer.isActive():
             self._viewport_update_timer.start()
 
     def _moves_rows(self, key: Hashable, prepared: RowFormatting, awaited: bool) -> bool:
@@ -762,13 +764,19 @@ class RowDocumentStore(ABC):
         for row in range(head, min(head + changed, len(sizes))):
             self._unkeep(KeptRowSize.from_optional(sizes[row]))
             sizes[row] = None
-        # Re-index surviving kept.row indices after splice
+        # Re-index surviving kept.row indices and _unmeasured indices after splice
         if removed != added:
+            delta = added - removed
             for idx in range(head, len(sizes)):
                 kept = sizes[idx]
                 if kept is not None:
                     kept.row = idx
-            self._unmeasured = {r for r in self._unmeasured if r < head}
+            if self._unmeasured:
+                self._unmeasured = {
+                    r if r < head else r + delta
+                    for r in self._unmeasured
+                    if r < head or r >= head + removed
+                }
 
     def mark_rows_changed(self, rows: Iterator[int]) -> None:
         sizes = self._row_sizes
@@ -930,9 +938,48 @@ class FragmentRowList:
         removed, added = len(old) - head - tail, len(fragments) - head - tail
         if removed == 0 and added == 0:
             return
+        if head == 0 and tail == 0:
+            shift = self._window_shift(old, fragments)
+            if shift is not None:
+                drop_head, add_head, overlap = shift
+                drop_tail = len(old) - (drop_head + overlap)
+                add_tail = len(fragments) - (add_head + overlap)
+                self._set(fragments, 0)
+                if drop_tail or add_tail:
+                    self._canvas._rows_spliced(
+                        drop_head + overlap, drop_tail, add_tail, min(drop_tail, add_tail),
+                    )
+                if drop_head or add_head:
+                    self._canvas._rows_spliced(0, drop_head, add_head, min(drop_head, add_head))
+                return
         changed = min(removed, added)
         self._set(fragments, head)
         self._canvas._rows_spliced(head, removed, added, changed)
+
+    def _window_shift(self, old: tuple, fragments: tuple) -> tuple[int, int, int] | None:
+        """Detect a sliding-window splice (prepend + tail eviction, or head eviction + append)
+        where an interior slice of `old` survives verbatim inside `fragments`, preserving every
+        surviving row's measured height and `RowSize` instead of invalidating all rows."""
+        if not old or not fragments:
+            return None
+        first_old = old[0]
+        add_head = next((i for i, fragment in enumerate(fragments) if fragment is first_old), -1)
+        if add_head > 0:
+            limit = min(len(old), len(fragments) - add_head)
+            overlap = 0
+            while overlap < limit and old[overlap] is fragments[add_head + overlap]:
+                overlap += 1
+            if overlap > 0:
+                return 0, add_head, overlap
+        drop_head = self._rows.get(fragments[0].key, -1)
+        if 0 < drop_head < len(old) and old[drop_head] is fragments[0]:
+            limit = min(len(old) - drop_head, len(fragments))
+            overlap = 0
+            while overlap < limit and old[drop_head + overlap] is fragments[overlap]:
+                overlap += 1
+            if overlap > 0:
+                return drop_head, 0, overlap
+        return None
 
     def _set(self, fragments: tuple, first: int) -> None:
         if fragments is self.fragments:
