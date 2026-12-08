@@ -12,9 +12,11 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Awaitable, Callable, Iterable, Sequence
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
-from agent_comms.execution.transcript_sources import DraftFold
+from agent_comms.execution.transcript_sources import DraftFold, TranscriptCursor
+from agent_comms.transcript.transcript_drafts import NoDraft
+from agent_comms.transcript.transcript_wire import TranscriptReadIdentity
 from metaclass_registry.mro_dispatch import handles
 
 from toad.client.prepared_page import PreparedTranscriptPage
@@ -25,12 +27,6 @@ from toad.core.events import ThreadRowsChanged
 from toad.core.link_context_changed import Publication
 from toad.core.source_events import TranscriptCoverage, TranscriptSourceWorkFinished
 from toad.publication_work import PublicationWork
-
-
-if TYPE_CHECKING:
-    from agent_comms.execution.transcript_sources import TranscriptCursor
-    from agent_comms.transcript.transcript_drafts import NoDraft
-    from agent_comms.transcript.transcript_wire import TranscriptReadIdentity
 
 
 class BoundViewHost:

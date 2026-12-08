@@ -51,6 +51,10 @@ class AgentProcess(Client):
             raise ConnectionError('ACP process is not connected')
         return self.connection
 
+    def has_shared_session_to_close(self) -> bool:
+        """Whether this process is still live and shared by another session."""
+        return self.retirement is None and len(self.sessions) > 1
+
     def accepts_attachment(self, agent, env: dict[str, str], cwd: str, selection: RouteSelection):
         response = self.initialization
         capabilities = response.agent_capabilities if response is not None else None

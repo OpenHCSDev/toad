@@ -334,13 +334,13 @@ class ThreadCommsSidebar(
 
     def show_source_unavailable(self, text: str) -> None:
         self.query_one(RelationshipContext).update(Content(text), layout=False)
-        self.query_one(ShadowToggle).update(Content(self.shadow_button_label(None)), layout=False)
+        self.query_one(ShadowToggle).update(Content(self.DEFAULT_SHADOW_BUTTON_LABEL), layout=False)
 
 
     def compose(self):
         yield CoordinationStatus()
         yield RelationshipContext(markup=False)
-        yield ShadowToggle(self.shadow_button_label(None), markup=False)
+        yield ShadowToggle(self.DEFAULT_SHADOW_BUTTON_LABEL, markup=False)
         self._filter_controls.clear()
         for category in MessageCategory.members_with(MessageCategory):
             checkbox = MessageFilter(

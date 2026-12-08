@@ -559,36 +559,6 @@ class GrantRenewal(Backoff):
         self.recovered()
 
 
-class PreviousObservedRoot(ABC):
-    """Previously observed bus root path compared for cache retention."""
-
-    @abstractmethod
-    def retains_root_cache(self, owner: Observing) -> bool:
-        ...
-
-    @classmethod
-    def from_optional(cls, value: Path | None) -> PreviousObservedRoot:
-        return AbsentPreviousObservedRoot() if value is None else HeldPreviousObservedRoot(value)
-
-
-@dataclass(frozen=True)
-class AbsentPreviousObservedRoot(PreviousObservedRoot):
-    """Absent `PreviousObservedRoot` carrying no value."""
-
-    def retains_root_cache(self, owner: Observing) -> bool:
-        return True
-
-
-@dataclass(frozen=True)
-class HeldPreviousObservedRoot(PreviousObservedRoot):
-    """Held `PreviousObservedRoot` carrying its present value."""
-
-    value: Path
-
-    def retains_root_cache(self, owner: Observing) -> bool:
-        return owner.root == self.value
-
-
 @dataclass(frozen=True, kw_only=True)
 class Observation(ABC):
     access: CoordinationAccess = field(compare=False)
@@ -700,7 +670,7 @@ class Observation(ABC):
         for view in tuple(access.sidebar_views):
             self.show_sidebar(view)
 
-    def retains_root_cache(self, previous_root: PreviousObservedRoot) -> bool:
+    def retains_root_cache(self, previous_root: Path) -> bool:
         """Whether attaching this observation preserves cached per-root read receipts and
         thread status (transient failures keep the last root's cache until a different root
         attaches)."""
@@ -721,7 +691,7 @@ class Observation(ABC):
         subscribers = tuple(dict.fromkeys((
             *access.notification_views, *previous.pending_notification_views(),
         )))
-        if not self.retains_root_cache(PreviousObservedRoot.from_optional(access._last_observed_root)):
+        if (previous_root := access._last_observed_root) is not None and not self.retains_root_cache(previous_root):
             access.thread_status.clear()
             access.notification_known.clear()
         self.record_observed_root(access)
@@ -1153,8 +1123,8 @@ class Observing(Observation, ReferencedCore, RegistryReferenceSource, Relationsh
         except ObservationEnded:
             pass
 
-    def retains_root_cache(self, previous_root: PreviousObservedRoot) -> bool:
-        return previous_root.retains_root_cache(self)
+    def retains_root_cache(self, previous_root: Path) -> bool:
+        return self.root == previous_root
 
     def record_observed_root(self, access: CoordinationAccess) -> None:
         access._last_observed_root = self.root

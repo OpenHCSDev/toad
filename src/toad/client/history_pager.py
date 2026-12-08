@@ -203,7 +203,7 @@ class HistoryPager(ResumesSource):
         if not source.has_more(end, page):
             return
         request = end.adjacent(page)
-        key = (source.reload_key(), end, request.cursor, depth)
+        key = (source.scope, end, request.cursor, depth)
         if self._read_ahead_key == key:
             return
         self._read_ahead_key = key

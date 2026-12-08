@@ -127,9 +127,6 @@ class PreparedPageSource:
     @abstractmethod
     async def _prepare(self, request: PageRequest) -> None: ...
 
-    def reload_key(self):
-        return self.scope
-
     @property
     def commit_claim(self) -> CommitClaim:
         return RETAINED_SOURCE_CLAIM

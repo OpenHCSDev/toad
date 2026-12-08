@@ -171,8 +171,13 @@ class ContextTree(Tree[ContextNode]):
         node.remove()
 
     def restore_detail(self, placeholder: str) -> None:
-        if not self.intent.restore_detail(self.resolve_reader, self.show_detail):
+        key = self.intent.selected_key()
+        node = self.resolve_reader(key) if key is not None else None
+        if node is None:
             self.show_placeholder(placeholder)
+            return
+        self.intent.select(node.data)
+        self.show_detail(node.data)
 
     def resolve_reader(self, key: str):
         """Rebind the detail source without changing native navigation."""

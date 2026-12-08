@@ -12,9 +12,7 @@ ContextTreeIntent]` is the panel-level store that outlives widget instances.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
 
 from agent_comms.context_store import LATEST_CONTEXT, ContextManifestCursor
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
@@ -28,10 +26,6 @@ from toad.core.context_inspection import (
     InspectionState,
 )
 from toad.thread_identity import SessionIdentity
-
-if TYPE_CHECKING:
-    from textual.worker import Worker
-
 
 
 @dataclass
@@ -57,19 +51,11 @@ class ContextTreeIntent:
         if self.selected is original:
             self.selected = model
 
-    def restore_detail(
-        self,
-        resolve,
-        show_detail: Callable[[ContextNode], Worker[None]],
-    ) -> bool:
-        if self.selected is None:
-            return False
-        node = resolve(self.selected.key)
-        if node is None:
-            return False
-        self.selected = node.data
-        show_detail(self.selected)
-        return True
+    def selected_key(self) -> str | None:
+        return None if self.selected is None else self.selected.key
+
+    def select(self, node: ContextNode) -> None:
+        self.selected = node
 
 
 class ContextInspectionReader(PanelSource):

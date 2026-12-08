@@ -114,6 +114,9 @@ class NoNavigationOwner(NavigationOwner):
         """No view here has a direct conversation to return to, nor ever opened one."""
         self.app.show_info("Direct messages are unavailable from this view", "Direct messages")
 
+    def view_project(self) -> Checkout | None:
+        return None
+
 
 class HomeNavigation(NavigationOwner):
     """Home (the welcome, while no tab is open) navigates as the reader at home: the

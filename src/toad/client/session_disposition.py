@@ -23,7 +23,7 @@ class SessionDisposition(DeclaredFamily, affix="SessionDisposition"):
 
     async def close_on_detach(self, process, session) -> None:
         """Close this session on a shared process when leaving it while others remain."""
-        if process.retirement is None and len(process.sessions) > 1:
+        if process.has_shared_session_to_close():
             task = asyncio.create_task(process.rpc.close_session(session.agent.session_id))
             session.responses.add(task)
             task.add_done_callback(session.responses.discard)

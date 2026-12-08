@@ -728,7 +728,7 @@ class LineHistory(DrawsBusMessages, SourceNotifications, OpensLinks, TranscriptS
 
     @property
     def source_identity(self):
-        return self.page_source.reload_key(), self.page_source.through, self.selected_categories
+        return self.page_source.scope, self.page_source.through, self.selected_categories
 
     def capture_reader_ranges(self) -> tuple[PageFragmentRange, ...]:
         """Retain the original source ranges that a returning reader needs."""

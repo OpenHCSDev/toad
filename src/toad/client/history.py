@@ -98,7 +98,7 @@ class ReadMarkedHistory(ReadMarking, ResumesSource):
     @property
     def source_identity(self):
         # Growth of the bus is not another source: reads ahead stay valid.
-        return self.page_source.reload_key(), self.selected_categories
+        return self.page_source.scope, self.selected_categories
 
     async def source_is_current(self, snapshot: HistorySourceSnapshot) -> bool:
         """Whether the route still selects this source's bus and nothing replaced the history."""

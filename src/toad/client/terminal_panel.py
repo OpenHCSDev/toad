@@ -62,10 +62,7 @@ class TerminalPanelView:
         """Flatten scrollback + active ANSI screen lines into plain terminal text."""
         if self._state is None:
             return ""
-        lines: list[str] = []
-        scrollback = getattr(self._state, "scrollback_buffer", None)
-        if scrollback is not None:
-            lines.extend(line.content.plain for line in scrollback.lines)
+        lines: list[str] = [line.content.plain for line in self._state.scrollback_buffer.lines]
         lines.extend(line.content.plain for line in self._state.buffer.lines)
         while lines and not lines[-1].strip():
             lines.pop()
