@@ -22,7 +22,6 @@ from textual.dom import DOMNode
 from formbridge.hint_keys import HintLabelStyle
 from formbridge.navigation_commands import SelectCursor
 from textual.navigation import MovesCursor, MovesHorizontalCursor
-from textual.widgets import TextArea
 
 from toad.app_node import ToadNode
 from toad.client.application_actions import DeclaredAction, ReplacesFrameworkAction
@@ -53,7 +52,7 @@ class EngineKey(DeclaredKey):
 class ActionBinding(CommandBinding):
     """An action's binding; an engine boundary for its key is the action's to answer."""
 
-    def engine_boundary(self, editor: TextArea) -> bool:
+    def engine_boundary(self, editor: object) -> bool:
         return self.action.engine_boundary(editor)
 
 
