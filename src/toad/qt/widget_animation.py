@@ -75,17 +75,27 @@ def qt_animation_interval_ms() -> int | None:
 @lru_cache(maxsize=1)
 def _qt_unified_timer_api() -> tuple[object, object] | None:
     """Resolve Qt's `QUnifiedTimer::instance()` and `QUnifiedTimer::setTimingInterval(int)`
-    from the loaded `libQt6Core`. Qt 6.12 hardcodes `DEFAULT_TIMER_INTERVAL = 16` ms (60 Hz)
-    for `QUnifiedTimer`, which caps `QScroller` kinetic touch scrolling and every
-    `QAbstractAnimation` at 60 Hz even on a 120 Hz panel."""
+    from the ALREADY-LOADED `libQt6Core`. Qt 6.12 hardcodes `DEFAULT_TIMER_INTERVAL = 16` ms
+    (60 Hz) for `QUnifiedTimer`, which caps `QScroller` kinetic touch scrolling and every
+    `QAbstractAnimation` at 60 Hz even on a 120 Hz panel.
+
+    On Android, Java loads Qt's real `libQt6Core_arm64-v8a.so` from `/data/app/.../lib/arm64/`
+    while the wheel unpacks a duplicate copy under `site-packages/PySide6/Qt/lib/`. Trying the
+    bare SONAME first with `RTLD_NOLOAD` guarantees we bind the live loaded library and never
+    dlopen a second ghost copy whose `QUnifiedTimer` real Qt never ticks."""
     name = toad_platform.host.qt_core_library
     bundled = Path(QtCore.__file__).resolve().parent / "Qt" / "lib" / name
-    candidates: tuple[str | None, ...] = (
-        (str(bundled), name, None) if bundled.is_file() else (name, None)
+    # glibc & Android Bionic dlfcn.h define RTLD_NOLOAD == 0x4.
+    noload_mode = ctypes.RTLD_LOCAL | 4
+    candidates: tuple[tuple[str | None, int], ...] = (
+        (name, noload_mode),
+        (str(bundled), noload_mode),
+        (name, ctypes.RTLD_LOCAL),
+        (None, ctypes.RTLD_LOCAL),
     )
-    for target in candidates:
+    for target, mode in candidates:
         try:
-            lib = ctypes.CDLL(target)
+            lib = ctypes.CDLL(target, mode=mode)
             get_instance = lib._ZN13QUnifiedTimer8instanceEv
             set_interval = lib._ZN13QUnifiedTimer17setTimingIntervalEi
         except (OSError, AttributeError):

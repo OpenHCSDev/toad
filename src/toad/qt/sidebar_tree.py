@@ -1004,7 +1004,7 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtHintTargetSource):
         targets = []
         for item, rect in self._visible_row_items():
             x, y = self.hint_anchor(vp, host, QPoint(rect.left() + 4, rect.top() + 2))
-            targets.append(QtCallbackHintTarget(vp, x, y, lambda it=item: self.activate(it, 0)))
+            targets.append(QtCallbackHintTarget(vp, x, y, lambda it=item: self.activate(it)))
         return targets
 
     def context_hint_targets(self, host):

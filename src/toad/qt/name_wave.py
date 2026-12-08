@@ -13,7 +13,7 @@ from math import ceil
 import shiboken6
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QSize, Qt
 from PySide6.QtGui import QColor, QCursor, QFont, QImage, QPainter, QPixmap, QTextCharFormat, QTextLayout
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QScrollArea, QStyle, QStyleOptionTab, QStyleOptionViewItem, QTabBar, QToolButton, QWidget
+from PySide6.QtWidgets import QLabel, QScrollArea, QStyle, QStyleOptionTab, QStyleOptionViewItem
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.widgets.shared.list_item_delegate import MultilinePreviewItemDelegate
 from pyqt_reactive.widgets.shared.list_item_text_rendering import PreparedTextLayout
@@ -25,8 +25,29 @@ from toad.client import platform as toad_platform
 from toad.client.name_wave import BandCells, NameWave, PaintedRowTone, TabWipe, TitleMarquee
 from toad.motion import TAB_CLOSE, TAB_OPEN, TitleScroll, TransitionTarget
 from toad.qt.hints import QtCallbackHintTarget, QtHintTargetSource
-from toad.qt.tap_flash import QtTextButton
 from toad.qt.widget_animation import WidgetAnimation
+
+
+def _blit_device_image(
+    painter: QPainter, x: float, y: float, image: QImage, dpr: float, *, opaque: bool = False
+) -> None:
+    """Blit a `devicePixelRatio == 1.0` physical-pixel `QImage` at 1:1 device coordinates.
+
+    Cancelling Qt's logical->physical scale via `painter.scale(1 / dpr, 1 / dpr)` puts
+    `QRasterPaintEngine::drawImage` onto its `TxTranslate` fast path (pure SIMD `memcpy`
+    when `opaque=True` on `Format_RGB32`) instead of scalar `qt_scale_image_32bit`."""
+    if opaque or dpr != 1.0:
+        painter.save()
+        if opaque:
+            painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+        if dpr != 1.0:
+            painter.scale(1.0 / dpr, 1.0 / dpr)
+            painter.drawImage(round(x * dpr), round(y * dpr), image)
+        else:
+            painter.drawImage(round(x), round(y), image)
+        painter.restore()
+    else:
+        painter.drawImage(round(x), round(y), image)
 
 
 class QtWaveBandCache(BandCells):
@@ -202,11 +223,15 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         if bucket is not None and bucket[0] is row:
             cached = bucket[1].get(variant)
             if cached is not None:
-                image, cached_wraps = cached
-                if cached_wraps:
-                    painter.drawImage(0, rect.top(), image)
-                else:
-                    painter.drawImage(rect.topLeft(), image)
+                image, cached_wraps, cached_opaque = cached
+                _blit_device_image(
+                    painter,
+                    0 if cached_wraps else rect.left(),
+                    rect.top(),
+                    image,
+                    dpr,
+                    opaque=cached_opaque,
+                )
                 return
         frame = QRect(rect)
         if wraps:
@@ -219,16 +244,21 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
             self._row_images.clear()
             self._row_image_count = 0
             bucket = None
+        opaque = bg_rgba != 0
         image = QImage(
             max(1, round(width * dpr)),
             max(1, round(height * dpr)),
-            QImage.Format.Format_ARGB32_Premultiplied,
+            QImage.Format.Format_RGB32 if opaque else QImage.Format.Format_ARGB32_Premultiplied,
         )
-        image.setDevicePixelRatio(dpr)
-        image.fill(Qt.GlobalColor.transparent)
+        if opaque:
+            image.fill(QColor.fromRgba(bg_rgba))
+        else:
+            image.fill(Qt.GlobalColor.transparent)
         local_option = QStyleOptionViewItem(option)
         local_option.rect = QRect(0, 0, width, height)
         local_painter = QPainter(image)
+        if dpr != 1.0:
+            local_painter.scale(dpr, dpr)
         # Fast path for already-prepared plain sidebar rows whose only change is the moving wave
         # accent band: paint native item chrome and draw the already-shaped bold PreparedTextLayout
         # with `inks` (zero re-layout, zero super().paint/initStyleOption/enum overhead).
@@ -309,11 +339,11 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
                 self._active_wave = None
                 local_painter.end()
         if bucket is None or bucket[0] is not row:
-            self._row_images[rid] = (row, {variant: (image, wraps)})
+            self._row_images[rid] = (row, {variant: (image, wraps, opaque)})
         else:
-            bucket[1][variant] = (image, wraps)
+            bucket[1][variant] = (image, wraps, opaque)
         self._row_image_count += 1
-        painter.drawImage(frame.topLeft(), image)
+        _blit_device_image(painter, frame.left(), frame.top(), image, dpr, opaque=opaque)
 
     def sizeHint(self, option: QStyleOptionViewItem, index):  # type: ignore[override]
         """Wave bolding and accent-band format ranges preserve `prepared.size`, so sizeHint
@@ -560,7 +590,7 @@ class QtTabWipe(WidgetAnimation, TabWipe):
         rect = self.bar.tabRect(self.index)
         if rect.isValid():
             strip = QRect(rect.left(), rect.bottom() - self.UNDERLINE_HEIGHT, rect.width(), self.UNDERLINE_HEIGHT + 1)
-            if strip.intersects(self.bar.visibleRegion().boundingRect()):
+            if strip.intersects(self.bar._visible_rect()):
                 self.bar.update(strip)
         if self.animation is not None and self.animation.finished:
             self.animation = None
@@ -618,6 +648,10 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         super().__init__()
         self.clock, self.ink = clock, ink
         self.inactive_ink = ink if inactive_ink is None else inactive_ink
+        self.bar_bg = QColor(0, 0, 0)
+        self.close_idle = QColor(self.inactive_ink)
+        self.close_hover = QColor(self.ink)
+        self.close_hover_bg = QColor(self.bar_bg)
         self._init_wave_ink(accent)
         self.lines: dict[tuple[str, bool], QTextLayout] = {}
         self._shown_titles: dict[tuple[int, str, int], tuple[QRect, str]] = {}
@@ -635,6 +669,11 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         self._scale_percent = 100
         self._hover_highlights = toad_platform.host.input_modality.hover_highlights
         self._line_metrics: dict[int, tuple[QTextLayout, float, float]] = {}
+        self._pressed_close_index = -1
+        self._hovered_close_index = -1
+        self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
+        if self._hover_highlights:
+            self.setMouseTracking(True)
 
     def _on_current_tab_changed(self, index: int) -> None:
         self._marquee_dirty = True
@@ -647,19 +686,6 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         self._tab_chrome.clear()
         self.lines.clear()
         self._banded.clear()
-        btn_w, btn_h, slot_w = self._close_slot_metrics()
-        gap = self.scaled_tab_gap()
-        for index in range(self.count()):
-            slot = self.tabButton(index, QTabBar.ButtonPosition.RightSide)
-            if slot is None:
-                continue
-            slot.setFixedSize(slot_w, btn_h)
-            layout = slot.layout()
-            if layout is not None:
-                layout.setContentsMargins(0, 0, gap, 0)
-            button = slot.findChild(QToolButton, "tab-close-button")
-            if button is not None:
-                button.setFixedSize(btn_w, btn_h)
         self.relayout()
         self._sync_marquee()
         self.update()
@@ -673,9 +699,24 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
     def _scaled_pad_right(self) -> int:
         return max(1, round(self.TAB_PAD_RIGHT * self._scale_percent / 100.0))
 
-    def set_colours(self, accent: QColor, ink: QColor, inactive_ink: QColor | None = None) -> None:
+    def set_colours(
+        self,
+        accent: QColor,
+        ink: QColor,
+        inactive_ink: QColor | None = None,
+        *,
+        bar_bg: QColor | None = None,
+        close_idle: QColor | None = None,
+        close_hover: QColor | None = None,
+        close_hover_bg: QColor | None = None,
+    ) -> None:
         self.ink = ink
         self.inactive_ink = ink if inactive_ink is None else inactive_ink
+        if bar_bg is not None:
+            self.bar_bg = bar_bg
+        self.close_idle = QColor(self.inactive_ink) if close_idle is None else close_idle
+        self.close_hover = QColor(self.ink) if close_hover is None else close_hover
+        self.close_hover_bg = QColor(self.bar_bg) if close_hover_bg is None else close_hover_bg
         self._set_wave_accent(accent)
         self._tab_chrome.clear()
         self.update()
@@ -767,7 +808,6 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
                 if existing_index is None:
                     index = self.insertTab(target_index, title)
                     self.setTabData(index, mode)
-                    self.setTabButton(index, QTabBar.ButtonPosition.RightSide, self._make_close_button(mode))
                 else:
                     if existing_index != target_index:
                         self.moveTab(existing_index, target_index)
@@ -784,32 +824,71 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         self._sync_marquee()
         return True
 
-    def _make_close_button(self, mode: str) -> QWidget:
-        """A comfortable, theme-tinted close button tucked inside the tab's right edge
-        without dead horizontal padding next to the title."""
-        container = QWidget(self)
-        container.setObjectName("tab-close-slot")
-        container.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        layout = QHBoxLayout(container)
-        btn_w, btn_h, slot_w = self._close_slot_metrics()
-        layout.setContentsMargins(0, 0, self.scaled_tab_gap(), 0)
-        layout.setSpacing(0)
-        button = QtTextButton(container)
-        button.setObjectName("tab-close-button")
-        button.setText("×")
-        button.setToolTip("Close tab")
-        button.setAutoRaise(True)
-        button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        button.setFixedSize(btn_w, btn_h)
-        button.clicked.connect(lambda _checked=False, target=mode: self._request_close(target))
-        layout.addWidget(button)
-        container.setFixedSize(slot_w, btn_h)
-        return container
+    def _close_button_rect(self, tab_rect: QRect) -> QRect:
+        """Hit/paint rectangle for the painted `×` close button inside `tab_rect`."""
+        btn_w, btn_h, _slot_w = self._close_slot_metrics()
+        right = tab_rect.right() - self._scaled_pad_right() - self.scaled_tab_gap()
+        left = right - btn_w + 1
+        top = tab_rect.top() + (tab_rect.height() - btn_h) // 2
+        return QRect(left, top, btn_w, btn_h)
 
-    def _request_close(self, mode: str) -> None:
-        index = self.tab_of(mode)
-        if index >= 0:
-            self.tabCloseRequested.emit(index)
+    def _close_tab_at(self, pos: QPoint) -> int:
+        index = self.tabAt(pos)
+        if index >= 0 and self._close_button_rect(self.tabRect(index)).contains(pos):
+            return index
+        return -1
+
+    def _visible_rect(self) -> QRect:
+        """Visible rectangle of this tab bar in local coordinates without C++ `QRegion` math."""
+        parent = self.parentWidget()
+        if parent is not None:
+            pos = self.pos()
+            return QRect(-pos.x(), -pos.y(), parent.width(), parent.height())
+        return self.rect()
+
+    def mousePressEvent(self, event) -> None:  # type: ignore[override]
+        if event.button() == Qt.MouseButton.LeftButton:
+            pos = event.position().toPoint()
+            close_index = self._close_tab_at(pos)
+            if close_index >= 0:
+                self._pressed_close_index = close_index
+                event.accept()
+                return
+        self._pressed_close_index = -1
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:  # type: ignore[override]
+        if self._pressed_close_index >= 0:
+            event.accept()
+            return
+        if self._hover_highlights:
+            hovered = self._close_tab_at(event.position().toPoint())
+            if hovered != self._hovered_close_index:
+                old = self._hovered_close_index
+                self._hovered_close_index = hovered
+                if 0 <= old < self.count():
+                    self.update(self.tabRect(old))
+                if 0 <= hovered < self.count():
+                    self.update(self.tabRect(hovered))
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:  # type: ignore[override]
+        if self._pressed_close_index >= 0 and event.button() == Qt.MouseButton.LeftButton:
+            pressed = self._pressed_close_index
+            self._pressed_close_index = -1
+            if 0 <= pressed < self.count() and self._close_tab_at(event.position().toPoint()) == pressed:
+                self.tabCloseRequested.emit(pressed)
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+    def leaveEvent(self, event) -> None:  # type: ignore[override]
+        if self._hovered_close_index >= 0:
+            old = self._hovered_close_index
+            self._hovered_close_index = -1
+            if 0 <= old < self.count():
+                self.update(self.tabRect(old))
+        super().leaveEvent(event)
 
     def relayout(self) -> None:
         """Lay the tabs out again with the growing tabs' current widths."""
@@ -852,7 +931,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         index = self.tab_of(mode)
         if index >= 0:
             rect = self._cached_title(index)[0]
-            if rect.intersects(self.visibleRegion().boundingRect()):
+            if rect.intersects(self._visible_rect()):
                 self.update(rect)
 
     def _cached_title(self, index: int) -> tuple[QRect, str]:
@@ -865,15 +944,8 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         if cached is not None:
             return cached
         _btn_w, _btn_h, slot_w = self._close_slot_metrics()
-        close_slot = self.tabButton(index, QTabBar.ButtonPosition.RightSide)
         left = tab_rect.left() + self._scaled_pad_left()
-        if (close_slot is not None and close_slot.width() > 0
-                and tab_rect.left() < close_slot.geometry().left() <= tab_rect.right()):
-            right = max(left, close_slot.geometry().left() - self.TAB_TEXT_CLOSE_GAP)
-        else:
-            if close_slot is not None and close_slot.width() > 0:
-                slot_w = close_slot.width()
-            right = max(left, tab_rect.right() - slot_w - self._scaled_pad_right() - self.TAB_TEXT_CLOSE_GAP)
+        right = max(left, tab_rect.right() - slot_w - self._scaled_pad_right() - self.TAB_TEXT_CLOSE_GAP)
         rect = QRect(left, tab_rect.top(), max(0, right - left + 1), tab_rect.height())
         self._shown_titles[key] = (rect, text)
         return rect, text
@@ -926,7 +998,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
             return
         elapsed = self.marquee.marquee_elapsed()
         effect = self.marquee.marquee_effect
-        visible = self.visibleRegion().boundingRect()
+        visible = self._visible_rect()
         active_keys = {key for key, _rect, _w in targets}
         if len(scrolls) > len(active_keys):
             for stale in [k for k in scrolls if k not in active_keys]:
@@ -945,28 +1017,39 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         _rect, shown = self._cached_title(index)
         return self.band_cells(wave.wave_frame(), len(shown) + 2 * self.padding_cells)
 
-    def _tab_chrome_image(self, index: int, tab_rect: QRect, chrome_key: tuple, dpr: float) -> QImage:
-        """Cache each tab's empty-text QSS background chrome so wave and marquee ticks blit one
-        image instead of running Fusion's QSS `drawControl(CE_TabBarTab)` or touching Python
-        `QStyle.StateFlag` enums on every frame."""
+    def _tab_chrome_image(
+        self, index: int, tab_rect: QRect, chrome_key: tuple, dpr: float, *, close_hovered: bool
+    ) -> QImage:
+        """Cache each tab's opaque QSS background + painted `×` close glyph at 1:1 device pixels
+        so scrolling, waves, and marquees blit one `Format_RGB32` image via `memcpy` with zero
+        child `QToolButton` widgets and zero `qt_scale_image_32bit` blending."""
         cached = self._tab_chrome.get(chrome_key)
         if cached is not None:
             return cached
-        if len(self._tab_chrome) >= 32:
+        if len(self._tab_chrome) >= 48:
             self._tab_chrome.clear()
         option = QStyleOptionTab()
         self.initStyleOption(option, index)
         image = QImage(
             max(1, round(tab_rect.width() * dpr)),
             max(1, round(tab_rect.height() * dpr)),
-            QImage.Format.Format_ARGB32_Premultiplied,
+            QImage.Format.Format_RGB32,
         )
-        image.setDevicePixelRatio(dpr)
-        image.fill(Qt.GlobalColor.transparent)
+        image.fill(self.bar_bg)
         option.text = ""
         option.rect = QRect(0, 0, tab_rect.width(), tab_rect.height())
         drawing = QPainter(image)
+        if dpr != 1.0:
+            drawing.scale(dpr, dpr)
         self.style().drawControl(QStyle.ControlElement.CE_TabBarTab, option, drawing, self)
+        close_rect = self._close_button_rect(option.rect)
+        if close_hovered:
+            drawing.fillRect(close_rect, self.close_hover_bg)
+        close_font = QFont(self.font())
+        close_font.setBold(True)
+        drawing.setFont(close_font)
+        drawing.setPen(self.close_hover if close_hovered else self.close_idle)
+        drawing.drawText(close_rect, Qt.AlignmentFlag.AlignCenter, "×")
         drawing.end()
         self._tab_chrome[chrome_key] = image
         return image
@@ -985,6 +1068,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
             if self._hover_highlights and self.underMouse()
             else -1
         )
+        hovered_close = self._hovered_close_index if self._hover_highlights else -1
         shown_titles = self._shown_titles
         tab_chrome = self._tab_chrome
         lines = self.lines
@@ -994,6 +1078,16 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         gap = self.marquee.marquee_effect.gap
         pad_cells = self.padding_cells
         any_overflow = False
+        if count == 0:
+            painter.fillRect(dirty_box, self.bar_bg)
+            return
+        last_tab_right = self.tabRect(count - 1).right()
+        if dirty_right > last_tab_right:
+            painter.fillRect(
+                QRect(max(dirty_left, last_tab_right + 1), dirty_box.top(),
+                      dirty_right - max(dirty_left, last_tab_right + 1) + 1, dirty_box.height()),
+                self.bar_bg,
+            )
         for index in range(count):
             tab_rect = self.tabRect(index)
             if tab_rect.right() < dirty_left:
@@ -1011,13 +1105,14 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
             rect, shown = title_hit
             selected = index == current_index
             hovered = index == hover_index
+            close_hovered = index == hovered_close
             pos_tag = 0 if count == 1 else (1 if index == 0 else (2 if index == count - 1 else 3))
             adj_selected = 1 if index + 1 == current_index else (2 if index - 1 == current_index else 0)
-            chrome_key = (tab_w, tab_rect.height(), selected, hovered, pos_tag, adj_selected, dpr)
+            chrome_key = (tab_w, tab_rect.height(), selected, hovered, close_hovered, pos_tag, adj_selected, dpr)
             chrome = tab_chrome.get(chrome_key)
             if chrome is None:
-                chrome = self._tab_chrome_image(index, tab_rect, chrome_key, dpr)
-            painter.drawImage(tab_rect.topLeft(), chrome)
+                chrome = self._tab_chrome_image(index, tab_rect, chrome_key, dpr, close_hovered=close_hovered)
+            _blit_device_image(painter, tab_rect.left(), tab_rect.top(), chrome, dpr, opaque=True)
             if rect.width() <= 0 or not shown:
                 continue
             mode = self.tabData(index)
@@ -1058,14 +1153,13 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
                 any_overflow = True
                 scroll = scrolls.get(index if mode is None else mode, RESTING_TITLE)
                 x = rect.left() - scroll.offset
-                # A moving title is its picture moved, not its text laid out again: whole device
-                # pixels, which the screen shows, at a third of a pixel of the phone's own.
+                # A moving title is its picture moved, not its text laid out again: 1:1 physical
+                # pixels via `painter.scale(1 / dpr, 1 / dpr)`, zero `qt_scale_image_32bit`.
                 image = self.title_image(drawn, painter.pen().color(), dpr)
-                x = round(x * dpr) / dpr
-                painter.drawImage(QPointF(x, top), image)
+                _blit_device_image(painter, x, top, image, dpr)
                 second_x = x + full_w + gap
                 if second_x < rect.right():
-                    painter.drawImage(QPointF(round(second_x * dpr) / dpr, top), image)
+                    _blit_device_image(painter, second_x, top, image, dpr)
             else:
                 drawn.draw(painter, QPointF(rect.left(), top))
             painter.restore()
@@ -1110,9 +1204,10 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         line = layout.lineAt(0)
         image = QImage(max(1, ceil(line.naturalTextWidth() * dpr)), max(1, ceil(line.height() * dpr)),
                        QImage.Format.Format_ARGB32_Premultiplied)
-        image.setDevicePixelRatio(dpr)
         image.fill(Qt.GlobalColor.transparent)
         drawing = QPainter(image)
+        if dpr != 1.0:
+            drawing.scale(dpr, dpr)
         drawing.setPen(ink)
         layout.draw(drawing, QPointF(0, 0))
         drawing.end()

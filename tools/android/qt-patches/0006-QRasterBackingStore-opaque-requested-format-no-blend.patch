@@ -1,19 +1,23 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: toolchain <toolchain@localhost>
-Date: Mon, 7 Dec 2026 19:48:00 -0500
-Subject: [PATCH 6/6] QRasterBackingStore & compositor: honor opaque requestedFormat on Android
+Date: Mon, 7 Dec 2026 21:05:00 -0500
+Subject: [PATCH 6/6] QRasterBackingStore, QRhiBackingStore & compositor: honor opaque requestedFormat on Android
 
 QAndroidPlatformIntegration::createPlatformOpenGLContext forces alphaBufferSize=8
 on the EGL config, so window()->format().hasAlpha() is always true on Android even
-for opaque windows. Check window()->requestedFormat().hasAlpha() so opaque windows
-get Format_RGB32 (skipping per-frame transparent clears in beginPaint) and draw
-through the no-blend pipeline when no render-to-texture widgets are present.
+for opaque windows, and QRhiBackingStore::format() unconditionally upgraded
+Format_RGB32 back to Format_ARGB32_Premultiplied while setting
+translucentBackground = m_image.hasAlphaChannel(). Honor
+window()->requestedFormat().hasAlpha() across QRasterBackingStore, QRhiBackingStore,
+and QBackingStoreDefaultCompositor so opaque windows actually use Format_RGB32
+(skipping per-frame transparent clears) and draw through m_psNoBlend.
 
 Not upstream. Toad carries it (tools/android/qt-patches).
 ---
  src/gui/painting/qbackingstoredefaultcompositor.cpp | 4 +++-
  src/gui/painting/qrasterbackingstore.cpp            | 4 ++--
- 2 files changed, 5 insertions(+), 3 deletions(-)
+ src/gui/painting/qrhibackingstore.cpp               | 7 ++++---
+ 3 files changed, 9 insertions(+), 6 deletions(-)
 
 diff --git a/src/gui/painting/qbackingstoredefaultcompositor.cpp b/src/gui/painting/qbackingstoredefaultcompositor.cpp
 index 289a701b..6c15f4ad 100644
@@ -52,5 +56,31 @@ index a3c8f102..f741c211 100644
          return;
  
      QPainter painter(&m_image);
+diff --git a/src/gui/painting/qrhibackingstore.cpp b/src/gui/painting/qrhibackingstore.cpp
+index 3e10e301..5a7d7982 100644
+--- a/src/gui/painting/qrhibackingstore.cpp
++++ b/src/gui/painting/qrhibackingstore.cpp
+@@ -57,7 +57,7 @@ void QRhiBackingStore::flush(QWindow *flushedWindow, const QRegion &region, cons
+     const qreal sourceTransformFactor = flushedWindow->handle()->devicePixelRatio();
+ 
+     static QPlatformTextureList emptyTextureList;
+-    bool translucentBackground = m_image.hasAlphaChannel();
++    bool translucentBackground = m_image.hasAlphaChannel() && flushedWindow->requestedFormat().hasAlpha();
+     rhiFlush(flushedWindow, sourceDevicePixelRatio,
+         region, offset, &emptyTextureList, translucentBackground,
+         sourceTransformFactor);
+@@ -67,10 +67,11 @@ QImage::Format QRhiBackingStore::format() const
+ {
+     QImage::Format fmt = QRasterBackingStore::format();
+ 
+     // With render-to-texture widgets and QRhi-based flushing the backingstore
+     // image must have an alpha channel. Hence upgrading the format. Matches
+     // what other platforms (Windows, xcb) do.
+-    if (QImage::toPixelFormat(fmt).alphaUsage() != QPixelFormat::UsesAlpha)
++    if (window()->requestedFormat().hasAlpha()
++        && QImage::toPixelFormat(fmt).alphaUsage() != QPixelFormat::UsesAlpha)
+         fmt = qt_maybeDataCompatibleAlphaVersion(fmt);
+ 
+     return fmt;
 -- 
 2.54.0
