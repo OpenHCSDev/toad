@@ -727,7 +727,7 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
             QColor(self.renderer.theme(WorkspaceTabTones.active_text_colour)),
             QColor(self.renderer.theme(WorkspaceTabTones.inactive_text_colour)),
         )
-        self.tabs.setTabsClosable(True)
+        self.tabs.setTabsClosable(False)
         self.tabs.setExpanding(False)
         # Each tab keeps its own width and the strip scrolls: a swipe moves it on the phone
         # (every scroll area scrolls by finger, `finger_scrolling`), where many tabs were
@@ -1239,15 +1239,17 @@ class QtToadApp(ClientApplication, LayoutFollower, CorePrewarm, HostsNeovim, Hin
                 f"QTabBar::tab:hover {{ background-color: {hover_bg}; color: {active_ink}; }}"
             )
             + f"QTabBar::tab:selected {{ background-color: {selected_bg}; color: {active_ink};"
-            f" font-weight: bold; border-bottom: {border_w}px solid {underline_hex}; }}"
-            f"QToolButton#tab-close-button {{"
-            f" border: none; border-radius: 0px; padding: 0px;"
-            f" background: transparent; color: {close_idle}; font-weight: bold; }}"
-            + modality.hover_or_pressed(
-                "QToolButton#tab-close-button", f"background: {hover_bg}; color: {close_hover};"
-            ),
+            f" font-weight: bold; border-bottom: {border_w}px solid {underline_hex}; }}",
         )
-        self.tabs.set_colours(QColor(underline_hex), QColor(active_ink), QColor(inactive_ink))
+        self.tabs.set_colours(
+            QColor(underline_hex),
+            QColor(active_ink),
+            QColor(inactive_ink),
+            bar_bg=QColor(bar_bg),
+            close_idle=QColor(close_idle),
+            close_hover=QColor(close_hover),
+            close_hover_bg=QColor(hover_bg),
+        )
         sep_hex = self.palette().color(QPalette.ColorRole.Mid).name()
         nav_edge = self.settings.ui.navigation_bar.qt_separator_edge
         self._applied_nav_edge = nav_edge

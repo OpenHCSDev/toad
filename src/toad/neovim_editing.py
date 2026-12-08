@@ -1639,8 +1639,15 @@ class NeovimEditing(VimMode, NeovimSession, HoldsBuffer):
     @staticmethod
     def input_code(key: str, character: str = "") -> str:
         """Textual's foreign key vocabulary enters Neovim at this boundary."""
-        *modifiers, name = key.split("+")
-        literal = character or key_to_character(name) or ""
+        if key == "+":
+            modifiers: list[str] = []
+            name = "+"
+        elif key.endswith("++"):
+            modifiers = [part for part in key[:-2].split("+") if part]
+            name = "+"
+        else:
+            *modifiers, name = key.split("+")
+        literal = character or key_to_character(name) or (name if len(name) == 1 else "")
         is_character = bool(literal) and literal.isprintable()
         if not modifiers and is_character:
             return literal.replace("<", "<LT>")

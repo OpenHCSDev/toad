@@ -1692,9 +1692,10 @@ class QtStickyHeader(HeaderPin, QWidget):
             self._pixmap_cache.move_to_end(key)
         else:
             image = QImage(max(1, round(self.width() * dpr)), max(1, round(self._full_height * dpr)), img_format)
-            image.setDevicePixelRatio(dpr)
             image.fill(bg_color)
             drawing = QPainter(image)
+            if dpr != 1.0:
+                drawing.scale(dpr, dpr)
             context = QAbstractTextDocumentLayout.PaintContext()
             context.palette = self.palette()
             for document in self.documents:
@@ -1705,7 +1706,11 @@ class QtStickyHeader(HeaderPin, QWidget):
             while len(self._pixmap_cache) > self._MAX_PIXMAPS:
                 self._pixmap_cache.popitem(last=False)
         painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
-        painter.drawImage(0, self._push_y, image)
+        if dpr != 1.0:
+            painter.scale(1.0 / dpr, 1.0 / dpr)
+            painter.drawImage(0, round(self._push_y * dpr), image)
+        else:
+            painter.drawImage(0, self._push_y, image)
         painter.end()
 
 
@@ -1921,7 +1926,7 @@ class QtHistoryWindow(
         self._tap_highlight_timer.timeout.connect(self._clear_tap_highlight)
         self._tile_prewarm_timer = QTimer(self)
         self._tile_prewarm_timer.setSingleShot(True)
-        self._tile_prewarm_timer.setInterval(0)
+        self._tile_prewarm_timer.setInterval(32)
         self._tile_prewarm_timer.timeout.connect(self._prewarm_tile_slice)
         self.verticalScrollBar().valueChanged.connect(self.scrolled)
         self._scroll_frame_timer = QTimer(self)
@@ -2444,7 +2449,7 @@ class QtHistoryWindow(
     """Viewport heights ahead of the visible area kept warm in `RowPictures`."""
 
     def after_paint(self) -> None:
-        if not self.widget_gone and self.isVisible() and not self._tile_prewarm_timer.isActive():
+        if not self.widget_gone and self.isVisible():
             self._tile_prewarm_timer.start()
 
     def _prewarm_tile_slice(self) -> None:
