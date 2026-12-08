@@ -274,6 +274,10 @@ KNOWN_LAZY: dict[str, str] = {
         "packaging.markers. Qt: local CLM native harness launch, never called by the Android client (exposed once Core #5143 removed packaging from the closure)",
     'objectstate.object_state_registry -> dill':
         'dill. Qt: no caller of ObjectStateRegistry.save_history_to_file',
+    'psygnal._async -> anyio':
+        'anyio. Qt: psygnal 0.17+ optional AnyioBackend; Qt uses qasync/asyncio',
+    'psygnal._async -> trio':
+        'trio. Qt: psygnal 0.17+ optional TrioBackend; Qt uses qasync/asyncio',
     'textual.await_remove -> textual.app':
         "textual.app. Qt: Textual widget lifecycle helper, never called by Qt (exposed once #2255 dropped textual.app from Qt cold start)",
     'textual.dom -> textual.screen':
