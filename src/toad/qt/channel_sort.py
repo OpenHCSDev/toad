@@ -4,22 +4,25 @@ channel's member order.
 Both inherit `SortControlBase` (the current form, label and tooltip) and `CommsSortWrite`
 (the request each order is stored by, written through the observed Core) — the same two
 owners Textual's `ChannelListSort` and `ChannelSortChoice` inherit — so the two frontends
-label and write an order identically. This module adds only the QToolButton; its choices
-open in the window's one pop-up menu (`QtMenu`).
+label and write an order identically. The panel header uses `QtSortButton` (a single
+`QToolButton`), while per-channel rows in `ConversationRows` use lightweight non-widget
+`QtChannelSortControl` instances painted directly into cached row images with zero child
+widgets inside the tree viewport.
 """
 
 from __future__ import annotations
 
 import asyncio
 from abc import abstractmethod
+from collections.abc import Callable
 from functools import partial
-from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QWidget
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 
 from agent_comms.display_order import ChannelSort, DisplayOrder, ThreadSort
+from toad.client.application import ClientApplication
 from toad.client.line_blocks import MutedRole
 from toad.client.menu_entry import MenuEntry
 from toad.client.sort_control import ChannelListOrder, ChannelMemberOrder, ChannelSortForm, SortControlBase, ThreadSortForm
@@ -27,26 +30,13 @@ from toad.client.sort_control import ChannelListOrder, ChannelMemberOrder, Chann
 from toad.qt.menu import QtMenu
 from toad.qt.tap_flash import QtTextButton
 
-if TYPE_CHECKING:
-    from toad.qt.window import QtToadApp
 
+class QtSortMenu[Order: DisplayOrder](SortControlBase[Order]):
+    """Shared Qt pop-up menu and write dispatch for sort controls, without requiring each
+    control to own a `QWidget`."""
 
-class QtSortButton[Order: DisplayOrder](SortControlBase[Order], QtTextButton, metaclass=PyQtWidgetMeta):
-    """A sort choice as a one-line button whose tap lists its form's orders, then any
-    settings it toggles, in the window's pop-up menu under the button; a pick hands the
-    order to `write_picked`, and only the observation that follows repaints the label."""
-
-    def __init__(self, form_type, scope: str, parent: QWidget | None = None) -> None:
-        super().__init__(form_type=form_type, scope=scope, parent=parent)
-        self.setWindowFlags(Qt.WindowType.Widget)
-        self.setAutoRaise(True)
-        # The label already ends in the shared "▾".
-        self.setStyleSheet("QToolButton { padding: 0px; border: none; }")
-        # One text line tall, as Textual's one-row segment.
-        self.setFixedHeight(self.fontMetrics().lineSpacing())
-        self._form_type = form_type
-        self.clicked.connect(self.open_choices)
-        self.sort_changed()
+    _form_type: type
+    _host: QWidget
 
     def choice_entries(self) -> tuple[MenuEntry, ...]:
         """The orders, then the settings fields introspected from the declaration."""
@@ -58,15 +48,17 @@ class QtSortButton[Order: DisplayOrder](SortControlBase[Order], QtTextButton, me
         toggles = tuple(self.settings_menu_items())
         return orders + toggles
 
-    def open_choices(self) -> None:
-        QtMenu.of(self).show_entries(self.choice_entries(), QtMenu.anchor_of(self))
+    def _menu_anchor(self) -> QPoint:
+        return QtMenu.anchor_of(self._host)
+
+    def open_choices(self, anchor: QPoint | None = None) -> None:
+        QtMenu.of(self._host).show_entries(
+            self.choice_entries(),
+            self._menu_anchor() if anchor is None else anchor,
+        )
 
     def schedule_settings_save(self, settings) -> None:
         asyncio.ensure_future(settings.save())
-
-    def sort_changed(self) -> None:
-        self.setText(self.sort_label)
-        self.setToolTip(self.sort_tooltip)
 
     def select_order(self, order: type[Order]) -> None:
         self._picked(order)
@@ -80,22 +72,52 @@ class QtSortButton[Order: DisplayOrder](SortControlBase[Order], QtTextButton, me
         """Store the picked order where its owner keeps it."""
 
 
-class QtSortControl[Order: DisplayOrder](QtSortButton[Order]):
-    """A channel sort choice whose plate keeps the label legible over a long line's text."""
+class QtSortButton[Order: DisplayOrder](QtSortMenu[Order], QtTextButton, metaclass=PyQtWidgetMeta):
+    """A sort choice as a one-line button whose tap lists its form's orders, then any
+    settings it toggles, in the window's pop-up menu under the button; a pick hands the
+    order to `write_picked`, and only the observation that follows repaints the label."""
 
-    def __init__(self, app: QtToadApp, form_type, scope: str, parent: QWidget | None = None) -> None:
-        self._app = app
-        super().__init__(form_type, scope, parent)
-        app.renderer.themed(self, lambda: self.apply_text_style(app.renderer, MutedRole.colour))
+    def __init__(self, form_type, scope: str, parent: QWidget | None = None) -> None:
+        super().__init__(form_type=form_type, scope=scope, parent=parent)
+        self._form_type = form_type
+        self._host = self
+        self.setWindowFlags(Qt.WindowType.Widget)
+        self.setAutoRaise(True)
+        # The label already ends in the shared "▾".
+        self.setStyleSheet("QToolButton { padding: 0px; border: none; }")
+        # One text line tall, as Textual's one-row segment.
+        self.setFixedHeight(self.fontMetrics().lineSpacing())
+        self.clicked.connect(self.open_choices)
+        self.sort_changed()
+
+    def sort_changed(self) -> None:
+        self.setText(self.sort_label)
+        self.setToolTip(self.sort_tooltip)
+
+
+class QtAppSortMenu[Order: DisplayOrder](QtSortMenu[Order]):
+    """A Qt sort menu bound to `ClientApplication` (`sort_app` declared once for both the
+    panel-header button and per-channel painted controls)."""
+
+    _app: ClientApplication
 
     def sort_app(self):
         return self._app
 
 
+class QtSortControl[Order: DisplayOrder](QtAppSortMenu[Order], QtSortButton[Order]):
+    """A channel sort choice button whose plate keeps the label legible over a long line's text."""
+
+    def __init__(self, app: ClientApplication, form_type, scope: str, parent: QWidget | None = None) -> None:
+        self._app = app
+        super().__init__(form_type, scope, parent)
+        app.renderer.themed(self, lambda: self.apply_text_style(app.renderer, MutedRole.colour))
+
+
 class QtChannelListSort(ChannelListOrder, QtSortControl[ChannelSort]):
     """The Channels panel header's channel order, as Textual's `ChannelListSort`."""
 
-    def __init__(self, app: QtToadApp, parent: QWidget | None = None) -> None:
+    def __init__(self, app: ClientApplication, parent: QWidget | None = None) -> None:
         super().__init__(app, ChannelSortForm, "channels", parent)
 
     async def write_picked(self, order: type[ChannelSort]) -> None:
@@ -104,11 +126,35 @@ class QtChannelListSort(ChannelListOrder, QtSortControl[ChannelSort]):
         await self.write_order(observed, access, str(observed.root), order)
 
 
-class QtChannelSortControl(ChannelMemberOrder, QtSortControl[ThreadSort]):
-    """One channel's member order, as Textual's `ChannelSortChoice`."""
+class QtChannelSortControl(ChannelMemberOrder, QtAppSortMenu[ThreadSort]):
+    """One channel's member order, as Textual's `ChannelSortChoice` — lightweight non-widget
+    owner painted directly by `QtNameWaveDelegate` so scrolling the sidebar tree pays zero
+    child-widget paint events."""
 
-    def __init__(self, app: QtToadApp, channel_name: str, parent: QWidget | None = None) -> None:
-        super().__init__(app, ThreadSortForm, channel_name, parent)
+    def __init__(
+        self,
+        app: ClientApplication,
+        channel_name: str,
+        host: QWidget,
+        *,
+        on_changed: Callable[[], None] | None = None,
+        anchor_provider: Callable[[], QPoint] | None = None,
+    ) -> None:
+        self._app = app
+        self._form_type = ThreadSortForm
+        self._host = host
+        self._on_changed = on_changed
+        self._anchor_provider = anchor_provider
+        super().__init__(form_type=ThreadSortForm, scope=channel_name)
+
+    def _menu_anchor(self) -> QPoint:
+        if self._anchor_provider is not None:
+            return self._anchor_provider()
+        return super()._menu_anchor()
+
+    def sort_changed(self) -> None:
+        if self._on_changed is not None:
+            self._on_changed()
 
     async def write_picked(self, order: type[ThreadSort]) -> None:
         await self.write_order(order)
