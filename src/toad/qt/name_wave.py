@@ -8,6 +8,7 @@ while it runs. Nothing here keeps a period, a phase or a timer of its own.
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from math import ceil
 
 import shiboken6
@@ -589,11 +590,14 @@ class QtTabWipe(WidgetAnimation, TabWipe):
         if not self.widget_alive or self.index < 0 or self.index >= self.bar.count():
             self.stop_wipe()
             return
-        rect = self.bar.tabRect(self.index)
-        if rect.isValid():
-            strip = QRect(rect.left(), rect.bottom() - self.UNDERLINE_HEIGHT, rect.width(), self.UNDERLINE_HEIGHT + 1)
-            if strip.intersects(self.bar._visible_rect()):
-                self.bar.update(strip)
+        geometry = self.bar._ensure_tab_geometry()
+        if self.index < len(geometry):
+            rect = geometry[self.index][0]
+            if rect.isValid():
+                vis_left, vis_right = self.bar._visible_x_range()
+                if rect.right() >= vis_left and rect.left() <= vis_right:
+                    self.bar.update(QRect(rect.left(), rect.bottom() - self.UNDERLINE_HEIGHT,
+                                          rect.width(), self.UNDERLINE_HEIGHT + 1))
         if self.animation is not None and self.animation.finished:
             self.animation = None
             self.index = -1
@@ -643,8 +647,9 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
     MAX_TITLE_CHARS = 16
     MIN_VISIBLE_TABS = 3
 
-    TITLE_IMAGES_KEPT = 64
-    """How many moving titles' pictures are kept; past it they are cleared."""
+    TITLE_IMAGES_KEPT = 512
+    """How many title pictures are kept (LRU-evicted); sized to cover multiple waving tabs
+    across their band spans without clearing the cache mid-cycle."""
 
     def __init__(self, clock, accent: QColor, ink: QColor, inactive_ink: QColor | None = None) -> None:
         super().__init__()
@@ -658,12 +663,13 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         self.lines: dict[tuple[str, bool], QTextLayout] = {}
         self._shown_titles: dict[tuple[int, str, int], tuple[QRect, str]] = {}
         self._tab_chrome: dict[tuple, QImage] = {}
-        self._title_images: dict[tuple[int, int, float], tuple[QTextLayout, QImage]] = {}
+        self._title_images: OrderedDict[tuple[int, int, float], tuple[QTextLayout, QImage]] = OrderedDict()
         self.waves: dict[str, QtTabWave] = {}
         self.growing: dict[str, TabGrowth] = {}
         self.marquee = QtTabMarquee(self)
         self.wipe = QtTabWipe(self)
         self._marquee_targets: list[tuple[object, QRect, float]] = []
+        self._marquee_active_keys: set[object] = set()
         self._marquee_dirty = True
         self.currentChanged.connect(self._on_current_tab_changed)
         self.destroyed.connect(lambda *_: (self.marquee.stop_marquee(), self.wipe.stop_wipe()))
@@ -674,7 +680,10 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         self._pressed_close_index = -1
         self._hovered_close_index = -1
         self._shown_on_screen = False
+        self._tab_geometry: tuple[tuple[QRect, QRect, str, object], ...] | None = None
         self._mode_index: dict[str, int] | None = None
+        self._mode_x_bounds: dict[str, tuple[int, int]] | None = None
+        self._visible_x: tuple[int, int] | None = None
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
         if self._hover_highlights:
             self.setMouseTracking(True)
@@ -683,12 +692,21 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         self._marquee_dirty = True
         self.wipe.start_wipe(index)
 
+    def _invalidate_tab_geometry(self) -> None:
+        self._shown_titles.clear()
+        self._tab_geometry = None
+        self._mode_index = None
+        self._mode_x_bounds = None
+        self._visible_x = None
+
     def apply_scale(self, percent: int) -> None:
         """Rescale tab chrome dimensions, close buttons, and cached tab renders."""
         self._scale_percent = max(50, min(200, int(percent)))
-        self._shown_titles.clear()
+        self._invalidate_tab_geometry()
         self._tab_chrome.clear()
         self.lines.clear()
+        self._line_metrics.clear()
+        self._title_images.clear()
         self._banded.clear()
         self.relayout()
         self._sync_marquee()
@@ -723,6 +741,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         self.close_hover_bg = QColor(self.bar_bg) if close_hover_bg is None else close_hover_bg
         self._set_wave_accent(accent)
         self._tab_chrome.clear()
+        self._title_images.clear()
         self.update()
 
     def sync_strip_width(self, width: int) -> None:
@@ -731,7 +750,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         if width == self._strip_width:
             return
         self._strip_width = width
-        self._shown_titles.clear()
+        self._invalidate_tab_geometry()
         self._tab_chrome.clear()
         self.relayout()
         self._sync_marquee()
@@ -783,8 +802,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         current = [(self.tabText(index), self.tabData(index)) for index in range(self.count())]
         if current == entries:
             return False
-        self._shown_titles.clear()
-        self._mode_index = None
+        self._invalidate_tab_geometry()
         if [mode for _, mode in current] == [mode for _, mode in entries]:
             for index, (title, _) in enumerate(entries):
                 if current[index][0] != title:
@@ -821,6 +839,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         finally:
             if updates_were_enabled:
                 self.setUpdatesEnabled(True)
+        self._invalidate_tab_geometry()
         if moving:
             for mode in modes - set(shown):
                 self.growing[mode] = TabGrowth(self, mode)
@@ -850,6 +869,51 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
             pos = self.pos()
             return QRect(-pos.x(), -pos.y(), parent.width(), parent.height())
         return self.rect()
+
+    def _visible_x_range(self) -> tuple[int, int]:
+        """Cached horizontal visible bounds `(vis_left, vis_right)` in local tab-bar pixels.
+        Invalidated on `moveEvent` (scroll area pan), `resizeEvent`, `sync_strip_width`,
+        `tabLayoutChange`, and `showEvent`, eliminating per-tick C++ `parentWidget`/`pos` calls."""
+        cached = self._visible_x
+        if cached is not None:
+            return cached
+        vis = self._visible_rect()
+        bounds = (vis.left(), vis.right())
+        if vis.width() > 0:
+            self._visible_x = bounds
+        return bounds
+
+    def _ensure_tab_geometry(self) -> tuple[tuple[QRect, QRect, str, object], ...]:
+        """Snapshot every tab's `(tab_rect, title_rect, text, mode)` plus mode lookups once per
+        layout so 120 Hz `is_tab_visible`, `repaint_tab`, `wave_span`, and `paintEvent` make
+        zero C++ `tabRect`/`tabText`/`tabData` round-trips."""
+        cached = self._tab_geometry
+        if cached is not None:
+            return cached
+        count = self.count()
+        _btn_w, _btn_h, slot_w = self._close_slot_metrics()
+        pad_left = self._scaled_pad_left()
+        pad_right = self._scaled_pad_right()
+        right_trim = slot_w + pad_right + self.TAB_TEXT_CLOSE_GAP
+        geometry: list[tuple[QRect, QRect, str, object]] = []
+        mapping: dict[str, int] = {}
+        x_bounds: dict[str, tuple[int, int]] = {}
+        for index in range(count):
+            tab_rect = self.tabRect(index)
+            text = self.tabText(index)
+            mode = self.tabData(index)
+            left = tab_rect.left() + pad_left
+            right = max(left, tab_rect.right() - right_trim)
+            title_rect = QRect(left, tab_rect.top(), max(0, right - left + 1), tab_rect.height())
+            geometry.append((tab_rect, title_rect, text, mode))
+            if isinstance(mode, str):
+                mapping[mode] = index
+                x_bounds[mode] = (title_rect.left(), title_rect.right())
+        result = tuple(geometry)
+        self._tab_geometry = result
+        self._mode_index = mapping
+        self._mode_x_bounds = x_bounds
+        return result
 
     def mousePressEvent(self, event) -> None:  # type: ignore[override]
         if event.button() == Qt.MouseButton.LeftButton:
@@ -897,6 +961,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
 
     def relayout(self) -> None:
         """Lay the tabs out again with the growing tabs' current widths."""
+        self._invalidate_tab_geometry()
         self.setIconSize(self.iconSize())
 
     def _grown(self, index: int, hint: QSize) -> QSize:
@@ -927,16 +992,9 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
             self.waves.setdefault(tab.mode_name, QtTabWave(self, tab.mode_name)).follow_activity(tab.busy)
 
     def _mode_to_index(self) -> dict[str, int]:
-        cached = self._mode_index
-        if cached is not None:
-            return cached
-        mapping: dict[str, int] = {}
-        for index in range(self.count()):
-            data = self.tabData(index)
-            if isinstance(data, str):
-                mapping[data] = index
-        self._mode_index = mapping
-        return mapping
+        if self._mode_index is None:
+            self._ensure_tab_geometry()
+        return self._mode_index  # type: ignore[return-value]
 
     def tab_of(self, mode: str) -> int:
         """The index of the tab showing ``mode``, or -1 when the bar shows none."""
@@ -946,35 +1004,32 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         """Whether ``mode``'s tab is currently visible inside the tab strip viewport."""
         if not self._shown_on_screen:
             return False
-        index = self.tab_of(mode)
-        if index < 0:
+        if self._mode_x_bounds is None:
+            self._ensure_tab_geometry()
+        bounds = self._mode_x_bounds.get(mode)  # type: ignore[union-attr]
+        if bounds is None:
             return False
-        return self._cached_title(index)[0].intersects(self._visible_rect())
+        vis_left, vis_right = self._visible_x_range()
+        return bounds[1] >= vis_left and bounds[0] <= vis_right
 
     def repaint_tab(self, mode: str) -> None:
         """Paint the title of the one tab showing ``mode``; the others' pixels stand, and so do
         this tab's own edges and close button, which its wave never changes."""
         index = self.tab_of(mode)
         if index >= 0:
-            rect = self._cached_title(index)[0]
-            if rect.intersects(self._visible_rect()):
+            rect = self._ensure_tab_geometry()[index][1]
+            vis_left, vis_right = self._visible_x_range()
+            if rect.right() >= vis_left and rect.left() <= vis_right:
                 self.update(rect)
 
     def _cached_title(self, index: int) -> tuple[QRect, str]:
         """Cached text rectangle and full title for ``index``; derived directly from `tabRect`
         and the close-button slot so Fusion's extra `SE_TabBarTabText` gap never clips early."""
-        text = self.tabText(index)
-        tab_rect = self.tabRect(index)
-        key = (index, text, tab_rect.left(), tab_rect.width())
-        cached = self._shown_titles.get(key)
-        if cached is not None:
-            return cached
-        _btn_w, _btn_h, slot_w = self._close_slot_metrics()
-        left = tab_rect.left() + self._scaled_pad_left()
-        right = max(left, tab_rect.right() - slot_w - self._scaled_pad_right() - self.TAB_TEXT_CLOSE_GAP)
-        rect = QRect(left, tab_rect.top(), max(0, right - left + 1), tab_rect.height())
-        self._shown_titles[key] = (rect, text)
-        return rect, text
+        geometry = self._ensure_tab_geometry()
+        if 0 <= index < len(geometry):
+            _tab_rect, title_rect, text, _mode = geometry[index]
+            return title_rect, text
+        return QRect(), ""
 
     def shown_title(self, index: int) -> tuple[QStyleOptionTab, QRect, str]:
         """A tab's style option, the rectangle its title draws in, and its title."""
@@ -987,25 +1042,28 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         rect, text = self._cached_title(index)
         if rect.width() <= 0 or not text:
             return False
-        wave = self.waves.get(self.tabData(index))
+        mode = self._ensure_tab_geometry()[index][3]
+        wave = self.waves.get(mode)
         bold = (index == self.currentIndex()) or (wave is not None and wave.name_bold())
         return self.title_line(text, bold=bold).lineAt(0).naturalTextWidth() > rect.width() + 0.5
 
     def _rebuild_marquee_targets(self) -> list[tuple[object, QRect, float]]:
         targets: list[tuple[object, QRect, float]] = []
+        active_keys: set[object] = set()
         current_index = self.currentIndex()
         waves = self.waves
-        for index in range(self.count()):
-            rect, text = self._cached_title(index)
+        for index, (_tab_rect, rect, text, mode) in enumerate(self._ensure_tab_geometry()):
             if rect.width() <= 0 or not text:
                 continue
-            mode = self.tabData(index)
             wave = waves.get(mode)
             bold = (index == current_index) or (wave is not None and wave.name_bold())
             full_w = self.title_line(text, bold=bold).lineAt(0).naturalTextWidth()
             if full_w > rect.width() + 0.5:
-                targets.append((index if mode is None else mode, rect, full_w))
+                key = index if mode is None else mode
+                targets.append((key, rect, full_w))
+                active_keys.add(key)
         self._marquee_targets = targets
+        self._marquee_active_keys = active_keys
         self._marquee_dirty = False
         return targets
 
@@ -1024,13 +1082,13 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
             return
         elapsed = self.marquee.marquee_elapsed()
         effect = self.marquee.marquee_effect
-        visible = self._visible_rect()
-        active_keys = {key for key, _rect, _w in targets}
+        vis_left, vis_right = self._visible_x_range()
+        active_keys = self._marquee_active_keys
         if len(scrolls) > len(active_keys):
             for stale in [k for k in scrolls if k not in active_keys]:
                 scrolls.pop(stale, None)
         for key, rect, full_w in targets:
-            if not rect.intersects(visible):
+            if rect.right() < vis_left or rect.left() > vis_right:
                 continue
             if scrolls.setdefault(key, TitleScroll(elapsed)).advance(effect, elapsed, full_w):
                 self.update(rect)  # the title moves; its tab and close button do not
@@ -1040,7 +1098,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         index = self.tab_of(wave.mode)
         if index < 0:
             return None
-        _rect, shown = self._cached_title(index)
+        shown = self._ensure_tab_geometry()[index][2]
         return self.band_cells(wave.wave_frame(), len(shown) + 2 * self.padding_cells)
 
     def _tab_chrome_image(
@@ -1082,12 +1140,16 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
 
     def paintEvent(self, event) -> None:  # type: ignore[override]
         painter = QPainter(self)
-        dpr = self.devicePixelRatioF()
+        dpr = painter.device().devicePixelRatioF()
         dirty = event.region()  # its bounding box spans the untouched tabs between two dirty ones
         dirty_box = dirty.boundingRect()
         dirty_left = dirty_box.left()
         dirty_right = dirty_box.right()
-        count = self.count()
+        geometry = self._ensure_tab_geometry()
+        count = len(geometry)
+        if count == 0:
+            painter.fillRect(dirty_box, self.bar_bg)
+            return
         current_index = self.currentIndex()
         hover_index = (
             self.tabAt(self.mapFromGlobal(QCursor.pos()))
@@ -1095,7 +1157,6 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
             else -1
         )
         hovered_close = self._hovered_close_index if self._hover_highlights else -1
-        shown_titles = self._shown_titles
         tab_chrome = self._tab_chrome
         lines = self.lines
         banded = self._banded
@@ -1104,31 +1165,27 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         gap = self.marquee.marquee_effect.gap
         pad_cells = self.padding_cells
         any_overflow = False
-        if count == 0:
-            painter.fillRect(dirty_box, self.bar_bg)
-            return
-        last_tab_right = self.tabRect(count - 1).right()
+        multi_dirty = dirty.rectCount() > 1
+        last_tab_right = geometry[count - 1][0].right()
         if dirty_right > last_tab_right:
             painter.fillRect(
                 QRect(max(dirty_left, last_tab_right + 1), dirty_box.top(),
                       dirty_right - max(dirty_left, last_tab_right + 1) + 1, dirty_box.height()),
                 self.bar_bg,
             )
-        for index in range(count):
-            tab_rect = self.tabRect(index)
-            if tab_rect.right() < dirty_left:
+        inv_dpr = 1.0 / dpr if dpr != 1.0 else 1.0
+        for index, (tab_rect, rect, shown, mode) in enumerate(geometry):
+            tab_left = tab_rect.left()
+            tab_right = tab_rect.right()
+            if tab_right < dirty_left:
                 continue
-            if tab_rect.left() > dirty_right:
+            if tab_left > dirty_right:
                 break
-            if not dirty.intersects(tab_rect):
+            if multi_dirty and not dirty.intersects(tab_rect):
                 # A wave or marquee repaints its own tab: untouched tabs skip all layout work.
                 continue
-            text = self.tabText(index)
             tab_w = tab_rect.width()
-            title_hit = shown_titles.get((index, text, tab_rect.left(), tab_w))
-            if title_hit is None:
-                title_hit = self._cached_title(index)
-            rect, shown = title_hit
+            tab_top = tab_rect.top()
             selected = index == current_index
             hovered = index == hover_index
             close_hovered = index == hovered_close
@@ -1138,16 +1195,29 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
             chrome = tab_chrome.get(chrome_key)
             if chrome is None:
                 chrome = self._tab_chrome_image(index, tab_rect, chrome_key, dpr, close_hovered=close_hovered)
+            sub_left = dirty_left if dirty_left > tab_left else tab_left
+            sub_right = dirty_right if dirty_right < tab_right else tab_right
+            sub_top = dirty_box.top() if dirty_box.top() > tab_top else tab_top
+            sub_bottom = dirty_box.bottom() if dirty_box.bottom() < tab_rect.bottom() else tab_rect.bottom()
             if dpr != 1.0:
                 painter.save()
-                painter.scale(1.0 / dpr, 1.0 / dpr)
-                painter.drawImage(round(tab_rect.left() * dpr), round(tab_rect.top() * dpr), chrome)
+                painter.scale(inv_dpr, inv_dpr)
+                dx = round(sub_left * dpr)
+                dy = round(sub_top * dpr)
+                sx = round((sub_left - tab_left) * dpr)
+                sy = round((sub_top - tab_top) * dpr)
+                sw = min(chrome.width() - sx, max(1, round((sub_right - sub_left + 1) * dpr)))
+                sh = min(chrome.height() - sy, max(1, round((sub_bottom - sub_top + 1) * dpr)))
+                painter.drawImage(dx, dy, chrome, sx, sy, sw, sh)
                 painter.restore()
             else:
-                painter.drawImage(tab_rect.left(), tab_rect.top(), chrome)
+                painter.drawImage(
+                    sub_left, sub_top, chrome,
+                    sub_left - tab_left, sub_top - tab_top,
+                    sub_right - sub_left + 1, sub_bottom - sub_top + 1,
+                )
             if rect.width() <= 0 or not shown:
                 continue
-            mode = self.tabData(index)
             wave = waves.get(mode)
             waving = wave is not None and wave.wave_running()
             bold = selected or (wave is not None and wave.name_bold())
@@ -1178,7 +1248,8 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
                     self._line_metrics.clear()
                 self._line_metrics[id(drawn)] = (drawn, full_w, line_h)
             top = rect.top() + (rect.height() - line_h) / 2
-            painter.setPen(self.ink if (waving or selected or hovered) else self.inactive_ink)
+            ink = self.ink if (waving or selected or hovered) else self.inactive_ink
+            image = self.title_image(drawn, ink, dpr, full_w, line_h)
             painter.save()
             painter.setClipRect(rect)
             if full_w > rect.width() + 0.5:
@@ -1187,9 +1258,8 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
                 x = rect.left() - scroll.offset
                 # A moving title is its picture moved, not its text laid out again: 1:1 physical
                 # pixels via `painter.scale(1 / dpr, 1 / dpr)`, zero `qt_scale_image_32bit`.
-                image = self.title_image(drawn, painter.pen().color(), dpr)
                 if dpr != 1.0:
-                    painter.scale(1.0 / dpr, 1.0 / dpr)
+                    painter.scale(inv_dpr, inv_dpr)
                     painter.drawImage(round(x * dpr), round(top * dpr), image)
                     second_x = x + full_w + gap
                     if second_x < rect.right():
@@ -1200,7 +1270,11 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
                     if second_x < rect.right():
                         painter.drawImage(round(second_x), round(top), image)
             else:
-                drawn.draw(painter, QPointF(rect.left(), top))
+                if dpr != 1.0:
+                    painter.scale(inv_dpr, inv_dpr)
+                    painter.drawImage(round(rect.left() * dpr), round(top * dpr), image)
+                else:
+                    painter.drawImage(rect.left(), round(top), image)
             painter.restore()
             if selected:
                 band = self.wipe.active_band(index)
@@ -1208,8 +1282,8 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
                     start = max(0.0, band.start)
                     end = min(1.0, band.end)
                     if end > start:
-                        x1 = tab_rect.left() + round(tab_rect.width() * start)
-                        x2 = tab_rect.left() + round(tab_rect.width() * end)
+                        x1 = tab_left + round(tab_w * start)
+                        x2 = tab_left + round(tab_w * end)
                         if x2 > x1:
                             h = QtTabWipe.UNDERLINE_HEIGHT
                             painter.fillRect(QRect(x1, tab_rect.bottom() - h + 1, x2 - x1, h), self.accent)
@@ -1231,17 +1305,21 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
             kept.endLayout()
         return kept
 
-    def title_image(self, layout: QTextLayout, ink: QColor, dpr: float) -> QImage:
-        """One overflowing title's line as a picture, in ``ink`` (a waving one is in its band's
-        colours already)."""
+    def title_image(
+        self, layout: QTextLayout, ink: QColor, dpr: float,
+        full_w: float | None = None, line_h: float | None = None,
+    ) -> QImage:
+        """One title's line as a 1:1 physical-pixel picture in ``ink`` (a waving one is in its
+        band's colours already), LRU-cached so both scrolling and waving titles blit directly."""
         key = (id(layout), ink.rgba(), dpr)
         kept = self._title_images.get(key)
         if kept is not None and kept[0] is layout:
+            self._title_images.move_to_end(key)
             return kept[1]
-        if len(self._title_images) >= self.TITLE_IMAGES_KEPT:
-            self._title_images.clear()
-        line = layout.lineAt(0)
-        image = QImage(max(1, ceil(line.naturalTextWidth() * dpr)), max(1, ceil(line.height() * dpr)),
+        if full_w is None or line_h is None:
+            line = layout.lineAt(0)
+            full_w, line_h = line.naturalTextWidth(), line.height()
+        image = QImage(max(1, ceil(full_w * dpr)), max(1, ceil(line_h * dpr)),
                        QImage.Format.Format_ARGB32_Premultiplied)
         image.fill(Qt.GlobalColor.transparent)
         drawing = QPainter(image)
@@ -1250,7 +1328,9 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
         drawing.setPen(ink)
         layout.draw(drawing, QPointF(0, 0))
         drawing.end()
-        self._title_images[key] = layout, image
+        self._title_images[key] = (layout, image)
+        while len(self._title_images) > self.TITLE_IMAGES_KEPT:
+            self._title_images.popitem(last=False)
         return image
 
     def bold_line(self, shown: str, _width: int = 0) -> QTextLayout:
@@ -1260,24 +1340,28 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
     def tabLayoutChange(self) -> None:
         """Qt laid the tabs out again (one grew, closed, was renamed or moved): every remembered
         title place is where its tab was."""
-        self._shown_titles.clear()
-        self._mode_index = None
+        self._invalidate_tab_geometry()
         self._marquee_dirty = True
         super().tabLayoutChange()
+
+    def moveEvent(self, event) -> None:  # type: ignore[override]
+        super().moveEvent(event)
+        self._visible_x = None
 
     def showEvent(self, event) -> None:  # type: ignore[override]
         super().showEvent(event)
         self._shown_on_screen = True
+        self._visible_x = None
         self._sync_marquee()
 
     def hideEvent(self, event) -> None:  # type: ignore[override]
         self._shown_on_screen = False
+        self._visible_x = None
         super().hideEvent(event)
 
     def resizeEvent(self, event) -> None:  # type: ignore[override]
-        self._shown_titles.clear()
+        self._invalidate_tab_geometry()
         self._tab_chrome.clear()
-        self._mode_index = None
         super().resizeEvent(event)
         self._sync_marquee()
 
@@ -1287,7 +1371,7 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
             self._line_metrics.clear()
             self._title_images.clear()
             self._banded.clear()
-            self._shown_titles.clear()
+            self._invalidate_tab_geometry()
             self._tab_chrome.clear()
         super().changeEvent(event)
         if event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange):
