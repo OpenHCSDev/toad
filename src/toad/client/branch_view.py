@@ -6,7 +6,7 @@ from __future__ import annotations
 from abc import abstractmethod
 from functools import partial
 
-from agent_comms.messaging.revision_views import StoresView
+from agent_comms.messaging.revision_views import ThreadBranchView
 from agent_comms.presentation import NoRevision, ReadState
 from agent_comms.transport.asked_questions import AskedQuestion
 from agent_comms.transport.tools.sidebar import CommsAnswerQuestionTool
@@ -92,10 +92,14 @@ class BranchView(OwnChannel, ObservedActivity):
             self.coordination.events, CoordinationObserved, self.stores_changed,
             factory=CallbackSubscription)
 
-    def stores_changed(self, event: CoordinationObserved) -> None:
-        if self.on_screen and event.revision.changed_since(StoresView(), self._branch_revision):
-            self._branch_revision = event.revision
+    def refresh_branch_for(self, revision: ReadState) -> None:
+        if revision.changed_since(ThreadBranchView(), self._branch_revision):
+            self._branch_revision = revision
             self.branch_observation.invalidate()
+
+    def stores_changed(self, event: CoordinationObserved) -> None:
+        if self.on_screen:
+            self.refresh_branch_for(event.revision)
 
     def show_branch(self, nodes: tuple[object, ...]) -> None:
         self.branch, self.branch_failures = nodes, ()
