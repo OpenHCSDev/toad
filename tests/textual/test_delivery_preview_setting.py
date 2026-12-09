@@ -3,7 +3,7 @@
 import asyncio
 
 from support.agents import PendingAnswer, PendingConnection, queued_session_response
-from toad.preferences import SETTINGS
+from toad.settings_schema import SETTINGS
 from toad.widgets.prompt import QueueHint, QueueSummary
 from toad.widgets.prompt_controls import DeliveryControls
 

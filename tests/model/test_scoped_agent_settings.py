@@ -48,12 +48,13 @@ from toad.navigation_target import (
     ThreadTarget,
 )
 from toad.markdown_links import LinkContext
-from toad.preferences import DiffSettings, SavedSettings, ToadSettings
+from toad.preferences import SavedSettings
 from toad.qt.lines import QtLineRenderer
 from toad.qt.menu import QtMenu
 from toad.qt.settings_forms import QtSettingsProperties, sourced_form
 from toad.qt.sidebar_panel import QtSidebarPanelFrame
 from toad.qt.theme import current_scheme
+from toad.settings_schema import ToadSettings
 
 # Base MRO lattice groups + each installed CLI's model group on the agent-settings root.
 LATTICE_BASE_GROUPS = ["cli_models", "reasoning", "service_tier"]

@@ -33,10 +33,10 @@ from textual.widgets import (
 
 from toad.client.session_disposition import SessionDisposition
 from toad.agent_binding import AgentConnection
-from toad.client.session_sources import BoundSources
 from toad.command_target_scope import CommandTargetScope
 from toad.core import events as core_events
-from toad.session_titles import SessionTitles
+from toad.no_worker import UnitFuture
+from toad.session_titles import NamedBoundSources
 from toad.core import input_events, session_requests
 from toad.core.events import SessionChangedEvent
 from toad.format_path import format_path
@@ -194,7 +194,7 @@ class PreparableContent(ScreenContent, declared_name=None):
 
 @dataclass(eq=False)
 class OpeningContent(PreparableContent):
-    completion: asyncio.Future[None] = field(
+    completion: UnitFuture = field(
         default_factory=lambda: asyncio.get_running_loop().create_future()
     )
 
@@ -305,9 +305,8 @@ class GoHomeAction(MainAction):
 
 
 class MainScreen(
-    SessionTitles,
     ThreadViewNavigation,
-    BoundSources,
+    NamedBoundSources,
     CommandTargetScope,
     NativeMethodKeys,
     HiddenActions,

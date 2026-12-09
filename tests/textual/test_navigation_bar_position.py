@@ -2,8 +2,8 @@
 
 import pytest
 
-from toad.preferences import SETTINGS
 from toad.setting_choices import NavigationBarPosition
+from toad.settings_schema import SETTINGS
 from toad.widgets.comms_menu import ContextMenuOptions
 from toad.widgets.side_bar import MainMenuButton
 from toad.workspace_chrome import WorkspaceBody

@@ -93,6 +93,10 @@ from toad.widgets.linked_rows import (
 from toad.client.history_notifications import HistoryNotifications, SourceNotifications
 from toad.client.history_preparation import NEWER_END, OLDER_END
 from toad.widgets.presentation_window import UNPLACED, PointerRows, Unplaced, arranged
+from toad.widgets.rich_line_renderer import (
+    BlockSpan,
+    Lines,
+)
 from toad.widgets.selection import HoverSelection
 from toad.widgets.transcript_fragments import (
     TEXTUAL_FRAGMENT_CLASSES,
@@ -115,9 +119,7 @@ from toad.client.fragments import FragmentKey, HistoryFragment, Shown
 from toad.link_opening import TogglesFragmentShown
 from toad.widgets.transcript_lines import (
     BlockLines,
-    BlockSpan,
     LinePreparation,
-    Lines,
     LineTarget,
     RowAcquisition,
     TranscriptLinesBatchRenderTask,

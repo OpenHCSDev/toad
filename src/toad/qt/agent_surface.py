@@ -95,16 +95,18 @@ class QtToolBlock(SnapshotPresentation, QtLiveToolRow):
         source_claim: CapturedClaim = CAPTURED_CLAIM,
     ) -> None:
         super().__init__(window)
-        self.current = call
         self.source_claim = source_claim
+        self._set_call(call)
+
+    def _set_call(self, call: schema.ToolCall) -> None:
+        self.current = call
         self.finished = call.status in ("completed", "failed")
 
     def call(self) -> schema.ToolCall:
         return self.current
 
     def show(self, call: schema.ToolCall) -> None:
-        self.current = call
-        self.finished = call.status in ("completed", "failed")
+        self._set_call(call)
         self.redraw()
 
 

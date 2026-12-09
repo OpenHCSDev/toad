@@ -326,7 +326,7 @@ async def test_rewritten_saved_file_replaces_paint_even_when_its_cursor_grew(wor
 async def test_prune_pressure_counts_live_blocks_not_saved_history(workspace, pressure):
     from dataclasses import replace
 
-    from toad.preferences import SETTINGS
+    from toad.settings_schema import SETTINGS
 
     thread = workspace.thread("pressure-source")
     journal = write_journal(thread.project_path / "pressure.jsonl",

@@ -28,6 +28,8 @@ from abc import abstractmethod
 from dataclasses import dataclass
 from functools import partial
 
+from toad.settings_schema import SETTINGS
+
 from formbridge.operations import OperationKind
 
 from toad.client.application import ClientApplication
@@ -39,7 +41,6 @@ from toad.keymap import (
     KeymapRefused,
     KeymapRow as KeymapCatalogRow,
 )
-from toad.preferences import SETTINGS
 from toad.setting_declarations import FamilyChoices
 
 @dataclass(frozen=True)

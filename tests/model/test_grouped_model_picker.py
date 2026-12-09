@@ -23,7 +23,7 @@ from support.model_catalogue import (
     two_installed_clis,
 )
 from toad.markdown_links import LinkContext
-from toad.preferences import DiffSettings
+from toad.patch import DiffSettings
 from toad.qt.lines import QtLineRenderer
 from toad.qt.menu import QtMenu
 from toad.qt.model_selection import QtThreadModelChoiceDialog

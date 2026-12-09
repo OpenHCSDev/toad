@@ -27,8 +27,9 @@ from toad.client.reader_position import (
 from toad.message_rows import RecordedMessageClock
 from toad.widgets.history_anchor import HistoryWindow
 from toad.widgets.presentation_window import UNPLACED, Unplaced
+from toad.widgets.rich_line_renderer import BlockSpan
 from toad.widgets.transcript_fragments import TranscriptFragment
-from toad.widgets.transcript_lines import BlockLines, BlockSpan
+from toad.widgets.transcript_lines import BlockLines
 
 
 class TranscriptLaidOutRow(ABC):

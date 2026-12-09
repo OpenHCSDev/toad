@@ -4,7 +4,7 @@ p=Path('tests/textual/test_sidebar_projection.py').resolve()
 s='''async def test_view_menu_discovers_settings_and_keeps_each_objects_state(workspace):
     from toad.configured_view import ObjectProperties
     from toad.forms.object_configuration import ObjectValueView
-    from toad.preferences import SETTINGS
+    from toad.settings_schema import SETTINGS
     from toad.widgets.side_bar import PanelMenu
     from toad.widgets.thread_comms import ThreadCommsSidebar
 

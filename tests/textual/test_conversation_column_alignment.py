@@ -2,8 +2,8 @@
 
 import pytest
 
-from toad.preferences import SETTINGS
 from toad.setting_choices import CenterColumnAlignment, ColumnAlignment, LeftColumnAlignment, RightColumnAlignment
+from toad.settings_schema import SETTINGS
 
 
 @pytest.mark.parametrize("alignment", ColumnAlignment.members_with(ColumnAlignment))

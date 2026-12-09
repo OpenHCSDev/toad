@@ -2,10 +2,10 @@
 
 from support.textual_steps import tool_status
 from toad.setting_choices import NeverExpansion
+from toad.settings_schema import SETTINGS
 from toad.widgets.agent_response import AgentResponse
 from toad.widgets.tool_call import ToolCall, ToolCallHeader
 from toad.widgets.tool_content import ToolContent
-from toad.preferences import SETTINGS
 
 TEXT = "\n\n".join(f"## Section {i}\n\nOutput paragraph {i}" for i in range(40))
 

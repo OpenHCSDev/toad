@@ -3,8 +3,8 @@
 from rich.segment import Segment
 
 from toad.widgets.line_markdown import LineMarkdown
+from toad.widgets.rich_line_renderer import PreparedLines
 from toad.widgets.tool_content import ToolContent
-from toad.widgets.transcript_lines import PreparedLines
 
 
 def test_wrapped_markdown_owns_height_while_horizontal_tool_output_also_owns_width() -> None:

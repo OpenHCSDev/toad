@@ -15,7 +15,7 @@ from toad.client.history_state import LatestReplacementViewportRequest
 from toad.client.wire_pages import ObservedViewportRequest, RestyledViewportRequest
 from toad.key_modes import Standard, VimInsert
 from toad.markdown_links import LinkContext
-from toad.preferences import DiffSettings
+from toad.patch import DiffSettings
 from toad.qt.history import QtHistoryWindow
 from toad.qt.history_delegate import HistoryRowDelegate
 from toad.qt.history_overlays import QtJumpBar

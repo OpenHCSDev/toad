@@ -4,6 +4,7 @@ from abc import abstractmethod
 from functools import cached_property
 
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
+from toad.settings_schema import SETTINGS
 from toad.sidebar_arrangement import SidebarLayout
 from toad.widgets.sidebar_chrome import (
     BarDisplay,
@@ -42,7 +43,6 @@ from toad.widgets.comms_menu import ContextMenu
 from toad.core.preference_events import PreferenceChanged
 from toad.client.sidebar_filter import SidebarFilter
 from toad.client.sidebar_panels import PanelSpec
-from toad.preferences import SETTINGS
 from dataclasses import dataclass
 from agent_comms.nominal.declared_family import DeclaredFamily
 from typing import ClassVar

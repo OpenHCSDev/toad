@@ -16,6 +16,7 @@ from textual.widgets import Static
 from toad.file_kind import FileKind, ImageFileKind, MarkdownFileKind
 from toad.widgets.line_markdown import LineMarkdown
 from toad.widgets.process_text_area import ProcessTextArea
+from toad.widgets.worker_static import WorkerStatic
 
 
 class FileViewer(DeclaredViews):
@@ -48,7 +49,6 @@ class CodeViewer(FileViewer, shows=(FileKind,)):
 
     @classmethod
     async def show(cls, view, data):
-        from toad.widgets.worker_static import WorkerStatic
         content = WorkerStatic.code(await cls.text(view, data), filename=str(view.path))
         await view.body.mount(content)
         await content.wait_ready()

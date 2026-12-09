@@ -13,10 +13,10 @@ from textual.pilot import _get_mouse_message_arguments
 
 from toad.app import ToadApp
 from toad.link_click import OpenLineLink
-from toad.preferences import SETTINGS
 from toad.screens.main import MainScreen
 from toad.screens.workspace import WorkspaceScreen
 from toad.client.tab_identity.kinds import MailboxTab
+from toad.settings_schema import SETTINGS
 from toad.widgets.conversation import Conversation
 from toad.client.history_preparation import NEWER_END
 from toad.widgets.transcript_history import TranscriptHistory

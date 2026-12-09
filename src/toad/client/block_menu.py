@@ -14,7 +14,8 @@ from functools import partial
 from toad.client.menu_entry import MenuEntry, MenuRowDisplay, strip_menu_markup
 from toad.keymap import KeymapCatalog
 from toad.menus import MenuCommand, standard_commands
-from toad.preferences import ToadSettings
+from toad.settings_schema import ToadSettings
+
 
 class BlockMenu(MenuRowDisplay):
     """The block-menu decisions both frontends share. What a row shows of a command's keys

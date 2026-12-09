@@ -15,7 +15,7 @@ async def test_view_menu_shows_one_settings_page_over_the_scope_chain(workspace)
     from textual.widgets import Collapsible, Select
     from toad.configured_view import SettingsProperties, ViewActions
     from toad.forms.object_configuration import ObjectValueView
-    from toad.preferences import SETTINGS
+    from toad.settings_schema import SETTINGS
     from toad.widgets.side_bar import PanelMenu
     from toad.widgets.thread_comms import ThreadCommsSidebar
 

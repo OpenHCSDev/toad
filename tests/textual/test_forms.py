@@ -16,7 +16,8 @@ from textual.geometry import Region
 from textual.widgets import RadioButton
 from toad.widgets.checkbox import Checkbox
 
-import toad.preferences  # noqa: F401  names the process-wide root ObjectState asks for (ObjectState issue #44)
+import toad.preferences
+import toad.settings_schema  # noqa: F401  names the process-wide root ObjectState asks for (ObjectState issue #44)
 from toad.forms import editors
 from toad.forms.form_view import FormView, GroupView, ValueView
 from formbridge.forms.declared_fields import Multiline

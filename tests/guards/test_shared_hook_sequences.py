@@ -1111,7 +1111,7 @@ def test_model_selection_and_catalog_field_share_one_core_across_frontends(tmp_p
 
     from agent_comms.messaging.display_references import ProjectReferences
     from toad.markdown_links import LinkContext
-    from toad.preferences import DiffSettings
+    from toad.patch import DiffSettings
     from toad.qt.lines import QtLineRenderer
     from toad.qt.menu import QtMenu
     from toad.qt.theme import current_scheme

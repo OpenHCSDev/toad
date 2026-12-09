@@ -20,7 +20,7 @@ from ui_theme.scheme import ColourScheme
 from toad.client.commands import CommandRefused
 from toad.client.host import CommsHost, Severity, post_crash_to_sink
 from toad.client.pending import PendingWork
-from toad.qt.qt_types import UnitFuture
+from toad.no_worker import UnitFuture
 from toad.work_preparation import PreparationRuntime
 
 

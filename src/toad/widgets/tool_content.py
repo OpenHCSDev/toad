@@ -5,8 +5,8 @@ from toad.block_navigation import AtomicBlock
 from toad.native_style import AutoHeight
 from toad.client.line_blocks import LineBlock
 from toad.widgets.linked_rows import HorizontalRows, ReferenceRendering, selection_painted
+from toad.widgets.rich_line_renderer import Lines
 from toad.widgets.styled_rows import StyledRows
-from toad.widgets.transcript_lines import Lines
 
 
 class ToolContent(

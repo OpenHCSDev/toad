@@ -5,9 +5,10 @@ from textual.widgets import Static
 from textual.widgets._hints import HintLabel, HintSession
 
 from toad.hint_labels import HintLabels
-from toad.preferences import SETTINGS, SavedSettings
+from toad.preferences import SavedSettings
 from toad.screens.settings import SettingsScreen
 from toad.setting_declarations import FamilyChoices
+from toad.settings_schema import SETTINGS
 
 
 async def test_hint_picker_saves_and_drives_both_native_presentations(workspace):

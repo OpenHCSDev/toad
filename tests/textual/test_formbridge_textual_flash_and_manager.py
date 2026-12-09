@@ -32,7 +32,7 @@ from toad.client.agent_settings_state import AgentSettingsChain
 from toad.forms.abstract_manager import TextualAbstractManagerWidget
 from toad.forms.flash_surface import TextualFlashSurface
 from toad.forms.object_configuration import ObjectFormView
-from toad.preferences import ToadSettings
+from toad.settings_schema import ToadSettings
 from toad.qt.settings_forms import sourced_form
 from toad.textual_colours import ThemedApp
 

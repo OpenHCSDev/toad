@@ -101,7 +101,11 @@ from toad.client.theme_tones import (
 from toad.client.view_settings import ApplicationSettings
 from toad.preferences import SavedSettings
 from toad.render_tasks import TextEffectRenderTask
-from toad.widgets.transcript_lines import LineTheme, RichLineRenderer, StyleTintPalette
+from toad.widgets.rich_line_renderer import (
+    LineTheme,
+    RichLineRenderer,
+    StyleTintPalette,
+)
 
 
 class _WalFileClosed(FileSystemEventHandler):

@@ -6,8 +6,8 @@ from textual.widgets import Input
 from toad.client.application_actions import TeamAction
 from toad.key_modes import KeyMode, Standard, VimNormal
 from toad.neovim_editing import NeovimEditing
-from toad.preferences import SETTINGS
 from toad.screens.team import TeamClose, TeamPage
+from toad.settings_schema import SETTINGS
 from toad.widgets.side_bar import SideBar
 from toad.widget_actions import DismissAction
 

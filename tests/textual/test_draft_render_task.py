@@ -13,6 +13,7 @@ from toad.client.transcript_fragments import (
     PageFiles,
     transcript_fragments,
 )
+from toad.widgets.rich_line_renderer import RichLineRenderer
 from toad.widgets.transcript_fragments import (
     TEXTUAL_FRAGMENT_CLASSES,
     DraftBlocksRenderTask,
@@ -20,7 +21,6 @@ from toad.widgets.transcript_fragments import (
 from toad.widgets.transcript_lines import (
     AcquiredRows,
     LinePreparation,
-    RichLineRenderer,
     TranscriptLinesRenderTask,
 )
 

@@ -3,8 +3,8 @@
 from agent_comms.execution.tool_results import ToolDiff, tool_result_content
 from support.textual_steps import tool_status, wait_for_tool_diff
 
-from toad.preferences import SETTINGS
 from toad.setting_choices import AlwaysExpansion
+from toad.settings_schema import SETTINGS
 from toad.widgets.tool_call import ToolCall
 from toad.widgets.tool_content import ToolContent
 

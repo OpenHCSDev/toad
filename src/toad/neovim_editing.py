@@ -50,7 +50,7 @@ from textual.events import Key
 from textual.keys import key_to_character
 from textual.message import Message
 from toad.neovim_runtime import Neovim
-from toad.no_worker import UnitTask
+from toad.no_worker import UnitFuture, UnitTask
 
 if TYPE_CHECKING:
     from textual.widgets import TextArea
@@ -228,7 +228,7 @@ class NeovimRequest(ABC):
     def __init__(self) -> None:
         self.identity = next(self._identities)
         self.reply: asyncio.Future[object] = asyncio.get_running_loop().create_future()
-        self.dispatched: asyncio.Future[None] = asyncio.get_running_loop().create_future()
+        self.dispatched: UnitFuture = asyncio.get_running_loop().create_future()
 
     @property
     @abstractmethod
