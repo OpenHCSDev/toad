@@ -27,6 +27,7 @@ from toad.client.session_tracker import SessionDetails
 from toad.transcript_scope import TranscriptScope
 
 from agent_comms.nominal.declared_family import DeclaredFamily
+from agent_comms.projects.checkouts import Checkout
 from agent_comms.ui_model.delivery import DeliveryView
 from toad.command_catalog import AddressesItsThread
 from toad.client.draft_fragments import DRAFT_FRAGMENTS
@@ -97,8 +98,19 @@ class QtThreadView(
     interactive_dialog: QtInteractiveDialog | None = None
     _model_dialog: QDialog | None = None
 
-    def view_project(self):
-        return self.project
+    _project: Checkout
+    """The project this thread is opened in; `QtConversation` answers the app's."""
+
+    def view_project(self) -> Checkout:
+        return self._project
+
+    @property
+    def project_path(self) -> Checkout:
+        return self._project
+
+    def bind_project(self, project: Checkout) -> None:
+        """`session_navigation.bind_opened` rebinds the project the thread opened in."""
+        self._project = project
 
     def open_model_picker(self, state: ThreadModelState):
         """Qt's picker over Core's state for this thread: one dialog at a time."""

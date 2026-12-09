@@ -62,8 +62,7 @@ class QtAcpSessionView(
         # ``ComposerHost.app: ClientApplication`` directly and gives the Composer access to
         # the theme, renderer and Core event stream.
         self.app = app
-        self.project = project
-        self.project_path = project
+        self._project = project
         self.launch = binding
         self._agent_session_id = NoAcpSessionId()
         self._session_pk = session_pk

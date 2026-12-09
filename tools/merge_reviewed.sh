@@ -16,7 +16,8 @@
 # So is a head this checkout is ahead of: the push that just left it has not arrived.
 set -euo pipefail
 pr=${1:?usage: tools/merge_reviewed.sh PR_NUMBER}
-runtime=$(ls -td "$HOME"/.local/share/agent-comms/runtimes/*/ | head -1)
+# The installed runtime, which `current` names.
+runtime=$HOME/.local/share/agent-comms/current/
 toolchain=${TOAD_ANDROID_TOOLCHAIN:-$HOME/.cache/agent-scratch/android}
 profile=${TOAD_ANDROID_PROFILE:-$HOME/.local/state/agent-comms/ui-profiles/pixel-8a.json}
 # What would fail only after minutes of checks is refused before they start: a draft cannot
