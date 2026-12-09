@@ -250,7 +250,7 @@ class ContextSectionPart(BodyTextPart):
         header = Summary((Span(f"· {self.heading}", MutedRole),))
         if not self.body_text.strip():
             return (header,)
-        return (header, Body(self.body_text.strip(), role=MutedRole, bar=MutedRole))
+        return (header, Body.muted(self.body_text.strip()))
 
 
 @dataclass(frozen=True)
@@ -312,7 +312,7 @@ class LiveContextPart(RawTextPart):
         header = Summary((Span(f"· {self.label}", MutedRole),))
         if not self.raw_text:
             return (header,)
-        return (header, Body(self.raw_text, role=MutedRole, bar=MutedRole))
+        return (header, Body.muted(self.raw_text))
 
 
 @dataclass(frozen=True)
@@ -384,7 +384,7 @@ class ToolCallPart(StructuredPart):
         )
         if "\n" not in self.arguments_text and len(self.arguments_text) <= 72:
             return (Summary(spans),)
-        return (Summary(spans), Body(self.arguments_text, role=ToolOutputRole, bar=ToolOutputRole))
+        return (Summary(spans), Body.tool_output(self.arguments_text, bar=ToolOutputRole))
 
 
 @dataclass(frozen=True)

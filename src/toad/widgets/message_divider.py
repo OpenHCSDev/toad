@@ -14,6 +14,10 @@ from textual.selection import Selection
 from textual.strip import Strip
 from textual.widget import Widget
 from toad.client.block_claim import block_claim
+from toad.widgets.rich_line_renderer import (
+    LineTheme,
+    RichLineRenderer,
+)
 from ui_theme.effects import NEW_MESSAGE, Mix
 
 from toad.block_content import BlockContent
@@ -32,10 +36,8 @@ from toad.commit_claims import CommitParticipant
 from toad.widgets.linked_rows import LinkedRows, MessageRowBlock
 from toad.widgets.transcript_lines import (
     BlockLines,
-    LineTheme,
     NoRows,
     RowAcquisition,
-    RichLineRenderer,
 )
 from toad.client.fragments import FragmentToggle
 from toad.client.history_changes import HeaderPin, PinsMessageHeader

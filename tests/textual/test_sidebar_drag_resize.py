@@ -4,7 +4,7 @@ import pytest
 
 from toad.key_modes import Standard
 from toad.keymap import KeymapRow
-from toad.preferences import SETTINGS
+from toad.settings_schema import SETTINGS
 from toad.widgets.sidebar_chrome import SidebarAction
 
 from formbridge.key_declarations import RightKey

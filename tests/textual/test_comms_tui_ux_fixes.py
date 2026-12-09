@@ -17,11 +17,12 @@ from textual.widgets import Static
 
 from toad.client.fragments import FragmentCollapse, FragmentKey
 from toad.client.line_blocks import AgentRole, Divider, OpenTarget, Span
+from toad.link_click import OpenLineLink
 from toad.message_rows import RecordedEventTime
 from toad.widgets.comms_sidebar import ThreadStatusRow
 from toad.widgets.conversation import Conversation
 from toad.widgets.message_notifications import MessageNotifications
-from toad.widgets.transcript_lines import OpenLineLink, RichLineRenderer
+from toad.widgets.rich_line_renderer import RichLineRenderer
 
 
 def test_conversation_on_click_ignores_link_clicks() -> None:

@@ -48,6 +48,7 @@ from toad.publication_work import (
     SourcePublicationWork,
     WindowPublicationWork,
 )
+from toad.settings_schema import SETTINGS
 from toad.widgets.conversation_chrome import (
     BackToBottom,
     ContentsGrid,
@@ -121,7 +122,6 @@ from toad.native_style import (
     StableGutter,
 )
 from toad.navigation_context import NavigationScope
-from toad.preferences import SETTINGS
 from toad.private_native_cursor import CursorStatus, HiddenCursorStatus
 from toad.client.resource_release import AsyncResourceRelease
 from toad.screens.queue import QueueInspection

@@ -37,7 +37,8 @@ from toad.navigation_target import NavigationTarget, SelectTarget
 from toad.project_link import ProjectLink
 from toad.project_path_owner import ProjectPathOwner
 from toad.widgets.comms_menu import ActionMenu
-from toad.widgets.transcript_lines import Lines, link_place
+from toad.widgets.rich_line_renderer import Lines
+from toad.widgets.transcript_lines import link_place
 
 
 class RestylesOnTheme(FollowsTheme):

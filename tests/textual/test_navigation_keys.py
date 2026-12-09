@@ -1,8 +1,8 @@
 """Workspace navigation keys operate original tabs; editors retain typed capitals."""
 
+from toad.settings_schema import SETTINGS
 from toad.widgets.side_bar import ThreadSidebar
 from toad.widgets.channels_sidebar import ChannelsSidebar
-from toad.preferences import SETTINGS
 from toad.key_modes import VimInsert
 from textual.command import CommandPalette
 from textual.widgets import Input, OptionList

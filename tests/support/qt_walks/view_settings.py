@@ -11,9 +11,10 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QCheckBox, QLineEdit, QStyle, QStyleOptionButton
 from pyqt_reactive.forms.parameter_form_manager import ParameterFormManager
 
-from toad.preferences import SETTINGS
 from toad.qt.settings_forms import QtSettingsProperties
 from toad.qt.sidebar_panel import QtSidebarPanelFrame
+from toad.settings_schema import SETTINGS
+
 from tools.qt_drive import Scenario, main, until
 
 WIDTH = "ui.column_width"

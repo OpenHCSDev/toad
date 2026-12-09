@@ -8,8 +8,8 @@ from toad.client.connection import FailedObservation
 from toad.client.connection_retry import UnselectedRoute
 from toad.client.local_connection import LocalCoreConnection
 from toad.core.events import ObservedServiceChanged
-from toad.preferences import SETTINGS
 from toad.client.tab_identity.kinds import MailboxTab
+from toad.settings_schema import SETTINGS
 from toad.widgets.session_tabs import SessionTabClose
 
 

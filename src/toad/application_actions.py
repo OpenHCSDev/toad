@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from toad.settings_schema import SETTINGS
+
 from formbridge.key_declarations import TextEntryMode
 from textual.widgets.text_area import VimMode
 
@@ -11,7 +13,6 @@ from collections.abc import Iterator
 from typing import Self
 from textual.command import DiscoveryHit, Hit, Hits, Provider
 from agent_comms.nominal.field_codec import FieldCodec
-from toad.preferences import SETTINGS
 from toad.client.application_actions import (
     WorkspaceKeyAction,
     ApplicationAction,

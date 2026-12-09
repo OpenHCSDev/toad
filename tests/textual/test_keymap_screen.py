@@ -6,9 +6,10 @@ from textual.binding import ModeBinding
 
 from toad.client.application_actions import KeymapAction, TeamAction
 from toad.key_modes import KeyMode, Standard, VimNormal
-from toad.preferences import SETTINGS, SavedSettings
+from toad.preferences import SavedSettings
 from toad.screens.keymap import KeymapApply, KeymapKeys, KeymapScreen, KeymapSearch, KeymapStatus
 from toad.keymap import KeymapRow
+from toad.settings_schema import SETTINGS
 from toad.widget_actions import DismissAction, ProfileKeys
 
 

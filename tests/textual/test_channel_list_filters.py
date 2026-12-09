@@ -6,7 +6,7 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_status import StoppedThreadStatus
 from agent_comms.registry.threads import NativeThread
 
-from toad.preferences import SETTINGS
+from toad.settings_schema import SETTINGS
 from toad.widgets.comms_sidebar import CommsSidebar
 
 

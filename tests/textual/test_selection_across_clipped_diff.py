@@ -8,7 +8,7 @@ from textual import events
 from textual.selection import SELECT_ALL, SelectState
 
 from toad.patch import NoWrapMode
-from toad.preferences import SETTINGS
+from toad.settings_schema import SETTINGS
 from toad.widgets.agent_response import AgentResponse
 from toad.widgets.tool_call import ToolCall
 from toad.widgets.tool_content import ToolContent

@@ -18,18 +18,18 @@ from objectstate import set_base_config_type
 from pyqt_reactive.widgets.no_scroll_spinbox import ChoiceBox
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
+from toad.settings_schema import ToadSettings
 from ui_theme.scheme import ColourScheme
 
 from toad.application_lifetime import ApplicationStart
 from toad.client.connection import CoreConnection
 from toad.launch_binding import AgentBinding
 from toad.launch_opening import LaunchOpening, NoLaunchOpening
-from toad.preferences import ToadSettings
 from toad.qt.finger_press import FingerPress
 from toad.qt.finger_scrolling import FingerScrollGesture, FingerScrolling
 from toad.qt.frame_probe import FrameProbe
 from toad.qt.menu import QtChoiceBox
-from toad.qt.qt_types import UnitFuture
+from toad.no_worker import UnitFuture
 from toad.qt.window import QtToadApp
 from toad.render_processes import RenderProcessPool
 from toad.work_preparation import PreparationRuntime

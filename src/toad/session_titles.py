@@ -12,6 +12,7 @@ from abc import abstractmethod
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
+from toad.client.session_sources import BoundSources
 from toad.core import events as core_events
 from toad.core.events import SessionChangedEvent
 
@@ -54,6 +55,10 @@ class SessionTitles(MroDispatch):
     def on_session_subtitle_changed(self, event: core_events.SessionSubtitleChanged) -> None:
         if (details := self.named_session) is not None:
             self.app.session_tracker.update_session(details.identity, subtitle=event.subtitle)
+
+
+class NamedBoundSources(SessionTitles, BoundSources):
+    """A bound view whose tab follows the names its agent session is given."""
 
 
 class FirstPromptTitle:

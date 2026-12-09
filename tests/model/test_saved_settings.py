@@ -14,8 +14,10 @@ from acp.schema import ToolCall
 from agent_comms.nominal.field_codec import FieldCodec
 from python_introspect import AnnotatedDataclassValidationMixin
 from toad.acp.status import ToolCallStatus
+from toad.settings_schema import SETTINGS
+
 from formbridge.forms.declared_fields import Multiline
-from toad.preferences import SETTINGS, SavedSettings
+from toad.preferences import SavedSettings
 from toad.setting_choices import BothExpansion, Expansion, FailExpansion
 from toad.setting_declarations import Effect, FamilyChoices, PerFieldEffect
 
@@ -45,7 +47,7 @@ KINDS = [
 def test_saved_settings_and_an_unknown_theme_load_without_qt():
     subprocess.run(
         [sys.executable, "-c",
-         "import json,sys; from toad.preferences import SETTINGS, SavedSettings; "
+         "import json,sys; from toad.settings_schema import SETTINGS; from toad.preferences import SavedSettings; "
          "raw=json.load(open(sys.argv[1])); "
          "settings=SavedSettings(raw); assert settings.document()==raw; "
          "settings.set(SETTINGS.ui.theme, 'frontend-not-installed-theme'); "

@@ -21,12 +21,14 @@ from toad.client.line_blocks import LineBlock
 from toad.markdown_links import LinkContext
 from toad.no_worker import NoWorker
 from toad.widgets.linked_rows import LinkedRows, RestylesOnTheme
+from toad.widgets.rich_line_renderer import (
+    Lines,
+    PreparedLines,
+)
 from toad.widgets.transcript_lines import (
     BlockLines,
     LinePreparation,
-    Lines,
     NoStyledLines,
-    PreparedLines,
     TranscriptLinesRenderTask,
 )
 

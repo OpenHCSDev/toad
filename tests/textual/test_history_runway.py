@@ -4,8 +4,8 @@ Not carried over from the old script: ready runway rows of per-message bodies, w
 visible-body readiness (history is line-drawn; there are no per-message bodies).
 """
 
+from toad.settings_schema import SETTINGS
 from toad.widgets.agent_response import AgentResponse
-from toad.preferences import SETTINGS
 
 
 async def long_window(ui):

@@ -2,7 +2,7 @@
 from textual.widgets._hints import HintLabel, HintSession
 
 from toad.key_modes import VimInsert
-from toad.preferences import SETTINGS
+from toad.settings_schema import SETTINGS
 from toad.widgets.comms_sidebar import CommsSidebar
 
 

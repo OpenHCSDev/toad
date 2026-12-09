@@ -10,10 +10,11 @@ from toad.client.application_actions import (
     TeamAction,
 )
 from toad.prompt_actions import SubmitAction as PromptSubmit
+from toad.settings_schema import SETTINGS
 from toad.widget_actions import SubmitAction as WidgetSubmit
 from toad.key_modes import KeyMode, Standard, VimNormal
 from toad.keymap import Keymap, KeymapCatalog, KeymapRow
-from toad.preferences import SETTINGS, SavedSettings
+from toad.preferences import SavedSettings
 
 
 def test_saved_remaps_keep_modes_independent_and_reset_to_the_declaration():

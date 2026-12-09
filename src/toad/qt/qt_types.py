@@ -1,13 +1,9 @@
-"""Shared Qt async type aliases and single-owner PySide6 foreign-type boundary helpers."""
+"""Single-owner PySide6 foreign-type boundary helpers."""
 
 from __future__ import annotations
 
-import asyncio
-
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QWidget
-
-UnitFuture = asyncio.Future[None]
 
 
 def as_qwidget(value: object) -> QWidget | None:

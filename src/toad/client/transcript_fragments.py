@@ -351,7 +351,7 @@ class ContextTranscriptFragment(TranscriptFragment):
         summary = shown.summary("Context", MutedRole, self.details_link)
         if not shown.details_open:
             return (summary,)
-        return (summary, *(Body(event.text, role=MutedRole, bar=MutedRole) for event in self.events))
+        return (summary, *(Body.muted(event.text) for event in self.events))
 
 
 class ThinkingTranscriptFragment(TranscriptFragment):

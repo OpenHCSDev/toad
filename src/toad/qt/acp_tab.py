@@ -24,7 +24,6 @@ from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from toad.agent_binding import AgentConnection
 from toad.client.application import ClientApplication
 from toad.client.session_entry import NativeSessionEntry
-from toad.client.session_sources import BoundSources
 from toad.client.tab_identity import SessionTabIdentity
 from toad.client.tab_identity.kinds import CommsTab
 from toad.core import events as core_events
@@ -34,7 +33,7 @@ from toad.launch_binding import AgentBinding, AgentConversation, AgentOrigin
 from toad.qt.composer import ProjectComposer
 from toad.qt.session_entry import QtSessionEntry
 from toad.qt.thread_view import QtThreadView
-from toad.session_titles import FirstPromptTitle, SessionTitles
+from toad.session_titles import FirstPromptTitle, NamedBoundSources
 from toad.thread_identity import NoThreadIdentity
 
 
@@ -42,9 +41,8 @@ class QtAcpSessionView(
     QtThreadView,
     AgentConversation,
     AgentOrigin,
-    SessionTitles,
     FirstPromptTitle,
-    BoundSources,
+    NamedBoundSources,
     metaclass=PyQtWidgetMeta,
 ):
     """One agent session's tab: its identity line, the transcript through Qt's history

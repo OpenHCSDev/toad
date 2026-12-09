@@ -38,7 +38,7 @@ from toad.qt.host import QtCommsHost
 from toad.qt.thread_view import DeferredModelPicker
 from toad.widget_contracts import DismissibleContract, SubmitsContract
 from toad.qt.presented_window import PresentedWindow
-from toad.qt.qt_types import UnitFuture
+from toad.no_worker import UnitFuture
 from toad.qt.scrolled_page import QtScrolledPage
 
 

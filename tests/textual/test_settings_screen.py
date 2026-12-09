@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Annotated
 
 from python_introspect import AnnotatedDataclassValidationMixin, FieldLabel
+from toad.settings_schema import INTERFACE, SETTINGS, ToadSettings
 from ui_theme.catalog import SCHEMES
 from objectstate import is_ui_hidden_config_type
 from ui_theme.colour import Rgb
@@ -21,7 +22,7 @@ from toad.forms import editors
 from formbridge.forms.declared_fields import DeclaredField, FieldPath
 from toad.forms.form_view import ValueView
 from toad.forms.object_configuration import SchemeEditor
-from toad.preferences import INTERFACE, SETTINGS, SavedSettings, ToadSettings
+from toad.preferences import SavedSettings
 from toad.screens.settings import SettingsScreen
 from toad.setting_declarations import SettingsDeclaration
 from toad.setting_effects import Effect

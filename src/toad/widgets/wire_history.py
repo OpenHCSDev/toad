@@ -18,9 +18,9 @@ from toad.client.wire_pages import WirePageBuffer
 from toad.session_scope import SessionScope
 from toad.client.prepared_pages import ClosedHistory
 from toad.widgets.message_notifications import VisibleReadMarking
+from toad.widgets.rich_line_renderer import Lines
 from toad.widgets.transcript_fragments import BusMessageFragment, TranscriptFragment
 from toad.widgets.transcript_history import ConversationHistory, TranscriptPageView
-from toad.widgets.transcript_lines import Lines
 from toad.wire_conversation_view import WireConversationView
 
 

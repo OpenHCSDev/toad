@@ -14,9 +14,9 @@ from support.applications import record_notifications
 from support.agents import peer
 from support.completion_record import completion_prompts
 from toad.client.application_actions import ApplicationAction
-from toad.preferences import SETTINGS
 from toad.screens.keymap import KeymapScreen
 from toad.screens.settings import SettingsScreen
+from toad.settings_schema import SETTINGS
 from toad.widgets.comms_command_dialog import (
     CatalogField,
     CatalogFieldSelection,

@@ -12,9 +12,9 @@ from support.agents import RecordedEvents, peer
 from toad.core.input_events import UserInputSubmitted
 from toad.prompt_actions import SubmitAction, SubmitInputAction, SubmitNowAction
 from toad.key_modes import Standard, VimInsert, VimNormal
-from toad.preferences import SETTINGS
 from toad.screens.settings import SettingsScreen
 from toad.launch_binding import AgentAttached
+from toad.settings_schema import SETTINGS
 from toad.widgets.prompt import MessagePrompt
 
 

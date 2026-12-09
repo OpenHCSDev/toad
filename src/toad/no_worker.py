@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 
 type UnitTask = asyncio.Task[None]
+type UnitFuture = asyncio.Future[None]
 
 
 class NoWorker:

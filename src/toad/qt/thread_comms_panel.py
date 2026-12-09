@@ -55,7 +55,7 @@ from toad.client.theme_tones import TreeDisclosureHoverToneColour, TreeDisclosur
 from toad.qt.channel_sort import QtSortButton
 from toad.qt.metrics import UiGap
 from toad.qt.session_panel import SessionPanel
-from toad.qt.qt_types import UnitFuture
+from toad.no_worker import UnitFuture
 from toad.qt.sidebar_tree import (
     ChannelEntry,
     ConversationRow,

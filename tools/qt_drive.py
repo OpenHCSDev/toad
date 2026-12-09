@@ -79,7 +79,8 @@ from toad.qt.prompt_stack import QtInputDeliveryDetails, QtStatusLine
 from toad.key_modes import KeyMode
 from toad.keymap import KeymapRow
 from toad.reader_actions import PageDownAction
-from toad.preferences import SETTINGS, SavedSettings
+from toad.settings_schema import SETTINGS
+from toad.preferences import SavedSettings
 from toad.setting_declarations import Effect, FamilyChoices
 from formbridge.forms.declared_fields import DeclaredField
 from ui_theme.catalog import SCHEMES

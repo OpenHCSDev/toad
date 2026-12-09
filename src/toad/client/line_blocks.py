@@ -546,6 +546,16 @@ class Body(TextLineBlock):
     role: type[LineRole] = TextRole
     bar: type[LineRole] = NoBar
 
+    @classmethod
+    def muted(cls, text: str) -> Body:
+        """Muted context or note body with a matching muted bar."""
+        return cls(text, role=MutedRole, bar=MutedRole)
+
+    @classmethod
+    def tool_output(cls, text: str, *, bar: type[LineRole] = MutedRole) -> Body:
+        """Plain tool output body with a left bar."""
+        return cls(text, role=ToolOutputRole, bar=bar)
+
     def presentation(self) -> tuple[LineBlock, ...]:
         """A body used inside another block has no message separator."""
         return (self,)

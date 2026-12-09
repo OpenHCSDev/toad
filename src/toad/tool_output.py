@@ -118,7 +118,7 @@ class PlainTextToolOutputPart(LiteralTextToolOutputPart):
 
     @cached_property
     def line_blocks(self) -> tuple[LineBlock, ...]:
-        return (Body(self.text, role=ToolOutputRole, bar=MutedRole),)
+        return (Body.tool_output(self.text),)
 
 
 class AnsiTextToolOutputPart(SpecificTextToolOutputPart):
@@ -222,10 +222,6 @@ class SentMessageToolOutputPart(LiteralToolOutputPart):
     @classmethod
     def capture(cls, message, literal=None):
         if literal is None:
-            import json
-
-            from agent_comms.nominal.field_codec import FieldCodec
-
             literal = json.dumps(FieldCodec.encode(message))
         return cls(message, literal)
 
@@ -254,7 +250,7 @@ class PublishedSentMessageToolOutputPart(LiteralToolOutputPart):
 
     @cached_property
     def line_blocks(self) -> tuple[LineBlock, ...]:
-        return (Body(f"Sent {self.row.route_text}", role=ToolOutputRole, bar=MutedRole),)
+        return (Body.tool_output(f"Sent {self.row.route_text}"),)
 
 
 @dataclass(frozen=True)

@@ -8,7 +8,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 
 from toad.key_modes import VimInsert, VimNormal
-from toad.preferences import SETTINGS
+from toad.settings_schema import SETTINGS
+
 from tools.qt_drive import Scenario, main, until
 
 

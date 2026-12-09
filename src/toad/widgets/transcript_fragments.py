@@ -32,11 +32,13 @@ from toad.client.transcript_fragments import (
 from toad.menus import MenuCommand
 from toad.render_backend import ReusableRenderTask
 from toad.widgets.presentation_window import UNPLACED, Unplaced
+from toad.widgets.rich_line_renderer import (
+    Lines,
+    LineTheme,
+)
 from toad.widgets.transcript_lines import (
     AcquiredRows,
     BlockLines,
-    Lines,
-    LineTheme,
     NoRows,
     RowAcquisition,
     TranscriptLinesRenderTask,

@@ -22,13 +22,14 @@ from typing import Annotated, ClassVar
 from agent_comms.display_order import ChannelSort, DisplayOrder, NameChannelSort, ThreadSort
 from agent_comms.transport.request import ToolRequest
 from agent_comms.transport.tools.sidebar import CommsSortChannelsTool
+from toad.settings_schema import SETTINGS, ChannelListSettings
+
 from formbridge.forms.declared_fields import Placeholder
 from formbridge.utils.styling_utils import RESET_BUTTON_SYMBOL, RESET_BUTTON_TOOLTIP
 from python_introspect import FieldLabel
 
 from toad.client.application import ClientApplication
 from toad.client.menu_entry import MenuEntry, MenuInlineAction
-from toad.preferences import SETTINGS, ChannelListSettings
 from toad.setting_declarations import FamilyChoices
 from toad.sourced_state import ObjectSettingField, SourcedState
 
@@ -256,7 +257,7 @@ class ChannelListOrder(ChannelFilterToggles, CommsSortWrite[ChannelSort], SortCo
     def order_menu_entry(self, order: type[ChannelSort], label: str, run: Callable[[], object]) -> MenuEntry:
         """Active global channel order carries default/custom cue + inline ``↺`` reset when customized."""
         if order is not self.order:
-            return MenuEntry(label=label, run=run)
+            return super().order_menu_entry(order, label, run)
         is_default = order is NameChannelSort
         inline_reset = (
             MenuInlineAction(
@@ -302,7 +303,7 @@ class ChannelMemberOrder(ChannelFilterToggles, SortControlBase[ThreadSort]):
         state = self.visibility_state()
         field = state.field("sidebar.thread_sort")
         if order is not self.order:
-            return MenuEntry(label=label, run=run)
+            return super().order_menu_entry(order, label, run)
         is_inherited = state.is_field_inherited(field)
         inline_reset = (
             MenuInlineAction(
