@@ -17,6 +17,7 @@ from metaclass_registry.mro_dispatch import handles
 from rich.syntax import Syntax
 from rich.text import Text
 from textual.strip import Strip
+from toad.client.rich_text_body import RichTextBody
 from toad.client.row_preparation import MeasuresFragments
 from toad.widgets.rich_line_renderer import (
     LINK_STYLE,
@@ -48,7 +49,6 @@ from toad.markdown_preparation import MarkdownStyleConsole
 from toad.message_rows import WireBody
 from toad.patch import Patch
 from toad.render_backend import ReusableRenderTask
-from toad.rich_preparation import RichTextBody
 
 
 _row_owners = count()

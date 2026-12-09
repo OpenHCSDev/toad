@@ -5,14 +5,13 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
-from functools import partial
 from itertools import accumulate
 from operator import attrgetter
-from typing import ClassVar, Protocol, Self
+from typing import ClassVar, Literal, Protocol, Self
 
 from agent_comms.nominal.declared_family import DeclaredFamily
-from textual.css.types import DockEdge
-from textual.geometry import Offset, Region, Size, Spacing
+
+from toad.geometry import Offset, Region, Size, Spacing
 
 
 class _ControlStyles(Protocol):
@@ -30,7 +29,8 @@ class StyledControl(Protocol):
 class SidebarEdge(DeclaredFamily, affix="SidebarEdge"):
     """An edge owns its native geometry, resize axis and control placement."""
 
-    dock: ClassVar[DockEdge]
+    dock: ClassVar[Literal["top", "right", "bottom", "left"]]
+    """The window edge a frontend docks this bar to."""
     symbol: ClassVar[str]
     sign: ClassVar[int]
     minimum: ClassVar[int]

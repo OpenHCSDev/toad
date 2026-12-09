@@ -17,6 +17,7 @@ from PySide6.QtWidgets import QWidget
 from rich.cells import cell_len
 from rich.style import Style
 from rich.syntax import ANSI_DARK, ANSI_LIGHT
+from toad.client.rich_text_body import RichTextBody, palette_colour
 from ui_theme.colour import require_terminal_palette
 from ui_theme.scheme import ColourScheme, ThemeColour
 
@@ -50,7 +51,6 @@ from toad.patch import (
     PatchRowPainter,
     PatchRows,
 )
-from toad.rich_preparation import RichTextBody, palette_colour
 
 
 class QtLinkMarkup(LinkPresentation[tuple[str, str]]):

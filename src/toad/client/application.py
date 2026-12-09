@@ -28,6 +28,7 @@ from agent_comms.transport.held_ui_profiles import HeldUiProfiles
 from agent_comms.transport.tailnet_buses import PeerBus
 from agent_comms.transport.tailnet_profiles import AskedPeer, HoldingPeerProfile, TailnetProfiles
 from agent_comms.transport.tools.tailnet import CommsTailnetBusesTool, CommsTailnetProfileTool
+from toad.neovim_hosting import HostsNeovim
 from toad.settings_schema import SETTINGS
 from toad.sidebar_arrangement import SidebarLayout
 
@@ -38,7 +39,6 @@ from toad.app_core import CorePrewarm
 from toad.application_lifetime import ApplicationLifetime, ApplicationStart
 from toad.core.link_context_changed import CoreEventStream
 from toad.heap import HEAP
-from toad.neovim_editing import HostsNeovim
 from toad.client import bus_connect
 from toad.client.bus_selection import (
     BusChoice,

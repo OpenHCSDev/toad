@@ -50,7 +50,7 @@ from typing import ClassVar
 from textual import containers, events, on, widgets
 from textual.app import ComposeResult
 from textual.events import Click
-from textual.geometry import Offset
+from toad.geometry import Offset
 from textual.message import Message
 from textual.reactive import reactive
 from textual.worker import WorkerCancelled
@@ -459,8 +459,8 @@ class SidebarEdgeGrip(SidebarResizeGrip, CapturedDrag):
         bar = self.grip_surface
         return bar.placement.side.extent(bar.query_ancestor(Widget).content_size)
 
-    def drag_start(self, event: events.MouseDown) -> None:
-        self.begin_grip(event.screen_offset)
+    def drag_start(self, position: Offset) -> None:
+        self.begin_grip(position)
 
 
 class SideBarToggle(
@@ -512,7 +512,8 @@ class SideBarToggle(
     def set_collapsed(self, collapsed: bool, edge: type[SidebarEdge]) -> None:
         edge.size_toggle(self)
         self.styles.dock = edge.opposite().dock
-        self.offset = edge.control_offset(0 if collapsed else 1)
+        placed = edge.control_offset(0 if collapsed else 1)
+        self.offset = (placed.x, placed.y)
         self.present_toggle(collapsed, edge, self.heading)
 
     def show_toggle(self, text: str, tooltip: str) -> None:
@@ -599,13 +600,13 @@ class SidebarSlider(
             self.refresh()
             self.post_message(self.Changed(self, value))
 
-    def drag_start(self, event: events.MouseDown) -> None:
+    def drag_start(self, position: Offset) -> None:
         # Keep the pressed track's mapping while its width/origin changes.
         self._drag_origin_x = self.region.x
         self._drag_width = self.size.width
         self._drag_reversed = self.reversed
         self.begin_track(self.query_ancestor(SideBar))
-        self.drag_to(event.screen_offset)
+        self.drag_to(position)
 
 class SidebarResizeHandle(
     SidebarEdgeGrip,
@@ -688,8 +689,8 @@ class BandSplitHandle(
         if self.app.sidebar_layout.set_split(bar.placement.side, percent):
             bar.arranged()
 
-    def drag_start(self, event: events.MouseDown) -> None:
-        self._start_point = event.screen_offset
+    def drag_start(self, position: Offset) -> None:
+        self._start_point = position
         self._start_percent = self.drawn_percent
         self._drag_width = self.band_width
 

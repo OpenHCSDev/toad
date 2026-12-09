@@ -27,12 +27,12 @@ from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.planning.command import Command
 from formbridge.key_declarations import InputMode, KeyDeclaration, KeyDeclarationType, TextEntryMode
 from formbridge.operations import OperationKind
-from textual.document._editing import VimMode
 
 from toad.client.pending import ActionRunning, awaited
 from toad.client.platform import host
 from toad.client.transfers import Transfer
 from toad.core.session_requests import SessionMove, SessionNavigate
+from toad.key_modes import ModalKeyMode
 from toad.session_navigation import ChannelsReveal
 
 
@@ -720,14 +720,14 @@ class CycleTabAction(NavigateMenu, WorkspaceKeyAction, declared_name=None):
 class NextTabAction(CycleTabAction):
     """Select the next tab."""
 
-    keys = {VimMode: ("K",)}
+    keys = {ModalKeyMode: ("K",)}
     direction = +1
 
 
 class PreviousTabAction(CycleTabAction):
     """Select the previous tab."""
 
-    keys = {VimMode: ("J",)}
+    keys = {ModalKeyMode: ("J",)}
     direction = -1
 
 
@@ -741,14 +741,14 @@ class VisitedTabAction(NavigateMenu, WorkspaceKeyAction, declared_name=None):
 class VisitedBackAction(VisitedTabAction):
     """Return to the previously visited tab."""
 
-    keys = {VimMode: ("H",)}
+    keys = {ModalKeyMode: ("H",)}
     direction = -1
 
 
 class VisitedForwardAction(VisitedTabAction):
     """Go forward through visited tabs."""
 
-    keys = {VimMode: ("L",)}
+    keys = {ModalKeyMode: ("L",)}
     direction = +1
 
 
@@ -762,14 +762,14 @@ class MoveTabAction(NavigateMenu, WorkspaceKeyAction, declared_name=None):
 class MoveTabLeftAction(MoveTabAction):
     """Move the selected tab left without selecting another tab."""
 
-    keys = {VimMode: ("ctrl+shift+j",)}
+    keys = {ModalKeyMode: ("ctrl+shift+j",)}
     direction = -1
 
 
 class MoveTabRightAction(MoveTabAction):
     """Move the selected tab right without selecting another tab."""
 
-    keys = {VimMode: ("ctrl+shift+k",)}
+    keys = {ModalKeyMode: ("ctrl+shift+k",)}
     direction = +1
 
 

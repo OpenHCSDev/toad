@@ -18,6 +18,7 @@ from textual.view import (
     FocusWithinView,
     WidgetView,
 )
+from toad.key_modes import ModalKeyMode
 from toad.settings_scope import SettingsReader
 from toad.visuals.columns import Columns
 from toad.widget_actions import Activates
@@ -25,13 +26,15 @@ from toad.widget_contracts import TakesInputContract
 from textual.actions import SkipAction
 from textual.app import ComposeResult
 from textual.widget import Widget
-from textual.widgets.text_area import EditingMode, VimMode
+from textual.widgets.text_area import EditingMode
 from toad.neovim_editing import NeovimEditorSurface, NeovimUpdated
 from textual.document._editing import EditingFailure
 from textual.content import Content, Span
 from textual.css.native import DeclaresTheme, NativeDeclaration, Percent, TextVariable, Variable
 from textual.css.scalar import Scalar
 from textual.css.styles import Styles
+from textual.color import TRANSPARENT
+from textual.css._style_properties import Edges
 from textual.geometry import Spacing
 from textual.reactive import Initialize, Required, var
 from textual.widgets import Label, TextArea
@@ -119,7 +122,7 @@ class AgentInfo(
 
     @property
     def padding(self):
-        return self.settings.ui.input.box.agent_info_padding
+        return Spacing(*self.settings.ui.input.box.agent_info_padding)
 
     @property
     def primary_activation(self):
@@ -222,7 +225,7 @@ class PromptLabel(SettingsReader, WidgetView, Label):
 
     @property
     def padding(self):
-        return self.settings.ui.input.box.label_padding
+        return Spacing(*self.settings.ui.input.box.label_padding)
 
     def render(self):
         return self.query_ancestor(Prompt).label_glyph()
@@ -234,16 +237,17 @@ class PromptContainer(TonePaint, SettingsReader, FocusWithinView, containers.Hor
 
     @property
     def margin(self):
-        return self.settings.ui.input.box.frame_margin
+        return Spacing(*self.settings.ui.input.box.frame_margin)
 
     @property
     def padding(self):
-        return self.settings.ui.input.box.frame_padding
+        return Spacing(*self.settings.ui.input.box.frame_padding)
 
     @property
     def border(self):
+        style = self.settings.ui.input.box.border_style
         colour = self.app.colours.colour(PrimaryColour if self.has_focus_within else MutedColour)
-        return self.settings.ui.input.box.frame_border(colour)
+        return Edges(*(((style, colour if style else TRANSPARENT),) * 4))
 
     @on(events.MouseDown)
     def on_mouse_down(self, event: events.MouseUp) -> None:
@@ -601,7 +605,7 @@ class EnterInsertAction(PromptFrameAction):
     """Show the latest prompt, ready for text entry."""
 
     title = "Focus prompt"
-    keys = {VimMode: ("i",)}
+    keys = {ModalKeyMode: ("i",)}
 
     def apply(self, prompt: Prompt) -> None:
         prompt.enter_insert()

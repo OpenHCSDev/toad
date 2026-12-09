@@ -76,7 +76,7 @@ from toad.client.prompt_composer import (
 )
 from toad.client import platform as toad_platform
 from toad.client.condensed_path import home_relative
-from toad.key_modes import KeyMode, Standard
+from toad.key_mode_editing import KeyModeEditing, StandardEditing
 from toad.neovim_editing import NeovimEditing, NeovimEditorSurface
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from toad.qt.composer_keys import _qt_key_to_input
@@ -264,8 +264,8 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtFocusHintSource):
         self._engine_document: DocumentBase = Document("")
         self._cursor_location: Location = (0, 0)
         self._syncing_from_engine = False
-        self._editing_mode: KeyMode = Standard()
-        self._attached_mode: KeyMode | None = None
+        self._editing_mode: KeyModeEditing = StandardEditing()
+        self._attached_mode: KeyModeEditing | None = None
         self._engine_regions: tuple[Selection, ...] = ()
         self._neovim_paint_timer = QTimer(self)
         self._neovim_paint_timer.setSingleShot(True)
@@ -373,12 +373,12 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtFocusHintSource):
         """Modal input follows `ui.key_mode`, the setting Textual's prompt reads: a modal key
         mode (`VimNormal`, `VimInsert`, `VimVisual`) embeds a real Neovim buffer session on
         `QtToadApp.neovim`; `Standard` uses native `QPlainTextEdit` editing."""
-        key_mode = self.composer.settings.ui.key_mode
-        if type(self._editing_mode) is key_mode and self._attached_mode is self._editing_mode:
+        engine = KeyModeEditing.of(self.composer.settings.ui.key_mode)
+        if type(self._editing_mode) is engine and self._attached_mode is self._editing_mode:
             self.sync_cursor_shape()
             return
         self._close_attached_mode()
-        self._editing_mode = key_mode()
+        self._editing_mode = engine()
         self._engine_regions = ()
         self.setExtraSelections([])
         self._ensure_mode_attached()
@@ -410,7 +410,7 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtFocusHintSource):
             self.sync_cursor_shape()
 
     @property
-    def editing_mode(self) -> KeyMode:
+    def editing_mode(self) -> KeyModeEditing:
         """What the info bar's badge and composer actions read: the real `KeyMode` owner."""
         return self._editing_mode
 

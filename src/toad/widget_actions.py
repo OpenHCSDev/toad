@@ -6,25 +6,29 @@ from abc import abstractmethod
 from collections.abc import Callable, Mapping
 from copy import replace
 from dataclasses import dataclass
-from functools import lru_cache, partialmethod
+from functools import cache, lru_cache, partialmethod
 from operator import or_
 from types import MappingProxyType
 from typing import ClassVar, Literal, TypeVar
 
 from agent_comms.nominal.field_codec import FieldCodec, FieldPlan
-from formbridge.key_declarations import DeclaredKey, InputMode, KeyDeclaration, KeyDeclarationType, TextEntryMode, UndecodedKey
+from formbridge.key_declarations import DeclaredKey, InputMode, KeyDeclaration, KeyDeclarationType, KeyInvocation, TextEntryMode, UndecodedKey
 from textual import events, on
 from textual._activation import PrimaryActivation
 from textual._callback import invoke
 from textual.binding import Binding, BindingsMap, CommandBinding, ModeBinding
-from textual.document._editing import EditingMode, VimMode
+from textual.document._editing import EditingMode
 from textual.dom import DOMNode
 from formbridge.hint_keys import HintLabelStyle
 from formbridge.navigation_commands import SelectCursor
 from textual.navigation import MovesCursor, MovesHorizontalCursor
 
 from toad.app_node import ToadNode
-from toad.client.application_actions import DeclaredAction, ReplacesFrameworkAction
+from toad.client.application_actions import ApplicationAction, DeclaredAction, ReplacesFrameworkAction
+from toad.client.hints import ContextHint, HintHostSurface, PrimaryHint
+from toad.key_mode_editing import KeyModeEditing
+from toad.key_modes import KeyMode, ModalKeyMode
+from toad.keymap import KeyInvocationId, KeymapCatalog, KeymapRow, KeymapSource, ScopedClaim
 from toad.core import session_requests
 from toad.widget_contracts import (
     ActivatesContract,
@@ -217,7 +221,8 @@ class ProfileKeys(NativeMethodKeys):
 
     @property
     def key_mode(self) -> type[EditingMode]:
-        return self.app.settings.ui.key_mode
+        """The chosen mode's editing engine, as a focused editor's own mode is."""
+        return KeyModeEditing.of(self.app.settings.ui.key_mode)
 
     @property
     def hint_label_style(self) -> type[HintLabelStyle]:
@@ -502,3 +507,118 @@ class HiddenActions(ActionPresentation,
 class VisibleActions(ActionPresentation,
                      fields=(FieldCodec.field_plan(Binding, "show"),), combine=or_):
     """The selected actions are offered in the footer."""
+
+
+class HintTargetAction(WidgetAction, declared_name=None):
+    """Hint actions available only when the workspace exposes hint targets."""
+
+    def available(self, context: HintHostSurface) -> bool:
+        return context.hints_available()
+
+
+class OpenHintsAction(HintTargetAction):
+    """Show left-click hints."""
+
+    title = PrimaryHint.description
+    keys = {ModalKeyMode: ("f",)}
+
+    def apply(self, context: HintHostSurface) -> object:
+        return context.action_show_hints()
+
+
+class OpenContextHintsAction(HintTargetAction):
+    """Show right-click hints."""
+
+    title = ContextHint.description
+    keys = {ModalKeyMode: ("ctrl+f",)}
+
+    def apply(self, context: HintHostSurface) -> object:
+        return context.action_show_context_hints()
+
+
+class DeclaredKeyScopes(KeymapSource):
+    """The keymap catalog read from Textual's binding machinery: every loaded DOM class's
+    keymap claims, with the application's actions added to each non-modal scope."""
+
+    _modal_scopes: ClassVar[tuple[type[DOMNode], ...]] = ()
+
+    @classmethod
+    def register_modal_scope(cls, scope: type[DOMNode]) -> None:
+        """Declare a native modal base whose subclasses do not inherit application keys."""
+        if scope not in cls._modal_scopes:
+            cls._modal_scopes = (*cls._modal_scopes, scope)
+
+    @classmethod
+    def catalog(cls, modes: tuple[type[KeyMode], ...]) -> KeymapCatalog:
+        """The catalog of the classes declared now: the declarations a frontend has loaded
+        register themselves, and nothing here imports more (a package walk imported every toad
+        module on Qt, `toad.cli` and `click` included, and crashed the phone's DM view). A
+        frontend whose keyed screens open lazily imports them first (`toad.app`). Reading those
+        declarations is a class walk; building their bindings is not, so it runs once per
+        distinct set of declarations."""
+        return cls.of(modes, DOMNode.descendants(), tuple(ApplicationAction.declarations()),
+                      cls._modal_scopes)
+
+    @classmethod
+    @cache
+    def of(
+        cls,
+        modes: tuple[type[KeyMode], ...],
+        contexts: tuple[type[DOMNode], ...],
+        actions: tuple[type[ApplicationAction], ...],
+        modal_scopes: tuple[type[DOMNode], ...] = (),
+    ) -> KeymapCatalog:
+        """The modes' catalogs together: each mode is built once, whichever set asks for it (the
+        editor shows every mode; a conflict check or its message reads one)."""
+        catalogs = tuple(cls.declared(mode, contexts, actions, modal_scopes) for mode in modes)
+        invocations: dict[KeyInvocationId, KeyInvocation] = {}
+        for catalog in catalogs:
+            for reference, invocation in catalog.invocations.items():
+                invocations.setdefault(reference, invocation)
+        return KeymapCatalog(MappingProxyType(invocations), MappingProxyType({
+            mode: scopes for catalog in catalogs for mode, scopes in catalog.scopes.items()
+        }), MappingProxyType({
+            (reference, mode): catalog.default_keys.get((reference, mode), ())
+            for reference in invocations for catalog in catalogs for mode in catalog.scopes
+        }), MappingProxyType({mode: KeymapCatalog.mode_rows(mode, invocations) for mode in modes}))
+
+    @classmethod
+    @cache
+    def declared(
+        cls,
+        mode: type[KeyMode],
+        contexts: tuple[type[DOMNode], ...],
+        actions: tuple[type[ApplicationAction], ...],
+        modal_scopes: tuple[type[DOMNode], ...] = (),
+    ) -> KeymapCatalog:
+        """One mode's catalog, a function of the declarations it is given, so a context or action
+        declared later is a different argument and never a stale answer. Families a context's
+        keymap_claims reads for itself (Menu reads MenuCommand's members) are the members the
+        frontend has loaded."""
+        native_mode = mode.binding_mode()
+        application = tuple(BindingsMap(
+            binding for declaration in actions
+            for binding in DeclaredWidgetActions.exclusive_bindings(declaration, native_mode)
+        ).keymap_claims())
+        owned = [application]
+        for owner in contexts:
+            defaults = owner.keymap_claims(native_mode)
+            if not (modal_scopes and issubclass(owner, modal_scopes)):
+                defaults = (*defaults, *application)
+            owned.append(defaults)
+        invocations: dict[KeyInvocationId, KeyInvocation] = {}
+        keys: dict[KeyInvocationId, dict[str, None]] = {}
+        scoped: list[tuple[ScopedClaim, ...]] = []
+        for defaults in owned:
+            claims: list[ScopedClaim] = []
+            for claim in defaults:
+                reference = KeyInvocationId(claim.invocation.key_identity())
+                invocations.setdefault(reference, claim.invocation)
+                claims.append(ScopedClaim(KeymapRow(reference, mode), claim.keys))
+                for key in claim.keys:
+                    keys.setdefault(reference, {})[key] = None
+            scoped.append(tuple(claims))
+        return KeymapCatalog(MappingProxyType(invocations), MappingProxyType({mode: tuple(scoped)}),
+                             MappingProxyType({(reference, mode): tuple(keys.get(reference, ()))
+                                               for reference in invocations}),
+                             MappingProxyType({mode: KeymapCatalog.mode_rows(mode, invocations)}))

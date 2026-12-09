@@ -52,7 +52,6 @@ from toad.widgets.file_viewer import ImageViewer
 from toad.launch_binding import AgentBinding
 from toad.launch_opening import LaunchOpening, NoLaunchOpening
 from toad.native_style import TransparentBackground
-from toad.neovim_editing import HostsNeovim
 from formbridge.forms.declared_fields import DeclaredField
 from toad.setting_declarations import Effect
 from toad.render_backend import Renderer, RenderTask

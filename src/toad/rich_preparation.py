@@ -7,8 +7,9 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from io import StringIO
-from typing import TYPE_CHECKING, Literal
+from typing import Literal
 
+from rich.cells import cell_len
 from rich.console import Console, ConsoleOptions, JustifyMethod, RenderableType
 from rich.segment import Segment
 from rich.style import Style
@@ -25,48 +26,10 @@ from textual.selection import Selection
 from textual.visual import RenderOptions
 from textual.text_format import TextFormat, TextFormatSnapshot
 from toad.colour_ink import ColourInk
-from toad.client.line_blocks import (
-    LineBlock,
-    LineRole,
-    MutedRole,
-    TextSelectionSource,
-    ToolOutputRole,
-)
+from toad.client.line_blocks import TextSelectionSource
 
-if TYPE_CHECKING:
-    from textual.app import App
 
 RichColorSystem = Literal["auto", "standard", "256", "truecolor", "windows"]
-
-
-@dataclass(frozen=True)
-class RichTextBody(LineBlock):
-    """Decoded terminal text retains its spans in the shared line renderer."""
-
-    content: Text
-    role: type[LineRole] = ToolOutputRole
-    bar: type[LineRole] = MutedRole
-
-    @property
-    def selection_text(self) -> str:
-        return self.content.plain
-
-    @property
-    def segments(self) -> tuple[Segment, ...]:
-        """The decoded output as styled runs, its own line breaks kept, for a frontend that
-        lays text out itself rather than through a Rich console."""
-        return tuple(self.content.render(Console(file=StringIO(), force_terminal=True, width=10_000), end=""))
-
-
-def palette_colour(style: Style, ansi) -> str | None:
-    """A Rich style's foreground as the theme's terminal palette draws it: an ANSI number in
-    `ansi`, a true colour as written; None when the style keeps the default colour."""
-    colour = style.color
-    if colour is not None and colour.number is not None and colour.number < len(ansi):
-        return ansi[colour.number].hex
-    if colour is not None and colour.triplet is not None:
-        return colour.triplet.hex
-    return None
 
 
 def _rebuild_style(values: tuple[object, ...]) -> Style:
@@ -219,7 +182,7 @@ class SyntaxPalette:
     dark: bool
 
     @classmethod
-    def of(cls, app: App) -> SyntaxPalette:
+    def of(cls, app) -> SyntaxPalette:
         """The palette under any Textual app's current theme; its ink keys prepared syntax."""
         return cls(ColourInk.of(app), app.current_theme.dark)
 
@@ -275,7 +238,6 @@ class PreparedRichContent(TextSelectionSource):
             strip = self.lines[y] if 0 <= y < len(self.lines) else Strip.blank(self.width)
             span = selection.get_span(y) if selection is not None else None
             if span is not None:
-                from rich.cells import cell_len
                 first, last = span
                 first = cell_len(strip.text[:first])
                 last = strip.cell_length if last == -1 else cell_len(strip.text[:last])
