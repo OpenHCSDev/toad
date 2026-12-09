@@ -17,7 +17,6 @@ from agent_comms.execution.acp_extension import InputStartedUpdate, QueueItem
 
 from formbridge.operations import OperationKind
 from agent_comms.errors import (
-    CommittedMessageError,
     HumanSendError,
     HumanSendRefusedError,
     RelationViolationError,
@@ -26,6 +25,7 @@ from agent_comms.errors import (
 from agent_comms.messaging.delivery_failure import delivery_failure
 from agent_comms.messaging.message_files import FileUpload
 from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.messaging.messages import CommittedMessageError
 
 from toad.client.connection import Observing
 from toad.client.input_decision import InputAccepted, InputDecision, InputRefused
