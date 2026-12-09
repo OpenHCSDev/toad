@@ -6,17 +6,16 @@ from textual.app import ComposeResult
 from textual.containers import VerticalGroup
 
 from toad.block_navigation import CategorizedBlock, SeparatedBlock
-from toad.commit_claims import CommitParticipant, OutgoingMessageClaim
-from toad.message_rows import LiveMessageClock, MessageRow
 from toad.client.notification_status import (
     CheckedNotifications,
     MessageQueueEntry,
     NotificationStatus,
 )
+from toad.commit_claims import CommitParticipant, OutgoingMessageClaim
+from toad.message_rows import LiveMessageClock, MessageRow
 from toad.response_delivery import ResponseDelivery
 from toad.widgets.agent_response import AgentResponse
 from toad.widgets.linked_rows import MessageRowBlock
-from toad.widgets.message_divider import MessageRowDivider
 from toad.widgets.message_notifications import MessageNotifications
 from toad.widgets.message_row_owner import MessageRowOwner
 
@@ -28,7 +27,10 @@ class OutgoingMessage(MessageRowOwner, MessageRowBlock, CommitParticipant, Separ
         self.message_row = row
         self.binding = binding
         self.request = request
-        self.message_dividers = (MessageRowDivider(row, clock=LiveMessageClock()),) if show_header else ()
+        self.response = AgentResponse(publication.message.text,
+                                      delivery=ResponseDelivery.from_route(row.route),
+                                      headers=(row,) if show_header else (), clock=LiveMessageClock())
+        self.headed_body = self.response.body
 
     @property
     def commit_claim(self):
@@ -39,7 +41,7 @@ class OutgoingMessage(MessageRowOwner, MessageRowBlock, CommitParticipant, Separ
         return self.publication.message.source
 
     def notification_targets(self):
-        return (self,) if self.message_dividers and self.display else ()
+        return (self,) if self.headed_body.headers and self.display else ()
 
     def queue_entries(self) -> tuple[MessageQueueEntry, ...]:
         return (MessageQueueEntry(self.message_reference, self.query_one(MessageNotifications).status),)
@@ -64,10 +66,6 @@ class OutgoingMessage(MessageRowOwner, MessageRowBlock, CommitParticipant, Separ
         return OutboundCategory
 
     def compose(self) -> ComposeResult:
-        message = self.publication.message
-        yield from self.message_dividers
-        yield AgentResponse(message.text,
-                            delivery=ResponseDelivery.from_route(self.message_row.route),
-                            clock=LiveMessageClock())
-        if self.message_dividers:
+        yield self.response
+        if self.headed_body.headers:
             yield MessageNotifications()

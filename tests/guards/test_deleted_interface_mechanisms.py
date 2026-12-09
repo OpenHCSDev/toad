@@ -57,12 +57,6 @@ def test_a_bus_message_has_one_row_drawing_and_links_open_in_one_place():
                 declared.setdefault(node.name, []).append(path.relative_to(ROOT).as_posix())
     # One class says how a link opens; no view or widget keeps actions of its own for it.
     assert declared['OpensLinks'] == ['widgets/linked_rows.py']
-    from toad.widgets.message_divider import MessageDivider
-    from toad.widgets.linked_rows import OpensLinks
-
-    # The live rule draws the block saved history draws; it has no drawing of its own.
-    assert 'render' not in vars(MessageDivider) and issubclass(MessageDivider, OpensLinks)
-
     # The message owns its menu and one class runs it: a view has no open actions or menu entries of its own.
     for name, home in (('open_link', 'link_opening.py'), ('opens', 'project_link.py')):
         assert declared[name] == [home], (name, declared[name])
