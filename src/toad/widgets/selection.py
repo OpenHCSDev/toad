@@ -6,7 +6,6 @@ Hover is an input to those owners, never another independently rendered state.
 
 from typing import ClassVar
 
-from rich.segment import Segment
 from rich.style import Style
 from textual import events, on
 from textual.content import Content
@@ -140,14 +139,6 @@ class HoverSelection(UntintedTonePaint):
     @property
     def paint_text_style(self):
         return self.highlighted_text_style if self.paint_highlighted else None
-
-    def highlight_ink(self, line: Strip) -> Strip:
-        """A highlighted line's ink over every segment's own colour: a name, a muted detail or a
-        badge left in its resting colour is unreadable on the highlight."""
-        if not self.paint_highlighted or self.highlight_foreground is None:
-            return line
-        ink = Style(color=self.app.colours.colour(self.highlight_foreground).rich_color)
-        return Strip(Segment.apply_style(list(line), post_style=ink), line.cell_length)
 
     def watch_mouse_hover(self):
         self.refresh_paint()

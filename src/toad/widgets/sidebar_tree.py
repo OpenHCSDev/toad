@@ -38,6 +38,7 @@ from textual._activation import (
     ContextActivation,
     PrimaryActivation,
 )
+from rich.segment import Segment
 from rich.style import Style
 from textual.content import Content
 from textual.style import Style as TextualStyle
@@ -56,6 +57,7 @@ from toad.widgets.side_bar import SideBar, SidebarVisibilityObserver
 from toad.client.sidebar_filter import SidebarFilter
 from textual import on
 from ui_theme.effects import NEW_MESSAGE
+from ui_theme.scheme import BlockCursorForegroundColour, ThemeColour
 
 from toad.widgets.selection import HoverSelection, ViewLabel
 from toad.core_event_carrier import CoreEventReceiver
@@ -709,6 +711,15 @@ class CommsRow(
     """One interactive row: a channel or a thread."""
 
     text_fades = (NEW_MESSAGE,)
+    highlight_foreground: ClassVar[type[ThemeColour]] = BlockCursorForegroundColour
+
+    def highlight_ink(self, line: Strip) -> Strip:
+        """A highlighted row's ink over every segment's own colour: a name, a muted detail or a
+        badge left in its resting colour is unreadable on the highlight."""
+        if not self.paint_highlighted:
+            return line
+        ink = Style(color=self.app.colours.colour(self.highlight_foreground).rich_color)
+        return Strip(Segment.apply_style(list(line), post_style=ink), line.cell_length)
 
     def show_menu(self, sidebar: TargetTree, offset: Offset) -> None:
         sidebar.show_row_menu(self, offset)
