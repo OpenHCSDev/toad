@@ -5,6 +5,7 @@ from functools import cached_property
 
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
 from toad.settings_schema import SETTINGS
+from toad.setting_choices import NavigationCarrier, NavigationControlsRow
 from toad.sidebar_arrangement import SidebarLayout
 from toad.layout_preferences import FollowsLayoutPreferences
 from toad.widgets.sidebar_chrome import (
@@ -417,16 +418,22 @@ class ThreeRowHeight:
         self.styles.height = 3
 
 
-class NavigationControlsCarrier:
-    """A bar that can carry the menu and history arrows: the tab bar and every sidebar build
-    their own copy, and the settings pick which one shows (`NavigationControlsBar.carrier`)."""
+class NavigationControlsCarrier(NavigationCarrier, Widget):
+    """A bar that carries its own copy of the menu and history arrows; the settings pick which
+    copy shows (`NavigationControlsBar.carrier`)."""
 
     @cached_property
     def navigation_controls(self) -> TabHistoryControls:
         return TabHistoryControls(self)
 
+    @property
+    def navigation_row(self) -> Widget:
+        """The row the controls share: the bar itself unless it builds a dedicated row."""
+        return self
+
 
 class TabHistoryControls(
+    NavigationControlsRow,
     FollowsLayoutPreferences,
     ThreeRowHeight,
     AutoWidth,
@@ -438,9 +445,19 @@ class TabHistoryControls(
     """The menu and history arrows. The tab bar and every sidebar carry a copy; the one on
     the bar the settings choose shows (`NavigationControlsBar.carrier`), at the chosen end."""
 
-    def __init__(self, carrier: Widget) -> None:
+    def __init__(self, carrier: NavigationControlsCarrier) -> None:
         super().__init__()
         self.carrier = carrier
+
+    def move_to_start(self) -> None:
+        row = self.carrier.navigation_row
+        if row.children[0] is not self:
+            row.move_child(self, before=0)
+
+    def move_to_end(self) -> None:
+        row = self.carrier.navigation_row
+        if row.children[-1] is not self:
+            row.move_child(self, after=len(row.children) - 1)
 
     def compose(self) -> ComposeResult:
         yield MainMenuButton()
@@ -845,6 +862,11 @@ class SideBar(
         self.panels_viewport: SidebarViewport = SidebarViewport()
         self.layout_controls = SidebarControls()
         self.shell_lead, self.shell_tail = self.lead_parts(), self.tail_parts()
+
+    @property
+    def navigation_row(self) -> Widget:
+        """A sidebar's controls share the search box's row."""
+        return self.search_row
 
     def lead_parts(self) -> tuple[Widget, ...]:
         """Widgets above the search box: none, unless a sidebar shows more while it holds the

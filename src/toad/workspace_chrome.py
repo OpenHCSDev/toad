@@ -23,7 +23,8 @@ from toad.layout_preferences import FollowsLayoutPreferences
 from toad.session_presentation import NativeSessionSurface
 from toad.session_scope import SessionScope
 from toad.sidebar_layout import SidebarChromeArrangement
-from toad.sidebar_placement import SidebarEdge
+from toad.setting_choices import NavigationCarrier, NavigationCarriers
+from toad.sidebar_placement import SidebarEdge, SidebarPlacement
 
 
 class WorkspaceHeader(NavigationControlsCarrier, FollowsLayoutPreferences, TonePaint, WidgetView, Horizontal):
@@ -46,7 +47,9 @@ class WorkspaceBody(Horizontal):
     """The row the sidebars and the session share, between the navigation bar and the footer."""
 
 
-class WorkspaceChrome(SidebarChromeArrangement[SideBar], VerticalLayout):
+class WorkspaceChrome(NavigationCarriers, SidebarChromeArrangement[SideBar], VerticalLayout):
+    navigation: WorkspaceHeader
+
     @property
     def sidebar_layout(self) -> SidebarLayout:
         return self.app.sidebar_layout
@@ -63,6 +66,11 @@ class WorkspaceChrome(SidebarChromeArrangement[SideBar], VerticalLayout):
         source = self.app.workspace_sessions.source
         return tuple(bar for bar in (self.channels, *source.sidebars())
                      if bar.presentation_visible)
+
+    def sidebar_carrier(self, placement: type[SidebarPlacement]) -> NavigationCarrier:
+        return next((bar for bar in self.presented_sidebars()
+                     if bar.placement_identity is placement and not bar.collapsed
+                     and bar.panels_loaded), self.navigation)
 
     def toggle_sidebar(self, side: type[SidebarEdge]) -> None:
         bars = tuple(bar for bar in self.presented_sidebars()
