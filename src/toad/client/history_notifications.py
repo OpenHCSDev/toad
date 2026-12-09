@@ -194,6 +194,10 @@ class SourceNotifications:
     notification_view: HistoryNotifications
 
     @abstractmethod
+    def visible_fragments(self) -> tuple[HistoryFragment, ...]:
+        """The fragments on screen; each history (`LineHistory`, `QtConversationHistory`) says."""
+
+    @abstractmethod
     def _show(self, changes: list[tuple[HistoryFragment, Shown]]) -> Awaitable[None]:
         """Draw each fragment as it is now shown."""
 
