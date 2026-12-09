@@ -467,12 +467,12 @@ def test_a_name_wave_answers_its_cells_only_while_it_runs():
             return self.running
 
         def wave_cells(self):
-            return (2, 5)
+            return ((2, 5),)
 
     line = Line()
-    assert line.wave_span() is None
+    assert line.wave_span() == ()
     line.running = True
-    assert line.wave_span() == (2, 5)
+    assert line.wave_span() == ((2, 5),)
 
 
 def test_a_view_returns_to_the_direct_conversation_it_last_opened_in_both_frontends():
