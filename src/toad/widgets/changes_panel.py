@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from agent_comms.transport.request import CoreAccess
 from pathlib import Path
 
 from agent_comms.projects.checkout_changes_wire import (
@@ -47,10 +48,8 @@ class ChangesPanel(ChangesPanelView, SidebarPanelWidget, Vertical):
             yield Button("Remove WT", id="changes-remove-wt")
         yield Static("", id="changes-status")
 
-    def _core(self) -> object | None:
-        access = self.app.coordination_access
-        current = access.open_current()
-        return current.core if current is not None else None
+    def _core(self) -> CoreAccess:
+        return self.app.coordination_access.open_current().core
 
     @on(Show)
     def _on_show(self) -> None:

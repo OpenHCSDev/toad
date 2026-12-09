@@ -8,6 +8,7 @@ and jumping to the matched channel or DM conversation live in one place.
 from __future__ import annotations
 
 import asyncio
+from agent_comms.transport.request import CoreAccess
 from collections.abc import Callable
 import inspect
 
@@ -31,9 +32,9 @@ class MessageSearchView:
         self._hits: tuple[MessageSearchHit, ...] = ()
 
     @staticmethod
-    def active_core(app) -> object | None:
-        current = app.coordination_access.open_current()
-        return current.core if current is not None else None
+    def active_core(app) -> CoreAccess:
+        """The current bus's Core; a failed observation raises its failure here."""
+        return app.coordination_access.open_current().core
 
     @property
     def search_target(self) -> str:
@@ -82,7 +83,7 @@ class MessageSearchView:
     async def execute_search(
         self,
         query: str,
-        core_getter: Callable[[], object | None],
+        core_getter: Callable[[], CoreAccess],
         run_thread: Callable,
     ) -> MessageSearchResult | None:
         cleaned = query.strip()
@@ -93,9 +94,6 @@ class MessageSearchView:
             )
             return None
         core = core_getter()
-        if core is None:
-            self.present_search_error("No active bus connection.")
-            return None
         try:
             result = await run_thread(core.call, self.search_request(cleaned))
         except Exception as error:

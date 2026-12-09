@@ -8,6 +8,7 @@ color-coded unified diff view, and Commit / Push / Open PR actions wired directl
 from __future__ import annotations
 
 import asyncio
+from agent_comms.transport.request import CoreAccess
 from functools import partial
 from pathlib import Path
 
@@ -202,12 +203,11 @@ class QtChangesPanel(ThreadSidebarPanelBody, ChangesPanelView, QWidget):
         )
         self._highlighter.apply_theme()
 
-    def _core(self) -> object | None:
+    def _core(self) -> CoreAccess:
         access = self._app.coordination_access
         if self._view is not None and self._view.coordination_root:
             return access.observing(self._view.coordination_root).core
-        current = access.open_current()
-        return current.core if current is not None else None
+        return access.open_current().core
 
     def _spawn(self, coro) -> None:
         task = asyncio.ensure_future(coro)
