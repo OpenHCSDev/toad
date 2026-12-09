@@ -10,7 +10,6 @@ from textual.content import Content
 
 from textual import on
 from textual import events
-from textual.css.query import NoMatches
 from textual.message import Message
 from textual.reactive import reactive
 from textual.selection import Selection
@@ -19,7 +18,6 @@ from textual.visual import Visual
 from textual.geometry import Size
 from formbridge.key_declarations import NativeTextKeys
 from textual.scroll_view import ScrollView
-from textual.widget import Widget
 from textual._paint_state import PaintState
 from textual.strip import Strip
 from textual.timer import Timer
@@ -29,10 +27,6 @@ from toad import ansi
 
 # Time required to double tab escape
 ESCAPE_TAP_DURATION = 400 / 1000
-
-
-class TerminalShellHost(Widget):
-    """Contract base for the conversation ancestor owning a terminal's shell process."""
 
 
 class Terminal(NativeTextKeys, ConversationBlock, TerminalStateProjection, ScrollView, can_focus=True):
@@ -213,12 +207,7 @@ Tap escape *twice* to exit.
         self.refresh()
 
     def resize_process(self, width: int, height: int) -> None:
-        try:
-            host = self.query_ancestor(TerminalShellHost)
-        except NoMatches:
-            pass
-        else:
-            host.shell.update_size(width, height)
+        """A terminal with no process behind it has nothing to resize."""
 
 
     @on(events.Mount)

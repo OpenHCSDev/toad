@@ -10,6 +10,7 @@ from support.agents import peer
 from toad.launch_binding import AgentAttached
 from toad.prompt_actions import CompleteAction
 from toad.widgets.prompt import Prompt, PromptTextArea
+from toad.widgets.shell_terminal import ShellTerminal
 
 
 async def test_shell_mode_runs_one_command_then_returns_to_agent_input(workspace):
@@ -59,9 +60,8 @@ async def test_the_remapped_interrupt_stops_the_running_shell_without_quitting(w
         program = "import time; print(chr(10) + 'SHELL_INTERRUPT_READY', flush=True); time.sleep(30)"
         await ui.type(f"{shlex.quote(sys.executable)} -c {shlex.quote(program)}")
         await ui.press("enter")
-        await ui.until(lambda: bool(view.terminal_action_state), why="the live shell to accept interruption")
-        terminal = view._terminal
-        assert terminal is not None
+        await ui.until(lambda: view.has_live_terminal, why="the live shell to accept interruption")
+        terminal = view.query(ShellTerminal).last()
         await ui.until(lambda: any(line.content.plain.strip() == "SHELL_INTERRUPT_READY"
                                    for line in terminal.state.buffer.lines),
                        why="the child process to write its ready line")

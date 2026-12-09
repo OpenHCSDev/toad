@@ -5,9 +5,7 @@ import io
 import os.path
 import shlex
 from abc import abstractmethod
-from contextlib import suppress
 from functools import cached_property, partial
-from itertools import filterfalse
 from operator import attrgetter
 from pathlib import Path
 from time import monotonic, time
@@ -136,7 +134,6 @@ from toad.session_observation import (
 )
 from toad.session_scope import SessionScope
 from toad.thread_identity import SessionIdentity
-from toad.shell import Shell
 from toad.client.commands import AgentConversationCommands
 from toad.screens.team import TeamPage
 from toad.transcript_publication import (
@@ -171,7 +168,8 @@ from toad.widgets.prompt import Prompt
 from toad.widgets.session_details import OperationalSessionDetails, SessionDetails
 from toad.widgets.shell_terminal import ShellTerminal
 from toad.widgets.splash_text import ThreadLoading
-from toad.widgets.terminal import Terminal, TerminalShellHost
+from toad.widgets.terminal import Terminal
+from toad.widgets.terminal_shell_host import TerminalShellHost
 from toad.widgets.terminal_tool import TerminalTool
 from toad.widgets.throbber import AboveThrobber
 from toad.widgets.transcript_history import JumpToLatest, TranscriptHistory
@@ -486,8 +484,6 @@ class ConversationSessionBinding(
 
     working_directory: var[str] = var("")
 
-    _shell: var[Shell | None] = var(None)
-
     agent_binding: var[AgentConnection] = var(NoAgentConnection, bindings=True)
     agent_info: var[Content] = var(Content())
     model_history_scope = var("")
@@ -570,8 +566,6 @@ class ConversationSessionBinding(
         self._agent_fail = False
         self._mouse_down_offset: Offset | None = None
 
-        self._focusable_terminals: list[Terminal] = []
-
         self.project_data_path = paths.get_project_data(project_path)
         self.input_histories = InputHistories(
             self.project_data_path,
@@ -581,11 +575,9 @@ class ConversationSessionBinding(
         )
 
         self.session_clock: SessionClock = NotStarted()
-        self._terminal_count = 0
         self._require_check_prune = False
 
         self._turn_count = 0
-        self._shell_count = 0
 
         self._initial_prompt = initial_prompt
         self._native_agent_started_here = False
@@ -954,10 +946,7 @@ class Conversation(
         self.working_directory = str(path)
         self.project_data_path = paths.get_project_data(path)
         self.input_histories.bind_project(self.project_data_path)
-        if self._shell is not None and not self._shell.is_finished:
-            with suppress(TimeoutError):
-                async with asyncio.timeout(2):
-                    await self._shell.change_directory(str(path))
+        await self.change_shell_directory(str(path))
         await self.agent_binding.project_changed(path.path)
 
     def sync_working(self) -> None:
@@ -1037,33 +1026,6 @@ class Conversation(
             yield self.goal_bar
             yield prompt
 
-    @property
-    def _terminal(self) -> Terminal | None:
-        """Return the last focusable terminal, if there is one.
-
-        Returns:
-            A focusable (non finalized) terminal.
-        """
-        # Terminals should be removed in response to the Terminal.FInalized message
-        # This is a bit of a sanity check
-        self._focusable_terminals[:] = list(
-            filterfalse(attrgetter("is_finalized"), self._focusable_terminals)
-        )
-
-        for terminal in reversed(self._focusable_terminals):
-            if terminal.display:
-                return terminal
-        return None
-
-    def add_focusable_terminal(self, terminal: Terminal) -> None:
-        """Add a focusable terminal.
-
-        Args:
-            terminal: Terminal instance.
-        """
-        if not terminal.is_finalized:
-            self._focusable_terminals.append(terminal)
-
     @on(ShellTerminal.Interrupt)
     async def on_shell_terminal_terminate(self, event: ShellTerminal.Terminate) -> None:
         if not event.terminal.is_finalized:
@@ -1078,12 +1040,7 @@ class Conversation(
 
     @on(Terminal.Finalized)
     def on_terminal_finalized(self, event: Terminal.Finalized) -> None:
-        """Terminal was finalized, so we can remove it from the list."""
-        try:
-            self._focusable_terminals.remove(event.terminal)
-        except ValueError:
-            pass
-
+        """A finished command may have changed the project's files."""
         self.check_directory()
 
     @on(Terminal.LongRunning)
@@ -1117,20 +1074,6 @@ class Conversation(
     def on_flash(self, event: messages.Flash) -> None:
         event.stop()
         self.feedback.flash(event.content, duration=event.duration, style=event.style)
-
-    @property
-    def terminal_action_state(self) -> bool | None:
-        return None if self._terminal is None else True
-
-    def focus_terminal(self) -> None:
-        if (terminal := self._terminal) is not None:
-            terminal.focus()
-
-    async def interrupt_shell(self) -> None:
-        """Menu and keyboard interruption share the live terminal's eligibility."""
-        if self.terminal_action_state:
-            await self.shell.interrupt()
-            self.flash_success("Command interrupted")
 
     @property
     def cursor_block(self) -> ConversationEntry | AbsentEntry:
@@ -1296,7 +1239,7 @@ class Conversation(
 
     @handles(CurrentWorkingDirectoryChanged)
     def on_current_working_directory_changed(self, event: CurrentWorkingDirectoryChanged) -> None:
-        if self._shell is None or self._shell.pending_directory is None:
+        if not self.shell_directory_pending:
             self.working_directory = str(Path(event.path).resolve().absolute())
 
     @on(TerminalTool.Projection)
@@ -1813,82 +1756,9 @@ class Conversation(
 
         self.call_later(self.window.anchor)
 
-    async def new_terminal(self) -> ShellTerminal:
-        """Create a new interactive Terminal.
-
-        Args:
-            width: Initial width of the terminal.
-            display: Initial display.
-
-        Returns:
-            A new (mounted) Terminal widget.
-        """
-
-        if (terminal := self._terminal) is not None:
-            if terminal.state.buffer.is_blank:
-                terminal.finalize()
-                await terminal.remove()
-
-        self._terminal_count += 1
-
-        terminal_width, terminal_height = self.get_terminal_dimensions()
-        terminal = ShellTerminal(
-            name=f"terminal #{self._terminal_count}",
-            size=(terminal_width, terminal_height),
-            get_terminal_dimensions=self.get_terminal_dimensions,
-        )
-
-        terminal.display = False
-        terminal = await self.post(terminal)
-        self.add_focusable_terminal(terminal)
-        self.refresh_bindings()
-        return terminal
-
-    def get_terminal_dimensions(self) -> tuple[int, int]:
-        """Get the default dimensions of new terminals.
-
-        Returns:
-            Tuple of (WIDTH, HEIGHT)
-        """
-        terminal_width = max(
-            16,
-            (self.window.size.width - 2 - self.window.styles.scrollbar_size_vertical),
-        )
-        terminal_height = max(8, self.window.scrollable_content_region.height)
-        return terminal_width, terminal_height
-
-    @property
-    def shell(self) -> Shell:
-        """A Shell instance."""
-
-        if self._shell is None or self._shell.is_finished:
-
-            shell_command = self.app.settings.shell.command
-            shell_start = self.app.settings.shell.command_start
-            shell_directory = self.working_directory
-            self._shell = Shell(
-                shell_directory,
-                terminal_size=self.get_terminal_dimensions(),
-                shell=shell_command,
-                start=shell_start,
-            )
-            self._shell.start(AttachedSurfaceBinding(self, self._shell.events))
-        return self._shell
-
     def record_shell_input(self, command: str) -> None:
         """Append a sent shell command to this conversation's shell history, off the pump."""
         InputHistoryRecord.run_on(self, partial(self.input_histories.shell.record, command))
-
-    async def post_shell(self, command: str) -> None:
-        """Post a command to the shell.
-
-        Args:
-            command: Command to execute.
-        """
-        if command.strip():
-            self._shell_count += 1
-            width, height = self.get_terminal_dimensions()
-            await self.shell.send(command, width, height)
 
     def move_cursor(self, direction: CursorDirection) -> None:
         self.navigation.move(direction)
