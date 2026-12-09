@@ -135,7 +135,7 @@ class ShallowCopiedValue(PreparedValue[ResultT]):
 @dataclass(frozen=True, slots=True)
 class DirectValue(PreparedValue[ResultT]):
     """A one-shot result the caller owns outright: not cached across consumers, so no
-    deepcopy at delivery (`PreparationStorage.retain_result` is False). Delivering it
+    deepcopy at delivery (one-shot ``PreparationStorage``). Delivering it
     directly avoids a gratuitous `asyncio.to_thread` hop (and CPython GIL contention with
     the GUI thread) just to return an already-owned reference."""
 

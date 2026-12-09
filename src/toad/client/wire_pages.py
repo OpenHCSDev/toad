@@ -47,6 +47,7 @@ from toad.client.message_file_links import PageFiles
 from toad.client.prepared_page import DrawnPage, PreparedTranscriptPage
 from toad.client.prepared_pages import (
     ReplaceablePageSource,
+    RetainedPageWork,
     SavedHistory,
     SourceObservation,
     SourcePageWork,
@@ -64,6 +65,7 @@ from toad.core.projection import MroProjection
 from toad.message_rows import MessageRow, WireMessageStyle
 from toad.submission_queue import BusQueueSource
 from toad.target_commands import TargetContext
+from toad.work_preparation import PreparationScope
 
 
 @dataclass(frozen=True)
@@ -83,8 +85,12 @@ class WireCut(ABC):
 
     # Whether a page read from this cut depends on how far the bus has grown.
     bounded: ClassVar[bool]
-    # Whether a page read from this cut is kept for the next reader of the same page.
-    kept: ClassVar[bool]
+
+    def page_work(
+        self, scope: PreparationScope, loader: WireSource, through: WireCut, request: PageRequest,
+    ) -> WirePageWork:
+        """Build the work reading a page from this cut; fixed cuts retain their prepared pages."""
+        return RetainedWirePageWork(scope, loader, through, request)
 
 
 @dataclass(frozen=True)
@@ -92,7 +98,6 @@ class BeforeMessage(WireCut):
     """Just before the message Core's cursor names; earlier messages never change."""
 
     bounded = False
-    kept = True
 
 
 @dataclass(frozen=True)
@@ -100,7 +105,6 @@ class AfterMessage(WireCut):
     """Just after the message Core's cursor names."""
 
     bounded = True
-    kept = True
 
     def accepts(self, current: MessagePage, incoming: MessagePage) -> bool:
         return incoming.same_display(current)
@@ -123,7 +127,11 @@ class AfterSequence(AfterMessage):
     """
 
     cursor: LiveCursor
-    kept = False
+
+    def page_work(
+        self, scope: PreparationScope, loader: WireSource, through: WireCut, request: PageRequest,
+    ) -> WirePageWork:
+        return WirePageWork(scope, loader, through, request)
 
     def older(self) -> OlderTraversal:
         return OlderTraversal(LiveCursor(self.cursor.sequence + 1))
@@ -359,10 +367,6 @@ class GrowingWireObservation(WireObservation):
 class WirePageWork(SourcePageWork[WireCut]):
     """Read one wire page off the UI thread; `loader` is the WireSource."""
 
-    @property
-    def retain_result(self) -> bool:
-        return self.request.cursor.kept
-
     def _read_and_finish(self, key):
         prepared = self.loader.read(self.request, self.through)
         return self.finish_result(key, prepared)
@@ -372,6 +376,11 @@ class WirePageWork(SourcePageWork[WireCut]):
         if self.scope.closed:
             raise asyncio.CancelledError
         return result
+
+
+@dataclass(frozen=True)
+class RetainedWirePageWork(RetainedPageWork[WireCut], WirePageWork):
+    """Wire page read retained in PreparationRuntime for reuse by later readers."""
 
 
 @dataclass(frozen=True)
@@ -395,7 +404,7 @@ class WirePageBuffer(SavedHistory):
 
     def read_task(self, request: PageRequest) -> WirePageWork:
         """WireSource prepares its fragments; wire work needs no transcript renderer."""
-        return WirePageWork(self.scope, self.loader, self.through, request)
+        return request.cursor.page_work(self.scope, self.loader, self.through, request)
 
     def __init__(self, *args, revision: ConversationObservation, **kwargs):
         super().__init__(*args, **kwargs)
