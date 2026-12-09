@@ -19,9 +19,23 @@ from agent_comms.registry.relationships import (
 from toad.client.menu_entry import MenuEntry
 from toad.client.panel_source import PanelSource
 from toad.client.relationship_row_menu import entry_target
+from agent_comms.registry.relationship_store import RelationshipEntryPresenter
 
 
 @dataclass
+
+class ShadowEligibility(RelationshipEntryPresenter[bool]):
+    """Only a live thread whose role runs work can be shadowed."""
+
+    def person(self, entry, person) -> bool:
+        return bool(person.thread.role.executor(person.thread))
+
+    def named(self, entry) -> bool:
+        return False
+
+    def unavailable(self, entry) -> bool:
+        return False
+
 class RelationshipTreeState:
     expanded: dict[type, bool] = field(default_factory=dict)
     selected: tuple[type, tuple[str, str]] | None = None
@@ -164,10 +178,7 @@ class RelationshipPanel(PanelSource):
 
     @staticmethod
     def _can_shadow_entry(snapshot: ThreadCommsSnapshot, entry: RelationshipEntry) -> bool:
-        if not entry.available or entry.kind != "thread" or entry.target == snapshot.owner:
-            return False
-        person = entry.person
-        return person is not None and bool(person.thread.role.executor(person.thread))
+        return entry.target != snapshot.owner and entry.present(ShadowEligibility())
 
     @classmethod
     def _shadow_toggle(

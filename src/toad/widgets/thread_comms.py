@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-import asyncio
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+from agent_comms.registry.relationship_store import RelationshipEntryPresenter
+
 from collections.abc import Callable
 
 from agent_comms.messaging.display_order import ThreadSort
@@ -27,7 +31,6 @@ from textual.widgets import Static
 from toad.category_filter import CategoryFilterView
 from toad.client.connection import Observing
 from toad.client.coordination_panel import CoordinationStateReport, CoordinationStatusView
-from toad.client.menu_entry import MenuEntry
 from toad.client.relationship_row_menu import entry_target
 from toad.client.sidebar_lines import RelationshipLine
 from toad.widgets.comms_menu import ActionMenu
@@ -58,7 +61,6 @@ from toad.widgets.session_sort import SortControl
 from toad.widgets.side_bar import (
     SideBar,
     SidebarPanelHost,
-    SidebarVisibilityObserver,
 )
 from toad.widgets.sidebar_tree import (
     GroupTitle,
@@ -123,45 +125,53 @@ class CopyIdentityAction(ViewAction):
         context.app.copy_to_clipboard(context.target_name)
 
 
+
+@dataclass(frozen=True)
+class RowPresentation(RelationshipEntryPresenter[None]):
+    """How one Textual relationship row shows each kind of entry."""
+
+    row: RelationshipRow
+    previous: RelationshipEntry | None
+    threads: Mapping[str, ThreadRowModel]
+
+    def person(self, entry, person) -> None:
+        model = self.threads.get(person.thread.name)
+        if model is not None and model.incarnation == person.thread.incarnation:
+            RelationshipRowPresentation.cancel_all(self.row)
+            self.row._show_person(entry, model)
+        elif self.previous != entry:
+            RelationshipRowPresentation.run_on(self.row, self.row._present_person(entry, person))
+
+    def named(self, entry) -> None:
+        if self.previous != entry:
+            self.row.set_label(entry.target)
+        self.row.show_name_tooltip(entry)
+
+    def unavailable(self, entry) -> None:
+        self.row.retire_thread_row()
+        self.row.update(Content(f"? {entry.target}\n  Unavailable · Ctrl+C copies name"), layout=False)
+        self.row.show_name_tooltip(entry)
+
 class RelationshipRow(RelationshipLine, ThreadStatusRow, actions=(CopyIdentityAction,)):
     available = True
     entry: RelationshipEntry | None = None
 
-    def present(self, entry, model) -> None:
+    def present(self, entry, threads) -> None:
         previous, self.entry = self.entry, entry
         self.available, self.target = entry.available, entry_target(entry)
-        if not entry.available:
-            self.retire_thread_row()
-            self.update(
-                Content(f"? {entry.target}\n  Unavailable · Ctrl+C copies name"),
-                layout=False,
-            )
-        elif entry.person is not None:
-            if (
-                model is not None
-                and model.incarnation == entry.person.thread.incarnation
-            ):
-                RelationshipRowPresentation.cancel_all(self)
-                self._show_person(entry, model)
-            elif previous != entry:
-                RelationshipRowPresentation.run_on(self, self._present_person(entry))
-        elif previous != entry:
-            self.set_label(entry.target)
-        if entry.person is None:
-            self.tooltip = (
-                Content(f"{entry.target}\n{entry.detail}")
-                if entry.detail
-                else entry.target
-            )
+        entry.present(RowPresentation(self, previous, threads))
+
+    def show_name_tooltip(self, entry) -> None:
+        self.tooltip = Content(f"{entry.target}\n{entry.detail}") if entry.detail else entry.target
 
     def _show_person(self, entry, model):
         self.show(model)
         if entry.detail:
             self.tooltip = Content(f"{entry.target}\n{entry.detail}")
 
-    async def _present_person(self, entry):
+    async def _present_person(self, entry, person):
         model = await self.app.preparation.run_thread(
-            ThreadRowModel.of, entry.person, UnobservedUnread()
+            ThreadRowModel.of, person, UnobservedUnread()
         )
         if self.entry == entry:
             self._show_person(entry, model)
@@ -271,9 +281,7 @@ class RelationshipRows(RelationshipMemberRows, SidebarGroup[RelationshipRow]):
 
     def keys_for_threads(self, names: frozenset[str]) -> frozenset[str]:
         return frozenset(
-            entry.target
-            for entry in self.model.entries.values()
-            if entry.person is not None and entry.person.thread.name in names
+            entry.target for entry in self.model.entries.values() if entry.names_thread_in(names)
         )
 
     def new_row(self, key: str):
@@ -282,11 +290,7 @@ class RelationshipRows(RelationshipMemberRows, SidebarGroup[RelationshipRow]):
 
     def show_member(self, key: str, row: RelationshipRow) -> None:
         entry = self.model.entries[key]
-        threads = self.query_ancestor(ThreadCommsSidebar).model_state.shown.threads.rows
-        row.present(
-            entry,
-            threads.get(entry.person.thread.name) if entry.person is not None else None,
-        )
+        row.present(entry, self.query_ancestor(ThreadCommsSidebar).model_state.shown.threads.rows)
 
     def ready_for_member_sync(self) -> bool:
         return self.accepts_members()
@@ -534,14 +538,13 @@ class ThreadCommsSidebar(
         return self.view_state
 
     def selection_for(self, row):
-        return type(row.query_ancestor(RelationshipRows).model), row.entry.identity
+        return type(row.query_ancestor(RelationshipRows).model), row.entry.target
 
     def selection_group_key(self, selection):
         return selection[0]
 
     def row_in_group(self, group, selection):
-        row = group.rows.get(selection[1][1]) if group.members_visible else None
-        return row if row is not None and row.entry.identity == selection[1] else None
+        return group.rows.get(selection[1]) if group.members_visible else None
 
     @property
     def navigation_root(self):

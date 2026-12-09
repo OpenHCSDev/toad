@@ -20,20 +20,30 @@ from abc import ABC
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from agent_comms.registry.relationship_store import RelationshipEntryPresenter
 from agent_comms.registry.relationships import RelationshipEntry
 
 from toad.client.menu_entry import MenuEntry
 from toad.navigation_target import NavigationTarget, ThreadTarget
 
 
-def entry_target(entry: RelationshipEntry) -> NavigationTarget:
-    """Where a thread's relationship row opens: the person's own thread, else the target
-    it names. Both frontends' Comms rows open it (Textual's `RelationshipRow`, Qt's
-    `QtThreadCommsPanel`)."""
-    person = entry.person
-    if person is None:
+class EntryNavigation(RelationshipEntryPresenter[NavigationTarget]):
+    """Where a relationship row opens: the person's own thread, else the target it names."""
+
+    def person(self, entry, person) -> NavigationTarget:
+        return ThreadTarget(person.thread.name)
+
+    def named(self, entry) -> NavigationTarget:
         return NavigationTarget.named(entry.target)
-    return ThreadTarget(person.thread.name)
+
+    def unavailable(self, entry) -> NavigationTarget:
+        return NavigationTarget.named(entry.target)
+
+
+def entry_target(entry: RelationshipEntry) -> NavigationTarget:
+    """Both frontends' Comms rows open here (Textual's `RelationshipRow`, Qt's
+    `QtThreadCommsPanel`)."""
+    return entry.present(EntryNavigation())
 
 
 class RowOpenAction(ABC):
