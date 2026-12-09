@@ -39,11 +39,26 @@ class Succeeded(ApplicationOutcome):
         """What the replacement launch is given, after its own program name."""
         return tuple(sys.argv[1:])
 
+    def command(self) -> tuple[str, ...]:
+        """The runtime's own launch of this frontend: Toad's terminal entry."""
+        return (str(self.runtime.interpreter.with_name("toad")),)
+
     def finish(self) -> None:
         self.runtime.require_available()
-        executable = str(self.runtime.interpreter.with_name("toad"))
-        os.execve(
-            executable,
-            [executable, *self.arguments()],
-            self.runtime.environment(os.environ),
-        )
+        command = self.command()
+        os.execve(command[0], [*command, *self.arguments()], self.runtime.environment(os.environ))
+
+
+@dataclass(frozen=True)
+class QtSucceeded(Succeeded):
+    """The Qt window closed so the runtime that owns the bus opens it again in its place."""
+
+    def command(self) -> tuple[str, ...]:
+        return (str(self.runtime.interpreter), "-m", "toad.qt.main")
+
+
+class Closed(ApplicationOutcome):
+    """The window closed and nothing follows it."""
+
+    def finish(self) -> None:
+        pass

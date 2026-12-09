@@ -14,10 +14,11 @@ import os
 import shiboken6
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import ClassVar, Never
 from functools import partial
 from pathlib import Path
 
+from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.transport.request import CoreAccess
@@ -26,7 +27,7 @@ from toad.qt.keymap_screen import QtKeymapScreen
 from toad.qt.page import NonTranscriptPage, Page
 from toad.qt.metrics import UiGap, scaled_px
 from toad.qt.disclosure_tree import _scrollbar_qss
-from toad.no_worker import UnitTask
+from toad.no_worker import UnitFuture, UnitTask
 from toad.qt.sidebar_panels import (
     ChannelActivitySidebar,
     QtSidebarBuses,
@@ -87,11 +88,13 @@ from toad.client.bus_connect import BusConnectDecision
 from toad.client.bus_selection import BusChoice, BusListing, TailnetAnswer
 from toad.submission_queue import NoQueueSource, QueueSource
 from toad.client.connection import CoreConnection
+from toad.client.host import BusOnAnotherRuntime
 from toad.client.conversation import ConversationKind
 from toad.client.conversation_capabilities import ConversationSource
 from toad.client.history import WireView
 from toad.client.history_entry import HistorySessionEntry
 from toad.application_lifetime import ApplicationStart
+from toad.application_outcome import ApplicationOutcome, Closed, QtSucceeded
 from toad.client import platform as toad_platform
 from toad.client.platform import host
 from toad.client.line_blocks import MutedRole
@@ -518,11 +521,30 @@ class QtToadApp(ClientApplication, LayoutFollower, HintHostSurface, QtWorkspaceF
     and forward through the visit history, and the tabs."""
 
     session_entries = QtSessionEntry
+    outcome: ApplicationOutcome = Closed()
+    """What follows the window once it closes: nothing, unless the bus moved to another runtime."""
+
+    def succeed_onto(self, runtime: LaunchRuntime) -> Never:
+        """The bus belongs to ``runtime``: close, and let that runtime open it again in this
+        process's place (`QtSucceeded`), as the terminal app does. Called from the worker thread
+        that tried to attach, perhaps while the window is still opening; that attempt fails as
+        any refused attach does, which the opening reports and the window outlives."""
+        self.outcome = QtSucceeded(runtime)
+        self.running_loop.call_soon_threadsafe(self.end)
+        raise BusOnAnotherRuntime(runtime)
+
+    def end(self) -> None:
+        """Ask the window to end: a desktop quit, the last window closing, or another runtime
+        taking the bus over, even while the window is still opening."""
+        if not self.ended.done():
+            self.ended.set_result(None)
 
     def __init__(self, connection: CoreConnection, project: Checkout,
                  preparation: PreparationRuntime, scheme: ColourScheme,
                  launch: AgentBinding = NoAgent(), opening: LaunchOpening = NoLaunchOpening()) -> None:
         super().__init__(project, preparation, scheme)
+        self.ended: UnitFuture = asyncio.get_running_loop().create_future()
+        """Completes when the window is asked to end (`end`); `serve` waits for it."""
         # The launch's agent, as Textual's `-a`: New Session starts its session.
         # The conversation the launch named (`--open`), opened once the saved tabs are back.
         self.initialize_client(launch, connection, opening=opening)

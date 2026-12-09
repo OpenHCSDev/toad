@@ -145,6 +145,15 @@ class NoticeHost(ResultShower):
         LostFailures(self.show_error).hear(asyncio.get_running_loop())
 
 
+class BusOnAnotherRuntime(RuntimeError):
+    """The bus is another runtime's: the application ends so that runtime can open it
+    (`CommsHost.succeed_onto`). A RuntimeError, as every refused attach is, so an opening
+    in progress records it as its failure."""
+
+    def __init__(self, runtime: LaunchRuntime) -> None:
+        super().__init__(f"The bus belongs to runtime {runtime.prefix}; reopening there")
+
+
 class CommsHost(NoticeHost):
     """The operations shared comms code needs from the native application."""
 
