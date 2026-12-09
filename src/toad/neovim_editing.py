@@ -9,9 +9,10 @@ from dataclasses import dataclass
 from functools import cached_property
 from importlib.resources import files
 from itertools import count
-from typing import TYPE_CHECKING, ClassVar, Self
+from typing import ClassVar, Self
 
 import msgpack
+from toad.neovim_hosting import HostsNeovim, NeovimEngine
 from toad.neovim_state import (
     NO_BUFFER,
     BufferLease,
@@ -49,11 +50,10 @@ from textual.document._edit import Edit, InsertionPoint
 from textual.events import Key
 from textual.keys import key_to_character
 from textual.message import Message
+from toad.key_modes import ModalKeyMode
 from toad.neovim_runtime import Neovim
 from toad.no_worker import UnitFuture, UnitTask
 
-if TYPE_CHECKING:
-    from textual.widgets import TextArea
 
 
 class NeovimEditorSurface:
@@ -62,6 +62,9 @@ class NeovimEditorSurface:
     Defaults delegate to Textual's `TextArea` surface so `PromptTextArea` inherits this
     unchanged; Qt's `ComposerEditor` overrides these hooks over `QPlainTextEdit`.
     """
+
+    app: object
+    """The application this editor belongs to; it hosts the shared engine (`ServesNeovim`)."""
 
     @property
     def neovim_document(self) -> DocumentBase:
@@ -562,7 +565,7 @@ class UnclaimedBuffer(NeovimSession):
 UNCLAIMED = UnclaimedBuffer()
 
 
-class NeovimHost(NeovimRequester, MroDispatch):
+class NeovimHost(NeovimEngine, NeovimRequester, MroDispatch):
     """The application's one embedded Neovim. Each editing session is a buffer in it, so the
     process count no longer grows with the tabs; registers and the search pattern are shared
     across those buffers on purpose, as in any one Neovim."""
@@ -588,6 +591,16 @@ class NeovimHost(NeovimRequester, MroDispatch):
 
     def session(self, buffer: int) -> NeovimSession:
         return self._sessions.get(buffer, UNCLAIMED)
+
+    async def close(self) -> None:
+        if "ready" not in self.__dict__:
+            return
+        self.ready.cancel()
+        lifetime = self._lifetime
+        if lifetime is not None:
+            lifetime.cancel()
+            if isinstance(lifetime, asyncio.Task):
+                await asyncio.gather(lifetime, return_exceptions=True)
 
     async def _run(self) -> None:
         try:
@@ -779,40 +792,12 @@ class OpenBuffer(BufferLease):
         await self.host.release(self.buffer)
 
 
-class HostsNeovim:
-    """An application that owns the one embedded Neovim its editors share."""
-
-    @cached_property
-    def neovim(self) -> NeovimHost:
-        return NeovimHost(self)
-
-    def start_neovim_task(self, coro):
-        """Start the long-lived Neovim engine task under this application's lifetime."""
-        return self.run_worker(coro, name="Neovim", exit_on_error=True)  # type: ignore[attr-defined]
-
-    async def close_neovim(self) -> None:
-        """Stop the shared embedded Neovim child cleanly during application shutdown."""
-        host = self.__dict__.get("neovim")
-        if host is None or "ready" not in host.__dict__:
-            return
-        host.ready.cancel()
-        lifetime = host._lifetime
-        if lifetime is not None:
-            lifetime.cancel()
-            if isinstance(lifetime, asyncio.Task):
-                await asyncio.gather(lifetime, return_exceptions=True)
-
-    def forget_neovim(self) -> None:
-        """A failed engine is never reused; the next editor that starts gets a new one."""
-        self.__dict__.pop("neovim", None)
-
-
 class ServesNeovim(MroDispatch):
     """Textual's editing-mode contract hands an editor over with its application typed as
     Textual's own App, so the application hosting the engine is decoded here, once, by class."""
 
     @boundary_decoder
-    def host(self, editor: TextArea) -> NeovimHost:
+    def host(self, editor: NeovimEditorSurface) -> NeovimHost:
         application = editor.app
         try:
             engine: Callable[[ServesNeovim, object], NeovimHost] = self.handler_for(type(application))
@@ -825,11 +810,9 @@ class ServesNeovim(MroDispatch):
         return application.neovim
 
 
-class NeovimEditing(VimMode, NeovimSession, HoldsBuffer):
-    """One buffer session in the application's engine: its own input proof, its own paint."""
-
-    initial_keys = ""
-    map_modes: ClassVar[tuple[str, ...]] = ()
+class NeovimEditing(ModalKeyMode, VimMode, NeovimSession, HoldsBuffer, declared_name=None):
+    """One buffer session in the application's engine: its own input proof, its own paint. It
+    runs a modal key mode, whose initial keys and mapped modes it reads."""
 
     def __init__(self) -> None:
         self._receiver: DetachedReceiver = DetachedReceiver()
@@ -876,12 +859,6 @@ class NeovimEditing(VimMode, NeovimSession, HoldsBuffer):
     @property
     def cursor_shape(self) -> CursorShape:
         return self.snapshot.state.cursor_shape
-
-    @classmethod
-    def binding_mode(cls) -> type[TextEntryMode]:
-        """Neovim's bindings are declared under its own class (TextEntryMode's classmethod
-        contract: DOMNode asks the mode class, never an instance)."""
-        return cls
 
     @cached_property
     def _started(self) -> UnitTask:
@@ -1007,7 +984,7 @@ class NeovimEditing(VimMode, NeovimSession, HoldsBuffer):
         mappings: list[list[object]] = []
         self._boundaries = []
         # One buffer crosses every Neovim mode, so each mode takes its own profile's keys.
-        for profile in NeovimEditing.__subclasses__():
+        for profile in ModalKeyMode.members_with(ModalKeyMode):
             for key, binding in editor.neovim_bindings(profile):
                 for spelling, native in binding.declared_key.input_bindings(key):
                     index = len(self._boundaries)
@@ -1261,11 +1238,11 @@ class NeovimEditing(VimMode, NeovimSession, HoldsBuffer):
             self._lua("return ToadEditor.cursor(...)", [selection.end])
         return editor.neovim_selection
 
-    def selection_range(self, editor: TextArea) -> Selection:
+    def selection_range(self, editor: NeovimEditorSurface) -> Selection:
         return self.snapshot.state.selection()
 
-    def selection_for_line(self, editor: TextArea, row: int) -> Selection:
+    def selection_for_line(self, editor: NeovimEditorSurface, row: int) -> Selection:
         return self.snapshot.state.selection_for_line(row)
 
-    def selected_text(self, editor: TextArea) -> str:
+    def selected_text(self, editor: NeovimEditorSurface) -> str:
         return self.snapshot.state.selected_text()

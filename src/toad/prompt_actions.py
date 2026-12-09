@@ -1,8 +1,8 @@
 """Prompt bindings, eligibility and effects share the native action owners."""
 from __future__ import annotations
 from formbridge.key_declarations import TextEntryMode
-from textual.document._editing import VimMode
 
+from toad.key_modes import ModalKeyMode
 from toad.widget_actions import Action, EngineKey
 from toad.core.input_events import UserInputSubmitted
 from agent_comms.messaging.message_files import FileUpload
@@ -20,7 +20,7 @@ class StandardEditingAction(PromptAction):
     second Escape typed before Neovim answered the first as one more Escape in Insert.
     """
 
-    keys = {VimMode: ("escape",)}
+    keys = {ModalKeyMode: ("escape",)}
     declared_key = EngineKey()
 
     def available(self, editor):

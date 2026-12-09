@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 from formbridge.key_declarations import TextEntryMode
-from textual.widgets.text_area import VimMode
 from textual.binding import Binding
+from toad.key_modes import ModalKeyMode
 from toad.widget_actions import Action, ExclusiveKeys
 from toad.block_navigation import CursorDirection, DownCursor, UpCursor
 
@@ -91,7 +91,7 @@ class ModeSwitcherAction(ConversationAction):
 class CancelAction(ConversationAction):
     """Cancel the agent's turn."""
 
-    keys = {TextEntryMode: ("escape",), VimMode: ("alt+ctrl+x",)}
+    keys = {TextEntryMode: ("escape",), ModalKeyMode: ("alt+ctrl+x",)}
     show = True
 
     def available(self, conversation):

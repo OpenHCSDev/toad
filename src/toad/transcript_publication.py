@@ -9,7 +9,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, replace
 from functools import partial
-from typing import TYPE_CHECKING, Self
+from typing import Self
 
 from agent_comms.coordination.errors import (
     ReadAgain,
@@ -44,7 +44,6 @@ from agent_comms.ui_model.observation import (
     TranscriptPublicationState,
 )
 from metaclass_registry.mro_dispatch import MroDispatch, handles
-from textual.await_complete import AwaitComplete
 
 from toad.client.block_claim import block_claim
 from toad.client.committed_presentation import (
@@ -83,9 +82,6 @@ from toad.client.history_state import (
 from toad.client.reader_position import LatestPosition, TailPosition
 
 from toad.client.view_binding_protocols import BoundViewHost
-
-if TYPE_CHECKING:
-    from textual.widget import Widget
 
 
 @dataclass(frozen=True)
@@ -552,7 +548,7 @@ class ViewBinding:
         pass
 
     def replace_source(self):
-        return AwaitComplete.nothing()
+        return asyncio.gather()
 
     @property
     def history(self):
@@ -576,7 +572,7 @@ class ViewBinding:
         return ()
 
     def covered(self, owner: TranscriptPresentation, coverage: CoverageEvent, history):
-        return AwaitComplete.nothing()
+        return asyncio.gather()
 
     def reset_reader(self) -> None:
         pass
@@ -748,7 +744,7 @@ class BoundView(ViewBinding):
             await mounted
             await removal
 
-        return AwaitComplete(replace())
+        return asyncio.gather(replace())
 
     async def restore_documents(self, owner: TranscriptPresentation) -> None:
         if not self.view.is_attached or not owner.documents:
@@ -844,8 +840,8 @@ class BoundView(ViewBinding):
                 await retirement
                 view.refresh_session_summary()
 
-            return AwaitComplete(complete())
-        return AwaitComplete.nothing()
+            return asyncio.gather(complete())
+        return asyncio.gather()
 
     def reset_reader(self) -> None:
         self.window.reader_position = TailPosition()
@@ -1108,8 +1104,8 @@ class TranscriptPresentation(TranscriptPages, EntryPlacement):
             await joined.joined()
 
     def retire_presentations(
-        self, contents, output: LiveOutput, candidates: Sequence[Widget]
-    ) -> AwaitComplete:
+        self, contents, output: LiveOutput, candidates: Sequence[object]
+    ) -> Awaitable[object]:
         """Withdraw covered native paint now; join teardown outside source locks.
 
         CommitEvidence has already selected these exact resources. Their native
@@ -1119,7 +1115,7 @@ class TranscriptPresentation(TranscriptPages, EntryPlacement):
         register its completion outside their mutation locks.
         """
         if not candidates:
-            return AwaitComplete.nothing()
+            return asyncio.gather()
 
         if any(candidate.display for candidate in candidates):
             # Their rows leave the window now; the reader stays on theirs.
@@ -1130,9 +1126,9 @@ class TranscriptPresentation(TranscriptPages, EntryPlacement):
             self._retire_presentations(contents, output, candidates),
             name="accepted source retirement",
         )
-        return AwaitComplete(join_retirement(retirement))
+        return asyncio.gather(join_retirement(retirement))
 
-    async def _retire_presentations(self, contents, output: LiveOutput, candidates: Sequence[Widget]) -> None:
+    async def _retire_presentations(self, contents, output: LiveOutput, candidates: Sequence[object]) -> None:
         try:
             await output.retire_presentations(candidates)
         finally:

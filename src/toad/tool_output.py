@@ -32,9 +32,9 @@ from toad.client.line_blocks import (
     MutedRole,
     ToolOutputRole,
 )
+from toad.client.rich_text_body import RichTextBody
 from toad.message_rows import MessageRow
 from toad.patch import parse_numbered_patch, parse_patch
-from toad.rich_preparation import RichTextBody
 
 
 class ToolDetails(ABC):

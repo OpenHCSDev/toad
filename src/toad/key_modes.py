@@ -1,53 +1,30 @@
-"""Saved profiles select an editing owner, not a handwritten command subset."""
+"""Saved profiles select an editing owner, not a handwritten command subset.
+
+A key mode is the saved choice and the class every key is declared under; it runs as the
+editing engine declared for it beside the editor it drives (`toad.key_mode_editing`).
+"""
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import ClassVar, Self
 
 from agent_comms.nominal.declared_choice import DeclaredChoice
-from formbridge.key_declarations import ModalInputMode, NavigationKey
-from textual.document._document import Selection
-from textual.document._editing import EditingMode
-
-from toad.neovim_editing import NeovimEditing
+from formbridge.key_declarations import ModalInputMode, NavigationKey, TextEntryMode
 
 
-class KeyMode(EditingMode, DeclaredChoice, affix=""):
+class KeyModeEngine:
+    """An editing engine running one key mode: the subclass of that mode an editor holds."""
+
+
+class KeyMode(TextEntryMode, DeclaredChoice, affix=""):
     """The saved preference selects native editing or a real Neovim initial state."""
 
     shows_badge: ClassVar[bool] = True
 
-    def send_key(self, editor, key: str, character: str = "") -> bool:
-        """Native standard editing lets the toolkit's own text widget consume keystrokes."""
-        return False
-
-    def dismiss_input(self, editor) -> None:
-        """Escape with no popup open leaves the editor for its conversation window."""
-        editor.leave_modal_editor()
-
-    def set_text(self, editor, text: str) -> None:
-        editor.set_native_text(text)
-
-    def insert_text(self, editor, text: str) -> None:
-        editor.insert_native_text(text)
-
-    def clear_text(self, editor) -> None:
-        editor.clear_native_text()
-
-    def replace_span(self, editor, row: int, start: int, end: int, text: str) -> None:
-        editor.replace_native_span(row, start, end, text)
-
-    def move_to_end(self, editor) -> None:
-        """The editor's own end of text: Textual's document end and Qt's text cursor differ,
-        so each editor answers it (EditingMode's version reads a TextArea's document)."""
-        editor.move_native_cursor_to_end()
-
-    def engine_regions(self) -> tuple[Selection, ...]:
-        """Visual selection regions reported by an attached modal engine (none in Standard)."""
-        return ()
-
-    def attach_surface(self, editor) -> None:
-        """Attach a toolkit editor surface (native `Standard` needs no external engine)."""
-        return None
+    @classmethod
+    def engine(cls) -> type[Self]:
+        """The editing engine this mode runs as: its one subclass that is an engine."""
+        engine, = (subclass for subclass in cls.__subclasses__() if issubclass(subclass, KeyModeEngine))
+        return engine
 
 
 class Standard(KeyMode):
@@ -57,11 +34,21 @@ class Standard(KeyMode):
     shows_badge = False
 
 
-class NeovimKeyMode(NeovimEditing, KeyMode, declared_name=None):
-    """Modal editing backed by a real Neovim session."""
+class ModalKeyMode(KeyMode, ModalInputMode, declared_name=None):
+    """Modal editing backed by a real Neovim session; keys that answer only while Neovim edits
+    are declared under this class."""
+
+    initial_keys: ClassVar[str] = ""
+    map_modes: ClassVar[tuple[str, ...]] = ()
+
+    @classmethod
+    def binding_mode(cls) -> type[TextEntryMode]:
+        """A modal mode's bindings are declared under the saved mode itself, whichever engine
+        runs it (TextEntryMode's classmethod contract: DOMNode asks the mode class)."""
+        return next(mode for mode in cls.__mro__ if mode in KeyMode.members_with(ModalKeyMode))
 
 
-class VimInsert(NeovimKeyMode):
+class VimInsert(ModalKeyMode):
     """Start Neovim in Insert mode."""
 
     initial_keys = "i"
@@ -73,13 +60,13 @@ class VimInsert(NeovimKeyMode):
         return super(ModalInputMode, cls).navigation_spellings(key)
 
 
-class VimNormal(NeovimKeyMode):
+class VimNormal(ModalKeyMode):
     """Start Neovim in Normal mode."""
 
     map_modes = ("n", "o")
 
 
-class VimVisual(NeovimKeyMode):
+class VimVisual(ModalKeyMode):
     """Start Neovim in Visual mode."""
 
     initial_keys = "v"
