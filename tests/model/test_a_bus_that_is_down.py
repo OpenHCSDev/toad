@@ -8,7 +8,8 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from agent_comms.coordination.errors import ReadAgain
 
-from toad.client.connection import FailedObservation, UnselectedRoute
+from toad.client.connection import FailedObservation
+from toad.client.connection_retry import UnselectedRoute
 from toad.client.history_state import TRANSIENT_SOURCE_ERRORS
 from toad.transcript_publication import TranscriptPresentation
 

@@ -300,7 +300,7 @@ class SavedPrefix(SavedHistory):
         await request.end.edge((self.earlier.prepare, super()._prepare))(request)
 
 
-class RetainedPageSource:
+class RetainedPageSource(ReplaceablePageSource):
     """A local entry closed this source range; later commits cannot replace it."""
 
     @property

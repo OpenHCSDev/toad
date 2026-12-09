@@ -4,7 +4,8 @@ from dataclasses import dataclass
 from agent_comms.execution.launch_root import LaunchRoot
 from support.applications import record_notifications
 
-from toad.client.connection import FailedObservation, UnselectedRoute
+from toad.client.connection import FailedObservation
+from toad.client.connection_retry import UnselectedRoute
 from toad.client.local_connection import LocalCoreConnection
 from toad.core.events import ObservedServiceChanged
 from toad.preferences import SETTINGS

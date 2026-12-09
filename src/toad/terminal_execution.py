@@ -14,15 +14,17 @@ from collections import deque
 from contextlib import AsyncExitStack, suppress
 from dataclasses import dataclass, field
 from io import FileIO
-from typing import TYPE_CHECKING, Mapping
+from collections.abc import Mapping
 from weakref import ref
 
 from acp import schema as protocol
-from agent_comms.execution.child_process import (
-    AttachedChild,
+from agent_comms.execution.child_outcome import (
     ChildOutcome,
     ExitedOutcome,
     SignaledOutcome,
+)
+from agent_comms.execution.child_process import (
+    AttachedChild,
     TerminalChildStdio,
     join_retirement,
 )
@@ -32,9 +34,6 @@ from metaclass_registry.mro_dispatch import MroDispatch, handles
 from toad import ansi
 from toad.shell_read import shell_read
 from toad.terminal_environment import TerminalEnvironment
-
-if TYPE_CHECKING:
-    pass
 
 
 @dataclass

@@ -34,6 +34,7 @@ from agent_comms.ui_model.sidebar import SidebarModel
 
 from toad.client.agent_processes import AgentProcesses, SpawnsAgentProcesses
 from toad.client.bus_selection import BusChoice
+from toad.client.connection_retry import UnselectedRoute
 from toad.launch_opening import LaunchOpening
 from toad.client.db import UNSCOPED_TABS, TabScope
 from toad.client.connection import (
@@ -44,7 +45,6 @@ from toad.client.connection import (
     Observing,
     RemoteCoreConnection,
     SelectedRoute,
-    UnselectedRoute,
 )
 
 

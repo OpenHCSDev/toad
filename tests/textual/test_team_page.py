@@ -44,7 +44,8 @@ from textual.pilot import _get_mouse_message_arguments
 from textual.widgets import Button, Static
 from textual.worker import Worker, WorkerState
 
-from toad.client.connection import FailedObservation, UnselectedRoute
+from toad.client.connection import FailedObservation
+from toad.client.connection_retry import UnselectedRoute
 from toad.client.team_board import TeamHudChanged
 from toad.qt.team_board_screen import QtTeamBoardScreen
 from toad.screens.team import (
