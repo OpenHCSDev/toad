@@ -168,9 +168,23 @@ class StrayWindows(QObject):
             raise AssertionError(f"{step}: widgets shown as their own top-level windows: {sorted(set(cls.seen))}")
 
 
-class ScratchBusRequired(RuntimeError):
-    """A walk that acts in open conversations was opened on a bus no ScratchBus made. Raised
-    as an ordinary failure, so the drive closes its client the way a failed walk does."""
+class ActsInOpenConversations:
+    """A walk that presses keys or runs actions in whatever conversation it has open, so it
+    could post as the bus's owner into a real channel: it runs only on a bus `ScratchBus`
+    made. On 2026-12-09 `shipped` posted "drafted by the shipped run" into #comms as Tristan."""
+
+    declared_name: ClassVar[str]
+
+    @classmethod
+    def require_bus(cls, app: QtToadApp) -> None:
+        """Read the root the opened connection observes, by root or by profile alike, and
+        refuse it unless a ScratchBus made it (an ordinary failure, so the drive closes its
+        client as a failed walk does)."""
+        root = app.coordination_access.open_current().root
+        if not ScratchBus.made(root):
+            raise RuntimeError(f"{cls.declared_name} presses keys in the conversations it opens and would "
+                               f"post into {root} as its owner: run it on a bus ScratchBus made "
+                               "(tools/android/shipped_run.py)")
 
 
 class Scenario(DeclaredFamily, affix="Scenario"):
@@ -188,24 +202,10 @@ class Scenario(DeclaredFamily, affix="Scenario"):
     """Whether the walk counts what its frames do (`FrameWork`): its application is then the
     probed one, which delivers each event through the counter."""
 
-    acts_in_open_conversations: ClassVar[bool] = False
-    """Whether the walk presses keys or runs actions in whatever conversation it has open, so
-    it can post as the bus's owner into a real channel: such a walk runs only on a bus
-    `ScratchBus` made (`require_scratch`). Walks that post only to the scratch targets they
-    name may run on any bus."""
-
     @classmethod
-    def require_scratch(cls, app: QtToadApp) -> None:
-        """Refuse every bus but a scratch one for a walk that acts in open conversations, read
-        from the root the opened connection observes, by root or by profile alike: on
-        2026-12-09 `shipped` posted "drafted by the shipped run" into #comms as Tristan."""
-        if not cls.acts_in_open_conversations:
-            return
-        root = app.coordination_access.open_current().root
-        if not ScratchBus.made(root):
-            raise ScratchBusRequired(f"{cls.declared_name} presses keys in the conversations it opens and "
-                                     f"would post into {root} as its owner: run it on a bus ScratchBus made "
-                                     "(tools/android/shipped_run.py)")
+    def require_bus(cls, app: QtToadApp) -> None:
+        """Refuse a bus this walk must not run on, before it starts. A walk that posts only to
+        the scratch targets it names runs on any bus (`ActsInOpenConversations` narrows it)."""
 
     @classmethod
     def before_open(cls) -> None:
@@ -1313,9 +1313,8 @@ class UnadoptedPanelsScenario(Scenario):
         assert not any(stray.values()), f"panel bodies drawn outside the menu: {stray}"
 
 
-class MenuScenario(Scenario):
+class MenuScenario(ActsInOpenConversations, Scenario):
     summary = "list the menu's actions and run each one but Quit"
-    acts_in_open_conversations = True
 
     async def run(self) -> None:
         await self.listed()
@@ -1709,10 +1708,9 @@ class FeedbackScenario(Scenario):
             app.menu_panel.hide()
 
 
-class ShippedScenario(ParticipantSteps):
+class ShippedScenario(ActsInOpenConversations, ParticipantSteps):
     summary = ("open every view kind the phone has and press every bound key, failing on any "
                "exception: tools/android/shipped_run.py runs it on the shipped bundle")
-    acts_in_open_conversations = True
 
     # Menu actions that start an agent, create a thread, quit, or launch external desktop
     # applications change outside state; the conversation views they open are opened directly.
@@ -5041,7 +5039,7 @@ async def drive(scenario: type[Scenario], connection: CoreConnection, out: Path)
     WirePageBuffer.mark_page = record_mark
     app = await open_app(connection, Checkout(PROJECT), current_scheme(os.environ))
     try:
-        scenario.require_scratch(app)
+        scenario.require_bus(app)
         await scenario(app, out).run()
     finally:
         # End as the real app does (toad.qt.client_start.serve): the window, then the shared client
