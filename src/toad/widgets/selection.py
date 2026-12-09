@@ -102,9 +102,14 @@ class ViewLabel(NameWave, Animated[Band], Static):
         """A label nothing highlights keeps its segments' own colours."""
         return line
 
-    def emphasis_span(self, line: Strip, y: int) -> tuple[int, int]:
-        """The cells of line `y` the row's emphasis may cover: the whole line."""
+    def title_span(self, line: Strip) -> tuple[int, int]:
+        """The cells of the first line that are its title: the whole line."""
         return 0, line.cell_length
+
+    def emphasis_span(self, line: Strip, y: int) -> tuple[int, int]:
+        """The cells of line `y` the row's emphasis may cover: the title on the first line,
+        the whole of any line under it."""
+        return (0, line.cell_length) if y else self.title_span(line)
 
     def text_span(self, line: Strip, y: int) -> tuple[int, int]:
         """The emphasis span without the blank cells around its text."""
