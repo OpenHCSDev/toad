@@ -18,7 +18,7 @@ from agent_comms.execution.input_attempt import StartedInput
 from agent_comms.execution.input_key import AcpInputKey
 from agent_comms.execution.pi_vocabulary import OffThinkingLevel
 from agent_comms.execution.session_file import RegistrySessionLocation
-from agent_comms.input_disposition import InputDispositions
+from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from support.native import ControlledProvider, native_session

@@ -32,9 +32,7 @@ from agent_comms.execution.text_route_update import TextRouteUpdate
 from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
 from agent_comms.planning.goal_presentation import (
     GoalSnapshot,
-    IdleGoalExecution,
 )
-from agent_comms.planning.goals import NoGoal
 from agent_comms.registry.thread_presentation import (
     NoThreadPresentation,
     ThreadPresentation,
@@ -173,7 +171,7 @@ class CommsUpdateConsumer(MroDispatch):
             self.agent.queue_attachment.callback(update, self.session_id)
             starts = ()
         else:
-            _, starts = self.agent.queue_attachment.bind(
+            starts = self.agent.queue_attachment.bind(
                 update, self.session_id, self.queue_token
             )
         self.agent._post_queue_view(starts)

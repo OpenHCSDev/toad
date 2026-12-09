@@ -19,7 +19,7 @@ from pathlib import Path
 from agent_comms.execution.acp_extension import QueuePromptRequest
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.native_entries import NativeEntry
-from agent_comms.input_disposition import InputDispositions
+from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.messaging.retained_task_facts import HumanInputTaskFact
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
 
