@@ -262,7 +262,7 @@ class QtLineRenderer(LineBlockPainter[str]):
         Each row gets its own full-width table so multi-line headers center every row
         independently and extend the side rules right up to each row's text."""
         room = CellRoom(self.width)
-        groups = [row for group in DIVIDER_TIME.project_value(block.timestamp, block.spans, room)
+        groups = [row for group in DIVIDER_TIME.project_value(block.timestamp, block.spans, room, block.age)
                   for row in room.wrapped(group)]
         colour = self.colour(block.role)
         rule = f'<td valign="middle"><hr style="background-color:{colour};color:{colour}"/></td>'

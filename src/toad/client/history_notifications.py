@@ -4,11 +4,14 @@ Every frontend's history subscribes for the messages it shows and redraws their 
 from what Core answers; the frontend says where its rows are and how its work runs.
 """
 
+import asyncio
+import time
 from abc import abstractmethod
 from collections.abc import Awaitable, Iterable, Iterator
 from dataclasses import replace
 from functools import partial
 from itertools import chain
+from typing import ClassVar
 
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.notification_reads import LiveNotificationRead
@@ -62,7 +65,34 @@ class HistoryNotifications(NotificationSubscriber):
     while the same messages are visible and no rows were published since, the read it would
     build is the one already shown, so it is not built again."""
 
+    ages_kept = False
+    """Whether the loop rewording headers' ages ("5 min ago") is running for this view."""
+
+    age_wake: ClassVar[float] = 60.0
+    """The longest the age loop sleeps, so a newly drawn header is worded within a minute."""
+
+    def keep_ages(self) -> None:
+        if self.can_draw_on_screen and not self.ages_kept:
+            self.ages_kept = True
+            asyncio.ensure_future(self._keep_ages())
+
+    async def _keep_ages(self) -> None:
+        """Sleep until the soonest drawn header's wording goes stale, then redraw just the
+        fragments whose wording changed, through the same path Core's delivery answers take."""
+        try:
+            while self.can_draw_on_screen:
+                soonest = min((target.age_changes_at() for target in self.notification_targets()),
+                              default=float("inf"))
+                await asyncio.sleep(min(self.age_wake, max(0.0, soonest - time.time())) + 0.05)
+                now = time.time()
+                for target in self.notification_targets():
+                    if changes := target.aged(now):
+                        await target._show(changes)
+        finally:
+            self.ages_kept = False
+
     def check_notifications(self) -> None:
+        self.keep_ages()
         fragments = self.notification_targets() if self.can_draw_on_screen else ()
         references = tuple(dict.fromkeys(
             reference for fragment in fragments for reference in fragment.notification_references))
@@ -164,12 +194,25 @@ class SourceNotifications:
     notification_view: HistoryNotifications
 
     @abstractmethod
+    def visible_fragments(self) -> tuple[HistoryFragment, ...]:
+        """The fragments on screen; each history (`LineHistory`, `QtConversationHistory`) says."""
+
+    @abstractmethod
     def _show(self, changes: list[tuple[HistoryFragment, Shown]]) -> Awaitable[None]:
         """Draw each fragment as it is now shown."""
 
     def queue_entries(self) -> Iterable[MessageQueueEntry]:
         for fragment in self.visible_fragments():
             yield from fragment.queue_entries()
+
+    def age_changes_at(self) -> float:
+        """When the soonest age a header on screen says goes stale."""
+        return min((fragment.age_changes_at for fragment in self.visible_fragments()), default=float("inf"))
+
+    def aged(self, now: float) -> list[tuple[HistoryFragment, Shown]]:
+        """The fragments on screen whose header age is stale at `now`, worded again at `now`."""
+        return [(fragment, replace(fragment.shown, read_at=now))
+                for fragment in self.visible_fragments() if fragment.age_changes_at <= now]
 
     def notification_identity_for(self, references: frozenset[MessageReference]) -> DisplayIdentity | NoDisplaySelection:
         """Use the visible BUS fragments' construction-time display identity."""

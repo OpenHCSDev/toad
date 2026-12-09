@@ -21,7 +21,10 @@ from markdown_it.token import Token
 from agent_comms.messaging.display_references import DisplayReference
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.storage.recorded_time import EventTime, UnrecordedEventTime
+from agent_comms.storage.elapsed import Elapsed
+from agent_comms.storage.recorded_time import EventTime, RecordedEventTime, UnrecordedEventTime
+from metaclass_registry.mro_dispatch import handles
+from toad.core.projection import MroProjection
 from ui_theme.scheme import (
     AccentColour,
     ErrorColour,
@@ -379,6 +382,60 @@ class InlineLineBlock(LineBlock):
         return renderer.html((self,))
 
 
+class HeaderAge(ABC):
+    """How long ago a header's message happened, as worded at one reading of the clock."""
+
+    @abstractmethod
+    def worded(self, stamp: str) -> str:
+        """The header's time: the age first, then the full date."""
+
+    @property
+    @abstractmethod
+    def changes_at(self) -> float:
+        """The clock reading at which this wording goes stale."""
+
+
+class UnwordedAge(HeaderAge):
+    """A header no clock reading has worded: an unrecorded time, or a divider outside a fragment."""
+
+    def worded(self, stamp: str) -> str:
+        return stamp
+
+    @property
+    def changes_at(self) -> float:
+        return float("inf")
+
+
+@dataclass(frozen=True)
+class WordedAge(HeaderAge):
+    elapsed: Elapsed
+
+    def worded(self, stamp: str) -> str:
+        return f"{self.elapsed.spoken()} · {stamp}"
+
+    @property
+    def changes_at(self) -> float:
+        return self.elapsed.changes_at()
+
+
+UNWORDED = UnwordedAge()
+
+
+class AgeAt(MroProjection[HeaderAge]):
+    """A recorded time has an age at a clock reading; an unrecorded one has none."""
+
+    @handles(RecordedEventTime)
+    def recorded(self, time: RecordedEventTime, reading: float) -> HeaderAge:
+        return WordedAge(Elapsed.between(time.at, reading))
+
+    @handles(UnrecordedEventTime)
+    def unrecorded(self, time: UnrecordedEventTime, reading: float) -> HeaderAge:
+        return UNWORDED
+
+
+AGE_AT = AgeAt()
+
+
 @dataclass(frozen=True)
 class Divider(InlineLineBlock, SharedStandaloneBlock):
     """A rule carrying a title: who speaks, or who sent a message to whom.
@@ -393,6 +450,12 @@ class Divider(InlineLineBlock, SharedStandaloneBlock):
     role: type[LineRole]
     timestamp: EventTime = UnrecordedEventTime()
     rule_link: LineLink = NO_LINK
+    age: HeaderAge = UNWORDED
+    """The age the header says first; part of the block's value, so cached rows follow it."""
+
+    def worded_at(self, reading: float) -> Divider:
+        """This header with its age worded at `reading`."""
+        return replace(self, age=AGE_AT.project_value(self.timestamp, reading))
 
     @classmethod
     def titled(cls, title: str, role: type[LineRole], timestamp: EventTime = UnrecordedEventTime()) -> Divider:

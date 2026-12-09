@@ -136,11 +136,16 @@ class HistoryFragment(CursorRest):
         links nowhere else: sender and target links stay theirs."""
         marker = "▶ " if shown.collapsed else "▼ "
         return tuple(
-            replace(header, rule_link=self.collapse_link, spans=(
+            replace(header.worded_at(shown.read_at), rule_link=self.collapse_link, spans=(
                 Span(marker, header.role, self.collapse_link),
                 *(replace(span, link=self.collapse_link) if span.link == NO_LINK else span
                   for span in header.spans)))
             for header in self.message_header)
+
+    @property
+    def age_changes_at(self) -> float:
+        """When the age its header says goes stale; never, for a fragment with no dated header."""
+        return min((header.age.changes_at for header in self.pinned_dividers), default=float("inf"))
 
     def collapsed_summary(self) -> tuple[LineBlock, ...]:
         """What a collapsed message's first part draws under its header."""
