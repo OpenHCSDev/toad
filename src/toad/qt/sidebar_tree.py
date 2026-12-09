@@ -51,6 +51,7 @@ from toad.client.application_actions import MenuActionRun, NewSessionControl
 from toad.client.bus_selection import BusListing
 from toad.client.line_blocks import MutedRole
 from toad.client.menu_entry import MenuEntry
+from toad.client.name_wave import PaintedRowTone
 from toad.client.sidebar_filter import (
     MemberSearchField,
     SearchedChannels,
@@ -74,7 +75,7 @@ from toad.qt.hints import QtCallbackHintTarget, QtContextMenuHintSource
 from toad.qt.lines import QtLineRenderer
 from toad.qt.menu import QtMenu
 from toad.qt.metrics import UiGap
-from toad.qt.name_wave import PaintedRowTone, QtClockedWave
+from toad.qt.name_wave import QtClockedWave
 from toad.qt.name_wave_delegate import QtNameWaveDelegate
 from toad.qt.sidebar_panel import QtSidebarSearch
 from toad.qt.tree_item_rows import TreeItemRows
