@@ -263,8 +263,7 @@ class QtRelationshipTree(RowFittedTree):
 
     def _draw_groups(self, snapshot: ThreadCommsSnapshot, search: SidebarFilter, top: KeptLines) -> None:
         window = self.window
-        model_state = window.sidebar.model_state
-        shown = model_state.shown if model_state.shows_model() else None
+        shown = window.sidebar.model_state.current_model()
         counts = window.settings.sidebar.unread_counts
         pending = window.thread_actions.pending
         for group in snapshot.groups:

@@ -26,6 +26,10 @@ class ShellTerminalOutput(ShellOutput):
         self.finalized = False
         self.terminal = None
 
+    @property
+    def attached(self) -> bool:
+        return self.terminal is not None
+
     def attach(self, terminal) -> None:
         """Borrow a native terminal; the output retains its original model."""
         self.terminal = terminal

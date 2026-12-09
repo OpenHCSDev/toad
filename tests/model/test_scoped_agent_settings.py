@@ -390,7 +390,7 @@ def test_channel_sort_menu_uses_visual_inherited_cue_and_inline_reset_button(
     # Inherited toggles: clean label (no parenthetical provenance text), inherited=True, tooltip set, no per-field reset row.
     assert toggles
     assert all("(" not in item.label and "Reset" not in item.label for item in toggles)
-    assert all(item.inherited is True and item.inline_action is None for item in toggles)
+    assert all(item.inherited is True and not item.inline_actions for item in toggles)
     assert all(item.tooltip == "Inherited from Global" for item in toggles)
 
     # Toggle "Show stopped" -> local override on Channel #nra: bright (inherited=False) + inline [↺] on the SAME row.
@@ -401,7 +401,7 @@ def test_channel_sort_menu_uses_visual_inherited_cue_and_inline_reset_button(
     stopped_after = next(item for item in updated if "Show stopped" in item.label)
     assert stopped_after.inherited is False
     assert stopped_after.tooltip == "Override for Channel #nra"
-    assert stopped_after.inline_action is not None and stopped_after.inline_action.label == "↺"
+    assert len(stopped_after.inline_actions) == 1 and stopped_after.inline_actions[0].label == "↺"
     assert updated[-1].label == "↺ Reset all" and updated[-1].inherited is False
 
     # QtMenuRow renders the inline [↺] button on the exact same row and clicking it resets cleanly.
@@ -412,7 +412,7 @@ def test_channel_sort_menu_uses_visual_inherited_cue_and_inline_reset_button(
     assert chosen
     reset_items = control.settings_menu_items()
     stopped_reset = next(item for item in reset_items if "Show stopped" in item.label)
-    assert stopped_reset.inherited is True and stopped_reset.inline_action is None
+    assert stopped_reset.inherited is True and not stopped_reset.inline_actions
     assert reset_items[-1].inherited is True
     row.deleteLater()
 

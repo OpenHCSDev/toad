@@ -131,8 +131,7 @@ class QtMenuRow(QtSingleHintTarget, QWidget, metaclass=PyQtWidgetMeta):
         row_height = max(menu.input_modality.row_height, height)
         self._button.setMinimumHeight(row_height)
         self.inline_button: QPushButton | None = None
-        if entry.inline_action is not None:
-            inline = entry.inline_action
+        for inline in entry.inline_actions:
             btn = QPushButton(inline.label, self)
             btn.setObjectName("toad-menu-inline-action")
             btn.setFlat(True)

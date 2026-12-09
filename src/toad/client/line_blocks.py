@@ -339,11 +339,13 @@ class Span:
 class LineBlock:
     """One visual part of a fragment."""
 
-    renders_inline: ClassVar[bool] = False
-    """Lightweight non-Markdown blocks (headers, single-line summaries, gaps) can render
-    directly in-process on interactive collapse/toggle without a worker-pool round-trip."""
     triggers_header_collapse: ClassVar[bool] = False
     """Whether tapping this block toggles the enclosing message's collapse link."""
+
+    def inline_html(self, renderer) -> str | None:
+        """Render lightweight non-Markdown blocks directly in-process without a worker-pool
+        round-trip; non-inline blocks return ``None``."""
+        return None
 
     @property
     def retained_bytes(self) -> int:
@@ -370,15 +372,21 @@ class SharedStandaloneBlock(LineBlock):
         return shared_key(self)
 
 
+class InlineLineBlock(LineBlock):
+    """Lightweight non-Markdown block rendered directly on a warm in-process renderer."""
+
+    def inline_html(self, renderer) -> str:
+        return renderer.html((self,))
+
+
 @dataclass(frozen=True)
-class Divider(SharedStandaloneBlock):
+class Divider(InlineLineBlock, SharedStandaloneBlock):
     """A rule carrying a title: who speaks, or who sent a message to whom.
 
     Title text without a link is drawn in the rule's role; a linked span keeps
     its own. The frontend formats the time.
     """
 
-    renders_inline: ClassVar[bool] = True
     triggers_header_collapse: ClassVar[bool] = True
 
     spans: tuple[Span, ...]
@@ -461,10 +469,8 @@ class SpanColumns(LineBlock):
 
 
 @dataclass(frozen=True)
-class Summary(SpanText):
+class Summary(InlineLineBlock, SpanText):
     """One clipped row, followed by spans whose space is reserved first."""
-
-    renders_inline: ClassVar[bool] = True
 
     kept: tuple[Span, ...] = ()
 
@@ -532,10 +538,8 @@ class Summary(SpanText):
 
 
 @dataclass(frozen=True)
-class Gap(SharedStandaloneBlock):
+class Gap(InlineLineBlock, SharedStandaloneBlock):
     """One blank line between messages."""
-
-    renders_inline: ClassVar[bool] = True
 
 
 @dataclass(frozen=True)

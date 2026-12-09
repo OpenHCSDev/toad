@@ -51,7 +51,7 @@ async def channel_roster(ui, *targets: str):
 
     def listed():
         sidebar = ui.app.screen.query_one(CommsSidebar)
-        return (sidebar.navigation.ready.is_set() and sidebar.display and sidebar.model_state.shows_model()
+        return (sidebar.navigation.ready.is_set() and sidebar.display and sidebar.model_state.current_model() is not None
                 and set(targets) <= {group.row.target_name for group in sidebar.query(ChannelGroup)})
 
     await ui.until(listed, seconds=8, why=f"channels {targets} in the sidebar")

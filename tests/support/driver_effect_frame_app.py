@@ -34,7 +34,7 @@ async def exercise(options, lifetime: ApplicationLifetime) -> None:
             pilot = Pilot(app)
             # No tab: the comms sidebar holds the window and lists the threads.
             roster = app.workspace_chrome.channels.roster
-            while not roster.model_state.shows_model() or roster.model_state.shown.observation.shows_status():
+            while (shown := roster.model_state.current_model()) is None or shown.observation.shows_status():
                 await pilot.pause()
             rows = tuple(roster.query(ThreadStatusRow))
             remaining = max((fade.remaining(0) for row in rows for fade in row.text_fades), default=0)

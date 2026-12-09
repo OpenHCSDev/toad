@@ -43,8 +43,17 @@ class SidebarModelState(ABC):
     def shown(self) -> SidebarModel:
         return EMPTY
 
-    def shows_model(self) -> bool:
-        return False
+    def current_model(self) -> SidebarModel | None:
+        return None
+
+    def displayed_model(self) -> SidebarModel | None:
+        return self.retained_model()
+
+    def fit_panel_visibility(self, panel) -> None:
+        pass
+
+    def sync_member_group(self, group, changed: frozenset[str]) -> None:
+        pass
 
     def serves(self, path) -> bool:
         return False
@@ -154,8 +163,18 @@ class BoundSidebar(SidebarModelState):
 
 
 class Current(BoundSidebar):
-    def shows_model(self) -> bool:
-        return True
+    def current_model(self) -> SidebarModel:
+        return self.observed.sidebar
+
+    def displayed_model(self) -> SidebarModel:
+        return self.observed.sidebar
+
+    def fit_panel_visibility(self, panel) -> None:
+        if panel.parentWidget() is not None:
+            panel.setVisible(panel.topLevelItemCount() > 0)
+
+    def sync_member_group(self, group, changed: frozenset[str]) -> None:
+        group.reconcile_keys(group.member_keys, changed=changed)
 
     def apply(self, view: SidebarStateMachine, changes) -> None:
         if changes:

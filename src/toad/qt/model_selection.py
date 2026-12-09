@@ -15,6 +15,15 @@ from collections.abc import Callable
 
 import shiboken6
 from agent_comms.config_options import ModelConfigOption
+from toad.client.model_picker_core import (
+    CatalogChoiceSelection,
+    CatalogModelField,
+    ModelSelectionCore,
+    RankedModel,
+    ResetsHighlight,
+    RowPresenter,
+)
+
 from formbridge.forms.value_editing import ControlConstruction
 from pyqt_reactive.forms.declared_editors import QtValueEditor
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
@@ -31,13 +40,6 @@ from PySide6.QtWidgets import (
 )
 
 from toad.client.model_selection import (
-    CatalogChoiceSelection,
-    CatalogModelField,
-    ModelSelectionCore,
-    PickerRow,
-    RankedModel,
-    ResetsHighlight,
-    RowPresenter,
     ThreadModelChoiceView,
     ThreadModelPick,
     ThreadModelSelection,

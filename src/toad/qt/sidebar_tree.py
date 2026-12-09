@@ -1216,11 +1216,11 @@ class QtChannelGroup(ChannelGroupRows, TreeItemRows[str]):
 
     @property
     def member_keys(self):
-        model_state = self.sidebar.model_state
-        if not model_state.shows_model():
+        shown = self.sidebar.model_state.current_model()
+        if shown is None:
             return ()
-        channel_row = model_state.shown.channels.rows.get(self.name)
-        return (self.sidebar.filter.matching(self.sidebar.listed_members(model_state.shown, self.name, channel_row))
+        channel_row = shown.channels.rows.get(self.name)
+        return (self.sidebar.filter.matching(self.sidebar.listed_members(shown, self.name, channel_row))
                 if channel_row is not None else ())
 
     @property
@@ -1230,11 +1230,10 @@ class QtChannelGroup(ChannelGroupRows, TreeItemRows[str]):
     def sync_members(self, changed: frozenset[str]) -> None:
         """Reconcile this channel's thread rows against the model through the shared
         `KeyedRows.reconcile_keys`, as Textual's ChannelGroup does."""
-        if self.sidebar.model_state.shows_model():
-            self.reconcile_keys(self.member_keys, changed=changed)
+        self.sidebar.model_state.sync_member_group(self, changed)
 
     def accepts_members(self) -> bool:
-        return self.sidebar.model_state.shows_model()
+        return self.sidebar.model_state.current_model() is not None
 
     # KeyedRows: which rows exist and how each paints
 
@@ -1389,7 +1388,7 @@ class ChannelTreeSidebar(FindsOpenViews, QtWorkspaceHosted, DrawsChannels, Sideb
         thread here on each observation was 17% of the phone's UI thread during a burst of
         arrivals (2026-11-18)."""
         super().present(**changes)
-        model = self.model_state.shown if self.model_state.shows_model() else self.model_state.retained_model()
+        model = self.model_state.displayed_model()
         if model is None and self.groups:
             self.groups = {}
             self.redraw(lambda top: None)
@@ -1408,9 +1407,9 @@ class ChannelTreeSidebar(FindsOpenViews, QtWorkspaceHosted, DrawsChannels, Sideb
         the channels' order touches only its header and member rows (`apply_comms`); every
         other one (all rows, a channel added, removed or moved) draws the tree again in
         place, keeping each still-wanted line's item."""
-        if not self.model_state.shows_model():
+        model = self.model_state.current_model()
+        if model is None:
             return
-        model = self.model_state.shown
 
         def full_redraw() -> None:
             def draw(top: KeptLines) -> None:

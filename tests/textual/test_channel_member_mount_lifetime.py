@@ -32,7 +32,7 @@ async def test_pending_channel_members_stop_when_sidebar_hides_and_resume_when_s
             hidden = set(group.rows)
             assert 0 < len(hidden) < 12
             sidebar.collapsed = True
-            assert not tree.model_state.shows_model()
+            assert tree.model_state.current_model() is None
         finally:
             screen.LAYOUT_STEP_NS = budget
         await ui.until(lambda: worker.is_finished, why='hidden member work to finish')

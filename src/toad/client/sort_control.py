@@ -195,14 +195,14 @@ class ChannelFilterToggles:
             if isinstance(field.value, bool):
                 mark = "✓" if field.value else "○"
                 modified = state.field_is_modified(field)
-                inline_reset = (
-                    MenuInlineAction(
+                inline_actions = (
+                    (MenuInlineAction(
                         label=RESET_BUTTON_SYMBOL,
                         run=partial(self._reset_field, field),
                         tooltip=RESET_BUTTON_TOOLTIP,
-                    )
+                    ),)
                     if modified
-                    else None
+                    else ()
                 )
                 items.append(
                     MenuEntry(
@@ -210,7 +210,7 @@ class ChannelFilterToggles:
                         run=partial(self._toggle_field, field),
                         inherited=not modified,
                         tooltip=field.source_text,
-                        inline_action=inline_reset,
+                        inline_actions=inline_actions,
                     )
                 )
         items.append(
@@ -259,21 +259,21 @@ class ChannelListOrder(ChannelFilterToggles, CommsSortWrite[ChannelSort], SortCo
         if order is not self.order:
             return super().order_menu_entry(order, label, run)
         is_default = order is NameChannelSort
-        inline_reset = (
-            MenuInlineAction(
+        inline_actions = (
+            (MenuInlineAction(
                 label=RESET_BUTTON_SYMBOL,
                 run=partial(self.select_order, NameChannelSort),
                 tooltip=RESET_BUTTON_TOOLTIP,
-            )
+            ),)
             if not is_default
-            else None
+            else ()
         )
         return MenuEntry(
             label=f"✓ {label}",
             run=run,
             inherited=is_default,
             tooltip="Built-in default" if is_default else "Global setting",
-            inline_action=inline_reset,
+            inline_actions=inline_actions,
         )
 
     def visibility_state_for(self, app: ClientApplication) -> SourcedState:
@@ -305,21 +305,21 @@ class ChannelMemberOrder(ChannelFilterToggles, SortControlBase[ThreadSort]):
         if order is not self.order:
             return super().order_menu_entry(order, label, run)
         is_inherited = state.is_field_inherited(field)
-        inline_reset = (
-            MenuInlineAction(
+        inline_actions = (
+            (MenuInlineAction(
                 label=RESET_BUTTON_SYMBOL,
                 run=partial(self._reset_field, field),
                 tooltip=RESET_BUTTON_TOOLTIP,
-            )
+            ),)
             if state.can_reset_override(field)
-            else None
+            else ()
         )
         return MenuEntry(
             label=f"✓ {label}",
             run=run,
             inherited=is_inherited,
             tooltip=field.source_text,
-            inline_action=inline_reset,
+            inline_actions=inline_actions,
         )
 
     async def write_order(self, order: type[ThreadSort]) -> None:

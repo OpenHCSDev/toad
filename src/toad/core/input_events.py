@@ -35,7 +35,7 @@ class UserInputSubmitted(CoreEvent):
 
 @dataclass(frozen=True)
 class ChangeMode(CoreEvent):
-    mode_id: str | None
+    mode_id: str
 
 
 @dataclass(frozen=True)
