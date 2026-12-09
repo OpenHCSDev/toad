@@ -6,7 +6,7 @@ import pytest
 from textual.geometry import Size
 
 from toad.preferences import SavedSettings
-from toad.sidebar_layout import SidebarLayout
+from toad.sidebar_arrangement import SidebarLayout
 from toad.sidebar_placement import (
     BottomSidebarEdge, ChannelsSidebarPlacement, HeightSidebarEdge, LeftSidebarEdge, RightSidebarEdge,
     SidebarEdge, ThreadSidebarPlacement, TopSidebarEdge, WidthSidebarEdge,

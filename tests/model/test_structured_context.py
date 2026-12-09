@@ -27,8 +27,8 @@ from toad.client.structured_context import (
     parse_structured_text,
 )
 from toad.client.transcript_fragments import SessionLineConsumer
+from toad.core.context_nodes import NativeMessageNode, StructuredSectionNode
 from toad.message_rows import ThreadSpeaker
-from toad.core.context_inspection import NativeMessageNode, StructuredSectionNode
 from toad.message_rows import IrcMessageStyle, MarkdownMessageStyle, MessageRow
 
 

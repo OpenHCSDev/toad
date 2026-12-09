@@ -224,7 +224,7 @@ class ThinkingPart(RawTextPart):
         if not self.raw_text:
             return ()
         header = Summary((Span(f"· {self.summary_title}", ThinkingRole),))
-        body = MarkdownMessageBody(self.raw_text, role=ThinkingRole, bar=ThinkingRole).presentation()
+        body = MarkdownMessageBody.thinking(self.raw_text)
         return (header, *body)
 
 

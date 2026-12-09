@@ -11,7 +11,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from functools import cached_property, partial
 
-from toad.transcript_publication import TaskPublicationWork
+from toad.publication_work import TaskPublicationWork
 
 
 async def settled() -> None:

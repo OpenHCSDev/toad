@@ -95,7 +95,7 @@ def test_bottom_chrome_yields_to_keyboard_while_open_sidebars_stay() -> None:
     from toad.preferences import SavedSettings
     from toad.qt.side_bar import QtSideBar, QtWorkspaceChrome
     from toad.setting_choices import BottomNavigationBar, TopNavigationBar
-    from toad.sidebar_layout import SidebarLayout
+    from toad.sidebar_arrangement import SidebarLayout
     from toad.sidebar_placement import (
         BottomSidebarEdge,
         ChannelsSidebarPlacement,

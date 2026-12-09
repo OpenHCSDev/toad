@@ -12,6 +12,8 @@ from toad.client.context_intent import ContextInspectionReader, ContextTreeInten
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.errors import Refused
 from metaclass_registry.mro_dispatch import handles
+from toad.core.context_nodes import ContextNode
+
 from formbridge.key_declarations import TextEntryMode
 from textual import on, work
 from textual.containers import Horizontal, Vertical
@@ -23,7 +25,6 @@ from textual.widgets._tree import TreeNode
 from textual.worker import Worker, WorkerCancelled, get_current_worker
 
 from toad.core.context_inspection import (
-    ContextNode,
     DetachedInspection,
     HoldingInspection,
     InspectionState,

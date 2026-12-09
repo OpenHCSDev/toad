@@ -11,6 +11,7 @@ from textual.view import (
     WidgetView,
 )
 from textual.widget import Widget
+from toad.sidebar_arrangement import SidebarLayout
 from toad.widgets.channels_sidebar import ChannelsSidebar
 from toad.widgets.session_tabs import SessionsTabs
 from toad.widgets.side_bar import SideBar, TabHistoryControls
@@ -21,7 +22,7 @@ from toad.tone_paint import TonePaint
 from toad.layout_preferences import FollowsLayoutPreferences
 from toad.session_presentation import NativeSessionSurface
 from toad.session_scope import SessionScope
-from toad.sidebar_layout import SidebarChromeArrangement, SidebarLayout
+from toad.sidebar_layout import SidebarChromeArrangement
 from toad.sidebar_placement import SidebarEdge
 
 

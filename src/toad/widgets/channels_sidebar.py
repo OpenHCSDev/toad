@@ -5,6 +5,8 @@ what the welcome page did: Toad's banner, the project and the buses above the se
 rows, and the key hints below them. Qt's comms sidebar shows the same parts
 (`QtToadApp.present_alone`)."""
 
+from toad.sidebar_arrangement import CHANNELS_PANEL
+
 from formbridge.key_declarations import TextEntryMode
 from textual import on
 from textual.app import ComposeResult
@@ -20,7 +22,6 @@ from toad.constants import WELCOME
 from toad.format_path import format_path
 from toad.native_style import AutoHeight, MutedText, NoWrap, SpacedAbove, StartsHidden
 from toad.screens.bus_choice import ListsBuses
-from toad.sidebar_layout import CHANNELS_PANEL
 from toad.sidebar_placement import ChannelsSidebarPlacement
 from toad.welcome_banner import WelcomeBanner
 from toad.widget_actions import ToggleIrcAction, WidgetAction

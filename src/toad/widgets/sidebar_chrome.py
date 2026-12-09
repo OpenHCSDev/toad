@@ -23,12 +23,12 @@ from toad.native_style import (
 )
 from toad.pointer_gesture import NO_GESTURE, Gesture, GestureControl, PressedGesture
 from toad.search_actions import ClearSidebarSearchAction
+from toad.sidebar_arrangement import SidebarShift
 from toad.sidebar_layout import (
     DirectionalSidebarPlacementAction,
     FloatSidebarPlacementAction,
     PlacementControl,
     SidebarPlacementAction,
-    SidebarShift,
 )
 from toad.sidebar_placement import SidebarEdge, SidebarPlacement
 from toad.widget_actions import Activates, DeclaredWidgetActions
