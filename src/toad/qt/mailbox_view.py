@@ -59,7 +59,7 @@ class QtMailboxView(QtThreadView, BoundSources):
         # through `QtHistoryNotifications.hideEvent`, which reads it.
         self.app = app
         self.setWindowFlags(Qt.WindowType.Widget)
-        self.project = project
+        self._project = project
         self.thread_incarnation = thread_incarnation
         self.root = root
         # `QtWorkspaceViews.swap_page` copies the opening view's mode across so
@@ -131,7 +131,7 @@ class QtMailboxView(QtThreadView, BoundSources):
     def bind_project(self, project: Checkout) -> None:
         """`session_navigation.bind_opened` calls `view.bind_project(project)`;
         mirrors `MainScreen.bind_project` at `screens/main.py:520`."""
-        self.project = project
+        super().bind_project(project)
         if self.app.thread_pane._view is self:
             self.app.thread_pane.show_project(project.path)
 

@@ -78,11 +78,6 @@ class QtAcpSessionView(
                              binding.initial_identity(NoThreadIdentity()).optional_thread_incarnation())
         self.on_agent_binding_change(self._on_agent_binding_change)
 
-    @property
-    def project_path(self) -> Checkout:
-        """The session's own project; `QtConversation` answers the app's."""
-        return self._project
-
     # ---- AgentOrigin: what the launch reads of the session it attaches to ----
 
     @property
