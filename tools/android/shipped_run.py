@@ -71,10 +71,19 @@ def link_or_copy(source: str, target: str) -> None:
 class ScratchBus:
     """A seeded bus root served over loopback TLS, and a UI profile granted to it."""
 
+    marker = ".scratch-bus"
+    """Written into every root this makes, so a drive that presses keys in open conversations
+    can tell a scratch bus from a real one (`made`)."""
+
     def __init__(self, runtime: Path, work: Path) -> None:
         self.runtime, self.work = runtime, work
         self.root, self.home = work / "root", work / "home"
         self.processes: list[subprocess.Popen] = []
+
+    @classmethod
+    def made(cls, root: Path) -> bool:
+        """Whether ``root`` is a bus this made: its marker is there."""
+        return (root / cls.marker).is_file()
 
     def seed(self) -> None:
         # A private root, as an installed bus is: a UI grant is scoped to its namespace.
@@ -82,6 +91,7 @@ class ScratchBus:
             "import sys; from pathlib import Path; from agent_comms.registry.registry_store import RegistryStore; "
             "RegistryStore.at(Path(sys.argv[1])).prepare_native_root()", self.root,
             env=os.environ | {"HOME": str(self.home)})
+        (self.root / self.marker).write_text("made by tools/android/shipped_run.ScratchBus\n")
         cli = self.runtime / "bin" / "agent-comms"
         for name in (THREAD, PEER):
             run(cli, "--root", self.root, "register", "--name", name, "--worktree", self.work,

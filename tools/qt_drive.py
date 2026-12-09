@@ -120,6 +120,9 @@ from toad.qt.sidebar_panel import QtSidebarPanelFrame
 from toad.qt.sidebar_panels import ChannelActivitySidebar
 from toad.qt.sidebar_tree import ChannelLine, ConversationRow
 from toad.qt.window import ConversationView, MenuActionRun, QtTabAt, QtToadApp
+# The scratch bus's owner sits beside the APK tools, as agent_session_check imports it.
+sys.path.insert(0, str(Path(__file__).resolve().parent / "android"))
+from shipped_run import ScratchBus  # noqa: E402
 from toad.conversation_turn import LocalTurnBinding
 from toad.core.events import TextAgentFail, UnsupportedResumeAgentFail
 from toad.live_output import ResponseStream, ThoughtStream
@@ -165,6 +168,25 @@ class StrayWindows(QObject):
             raise AssertionError(f"{step}: widgets shown as their own top-level windows: {sorted(set(cls.seen))}")
 
 
+class ActsInOpenConversations:
+    """A walk that presses keys or runs actions in whatever conversation it has open, so it
+    could post as the bus's owner into a real channel: it runs only on a bus `ScratchBus`
+    made. On 2026-12-09 `shipped` posted "drafted by the shipped run" into #comms as Tristan."""
+
+    declared_name: ClassVar[str]
+
+    @classmethod
+    def require_bus(cls, app: QtToadApp) -> None:
+        """Read the root the opened connection observes, by root or by profile alike, and
+        refuse it unless a ScratchBus made it (an ordinary failure, so the drive closes its
+        client as a failed walk does)."""
+        root = app.coordination_access.open_current().root
+        if not ScratchBus.made(root):
+            raise RuntimeError(f"{cls.declared_name} presses keys in the conversations it opens and would "
+                               f"post into {root} as its owner: run it on a bus ScratchBus made "
+                               "(tools/android/shipped_run.py)")
+
+
 class Scenario(DeclaredFamily, affix="Scenario"):
     """One walk through the client; its declared name is the command-line word."""
 
@@ -179,6 +201,11 @@ class Scenario(DeclaredFamily, affix="Scenario"):
     counts_work: ClassVar[bool] = False
     """Whether the walk counts what its frames do (`FrameWork`): its application is then the
     probed one, which delivers each event through the counter."""
+
+    @classmethod
+    def require_bus(cls, app: QtToadApp) -> None:
+        """Refuse a bus this walk must not run on, before it starts. A walk that posts only to
+        the scratch targets it names runs on any bus (`ActsInOpenConversations` narrows it)."""
 
     @classmethod
     def before_open(cls) -> None:
@@ -1286,7 +1313,7 @@ class UnadoptedPanelsScenario(Scenario):
         assert not any(stray.values()), f"panel bodies drawn outside the menu: {stray}"
 
 
-class MenuScenario(Scenario):
+class MenuScenario(ActsInOpenConversations, Scenario):
     summary = "list the menu's actions and run each one but Quit"
 
     async def run(self) -> None:
@@ -1681,7 +1708,7 @@ class FeedbackScenario(Scenario):
             app.menu_panel.hide()
 
 
-class ShippedScenario(ParticipantSteps):
+class ShippedScenario(ActsInOpenConversations, ParticipantSteps):
     summary = ("open every view kind the phone has and press every bound key, failing on any "
                "exception: tools/android/shipped_run.py runs it on the shipped bundle")
 
@@ -5012,6 +5039,7 @@ async def drive(scenario: type[Scenario], connection: CoreConnection, out: Path)
     WirePageBuffer.mark_page = record_mark
     app = await open_app(connection, Checkout(PROJECT), current_scheme(os.environ))
     try:
+        scenario.require_bus(app)
         await scenario(app, out).run()
     finally:
         # End as the real app does (toad.qt.client_start.serve): the window, then the shared client
