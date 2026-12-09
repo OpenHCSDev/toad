@@ -98,9 +98,23 @@ vim.on_key(function()
   schedule_publish()
 end, namespace)
 
+-- A composer wraps its lines, so an uncounted vertical move in Normal or Visual
+-- goes by the line the person sees; a count or a pending operator keeps buffer lines.
+local display_lines = {j = 'gj', k = 'gk', ['<Down>'] = 'gj', ['<Up>'] = 'gk'}
+local function vertical(rhs)
+  if vim.v.count == 0 and vim.fn.mode(1):match('^[nvV\022]') and not vim.fn.mode(1):match('^no') then
+    return display_lines[rhs] or rhs
+  end
+  return rhs
+end
+
 -- Install the editor's actual native arrow declarations, including saved aliases,
 -- on its own buffer. Neovim's mapping engine knows the k in fk is an operand, not Up.
 local function map(buf, mappings)
+  for lhs in pairs(display_lines) do
+    vim.keymap.set({'n', 'x'}, lhs, function() return vertical(lhs) end,
+                   {buffer = buf, expr = true, noremap = true, silent = true})
+  end
   for _, mapping in ipairs(mappings) do
     local lhs, rhs, boundary, modes = unpack(mapping)
     for _, mode in ipairs(modes) do
@@ -110,7 +124,7 @@ local function map(buf, mappings)
             return ''
           end
         end
-        return rhs
+        return vertical(rhs)
       end, {buffer = buf, expr = true, noremap = true, silent = true})
     end
   end
