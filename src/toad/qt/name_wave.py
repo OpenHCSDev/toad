@@ -12,19 +12,24 @@ from collections import OrderedDict
 from math import ceil
 
 import shiboken6
+from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
+from pyqt_reactive.widgets.shared.tear_off_tab_widget import TearOffTabBar
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QSize, Qt
 from PySide6.QtGui import QColor, QCursor, QFont, QImage, QPainter, QPixmap, QTextLayout
 from PySide6.QtWidgets import QLabel, QScrollArea, QStyle, QStyleOptionTab
-from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
-from pyqt_reactive.widgets.shared.tear_off_tab_widget import TearOffTabBar
-
-from toad.qt.name_wave_delegate import QtWaveBandCache
 from ui_theme.effects import Amount, Band, Effect
 
 from toad.client import platform as toad_platform
-from toad.client.name_wave import NameWave, PaintedRowTone, TabWipe, TitleMarquee
-from toad.motion import TAB_CLOSE, TAB_OPEN, TitleScroll, TransitionTarget
+from toad.client.name_wave import NameWave, TabWipe, TitleMarquee
+from toad.motion import (
+    TAB_CLOSE,
+    TAB_OPEN,
+    CirculatingBand,
+    TitleScroll,
+    TransitionTarget,
+)
 from toad.qt.hints import QtCallbackHintTarget, QtContextMenuHintSource
+from toad.qt.name_wave_delegate import QtWaveBandCache
 from toad.qt.widget_animation import WidgetAnimation
 
 
@@ -84,7 +89,7 @@ class QtTabWave(QtClockedWave):
     def wave_visible(self) -> bool:
         return self.bar.is_tab_visible(self.mode)
 
-    def wave_cells(self) -> tuple[int, int] | None:
+    def wave_cells(self) -> tuple[tuple[int, int], ...]:
         return self.bar.wave_span(self)
 
     def repaint_wave(self) -> None:
@@ -713,13 +718,13 @@ class QtSessionTabBar(QtWaveBandCache, QtContextMenuHintSource, TearOffTabBar, m
             if scrolls.setdefault(key, TitleScroll(elapsed)).advance(effect, elapsed, full_w):
                 self.update(rect)  # the title moves; its tab and close button do not
 
-    def wave_span(self, wave: QtTabWave) -> tuple[int, int] | None:
+    def wave_span(self, wave: QtTabWave) -> tuple[tuple[int, int], ...]:
         """The band's cells over the title of the tab ``wave`` runs in, padding included."""
         index = self.tab_of(wave.mode)
         if index < 0:
-            return None
+            return ()
         shown = self._ensure_tab_geometry()[index][2]
-        return self.band_cells(wave.wave_frame(), len(shown) + 2 * self.padding_cells)
+        return self.band_spans(wave.wave_frame(), len(shown) + 2 * self.padding_cells)
 
     def _tab_chrome_image(
         self, index: int, tab_rect: QRect, chrome_key: tuple, dpr: float, *, close_hovered: bool
@@ -845,17 +850,10 @@ class QtSessionTabBar(QtWaveBandCache, QtContextMenuHintSource, TearOffTabBar, m
             if layout is None:
                 layout = self.title_line(shown, bold=bold)
             if waving:
-                span = wave.painted_span
-                if span is None:
-                    span = self.band_cells(wave.wave_frame(), len(shown) + 2 * pad_cells)
-                length = len(shown)
-                s = min(length, max(0, span[0] - pad_cells))
-                e = min(length, max(0, span[1] - pad_cells))
-                if s < e:
-                    hit = banded.get((id(layout), s, e))
-                    drawn = hit[1] if hit is not None and hit[0] is layout else self.baked_band_layout(layout, (s, e))
-                else:
-                    drawn = layout
+                spans = wave.painted_span or self.band_spans(wave.wave_frame(), len(shown) + 2 * pad_cells)
+                title = tuple((start - pad_cells, end - pad_cells) for start, end in spans)
+                hit = banded.get((id(layout), title))
+                drawn = hit[1] if hit is not None and hit[0] is layout else self.baked_band_layout(layout, title)
             else:
                 drawn = layout
             metrics_hit = self._line_metrics.get(id(drawn))

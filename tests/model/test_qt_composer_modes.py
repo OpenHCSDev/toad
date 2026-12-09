@@ -27,7 +27,8 @@ from toad.qt.composer import Composer, ComposerEditor, QtMessageComposer
 from toad.qt.disclosure_tree import _scrollbar_qss
 from toad.qt.history_delegate import HistoryRowDelegate
 from toad.qt.lines import QtLineRenderer
-from toad.qt.name_wave import PaintedRowTone, QtSessionTabBar
+from toad.client.name_wave import PaintedRowTone
+from toad.qt.name_wave import QtSessionTabBar
 from toad.qt.prompt_stack import QtEditingModeBadge
 from toad.qt.side_bar import QtSideBar, QtSideBarToggle
 from toad.qt.sidebar_panel import QtSidebarSearch

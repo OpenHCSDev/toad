@@ -1,6 +1,10 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRect, Qt
+from dataclasses import dataclass
+
+from pyqt_reactive.widgets.shared.list_item_delegate import MultilinePreviewItemDelegate
+from pyqt_reactive.widgets.shared.list_item_text_rendering import PreparedTextLayout
+from PySide6.QtCore import QModelIndex, QPointF, QRect, Qt
 from PySide6.QtGui import (
     QColor,
     QCursor,
@@ -10,9 +14,8 @@ from PySide6.QtGui import (
     QTextCharFormat,
     QTextLayout,
 )
-from PySide6.QtWidgets import QStyle, QStyleOptionViewItem
-from pyqt_reactive.widgets.shared.list_item_delegate import MultilinePreviewItemDelegate
-from pyqt_reactive.widgets.shared.list_item_text_rendering import PreparedTextLayout
+from PySide6.QtWidgets import QStyle, QStyleOptionViewItem, QTreeWidget
+
 from toad.client import platform as toad_platform
 from toad.client.name_wave import BandCells
 
@@ -34,28 +37,29 @@ class QtWaveBandCache(BandCells):
         self.accent = accent
         self.accent_format = QTextCharFormat()
         self.accent_format.setForeground(accent)
-        # Baked bold+accent QTextLayouts keyed by `(id(base), start, end)`.
-        self._banded: dict[tuple[int, int, int], tuple[QTextLayout, QTextLayout]] = {}
+        # Baked bold+accent QTextLayouts keyed by `(id(base), spans)`.
+        self._banded: dict[tuple[int, tuple[tuple[int, int], ...]], tuple[QTextLayout, QTextLayout]] = {}
+        self._inks: dict[tuple[tuple[tuple[int, int], ...], int], tuple[tuple[QTextLayout.FormatRange, ...], ...]] = {}
 
     def _set_wave_accent(self, accent: QColor) -> None:
         self.accent = accent
         self.accent_format.setForeground(accent)
         self._banded.clear()
+        self._inks.clear()
 
     @staticmethod
     def clone_layout(
         base: QTextLayout,
         *,
         font: QFont | None = None,
-        extra_format: QTextLayout.FormatRange | None = None,
+        extra_formats: tuple[QTextLayout.FormatRange, ...] = (),
     ) -> QTextLayout:
         """Clone `base` onto the same line breaks with an optional bold font or extra format."""
         cloned = QTextLayout(base.text(), base.font() if font is None else font)
         cloned.setCacheEnabled(True)
         cloned.setTextOption(base.textOption())
         formats = list(base.formats())
-        if extra_format is not None:
-            formats.append(extra_format)
+        formats.extend(extra_formats)
         cloned.setFormats(formats)
         cloned.beginLayout()
         for number in range(base.lineCount()):
@@ -67,24 +71,64 @@ class QtWaveBandCache(BandCells):
         cloned.endLayout()
         return cloned
 
-    def baked_band_layout(self, base: QTextLayout, span: tuple[int, int]) -> QTextLayout:
-        """`base` with `span` baked into its `FormatRange`s, cached per `(base, start, end)`."""
-        length = len(base.text())
-        start, end = min(length, max(0, span[0])), min(length, max(0, span[1]))
-        if start >= end:
+    def band_inks(
+        self, spans: tuple[tuple[int, int], ...], length: int
+    ) -> tuple[tuple[QTextLayout.FormatRange, ...], ...]:
+        """The accent ranges `spans` cover on a title of `length` characters, clipped to it, as
+        the one ink list a layout draws (none when nothing is on the title). Built once per
+        `(spans, length)`: a wave tick only moves which cached list is drawn."""
+        key = (spans, length)
+        if key not in self._inks:
+            ranges = []
+            for start, end in spans:
+                start, end = min(length, max(0, start)), min(length, max(0, end))
+                if start < end:
+                    band = QTextLayout.FormatRange()
+                    band.start, band.length, band.format = start, end - start, self.accent_format
+                    ranges.append(band)
+            if len(self._inks) >= self.BANDED_KEPT:
+                self._inks.clear()
+            self._inks[key] = (tuple(ranges),) if ranges else ()
+        return self._inks[key]
+
+    def baked_band_layout(self, base: QTextLayout, spans: tuple[tuple[int, int], ...]) -> QTextLayout:
+        """`base` with the band's `spans` baked into its `FormatRange`s, cached per `(base, spans)`."""
+        inks = self.band_inks(spans, len(base.text()))
+        if not inks:
             return base
-        key = (id(base), start, end)
+        key = (id(base), spans)
         hit = self._banded.get(key)
         if hit is not None and hit[0] is base:
             return hit[1]
         if len(self._banded) >= self.BANDED_KEPT:
             self._banded.clear()
-        band = QTextLayout.FormatRange()
-        band.start, band.length = start, end - start
-        band.format = self.accent_format
-        baked = self.clone_layout(base, extra_format=band)
+        baked = self.clone_layout(base, extra_formats=inks[0])
         self._banded[key] = (base, baked)
         return baked
+
+
+@dataclass(frozen=True)
+class RowWave:
+    """The wave of the row a cold `super().paint()` is shaping: whether it runs, and the band's
+    cells for its inks."""
+
+    running: bool
+    spans: tuple[tuple[int, int], ...] = ()
+
+    def row_running(self, view: QTreeWidget, index: QModelIndex) -> bool:
+        return self.running
+
+
+class OutsideColdPaint(RowWave):
+    """No cold paint is shaping a row: Qt asked for prepared text on its own, so the row's
+    item says whether it waves."""
+
+    def row_running(self, view: QTreeWidget, index: QModelIndex) -> bool:
+        item = view.itemFromIndex(index)
+        return item is not None and item.wave_active
+
+
+OUTSIDE_COLD_PAINT = OutsideColdPaint(False)
 
 
 class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
@@ -103,9 +147,6 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         # identity: pyqt-reactive hands the same prepared text back until the row's text,
         # font or width changes, and a changed one is another object.
         self.bold: dict[int, tuple[PreparedTextLayout, PreparedTextLayout, int]] = {}
-        self._band_range = QTextLayout.FormatRange()
-        self._band_range.format = self.accent_format
-        self._band_inks = ((self._band_range,),)
         self._text_origin = QPointF(self.TEXT_INSET_X, self.TEXT_INSET_Y)
         self._view = self.parent()
         self._viewport = self._view.viewport()
@@ -113,16 +154,15 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
             int,
             tuple[
                 object,
-                dict[tuple[bool, tuple[int, int] | None, int, int, int, bool, int, float], tuple[QImage, bool]],
+                dict[tuple[bool, tuple[tuple[int, int], ...], int, int, int, bool, int, float], tuple[QImage, bool]],
             ],
         ] = {}
         self._row_image_count = 0
-        self._active_wave: tuple[object, tuple[int, int] | None] | None = None
+        self._active_wave: RowWave = OUTSIDE_COLD_PAINT
         self._hover_highlights = toad_platform.host.input_modality.hover_highlights
 
     def _set_wave_accent(self, accent: QColor) -> None:
         super()._set_wave_accent(accent)
-        self._band_range.format = self.accent_format
         self.bold.clear()
         self._row_images.clear()
         self._row_image_count = 0
@@ -154,7 +194,7 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         # by methods cost 16 Python calls a frame in the gate's count. Never read
         # `option.state` here — PySide6 constructs a Python `QStyle.StateFlag` enum per call.
         running = item is not None and item.wave_active
-        span = item.painted_span if running else None
+        span = item.painted_span if running else ()
         dpr = view._paint_dpr or painter.device().devicePixelRatioF()
         vp_width = view._paint_vp_width or self._viewport.width()
         selected = view._paint_can_select and item is not None and item.isSelected()
@@ -243,14 +283,7 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         kept_bold = self.bold.get(id(prepared)) if prepared is not None else None
         if kept_bold is not None and kept_bold[0] is prepared:
             titled, length = kept_bold[1], kept_bold[2]
-            inks: tuple = ()
-            if span is not None:
-                start = min(length, max(0, span[0]))
-                end = min(length, max(0, span[1]))
-                if start < end:
-                    self._band_range.start = start
-                    self._band_range.length = end - start
-                    inks = self._band_inks
+            inks = self.band_inks(span, length)
             try:
                 if gutter > 0:
                     brush = item._painted_tone
@@ -293,7 +326,7 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
             finally:
                 local_painter.end()
         else:
-            self._active_wave = (running, span)
+            self._active_wave = RowWave(running, span)
             try:
                 if gutter > 0:
                     brush = item._painted_tone
@@ -321,7 +354,7 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
                         hovered=sort_hover,
                     )
             finally:
-                self._active_wave = None
+                self._active_wave = OUTSIDE_COLD_PAINT
                 local_painter.end()
         if bucket is None or bucket[0] is not row:
             self._row_images[rid] = (row, {variant: (image, wraps)})
@@ -340,7 +373,7 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         """Wave bolding and accent-band format ranges preserve `prepared.size`, so sizeHint
         reads the base prepared layout without building bold or banded QTextLayouts."""
         previous = self._active_wave
-        self._active_wave = (False, None)
+        self._active_wave = RowWave(False)
         try:
             return super().sizeHint(option, index)
         finally:
@@ -349,26 +382,13 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
     def text_inks(self, index):  # type: ignore[override]
         """Supply the moving accent-band FormatRange during cold `super().paint()` so the
         bold title is shaped once and never re-laid out for a band move."""
-        if self._active_wave is None:
-            return ()
-        running, span = self._active_wave
-        if not running or span is None:
-            return ()
-        start, end = max(0, span[0]), max(0, span[1])
-        if start >= end:
-            return ()
-        self._band_range.start = start
-        self._band_range.length = end - start
-        return self._band_inks
+        wave = self._active_wave
+        # The cold paint shapes the whole row, so the band is clipped only below, as before.
+        return self.band_inks(wave.spans, max((end for _start, end in wave.spans), default=0)) if wave.running else ()
 
     def _prepared_text(self, option, index) -> PreparedTextLayout:
         prepared = super()._prepared_text(option, index)
-        if self._active_wave is not None:
-            running, _span = self._active_wave
-        else:
-            item = self.parent().itemFromIndex(index)
-            running = item is not None and item.wave_active
-        if not running:
+        if not self._active_wave.row_running(self.parent(), index):
             return prepared
         pid = id(prepared)
         kept = self.bold.get(pid)
