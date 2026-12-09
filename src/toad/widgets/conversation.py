@@ -84,6 +84,7 @@ from toad.block_navigation import (
     BlockCursor,
     ContentNavigation,
     ConversationEntry,
+    ConversationSurface,
     CursorDirection,
     SeparatedBlock,
     require_blocks,
@@ -959,9 +960,13 @@ class Conversation(
     AgentConversationCommands,
     SourcedConversation,
     BoundViewHost,
+    ConversationSurface,
     actions=(ConversationAction,),
 ):
     """Holds the agent conversation (input, output, and various controls / information)."""
+
+    def park_reader(self) -> None:
+        self.window.park_reader(self.contents)
 
     def thread_presented(self, presentation: ThreadPresentation) -> None:
         """A settled member owns whether this view has source work to publish."""

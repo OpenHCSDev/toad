@@ -24,7 +24,7 @@ from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from toad.agent_binding import AgentConnection
 from toad.client.application import ClientApplication
 from toad.client.session_entry import NativeSessionEntry
-from toad.client.session_scope import BoundSources
+from toad.client.session_sources import BoundSources
 from toad.client.tab_identity import SessionTabIdentity
 from toad.client.tab_identity.kinds import CommsTab
 from toad.core import events as core_events

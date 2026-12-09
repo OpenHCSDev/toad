@@ -7,13 +7,14 @@ from __future__ import annotations
 
 
 from toad.block_content import SelectsSource
+from toad.block_navigation import AtomicBlock
 from toad.client.line_blocks import Body, MarkdownBody, LineBlock, LineRole, NoBar, TextRole
 from toad.native_style import AutoHeight
 from toad.widgets.linked_rows import ReferenceRendering
 from toad.widgets.styled_rows import StyledRows
 
 
-class LineMarkdown(SelectsSource, AutoHeight, StyledRows, ReferenceRendering):
+class LineMarkdown(SelectsSource, AtomicBlock, AutoHeight, StyledRows, ReferenceRendering):
     """Draw the declared body; selection copies the original source text."""
 
     def __init__(self, text: str = "", *, role: type[LineRole] = TextRole,

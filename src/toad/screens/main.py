@@ -33,7 +33,7 @@ from textual.widgets import (
 
 from toad.client.session_disposition import SessionDisposition
 from toad.agent_binding import AgentConnection
-from toad.client.session_scope import BoundSources
+from toad.client.session_sources import BoundSources
 from toad.command_target_scope import CommandTargetScope
 from toad.core import events as core_events
 from toad.session_titles import SessionTitles
@@ -41,7 +41,8 @@ from toad.core import input_events, session_requests
 from toad.core.events import SessionChangedEvent
 from toad.format_path import format_path
 from toad.launch_binding import AgentBinding, NoAgent
-from toad.navigation_context import NavigationContext, ThreadViewNavigation
+from toad.navigation_context import NavigationContext
+from toad.navigation_target import ThreadViewNavigation
 from toad.navigation_target import (
     FeedTarget,
     NavigationTarget,

@@ -337,7 +337,15 @@ class ChildBlockCursor(BlockCursor):
         self._child = NO_ENTRY
 
 
-class ConversationEntry(TonePaint, PostedEntry, BlockContent):
+class AtomicBlock(BlockContent):
+    """A block whose cursor selects the block as one unit."""
+
+    @cached_property
+    def block_cursor(self) -> BlockCursor:
+        return AtomicBlockCursor(self)
+
+
+class ConversationEntry(TonePaint, PostedEntry, AtomicBlock):
     """Conversation content, with an owned atomic cursor by default."""
 
     def apply_message_filter(self, selected: frozenset[type[MessageCategory]]) -> None:
@@ -359,10 +367,6 @@ class ConversationEntry(TonePaint, PostedEntry, BlockContent):
     def queue_entries(self) -> Iterable[MessageQueueEntry]:
         """Live entries supply no captured BUS delivery rows; source rows override with theirs."""
         return ()
-
-    @cached_property
-    def block_cursor(self) -> BlockCursor:
-        return AtomicBlockCursor(self)
 
     @property
     def endpoints(self) -> tuple[Widget, ...]:
@@ -506,3 +510,19 @@ def require_blocks(widgets: tuple[Widget, ...]):
         if not isinstance(widget, ConversationEntry):
             raise TypeError("Conversation contents require nominal blocks")
     return widgets
+
+
+class ConversationSurface:
+    """Capability contract for Textual conversation widgets queried by child blocks and session views."""
+
+    tool_expansions: dict[str, bool]
+
+    @property
+    @abstractmethod
+    def cursor(self): ...
+
+    @abstractmethod
+    def remember_tool_expansion(self, tool_id: str, expanded: bool) -> None: ...
+
+    @abstractmethod
+    def park_reader(self) -> None: ...

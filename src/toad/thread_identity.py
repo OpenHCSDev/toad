@@ -70,11 +70,6 @@ class SessionIdentity(ABC):
     def display_root(self) -> str:
         return "No managed wire"
 
-    def inspection_state(self):
-        from toad.core.context_inspection import DetachedInspection
-
-        return DetachedInspection()
-
     @property
     def root_path(self) -> Path | None:
         return None
@@ -211,11 +206,6 @@ class ThreadIdentity(NamedThreadIdentity):
 
     def display_root(self) -> str:
         return format_path(self.root_path)
-
-    def inspection_state(self):
-        from toad.core.context_inspection import ReadingOwnerInspection
-
-        return ReadingOwnerInspection()
 
     @cached_property
     def root_path(self) -> Path:

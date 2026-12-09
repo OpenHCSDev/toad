@@ -47,9 +47,6 @@ class Page:
         """The scrolling message viewport to centre `QtSwitchToast` over, or None."""
         return None
 
-    async def wait_content_ready(self) -> None:
-        """Wait until this page's initial content is ready to show a tab-switch toast."""
-
     def shown(self, window: ClientApplication) -> None:
         """Selected: read again."""
         self.reload()

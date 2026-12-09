@@ -6,7 +6,7 @@ from agent_comms.projects.checkouts import Checkout
 
 from toad.client.agent_processes import NoAgentProcesses, SpawnsAgentProcesses
 from toad.client.input_decision import InputAccepted
-from toad.client.session_scope import BoundSources
+from toad.client.session_sources import BoundSources
 from toad.client.session_sources import MailboxSources, SessionSources
 from toad.navigation_preparation import ExternalThreadNavigation, ThreadConversationPreparation
 
