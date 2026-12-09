@@ -199,16 +199,21 @@ class ChannelHeaderRow(ChannelRowFace, DetailedRow, GroupHeaderLine, ListedRow):
     over a second line carrying how many of its agents are up and which tags it covers.
     Alternating channel row tones come from the shared `ChannelRowFace.row_tones`."""
 
-    line_text = ChannelLineText("", "", "", "")
+    line_text = ChannelLineText("", "", UnpaintedChannel(""), "")
 
     def show_channel_text(self, text: ChannelLineText) -> None:
         previous, self.line_text = self.line_text, text
         if previous.label != text.label:
             self.set_label(text.label)
         self.tooltip = text.tooltip
+        self.follow_activity(text.busy)
 
     def detail(self) -> str:
-        return self.line_text.summary
+        return self.line_text.summary_at(self.wave_phase())
+
+    def repaint_wave(self) -> None:
+        """The spinner under the name turns with the wave, so the whole header renders again."""
+        self.refresh(layout=False)
 
     def header_lines(self, line: Content) -> Content:
         return self.with_detail(line)

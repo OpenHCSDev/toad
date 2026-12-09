@@ -430,8 +430,21 @@ class ChannelEntry(ChannelRowFace, ConversationRow):
         line.present_channel(channel, counts=counts)
         return line
 
+    line_text = ChannelLineText("", "", UnpaintedChannel(""), "")
+
     def show_channel_text(self, text: ChannelLineText) -> None:
-        self.draw(text.badge, text.label, text.summary, text.tooltip)
+        self.line_text = text
+        self.busy = text.busy
+        self.draw(text.badge, text.label, text.summary_at(self.wave_phase()), text.tooltip)
+        if self.treeWidget() is not None:
+            self.follow_activity(self.busy)
+
+    def repaint_wave(self) -> None:
+        """The spinner under the name turns with the wave: the line's second row is redrawn
+        at the wave's phase before the row repaints."""
+        text = self.line_text
+        self.draw(text.badge, text.label, text.summary_at(self.wave_phase()), text.tooltip)
+        super().repaint_wave()
 
 
 class ChannelLine(HeaderLine, ChannelEntry):

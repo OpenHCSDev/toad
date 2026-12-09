@@ -70,6 +70,10 @@ class NameWave(BandCells):
         to draw them (a line whose tree is gone)."""
         raise NotImplementedError
 
+    def wave_phase(self) -> float:
+        """How far round the line the band has gone, 0 to 1; 0 while it does not wave."""
+        raise NotImplementedError
+
     def repaint_wave(self) -> None:
         """Paint the line this name occupies."""
         raise NotImplementedError
