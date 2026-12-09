@@ -59,6 +59,9 @@ class SidebarModelView(SidebarStateMachine, CoreEventReceiver, ToadNode, Sidebar
 
     @on(events.Unmount)
     def on_unmount(self) -> None:
+        """The Core streams heard from mount end here: a detached view cannot mount the rows a
+        late thread-status event names (MountError on gaming, 2026-12-09)."""
+        self.close_core_events()
         self.stop_showing()
 
     @on(events.Show)
