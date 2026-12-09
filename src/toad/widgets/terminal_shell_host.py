@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from typing import Any
-
 from textual import on
 from textual.reactive import var
 from textual.widget import Widget
 
+from toad.settings_schema import ToadSettings
 from toad.shell import Shell
 from toad.shell_slot import NoShell, ShellSlot, ShellSurface
 from toad.widgets.history_anchor import HistoryWindow
@@ -26,11 +25,10 @@ class TerminalShellHost(Widget):
     flash_success: Callable[[str], None]
     agent_surface: ShellSurface
     window: HistoryWindow
+    settings: ToadSettings
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        super().__init__(*args, **kwargs)
-        self._terminal_count = 0
-        self._shell_count = 0
+    _terminal_count: int = 0
+    _shell_count: int = 0
 
     @property
     def shell(self) -> Shell:
@@ -39,7 +37,7 @@ class TerminalShellHost(Widget):
         return held.shell
 
     def _start_shell(self) -> Shell:
-        settings = self.app.settings
+        settings = self.settings
         shell = Shell(
             self.working_directory,
             terminal_size=self.get_terminal_dimensions(),
