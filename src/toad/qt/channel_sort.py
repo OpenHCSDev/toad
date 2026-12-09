@@ -17,11 +17,12 @@ from abc import abstractmethod
 from collections.abc import Callable
 from functools import partial
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QRect, Qt
 from PySide6.QtWidgets import QWidget
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 
 from agent_comms.display_order import ChannelSort, DisplayOrder, ThreadSort
+from toad.client import platform as toad_platform
 from toad.client.application import ClientApplication
 from toad.client.line_blocks import MutedRole
 from toad.client.menu_entry import MenuEntry
@@ -48,10 +49,10 @@ class QtSortMenu[Order: DisplayOrder](SortControlBase[Order]):
         toggles = tuple(self.settings_menu_items())
         return orders + toggles
 
-    def _menu_anchor(self) -> QPoint:
+    def _menu_anchor(self) -> QRect:
         return QtMenu.anchor_of(self._host)
 
-    def open_choices(self, anchor: QPoint | None = None) -> None:
+    def open_choices(self, *, anchor: QRect | None = None) -> None:
         QtMenu.of(self._host).show_entries(
             self.choice_entries(),
             self._menu_anchor() if anchor is None else anchor,
@@ -85,10 +86,15 @@ class QtSortButton[Order: DisplayOrder](QtSortMenu[Order], QtTextButton, metacla
         self.setAutoRaise(True)
         # The label already ends in the shared "▾".
         self.setStyleSheet("QToolButton { padding: 0px; border: none; }")
-        # One text line tall, as Textual's one-row segment.
-        self.setFixedHeight(self.fontMetrics().lineSpacing())
-        self.clicked.connect(self.open_choices)
+        # One text line tall on desktop; full touch target height on touch screens.
+        self.setMinimumHeight(
+            max(self.fontMetrics().lineSpacing(), toad_platform.host.input_modality.row_height)
+        )
+        self.clicked.connect(self._on_clicked)
         self.sort_changed()
+
+    def _on_clicked(self, _checked: bool = False) -> None:
+        self.open_choices()
 
     def sort_changed(self) -> None:
         self.setText(self.sort_label)
@@ -138,7 +144,7 @@ class QtChannelSortControl(ChannelMemberOrder, QtAppSortMenu[ThreadSort]):
         host: QWidget,
         *,
         on_changed: Callable[[], None] | None = None,
-        anchor_provider: Callable[[], QPoint] | None = None,
+        anchor_provider: Callable[[], QRect] | None = None,
     ) -> None:
         self._app = app
         self._form_type = ThreadSortForm
@@ -147,7 +153,7 @@ class QtChannelSortControl(ChannelMemberOrder, QtAppSortMenu[ThreadSort]):
         self._anchor_provider = anchor_provider
         super().__init__(form_type=ThreadSortForm, scope=channel_name)
 
-    def _menu_anchor(self) -> QPoint:
+    def _menu_anchor(self) -> QRect:
         if self._anchor_provider is not None:
             return self._anchor_provider()
         return super()._menu_anchor()

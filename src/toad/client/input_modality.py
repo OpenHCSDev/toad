@@ -18,6 +18,8 @@ class InputModality(ABC):
     row_height: ClassVar[int]
     #: Rows reserved for the horizontal tab-strip scrollbar when overflowing (1 on desktop, 0 on touch).
     tab_scrollbar_cells: ClassVar[int]
+    #: Extra horizontal hit margin around painted inline pills, in px (4 on desktop, 8 on touch).
+    pill_hit_margin: ClassVar[int] = 4
     #: Whether pointer hover highlights exist (True with mouse/keyboard; False on touch screens
     #: where Qt's synthesized pointer stays at the last tap point and sticks `:hover` forever).
     hover_highlights: ClassVar[bool]
@@ -74,6 +76,7 @@ class TouchInput(InputModality):
     description on its own line under the label."""
 
     row_height = 48
+    pill_hit_margin = 8
     tab_scrollbar_cells = 0
     hover_highlights = False
 

@@ -151,7 +151,7 @@ class SidebarItem(DetailedLine, PaintedRowTone, QTreeWidgetItem):
         """Tooltip for this line's trailing sort pill, or empty when it has none."""
         return ""
 
-    def open_sort_menu(self, anchor: QPoint) -> None:
+    def open_sort_menu(self, anchor: QRect) -> None:
         """Open this line's trailing sort menu at ``anchor`` when it owns one."""
 
     def toggle_disclosure(self) -> None:
@@ -444,14 +444,14 @@ class ChannelLine(HeaderLine, ChannelEntry):
         if not rect.isEmpty():
             tree.viewport().update(rect)
 
-    def _sort_menu_anchor(self) -> QPoint:
+    def _sort_menu_anchor(self) -> QRect:
         tree = self.treeWidget()
         if tree is None:
-            return QPoint()
+            return QRect()
         item_rect = tree.visualItemRect(self)
         pill = tree.sort_pill_rect(self, item_rect)
         if not pill.isEmpty():
-            return tree.viewport().mapToGlobal(pill.bottomLeft())
+            return QtMenu.anchor_in(tree.viewport(), pill)
         return QtMenu.anchor_of(tree)
 
     def placed(self) -> None:
@@ -475,9 +475,9 @@ class ChannelLine(HeaderLine, ChannelEntry):
     def sort_tooltip_text(self) -> str:
         return self.sort_choice.sort_tooltip if self.sort_choice is not None else ""
 
-    def open_sort_menu(self, anchor: QPoint) -> None:
+    def open_sort_menu(self, anchor: QRect) -> None:
         if self.sort_choice is not None:
-            self.sort_choice.open_choices(anchor)
+            self.sort_choice.open_choices(anchor=anchor)
 
     def fit(self) -> bool:
         """Elide the channel title so its unread badge always shows and, when wide enough
@@ -724,8 +724,8 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtHintTargetSource):
                 pill = self.sort_pill_rect(item, rect)
                 if not pill.isEmpty():
                     sx, sy = self.hint_anchor(vp, host, pill.topLeft())
-                    anchor = vp.mapToGlobal(pill.bottomLeft())
-                    targets.append(QtCallbackHintTarget(vp, sx, sy, lambda it=item, pt=anchor: it.open_sort_menu(pt)))
+                    anchor = QtMenu.anchor_in(vp, pill)
+                    targets.append(QtCallbackHintTarget(vp, sx, sy, lambda it=item, rect=anchor: it.open_sort_menu(rect)))
         return targets
 
     def context_hint_targets(self, host):
@@ -870,6 +870,16 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtHintTargetSource):
         painter.drawText(pill_rect, Qt.AlignmentFlag.AlignCenter, text)
         painter.restore()
 
+    def sort_pill_hit_rect(self, item: SidebarItem, item_rect: QRect) -> QRect:
+        """Hit box for tapping a channel row's sort pill: spans the full row height and
+        extends to the right edge with extra left margin so thumb taps on mobile land cleanly."""
+        pill = self.sort_pill_rect(item, item_rect)
+        if pill.isEmpty():
+            return QRect()
+        extra = toad_platform.host.input_modality.pill_hit_margin
+        left = max(item_rect.left(), pill.left() - extra)
+        return QRect(left, item_rect.top(), item_rect.right() - left + 1, item_rect.height())
+
     def _sort_index_at(self, pos: QPoint):
         index = self.indexAt(pos)
         if not index.isValid():
@@ -877,7 +887,7 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtHintTargetSource):
         item = self.itemFromIndex(index)
         if item is None or not item._sort_pill_text:
             return None
-        if self.sort_pill_rect(item, self.visualRect(index)).contains(pos):
+        if self.sort_pill_hit_rect(item, self.visualRect(index)).contains(pos):
             return index
         return None
 
@@ -912,7 +922,7 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtHintTargetSource):
                 self.viewport().update(rect)
                 if hit is not None and hit == pressed:
                     pill = self.sort_pill_rect(item, rect)
-                    anchor = self.viewport().mapToGlobal(pill.bottomLeft() if not pill.isEmpty() else rect.bottomRight())
+                    anchor = QtMenu.anchor_in(self.viewport(), pill if not pill.isEmpty() else rect)
                     item.open_sort_menu(anchor)
             event.accept()
             return
