@@ -1133,7 +1133,6 @@ class QtChannelGroup(ChannelGroupRows, TreeItemRows[str]):
         self.sidebar = sidebar
         self.name = name
         self.row = row
-        self.parent = row
         self.channel: ChannelRowModel = UnpaintedChannel(name)
         # Per-member thread rows this group currently shows, by thread key (KeyedRows.rows).
         self.rows: dict[str, ThreadLine] = {}
@@ -1181,6 +1180,11 @@ class QtChannelGroup(ChannelGroupRows, TreeItemRows[str]):
         row.present_thread(thread, pinned=channel is not None and key in channel.pinned_members,
                            action_status=self.sidebar.window.thread_actions.pending.get(key, ""),
                            counts=self.sidebar.window.settings.sidebar.unread_counts)
+
+    @property
+    def parent(self) -> ConversationRow:
+        """TreeItemRows: the channel's own line holds its thread lines."""
+        return self.row
 
 
 class MemberSearch(MemberSearchField, QtSidebarSearch):
