@@ -7,6 +7,7 @@ so scope selection, file row formatting, Core RPC requests (``CommsCheckoutChang
 
 from __future__ import annotations
 
+from agent_comms_hooks import CoreCallFailed
 from agent_comms.transport.request import CoreAccess
 from collections.abc import Callable
 from pathlib import Path
@@ -153,7 +154,7 @@ class ChangesPanelView:
         request = self.changes_request()
         try:
             result = await run_thread(core.call, request)
-        except Exception as error:
+        except CoreCallFailed as error:
             self.present_changes_error(str(error))
             return None
         finally:
@@ -172,7 +173,7 @@ class ChangesPanelView:
         request = self.action_request(action)
         try:
             result = await run_thread(core.call, request)
-        except Exception as error:
+        except CoreCallFailed as error:
             self.present_changes_error(str(error))
             return None
         self.present_changes_notice(result.summary)

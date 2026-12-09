@@ -8,6 +8,7 @@ and jumping to the matched channel or DM conversation live in one place.
 from __future__ import annotations
 
 import asyncio
+from agent_comms_hooks import CoreCallFailed
 from agent_comms.transport.request import CoreAccess
 from collections.abc import Callable
 import inspect
@@ -96,7 +97,7 @@ class MessageSearchView:
         core = core_getter()
         try:
             result = await run_thread(core.call, self.search_request(cleaned))
-        except Exception as error:
+        except CoreCallFailed as error:
             self.present_search_error(str(error))
             return None
         self._hits = result.hits
