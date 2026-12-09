@@ -33,9 +33,9 @@ from toad.commit_claims import RETAINED_SOURCE_CLAIM, CommitClaim, RetainedBlock
 from toad.core.events import CoordinationObserved
 from toad.status_thread import NoStatusThread
 from toad.work_preparation import (
-    DirectValue,
     PreparationRuntime,
     PreparationScope,
+    PreparationStorage,
     PreparedResult,
     PreparedValue,
     RetainedBytesStorage,
@@ -178,7 +178,7 @@ class PreparedPageSource:
 
 
 @dataclass(frozen=True)
-class SourcePageWork[Cursor = TranscriptCursor](RetainedBytesStorage[PreparedTranscriptPage], ReusableWork[PreparedTranscriptPage], ScopedWork[PreparedTranscriptPage]):
+class SourcePageWork[Cursor = TranscriptCursor](PreparationStorage[PreparedTranscriptPage], ScopedWork[PreparedTranscriptPage]):
     """Read and prepare one page of a source off the UI thread; each kind of source owns how."""
 
     scope: PreparationScope
@@ -192,13 +192,20 @@ class SourcePageWork[Cursor = TranscriptCursor](RetainedBytesStorage[PreparedTra
         # An older page is immutable as its source grows; a newer read ends at the source end.
         return WorkKey(type(self), self.request.end.work_revision(self.request, self.through), self.scope)
 
-    def store_result(self, result: PreparedTranscriptPage) -> PreparedValue[PreparedTranscriptPage]:
-        if not self.retain_result:
-            return DirectValue(result)
-        return ShallowCopiedValue(result, self.result_size(result))
-
     @abstractmethod
     async def execute(self, runtime: PreparationRuntime, key: WorkKey) -> PreparedResult[PreparedTranscriptPage]: ...
+
+
+@dataclass(frozen=True)
+class RetainedPageWork[Cursor = TranscriptCursor](
+    RetainedBytesStorage[PreparedTranscriptPage],
+    ReusableWork[PreparedTranscriptPage],
+    SourcePageWork[Cursor],
+):
+    """A page read retained in PreparationRuntime and delivered by shallow copy."""
+
+    def store_result(self, result: PreparedTranscriptPage) -> PreparedValue[PreparedTranscriptPage]:
+        return ShallowCopiedValue(result, self.result_size(result))
 
 
 class ReplaceablePageSource(PreparedPageSource):

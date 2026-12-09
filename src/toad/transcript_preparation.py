@@ -7,7 +7,7 @@ import asyncio
 import pickle
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from hashlib import sha256
 
 from agent_comms.execution.transcript_sources import (
@@ -31,8 +31,8 @@ from toad.client.prepared_page import (
 )
 from toad.client.prepared_pages import (
     PreparedPageSource,
+    RetainedPageWork,
     SavedHistory,
-    SourcePageWork,
 )
 from toad.client.message_file_links import NO_PAGE_FILES, PageFiles
 from toad.client.transcript_fragments import FragmentClasses, transcript_fragments
@@ -104,7 +104,7 @@ class TranscriptPageRenderTask(RetainedBytesStorage[PreparedTranscriptPage], Con
 
 
 @dataclass(frozen=True)
-class TranscriptPageWork(SourcePageWork[TranscriptCursor]):
+class TranscriptPageWork(RetainedPageWork[TranscriptCursor]):
     """Read one saved transcript page and prepare its fragments in the render workers."""
 
     classes: FragmentClasses
