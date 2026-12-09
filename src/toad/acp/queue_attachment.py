@@ -15,8 +15,8 @@ from agent_comms.execution.acp_extension import (
 )
 from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.registry.thread_identity import ClaimedIdentity
-
 from agent_comms.transport.attachment_scope import LiveAttachmentScope
+
 from toad.acp.projection_attachment import ProjectionAttachment
 
 
@@ -84,12 +84,12 @@ class QueueAttachment(ProjectionAttachment):
         return super().begin(session_id)
 
     def bind(self, value: QueueChangedUpdate, session_id: AcpSessionId, token: int):
-        result = super().bind(value, session_id, token)
+        super().bind(value, session_id, token)
         pending, self._pending_starts = self._pending_starts, []
         starts = tuple(
             item for fact in pending for item in self.started(fact, session_id)
         )
-        return result, starts
+        return starts
 
     def started(
         self, update: InputStartedUpdate, session_id: AcpSessionId
@@ -109,11 +109,11 @@ class QueueAttachment(ProjectionAttachment):
         if self._pending:
             self._observe_floor(update.scope)
             if len(self._pending_starts) >= self.MAX_PREBIND:
-                self._quarantine(uncertain=True)
+                self.trust = self.trust.doubt()
             else:
                 self._pending_starts.append(update)
             return IGNORED_START
-        if self.quarantined or not self.scope.current_for(update.scope):
+        if self.trust.quarantined or not self.scope.current_for(update.scope):
             return IGNORED_START
         previous = self._last_started
         if (

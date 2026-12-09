@@ -2,7 +2,7 @@
 
 import pytest
 from agent_comms.execution.input_attempt import UnobservedInputDeliveryScope
-from agent_comms.input_disposition import DeliveryOverview
+from agent_comms.execution.input_disposition import DeliveryOverview
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.message_notification import MessageNotification
 from agent_comms.messaging.messages import InfoKind, Message

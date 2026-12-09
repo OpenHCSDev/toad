@@ -76,7 +76,7 @@ def test_input_start_members_dispatch_before_queue_revision_checks(tmp_path):
     assert attachment.started(unidentified, AcpSessionId("source")) == ()
     identified = IdentifiedInputStarted("queued", scope, 2, native_id, input_id)
     assert attachment.started(identified, AcpSessionId("source")) == ()
-    _, starts = attachment.bind(
+    starts = attachment.bind(
         QueueChangedUpdate(scope, 1, AvailableQueueProjection()), AcpSessionId("source"), token,
     )
     assert starts == (identified,)

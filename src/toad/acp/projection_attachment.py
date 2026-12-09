@@ -4,22 +4,21 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable
-from typing import TypeVar
+from typing import ClassVar, TypeVar
 
 from agent_comms.execution.acp_extension import (
     CursorEnvelope,
     QueueChangedUpdate,
     QueueScope,
 )
+from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
 from agent_comms.transport.attachment_scope import CursorScope
+
 from toad.private_native_cursor import (
     CursorStatus,
     PendingCursorStatus,
     UnavailableCursorStatus,
 )
-
-from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
-
 
 T = TypeVar("T")
 AttachmentValue = CursorEnvelope | QueueChangedUpdate
@@ -58,6 +57,66 @@ class AvailableAttachment(AttachmentState):
         return available(current)
 
 
+class Trust(ABC):
+    """How far an attachment's evidence can be trusted. Each step down holds until the event
+    that retires it: a successful binding retires a quarantine, a new request retires
+    uncertainty, and nothing retires lost evidence."""
+
+    quarantined: ClassVar[bool] = True
+    doubtful: ClassVar[bool] = False
+    evidence_lost: ClassVar[bool] = False
+
+    @classmethod
+    def quarantine(cls) -> type[Trust]:
+        return cls
+
+    @classmethod
+    def doubt(cls) -> type[Trust]:
+        return Uncertain
+
+    @classmethod
+    def retry(cls) -> type[Trust]:
+        """A newly initiated request."""
+        return cls
+
+
+class Trusted(Trust):
+    quarantined = False
+
+    @classmethod
+    def quarantine(cls) -> type[Trust]:
+        return Quarantined
+
+
+class Quarantined(Trust):
+    """The current value stops answering until a binding proves a newer one."""
+
+
+class Uncertain(Quarantined):
+    """Ambiguity or overflow: buffered updates cannot be trusted until a new request."""
+
+    doubtful = True
+
+    @classmethod
+    def retry(cls) -> type[Trust]:
+        return Quarantined
+
+
+class EvidenceLost(Uncertain):
+    """A discarded generation floor that no later result can prove superseded; only a fresh
+    Agent recovers."""
+
+    evidence_lost = True
+
+    @classmethod
+    def doubt(cls) -> type[Trust]:
+        return cls
+
+    @classmethod
+    def retry(cls) -> type[Trust]:
+        return cls
+
+
 class ProjectionAttachment:
     """One attachment buffers at most 32 updates before binding; no I/O or input effects.
 
@@ -69,7 +128,7 @@ class ProjectionAttachment:
 
     def __init__(self) -> None:
         self.current: CursorEnvelope | QueueChangedUpdate | None = None
-        self.quarantined = False
+        self.trust: type[Trust] = Trusted
         self.floor: CursorScope | QueueScope | None = None
         self._buffer: list[tuple[AcpSessionId, CursorEnvelope | QueueChangedUpdate]] = []
         # Keep invalidating scopes after their status updates are discarded.
@@ -78,8 +137,6 @@ class ProjectionAttachment:
         self._prebind_floors: dict[
             tuple[tuple[str, ...], int | float], CursorScope | QueueScope
         ] = {}
-        self._uncertain = False
-        self._evidence_lost = False
         self._pending = True
         self._token = 0
         self._session_id: AcpSessionId | NoAcpSessionId = NoAcpSessionId()
@@ -88,7 +145,7 @@ class ProjectionAttachment:
     def state(self) -> type[AttachmentState]:
         if self._pending:
             return PendingAttachment
-        if self.quarantined or self._uncertain or self._evidence_lost:
+        if self.trust.quarantined:
             return UnavailableAttachment
         return AvailableAttachment
 
@@ -97,9 +154,9 @@ class ProjectionAttachment:
         self._session_id = session_id
         self._pending = True
         # Only a newly initiated explicit request can retire ambiguity/overflow.
-        if self._uncertain:
+        if self.trust.doubtful:
             self._buffer.clear()
-            self._uncertain = False
+        self.trust = self.trust.retry()
         return self._token
 
     def is_current_request(self, token: int) -> bool:
@@ -107,14 +164,9 @@ class ProjectionAttachment:
         return token == self._token
 
     def invalidate(self) -> None:
-        self.quarantined = True
-        self._uncertain = True
+        self.trust = self.trust.doubt()
         self._pending = False
         self._token += 1
-
-    def _quarantine(self, *, uncertain: bool = False) -> None:
-        self.quarantined = True
-        self._uncertain |= uncertain
 
     def _observe_floor(self, scope: CursorScope | QueueScope) -> None:
         old = self.floor
@@ -130,12 +182,11 @@ class ProjectionAttachment:
         value: CursorEnvelope | QueueChangedUpdate | None,
         session_id: AcpSessionId,
         token: int,
-    ) -> str:
+    ) -> None:
         if token != self._token:
-            return "reject_old_request"
-        if self._evidence_lost:
-            self._quarantine()
-            return "reject_evidence_lost"
+            return
+        if self.trust.evidence_lost:
+            return
         self._pending = False
         self._session_id = session_id
         envelope = value
@@ -143,8 +194,8 @@ class ProjectionAttachment:
             envelope is None
             or not envelope.scope.matches_session(session_id)
         ):
-            self._quarantine(uncertain=True)
-            return "reject_unavailable_binding"
+            self.trust = self.trust.doubt()
+            return
         scope = envelope.scope
         observed = self._prebind_floors.get((scope.logical_key, scope.owner_created_at))
         if observed is not None:
@@ -158,18 +209,18 @@ class ProjectionAttachment:
             ):
                 continue
             if scope.relation(other).ambiguous:
-                self._uncertain = True
+                self.trust = self.trust.doubt()
             elif scope.relation(other).newer:
                 self._observe_floor(other)
             elif scope.relation(other).current:
                 matching.append(buffered)
         floor = self.floor
-        if self._uncertain or (
+        if self.trust.doubtful or (
             floor is not None
             and scope.relation(floor).newer
         ):
-            self._quarantine()
-            return "reject_binding_floor_or_uncertainty"
+            self.trust = self.trust.quarantine()
+            return
         if (
             self.current is not None
             and self.current.scope.relation(scope).current
@@ -181,35 +232,34 @@ class ProjectionAttachment:
                 )
             )
         ):
-            self._quarantine(uncertain=True)
-            return "reject_stale_or_conflicting_binding"
+            self.trust = self.trust.doubt()
+            return
         self.current = envelope
-        self.quarantined = False
+        self.trust = Trusted
         self._observe_floor(scope)
         self._buffer.clear()
         self._prebind_floors.clear()
         for buffered in sorted(matching, key=lambda item: item.revision):
             self._apply(buffered)
-        return "bind"
 
     def callback(
         self, value: CursorEnvelope | QueueChangedUpdate | None, session_id: AcpSessionId
-    ) -> str:
+    ) -> None:
         if not self._session_id.accepts(session_id):
-            return "reject_foreign_session"
-        if self._evidence_lost:
-            return "reject_evidence_lost"
-        if self.quarantined and not self._pending:
-            return "reject_quarantined"
+            return
+        if self.trust.evidence_lost:
+            return
+        if self.trust.quarantined and not self._pending:
+            return
         envelope = value
         if envelope is None:
-            self._quarantine(uncertain=True)
-            return "quarantine_unavailable"
+            self.trust = self.trust.doubt()
+            return
         if envelope.scope.foreign_session(session_id):
-            return "reject_foreign_session"
+            return
         if not envelope.scope.matches_session(session_id):
-            self._quarantine(uncertain=True)
-            return "quarantine_unavailable"
+            self.trust = self.trust.doubt()
+            return
         if self._pending or self.current is None:
             other = envelope.scope
             if self.current is not None:
@@ -229,39 +279,32 @@ class ProjectionAttachment:
                 # A distinct identity would lose a generation floor. Unlike update
                 # overflow, no later result on this attachment can prove it
                 # superseded the discarded observation. Require a fresh Agent.
-                self._evidence_lost = True
-                self._quarantine(uncertain=True)
-                return "quarantine_evidence_lost"
+                self.trust = EvidenceLost
+                return
             if len(self._buffer) == self.MAX_PREBIND:
-                self._quarantine(uncertain=True)
-                return "quarantine_overflow"
+                self.trust = self.trust.doubt()
+                return
             self._buffer.append((session_id, envelope))
-            return "buffer"
+            return
         scope, other = self.current.scope, envelope.scope
         if scope.relation(other).foreign:
-            return "reject_foreign_scope"
+            return
         if scope.relation(other).ambiguous:
-            self._quarantine(uncertain=True)
-            return "quarantine_ambiguous"
+            self.trust = self.trust.doubt()
+            return
         if scope.relation(other).newer:
             self._observe_floor(other)
-            self._quarantine()
-            return "quarantine_newer_generation"
+            self.trust = self.trust.quarantine()
+            return
         if scope.relation(other).older:
-            return "reject_stale_scope"
-        return self._apply(envelope)
+            return
+        self._apply(envelope)
 
-    def _apply(self, envelope: CursorEnvelope | QueueChangedUpdate) -> str:
-        if envelope.revision < self.current.revision:
-            return "reject_stale_revision"
-        if envelope.revision == self.current.revision:
-            return (
-                "duplicate"
-                if envelope.digest == self.current.digest
-                else "reject_equal_revision_conflict"
-            )
-        self.current = envelope
-        return "accept"
+    def _apply(self, envelope: CursorEnvelope | QueueChangedUpdate) -> None:
+        """Only a newer revision replaces the current value; an equal one is a duplicate or a
+        conflict, and neither moves it."""
+        if envelope.revision > self.current.revision:
+            self.current = envelope
 
 
 class CursorAttachment(ProjectionAttachment):
