@@ -29,6 +29,7 @@ from toad.widgets.outgoing_message import OutgoingMessage
 from toad.widgets.shell_result import ShellResult
 from toad.widgets.shell_terminal import ShellTerminal
 from toad.widgets.terminal_tool import TerminalTool
+from toad.widgets.tool_call import ToolCall
 
 
 class AttachedSurfaceBinding(ViewSurfaceBinding):
@@ -53,8 +54,6 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
         return self.owns_publication(message, target) and widget.is_attached
 
     async def show_tool_call(self, message, target, status):
-        from toad.widgets.tool_call import ToolCall
-
         event = message.event
         request = message.publisher.tools.presentation(event).request
         parts = await target.app.preparation.run_thread(

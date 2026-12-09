@@ -16,12 +16,12 @@ from textual._paint_state import PaintState
 from textual.css.native import ThemeState, DeclaresTheme, Keyword, NativeDeclaration, Variable
 from textual.css.styles import Styles
 from textual.strip import Strip
+from toad.widgets.prompt_controls import DeliveryControls
 from ui_theme.effects import STANDBY_PULSE, Mix
 from ui_theme.scheme import ForegroundColour, SecondaryColour
 from textual.widgets import Static
 
 from toad.goal_controls import GoalBarOwner, GoalCollapse, GoalInteraction, GoalInteractionControl
-from toad.widgets.prompt import DeliveryControls
 from toad.core.input_events import GoalControlActivated
 from toad.core_event_carrier import CoreEventReceiver
 from toad.widgets.goal_text import GoalText

@@ -26,7 +26,7 @@ from toad.qt.keymap_screen import QtKeymapScreen
 from toad.qt.page import NonTranscriptPage, Page
 from toad.qt.metrics import UiGap, scaled_px
 from toad.qt.disclosure_tree import _scrollbar_qss
-from toad.qt.qt_types import UnitTask
+from toad.no_worker import UnitTask
 from toad.qt.sidebar_panels import (
     ChannelActivitySidebar,
     QtSidebarBuses,
@@ -167,36 +167,6 @@ class ObservedSource(ConversationSource):
     core: CoreAccess
     root: Path
     project: Checkout
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 @dataclass(frozen=True)

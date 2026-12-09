@@ -27,7 +27,7 @@ from PySide6.QtCore import Qt
 from toad.client.session_disposition import UnopenedSessionDisposition
 from toad.client.session_sources import BoundSources
 from toad.qt.composer import MailboxComposer
-from toad.qt.qt_types import UnitTask
+from toad.no_worker import UnitTask
 from toad.qt.thread_view import QtThreadView
 from toad.thread_identity import NoThreadIdentity, ThreadIdentity
 

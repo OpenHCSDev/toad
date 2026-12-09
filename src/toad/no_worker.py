@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
+
+type UnitTask = asyncio.Task[None]
+
 
 class NoWorker:
     """No work was scheduled; queries need no absence branch or native task."""

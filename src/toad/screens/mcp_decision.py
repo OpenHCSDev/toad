@@ -17,6 +17,7 @@ from textual.widgets import Static
 
 from toad.mcp_decision import LocalDecisionPTY
 from toad.mcp_commands import MCPDecision, MCPSelection
+from toad.no_worker import UnitTask
 from toad.widgets.terminal import ControlledTerminal
 from textual import on
 
@@ -56,7 +57,7 @@ class MCPDecisionScreen(CenteredScreen, PriorityActions, DismissibleScreen[None]
         super().__init__()
         self._selection, self._command = selection, command
         self._pty = LocalDecisionPTY(self._controller_visible)
-        self._runner: asyncio.Task[None] | None = None
+        self._runner: UnitTask | None = None
         self._running = False
 
     def compose(self) -> ComposeResult:

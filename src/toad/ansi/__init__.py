@@ -1,6 +1,8 @@
-from toad.ansi._ansi import BufferDamage as BufferDamage
-from toad.ansi._ansi import BufferRepaint as BufferRepaint
-from toad.ansi._ansi import TerminalDamage as TerminalDamage
-from toad.ansi._ansi import TerminalRepaint as TerminalRepaint
 from toad.ansi._ansi import TerminalState as TerminalState
-from toad.ansi._ansi import WholeTerminal as WholeTerminal
+from toad.ansi.buffer import (
+    BufferDamage as BufferDamage,
+    BufferRepaint as BufferRepaint,
+    TerminalDamage as TerminalDamage,
+    TerminalRepaint as TerminalRepaint,
+    WholeTerminal as WholeTerminal,
+)

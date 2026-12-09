@@ -4,7 +4,8 @@ import asyncio
 
 from support.agents import PendingAnswer, PendingConnection, queued_session_response
 from toad.preferences import SETTINGS
-from toad.widgets.prompt import DeliveryControls, QueueHint, QueueSummary
+from toad.widgets.prompt import QueueHint, QueueSummary
+from toad.widgets.prompt_controls import DeliveryControls
 
 
 async def test_turning_the_delivery_preview_off_drops_the_queue_rows_for_the_held_count_live(workspace):

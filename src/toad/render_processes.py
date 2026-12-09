@@ -20,6 +20,7 @@ from agent_comms.execution.child_process import ProcessName, WorkerStart
 from agent_comms.execution.helper_workers import HelperWorkers
 from agent_comms.execution.thread_launch import ThreadLaunch
 
+from toad.no_worker import UnitTask
 from toad.render_backend import Renderer, RenderTask, capture_submitted
 from toad.work_preparation import PreparedValue
 
@@ -73,7 +74,7 @@ class RenderProcessPool(Renderer):
         self._pending: set[Awaitable[object]] = set()
         self._changed = asyncio.Event()
         self._closed = False
-        self._shutdown: asyncio.Task[None] | None = None
+        self._shutdown: UnitTask | None = None
 
     @property
     def closed(self) -> bool:
@@ -148,7 +149,7 @@ class RenderProcessPool(Renderer):
         self._closed = True
         self._changed.set()
         if self._executor is None:
-            await self._close_submissions()
+            await super().aclose()
             return
         if self._shutdown is None:
             self._shutdown = asyncio.create_task(self._join(), name="render-process-shutdown", context=self.execution_context())
@@ -157,7 +158,7 @@ class RenderProcessPool(Renderer):
 
     async def _join(self) -> None:
         assert self._executor is not None
-        await self._close_submissions()
+        await super().aclose()
         if not self._pending:
             # Idle workers owe nothing; joining them would wait out their start (spawn and
             # _initialize_worker, about 1.7 s) only so they can exit.

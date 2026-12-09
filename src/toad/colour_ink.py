@@ -9,13 +9,9 @@ resolved colour's `.ansi`.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 from rich.style import Style
 from textual.color import Color
-
-if TYPE_CHECKING:
-    from textual.app import App
 
 
 @dataclass(frozen=True)
@@ -28,13 +24,17 @@ class ColourInk:
     fills_pills = True
 
     @classmethod
-    def of(cls, app: App) -> ColourInk:
+    def of(cls, app) -> ColourInk:
         """The boundary decoder: Textual's ANSI flag becomes a member here, once."""
         return ANSI_INK if app.native_ansi_color else TRUE_COLOUR_INK
 
-    def choose[T](self, *, true_colour: T, ansi: T) -> T:
-        """The consumer's declaration for this ink."""
-        return true_colour
+    def footer_components(self, key) -> tuple[dict, ...]:
+        """Extra footer key component layers for this ink (true colour uses theme styles)."""
+        return ()
+
+    def sidebar_handle_ink(self, handle):
+        """Foreground declaration for a sidebar resize handle under this ink."""
+        return handle.theme_ink
 
     def mixed(self, first: Color, last: Color, amount: float) -> Color:
         return first.blend(last, amount)
@@ -49,8 +49,11 @@ class AnsiInk(ColourInk):
 
     fills_pills = False
 
-    def choose[T](self, *, true_colour: T, ansi: T) -> T:
-        return ansi
+    def footer_components(self, key) -> tuple[dict, ...]:
+        return (key.ansi_components, key.ansi_hover_components) if key.mouse_hover else (key.ansi_components,)
+
+    def sidebar_handle_ink(self, handle):
+        return handle.ansi_ink
 
     def mixed(self, first: Color, last: Color, amount: float) -> Color:
         return first if amount < 0.5 else last

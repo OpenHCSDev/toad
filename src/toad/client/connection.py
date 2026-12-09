@@ -24,6 +24,8 @@ from pathlib import Path
 from typing import ClassVar, Never, TypeVar
 from weakref import WeakKeyDictionary, WeakSet
 
+from toad.no_worker import UnitTask
+
 from agent_comms.messaging.message_files import FileUpload
 from agent_comms.coordination.errors import ReadAgain
 from agent_comms.errors import RouteChangedError
@@ -1290,11 +1292,11 @@ class CoordinationAccess(MroDispatch):
         self.renewal = GrantRenewal()
         self.events = CoreEventStream(self)
         self.revision: ReadState = NoRevision()
-        self.route_task: asyncio.Task[None] | None = None
+        self.route_task: UnitTask | None = None
         self.timer = None
         self.opening = threading.RLock()
         self.preparation = app.preparation
-        self.retiring: set[asyncio.Task[None]] = set()
+        self.retiring: set[UnitTask] = set()
         # One status row per open thread, whichever service it was read from.
         self.thread_status = OpenThreadStatus(app.schedule_ui)
         # Views following the current observation's sidebar, hidden or shown, and consumers
@@ -1645,7 +1647,7 @@ class CoordinationAccess(MroDispatch):
                     release.push_async_callback(join_retirement, task)
 
     async def _retire_previous_connection(
-        self, pending: tuple[asyncio.Task[None], ...], previous: CoreConnection
+        self, pending: tuple[UnitTask, ...], previous: CoreConnection
     ) -> None:
         """Join the previous observation's retirement tasks, then close its connection."""
         try:

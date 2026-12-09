@@ -22,7 +22,7 @@ from toad.client.switch_toast import (
     ToastRunRole,
 )
 from toad.motion import TransitionTarget
-from toad.qt.qt_types import UnitTask
+from toad.no_worker import UnitTask
 from toad.qt.widget_animation import WidgetAnimation
 
 

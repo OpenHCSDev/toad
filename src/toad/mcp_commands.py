@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from abc import abstractmethod
 from dataclasses import dataclass
 
@@ -10,6 +9,7 @@ from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.planning.command import Command
 
+from toad.constants import POSIX_PLATFORM
 from toad.mcp_declarations import Declaration, Inventory
 
 
@@ -37,7 +37,7 @@ class MCPDecision(Command, DeclaredFamily, affix="Command"):
     def permits(self, row: Declaration) -> bool: ...
 
     def available(self, selection: MCPSelection) -> bool:
-        if os.name != 'posix' or not selection.eligible():
+        if not POSIX_PLATFORM or not selection.eligible():
             return False
         return selection.row in selection.inventory.rows and self.permits(selection.row)
 

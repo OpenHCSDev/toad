@@ -552,9 +552,7 @@ class ScopeSettings(SourcedState):
         if path not in self.parameters:
             return False
         field = self.field(path)
-        owner = field.owner_type
-        return (issubclass(owner, SettingsDeclaration)
-                and owner.admits_field(field.path.field_name, self.scope))
+        return field.owner_type.admits_field(field.path.field_name, self.scope)
 
     @cached_property
     def global_paths(self) -> frozenset[str]:
@@ -599,7 +597,7 @@ class ScopeSettings(SourcedState):
         for effect, setting in self.changed_fields(paths):
             if (key := effect.batch_key(setting)) not in applied:
                 applied.add(key)
-                effect.apply_in_scope(setting, self.global_settings.applied)
+                effect.apply_in_scope(self.global_settings, setting)
 
     def save_changes(self, paths: set[str]) -> None:
         if not paths:

@@ -7,6 +7,7 @@ from itertools import islice
 from time import monotonic
 
 from toad.client.fragments import HistoryFragment
+from toad.no_worker import UnitTask
 
 
 class HoldsRows:
@@ -67,7 +68,7 @@ class RowsAsked:
         self.holder, self.batch = holder, batch
         self.waiting: list[object] = []
         self.sending: asyncio.Handle | None = None
-        self.running: set[asyncio.Task[None]] = set()
+        self.running: set[UnitTask] = set()
 
     def ask(self, unit: object) -> None:
         self.waiting.append(unit)
@@ -81,7 +82,7 @@ class RowsAsked:
         self.running.add(preparing)
         preparing.add_done_callback(self.sent)
 
-    def sent(self, preparing: asyncio.Task[None]) -> None:
+    def sent(self, preparing: UnitTask) -> None:
         """The rows landed, or their render failed. Nothing awaits these rows, so a failure is
         raised here, into the loop's error report: rows left plain with no error were the
         failure nobody saw."""

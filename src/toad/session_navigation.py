@@ -27,6 +27,7 @@ from agent_comms.ui_model.sidebar import ThreadRowModel
 from formbridge.operations import ExclusiveKind, OperationKind
 
 from toad.client.pending import ActionRunning, awaited
+from toad.no_worker import UnitTask
 from toad.client.agent_schema import AgentDefinition
 from toad.client.agents import AgentNotFound, read_agents
 from toad.core import events as core_events
@@ -120,7 +121,7 @@ class SessionNavigation(StartsSessions, SessionNavigator):
         self.app = app
         self.events = CoreEventStream(self)
         self.entries: dict[str, dict[str, SessionEntry]] = {}
-        self._retire_task: asyncio.Task[None] | None = None
+        self._retire_task: UnitTask | None = None
         self._retire_requested = False
         # The Core revision the last retirement pass started from.
         self._retired_at: ReadState = NoRevision()

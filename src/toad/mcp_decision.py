@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Awaitable, Callable
 
 from agent_comms.execution.native_failures import NativePiUnavailable
+from toad.constants import POSIX_PLATFORM
 from toad.mcp_inventory import installed_mcp_command, read_inventory
 from toad.terminal_execution import PtyProcess
 from toad.ansi import TerminalState
@@ -63,7 +64,7 @@ class LocalDecisionPTY:
         is killed at the output cap. The caller must not infer a ledger decision.
         """
         try:
-            if os.name != "posix" or not self._controller_visible():
+            if not POSIX_PLATFORM or not self._controller_visible():
                 return UnavailableOutcome()
             if not command.available(selection):
                 return UnsupportedOutcome()

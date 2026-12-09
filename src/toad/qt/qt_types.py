@@ -7,7 +7,6 @@ import asyncio
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QWidget
 
-UnitTask = asyncio.Task[None]
 UnitFuture = asyncio.Future[None]
 
 

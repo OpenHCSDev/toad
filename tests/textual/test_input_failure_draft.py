@@ -125,7 +125,7 @@ async def test_wire_sends_queue_in_order_while_compose_stays_open(workspace):
 
     from toad.client.connection import Observing
     from toad.widgets.comms_chat import CommsChatView
-    from toad.widgets.prompt import DeliveryControls
+    from toad.widgets.prompt_controls import DeliveryControls
 
     workspace.thread("peer")
     gate = threading.Event()

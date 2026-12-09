@@ -4,26 +4,23 @@ import asyncio
 import io
 import os.path
 import shlex
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from contextlib import suppress
-from dataclasses import dataclass
 from functools import cached_property, partial
 from itertools import filterfalse
 from operator import attrgetter
 from pathlib import Path
-from time import monotonic, time, time_ns
+from time import monotonic, time
 from typing import Callable, ClassVar
 
 import platformdirs
 from acp import schema as acp_protocol
-from acp.exceptions import RequestError
 from agent_comms.acp_extension import McpClientAcknowledgementUpdate
 from agent_comms.execution.transcript_sources import TranscriptCursor
 from agent_comms.planning.goal_presentation import (
     GoalExecutionControls,
     IdleGoalExecution,
 )
-from agent_comms.planning.goal_actions import GoalAction
 from agent_comms.planning.goals import NoGoal
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import ThreadIncarnation
@@ -45,37 +42,36 @@ from toad.client.view_binding_protocols import BoundViewHost
 from toad.client.session_sources import SourcedConversation
 from toad.client.thread_binding_dispatch import ThreadBindingDispatch
 from toad.core.link_context_changed import LinkContextChanged
-from toad.flash_host import FlashHost
 from rich.console import Console
 from rich.segment import Segment
-from rich.style import Style
+from toad.widgets.conversation_chrome import (
+    BackToBottom,
+    ContentsGrid,
+    ConversationContents,
+    JumpBar,
+    Loading,
+    PromptStack,
+)
+
 from formbridge.key_declarations import TextEntryMode
 from textual import containers, events, getters, on, work
 from textual._files import generate_datetime_filename
-from textual._measurement import INDEPENDENT_HEIGHT, height_dependency
 from textual.app import ComposeResult
 from textual.content import Content
-from textual.css.native import NativeDeclaration, Variable
 from textual.css.query import NoMatches
-from textual.css.styles import Styles
 from textual.document._editing import EditingMode
 from textual.dom import DOMNode
 from textual.geometry import Offset, Region, Size
-from textual.layout import WidgetPlacement
-from textual.layouts.grid import GridLayout
 from textual.reactive import Required, var
 from textual.strip import Strip
-from textual.view import AUTO, FILL
 from textual.widget import Widget
 from textual.widgets import Static
 from toad.column_layout import ColumnLayout
 from ui_theme.effects import CURSOR_BLINK, Mix
-from ui_theme.scheme import BackgroundColour, ForegroundColour, SurfaceHoverColour
+from ui_theme.scheme import BackgroundColour, ForegroundColour
 
 from toad import about, messages, paths
 from toad.acp.attachment_presentation import CursorPresentation
-from toad.client.thread_read import ThreadRead
-from toad.acp.status import StopReason
 from toad.agent import AgentBase
 from toad.agent_binding import AgentConnection, NoAgentConnection
 from toad.answer import Answer
@@ -86,12 +82,9 @@ from toad.block_navigation import (
     ConversationEntry,
     ConversationSurface,
     CursorDirection,
-    SeparatedBlock,
-    require_blocks,
 )
 from toad.client.conversation_session_binding import ConversationThreadReadMixin
 from toad.client.conversation_sources import ConversationSources
-from toad.client.submission import SubmissionStart
 from toad.category_filter import CategoryFilterView
 from toad.command_catalog import AddressesItsThread, ReadsCommandCatalog
 from toad.client.model_selection import ThreadModelPicking, ThreadModelState
@@ -99,7 +92,7 @@ from toad.widgets.comms_command_dialog import ThreadModelChoiceDialog, ThreadMod
 from toad.command_target_scope import CommandTargetScope
 from toad.conversation_actions import ConversationAction, WindowAction
 from toad.conversation_comms_handlers import ConversationCommsHandlers
-from toad.conversation_submission import AgentInputSubmission, ConversationSubmissions
+from toad.conversation_submission import ConversationSubmissions
 from toad.conversation_turn import ConversationTurn, TurnOwner
 from toad.core import events as core_events, input_events, session_requests
 from toad.core.configuration_events import ChangeConfiguration, ChangeModel
@@ -112,28 +105,16 @@ from toad.frame_presentation import Animated
 from toad.goal_controls import GoalSource
 from toad.goal_interaction import GoalSession
 from toad.goal_view import GoalView
-from toad.client.input_decision import InputDecision
 from toad.input_history import InputHistories
 from toad.launch_binding import AgentBinding, AgentConversation, NoAgent
-from toad.layout import trim_trailing_margin
 from toad.layout_preferences import FollowsLayoutPreferences
 from toad.client.line_blocks import LineLink
 from toad.live_output import LiveOutput
 from toad.menus import MenuConversation
 from toad.messages import QueueEvidenceOwner
 from toad.native_style import (
-    AutoHeight,
-    AutoWidth,
-    CenteredChildren,
-    CenteredText,
-    DockedBottom,
-    FillWidth,
-    PrimaryText,
     RightPadding,
-    ScreenOverlay,
-    SidePadding,
     StableGutter,
-    StartsHidden,
 )
 from toad.navigation_context import NavigationScope
 from toad.preferences import SETTINGS
@@ -149,20 +130,17 @@ from toad.session_observation import (
 from toad.session_scope import SessionScope
 from toad.thread_identity import SessionIdentity
 from toad.shell import Shell
-from toad.status_thread import StatusThread
-from toad.submission_queue import QueueSource
 from toad.client.commands import AgentConversationCommands
 from toad.screens.team import TeamPage
 from toad.transcript_publication import (
     BoundView,
-    ObservedSourcePublication,
     SourcePublicationWork,
     TranscriptPresentation,
     ViewBinding,
     WindowPublicationWork,
 )
 from toad.transcript_scope import TranscriptScope, TranscriptView
-from toad.view_actions import LatestJumpBar, ShowsLatestJumpBar
+from toad.view_actions import ShowsLatestJumpBar
 from toad.workspace_frame import WorkspaceHosted
 from toad.widgets.cli_draft import DRAFT_PRESENTATION, CliDraft
 from toad.widgets.presentation_window import protected_presentations
@@ -170,7 +148,7 @@ from toad.client.history_state import LiveTranscript
 from toad.screens.session_view import SessionView
 from textual.worker import get_current_worker
 from toad.widgets.comms_menu import ContextMenu
-from toad.widgets.flash import ErrorFlash, Flash, SuccessFlash
+from toad.widgets.flash import Flash
 from toad.widgets.goal_bar import GoalBar
 from toad.widgets.history_anchor import HistoryWindow
 from toad.client.history_changes import PinsMessageHeader
@@ -180,8 +158,6 @@ from toad.widgets.input_delivery import InputDeliveryBar, InputDeliveryDetails
 from toad.widgets.markdown_note import MarkdownNote, StopReasonNote
 from toad.widgets.menu import Menu
 from toad.widgets.message_divider import AgentActivityDivider, StickyHeader
-from toad.client.history_notifications import SourceNotifications
-from toad.widgets.message_notifications import VisibleHistoryNotifications
 from toad.client.history_reads import NothingToRead, PaintedRead
 from toad.widgets.native_history import NativeHistory
 from toad.widgets.note import ErrorNote, Note
@@ -194,13 +170,12 @@ from toad.widgets.splash_text import ThreadLoading
 from toad.widgets.terminal import Terminal, TerminalShellHost
 from toad.widgets.terminal_tool import TerminalTool
 from toad.widgets.throbber import AboveThrobber
-from toad.widgets.transcript_history import JumpToLatest, LineHistory, TranscriptHistory
+from toad.widgets.transcript_history import JumpToLatest, TranscriptHistory
 from toad.widgets.user_input import UserInput
 from toad.widgets.agent_response import AgentResponse
 from toad.widgets.agent_thought import AgentThought
 from toad.turn_presentation import TurnPresentation
 
-from toad.widgets.transcript_lines import LineTarget
 
 
 from toad.session_titles import FirstPromptTitle
@@ -229,145 +204,6 @@ This is likely an issue with the agent, and not Toad.
 Ask on {HELP_URL} if you need assistance.
 
 """
-
-
-class Loading(PrimaryText, SeparatedBlock, Static):
-    """A transient notice inherits native outside-border separation."""
-
-
-class CategorizedMount:
-    """Mount blocks in their declared order with the conversation's category selection."""
-
-    def mount(self, *widgets, before=None, after=None):
-        blocks = require_blocks(widgets)
-        orders = {block.conversation_order for block in blocks}
-        if before is not None or after is not None or len(orders) != 1:
-            mounted = super().mount(*blocks, before=before, after=after)
-            self.sort_children(key=lambda block: block.conversation_order)
-        else:
-            # Children stay ordered, so blocks of one order go after the last
-            # child not above it: a live append (the common case) lands at the
-            # tail without visiting, sorting or relaying out the conversation.
-            (order,) = orders
-            children = self.children
-            index = len(children)
-            for index in range(len(children), 0, -1):
-                if children[index - 1].conversation_order <= order:
-                    break
-            else:
-                index = 0
-            if index == len(children):
-                mounted = super().mount(*blocks)
-            else:
-                mounted = super().mount(*blocks, before=children[index])
-        # Registration supplies the history's real parent before its filter
-        # prepares a projection; both still happen before first mount/paint.
-        selected = self.selected_categories
-        for widget in blocks:
-            widget.apply_message_filter(selected)
-        self.call_after_refresh(self.check_notifications)
-        return mounted
-
-
-class Contents(VisibleHistoryNotifications, LineTarget, containers.VerticalGroup, can_focus=False):
-    CACHE_SUBTREE_GEOMETRY = True
-    BLANK = True
-
-    def line_histories(self):
-        """Visit history containers without entering their rich bodies."""
-
-        pending = list(reversed(self.children))
-        while pending:
-            child = pending.pop()
-            if isinstance(child, LineHistory):
-                yield child
-                pending.extend(reversed(child.children))
-
-    @property
-    def can_draw_on_screen(self):
-        return self.is_attached and self.is_on_screen
-
-    def notification_targets(self) -> tuple[SourceNotifications, ...]:
-        return tuple(
-            history
-            for history in self.screen._compositor.visible_widgets
-            if isinstance(history, SourceNotifications)
-            and history.notification_view is self
-        )
-
-    @property
-    def line_width(self) -> int:
-        """The native width of full-width history rows prepared before mounting."""
-        return self.content_size.width
-
-    @property
-    def selected_categories(self) -> frozenset[type[MessageCategory]]:
-        return all_categories()
-
-    async def prepare_history(
-        self,
-        history: LineHistory,
-        current: Callable[[], bool],
-        *,
-        window: HistoryWindow,
-    ) -> None:
-        """Supply a laid-out native target before its detached history prepares rows."""
-        if not self.line_width:
-            await self.screen.layout_in_steps()
-        rows, _limit = window.latest_limits(history.budget)
-        await history.prepare_rows(
-            current,
-            window=window,
-            target=self,
-            selected=self.selected_categories,
-            rows_needed=rows,
-        )
-
-    @height_dependency(INDEPENDENT_HEIGHT)
-    def process_layout(
-        self, placements: list[WidgetPlacement]
-    ) -> list[WidgetPlacement]:
-        return trim_trailing_margin(placements)
-
-
-class ConversationContents(CategorizedMount, Contents):
-    """Conversation ordering and categories compose with the native row container."""
-
-    def notification_targets(self):
-        return (
-            *super().notification_targets(),
-            *(
-                target
-                for child in self.screen._compositor.visible_widgets
-                if child.parent is self
-                for target in child.notification_targets()
-            ),
-        )
-
-    @property
-    def selected_categories(self) -> frozenset[type[MessageCategory]]:
-        return (
-            self.query_ancestor(CategoryFilterView).visible_categories
-            if self.is_attached
-            else all_categories()
-        )
-
-
-class ContentsGrid(AutoHeight, containers.Grid):
-    """The cursor rail's column beside the conversation's rows."""
-
-    BLANK = True
-
-    def apply_native_layout(self) -> None:
-        super().apply_native_layout()
-        self.styles.grid_size_columns = 2
-        self.styles.grid_columns = (1, FILL)
-        self.styles.grid_rows = (AUTO,)
-
-    @height_dependency(INDEPENDENT_HEIGHT)
-    def pre_layout(self, layout) -> None:
-        assert isinstance(layout, GridLayout)
-        layout.stretch_height = True
 
 
 class CursorContainer(Animated[Mix], Static):
@@ -427,46 +263,6 @@ class FocusPromptAction(WindowAction):
 
     def apply(self, window: Window) -> None:
         window.query_ancestor(Conversation).focus_prompt()
-
-
-class JumpBar(
-    LatestJumpBar,
-    StartsHidden,
-    ScreenOverlay,
-    DockedBottom,
-    FillWidth,
-    CenteredChildren,
-    containers.Center,
-):
-    """A transparent row floated over the window's foot; only its button shows."""
-
-    def apply_native_layout(self) -> None:
-        super().apply_native_layout()
-        self.styles.layer = "float"
-        self.styles.height = 3
-        self.styles.visibility = "hidden"
-
-    @property
-    def jump_shown(self) -> bool:
-        return bool(self.display)
-
-    def show_jump(self, shown: bool) -> None:
-        self.display = shown
-
-
-class BackToBottom(PrimaryText, CenteredText, AutoWidth, AutoHeight, SidePadding, JumpToLatest):
-    """Two rows of its own: JumpToLatest is one row, and this one names its key below.
-
-    CenteredText because its rows are different widths: the key row is shorter than the
-    name above it and would otherwise start at the left edge.
-    """
-
-    native_theme = (NativeDeclaration.of(Styles.background, Variable(SurfaceHoverColour.name)),)
-
-    def apply_native_layout(self) -> None:
-        super().apply_native_layout()
-        self.styles.visibility = "visible"
-        self.styles.text_style = Style(bold=True)
 
 
 class Window(
@@ -918,14 +714,9 @@ from toad.agent_surface import AttachedSurfaceBinding
 from toad.agent_turn_events import AgentTurnEvents
 from toad.catalog_actions import CatalogCommandAction
 from toad.commit_claims import StartedInputClaim
-from toad.client.db import DB
 from toad.screens.action_modal import ActionModal
 from toad.widget_actions import DeclaredWidgetActions, NativeMethodKeys
 from toad.widgets.plan import ConversationPlan
-
-
-class PromptStack(DockedBottom, AutoHeight, containers.Vertical):
-    """The controls docked under the window: activity, goal and prompt."""
 
 
 class SourcesScope(DOMNode):

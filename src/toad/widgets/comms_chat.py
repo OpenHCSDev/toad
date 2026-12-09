@@ -33,12 +33,14 @@ from toad.transcript_scope import NoTranscript
 from toad.widgets.channel_activity import ChannelActivity
 from toad.widgets.channel_prompt import ChannelPrompt
 from toad.widgets.conversation import (
-    ContentsGrid,
     Conversation,
-    ConversationContents,
     CursorContainer,
-    PromptStack,
     Window,
+)
+from toad.widgets.conversation_chrome import (
+    ContentsGrid,
+    ConversationContents,
+    PromptStack,
 )
 from toad.widgets.flash import Flash
 from toad.widgets.prompt import MessagePrompt, Prompt

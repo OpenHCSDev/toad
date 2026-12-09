@@ -179,9 +179,9 @@ class Effect:
         """A change the view's scope resolved: the view's own widgets follow it."""
         self.apply(view, field)
 
-    def apply_in_scope(self, field: DeclaredField, applied: Callable[[DeclaredField], None]) -> None:
+    def apply_in_scope(self, settings, field: DeclaredField) -> None:
         """A change a project, channel or thread layer holds: a view-wide effect waits for the
-        views that resolve it. ``applied`` applies a field's effect to the app."""
+        views that resolve it; an app effect applies directly to ``settings``."""
 
 
 class AppEffect(Effect):
@@ -191,8 +191,8 @@ class AppEffect(Effect):
     def apply_in_view(self, view: object, field: DeclaredField) -> None:
         """The scope that changed already applied it to the app."""
 
-    def apply_in_scope(self, field: DeclaredField, applied: Callable[[DeclaredField], None]) -> None:
-        applied(field)
+    def apply_in_scope(self, settings, field: DeclaredField) -> None:
+        settings.applied(field)
 
 
 class PerFieldEffect(Effect):

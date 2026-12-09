@@ -50,12 +50,10 @@ from textual.events import Key
 from textual.keys import key_to_character
 from textual.message import Message
 from toad.neovim_runtime import Neovim
+from toad.no_worker import UnitTask
 
 if TYPE_CHECKING:
     from textual.widgets import TextArea
-
-
-type _VoidTask = asyncio.Task[None]
 
 
 class NeovimEditorSurface:
@@ -580,10 +578,10 @@ class NeovimHost(NeovimRequester, MroDispatch):
         self._sessions: dict[int, NeovimSession] = {}
         self._focused: NeovimSession = UNCLAIMED
         self._life: EngineLife = EngineLive()
-        self._lifetime: _VoidTask | None = None
+        self._lifetime: UnitTask | None = None
 
     @cached_property
-    def ready(self) -> _VoidTask:
+    def ready(self) -> UnitTask:
         self._child_ready: asyncio.Future[AttachedChild] = asyncio.get_running_loop().create_future()
         self._lifetime = self._application.start_neovim_task(self._run())
         return asyncio.create_task(self._start())
@@ -886,7 +884,7 @@ class NeovimEditing(VimMode, NeovimSession, HoldsBuffer):
         return cls
 
     @cached_property
-    def _started(self) -> _VoidTask:
+    def _started(self) -> UnitTask:
         editor = self._receiver.require()
         self._host = ServesNeovim().host(editor)
         self._initial_lines = tuple(editor.neovim_document.lines)
@@ -941,7 +939,7 @@ class NeovimEditing(VimMode, NeovimSession, HoldsBuffer):
         await asyncio.gather(self._started, self._lifetime, return_exceptions=True)
         await self._lease.release()
 
-    async def _write_queued(self, started: _VoidTask) -> None:
+    async def _write_queued(self, started: UnitTask) -> None:
         """Requests made before this buffer exists wait for it, in the order they were made."""
         await started
         while True:
