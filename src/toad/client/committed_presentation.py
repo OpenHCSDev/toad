@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable, Iterable
 from contextlib import asynccontextmanager
@@ -17,7 +18,6 @@ from agent_comms.transcript.transcript_events import TranscriptCoverage
 from agent_comms.transcript.transcript_wire import TranscriptPage
 from formbridge.forms.declared_fields import DeclaredViews
 from metaclass_registry.mro_dispatch import handles
-from textual.await_complete import AwaitComplete
 
 from toad.client.block_claim import block_claim
 from toad.client.committed_history import CommittedHistoryBase
@@ -285,7 +285,7 @@ class CommitTranscript(WorkingTranscript):
         super().__init__(source, owner)
         self.live_blocks = live_blocks
         self.claims = claims
-        self.retirement = AwaitComplete.nothing()
+        self.retirement = asyncio.gather()
 
     async def execute[Result](self, owner, work: Callable[[], Awaitable[Result]]) -> Result | Literal[False]:
         try:

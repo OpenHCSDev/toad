@@ -59,13 +59,8 @@ from PySide6.QtWidgets import (
 )
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.widgets.fitted_text import ElidedLine
-from toad.client.hints import (
-    ContextHint,
-    HintHostSurface,
-    OpenContextHintsAction,
-    OpenHintsAction,
-    PrimaryHint,
-)
+from toad.client.hints import ContextHint, HintHostSurface, PrimaryHint
+from toad.widget_actions import OpenContextHintsAction, OpenHintsAction
 from toad.client.wire_pages import WireSource
 from toad.qt.bus_address import BusAddress
 from toad.qt.finger_press import FingerPress

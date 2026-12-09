@@ -32,10 +32,11 @@ from toad.client.line_blocks import (
     Summary,
 )
 from toad.client.line_painting import LineBlockPainter, LinkPresentation
+from toad.client.rich_text_body import RichTextBody
 from toad.link_click import OpenLineLink
 from toad.message_rows import DIVIDER_TIME, CellRoom, WireBody
 from toad.patch import DiffSettings, NoPatchCell, Patch, PatchCell, PatchRowPainter
-from toad.rich_preparation import RichTextBody, SyntaxPalette
+from toad.rich_preparation import SyntaxPalette
 from ui_theme.scheme import MutedColour, ThemeColour
 
 

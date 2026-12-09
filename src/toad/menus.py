@@ -5,21 +5,16 @@ from __future__ import annotations
 import inspect
 from abc import abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
 from agent_comms.nominal.declared_family import DeclaredFamily
-from textual._callback import invoke
-from textual.binding import ModeBinding
 
-from formbridge.key_declarations import KeyDeclarationType, KeyInvocation, TextEntryMode
+from formbridge.key_declarations import KeyDeclarationType, KeyInvocation
 
 from toad.client.line_blocks import LineLink
 from toad.flash_host import FlashHost
 from toad.message_rows import MessageRow
 from toad.client.application_actions import KeyFamilyMeta
-
-if TYPE_CHECKING:
-    from textual.widget import Widget
 
 
 class MenuConversation(FlashHost):
@@ -28,7 +23,9 @@ class MenuConversation(FlashHost):
     says so; a frontend answers which block is held and how its prompt takes text."""
 
     @abstractmethod
-    def accepts_menu_owner(self, owner: Widget) -> bool: ...
+    def accepts_menu_owner(self, owner: object) -> bool:
+        """Whether ``owner``, the frontend's control a command was captured by, is still this
+        conversation's to act on."""
 
     def copy_block_to_clipboard(self) -> None:
         if text := self.block_clipboard_text():
@@ -69,7 +66,8 @@ class MenuOwner:
     """The control a command was captured by, and where its effect lands."""
 
     conversation: MenuConversation
-    block: Widget
+    block: object
+    """The frontend's control the menu was opened on."""
 
     @abstractmethod
     def activate_command(self, command: MenuCommand) -> None: ...
@@ -99,14 +97,6 @@ class MenuDeclaration(KeyFamilyMeta, KeyInvocation):
         return cls.permits_key_overlap(other)
 
 
-class MenuBinding(ModeBinding):
-    action: MenuCommand
-
-    @property
-    def invocation(self) -> KeyInvocation:
-        return type(self.action)
-
-
 class MenuCommand(DeclaredFamily, metaclass=MenuDeclaration, affix="Command"):
     """Every block operation checks the captured menu context before acting."""
 
@@ -123,26 +113,14 @@ class MenuCommand(DeclaredFamily, metaclass=MenuDeclaration, affix="Command"):
         command apply to any target."""
         return True
 
-    def bindings(self, mode: type[TextEntryMode]) -> tuple[ModeBinding, ...]:
-        return tuple(
-            binding
-            for key in type(self).default_keys()
-            for binding in MenuBinding(
-                key=key,
-                action=self,
-                mode=TextEntryMode,
-                description=self.description,
-                show=False,
-            ).for_mode(mode)
-        )
-
     def __call__(self, menu: MenuOwner) -> None:
         menu.activate_command(self)
 
     async def run(self, owner: MenuOwner) -> None:
         conversation = owner.conversation
-        if conversation.accepts_menu_owner(owner.block):
-            await invoke(self.apply, conversation)
+        if conversation.accepts_menu_owner(owner.block) and inspect.isawaitable(
+                applied := self.apply(conversation)):
+            await applied
 
     @abstractmethod
     def apply(self, conversation: MenuConversation) -> object: ...
@@ -201,7 +179,8 @@ class CopyThinkingCommand(CopyClipboardCommand):
 
 @dataclass(frozen=True)
 class FocusBlockCommand(KeyedMenuCommand):
-    block: Widget
+    block: object
+    """The frontend's control to focus."""
     key = "f"
     description = "Focus"
 

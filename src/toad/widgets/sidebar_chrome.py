@@ -21,6 +21,7 @@ from toad.native_style import (
     PointerCursor,
     SidePadding,
 )
+from toad.geometry import Offset
 from toad.pointer_gesture import NO_GESTURE, Gesture, GestureControl, PressedGesture
 from toad.search_actions import ClearSidebarSearchAction
 from toad.sidebar_arrangement import SidebarShift
@@ -98,16 +99,22 @@ class CapturedDrag(GestureControl):
         super().__init__(*args, **kwargs)
 
     @abstractmethod
-    def drag_start(self, event: events.MouseDown) -> None:
-        ...
+    def drag_start(self, position: Offset) -> None:
+        """The pointer went down at ``position``, in the shared gesture's cells."""
+
+    @staticmethod
+    def _position(event: events.MouseEvent) -> Offset:
+        """Where a terminal pointer event is, in the shared gesture's cells."""
+        return Offset(*event.screen_offset)
 
     @on(events.MouseDown)
     def on_mouse_down(self, event: events.MouseDown) -> None:
         if event.button == 1:
             event.stop()
-            self._gesture = PressedGesture(event.screen_offset)
+            position = self._position(event)
+            self._gesture = PressedGesture(position)
             self.capture_mouse()
-            self.drag_start(event)
+            self.drag_start(position)
 
     @on(events.MouseMove)
     def on_mouse_move(self, event: events.MouseMove) -> None:

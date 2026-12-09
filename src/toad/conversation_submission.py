@@ -34,7 +34,6 @@ from toad.core.input_events import UserInputSubmitted
 from toad.core.link_context_changed import Publication
 from toad.client.input_decision import InputDecision
 from toad.submission_queue import QueueEvidence, QueueSource
-from toad.worker_group import InputHistoryRecord
 
 
 @dataclass(frozen=True)
@@ -103,7 +102,7 @@ class ShellInputSubmission(InputSubmission):
             shell.focus_output()
             await shell.send_input(self.source_text, paste=True)
         else:
-            InputHistoryRecord.run_on(view, partial(view.input_histories.shell.record, self.source_text))
+            view.record_shell_input(self.source_text)
             await view.post_shell(self.source_text)
         view.jump_to_latest()
 

@@ -53,7 +53,7 @@ class AsyncioPublications:
         return asyncio.current_task()
 
     def join_completion(self, completion: object) -> None:
-        task = asyncio.ensure_future(completion())
+        task = asyncio.ensure_future(completion)
         task.add_done_callback(self._completion_done)
 
     def _completion_done(self, task: asyncio.Task) -> None:

@@ -9,7 +9,7 @@ from typing import ClassVar
 
 from agent_comms.nominal.declared_family import DeclaredFamily
 from metaclass_registry import AbstractHooksMeta
-from textual.geometry import Offset, Region, Size, Spacing
+from toad.geometry import Offset, Region, Size, Spacing
 from toad.sidebar_arrangement import SidebarLayout, SidebarShift
 from ui_theme.scheme import (
     BlockCursorBackgroundColour,

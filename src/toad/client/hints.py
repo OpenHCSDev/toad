@@ -8,8 +8,8 @@ share these declarations:
 - `HintSessionState(HintKeyAssignment)` owns home-row-first key assignment, prefix narrowing,
   Backspace/Escape handling, and polymorphic `HintStep` results (`HintNarrowed`, `HintMatched`,
   `HintDismissed`).
-- `OpenHintsAction` (`f` in `VimMode`) and `OpenContextHintsAction` (`ctrl+f` in `VimMode`) live
-  here once so both frontends share the exact same keymap declarations and `saved_key` names.
+- `OpenHintsAction` and `OpenContextHintsAction` are widget actions (`toad.widget_actions`), the
+  family both frontends bind keys through.
 """
 
 from __future__ import annotations
@@ -20,9 +20,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from formbridge.hint_keys import HintKeyAssignment, HintLabelStyle, NextLetterHints
-from textual.document._editing import VimMode
 
-from toad.widget_actions import WidgetAction
 
 
 class HintTarget(ABC):
@@ -190,30 +188,3 @@ class HintHostSurface:
     # HintHost, Qt's window directly). A body here would shadow those later bases.
     action_show_hints: Callable[[], object]
     action_show_context_hints: Callable[[], object]
-
-
-class HintTargetAction(WidgetAction, declared_name=None):
-    """Hint actions available only when the workspace exposes hint targets."""
-
-    def available(self, context: HintHostSurface) -> bool:
-        return context.hints_available()
-
-
-class OpenHintsAction(HintTargetAction):
-    """Show left-click hints."""
-
-    title = PrimaryHint.description
-    keys = {VimMode: ("f",)}
-
-    def apply(self, context: HintHostSurface) -> object:
-        return context.action_show_hints()
-
-
-class OpenContextHintsAction(HintTargetAction):
-    """Show right-click hints."""
-
-    title = ContextHint.description
-    keys = {VimMode: ("ctrl+f",)}
-
-    def apply(self, context: HintHostSurface) -> object:
-        return context.action_show_context_hints()

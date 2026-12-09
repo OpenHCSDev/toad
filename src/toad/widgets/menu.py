@@ -4,8 +4,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from formbridge.key_declarations import TextEntryMode
-from formbridge.key_declarations import KeymapClaim
-from textual.binding import BindingsMap
+from formbridge.key_declarations import KeyInvocation, KeymapClaim
+from textual.binding import BindingsMap, ModeBinding
 
 
 from textual import on
@@ -38,6 +38,30 @@ from toad.tone_paint import UntintedTonePaint
 from textual.events import Mount
 from textual.events import Blur
 
+
+
+class MenuBinding(ModeBinding):
+    """A block-menu command's key, in the mode the menu is open in."""
+
+    action: MenuCommand
+
+    @property
+    def invocation(self) -> KeyInvocation:
+        return type(self.action)
+
+    @classmethod
+    def of(cls, command: MenuCommand, mode: type[TextEntryMode]) -> tuple[ModeBinding, ...]:
+        return tuple(
+            binding
+            for key in type(command).default_keys()
+            for binding in cls(
+                key=key,
+                action=command,
+                mode=TextEntryMode,
+                description=command.description,
+                show=False,
+            ).for_mode(mode)
+        )
 
 class NonSelectableLabel(Label):
     ALLOW_SELECT = False
@@ -120,7 +144,7 @@ class Menu(
 
     def binding_map(self, mode: type[TextEntryMode]) -> BindingsMap:
         return BindingsMap.merge((super().binding_map(mode), BindingsMap(
-            binding for command in self._commands for binding in command.bindings(mode))))
+            binding for command in self._commands for binding in MenuBinding.of(command, mode))))
 
     def _insert_options(self) -> None:
         self.extend(
