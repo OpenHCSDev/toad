@@ -31,11 +31,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from toad.core.context_nodes import ContextNode
 from toad.qt.disclosure_tree import QtDisclosureTree
 from toad.qt.session_panel import SessionPanel
 from toad.client.context_intent import ContextInspectionReader, ContextTreeIntent
 from toad.core.context_inspection import (
-    ContextNode,
     DetachedInspection,
     HoldingInspection,
     InspectionState,

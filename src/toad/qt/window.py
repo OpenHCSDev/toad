@@ -75,6 +75,7 @@ from toad.qt.switch_toast import QtSwitchToast
 from toad.qt.mailbox_view import QtMailboxView
 from toad.qt.opening_view import QtOpeningSessionView
 from toad.qt.tap_flash import QtPushButton, QtTextButton
+from toad.sidebar_arrangement import CHANNELS_PANEL
 from ui_theme.scheme import ColourScheme, PrimaryColour
 from ui_theme.wal import WalFile
 from pyqt_reactive.theming import ColorScheme
@@ -149,7 +150,6 @@ from toad.qt.side_bar import QtSideBar, QtWorkspaceChrome
 from toad.qt.interactive_dialog import QtInteractiveDialog
 from toad.qt.question import QtQuestion
 from toad.session_host import SessionNavigator, WorkspaceViews
-from toad.sidebar_layout import CHANNELS_PANEL
 from toad.sidebar_placement import (
     ChannelsSidebarPlacement,
     SidebarPlacement,

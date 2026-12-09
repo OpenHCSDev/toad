@@ -44,7 +44,7 @@ class AgentActivityPresentation:
         header = Summary((Span(f"{marker}{title}", ThinkingRole, details_link),))
         if not details_open:
             return (header,)
-        body = MarkdownMessageBody(part.raw_text, role=ThinkingRole, bar=ThinkingRole).presentation()
+        body = MarkdownMessageBody.thinking(part.raw_text)
         return (header, *body)
 
     @staticmethod

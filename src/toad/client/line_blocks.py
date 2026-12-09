@@ -585,6 +585,11 @@ class MessageBody(Body):
 class MarkdownMessageBody(MessageBody, MarkdownBody):
     """Message separation and Markdown preparation are independent capabilities."""
 
+    @classmethod
+    def thinking(cls, text: str) -> tuple[LineBlock, ...]:
+        """Prepare collapsible thinking body blocks styled with ThinkingRole."""
+        return cls(text, role=ThinkingRole, bar=ThinkingRole).presentation()
+
 
 @dataclass(frozen=True)
 class BlockPreparation:

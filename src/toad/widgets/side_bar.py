@@ -4,6 +4,7 @@ from abc import abstractmethod
 from functools import cached_property
 
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
+from toad.sidebar_arrangement import SidebarLayout
 from toad.widgets.sidebar_chrome import (
     BarDisplay,
     BarPresentation,
@@ -83,7 +84,6 @@ from toad.client.sidebar_panels import PanelMenuModel, SidebarPanelCollapse
 from toad.thread_sidebar_declarations import ThreadSidebarContents
 from toad.sidebar_layout import (
     SidebarExtentTrack,
-    SidebarLayout,
     SidebarResizeGrip,
     SidebarSurface,
     SidebarToggleFace,

@@ -31,7 +31,7 @@ from toad.qt.name_wave import PaintedRowTone, QtSessionTabBar
 from toad.qt.prompt_stack import QtEditingModeBadge
 from toad.qt.side_bar import QtSideBar, QtSideBarToggle
 from toad.qt.sidebar_panel import QtSidebarSearch
-from toad.sidebar_layout import SidebarLayout, SidebarSurface, SidebarToggleFace
+from toad.sidebar_layout import SidebarSurface, SidebarToggleFace
 from toad.sidebar_placement import ChannelsSidebarPlacement
 from toad.terminal_origin import TerminalOrigin
 from ui_theme.catalog import SCHEMES

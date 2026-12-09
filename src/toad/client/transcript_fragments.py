@@ -15,7 +15,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
-from functools import cached_property, partial
+from functools import cached_property
 from typing import ClassVar
 
 from agent_comms.messaging.message_reference import MessageReference
@@ -52,7 +52,6 @@ from toad.client.line_blocks import (
     MarkdownMessageBody,
     MessageBody,
     MutedRole,
-    ThinkingRole,
     UserRole,
 )
 from toad.commit_claims import CommitClaim
@@ -376,7 +375,7 @@ class ThinkingTranscriptFragment(TranscriptFragment):
         if self.part_position.index > 0:
             if not shown.details_open:
                 return ()
-            return MarkdownMessageBody(text, role=ThinkingRole, bar=ThinkingRole).presentation()
+            return MarkdownMessageBody.thinking(text)
         return (*prefix, *AgentActivityPresentation.thinking_blocks(
             text, details_open=shown.details_open, details_link=self.details_link,
         ))

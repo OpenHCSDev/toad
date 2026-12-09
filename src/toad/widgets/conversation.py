@@ -44,6 +44,10 @@ from toad.client.thread_binding_dispatch import ThreadBindingDispatch
 from toad.core.link_context_changed import LinkContextChanged
 from rich.console import Console
 from rich.segment import Segment
+from toad.publication_work import (
+    SourcePublicationWork,
+    WindowPublicationWork,
+)
 from toad.widgets.conversation_chrome import (
     BackToBottom,
     ContentsGrid,
@@ -134,10 +138,8 @@ from toad.client.commands import AgentConversationCommands
 from toad.screens.team import TeamPage
 from toad.transcript_publication import (
     BoundView,
-    SourcePublicationWork,
     TranscriptPresentation,
     ViewBinding,
-    WindowPublicationWork,
 )
 from toad.transcript_scope import TranscriptScope, TranscriptView
 from toad.view_actions import ShowsLatestJumpBar

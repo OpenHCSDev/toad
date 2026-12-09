@@ -17,7 +17,6 @@ from agent_comms.acp_extension import (
     TranscriptSnapshotUpdate,
 )
 from agent_comms.coordination.errors import (
-    CoordinationReadUnavailable,
     ReadAgain,
     ReloadRequired,
     StaleRevision,
@@ -46,7 +45,6 @@ from agent_comms.ui_model.observation import (
 )
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 from textual.await_complete import AwaitComplete
-from textual.worker import Worker, WorkerCancelled
 
 from toad.client.block_claim import block_claim
 from toad.client.committed_presentation import (
@@ -62,13 +60,12 @@ from toad.client.prepared_page import (
 from toad.commit_claims import CommitEvidence, NativeCommitEvidence
 from toad.core.events import CoordinationObserved, ThreadRowsChanged
 from toad.core.link_context_changed import CoreEventStream
-from toad.core.projection import MroProjection
 from toad.core.source_events import TranscriptCoverage as CoverageEvent
 from toad.history_jump import PagedReader
 from toad.live_output import LiveOutput
 from toad.client.resource_release import AsyncResourceRelease, ResourceRelease
 from toad.client.session_scope import SessionOrigin, SessionScope
-from toad.publication_work import PublicationWork
+from toad.publication_work import NO_PUBLICATION_WORK, PublicationWork
 from toad.transcript_scope import NoTranscript, TranscriptScope
 from toad.entry_placement import ChronologicalEntry, EntryPlacement
 from toad.client.message_file_links import PageFiles
@@ -81,11 +78,9 @@ from toad.client.prepared_pages import (
 )
 from toad.client.history_state import (
     TRANSIENT_SOURCE_ERRORS,
-    LiveTranscript,
     PreparedReplacementViewportRequest,
 )
 from toad.client.reader_position import LatestPosition, TailPosition
-from toad.worker_group import WorkerGroup
 
 from toad.client.view_binding_protocols import BoundViewHost
 
@@ -358,86 +353,6 @@ class Uncaptured:
 
 
 UNCAPTURED = Uncaptured()
-
-
-NO_PUBLICATION_WORK = PublicationWork()
-
-
-@dataclass(frozen=True)
-class RunningPublicationWork(PublicationWork):
-    worker: Worker[None]
-
-    @property
-    def is_finished(self) -> bool:
-        return self.worker.is_finished
-
-    def runs(self, worker: Worker) -> bool:
-        return worker is self.worker
-
-    def cancel(self) -> None:
-        self.worker.cancel()
-
-    async def joined(self) -> None:
-        self.worker.cancel()
-        try:
-            await self.worker.wait()
-        except WorkerCancelled:
-            pass
-
-    async def settled(self) -> None:
-        await self.worker.wait()
-
-
-
-@dataclass(frozen=True)
-class TaskPublicationWork(PublicationWork):
-    """A publication running as a task on the native asyncio loop (Qt's, through qasync)."""
-
-    task: asyncio.Task
-    exclusive: bool = False
-    """An exclusive publication (the window's commit) supersedes a running one of its kind."""
-
-    @property
-    def is_finished(self) -> bool:
-        return self.task.done()
-
-    def runs(self, worker: object) -> bool:
-        return worker is self.task
-
-    def cancel(self) -> None:
-        self.task.cancel()
-
-    async def joined(self) -> None:
-        self.task.cancel()
-        try:
-            await self.task
-        except asyncio.CancelledError:
-            pass
-
-    async def settled(self) -> None:
-        await asyncio.shield(self.task)
-
-
-class StartedPublicationWork(WorkerGroup, RunningPublicationWork):
-    """A publication worker of one kind, started and joined through that kind."""
-
-    @classmethod
-    def start(cls, view: Widget, task: Callable[[], object]) -> Self:
-        return cls(cls.run_on(view, task))
-
-    @classmethod
-    def cancelled_work(cls, view: Widget) -> tuple[Self, ...]:
-        return tuple(map(cls, cls.cancel_all(view)))
-
-
-class WindowPublicationWork(StartedPublicationWork):
-    """Publishes the window's commits; a newer request supersedes a running one."""
-
-    exclusive = True
-
-
-class SourcePublicationWork(StartedPublicationWork):
-    """Reads the queued source publications in order."""
 
 
 

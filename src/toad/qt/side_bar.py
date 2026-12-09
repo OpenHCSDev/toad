@@ -29,6 +29,11 @@ from textual.geometry import Offset, Region, Size, Spacing
 from toad.client import platform as toad_platform
 from toad.client.application import ClientApplication
 from toad.client.theme_tones import SidebarHeaderToneColour, SidebarSearchBorderToneColour
+from toad.sidebar_arrangement import (
+    PlacedSidebar,
+    SidebarLayout,
+    StoredSidebarLayout,
+)
 from ui_theme.clock import AnimationClock
 from ui_theme.effects import SIDEBAR_ENTER, SIDEBAR_EXIT
 
@@ -38,17 +43,14 @@ from toad.qt.lines import QtLineRenderer
 from toad.qt.metrics import drain_layout_items, scaled_px
 from toad.pointer_gesture import NO_GESTURE, Gesture, GestureControl, PressedGesture
 from toad.sidebar_layout import (
-    PlacedSidebar,
     PlacementControl,
     SidebarChromeArrangement,
     SidebarExtentTrack,
     SidebarFoldGrip,
-    SidebarLayout,
     SidebarPlacementAction,
     SidebarResizeGrip,
     SidebarSurface,
     SidebarToggleFace,
-    StoredSidebarLayout,
 )
 from toad.qt.tap_flash import QtTextButton
 from toad.sidebar_placement import SidebarPlacement

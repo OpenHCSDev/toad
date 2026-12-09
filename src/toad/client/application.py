@@ -28,6 +28,8 @@ from agent_comms.transport.held_ui_profiles import HeldUiProfiles
 from agent_comms.transport.tailnet_buses import PeerBus
 from agent_comms.transport.tailnet_profiles import AskedPeer, HoldingPeerProfile, TailnetProfiles
 from agent_comms.transport.tools.tailnet import CommsTailnetBusesTool, CommsTailnetProfileTool
+from toad.sidebar_arrangement import SidebarLayout
+
 from formbridge.operations import ExclusiveKind, OperationKind
 
 from toad.client.pending import BusConnecting, awaited
@@ -65,7 +67,6 @@ from toad.session_navigation import SessionNavigation
 from toad.preferences import SETTINGS, SavedSettings
 from toad.setting_declarations import Effect
 from toad.sourced_state import SourcedState
-from toad.sidebar_layout import SidebarLayout
 from toad.terminal_origin import TerminalOrigin
 from toad.thread_actions import ThreadActions
 from toad.thread_navigation import ThreadNavigator

@@ -20,11 +20,11 @@ from agent_comms.coordination.errors import Refused
 
 from toad.client.panel_source import PanelSource
 from toad.core.context_inspection import (
-    ContextNode,
     DetachedInspection,
     HoldingInspection,
     InspectionState,
 )
+from toad.core.context_nodes import ContextNode
 from toad.thread_identity import SessionIdentity
 
 
