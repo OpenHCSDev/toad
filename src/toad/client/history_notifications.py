@@ -78,18 +78,15 @@ class HistoryNotifications(NotificationSubscriber):
 
     async def _keep_ages(self) -> None:
         """Sleep until the soonest drawn header's wording goes stale, then redraw just the
-        fragments whose wording changed, through the same path a receipt answer takes."""
+        fragments whose wording changed, through the same path Core's delivery answers take."""
         try:
             while self.can_draw_on_screen:
-                targets = self.notification_targets()
-                soonest = min((fragment.age_changes_at for target in targets
-                               for fragment in target.fragments_in_range), default=float("inf"))
+                soonest = min((target.age_changes_at() for target in self.notification_targets()),
+                              default=float("inf"))
                 await asyncio.sleep(min(self.age_wake, max(0.0, soonest - time.time())) + 0.05)
                 now = time.time()
                 for target in self.notification_targets():
-                    changes = [(fragment, replace(fragment.shown, read_at=now))
-                               for fragment in target.fragments_in_range if fragment.age_changes_at <= now]
-                    if changes:
+                    if changes := target.aged(now):
                         await target._show(changes)
         finally:
             self.ages_kept = False
@@ -203,6 +200,15 @@ class SourceNotifications:
     def queue_entries(self) -> Iterable[MessageQueueEntry]:
         for fragment in self.visible_fragments():
             yield from fragment.queue_entries()
+
+    def age_changes_at(self) -> float:
+        """When the soonest age a header on screen says goes stale."""
+        return min((fragment.age_changes_at for fragment in self.visible_fragments()), default=float("inf"))
+
+    def aged(self, now: float) -> list[tuple[HistoryFragment, Shown]]:
+        """The fragments on screen whose header age is stale at `now`, worded again at `now`."""
+        return [(fragment, replace(fragment.shown, read_at=now))
+                for fragment in self.visible_fragments() if fragment.age_changes_at <= now]
 
     def notification_identity_for(self, references: frozenset[MessageReference]) -> DisplayIdentity | NoDisplaySelection:
         """Use the visible BUS fragments' construction-time display identity."""
