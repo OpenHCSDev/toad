@@ -45,6 +45,8 @@ class BarPresentation:
     directions: tuple[type[SidebarShift], ...]
     leads_band: bool
     """The next bar in its band sits beside this one, so this bar carries the splitter."""
+    face: type[SidebarEdge]
+    """The shape its toggle takes (`SidebarLayout.toggle_face`)."""
 
     @classmethod
     def from_placement(
@@ -54,6 +56,7 @@ class BarPresentation:
         collapsed: bool,
         directions: dict[type[SidebarEdge], SidebarShift],
         leads_band: bool,
+        face: type[SidebarEdge],
     ) -> BarPresentation:
         return cls(
             placement.side,
@@ -62,6 +65,7 @@ class BarPresentation:
             collapsed,
             tuple(type(action) for action in directions.values()),
             leads_band,
+            face,
         )
 
 

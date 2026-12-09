@@ -3,6 +3,7 @@ from __future__ import annotations
 from abc import abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
+from operator import attrgetter
 from typing import ClassVar, Protocol
 
 from agent_comms.nominal.declared_family import DeclaredFamily
@@ -254,6 +255,15 @@ class SidebarLayout:
         shown = tuple(key for key in self._slot(self.placements, identity) if key in collapsed)
         index = shown.index(identity)
         return index + 1 < len(shown)
+
+    def toggle_face(self, identity: type[SidebarPlacement],
+                    collapsed: Mapping[type[SidebarPlacement], bool]) -> type[SidebarEdge]:
+        """The shape this bar's toggle takes: a column while it is folded beside an open bar in
+        its band, otherwise its own edge's strip. The band's most open fold names its room,
+        as `HeightSidebarEdge.pack` reads it."""
+        shown = tuple(key for key in self._slot(self.placements, identity) if key in collapsed)
+        room = max((SidebarFold.of(collapsed[key]) for key in shown), key=attrgetter("shares")).band
+        return SidebarFold.of(collapsed[identity]).face(room, self.get(identity).side)
 
     def next_in_band_folded(self, identity: type[SidebarPlacement],
                             collapsed: Mapping[type[SidebarPlacement], bool]) -> bool:

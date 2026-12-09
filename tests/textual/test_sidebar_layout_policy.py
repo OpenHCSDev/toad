@@ -146,13 +146,19 @@ def test_sshd_sessions_read_the_ssh_arrangement():
 
 
 @pytest.mark.parametrize("edge", (TopSidebarEdge, BottomSidebarEdge))
-def test_a_collapsed_top_or_bottom_bar_is_two_rows_with_one_centered_line(edge):
-    """Horizontal collapsed strips keep a two-row touch target with one centered arrow line."""
+def test_a_collapsed_top_or_bottom_bar_is_one_row_and_a_strip_beside_an_open_bar_a_column(edge):
+    """Horizontal strips are one row thick, vertical ones three wide (Tristan, 31171): a bar
+    folded beside an open one in its band stands as a column, its heading read downward."""
     layout = layout_for()
     layout.move(ChannelsSidebarPlacement, edge)
     resolved = layout.resolve(Size(60, 30), {ChannelsSidebarPlacement: True, ThreadSidebarPlacement: True})
-    assert resolved.bars[ChannelsSidebarPlacement].height == 2
-    assert edge.toggle_text(True, "all").split("\n") == [f"{edge.toggle_symbol(True)}  all  {edge.toggle_symbol(True)}"]
+    assert resolved.bars[ChannelsSidebarPlacement].height == 1
+    assert edge.toggle_text(True, "all", edge).split("\n") == [f"{edge.toggle_symbol(True)}  all  {edge.toggle_symbol(True)}"]
+    layout.move(ThreadSidebarPlacement, edge)
+    beside = {ChannelsSidebarPlacement: False, ThreadSidebarPlacement: True}
+    face = layout.toggle_face(ThreadSidebarPlacement, beside)
+    assert layout.resolve(Size(60, 30), beside).bars[ThreadSidebarPlacement].width == face.collapsed_extent == 3
+    assert edge.toggle_text(True, "#te", face).split("\n") == [edge.toggle_symbol(True), "", "#", "t", "e", "", edge.toggle_symbol(True)]
 
 
 @pytest.mark.parametrize("side, resized, percent", list(product(
@@ -232,7 +238,7 @@ def test_the_thread_bar_names_the_viewed_tab_and_the_channels_bar_its_scope():
     assert ThreadSidebarPlacement.heading([]) == ThreadSidebarPlacement.scope
     assert ChannelsSidebarPlacement.heading(["#comms"]) == ChannelsSidebarPlacement.scope
     for edge in EDGES:
-        text = edge.toggle_text(False, "#comms")
+        text = edge.toggle_text(False, "#comms", edge)
         assert "#comms" in text.replace("\n", "") and text.count(edge.toggle_symbol(False)) >= 2
 
 

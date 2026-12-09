@@ -501,20 +501,21 @@ class SideBarToggle(
     def __init__(self, collapsed: bool, *, edge: type[SidebarEdge], heading: str) -> None:
         super().__init__()
         self.heading = heading
-        self.set_collapsed(collapsed, edge)
+        self.set_collapsed(collapsed, edge, edge)
 
     def show_heading(self, heading: str, collapsed: bool, edge: type[SidebarEdge]) -> None:
         """The bar names what it shows now; only a changed name redraws."""
         if heading != self.heading:
             self.heading = heading
-            self.set_collapsed(collapsed, edge)
+            self.set_collapsed(collapsed, edge, self.face)
 
-    def set_collapsed(self, collapsed: bool, edge: type[SidebarEdge]) -> None:
-        edge.size_toggle(self)
+    def set_collapsed(self, collapsed: bool, edge: type[SidebarEdge], face: type[SidebarEdge]) -> None:
+        """Dock on the conversation-facing side, flush with the content: the strip itself is
+        the grip. ``face`` sizes it and lays out its text (`SidebarLayout.toggle_face`)."""
+        self.face = face
+        face.size_toggle(self)
         self.styles.dock = edge.opposite().dock
-        placed = edge.control_offset(0 if collapsed else 1)
-        self.offset = (placed.x, placed.y)
-        self.present_toggle(collapsed, edge, self.heading)
+        self.present_toggle(collapsed, edge, face, self.heading)
 
     def show_toggle(self, text: str, tooltip: str) -> None:
         if self.content != text:
@@ -982,12 +983,14 @@ class SideBar(
             return False
         placement = self.placement
         directions = self.app.sidebar_layout.directions(self.placement_identity)
+        shown = {bar.placement_identity: bar.collapsed
+                 for bar in self.app.workspace_chrome.presented_sidebars()}
+        layout = self.app.sidebar_layout
         current = PresentedBar(
             presentation=BarPresentation.from_placement(
                 placement, collapsed=self.collapsed, directions=directions,
-                leads_band=self.app.sidebar_layout.splits_after(self.placement_identity, {
-                    bar.placement_identity: bar.collapsed
-                    for bar in self.app.workspace_chrome.presented_sidebars()}),
+                leads_band=layout.splits_after(self.placement_identity, shown),
+                face=layout.toggle_face(self.placement_identity, shown),
             ),
             extent_percent=placement.extent_percent,
         )
@@ -999,7 +1002,7 @@ class SideBar(
         if previous.controls_changed(current):
             edge = placement.side
             self.content_stack.styles.padding = self.content_padding()
-            self.toggle_control.set_collapsed(self.collapsed, edge)
+            self.toggle_control.set_collapsed(self.collapsed, edge, current.presentation.face)
             # Holding the window alone there is nothing beside the bar to fold it for or to
             # grip: only its content shows.
             alone = self.holds_alone
@@ -1075,7 +1078,6 @@ class SideBar(
         # One content flow hides without retiring its retained children.
         self.content_stack.display = not collapsed
         self.tooltip = "Expand sidebar" if collapsed else None
-        self.toggle_control.set_collapsed(collapsed, self.placement.side)
         self.toggle_control.refresh_paint()
         for panel in self.panels:
             panel.widget.sidebar_visibility_changed()
