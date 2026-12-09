@@ -36,7 +36,7 @@ from toad.qt.prompt_stack import QtInfoBar
 from toad.qt.row_tiles import RowPictures
 from toad.qt.theme import current_scheme
 from toad.qt.virtual_scroll import VirtualRowCanvas
-from toad.qt.sidebar_tree import ConversationRows, SidebarItem, TreeItemRows
+from toad.qt.sidebar_tree import ConversationRows, SidebarItem
 from ui_theme.clock import AnimationClock
 from toad.session_observation import GoalObservation, SessionObservation
 from toad.sidebar_placement import BottomSidebarEdge, HeightSidebarEdge
