@@ -420,5 +420,12 @@ class Animated[FrameT: Frame](AnimationEffects[FrameT], Widget, RowRun):
     def render_line(self, y: int, paint: PaintState) -> Strip:
         strip = self.paint_effects(super().render_line(y, paint), position=self.row_position(y))
         if (effect := self.line_effect(y)) is not None:
-            strip = self.effect_frame(effect).paint(self.app.colours, strip)
+            start, end = self.effect_span(strip, y)
+            strip = Strip.join((strip.crop(0, start),
+                                self.effect_frame(effect).paint(self.app.colours, strip.crop(start, end)),
+                                strip.crop(end, strip.cell_length)))
         return self.decorate_line(strip, y)
+
+    def effect_span(self, line: Strip, y: int) -> tuple[int, int]:
+        """The cells of line `y` its line effect plays over: the whole line."""
+        return 0, line.cell_length

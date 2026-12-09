@@ -216,17 +216,10 @@ class GroupHeaderLine(HeaderLine, PointerCursor, Static):
         content = self.content_region
         return Region(content.x + start, content.y, end - start, 1)
 
-    def emphasize(self, line: Strip, style: Style, y: int) -> Strip:
-        """Only the title carries the row's emphasis; the arrow and controls keep their ink.
-
-        Segments are the first line only, so a detail line beneath them is emphasised whole,
-        the way an ordinary row's is.
-        """
-        if y:
-            return line.apply_style(style)
-        start, end = self.segment_span(TITLE)
-        return Strip.join((line.crop(0, start), line.crop(start, end).apply_style(style),
-                           line.crop(end, line.cell_length)))
+    def title_span(self, line: Strip) -> tuple[int, int]:
+        """Only the title segment carries the row's emphasis and wave; the arrow and controls
+        keep their ink."""
+        return self.segment_span(TITLE)
 
     def primary_activation_targets(self, region: Region):
         """Each painted cell offers its own segment's effect, so hints reach every stretch."""

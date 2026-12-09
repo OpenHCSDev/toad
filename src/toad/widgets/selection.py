@@ -6,6 +6,7 @@ Hover is an input to those owners, never another independently rendered state.
 
 from typing import ClassVar
 
+from rich.cells import cell_len
 from rich.style import Style
 from textual import events, on
 from textual.content import Content
@@ -101,9 +102,32 @@ class ViewLabel(NameWave, Animated[Band], Static):
         """A label nothing highlights keeps its segments' own colours."""
         return line
 
+    def title_span(self, line: Strip) -> tuple[int, int]:
+        """The cells of the first line that are its title: the whole line."""
+        return 0, line.cell_length
+
+    def emphasis_span(self, line: Strip, y: int) -> tuple[int, int]:
+        """The cells of line `y` the row's emphasis may cover: the title on the first line,
+        the whole of any line under it."""
+        return (0, line.cell_length) if y else self.title_span(line)
+
+    def text_span(self, line: Strip, y: int) -> tuple[int, int]:
+        """The emphasis span without the blank cells around its text."""
+        first, last = self.emphasis_span(line, y)
+        text = line.crop(first, last).text
+        start = first + cell_len(text) - cell_len(text.lstrip())
+        return start, max(start, first + cell_len(text.rstrip()))
+
+    def effect_span(self, line: Strip, y: int) -> tuple[int, int]:
+        """The name wave plays over the title's text, never its padding or the row's buttons."""
+        return self.text_span(line, y)
+
     def emphasize(self, line: Strip, style: Style, y: int) -> Strip:
-        """The whole line carries the row's current-target emphasis."""
-        return line.apply_style(style)
+        """The text in the line's emphasis span carries the row's current-target emphasis; the
+        blank cells around it do not, or the underline runs on under the padding."""
+        start, end = self.text_span(line, y)
+        return Strip.join((line.crop(0, start), line.crop(start, end).apply_style(style),
+                           line.crop(end, line.cell_length)))
 
     def paint_current(self) -> None:
         self.refresh(layout=False)
