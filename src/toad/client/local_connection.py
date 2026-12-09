@@ -129,8 +129,9 @@ class LocalCoreConnection(LaunchRoot, CoreConnection):
         return self.route_selection().root_is_current(source)
 
     def observing(self, access: CoordinationAccess, source: str | Path) -> Observing:
-        """Select this app's route for ``source`` and open its observation."""
-        return access.require(self.route_selection().require_source(source))
+        """Select this app's route for ``source`` and open its observation; a failed one
+        refuses with the error that stopped it, as every connection's observation does."""
+        return access.require(self.route_selection().require_source(source)).serving(source)
 
     def open_current(self, access: CoordinationAccess) -> Observing | FailedObservation:
         """Capture the current route and open its service, or expose the opening error."""
