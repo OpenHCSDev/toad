@@ -44,7 +44,7 @@ from toad.client.model_selection import (
     ThreadModelState,
 )
 from toad.qt.presented_window import PresentedWindow
-from toad.qt.qt_types import UnitTask
+from toad.no_worker import UnitTask
 from toad.qt.thread_view import DeferredModelPicker
 from toad.widget_contracts import DismissibleContract, SubmitsContract
 

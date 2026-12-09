@@ -1,7 +1,8 @@
 """Textual-facing: the jump button shows its action's own words, not a second copy of them."""
 
 from toad.view_actions import BackToBottomAction
-from toad.widgets.conversation import BackToBottom, Window
+from toad.widgets.conversation import Window
+from toad.widgets.conversation_chrome import BackToBottom
 
 
 async def test_the_jump_button_draws_its_actions_title_and_key(workspace):

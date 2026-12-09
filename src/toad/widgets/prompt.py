@@ -22,7 +22,6 @@ from toad.settings_scope import SettingsReader
 from toad.visuals.columns import Columns
 from toad.widget_actions import Activates
 from toad.widget_contracts import TakesInputContract
-from textual._paint_state import PaintState
 from textual.actions import SkipAction
 from textual.app import ComposeResult
 from textual.widget import Widget
@@ -35,46 +34,43 @@ from textual.css.scalar import Scalar
 from textual.css.styles import Styles
 from textual.geometry import Spacing
 from textual.reactive import Initialize, Required, var
-from textual.strip import Strip
-from textual.style import Style
-from textual.widgets import Button, Label, OptionList, TextArea
-from textual.widgets.option_list import Option, OptionListComponent
+from textual.widgets import Label, TextArea
+from textual.widgets.option_list import Option
 from textual.widgets.text_area import Selection, TextAreaComponent, TextAreaState
+from toad.widgets.prompt_controls import (
+    AttachedFiles,
+    DeliveryControls,
+    EditingModeLabel,
+    InfoBar,
+    ModeSwitcher,
+    StatusLine,
+)
 from ui_theme.scheme import ErrorColour, MutedColour, PrimaryColour, SecondaryColour
 
 from toad import danger, messages
 from toad.clipboard_image import PastesClipboard, read_clipboard, save_clipboard_png
 from toad.agent_binding import NoAgentConnection
-from toad.core import input_events
 from toad.core_event_carrier import CoreEventReceiver
 from toad.client.composer_pool import ComposerDraft, ComposerPoolHost, DraftEditorState
 from toad.client.input_decision import InputDecision, InputAccepted, RefusalFeedback
-from toad.client.message_files import AttachedFileChip, MessagePromptComposer
+from toad.client.message_files import MessagePromptComposer
 from toad.screens.file_picker import FileBrowserScreen, PathSearchScreen
 from toad.client.prompt_composer import PromptComposer
-from toad.client.prompt_stack import EditingModeBadge
-from toad.client.queue_inspection import QueueDeliveryControls
 from toad.native_style import (
     AutoHeight,
     AutoWidth,
     Borderless,
-    ComposedWhenShown,
-    EllipsisOverflow,
     FillWidth,
-    HiddenOverflow,
     MutedText,
     NoMargin,
-    NoPadding,
     NoWrap,
     OneRow,
     PointerCursor,
     RightMargin,
     RightPadding,
-    ScreenOverlay,
     SecondaryText,
     SideMargin,
     SidePadding,
-    SpacedAround,
     StartsHidden,
     TransparentBackground,
 )
@@ -99,67 +95,18 @@ from toad.widgets.condensed_path import CondensedPath
 from toad.widgets.highlighted_textarea import HighlightedTextArea, MarkdownHighlight, ShellHighlight
 from toad.widgets.inline_message import span_content
 from toad.widgets.model_switcher import ModelSwitcher
-from toad.widgets.path_search import LeftInsetPadding, PathSearch
-from toad.widgets.prompt_popup import CompletionPopup, InfoPopup, PaddedOptionRows, PromptHost, PromptPopup
+from toad.widgets.path_search import PathSearch
+from toad.widgets.prompt_popup import (
+    CompletionPopup,
+    InfoPopup,
+    PromptHost,
+    PromptPopup,
+)
 from toad.answer import Ask
 from toad.widgets.interactive_dialog import PromptDialog
 from toad.widgets.question import PromptQuestion, Question
 from toad.widgets.selection import ChangingText, InlineSelection
 from toad.widgets.slash_complete import SlashComplete
-
-class ModeSwitcher(
-    SpacedAround,
-    DismissibleControl,
-    CoreEventReceiver,
-    Borderless,
-    StartsHidden,
-    NoPadding,
-    AutoWidth,
-    AutoHeight,
-    ScreenOverlay,
-    HiddenOverflow,
-    PaddedOptionRows,
-):
-    """Shown only while focused: it opens on focus and closes on blur."""
-
-    def apply_native_layout(self) -> None:
-        super().apply_native_layout()
-        self.styles.min_width = 12
-        self.styles.max_width = 100
-        self.styles.max_height = "50vh"
-        self.styles.constrain_x = "inside"
-        self.styles.constrain_y = "inflect"
-
-    def watch_has_focus(self, has_focus: bool) -> None:
-        super().watch_has_focus(has_focus)
-        self.display = has_focus
-
-    def _get_option_render(
-        self, option: Option, style: Style, paint: PaintState
-    ) -> list[Strip]:
-        if (
-            self.has_focus
-            and self.highlighted is not None
-            and option is self.options[self.highlighted]
-        ):
-            background = paint.background + self.app.colours.colour(
-                PrimaryColour
-            ).with_alpha(0.3).multiply_alpha(paint.opacity)
-            base = paint.component_style(self, OptionListComponent.OPTION)
-            style = replace(
-                base, foreground=style.foreground, background=background, bold=False
-            )
-        return super()._get_option_render(option, style, paint)
-
-    BINDING_GROUP_TITLE = "Mode switcher"
-
-    @on(OptionList.OptionSelected)
-    def on_option_selected(self, event: OptionList.OptionSelected):
-        self.publish_core(input_events.ChangeMode(event.option_id))
-        self.blur()
-
-    def dismiss_control(self) -> None:
-        self.blur()
 
 
 class AgentInfo(
@@ -177,20 +124,6 @@ class AgentInfo(
     @property
     def primary_activation(self):
         return self.query_ancestor(Prompt).on_agent_info_click
-
-
-class SendNow(
-    InlineSelection,
-    Activates,
-    SecondaryText,
-    PointerCursor,
-    Label,
-    can_focus=True,
-):
-
-
-    def activate(self):
-        self.post_message(messages.SendPromptNow())
 
 class ModeInfo(
     InlineSelection,
@@ -213,29 +146,6 @@ class ModeInfo(
     @property
     def primary_activation(self):
         return self.query_ancestor(Prompt).on_mode_info_click
-
-
-class StatusLine(
-    SettingVisibility,
-    ChangingText,
-    SecondaryText,
-    SideMargin,
-    AutoWidth,
-    OneRow,
-    NoWrap,
-    EllipsisOverflow,
-    Label,
-    setting='ui.status_line',
-):
-    status: var[str | Content | RichText] = var("")
-
-    def apply_native_layout(self) -> None:
-        super().apply_native_layout()
-        self.styles.text_align = "right"
-
-    def watch_status(self, status: str | Content | RichText) -> None:
-        self.update(status)
-        self.tooltip = status
 
 
 class OpensQueue(StartsHidden, Activates):
@@ -267,34 +177,6 @@ class QueueHint(OpensQueue, SecondaryText, SideMargin, AutoWidth, OneRow, NoWrap
                 can_focus=True):
     """The held count in the info bar while the delivery preview is off; selecting it
     opens the queue, as the summary does."""
-
-
-class DeliveryControls(
-    LeftInsetPadding,
-    TonePaint,
-    QueueDeliveryControls,
-    ComposedWhenShown,
-    StartsHidden,
-    OneRow,
-    containers.HorizontalGroup,
-):
-    tone = PromptComposer.queue_tone
-    """Shown while Enter queues behind a running turn; `QueueDeliveryControls` owns its text."""
-
-    def shown_children(self) -> tuple[Widget, ...]:
-        return Label(self.notice), SendNow(self.send_now_label)
-
-
-class EditingModeLabel(EditingModeBadge, AutoWidth, OneRow, SidePadding, NoWrap, Label):
-    """The info bar's badge; `EditingModeBadge` decides its text."""
-
-    def show_mode_label(self, label: str) -> None:
-        self.update(label)
-
-    def apply_native_layout(self) -> None:
-        super().apply_native_layout()
-        self.styles.dock = "right"
-        self.styles.text_style = "reverse"
 
 
 class DirectoryBounds(DeclaresTheme):
@@ -333,17 +215,6 @@ class PromptPath(RightMargin, FillWidth, NoWrap, CondensedPath):
     def native_declarations(self) -> tuple[NativeDeclaration, ...]:
         """The ink of the prompt's own directory bounds; the prompt owns that state."""
         return (*super().native_declarations(), *self.query_ancestor(Prompt).directory_bounds.declared_theme())
-
-
-class InfoBar(
-    SettingVisibility, WidgetView, containers.HorizontalGroup, setting="ui.info_bar"
-):
-    height = Scalar.parse("1")
-
-    @property
-    def margin(self):
-        ui = self.settings.ui
-        return ui.input.box.info_bar_margin(ui.footer)
 
 
 class PromptLabel(SettingsReader, WidgetView, Label):
@@ -1281,28 +1152,6 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
                 popup.dismiss_control()
                 return
         raise SkipAction()
-
-
-class FileChip(AttachedFileChip, Button):
-    """One attached file as Textual draws it; pressing it takes the file off the message."""
-
-    def __init__(self, composer: MessagePromptComposer, position: int) -> None:
-        self.show_file(composer, position)
-        super().__init__(f"{self.caption} ✕", compact=True, tooltip="Remove from this message")
-
-    @on(Button.Pressed)
-    def pressed(self, event: Button.Pressed) -> None:
-        event.stop()
-        self.take_off()
-
-
-class AttachedFiles(containers.HorizontalGroup):
-    """The files the message being written carries, as chips above the text."""
-
-    def show(self, composer: MessagePromptComposer) -> None:
-        self.remove_children()
-        self.mount_all(FileChip(composer, position) for position in range(len(composer.attached_files)))
-        self.display = bool(composer.attached_files)
 
 
 class MessagePrompt(MessagePromptComposer, Prompt):

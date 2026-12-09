@@ -57,7 +57,11 @@ class Standard(KeyMode):
     shows_badge = False
 
 
-class VimInsert(NeovimEditing, KeyMode):
+class NeovimKeyMode(NeovimEditing, KeyMode, declared_name=None):
+    """Modal editing backed by a real Neovim session."""
+
+
+class VimInsert(NeovimKeyMode):
     """Start Neovim in Insert mode."""
 
     initial_keys = "i"
@@ -69,13 +73,13 @@ class VimInsert(NeovimEditing, KeyMode):
         return super(ModalInputMode, cls).navigation_spellings(key)
 
 
-class VimNormal(NeovimEditing, KeyMode):
+class VimNormal(NeovimKeyMode):
     """Start Neovim in Normal mode."""
 
     map_modes = ("n", "o")
 
 
-class VimVisual(NeovimEditing, KeyMode):
+class VimVisual(NeovimKeyMode):
     """Start Neovim in Visual mode."""
 
     initial_keys = "v"

@@ -53,8 +53,7 @@ class ToadFooterKey(FooterKey):
         layers = (
             self.compact_components if self.query_ancestor(Footer).compact else {},
             self.disabled_components if self._disabled else {},
-            ink.choose(true_colour={}, ansi=self.ansi_components),
-            ink.choose(true_colour={}, ansi=self.ansi_hover_components) if self.mouse_hover else {},
+            *ink.footer_components(self),
         )
         return (
             *super().native_component_declarations(component),

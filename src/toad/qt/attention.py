@@ -6,7 +6,7 @@ import asyncio
 from collections.abc import Callable
 
 from toad.client.input_attention import InputAttention
-from toad.qt.qt_types import UnitTask
+from toad.no_worker import UnitTask
 
 
 class QtWindowAttention(InputAttention):
@@ -15,7 +15,7 @@ class QtWindowAttention(InputAttention):
 
     def __init__(self, app) -> None:
         super().__init__(app)
-        self.deliveries: set[asyncio.Task[None]] = set()
+        self.deliveries: set[UnitTask] = set()
 
     def deliver(self, send: Callable[[], None]) -> None:
         """On the client's preparation thread; a failed delivery reaches the loop's handler."""

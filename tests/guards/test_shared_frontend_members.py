@@ -594,7 +594,7 @@ def test_gui_and_tui_share_theme_tones_and_resolve_identical_colours() -> None:
     from toad.qt.sidebar_tree import ChannelEntry, ThreadLine
     from toad.sidebar_rows import ChannelRowFace, ThreadRowFace
     from toad.widgets.comms_sidebar import ChannelHeaderRow, ThreadStatusRow
-    from toad.widgets.prompt import EditingModeLabel
+    from toad.widgets.prompt_controls import EditingModeLabel
     from toad.workspace_chrome import WorkspaceHeader
 
     # 1. Shared row-tone ownership across Textual and Qt sidebar rows.

@@ -12,8 +12,10 @@ from toad.conversation_submission import OrdinaryInputSubmission
 from toad.preferences import SETTINGS
 from toad.screens.file_picker import FileBrowserScreen, PathSearchScreen
 from toad.widgets.comms_chat import CommsChatView
-from toad.widgets.prompt import FileChip, MessageTextArea, PromptTextArea
+from toad.widgets.prompt import MessageTextArea, PromptTextArea
 from toad.prompt_actions import AttachFileAction
+from toad.widgets.prompt_controls import FileChip
+
 from formbridge.key_declarations import TextEntryMode
 
 ATTACH_KEY = AttachFileAction.keys[TextEntryMode][0]

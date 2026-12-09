@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from functools import cache, cached_property
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Annotated, ClassVar
+from typing import Annotated, ClassVar
 
 from agent_comms.nominal.field_codec import NominalSpelling, NominalText
 from objectstate import mark_ui_hidden_config
@@ -16,12 +16,10 @@ from formbridge.key_declarations import KeyDeclaration, KeyInvocation
 
 from toad.key_modes import KeyMode
 from toad.menus import MenuCommand
-from toad.setting_declarations import Effect, FamilyChoices
+from toad.setting_declarations import Effect, FamilyChoices, SettingsDeclaration
 from toad.client.application_actions import ApplicationAction, KeyFamilyMeta
 from toad.widget_actions import DeclaredWidgetActions
-
-if TYPE_CHECKING:
-    from formbridge.forms.declared_fields import DeclaredField
+from formbridge.forms.declared_fields import DeclaredField
 
 
 class KeymapRefused(ValueError):
@@ -315,7 +313,7 @@ def report_broken_keymap(app) -> None:
 
 @mark_ui_hidden_config
 @dataclass(frozen=True)
-class Keymap:
+class Keymap(SettingsDeclaration):
     bindings: Annotated[tuple[KeyRemap, ...], apply_keymap] = ()
 
     def __post_init__(self) -> None:

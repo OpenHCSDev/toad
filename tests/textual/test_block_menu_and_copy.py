@@ -8,6 +8,8 @@ import select
 import subprocess
 
 import pytest
+from toad.widgets.prompt_controls import FileChip
+
 from formbridge.key_declarations import TextEntryMode
 from textual.widgets import Static
 
@@ -27,7 +29,6 @@ from toad.acp.status import ToolCallStatus
 from acp.schema import ToolCall as SDKToolCall
 from toad.prompt.extract import extract_paths_from_prompt
 from toad.widgets.project_panel import FilePreview
-from toad.widgets.prompt import FileChip
 from toad.widgets.comms_chat import CommsChatView
 from toad.project_link import DirectProjectFileLink
 

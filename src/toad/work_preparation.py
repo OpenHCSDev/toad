@@ -14,6 +14,8 @@ import pickle
 from sys import getsizeof
 from typing import ClassVar, Generic, TypeVar, cast
 
+from toad.no_worker import UnitTask
+
 ResultT = TypeVar("ResultT")
 
 
@@ -334,7 +336,7 @@ class PreparationRuntime(ThreadScheduler):
         self._thread_tasks: set[asyncio.Task] = set()
         self._changed = asyncio.Event()
         self._closed = False
-        self._shutdown: asyncio.Task[None] | None = None
+        self._shutdown: UnitTask | None = None
         self.retained_bytes = 0
         self.hits = self.misses = self.shared = 0
 

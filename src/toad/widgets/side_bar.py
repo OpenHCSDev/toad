@@ -772,7 +772,7 @@ class SidebarResizeHandle(
     ansi_ink = NativeDeclaration.of(Styles.color, Keyword("ansi_green"))
 
     def native_declarations(self) -> tuple[NativeDeclaration, ...]:
-        ink = self.app.colours.ink.choose(true_colour=self.theme_ink, ansi=self.ansi_ink)
+        ink = self.app.colours.ink.sidebar_handle_ink(self)
         return (*super().native_declarations(), ink)
 
 

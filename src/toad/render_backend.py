@@ -238,7 +238,7 @@ class Renderer(WorkRenderer):
             raise
         return delivery.result()
 
-    async def _close_submissions(self) -> None:
+    async def aclose(self) -> None:
         if self._submissions:
             await asyncio.gather(*tuple(self._submissions), return_exceptions=True)
 
@@ -271,5 +271,5 @@ class PreparedRenderer(Renderer):
         await self.runtime.prepare(RenderPreparation(task))
 
     async def aclose(self) -> None:
-        await self._close_submissions()
+        await super().aclose()
         await self.runtime.aclose()
