@@ -39,6 +39,7 @@ from PySide6.QtWidgets import (
 )
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from toad.qt.disclosure_tree import _scrollbar_qss
+from toad.qt.sidebar_panels import RowFittedTree
 from ui_theme.scheme import ForegroundColour, MutedColour
 
 from toad.client.application import ClientApplication
@@ -61,7 +62,6 @@ from toad.qt.sidebar_tree import (
     HeldRowMenu,
     KeptLines,
     OpensExpandedItem,
-    RowFittedTree,
     SidebarItem,
     SidebarSection,
     ThreadLine,
@@ -186,7 +186,7 @@ class QtRelationshipThreadItem(QtRelationshipItem, ThreadLine):
         entry: RelationshipEntry,
         model: ThreadRowModel,
         *,
-        action_status: str | None,
+        action_status: str = "",
         counts,
     ) -> QtRelationshipThreadItem:
         item = cls(group, entry)
@@ -297,7 +297,7 @@ class QtRelationshipTree(RowFittedTree):
                 group_type,
                 entry,
                 model,
-                action_status=pending.get(entry.target),
+                action_status=pending.get(entry.target, ""),
                 counts=counts,
             )
         if entry.available and shown is not None:

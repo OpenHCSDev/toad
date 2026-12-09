@@ -76,7 +76,7 @@ def test_qt_name_wave_delegate_caches_band_inks_and_queries_row_once_per_paint()
     from pyqt_reactive.widgets.shared.list_item_delegate import LAYOUT_ROLE
     from pyqt_reactive.widgets.shared.styled_text_layout import Segment, StyledTextLayout
 
-    from toad.qt.name_wave import QtNameWaveDelegate
+    from toad.qt.name_wave_delegate import QtNameWaveDelegate
 
     app = QApplication.instance() or QApplication([])
     tree = QTreeWidget()

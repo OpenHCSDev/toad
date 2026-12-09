@@ -21,7 +21,6 @@ from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel, ThreadRo
 from toad.sidebar_rows import (
     ChannelLineText,
     ChannelRowFace,
-    ThreadActionStatus,
     ThreadLineText,
     ThreadRowFace,
 )
@@ -228,11 +227,11 @@ class ThreadStatusRow(
         super().__init__(*args, **kwargs)
         self.thread_row: ThreadRowModel | None = None
         self.pinned = False
-        self.action_status: str | None = None
+        self.action_status: str = ""
 
     @property
     def busy(self) -> bool:
-        return self.thread_row is not None and self.thread_busy(self.thread_row, ThreadActionStatus.from_optional(self.action_status))
+        return self.thread_row is not None and self.line_text is not None and self.line_text.busy
 
     line_text: ThreadLineText | None = None
 
@@ -246,7 +245,7 @@ class ThreadStatusRow(
         """Render the model with this app's pin and pending action."""
         app = self.app
         row = app.session_navigation.thread_row(row)
-        action_status = app.thread_actions.pending.get(row.name)
+        action_status = app.thread_actions.pending.get(row.name, "")
         if (row, pinned, action_status) == (self.thread_row, self.pinned, self.action_status):
             return
         previous = self.thread_row
@@ -262,7 +261,7 @@ class ThreadStatusRow(
     def show_thread_text(self, text: ThreadLineText) -> None:
         self.line_text = text
         self.tooltip = Content(text.tooltip)
-        title = self.activity_content(Content(text.name), self.busy, prefix=Content(text.prefix))
+        title = self.activity_content(Content(text.name), text.busy, prefix=Content(text.prefix))
         self.update(self.with_detail(title), layout=False)
 
     def set_label(self, label: str) -> None:
@@ -272,6 +271,7 @@ class ThreadStatusRow(
     def retire_thread_row(self) -> None:
         self.stop_effect()
         self.thread_row = None
+        self.line_text = None
 
     def repaint_wave(self) -> None:
         """The name wave paints only this two-row view's label line."""

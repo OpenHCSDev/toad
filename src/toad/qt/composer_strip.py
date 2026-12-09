@@ -30,12 +30,12 @@ from toad.client.branch_view import BranchView
 from toad.client.thread_branch import BranchGroupMember, BranchLine, BranchObservation
 from toad.private_native_cursor import HiddenCursorStatus
 from toad.qt.core_events import QtCoreObserver
+from toad.qt.sidebar_panels import RowFittedTree
 from toad.qt.sidebar_tree import (
     DrawsChannels,
     GroupItem,
     HeldRowMenu,
     KeptLines,
-    RowFittedTree,
     SidebarItem,
     WavingItem,
 )

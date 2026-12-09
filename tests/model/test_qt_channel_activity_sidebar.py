@@ -21,6 +21,10 @@ from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel, ThreadRo
 from agent_comms.ui_model.unread import ExactUnread
 from pyqt_reactive.theming import ColorScheme
 from PySide6.QtWidgets import QApplication
+from toad.qt.sidebar_panels import (
+    ChannelActivitySidebar,
+    SelectedChannelLine,
+)
 from ui_theme.scheme import AccentColour
 
 from toad.client.conversation import ChannelConversation
@@ -31,9 +35,7 @@ from toad.qt.lines import QtLineRenderer
 from toad.qt.theme import offered_schemes
 from toad.qt.widget_animation import AnimationClock
 from toad.qt.sidebar_tree import (
-    ChannelActivitySidebar,
     ChannelTreeSidebar,
-    SelectedChannelLine,
     Sidebar,
     ThreadLine,
 )

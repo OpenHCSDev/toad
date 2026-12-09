@@ -11,7 +11,7 @@ clashes with one.
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from dataclasses import dataclass
 from typing import ClassVar
 
@@ -33,41 +33,12 @@ class ThreadLineText:
     name: str
     detail: str
     tooltip: str
+    busy: bool = False
 
     @property
     def prefix(self) -> str:
         """What precedes the name on the first row: the badge, then the pin mark."""
         return DetailedLine.status_prefix(self.badge) + self.pin
-
-
-class ThreadActionStatus(ABC):
-    """Optional in-flight action status text on a sidebar thread row."""
-
-    @abstractmethod
-    def thread_busy(self, row: ThreadRowModel) -> bool:
-        ...
-
-    @classmethod
-    def from_optional(cls, value: str | None) -> ThreadActionStatus:
-        return AbsentThreadActionStatus() if value is None else HeldThreadActionStatus(value)
-
-
-@dataclass(frozen=True)
-class AbsentThreadActionStatus(ThreadActionStatus):
-    """Absent `ThreadActionStatus` carrying no value."""
-
-    def thread_busy(self, row: ThreadRowModel) -> bool:
-        return row.status.is_working()
-
-
-@dataclass(frozen=True)
-class HeldThreadActionStatus(ThreadActionStatus):
-    """Held `ThreadActionStatus` carrying its present value."""
-
-    value: str
-
-    def thread_busy(self, row: ThreadRowModel) -> bool:
-        return True
 
 
 class ThreadRowFace:
@@ -78,20 +49,16 @@ class ThreadRowFace:
         AlternateRowToneColour,
     )
 
-    @staticmethod
-    def thread_busy(row: ThreadRowModel, action_status: ThreadActionStatus) -> bool:
-        """Whether the line waves (`NameWave`): its thread works, or an action on it runs."""
-        return action_status.thread_busy(row)
-
-    def present_thread(self, row: ThreadRowModel, *, pinned: bool, action_status: str | None,
+    def present_thread(self, row: ThreadRowModel, *, pinned: bool, action_status: str = "",
                        counts: type[UnreadCount]) -> None:
         """`counts` is the reader's unread-count setting, which says how the badge reads."""
         self.show_thread_text(ThreadLineText(
             badge=counts.badge(row.unread),
             pin="* " if pinned else "",
             name=row.label,
-            detail=action_status if action_status is not None else row.summary,
-            tooltip=row.tooltip(pinned=pinned, pending_detail=action_status),
+            detail=action_status or row.summary,
+            tooltip=row.tooltip(pinned=pinned, pending_detail=action_status or None),
+            busy=bool(action_status) or row.status.is_working(),
         ))
 
     @abstractmethod

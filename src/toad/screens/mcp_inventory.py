@@ -20,9 +20,8 @@ from textual.widgets.option_list import Option
 from toad.mcp_commands import MCPDecision, MCPSelection
 from toad.mcp_declarations import Declaration, Inventory
 from toad.mcp_inventory import (
-    McpInventoryState,
+    UNAVAILABLE_INVENTORY_TEXT,
     read_inventory,
-    render_inventory,
 )
 from textual.events import Mount
 
@@ -113,7 +112,7 @@ class MCPInventoryScreen(CenteredScreen, DismissibleScreen[None]):
         if self.is_attached:
             self._inventory = inventory
             self.query_one(InventoryStatus).update(
-                render_inventory(McpInventoryState.from_optional(inventory))
+                UNAVAILABLE_INVENTORY_TEXT if inventory is None else inventory.render()
             )
             if inventory is not None:
                 options = [

@@ -11,6 +11,8 @@ one its owner holds, with no copy of it here.
 
 from __future__ import annotations
 
+from collections.abc import Awaitable
+
 from agent_comms.acp_extension import GoalSnapshotReply
 from agent_comms.nominal.field_codec import FieldCodec, GoalId
 from agent_comms.planning.goal_actions import GoalAction
@@ -57,9 +59,16 @@ class CommsGoalSource(
         a native owner that is not running has no owner to ask, so it answers the no-owner goal
         the TUI shows for a view without an agent instead of a request Core can only refuse."""
         binding = await self.owner_binding()
-        return await binding.select_answer(
-            unowned=NoAgentConnection().get_goal_snapshot,
-            native=self.read_owner_goal, held=self.read_owner_goal)()
+        return await binding.answer(self)
+
+    def answer_unowned(self) -> Awaitable[GoalSnapshotReply]:
+        return NoAgentConnection().get_goal_snapshot()
+
+    def answer_native(self) -> Awaitable[GoalSnapshotReply]:
+        return self.read_owner_goal()
+
+    def answer_held(self) -> Awaitable[GoalSnapshotReply]:
+        return self.read_owner_goal()
 
     async def owner_binding(self) -> ThreadOwnerBinding:
         """Who answers this goal's thread: read directly from the live sidebar observation when
