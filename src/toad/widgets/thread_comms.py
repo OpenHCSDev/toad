@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 
-from agent_comms.display_order import ThreadSort
+from agent_comms.messaging.display_order import ThreadSort
 from agent_comms.registry.relationships import (
     RelationshipEntry,
     RelationshipGroup,

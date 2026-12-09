@@ -4,7 +4,12 @@ from pathlib import Path
 import subprocess
 import sys
 
-from agent_comms.acp_extension import CompactionChangedUpdate, GoalChangedUpdate, TurnChangedUpdate, decode_updates
+from agent_comms.execution.acp_extension import (
+    CompactionChangedUpdate,
+    GoalChangedUpdate,
+    TurnChangedUpdate,
+    decode_updates,
+)
 from agent_comms.execution.child_process import SpawnedProcess
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.planning.goal_presentation import IdleGoalExecution

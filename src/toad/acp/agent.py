@@ -3,7 +3,7 @@ from pathlib import Path
 
 from acp.exceptions import RequestError
 import rich.repr
-from agent_comms.acp_extension import (
+from agent_comms.execution.acp_extension import (
     InputStartedUpdate,
     PromptRequest,
 )

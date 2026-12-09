@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from agent_comms.acp_extension import TranscriptSnapshotUpdate
+from agent_comms.execution.acp_extension import TranscriptSnapshotUpdate
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.transcript.transcript_events import (

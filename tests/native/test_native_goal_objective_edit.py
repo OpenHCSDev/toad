@@ -2,8 +2,8 @@
 
 import pytest
 
+from agent_comms.execution.acp_extension import GoalChangedUpdate
 from support.goal_controls import goal_control
-from agent_comms.acp_extension import GoalChangedUpdate
 from agent_comms.planning.goal_actions import (
     ActiveGoalAction,
     ClearGoalAction,

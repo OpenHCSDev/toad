@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from agent_comms.acp_extension import CoordinationChangedUpdate
+from agent_comms.execution.acp_extension import CoordinationChangedUpdate
 from agent_comms.execution.session_updates import encode_updates
 from agent_comms.execution.child_process import ProcessIdentity
 from agent_comms.execution.context_reading import ContextReading, UnmeasuredContext

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import ClassVar
 
-from agent_comms.acp_extension import (
+from agent_comms.execution.acp_extension import (
     InputStartedUpdate,
     QueuePromptRequest,
     QueueScope,

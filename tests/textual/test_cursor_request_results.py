@@ -5,7 +5,7 @@ import asyncio
 
 import pytest
 from acp.schema import NewSessionResponse
-from agent_comms.acp_extension import (
+from agent_comms.execution.acp_extension import (
     CursorAdvancedUpdate,
     CursorEnvelope,
     VerifiedCursorObservation,

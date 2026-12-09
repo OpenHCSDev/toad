@@ -15,7 +15,10 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from functools import partial
 
-from agent_comms.acp_extension import TranscriptDraftUpdate, TranscriptSnapshotUpdate
+from agent_comms.execution.acp_extension import (
+    TranscriptDraftUpdate,
+    TranscriptSnapshotUpdate,
+)
 from agent_comms.execution.transcript_sources import (
     AtFrontier,
     LatestPage,

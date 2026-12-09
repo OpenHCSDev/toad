@@ -885,7 +885,7 @@ def test_committed_history_page_added_and_transcript_coverage_are_shared_across_
 
 def test_qt_live_blocks_survive_page_range_changes_and_retire_only_by_commit_coverage():
     from acp import schema
-    from agent_comms.acp_extension import InputStartedUpdate, NoQueueScope
+    from agent_comms.execution.acp_extension import InputStartedUpdate, NoQueueScope
     from agent_comms.transcript.transcript_events import ReportedInputId, UserTranscript
 
     from toad.commit_claims import RetainedBlockClaim, StartedInputClaim
@@ -1001,7 +1001,7 @@ def test_qt_live_blocks_survive_page_range_changes_and_retire_only_by_commit_cov
 
 
 def test_conversation_comms_handlers_are_shared_across_frontends_and_filter_publications():
-    from agent_comms.acp_extension import (
+    from agent_comms.execution.acp_extension import (
         NativeRoundCommittedUpdate,
         PromptCancelledUpdate,
         TranscriptChangedUpdate,
@@ -1117,7 +1117,7 @@ def test_model_selection_and_catalog_field_share_one_core_across_frontends(tmp_p
     from toad.qt.theme import current_scheme
 
     from agent_comms.cli_verbs.target_fields import CatalogChoice
-    from agent_comms.config_options import ModelConfigOption
+    from agent_comms.execution.config_options import ModelConfigOption
     from formbridge.forms.declared_fields import DeclaredField
     from objectstate import DottedFieldPath, ObjectState
     from pyqt_reactive.forms.declared_editors import QtValueEditor

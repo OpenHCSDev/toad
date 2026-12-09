@@ -1,5 +1,5 @@
 """Textual-facing: application actions (help, settings screen, command palette, sidebar buttons, tab close) run through Textual screens and keep the session, its draft and the saved settings."""
-from agent_comms.config_options import ServiceTierConfigOption
+from agent_comms.execution.config_options import ServiceTierConfigOption
 from agent_comms.nominal.field_codec import FieldCodec
 from toad.forms.editors import ChoicesEditor
 from toad.launch_binding import AgentAttached

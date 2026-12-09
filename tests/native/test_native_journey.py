@@ -10,14 +10,14 @@ from dataclasses import replace
 from pathlib import Path
 
 import psutil
-from agent_comms.acp_extension import QueuePromptRequest
 from agent_comms.cli_verbs.fork import ForkCliCommand
 from agent_comms.cli_verbs.queue_restart import QueueRestartCliCommand
 from agent_comms.cli_verbs.start import StartCliCommand
+from agent_comms.execution.acp_extension import QueuePromptRequest
+from agent_comms.execution.input_attempt import StartedInput
 from agent_comms.execution.input_key import AcpInputKey
 from agent_comms.execution.pi_vocabulary import OffThinkingLevel
 from agent_comms.execution.session_file import RegistrySessionLocation
-from agent_comms.input_attempt import StartedInput
 from agent_comms.input_disposition import InputDispositions
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread

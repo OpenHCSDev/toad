@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import cast
 from uuid import uuid4
 
-from agent_comms.display_order import ThreadSort
+from agent_comms.messaging.display_order import ThreadSort
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.agent_settings_wire import AgentSettingsScope
 from agent_comms.registry.roster_visibility import RosterVisibility

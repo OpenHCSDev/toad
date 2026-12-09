@@ -27,7 +27,7 @@ from typing import ClassVar, Self
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).parent))
 
-from agent_comms.acp_extension import CoordinationChangedUpdate
+from agent_comms.execution.acp_extension import CoordinationChangedUpdate
 from agent_comms.execution.child_process import (
     ChildOutcome,
     ProcessIdentity,

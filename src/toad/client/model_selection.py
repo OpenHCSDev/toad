@@ -25,7 +25,7 @@ from itertools import pairwise
 from time import time_ns
 from typing import ClassVar
 
-from agent_comms.acp_extension import CoordinationChangedUpdate
+from agent_comms.execution.acp_extension import CoordinationChangedUpdate
 from agent_comms.installer.model_listing import CatalogChoice, CatalogModel, CliModels, ModelOption
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.threads import ModelChoice as CoreModelChoice

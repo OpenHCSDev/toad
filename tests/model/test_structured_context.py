@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 from agent_comms.context_segments.native_messages import TranscriptSegment
-from agent_comms.execution.turn_context import UnattributedProvenance
-from agent_comms.messaging.messages import InfoKind, Message
-from agent_comms.nominal.field_codec import ToolCallId
-from agent_comms.pi_payloads import (
+from agent_comms.execution.pi_payloads import (
     AssistantMessage,
     ReportedParts,
     TextContent,
     ThinkingContent,
     ToolCallContent,
 )
+from agent_comms.execution.turn_context import UnattributedProvenance
+from agent_comms.messaging.messages import InfoKind, Message
+from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.transcript.transcript_events import AgentTextTranscript, ThinkingTranscript
 
 from toad.client.agent_activity import AgentActivityPresentation

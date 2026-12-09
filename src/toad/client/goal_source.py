@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable
 
-from agent_comms.acp_extension import GoalSnapshotReply
+from agent_comms.execution.acp_extension import GoalSnapshotReply
 from agent_comms.nominal.field_codec import FieldCodec, GoalId
 from agent_comms.planning.goal_actions import GoalAction
 from agent_comms.planning.goal_control import GoalControlSource

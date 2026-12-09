@@ -354,7 +354,11 @@ def test_navigation_target_settings_scopes_and_labels() -> None:
 def test_channel_sort_menu_uses_visual_inherited_cue_and_inline_reset_button(
     qt_app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_comms.display_order import CreatedChannelSort, LastActivityThreadSort, NameChannelSort
+    from agent_comms.messaging.display_order import (
+        CreatedChannelSort,
+        LastActivityThreadSort,
+        NameChannelSort,
+    )
     from toad.client.menu_entry import MenuRowDisplay
     from toad.client.sort_control import ChannelListOrder, ChannelMemberOrder, ChannelSortForm, ThreadSortForm
     from toad.qt.menu import QtMenuRow

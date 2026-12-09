@@ -11,7 +11,7 @@ from collections.abc import Callable, Iterator, Mapping
 from typing import ClassVar, Self
 from functools import cached_property, partial
 from agent_comms.messaging.channel_targets import ChannelSelection, NoChannel, OneChannel
-from agent_comms.display_order import ThreadSort
+from agent_comms.messaging.display_order import ThreadSort
 from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel
 from PySide6.QtCore import (
     QEvent,

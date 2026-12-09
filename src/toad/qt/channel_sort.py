@@ -19,9 +19,9 @@ from functools import partial
 
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtWidgets import QWidget
+from agent_comms.messaging.display_order import ChannelSort, DisplayOrder, ThreadSort
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 
-from agent_comms.display_order import ChannelSort, DisplayOrder, ThreadSort
 from toad.client import platform as toad_platform
 from toad.client.application import ClientApplication
 from toad.client.line_blocks import MutedRole

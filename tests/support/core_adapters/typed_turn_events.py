@@ -12,7 +12,7 @@ from contextlib import AsyncExitStack
 from functools import partial
 from pathlib import Path
 
-import agent_comms.agent_events as agent_events
+import agent_comms.execution.agent_events as agent_events
 from agent_comms.agent_event_updates import AcpEventConsumer
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.nominal.field_codec import AcpSessionId, TurnId

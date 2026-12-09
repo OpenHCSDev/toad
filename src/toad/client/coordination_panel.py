@@ -13,9 +13,9 @@ from collections.abc import Awaitable
 from dataclasses import dataclass
 from functools import partial
 
-from agent_comms.acp_extension import CoordinationChangedUpdate
 from agent_comms.coordination.errors import CoordinationReadUnavailable, ReadAgain
 from agent_comms.errors import UnregisteredThreadError
+from agent_comms.execution.acp_extension import CoordinationChangedUpdate
 from agent_comms.transport.tools.sidebar import CommsThreadConfigurationTool
 
 from toad.thread_identity import SessionIdentity

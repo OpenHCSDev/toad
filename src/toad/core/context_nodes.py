@@ -10,6 +10,13 @@ from typing import Awaitable, Callable
 
 from agent_comms.context_segments.native_messages import NativeMessages
 from agent_comms.coordination.work import CoordinationWork
+from agent_comms.execution.pi_payloads import (
+    PiContent,
+    PiMessage,
+    TextContent,
+    ThinkingContent,
+    ToolCallContent,
+)
 from agent_comms.execution.turn_context import (
     ContextSegment,
     ContextSourceText,
@@ -17,13 +24,6 @@ from agent_comms.execution.turn_context import (
     SegmentManifest,
 )
 from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.pi_payloads import (
-    PiContent,
-    PiMessage,
-    TextContent,
-    ThinkingContent,
-    ToolCallContent,
-)
 from agent_comms.working_memory.working_memory_questions import SpanAnswer
 from metaclass_registry.mro_dispatch import handles
 from toad.client.structured_context import (

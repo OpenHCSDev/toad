@@ -19,7 +19,7 @@ from acp.schema import (
     NewSessionResponse,
     TextContentBlock,
 )
-from agent_comms.acp_extension import (
+from agent_comms.execution.acp_extension import (
     CoordinationChangedUpdate,
     TranscriptSnapshotUpdate,
 )

@@ -1,7 +1,7 @@
 """Textual-facing: the session details disclosure (a Textual Collapsible) takes two rows when closed, a bounded height when open, and sits above the composer without moving the draft."""
 
 import pytest
-from agent_comms.input_attempt import UnobservedInputDeliveryScope
+from agent_comms.execution.input_attempt import UnobservedInputDeliveryScope
 from agent_comms.input_disposition import DeliveryOverview
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.message_notification import MessageNotification

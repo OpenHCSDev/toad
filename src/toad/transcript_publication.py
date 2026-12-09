@@ -11,16 +11,16 @@ from dataclasses import dataclass, replace
 from functools import partial
 from typing import TYPE_CHECKING, Self
 
-from agent_comms.acp_extension import (
-    InputStartedUpdate,
-    TranscriptDraftUpdate,
-    TranscriptSnapshotUpdate,
-)
 from agent_comms.coordination.errors import (
     ReadAgain,
     ReloadRequired,
     StaleRevision,
     TranscriptChanged,
+)
+from agent_comms.execution.acp_extension import (
+    InputStartedUpdate,
+    TranscriptDraftUpdate,
+    TranscriptSnapshotUpdate,
 )
 from agent_comms.execution.child_process import join_retirement
 from agent_comms.execution.transcript_sources import (

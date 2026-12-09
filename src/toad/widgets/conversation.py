@@ -15,7 +15,7 @@ from typing import Callable, ClassVar
 
 import platformdirs
 from acp import schema as acp_protocol
-from agent_comms.acp_extension import McpClientAcknowledgementUpdate
+from agent_comms.execution.acp_extension import McpClientAcknowledgementUpdate
 from agent_comms.execution.transcript_sources import TranscriptCursor
 from agent_comms.planning.goal_presentation import (
     GoalExecutionControls,

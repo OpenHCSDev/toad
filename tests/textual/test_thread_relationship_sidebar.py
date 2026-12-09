@@ -2,7 +2,7 @@
 from pathlib import Path
 from unittest.mock import patch
 
-from agent_comms.display_order import LastActivityThreadSort
+from agent_comms.messaging.display_order import LastActivityThreadSort
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import ActivityState
 from agent_comms.registry.relationships import (

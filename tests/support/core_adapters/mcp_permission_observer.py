@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, AsyncIterator
 
 from acp.schema import PermissionOption, ToolCallUpdate
-from agent_comms.acp_extension import (
+from agent_comms.execution.acp_extension import (
     McpClientAcknowledgementUpdate,
     TurnChangedUpdate,
     decode_updates,

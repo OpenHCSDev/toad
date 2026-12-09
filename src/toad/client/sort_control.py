@@ -19,7 +19,12 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Annotated, ClassVar
 
-from agent_comms.display_order import ChannelSort, DisplayOrder, NameChannelSort, ThreadSort
+from agent_comms.messaging.display_order import (
+    ChannelSort,
+    DisplayOrder,
+    NameChannelSort,
+    ThreadSort,
+)
 from agent_comms.transport.request import ToolRequest
 from agent_comms.transport.tools.sidebar import CommsSortChannelsTool
 from toad.settings_schema import SETTINGS, ChannelListSettings

@@ -8,11 +8,15 @@ from functools import partial
 from pathlib import Path
 from typing import Callable
 
-from agent_comms.context_store import (
-    LATEST_CONTEXT, CapturedContext, ContextManifestCursor, ContextManifestPage,
-)
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.working_memory_annotations import WorkingMemoryAnnotations
+from agent_comms.execution.context_store import (
+    LATEST_CONTEXT,
+    CapturedContext,
+    ContextManifestCursor,
+    ContextManifestPage,
+)
+from agent_comms.execution.pi_payloads import NativeContextData
 from agent_comms.execution.session_revision import SessionObservation
 from agent_comms.cli_bridges.codex_provenance import CodexRolloutProvenance
 from agent_comms.execution.turn_context import (
@@ -25,7 +29,6 @@ from agent_comms.execution.turn_context import (
 )
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.pi_payloads import NativeContextData
 from agent_comms.presentation import ReadState
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_document import RegistryEntry
