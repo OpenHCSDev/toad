@@ -15,7 +15,6 @@ from textual.widgets.text_area import TextAreaState
 
 
 from toad.agent_binding import NoAgentConnection
-from toad.agent_surface import AttachedSurfaceBinding
 from toad.client.presentation_budget import NativePresentation
 from toad.input_history import InputHistories
 from toad.native_style import StartsHidden
@@ -25,7 +24,6 @@ from toad.client.reader_position import ParkedPosition
 from toad.widgets.prompt import MailboxPrompt
 from toad.client.session_sources import MailboxSources, SessionSources
 from toad.widgets.prompt import Prompt
-from toad.core import events as core_events
 from toad.transcript_publication import SessionTranscriptPresentation
 
 
@@ -157,16 +155,12 @@ class OperationalSessionSources(SessionSources):
     async def present(self, conversation: Conversation) -> None:
         shell, self.shell = self.shell, None
         if shell is not None:
-            conversation._shell = shell
-            await shell.attach(AttachedSurfaceBinding(conversation, shell.events))
+            await conversation.adopt_shell(shell)
         conversation.bind_agent(self.agent_binding)
 
     async def detach(self, conversation: Conversation, screen) -> None:
         self.agent_binding = conversation.agent_binding
-        self.shell = conversation._shell
-        conversation._shell = None
-        if self.shell is not None:
-            await self.shell.detach()
+        self.shell = await conversation.release_shell()
         self.agent_binding.detach_surface(conversation)
 
     async def close(self) -> None:

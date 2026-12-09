@@ -2,8 +2,6 @@ from dataclasses import dataclass
 from typing import Iterable
 
 from textual.content import Content
-from textual.dom import DOMNode
-from textual.message import Message
 
 from toad.menus import FocusBlockCommand, InterruptCommand, MenuCommand
 from toad.native_style import (
@@ -39,6 +37,17 @@ class ShellTerminal(
     @dataclass
     class Interrupt(Terminal.TerminalMessage):
         terminal: ShellTerminal
+
+    @dataclass
+    class Resized(Terminal.TerminalMessage):
+        """The shell's pty follows this terminal's size."""
+
+        terminal: ShellTerminal
+        width: int
+        height: int
+
+    def resize_process(self, width: int, height: int) -> None:
+        self.post_message(self.Resized(self, width, height))
 
     def get_block_menu(self) -> Iterable[MenuCommand]:
         if not self.is_finalized:
