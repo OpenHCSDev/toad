@@ -1,11 +1,8 @@
-import base64
 from pathlib import Path
 
 from acp import schema
 from acp.helpers import ContentBlock
-from agent_comms.execution.image_input import ImageInput
 from agent_comms.execution.image_inputs import prompt_images
-from agent_comms.nominal.field_codec import FieldCodec
 
 from toad.clipboard_image import attachment_directory
 from toad.file_kind import FileKind
@@ -37,33 +34,8 @@ def build(project_path: Path, prompt: str) -> list[ContentBlock]:
                 raise ValueError(str(error)) from error
             # TODO: How should this be handled?
             continue
-        uri = resource.path.resolve().as_uri()
-        if resource.mime_type.startswith("image/") and resource.data is not None:
-            image = ImageInput(base64.b64encode(resource.data).decode("ascii"), resource.mime_type)
-            prompt_content.append({**FieldCodec.encode_record(image), "uri": uri})
-            image_spans.append((start, end))
-        elif resource.text is not None:
-            prompt_content.append(
-                {
-                    "type": "resource",
-                    "resource": {
-                        "uri": uri,
-                        "text": resource.text,
-                        "mimeType": resource.mime_type,
-                    },
-                }
-            )
-        elif resource.data is not None:
-            prompt_content.append(
-                {
-                    "type": "resource",
-                    "resource": {
-                        "uri": uri,
-                        "blob": base64.b64encode(resource.data).decode("utf-8"),
-                        "mimeType": resource.mime_type,
-                    },
-                }
-            )
+        prompt_content.append(resource.content(resource.path.resolve().as_uri()))
+        image_spans.extend(resource.removed_spans(start, end))
 
     # Attachment references remain in the composer/history (including queue
     # restoration), but aren't mistaken for @peer routing in the ACP text.
