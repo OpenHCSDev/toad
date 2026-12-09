@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Merge a reviewed toad PR only if the Qt inheritance ratchet, the shadow check and the APK's
 # shipped-app check pass on that exact head.
-#   tools/merge_reviewed.sh PR_NUMBER
+#   tools/merge_reviewed.sh PR_NUMBER [RUNTIME]
 # Fetches the PR head into a throwaway worktree, runs tools/qt_inherit_ratchet.py,
 # tools/shadow_check.py and tools/android/check.sh there with the agent-comms runtime (it has
 # PySide6 and Textual), and merges with --match-head-commit only when all exit 0.
@@ -15,9 +15,10 @@
 # that does not contain main is re-read for ~30 s before refusing, in case the ref is behind too.
 # So is a head this checkout is ahead of: the push that just left it has not arrived.
 set -euo pipefail
-pr=${1:?usage: tools/merge_reviewed.sh PR_NUMBER}
-# The installed runtime, which `current` names.
-runtime=$HOME/.local/share/agent-comms/current/
+pr=${1:?usage: tools/merge_reviewed.sh PR_NUMBER [RUNTIME]}
+# The installed runtime, which `current` names. A PR paired with a Core change that is not
+# installed yet passes a runtime directory holding that Core as RUNTIME instead.
+runtime=${2:-$HOME/.local/share/agent-comms/current}/
 toolchain=${TOAD_ANDROID_TOOLCHAIN:-$HOME/.cache/agent-scratch/android}
 profile=${TOAD_ANDROID_PROFILE:-$HOME/.local/state/agent-comms/ui-profiles/pixel-8a.json}
 # What would fail only after minutes of checks is refused before they start: a draft cannot
