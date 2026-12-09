@@ -22,7 +22,8 @@ from agent_comms.messaging.display_references import (
 )
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
-from toad.client.fragments import FragmentToggle, HistoryFragment, Shown
+from toad.client.fragment_parts import FragmentToggle, Shown
+from toad.client.fragments import HistoryFragment
 from toad.client.line_blocks import LineLink, OpenHistoricalTarget, OpenReference, OpenTarget
 from toad.client.message_file_links import MessageFileLink
 from toad.navigation_target import NavigationTarget

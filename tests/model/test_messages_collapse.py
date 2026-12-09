@@ -6,7 +6,7 @@ import pytest
 from agent_comms.transcript.transcript_events import AgentTextTranscript, ThinkingTranscript, UserTranscript
 from agent_comms.messaging.routing import MessageRoute, TurnRouting
 
-from toad.client.fragments import PartPosition, Shown
+from toad.client.fragment_parts import PartPosition, Shown
 from toad.client.line_blocks import Divider, Summary
 from toad.client.transcript_fragments import SessionTextFragment, ThinkingTranscriptFragment
 from toad.message_rows import ThreadSpeaker

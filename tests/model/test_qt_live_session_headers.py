@@ -3,7 +3,7 @@ time, never nothing. A live row that drew no header, or no text, would vanish mi
 
 from __future__ import annotations
 
-from toad.client.fragments import Shown
+from toad.client.fragment_parts import Shown
 from toad.message_rows import ThreadSpeaker
 from toad.qt.live_turn import LiveTurnHistoryHost, QtResponseBlock, QtUserInputBlock
 

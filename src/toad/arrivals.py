@@ -157,7 +157,7 @@ class ViewportArrival(ArrivalTransition):
         self.detach_scroll()
         if not self.keys:
             self.owner.arrival_landed(self)
-            self.animation.stop()
+            super().cancel()
 
     def stop(self) -> None:
         self.detach_scroll()
@@ -195,7 +195,7 @@ class HeadReveal(ArrivalTransition):
         owner = self.owner
         if owner.head_reveal is self:
             owner.head_reveal = None
-        self.animation.stop()
+        super().cancel()
 
 
 class AnimatesArrivals:

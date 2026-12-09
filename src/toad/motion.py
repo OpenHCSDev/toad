@@ -185,6 +185,10 @@ class TransitionTarget(ABC):
         self.animation.stop()
         self.land()
 
+    def cancel(self) -> None:
+        """Stop the transition where it is without landing."""
+        self.animation.stop()
+
     def repaint(self) -> None:
         now = self.clock.time
         self.shown_for += min(now - self.shown_at, 2 * self.effect.cadence.interval(self.clock.frame_interval))

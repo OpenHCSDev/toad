@@ -9,13 +9,13 @@ from rich.style import Style
 from support.styling import awaits_styling
 from textual.app import App
 
+from toad.client.fragment_parts import MessageShown
 from toad.client.line_blocks import Divider, OpenTarget, Span, UserRole
 from toad.link_click import OpenLineLink
 from toad.markdown_links import LinkContext
 from toad.message_rows import IrcMessageStyle, MarkdownMessageStyle
 from toad.client.notification_status import CheckedNotifications
 from toad.textual_colours import ThemedApp
-from toad.client.fragments import MessageShown
 from toad.widgets.rich_line_renderer import RichLineRenderer
 from toad.widgets.transcript_lines import (
     LinePreparation,

@@ -21,7 +21,8 @@ from agent_comms.transcript.transcript_wire import TranscriptPage
 from agent_comms.ui_model.message_category import MessageCategory, all_categories
 
 from agent_comms.messaging.message_reference import MessageReference
-from toad.client.fragments import FragmentKey, HistoryFragment
+from toad.client.fragment_parts import FragmentKey
+from toad.client.fragments import HistoryFragment
 from toad.client.history_preparation import (
     NEWER_END,
     OLDER_END,

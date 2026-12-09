@@ -155,6 +155,11 @@ class InputBox(metaclass=AbstractHooksMeta):
             return symbols.shell_symbol
         return symbols.multiline_symbol if "\n" in text or "```" in text else symbols.agent_symbol
 
+    @property
+    @abstractmethod
+    def text(self) -> str:
+        """The plain text currently in the editor."""
+
     @abstractmethod
     def show_failure(self, text: str) -> None:
         """Say, under the input, why something typed or attached did not go."""

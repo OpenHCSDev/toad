@@ -458,27 +458,19 @@ class ThreadCommsSidebar(
         if self._refresh_task is not None and not self._refresh_task.is_finished:
             return
         self._refresh_task = self.run_worker(
-            self._refresh(self._generation), group="relationships"
+            self._refresh(generation=self._generation), group="relationships"
         )
 
-    async def _refresh(self, generation):
-        if (identity := self.thread_identity.bound_owner()) is None:
-            self.query_one(RelationshipContext).update(
-                Content(self.thread_identity.detached_status()), layout=False
-            )
-        else:
-            await self._refresh_owner(identity, generation)
+    def show_detached_owner(self, text: str) -> None:
+        self.query_one(RelationshipContext).update(Content(text), layout=False)
 
-    async def _refresh_owner(self, identity: ThreadIdentity, generation):
-        try:
-            await self.refresh_relationship_owner(
-                self.app.coordination_access,
-                self.app.preparation,
-                identity,
-                still_current=lambda: generation == self._generation and self.is_attached,
-            )
-        except asyncio.CancelledError:
-            raise
+    async def _refresh_owner(self, identity: ThreadIdentity, *, generation) -> None:
+        await self.refresh_relationship_owner(
+            self.app.coordination_access,
+            self.app.preparation,
+            identity,
+            still_current=lambda: generation == self._generation and self.is_attached,
+        )
 
     async def apply_relationship_snapshot(
         self, snapshot: ThreadCommsSnapshot, *, still_current

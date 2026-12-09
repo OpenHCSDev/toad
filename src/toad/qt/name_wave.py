@@ -24,7 +24,7 @@ from ui_theme.effects import Amount, Band, Effect
 from toad.client import platform as toad_platform
 from toad.client.name_wave import NameWave, PaintedRowTone, TabWipe, TitleMarquee
 from toad.motion import TAB_CLOSE, TAB_OPEN, TitleScroll, TransitionTarget
-from toad.qt.hints import QtCallbackHintTarget, QtHintTargetSource
+from toad.qt.hints import QtCallbackHintTarget, QtContextMenuHintSource
 from toad.qt.widget_animation import WidgetAnimation
 
 
@@ -229,7 +229,7 @@ class QtTabWipe(WidgetAnimation, TabWipe):
             self.index = -1
 
 
-class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metaclass=PyQtWidgetMeta):
+class QtSessionTabBar(QtWaveBandCache, QtContextMenuHintSource, TearOffTabBar, metaclass=PyQtWidgetMeta):
     """The workspace's tab bar: compact tabs sized to their title up to a width cap so at least
     three tabs fit across Android's tab strip, with overflowing titles scrolling like a banner
     on the shared `AnimationClock` and busy tabs waving in the theme accent."""
@@ -247,21 +247,15 @@ class QtSessionTabBar(QtWaveBandCache, QtHintTargetSource, TearOffTabBar, metacl
             targets.append(QtCallbackHintTarget(self, x, y, lambda i=index: self.tabBarClicked.emit(i)))
         return targets
 
-    def context_hint_targets(self, host):
+    def context_menu_hint_items(self):
         if not self.isVisible() or not self.isEnabled():
             return ()
-        targets = []
         vis = self.visibleRegion().boundingRect()
-        for index in range(self.count()):
-            rect = self.tabRect(index)
-            if not rect.intersects(vis):
-                continue
-            x, y = self.hint_anchor(self, host, QPoint(rect.left() + 2, rect.top() + 2))
-            center = rect.center()
-            targets.append(
-                QtCallbackHintTarget(self, x, y, lambda pt=center: self.customContextMenuRequested.emit(pt))
-            )
-        return targets
+        return [
+            (self, QPoint(rect.left() + 2, rect.top() + 2), rect.center())
+            for index in range(self.count())
+            if (rect := self.tabRect(index)).intersects(vis)
+        ]
 
     padding_cells = 1
     TAB_GAP = 3

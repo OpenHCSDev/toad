@@ -14,7 +14,7 @@ from textual.containers import VerticalGroup
 from textual.content import Content
 from textual.widgets import Collapsible, Static
 
-from toad.widgets.keyed_rows import WidgetKeyedRows
+from toad.widgets.keyed_rows import QueriedWidgetKeyedRows
 from toad.native_style import AutoHeight, Borderless, NoMargin, NoPadding
 
 
@@ -27,7 +27,7 @@ class DisclosureContents(AutoHeight, Collapsible.Contents):
 
 
 class DeclaredDisclosure(
-    WidgetKeyedRows[DisclosureKey],
+    QueriedWidgetKeyedRows[DisclosureKey, "DeclaredDisclosure"],
     MroDispatch,
     Borderless,
     AutoHeight,
@@ -60,9 +60,8 @@ class DeclaredDisclosure(
     def member_container(self) -> VerticalGroup:
         return self.members
 
-    @property
-    def rows(self) -> dict[DisclosureKey, DeclaredDisclosure]:
-        return {row.entry.key: row for row in self.members.query_children(DeclaredDisclosure)}
+    def row_key(self, row: DeclaredDisclosure) -> DisclosureKey:
+        return row.entry.key
 
     def create_row(self, key: DisclosureKey) -> DeclaredDisclosure:
         return DeclaredDisclosure(self.pending_entries[key])
@@ -117,3 +116,6 @@ class DeclaredDisclosure(
         if event.collapsible is self:
             event.stop()
             self.show_source()
+
+
+DeclaredDisclosure.row_type = DeclaredDisclosure

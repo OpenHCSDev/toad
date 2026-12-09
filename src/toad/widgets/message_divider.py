@@ -14,6 +14,7 @@ from textual.selection import Selection
 from textual.strip import Strip
 from textual.widget import Widget
 from toad.client.block_claim import block_claim
+from toad.client.fragment_parts import FragmentToggle
 from toad.widgets.rich_line_renderer import (
     LineTheme,
     RichLineRenderer,
@@ -39,7 +40,6 @@ from toad.widgets.transcript_lines import (
     NoRows,
     RowAcquisition,
 )
-from toad.client.fragments import FragmentToggle
 from toad.client.history_changes import HeaderPin, PinsMessageHeader
 from toad.client.agent_activity import AgentActivityPresentation
 from textual.events import Mount

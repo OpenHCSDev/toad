@@ -93,6 +93,23 @@ class QtFocusHintSource(QtSingleHintTarget):
         return self.setFocus(Qt.FocusReason.ShortcutFocusReason)
 
 
+class QtContextMenuHintSource(QtHintTargetSource):
+    """A Qt control whose visible items each expose a context-menu Vimium hint."""
+
+    def context_menu_hint_items(self) -> Iterable[tuple[QWidget, QPoint, QPoint]]:
+        raise NotImplementedError
+
+    def context_hint_targets(self, host):
+        return [
+            QtCallbackHintTarget(
+                widget,
+                *self.hint_anchor(widget, host, anchor),
+                lambda pt=menu_point: self.customContextMenuRequested.emit(pt),
+            )
+            for widget, anchor, menu_point in self.context_menu_hint_items()
+        ]
+
+
 def collect_qt_hint_targets(host: QWidget, intent: HintIntent, *, exclude: QWidget | None = None) -> list[HintTarget]:
     """Walk visible descendants of `host`, skipping hidden subtrees and `exclude`, asking each
     `QtHintTargetSource` polymorphically for its targets under `intent`."""

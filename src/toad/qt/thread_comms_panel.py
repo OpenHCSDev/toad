@@ -54,7 +54,7 @@ from toad.client.sort_control import RelationshipOrder, ThreadSortForm
 from toad.client.theme_tones import TreeDisclosureHoverToneColour, TreeDisclosureToneColour
 from toad.qt.channel_sort import QtSortButton
 from toad.qt.metrics import UiGap
-from toad.qt.session_panel import SessionPanel
+from toad.qt.session_panel import RefreshingSessionPanel
 from toad.no_worker import UnitFuture
 from toad.qt.sidebar_tree import (
     ChannelEntry,
@@ -312,7 +312,7 @@ class QtRelationshipTree(RowFittedTree):
         return self.panel.relationship_extra_entries(line)
 
 
-class QtThreadCommsPanel(RelationshipPanel, SessionPanel, QScrollArea, metaclass=PyQtWidgetMeta):
+class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QScrollArea, metaclass=PyQtWidgetMeta):
     panel_type = CommsSidebarPanel
 
     """Renders a thread's relationship rows inside one scrolling panel (matching Textual's
@@ -331,7 +331,6 @@ class QtThreadCommsPanel(RelationshipPanel, SessionPanel, QScrollArea, metaclass
         self._search = search
         search.subscribe(lambda _text: self._reapply_search())
         self.init_relationship_panel()
-        self._refresh_task: asyncio.Task | None = None
         self._check_columns = 0
 
         self._body = QWidget(self)
@@ -470,19 +469,7 @@ class QtThreadCommsPanel(RelationshipPanel, SessionPanel, QScrollArea, metaclass
         self._sync_checks()
         asyncio.ensure_future(self._refresh())
 
-    async def _refresh(self) -> None:
-        if self._refresh_task is not None and not self._refresh_task.done():
-            return
-        self._refresh_task = asyncio.current_task()
-        try:
-            if (identity := self.thread_identity.bound_owner()) is None:
-                self.show_source_unavailable(self.thread_identity.detached_status())
-            else:
-                await self._refresh_owner(identity)
-        finally:
-            self._refresh_task = None
-
-    async def _refresh_owner(self, identity) -> None:
+    async def _refresh_owner(self, identity, **kwargs) -> None:
         await self.refresh_relationship_owner(
             self._app.coordination_access,
             self._app.preparation,

@@ -15,7 +15,7 @@ from rich.style import Style as RichStyle
 from textual.geometry import Offset
 from textual.widgets import Static
 
-from toad.client.fragments import FragmentCollapse, FragmentKey
+from toad.client.fragment_parts import FragmentCollapse, FragmentKey
 from toad.client.line_blocks import AgentRole, Divider, OpenTarget, Span
 from toad.link_click import OpenLineLink
 from toad.message_rows import RecordedEventTime

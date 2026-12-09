@@ -38,6 +38,7 @@ from agent_comms.ui_model.message_category import (
 )
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
+from toad.client.fragment_parts import FragmentKey
 from toad.client.view_binding_protocols import BoundViewHost
 from toad.client.session_sources import SourcedConversation
 from toad.client.thread_binding_dispatch import ThreadBindingDispatch
@@ -154,7 +155,6 @@ from toad.widgets.flash import Flash
 from toad.widgets.goal_bar import GoalBar
 from toad.widgets.history_anchor import HistoryWindow
 from toad.client.history_changes import PinsMessageHeader
-from toad.client.fragments import FragmentKey
 from toad.client.reader_position import FragmentPosition
 from toad.widgets.input_delivery import InputDeliveryBar, InputDeliveryDetails
 from toad.widgets.markdown_note import MarkdownNote, StopReasonNote

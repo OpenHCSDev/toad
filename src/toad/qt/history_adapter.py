@@ -8,7 +8,8 @@ from collections.abc import Awaitable, Callable
 from functools import cached_property, partial
 
 from PySide6.QtCore import QTimer
-from toad.client.fragments import HistoryFragment, Shown
+from toad.client.fragment_parts import Shown
+from toad.client.fragments import HistoryFragment
 from toad.client.history import ReadMarkedHistory
 from toad.client.history_notifications import (
     OneHistoryNotifications,

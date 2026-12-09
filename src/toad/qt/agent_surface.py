@@ -19,7 +19,8 @@ from metaclass_registry.mro_dispatch import handles
 
 from toad.acp.permission_controller import PermissionRequest
 from toad.acp.status import ToolCallStatus
-from toad.client.fragments import GrowsInPlace, Shown
+from toad.client.fragment_parts import Shown
+from toad.client.fragments import GrowsInPlace
 from toad.client.subscribers import CallbackSubscription, CoreObserverDispatch
 from toad.commit_claims import CAPTURED_CLAIM, CapturedClaim, SnapshotPresentation
 from toad.core.link_context_changed import CoreEvent, CoreEventStream, Publication

@@ -91,16 +91,32 @@ class ValueEditor(FieldEditing, Widget):
         self.post_message(self.Feedback(text))
 
 
-class BoolEditor(ValueEditor, FormCheckbox, shows=(bool,)):
-    def control_arguments(self) -> dict[str, object]:
-        return {"value": bool(self.field.value)}
+_NO_CHANGE = object()
+
+
+class ChangedValueEditor(ValueEditor):
+    """A `ValueEditor` driven by one Textual `Changed` message on its native control."""
+
+    change_message: ClassVar[type[Message]]
 
     def bind_control(self) -> None:
-        self.listen(Checkbox.Changed, self.changed)
+        self.listen(self.change_message, self.changed)
 
-    def changed(self, message: Checkbox.Changed) -> None:
+    def changed_value(self, message: Message) -> object:
+        return message.value
+
+    def changed(self, message: Message) -> None:
         message.stop()
-        self.send(message.value)
+        value = self.changed_value(message)
+        if value is not _NO_CHANGE:
+            self.send(value)
+
+
+class BoolEditor(ChangedValueEditor, FormCheckbox, shows=(bool,)):
+    change_message = Checkbox.Changed
+
+    def control_arguments(self) -> dict[str, object]:
+        return {"value": bool(self.field.value)}
 
     def paint(self) -> None:
         with self.prevent(Checkbox.Changed):
@@ -153,19 +169,16 @@ class StructuredEditor(StructuredFieldEditing, LineEditor, shows=(tuple, list, d
     accepts = "text"
 
 
-class MultilineEditor(MultilineEditing, ValueEditor, UntintedTonePaint, FramedControl, TextArea, shows=(Multiline,)):
+class MultilineEditor(MultilineEditing, ChangedValueEditor, UntintedTonePaint, FramedControl, TextArea, shows=(Multiline,)):
     height = Scalar.from_number(10)
     padding = Spacing(0, 1, 0, 1)
+    change_message = TextArea.Changed
 
     def control_arguments(self) -> dict[str, object]:
         return {"text": str(self.field.value or "")}
 
-    def bind_control(self) -> None:
-        self.listen(TextArea.Changed, self.changed)
-
-    def changed(self, message: TextArea.Changed) -> None:
-        message.stop()
-        self.send(self.text)
+    def changed_value(self, message: TextArea.Changed) -> object:
+        return self.text
 
     def paint(self) -> None:
         value = str(self.field.value or "")
@@ -174,11 +187,12 @@ class MultilineEditor(MultilineEditing, ValueEditor, UntintedTonePaint, FramedCo
                 self.load_text(value)
 
 
-class SelectEditor(SelectFieldEditing, ValueEditor, WidgetView, NoBlankChoiceSelect[object]):
+class SelectEditor(SelectFieldEditing, ChangedValueEditor, WidgetView, NoBlankChoiceSelect[object]):
     """One of a list of values. A value that is not on the list shows as its own text, and
     the drop-down offers that text as a row only while it is the value shown."""
 
     CURRENT = FormSelectCurrent
+    change_message = Select.Changed
 
     def watch_has_focus(self, has_focus: bool) -> None:
         super().watch_has_focus(has_focus)
@@ -197,16 +211,11 @@ class SelectEditor(SelectFieldEditing, ValueEditor, WidgetView, NoBlankChoiceSel
                            self.field.placeholder if value is None else str(value)),
         }
 
-    def bind_control(self) -> None:
-        self.listen(Select.Changed, self.changed)
-
     def displayed_options(self) -> Iterable[tuple[str, object]]:
         return self._overlay_entries()
 
-    def changed(self, message: Select.Changed) -> None:
-        message.stop()
-        if message.value is not Select.NULL:
-            self.send(message.value)
+    def changed_value(self, message: Select.Changed) -> object:
+        return _NO_CHANGE if message.value is Select.NULL else message.value
 
     def paint(self) -> None:
         value = self.field.value

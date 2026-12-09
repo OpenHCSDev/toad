@@ -97,9 +97,12 @@ class PathSearchScreen(ProjectPathSearch, FilePickerScreen):
         options.set_options([Option(path, id=path) for path in paths[:100]])
         options.highlighted = 0
 
+    async def search(self, text: str) -> None:
+        self.show_paths(await self.ranked(text) if text else self.spellings)
+
     @on(Input.Changed)
-    async def search(self, event: Input.Changed) -> None:
-        self.show_paths(await self.ranked(event.value) if event.value else self.spellings)
+    async def _query_changed(self, event: Input.Changed) -> None:
+        await self.search(event.value)
 
     @on(Input.Submitted)
     def submit(self, event: Input.Submitted) -> None:

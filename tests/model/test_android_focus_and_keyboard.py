@@ -10,7 +10,7 @@ from agent_comms.transport.remote_core import ConnectorObserverClosed
 from PySide6.QtCore import QRect
 from PySide6.QtGui import QBrush, QColor, QTextDocument
 from PySide6.QtWidgets import QApplication, QTreeWidget, QTreeWidgetItem, QWidget
-from toad.client.fragments import Shown, WireMessage
+from toad.client.fragments import WireMessage
 from toad.client.history_state import LatestReplacementViewportRequest
 from toad.client.wire_pages import ObservedViewportRequest, RestyledViewportRequest
 from toad.key_modes import Standard, VimInsert
