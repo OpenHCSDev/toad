@@ -15,6 +15,7 @@ from textual.widgets.text_area import TextAreaState
 
 
 from toad.agent_binding import NoAgentConnection
+from toad.shell_slot import NoShell
 from toad.client.presentation_budget import NativePresentation
 from toad.input_history import InputHistories
 from toad.native_style import StartsHidden
@@ -153,9 +154,8 @@ class OperationalSessionSources(SessionSources):
             binding.attach_to(screen, conversation)
 
     async def present(self, conversation: Conversation) -> None:
-        shell, self.shell = self.shell, None
-        if shell is not None:
-            await conversation.adopt_shell(shell)
+        shell, self.shell = self.shell, NoShell()
+        await conversation.adopt_shell(shell)
         conversation.bind_agent(self.agent_binding)
 
     async def detach(self, conversation: Conversation, screen) -> None:
@@ -165,10 +165,9 @@ class OperationalSessionSources(SessionSources):
 
     async def close(self) -> None:
         agent, self.agent_binding = self.agent_binding, NoAgentConnection()
-        shell, self.shell = self.shell, None
+        shell, self.shell = self.shell, NoShell()
         async with AsyncResourceRelease() as release:
-            if shell is not None:
-                release.push_async_callback(shell.close)
+            release.push_async_callback(shell.close)
             release.push_async_callback(agent.stop)
 
 

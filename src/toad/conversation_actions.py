@@ -50,7 +50,7 @@ class InterruptAction(ConversationAction):
     show = True
 
     def available(self, conversation) -> bool:
-        return bool(conversation.terminal_action_state)
+        return conversation.has_live_terminal
 
     async def apply(self, conversation) -> None:
         await conversation.interrupt_shell()
@@ -69,7 +69,7 @@ class FocusTerminalAction(ConversationAction):
     priority = True
 
     def available(self, conversation):
-        return conversation.terminal_action_state
+        return conversation.has_live_terminal or None
 
     async def apply(self, conversation):
         conversation.focus_terminal()

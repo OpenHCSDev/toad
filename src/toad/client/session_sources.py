@@ -19,6 +19,7 @@ from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_presentation import EnsuringSessionLoadPlan
 
 from toad.agent_binding import NoAgentConnection
+from toad.shell_slot import NoShell, ShellSlot
 from toad.core import events as core_events
 from toad.client.connection import Observing
 from toad.client.conversation_sources import ConversationSources
@@ -53,7 +54,7 @@ class SessionSources(ConversationSources, NativeQueueSource):
 
     def __init__(self) -> None:
         self.agent_binding = NoAgentConnection()
-        self.shell = None
+        self.shell: ShellSlot = NoShell()
         self.load_plan = EnsuringSessionLoadPlan()
 
     def status_row(self, conversation):

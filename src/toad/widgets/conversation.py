@@ -1040,9 +1040,7 @@ class Conversation(
 
     @on(Terminal.Finalized)
     def on_terminal_finalized(self, event: Terminal.Finalized) -> None:
-        """Terminal was finalized, so we can remove it from the list."""
-        self.forget_terminal(event.terminal)
-
+        """A finished command may have changed the project's files."""
         self.check_directory()
 
     @on(Terminal.LongRunning)
