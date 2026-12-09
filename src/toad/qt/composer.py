@@ -1163,13 +1163,12 @@ class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContrac
         self.failure.setText(text)
         self.failure.show()
 
-
-DraftComposer.action_methods = (
-    (SubmitAction, DraftComposer.submit),
-    (DismissAction, DraftComposer.dismiss_control),
-    (NewlineAction, DraftComposer._insert_newline),
-    (PasteClipboardAction, DraftComposer.paste_clipboard),
-)
+    action_methods = (
+        (SubmitAction, submit),
+        (DismissAction, dismiss_control),
+        (NewlineAction, _insert_newline),
+        (PasteClipboardAction, paste_clipboard),
+    )
 
 
 class QtPrimaryActionButton(QtPushButton):
