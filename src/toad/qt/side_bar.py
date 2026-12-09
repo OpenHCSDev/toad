@@ -452,11 +452,6 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
         )
         self.toggle.paint_theme(renderer, scale=scale)
 
-    def content_padding(self) -> Spacing:
-        """Qt folds resize into the toggle strip (`self.handle` stays hidden), so content
-        sits flush against the toggle strip with no dead 1-cell gap."""
-        return Spacing() if self.holds_alone else self.placement.side.opposite().gutter(self.placement.side.collapsed_extent)
-
     @property
     def placement_identity(self) -> type[SidebarPlacement]:
         return self._identity
@@ -493,7 +488,7 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
         if not force and state == self._presented_state:
             return
         self._presented_state = state
-        self.toggle.present_toggle(folded, side, heading)
+        self.toggle.present_toggle(folded, side, side, heading)
         self.toggle.show_turned(side.toggle_symbol(folded), heading)
         self.present_extent_track(self.slider)
         self.present_placement_controls(iter(self._actions), self._layout, self._identity)

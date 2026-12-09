@@ -378,8 +378,9 @@ class SidebarToggleFace(SidebarFoldGrip, metaclass=AbstractHooksMeta):
     def show_toggle(self, text: str, tooltip: str) -> None:
         """Draw the strip's text and hover text."""
 
-    def present_toggle(self, collapsed: bool, edge: type[SidebarEdge], heading: str) -> None:
-        self.show_toggle(edge.toggle_text(collapsed, heading),
+    def present_toggle(self, collapsed: bool, edge: type[SidebarEdge], face: type[SidebarEdge],
+                       heading: str) -> None:
+        self.show_toggle(edge.toggle_text(collapsed, heading, face),
                          "Expand sidebar" if collapsed else "Collapse sidebar")
 
 

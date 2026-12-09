@@ -103,19 +103,15 @@ class SidebarEdge(DeclaredFamily, affix="SidebarEdge"):
     def handle_text(cls, size: Size) -> str: ...
 
     @classmethod
-    def toggle_text(cls, collapsed: bool, heading: str) -> str:
-        """The toggle's arrows around the bar's heading."""
-        symbol = cls.toggle_symbol(collapsed)
-        return cls._toggle_text_step(collapsed, heading, symbol)
+    def toggle_text(cls, collapsed: bool, heading: str, face: type[SidebarEdge]) -> str:
+        """The toggle's arrows around the bar's heading, laid out as ``face`` lays a strip:
+        this edge's own row or column, or a column for a strip folded beside an open bar."""
+        return face._toggle_text_step(collapsed, heading, cls.toggle_symbol(collapsed))
 
     @classmethod
     @abstractmethod
     def _toggle_text_step(cls, collapsed: bool, heading: str, symbol) -> str:
         ...
-
-    @classmethod
-    @abstractmethod
-    def control_offset(cls, distance: int) -> Offset: ...
 
     @classmethod
     @abstractmethod
@@ -138,7 +134,9 @@ class SidebarEdge(DeclaredFamily, affix="SidebarEdge"):
 
     @classmethod
     def content_padding(cls) -> Spacing:
-        return cls.opposite().gutter(cls.collapsed_extent + 1)
+        """Content sits flush against the toggle strip: the strip is the resize grip, so no
+        row or column is left beside it for a handle."""
+        return cls.opposite().gutter(cls.collapsed_extent)
 
     @classmethod
     def toggle_symbol(cls, collapsed: bool) -> str:
@@ -226,10 +224,6 @@ class WidthSidebarEdge(SidebarEdge):
         return "\n".join((symbol, "", *heading, "", symbol))
 
     @classmethod
-    def control_offset(cls, distance: int) -> Offset:
-        return Offset(-cls.sign * distance, 0)
-
-    @classmethod
     def inner_hairline(cls, width: int, height: int) -> tuple[int, int, int, int]:
         x = width - 1 if cls.sign > 0 else 0
         return (x, 0, x, height)
@@ -238,7 +232,7 @@ class WidthSidebarEdge(SidebarEdge):
 class HeightSidebarEdge(SidebarEdge):
     minimum = 9
     conversation_minimum = 8
-    collapsed_extent = 2
+    collapsed_extent = 1
     # Populated at module end once TopSidebarEdge and BottomSidebarEdge exist;
     # read by SidebarEdge.opposite() without going through the DeclaredFamily registry.
     _edge_by_sign: ClassVar[dict[int, type[SidebarEdge]]] = {}
@@ -310,10 +304,6 @@ class HeightSidebarEdge(SidebarEdge):
     def _toggle_text_step(cls, collapsed: bool, heading: str, symbol) -> str:
         """One centered row with the edge's arrows flanking the heading (no second blank arrow row)."""
         return f"{symbol}  {heading}  {symbol}"
-
-    @classmethod
-    def control_offset(cls, distance: int) -> Offset:
-        return Offset(0, -cls.sign * distance)
 
     @classmethod
     def inner_hairline(cls, width: int, height: int) -> tuple[int, int, int, int]:
@@ -464,6 +454,11 @@ class BandRoom(ABC):
     def strip(self, extent: int) -> SidebarGeometry:
         """Where a folded bar's toggle lies."""
 
+    @classmethod
+    @abstractmethod
+    def strip_face(cls, side: type[SidebarEdge]) -> type[SidebarEdge]:
+        """The shape a folded bar's toggle takes in this room."""
+
 
 @dataclass
 class OpenBandRoom(BandRoom):
@@ -493,6 +488,11 @@ class OpenBandRoom(BandRoom):
     def strip(self, extent: int) -> SidebarGeometry:
         return SidebarGeometry(0, self.band_extent or extent, next(self.starts), next(self.widths))
 
+    @classmethod
+    def strip_face(cls, side: type[SidebarEdge]) -> type[SidebarEdge]:
+        """A strip standing beside an open bar is a column: its heading reads downward."""
+        return WidthSidebarEdge
+
 
 class FoldedBandRoom(BandRoom):
     """A band with no open bar: its folded toggles share the width side by side at the wall."""
@@ -503,6 +503,11 @@ class FoldedBandRoom(BandRoom):
 
     def strip(self, extent: int) -> SidebarGeometry:
         return self.share(extent)
+
+    @classmethod
+    def strip_face(cls, side: type[SidebarEdge]) -> type[SidebarEdge]:
+        """Folded toggles side by side at the wall keep their edge's own shape."""
+        return side
 
 
 class SidebarFold(DeclaredFamily, affix="SidebarFold"):
@@ -517,6 +522,11 @@ class SidebarFold(DeclaredFamily, affix="SidebarFold"):
     @abstractmethod
     def in_band(cls, room: BandRoom, extent: int) -> SidebarGeometry:
         """Where the bar lies in a band its neighbours share."""
+
+    @classmethod
+    @abstractmethod
+    def face(cls, room: type[BandRoom], side: type[SidebarEdge]) -> type[SidebarEdge]:
+        """The shape this bar's toggle takes in a band whose room is ``room``."""
 
     @classmethod
     def of(cls, collapsed: bool) -> type[SidebarFold]:
@@ -534,6 +544,10 @@ class OpenSidebarFold(SidebarFold):
     def in_band(cls, room: BandRoom, extent: int) -> SidebarGeometry:
         return room.share(extent)
 
+    @classmethod
+    def face(cls, room: type[BandRoom], side: type[SidebarEdge]) -> type[SidebarEdge]:
+        return side
+
 
 class FoldedSidebarFold(SidebarFold):
     """A folded bar takes no share: its toggle is a strip where the band's room puts it."""
@@ -544,6 +558,10 @@ class FoldedSidebarFold(SidebarFold):
     @classmethod
     def in_band(cls, room: BandRoom, extent: int) -> SidebarGeometry:
         return room.strip(extent)
+
+    @classmethod
+    def face(cls, room: type[BandRoom], side: type[SidebarEdge]) -> type[SidebarEdge]:
+        return room.strip_face(side)
 
 
 @dataclass(frozen=True)
