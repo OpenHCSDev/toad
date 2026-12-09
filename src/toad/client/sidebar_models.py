@@ -22,7 +22,7 @@ class UnpaintedChannel(ChannelRowModel):
     def label(self) -> str:
         return ""
 
-    def summary(self) -> str:
+    def summary(self, phase: float = 0.0) -> str:
         return ""
 
     def tooltip(self) -> str:

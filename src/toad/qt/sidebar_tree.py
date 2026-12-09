@@ -320,6 +320,13 @@ class WavingItem(QtClockedWave, SidebarItem):
         self._tree = None
         self.stop_wave()
 
+    def show_busy(self, busy: bool) -> None:
+        """Whether what the line names works now; a placed line waves at once, an unplaced
+        one when `placed` finds it."""
+        self.busy = busy
+        if self.treeWidget() is not None:
+            self.follow_activity(busy)
+
     def wave_clock(self):
         return self.treeWidget().window.animation_clock
 
@@ -412,10 +419,8 @@ class ThreadLine(ThreadRowFace, ConversationRow):
         return line
 
     def show_thread_text(self, text: ThreadLineText) -> None:
-        self.busy = text.busy
         self.draw(text.badge, text.pin + text.name, text.detail, text.tooltip)
-        if self.treeWidget() is not None:
-            self.follow_activity(self.busy)
+        self.show_busy(text.busy)
 
 
 class ChannelEntry(ChannelRowFace, ConversationRow):
@@ -430,8 +435,19 @@ class ChannelEntry(ChannelRowFace, ConversationRow):
         line.present_channel(channel, counts=counts)
         return line
 
+    line_text = ChannelLineText("", "", UnpaintedChannel(""), "")
+
     def show_channel_text(self, text: ChannelLineText) -> None:
-        self.draw(text.badge, text.label, text.summary, text.tooltip)
+        self.line_text = text
+        self.draw(text.badge, text.label, text.summary_at(self.wave_phase()), text.tooltip)
+        self.show_busy(text.busy)
+
+    def repaint_wave(self) -> None:
+        """The spinner under the name turns with the wave: the line's second row is redrawn
+        at the wave's phase before the row repaints."""
+        text = self.line_text
+        self.draw(text.badge, text.label, text.summary_at(self.wave_phase()), text.tooltip)
+        super().repaint_wave()
 
 
 class ChannelLine(HeaderLine, ChannelEntry):

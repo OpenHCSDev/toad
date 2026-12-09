@@ -72,8 +72,21 @@ class ChannelLineText:
 
     badge: str
     label: str
-    summary: str
+    channel: ChannelRowModel
     tooltip: str
+
+    @property
+    def summary(self) -> str:
+        return self.channel.summary()
+
+    def summary_at(self, phase: float) -> str:
+        """The line under the label with its spinner turned `phase` of the way round."""
+        return self.channel.summary(phase)
+
+    @property
+    def busy(self) -> bool:
+        """Someone in the channel is in turn: the line waves, and its spinner turns with it."""
+        return self.channel.active
 
 
 class ChannelRowFace:
@@ -83,7 +96,7 @@ class ChannelRowFace:
 
     def present_channel(self, channel: ChannelRowModel, *, counts: type[UnreadCount]) -> None:
         """`counts` is the reader's unread-count setting, which says how the badge reads."""
-        self.show_channel_text(ChannelLineText(counts.badge(channel.unread), channel.label(), channel.summary(),
+        self.show_channel_text(ChannelLineText(counts.badge(channel.unread), channel.label(), channel,
                                                channel.tooltip()))
 
     @abstractmethod
