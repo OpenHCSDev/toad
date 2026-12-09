@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import Unpack
 
 from agent_comms.ui_model.message_category import MessageCategory
 from metaclass_registry.mro_dispatch import handles
-from rich.style import Style
 from textual import on
 from textual._measurement import INDEPENDENT_HEIGHT, height_dependency
 from textual._paint_state import PaintState
@@ -25,17 +25,16 @@ from toad.client.fragment_parts import FragmentToggle
 from toad.client.history_changes import HeaderPin, PinsMessageHeader
 from toad.client.line_blocks import Divider, Gap, LineBlock
 from toad.commit_claims import CommitParticipant
-from toad.frame_presentation import Animated, EffectInContent
-from toad.message_rows import LiveMessageClock, MessageClock, MessageRow
+from toad.frame_presentation import Animated
+from toad.message_rows import LiveMessageClock, MessageClock
 from toad.native_style import (
     AutoHeight,
     FillWidth,
     ScreenOverlay,
-    SpacedAbove,
     StartsHidden,
 )
-from toad.widgets.line_markdown import LineMarkdown
-from toad.widgets.linked_rows import LinkedRows, MessageRowBlock
+from toad.widgets.line_markdown import BodyStyle, LineMarkdown
+from toad.widgets.linked_rows import LinkedRows
 from toad.widgets.rich_line_renderer import (
     LineTheme,
     RichLineRenderer,
@@ -152,8 +151,8 @@ class HeadedBody(Animated[Mix], LineMarkdown):
     """
 
     def __init__(self, text: str = "", *, headers: tuple[Divider, ...] = (),
-                 clock: MessageClock = LiveMessageClock(), **body) -> None:
-        super().__init__(text, **body)
+                 clock: MessageClock = LiveMessageClock(), **style: Unpack[BodyStyle]) -> None:
+        super().__init__(text, **style)
         self.headers = tuple(replace(header, timestamp=clock.event_time) for header in headers)
         self.fresh = clock.fresh
         self.tooltip = clock.display()[1]
@@ -166,20 +165,19 @@ class HeadedBody(Animated[Mix], LineMarkdown):
         return (*self.leading, *super().styled_blocks())
 
     @property
-    def leading_height(self) -> int:
-        """Rows the gaps and headers take at the drawn width."""
-        prepared = self._lines(self.content_size.width).prepared_blocks
-        return sum(block.height for block in prepared[: len(self.leading)])
+    def leading_rows(self) -> tuple[int, ...]:
+        """The row count of each gap and header at the drawn width; none before the first render."""
+        prepared = self._styled.rewrap(self.content_size.width).prepared_blocks
+        return tuple(block.height for block in prepared[: len(self.leading)])
 
     def pinned(self, row: int) -> tuple[Divider, ...]:
         """The headers to pin over the window's top row, which is `row` of this message: once
         the last header's first row is above it, as history pins (`TranscriptFragment.sticky_header`)."""
-        prepared = self._lines(self.content_size.width).prepared_blocks[: len(self.leading)]
-        return self.headers if row > sum(block.height for block in prepared[:-1]) else ()
+        return self.headers if row > sum(self.leading_rows[:-1]) else ()
 
     def decorate_line(self, strip: Strip, y: int) -> Strip:
         strip = super().decorate_line(strip, y)
-        return self.paint_effects(strip, self.effect_frame(NEW_MESSAGE)) if y < self.leading_height else strip
+        return self.paint_effects(strip, self.effect_frame(NEW_MESSAGE)) if y < sum(self.leading_rows) else strip
 
     @on(Mount)
     def on_mount(self) -> None:

@@ -5,13 +5,29 @@ Text appends coalesce while styling; resizing never requests source styling.
 
 from __future__ import annotations
 
+from typing import TypedDict
 
 from toad.block_content import SelectsSource
 from toad.block_navigation import AtomicBlock
-from toad.client.line_blocks import Body, MarkdownBody, LineBlock, LineRole, NoBar, TextRole
+from toad.client.line_blocks import (
+    Body,
+    LineBlock,
+    LineRole,
+    MarkdownBody,
+    NoBar,
+    TextRole,
+)
 from toad.native_style import AutoHeight
 from toad.widgets.linked_rows import ReferenceRendering
 from toad.widgets.styled_rows import StyledRows
+
+
+class BodyStyle(TypedDict, total=False):
+    """How a `LineMarkdown` draws its text: the keywords its constructor takes after the text."""
+
+    role: type[LineRole]
+    bar: type[LineRole]
+    body: type[Body]
 
 
 class LineMarkdown(SelectsSource, AtomicBlock, AutoHeight, StyledRows, ReferenceRendering):
