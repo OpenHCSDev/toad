@@ -373,7 +373,7 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtFocusHintSource):
         """Modal input follows `ui.key_mode`, the setting Textual's prompt reads: a modal key
         mode (`VimNormal`, `VimInsert`, `VimVisual`) embeds a real Neovim buffer session on
         `QtToadApp.neovim`; `Standard` uses native `QPlainTextEdit` editing."""
-        engine = self.composer.settings.ui.key_mode.engine()
+        engine = KeyModeEditing.of(self.composer.settings.ui.key_mode)
         if type(self._editing_mode) is engine and self._attached_mode is self._editing_mode:
             self.sync_cursor_shape()
             return

@@ -5,26 +5,16 @@ editing engine declared for it beside the editor it drives (`toad.key_mode_editi
 """
 from __future__ import annotations
 
-from typing import ClassVar, Self
+from typing import ClassVar
 
 from agent_comms.nominal.declared_choice import DeclaredChoice
 from formbridge.key_declarations import ModalInputMode, NavigationKey, TextEntryMode
-
-
-class KeyModeEngine:
-    """An editing engine running one key mode: the subclass of that mode an editor holds."""
 
 
 class KeyMode(TextEntryMode, DeclaredChoice, affix=""):
     """The saved preference selects native editing or a real Neovim initial state."""
 
     shows_badge: ClassVar[bool] = True
-
-    @classmethod
-    def engine(cls) -> type[Self]:
-        """The editing engine this mode runs as: its one subclass that is an engine."""
-        engine, = (subclass for subclass in cls.__subclasses__() if issubclass(subclass, KeyModeEngine))
-        return engine
 
 
 class Standard(KeyMode):

@@ -26,7 +26,7 @@ from textual.navigation import MovesCursor, MovesHorizontalCursor
 from toad.app_node import ToadNode
 from toad.client.application_actions import ApplicationAction, DeclaredAction, ReplacesFrameworkAction
 from toad.client.hints import ContextHint, HintHostSurface, PrimaryHint
-from toad import key_mode_editing  # noqa: F401 - declares each mode's engine, which ProfileKeys.key_mode asks for
+from toad.key_mode_editing import KeyModeEditing
 from toad.key_modes import KeyMode, ModalKeyMode
 from toad.keymap import KeyInvocationId, KeymapCatalog, KeymapRow, KeymapSource, ScopedClaim
 from toad.core import session_requests
@@ -222,7 +222,7 @@ class ProfileKeys(NativeMethodKeys):
     @property
     def key_mode(self) -> type[EditingMode]:
         """The chosen mode's editing engine, as a focused editor's own mode is."""
-        return self.app.settings.ui.key_mode.engine()
+        return KeyModeEditing.of(self.app.settings.ui.key_mode)
 
     @property
     def hint_label_style(self) -> type[HintLabelStyle]:

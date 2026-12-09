@@ -1,17 +1,28 @@
 """Each saved key mode as the editing engine an editor holds: native editing for `Standard`, a
 real Neovim session for the modal modes. An editor builds its mode's engine
-(`KeyMode.engine()`); keys stay declared under the saved modes (`toad.key_modes`)."""
+(`KeyModeEditing.of(mode)`); keys stay declared under the saved modes (`toad.key_modes`)."""
 from __future__ import annotations
 
 from textual.document._document import Selection
 from textual.document._editing import EditingMode
 
-from toad.key_modes import KeyModeEngine, Standard, VimInsert, VimNormal, VimVisual
+from toad.key_modes import KeyMode, Standard, VimInsert, VimNormal, VimVisual
 from toad.neovim_editing import NeovimEditing
 
 
-class KeyModeEditing(KeyModeEngine, EditingMode):
+class KeyModeEditing(EditingMode):
     """What every key mode does in an editor before an engine of its own answers."""
+
+    @classmethod
+    def of(cls, mode: type[KeyMode]) -> type[KeyModeEditing]:
+        """The engine running `mode`: the one editing class declared on that saved mode."""
+        engine, = (engine for engine in cls.declared_engines() if mode in engine.__bases__)
+        return engine
+
+    @classmethod
+    def declared_engines(cls) -> list[type[KeyModeEditing]]:
+        """Every editing class below this one, nested engines included."""
+        return [engine for child in cls.__subclasses__() for engine in (child, *child.declared_engines())]
 
     def send_key(self, editor, key: str, character: str = "") -> bool:
         """Native standard editing lets the toolkit's own text widget consume keystrokes."""
