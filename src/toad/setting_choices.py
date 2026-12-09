@@ -5,19 +5,17 @@ from __future__ import annotations
 from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
+from importlib.resources import files
 from random import choice
 from threading import Lock
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 from agent_comms.nominal.declared_choice import DeclaredChoice, TitledChoice
 from rich.cells import cell_len, set_cell_size
-from textual.color import TRANSPARENT, Color
-from textual.css._style_properties import Edges
-from textual.css.types import AlignHorizontal
-from textual.geometry import Spacing
 
 from toad.acp.status import ToolCallStatus
 from toad.client.platform import DesktopService, host
+from toad.geometry import Spacing
 from toad.client.switch_toast import (
     CurrentToastRun,
     NeighborToastRun,
@@ -156,7 +154,6 @@ class NotificationPolicy(DeclaredChoice, affix="Notification"):
         """Shared delivery belongs to the policy that admits it."""
         if not cls.enabled(app.app_focus):
             return
-        from importlib.resources import files
 
         notification = cls.desktop.notification()
         notification.message = message
@@ -241,11 +238,9 @@ class InputBox(DeclaredChoice, affix="InputBox"):
     frame_padding: ClassVar[Spacing] = Spacing(0, 0, 0, 0)
     qt_border_pixels: ClassVar[int] = 0
     """Vertical pixels taken by the Qt prompt frame's border."""
-
-    @classmethod
-    def frame_border(cls, colour: Color) -> Edges:
-        """The edges drawn around the text and its label."""
-        return Edges(*((("", TRANSPARENT),) * 4))
+    border_style: ClassVar[str] = ""
+    """The line the terminal draws around the text and its label, as a Textual border type;
+    none when empty."""
 
     @classmethod
     def qt_frame_sheet(cls, field: str, colour: str) -> str:
@@ -265,10 +260,7 @@ class NormalInputBox(TitledChoice, InputBox):
     title = "Normal (bordered and padded)"
     frame_padding = Spacing(0, 1, 0, 0)
     qt_border_pixels = 2
-
-    @classmethod
-    def frame_border(cls, colour: Color) -> Edges:
-        return Edges(*((("round", colour),) * 4))
+    border_style = "round"
 
     @classmethod
     def qt_frame_sheet(cls, field: str, colour: str) -> str:
@@ -298,7 +290,7 @@ class FlushInputBox(TitledChoice, InputBox):
 class ColumnAlignment(DeclaredChoice, affix="ColumnAlignment"):
     """Where a width-constrained conversation sits in its session's contents."""
 
-    horizontal: ClassVar[AlignHorizontal]
+    horizontal: ClassVar[Literal["left", "center", "right"]]
     """The session contents declare this alignment for the conversation column."""
     share: ClassVar[float]
     """How much of the free width lies before the column."""

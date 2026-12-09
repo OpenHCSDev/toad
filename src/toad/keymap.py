@@ -2,23 +2,21 @@
 from __future__ import annotations
 
 import re
+from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from functools import cache, cached_property
+from functools import cached_property
 from types import MappingProxyType
-from typing import Annotated, ClassVar
+from typing import Annotated
 
 from agent_comms.nominal.field_codec import NominalSpelling, NominalText
 from objectstate import mark_ui_hidden_config
-from textual.binding import BindingsMap
-from textual.dom import DOMNode
 from formbridge.key_declarations import KeyDeclaration, KeyInvocation
 
 from toad.key_modes import KeyMode
 from toad.menus import MenuCommand
 from toad.setting_declarations import Effect, FamilyChoices, SettingsDeclaration
-from toad.client.application_actions import ApplicationAction, KeyFamilyMeta
-from toad.widget_actions import DeclaredWidgetActions
+from toad.client.application_actions import KeyFamilyMeta
 from formbridge.forms.declared_fields import DeclaredField
 
 
@@ -124,6 +122,16 @@ class KeyConflict:
                 f"({FamilyChoices(KeyMode).label(self.first.mode)})")
 
 
+class KeymapSource(ABC):
+    """Where a catalog's key declarations are read: beside the frontend's binding machinery,
+    which declares the one subclass (`toad.widget_actions.DeclaredKeyScopes`)."""
+
+    @classmethod
+    @abstractmethod
+    def catalog(cls, modes: tuple[type[KeyMode], ...]) -> KeymapCatalog:
+        """Every key mode's declared scopes and default keys, for ``modes``."""
+
+
 @dataclass(frozen=True)
 class KeymapCatalog:
     """A detached view of the same concrete bindings the native scopes dispatch."""
@@ -133,98 +141,18 @@ class KeymapCatalog:
     default_keys: Mapping[tuple[KeyInvocationId, type[KeyMode]], tuple[str, ...]]
     rows: Mapping[type[KeyMode], Mapping[str, KeymapRow]]
 
-    _modal_scopes: ClassVar[tuple[type[DOMNode], ...]] = ()
-
-    @classmethod
-    def register_modal_scope(cls, scope: type[DOMNode]) -> None:
-        """Declare a native modal base whose subclasses do not inherit application keys."""
-        if scope not in cls._modal_scopes:
-            cls._modal_scopes = (*cls._modal_scopes, scope)
-
     @classmethod
     def capture(cls, modes: tuple[type[KeyMode], ...]) -> KeymapCatalog:
-        """The catalog of the classes declared now: the declarations a frontend has loaded
-        register themselves, and nothing here imports more (a package walk imported every toad
-        module on Qt, `toad.cli` and `click` included, and crashed the phone's DM view). A
-        frontend whose keyed screens open lazily imports them first (`toad.app`). Reading those
-        declarations is a class walk; building their bindings is not, so it runs once per
-        distinct set of declarations."""
-        return cls.of(
-            tuple(modes),
-            DOMNode.descendants(),
-            tuple(ApplicationAction.declarations()),
-            cls._modal_scopes,
-        )
-
-    @classmethod
-    @cache
-    def of(
-        cls,
-        modes: tuple[type[KeyMode], ...],
-        contexts: tuple[type[DOMNode], ...],
-        actions: tuple[type[ApplicationAction], ...],
-        modal_scopes: tuple[type[DOMNode], ...] = (),
-    ) -> KeymapCatalog:
-        """The modes' catalogs together: each mode is built once, whichever set asks for it (the
-        editor shows every mode; a conflict check or its message reads one)."""
-        catalogs = tuple(cls.declared(mode, contexts, actions, modal_scopes) for mode in modes)
-        invocations: dict[KeyInvocationId, KeyInvocation] = {}
-        for catalog in catalogs:
-            for reference, invocation in catalog.invocations.items():
-                invocations.setdefault(reference, invocation)
-        return cls(MappingProxyType(invocations), MappingProxyType({
-            mode: scopes for catalog in catalogs for mode, scopes in catalog.scopes.items()
-        }), MappingProxyType({
-            (reference, mode): catalog.default_keys.get((reference, mode), ())
-            for reference in invocations for catalog in catalogs for mode in catalog.scopes
-        }), MappingProxyType({mode: cls.mode_rows(mode, invocations) for mode in modes}))
+        """The catalog of the key declarations the running frontend has loaded, read where its
+        binding machinery declares them (`KeymapSource`)."""
+        source, = KeymapSource.__subclasses__()
+        return source.catalog(tuple(modes))
 
     @staticmethod
     def mode_rows(mode: type[KeyMode], invocations: Mapping[KeyInvocationId, KeyInvocation],
                   ) -> Mapping[str, KeymapRow]:
         return MappingProxyType({row.binding_id: row for reference in invocations
                                  for row in (KeymapRow(reference, mode),)})
-
-    @classmethod
-    @cache
-    def declared(
-        cls,
-        mode: type[KeyMode],
-        contexts: tuple[type[DOMNode], ...],
-        actions: tuple[type[ApplicationAction], ...],
-        modal_scopes: tuple[type[DOMNode], ...] = (),
-    ) -> KeymapCatalog:
-        """One mode's catalog, a function of the declarations it is given, so a context or action
-        declared later is a different argument and never a stale answer. Families a context's
-        keymap_claims reads for itself (Menu reads MenuCommand's members) are the members the
-        frontend has loaded."""
-        native_mode = mode.binding_mode()
-        application = tuple(BindingsMap(
-            binding for declaration in actions
-            for binding in DeclaredWidgetActions.exclusive_bindings(declaration, native_mode)
-        ).keymap_claims())
-        owned = [application]
-        for owner in contexts:
-            defaults = owner.keymap_claims(native_mode)
-            if not (modal_scopes and issubclass(owner, modal_scopes)):
-                defaults = (*defaults, *application)
-            owned.append(defaults)
-        invocations: dict[KeyInvocationId, KeyInvocation] = {}
-        keys: dict[KeyInvocationId, dict[str, None]] = {}
-        scoped: list[tuple[ScopedClaim, ...]] = []
-        for defaults in owned:
-            claims: list[ScopedClaim] = []
-            for claim in defaults:
-                reference = KeyInvocationId(claim.invocation.key_identity())
-                invocations.setdefault(reference, claim.invocation)
-                claims.append(ScopedClaim(KeymapRow(reference, mode), claim.keys))
-                for key in claim.keys:
-                    keys.setdefault(reference, {})[key] = None
-            scoped.append(tuple(claims))
-        return cls(MappingProxyType(invocations), MappingProxyType({mode: tuple(scoped)}),
-                   MappingProxyType({(reference, mode): tuple(keys.get(reference, ()))
-                                     for reference in invocations}),
-                   MappingProxyType({mode: cls.mode_rows(mode, invocations)}))
 
     @staticmethod
     def menu_keys(command: MenuCommand, mode: type[KeyMode], keymap: Keymap) -> tuple[str, ...]:

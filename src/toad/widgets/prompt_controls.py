@@ -7,6 +7,7 @@ from textual import containers, on
 from textual._paint_state import PaintState
 from textual.content import Content
 from textual.css.scalar import Scalar
+from textual.geometry import Spacing
 from textual.reactive import var
 from textual.strip import Strip
 from textual.style import Style
@@ -177,7 +178,7 @@ class InfoBar(
     @property
     def margin(self):
         ui = self.settings.ui
-        return ui.input.box.info_bar_margin(ui.footer)
+        return Spacing(*ui.input.box.info_bar_margin(ui.footer))
 
 
 class FileChip(AttachedFileChip, Button):

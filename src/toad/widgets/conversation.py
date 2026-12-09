@@ -45,10 +45,11 @@ from toad.client.thread_binding_dispatch import ThreadBindingDispatch
 from toad.core.link_context_changed import LinkContextChanged
 from rich.console import Console
 from rich.segment import Segment
-from toad.publication_work import (
+from toad.widgets.publication_workers import (
     SourcePublicationWork,
     WindowPublicationWork,
 )
+from toad.worker_group import InputHistoryRecord
 from toad.settings_schema import SETTINGS
 from toad.widgets.conversation_chrome import (
     BackToBottom,
@@ -63,6 +64,7 @@ from formbridge.key_declarations import TextEntryMode
 from textual import containers, events, getters, on, work
 from textual._files import generate_datetime_filename
 from textual.app import ComposeResult
+from textual.await_complete import AwaitComplete
 from textual.content import Content
 from textual.css.query import NoMatches
 from textual.document._editing import EditingMode
@@ -845,7 +847,7 @@ class Conversation(
         self.call_after_refresh(callback)
 
     def join_completion(self, completion) -> None:
-        completion.call_when_ready(self)
+        AwaitComplete(completion).call_when_ready(self)
 
     def on_native_pump(self) -> bool:
         return asyncio.current_task() is self.task
@@ -1872,6 +1874,10 @@ class Conversation(
             )
             self._shell.start(AttachedSurfaceBinding(self, self._shell.events))
         return self._shell
+
+    def record_shell_input(self, command: str) -> None:
+        """Append a sent shell command to this conversation's shell history, off the pump."""
+        InputHistoryRecord.run_on(self, partial(self.input_histories.shell.record, command))
 
     async def post_shell(self, command: str) -> None:
         """Post a command to the shell.

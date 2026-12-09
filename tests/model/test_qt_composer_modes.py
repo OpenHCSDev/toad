@@ -19,7 +19,7 @@ from toad.client.theme_tones import InputPlaceholderToneColour, ScrollbarTones, 
 from toad.key_modes import Standard, VimInsert, VimNormal
 from toad.markdown_links import LinkContext
 from toad.message_rows import IrcMessageStyle, MarkdownMessageStyle
-from toad.neovim_editing import HostsNeovim
+from toad.neovim_hosting import HostsNeovim
 from toad.patch import DiffSettings
 from toad.prompt_actions import PasteClipboardAction
 from toad.qt.action_shortcuts import _qt_sequences
@@ -225,7 +225,8 @@ def test_qt_vimium_hints_polymorphic_dispatch_and_themed_keymap_screen() -> None
     controls, and `QtKeymapScreen` receives real `ActionKeys.focused_invocations()` + theme QSS."""
     from PySide6.QtWidgets import QVBoxLayout
     from toad.client.application_actions import KeymapAction, SettingsAction
-    from toad.client.hints import ContextHint, OpenContextHintsAction, OpenHintsAction, PrimaryHint
+    from toad.client.hints import ContextHint, PrimaryHint
+    from toad.widget_actions import OpenContextHintsAction, OpenHintsAction
     from toad.hint_labels import FullKeyHintLabels, NextLetterHintLabels
     from toad.keymap import KeyInvocationId, Keymap
     from toad.client.theme_tones import FloatToneColour

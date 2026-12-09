@@ -24,7 +24,8 @@ from toad.client.composer_pool import ComposerPoolHost, WorkspaceComposerPool
 from toad.client.input_attention import InputAttention
 from toad.core.link_context_changed import CoreEventStream
 from toad.key_modes import KeyMode, VimNormal
-from toad.neovim_editing import HostsNeovim, NeovimEditing
+from toad.neovim_editing import NeovimEditing
+from toad.neovim_hosting import HostsNeovim
 from toad.project_path_owner import ProjectPathOwner
 from toad.textual_colours import ThemedApp
 from toad.widgets.prompt import MessagePrompt, Prompt

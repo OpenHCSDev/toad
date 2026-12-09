@@ -568,7 +568,7 @@ class PaneSlide(TransitionTarget):
         # arrangement (`folded=False`) so the sidebar's real content slides smoothly out
         # instead of stretching the narrow toggle strip across the full opened pane width.
         bar.content_stack.setVisible(True)
-        bar.place(self.opened, opened.region.size, folded=False)
+        bar.place(self.opened, opened.region, folded=False)
         self.apply_amount(0.0 if opening else 1.0)
         self.start_transition(chrome.clock, SIDEBAR_ENTER if opening else SIDEBAR_EXIT)
 
@@ -592,7 +592,7 @@ class PaneSlide(TransitionTarget):
         if not self.opening:
             self.bar.content_stack.setVisible(False)
         self.bar.present(force=True)
-        self.bar.place(self.chrome.pixels(self.target), self.target.region.size)
+        self.bar.place(self.chrome.pixels(self.target), self.target.region)
         if self.opening and self.chrome.pages.geometry() != self.pages:
             self.chrome.pages.setGeometry(self.pages)
 
@@ -698,7 +698,7 @@ class QtWorkspaceChrome(StoredSidebarLayout, SidebarChromeArrangement[QtSideBar]
                                              opening=opening, pages=pages)
                 hold_pages = hold_pages or opening
             else:
-                bar.place(cells_to_pixels(region, cells, pixels), region.size)
+                bar.place(cells_to_pixels(region, cells, pixels), region)
             bar.show()
             bar.raise_()
         if not hold_pages and self.pages.geometry() != pages:

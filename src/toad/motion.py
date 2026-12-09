@@ -9,10 +9,11 @@ Both run on the frontend's one `AnimationClock`, so turning animation off (Textu
 
 from __future__ import annotations
 
+import os
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from dataclasses import dataclass
 
-from textual import constants
 from ui_theme.clock import AnimationClock
 from ui_theme.effects import Amount, Effect, Fade, Glide, Mix, Motion, NEW_TEXT, TextFade
 from ui_theme.scheme import ThemeColour
@@ -147,10 +148,11 @@ class TitleScroll:
 TAB_MARQUEE = MarqueeSweep(speed=28.0, pause=1.0, gap=14.0)
 
 
-def animations_enabled() -> bool:
-    """Whether this process animates: Textual's own animation level, which the TUI's clock
-    already follows, so one environment setting turns motion off in both frontends."""
-    return constants.TEXTUAL_ANIMATIONS != "none"
+def animations_enabled(environment: Mapping[str, str] = os.environ) -> bool:
+    """Whether this process animates. The TUI's clock follows Textual's animation level, which
+    Textual reads from ``TEXTUAL_ANIMATIONS``; a window reads the same variable, so one setting
+    turns motion off in both frontends."""
+    return environment.get("TEXTUAL_ANIMATIONS", "full").lower() != "none"
 
 
 class TransitionTarget(ABC):

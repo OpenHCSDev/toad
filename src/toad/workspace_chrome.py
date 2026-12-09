@@ -2,7 +2,7 @@
 
 from textual.app import ComposeResult
 from textual.containers import Horizontal
-from textual.geometry import Offset, Size, Spacing
+from textual.geometry import Offset, Region, Size, Spacing
 from textual.layout import ArrangeResult, WidgetPlacement
 from textual.layouts.vertical import VerticalLayout
 from textual.view import (
@@ -102,7 +102,7 @@ class WorkspaceChrome(SidebarChromeArrangement[SideBar], VerticalLayout):
         nested = self.channels in parent.children and any(
             bar not in parent.children for bar in bars
         )
-        gutter = Spacing() if nested else resolved.gutter
+        gutter = Spacing() if nested else Spacing(*resolved.gutter)
         placements = [
             placement._replace(
                 region=placement.region + Offset(gutter.left, gutter.top),
@@ -118,7 +118,8 @@ class WorkspaceChrome(SidebarChromeArrangement[SideBar], VerticalLayout):
         order = {identity: index for index, identity in enumerate(layout.ordered())}
         for bar in bars:
             if bar in children:
-                geometry = resolved.bars[bar]
+                placed = resolved.bars[bar]
+                geometry = Region(placed.x, placed.y, placed.width, placed.height)
                 placements.append(
                     WidgetPlacement(
                         geometry.reset_offset,

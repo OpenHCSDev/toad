@@ -17,10 +17,10 @@ from metaclass_registry.mro_dispatch import handles
 from toad.client.line_blocks import (
     Body, Divider, Gap, LineLink, LineRole, NoLink, SpanColumns, Spans, Summary, TextRole,
 )
+from toad.client.rich_text_body import RichTextBody
 from toad.core.projection import MroProjection
 from toad.message_rows import WireBody
 from toad.patch import Patch
-from toad.rich_preparation import RichTextBody
 
 
 class LineBlockPainter[Result](MroProjection[Result], ABC):

@@ -13,8 +13,7 @@ from abc import abstractmethod
 from dataclasses import dataclass
 from typing import ClassVar
 
-from textual import events
-from textual.geometry import Offset
+from toad.geometry import Offset
 
 
 class GestureControl:
@@ -67,19 +66,19 @@ class Gesture:
         event.accept()
         owner._gesture = self.released(owner, owner._position(event))
 
-    def handle_textual_release(self, event: events.MouseUp, owner) -> None:
+    def handle_textual_release(self, event, owner) -> None:
         """Finish a Textual captured drag release when this gesture holds the pointer."""
         event.stop()
-        owner._gesture = self.released(owner, event.screen_offset)
+        owner._gesture = self.released(owner, owner._position(event))
         owner.release_mouse()
 
     def mouseMoveEvent(self, event, owner) -> None:
         event.accept()
         owner._gesture = self.moved(owner, owner._position(event))
 
-    def on_mouse_move(self, event: events.MouseMove, owner) -> None:
+    def on_mouse_move(self, event, owner) -> None:
         event.stop()
-        owner._gesture = self.moved(owner, event.screen_offset)
+        owner._gesture = self.moved(owner, owner._position(event))
 
     def release_app_filter_if_unheld(self, owner) -> None:
         """Clear FingerPress's application event filter when this gesture does not hold the pointer."""
@@ -92,13 +91,13 @@ class NoGesture(Gesture):
     def handle_qt_release(self, event, owner) -> None:
         pass
 
-    def handle_textual_release(self, event: events.MouseUp, owner) -> None:
+    def handle_textual_release(self, event, owner) -> None:
         pass
 
     def mouseMoveEvent(self, event, owner) -> None:
         pass
 
-    def on_mouse_move(self, event: events.MouseMove, owner) -> None:
+    def on_mouse_move(self, event, owner) -> None:
         pass
 
 

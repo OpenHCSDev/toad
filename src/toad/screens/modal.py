@@ -5,12 +5,18 @@ from textual.css.styles import Styles
 from textual.screen import ModalScreen as NativeModalScreen
 from ui_theme.scheme import BackgroundColour, PrimaryColour
 
-from toad.client.hints import HintHostSurface, OpenContextHintsAction, OpenHintsAction
-from toad.keymap import KeymapCatalog
-from toad.native_style import AutoHeight, CenteredChildren, RightPadding, SurfaceBackground
-from toad.widget_actions import DismissibleControl, ProfileKeys
+from toad.client.hints import HintHostSurface
 
-KeymapCatalog.register_modal_scope(NativeModalScreen)
+from toad.native_style import AutoHeight, CenteredChildren, RightPadding, SurfaceBackground
+from toad.widget_actions import (
+    DeclaredKeyScopes,
+    DismissibleControl,
+    OpenContextHintsAction,
+    OpenHintsAction,
+    ProfileKeys,
+)
+
+DeclaredKeyScopes.register_modal_scope(NativeModalScreen)
 
 
 class HintKeys(HintHostSurface, ProfileKeys, actions=(OpenHintsAction, OpenContextHintsAction)):

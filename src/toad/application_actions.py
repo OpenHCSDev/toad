@@ -3,10 +3,10 @@
 
 from __future__ import annotations
 
+from toad.key_modes import ModalKeyMode
 from toad.settings_schema import SETTINGS
 
 from formbridge.key_declarations import TextEntryMode
-from textual.widgets.text_area import VimMode
 
 from functools import partial
 from collections.abc import Iterator
@@ -110,13 +110,13 @@ class VimSidebarAction(WorkspaceKeyAction, declared_name=None):
 
 class VimLeftSidebarAction(VimSidebarAction):
     """Toggle the sidebars on the left edge."""
-    keys = {VimMode: ("ctrl+shift+h",)}
+    keys = {ModalKeyMode: ("ctrl+shift+h",)}
     side = LeftSidebarEdge
 
 
 class VimRightSidebarAction(VimSidebarAction):
     """Toggle the sidebars on the right edge."""
-    keys = {VimMode: ("ctrl+shift+l",)}
+    keys = {ModalKeyMode: ("ctrl+shift+l",)}
     side = RightSidebarEdge
 
 
