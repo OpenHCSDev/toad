@@ -2,23 +2,21 @@
 from __future__ import annotations
 
 import asyncio
+import platform
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from functools import cached_property, partial
 from importlib import import_module
-import platform
+from ssl import SSLContext
 from time import monotonic
-from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Awaitable, Callable, ClassVar
+from typing import Awaitable, Callable, ClassVar
 
 from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
 from agent_comms.transport.tools.sidebar import CommsRetiredViewsTool
 from formbridge.operations import OperationKind
 
 from toad import get_version
-from toad.navigation_preparation import ThreadNavigationRequest
-from toad.version import VersionMonitor
-from toad.heap import HEAP
-from toad.client.tab_identity.kinds import MailboxTab
+from toad.client.session_entry import SessionEntry
 from toad.client.tab_identity import (
     EMPTY_RESTORE_BATCH,
     PrefetchedTabRestoreBatch,
@@ -27,12 +25,12 @@ from toad.client.tab_identity import (
     TabRestoreBatch,
     TabTargetGone,
 )
-from toad.client.session_entry import SessionEntry
-from toad.session_navigation import SessionNavigation
+from toad.client.tab_identity.kinds import MailboxTab
+from toad.heap import HEAP
 from toad.launch_opening import LaunchOpening, NoLaunchOpening
-
-if TYPE_CHECKING:
-    from ssl import SSLContext
+from toad.navigation_preparation import ThreadNavigationRequest
+from toad.session_navigation import SessionNavigation
+from toad.version import VersionMonitor
 
 
 class ApplicationStart(OperationKind):

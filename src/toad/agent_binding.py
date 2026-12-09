@@ -6,34 +6,32 @@ from abc import abstractmethod
 from dataclasses import make_dataclass
 from functools import cached_property
 from pathlib import Path
-from typing import ClassVar, TYPE_CHECKING
+from typing import ClassVar
 
-from agent_comms.registry.thread_presentation import ThreadPresentation
 from agent_comms.errors import GoalRefused
+from agent_comms.nominal.field_codec import AcpSessionId, GoalId
+from agent_comms.planning.goal_actions import GoalAction
 from agent_comms.planning.goal_history import RecordedGoalHistory
 from agent_comms.planning.goal_presentation import GoalSnapshot, IdleGoalExecution
-from agent_comms.planning.goals import NoGoal
+from agent_comms.planning.goals import Goal, GoalDeclaration, NoGoal
+from agent_comms.registry.thread_presentation import (
+    ExistingSessionLoadPlan,
+    ThreadPresentation,
+)
 from objectstate import ObjectState
 
-from toad.client.session_disposition import SessionDisposition, UnopenedSessionDisposition
-from toad.client.submission import SubmissionStart
-from toad.client.thread_read import ThreadRead
-from toad.core.link_context_changed import CoreEventStream, Publication
-from toad.goal_controls import GoalSource
 from toad.agent_presentation import AgentPresentation, LocalAgentPresentation
 from toad.client.input_decision import InputAccepted, InputDecision, NoLiveAgent
+from toad.client.session_disposition import (
+    SessionDisposition,
+    UnopenedSessionDisposition,
+)
+from toad.client.submission import SubmissionStart
+from toad.client.thread_read import ThreadRead
 from toad.commit_claims import CommitSource
 from toad.conversation_turn import TurnOwner
-from agent_comms.nominal.field_codec import AcpSessionId
-
-if TYPE_CHECKING:
-    from agent_comms.planning.goal_actions import GoalAction
-    from agent_comms.planning.goals import (
-    Goal,
-    GoalDeclaration,
-)
-    from agent_comms.nominal.field_codec import GoalId
-    from agent_comms.registry.thread_presentation import ExistingSessionLoadPlan
+from toad.core.link_context_changed import CoreEventStream, Publication
+from toad.goal_controls import GoalSource
 
 
 class _UnboundConfigurationSetting:

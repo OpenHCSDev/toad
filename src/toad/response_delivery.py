@@ -3,13 +3,10 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 from agent_comms.messaging.routing import MessageRoute, NoMessageRoute
 from agent_comms.nominal.declared_family import DeclaredFamily
-
-if TYPE_CHECKING:
-    from agent_comms.ui_model.message_category import MessageCategory
+from agent_comms.ui_model.message_category import MessageCategory
 
 
 class ResponseDelivery(DeclaredFamily, affix="Response"):

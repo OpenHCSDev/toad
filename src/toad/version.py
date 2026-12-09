@@ -3,14 +3,12 @@ from __future__ import annotations
 import asyncio
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, NamedTuple
+from typing import NamedTuple
+
+from packaging.version import Version
 
 from toad import get_version
 from toad.work_preparation import ThreadScheduler
-
-if TYPE_CHECKING:
-    from packaging.version import Version
-
 
 VERSION_TOML_URL = "https://www.batrachian.ai/toad.toml"
 

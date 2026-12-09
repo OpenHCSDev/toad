@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from pathlib import Path
-from typing import TYPE_CHECKING
 
-from agent_comms.registry.thread_presentation import ThreadPresentation
+from agent_comms.registry.thread_presentation import (
+    ExistingSessionLoadPlan,
+)
 
 from toad.acp.agent_configuration import AgentConfiguration
 from toad.acp.status import StopReason
@@ -14,12 +15,8 @@ from toad.client.db import DB
 from toad.conversation_turn import NoTurn, TurnOwner
 from toad.core.events import SessionAgentAttached
 from toad.core.link_context_changed import CoreEventStream
-from toad.session_observation import SessionObservation
 from toad.submission_queue import QueueSource
 from toad.surface_binding import SurfaceBinding
-
-if TYPE_CHECKING:
-    from agent_comms.registry.thread_presentation import ExistingSessionLoadPlan
 
 
 class AgentBase(AgentConnection):

@@ -2,33 +2,29 @@
 
 from __future__ import annotations
 
-import asyncio
 from abc import abstractmethod
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable
+from typing import Callable
 
-from toad.client.context_intent import ContextInspectionReader, ContextTreeIntent
 from agent_comms.coordination.work import CoordinationWork
-from agent_comms.coordination.errors import Refused
-from metaclass_registry.mro_dispatch import handles
-from toad.core.context_nodes import ContextNode
-
+from agent_comms.working_memory.working_memory_questions import SpanAnswer
 from formbridge.key_declarations import TextEntryMode
+from metaclass_registry.mro_dispatch import handles
 from textual import on, work
 from textual.containers import Horizontal, Vertical
-
 from textual.events import Mount, Show, Unmount
 from textual.widget import Widget
 from textual.widgets import Input, Static, Tree
 from textual.widgets._tree import TreeNode
 from textual.worker import Worker, WorkerCancelled, get_current_worker
 
+from toad.client.context_intent import ContextInspectionReader, ContextTreeIntent
 from toad.core.context_inspection import (
     DetachedInspection,
     HoldingInspection,
-    InspectionState,
 )
+from toad.core.context_nodes import ContextNode
 from toad.core.events import CoordinationObserved, SessionSelected
 from toad.native_style import AutoHeight, Borderless, FillWidth, MutedText
 from toad.session_scope import SessionScope
@@ -40,10 +36,6 @@ from toad.widgets.process_text_area import ProcessTextArea
 from toad.widgets.side_bar import SideBar, SidebarVisibilityObserver, ThreeRowHeight
 from toad.widgets.thread_identity import ShowsThreadIdentity
 from toad.worker_group import WorkerGroup
-
-if TYPE_CHECKING:
-    from agent_comms.working_memory.working_memory_questions import SpanAnswer
-
 
 # `ContextTreeIntent` is defined in `toad.client.context_intent` so Qt's
 # `QtContextExplorer` and this Textual widget share the per-thread intent store

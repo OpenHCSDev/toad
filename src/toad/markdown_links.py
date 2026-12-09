@@ -8,7 +8,6 @@ from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 from threading import local
-from typing import TYPE_CHECKING
 
 from agent_comms.messaging.display_references import ReferenceContext
 from agent_comms.nominal.declared_family import DeclaredFamily
@@ -16,16 +15,13 @@ from agent_comms.nominal.field_codec import FieldCodec
 from markdown_it import MarkdownIt
 from markdown_it.rules_core import StateCore
 from markdown_it.token import Token
+from textual.widget import Widget
 
-from toad.file_position import FilePosition
 from toad.client.line_blocks import LineLink, LinkHref, OpenReference
+from toad.file_position import FilePosition
 from toad.project_link import ProjectLink
 from toad.project_path_owner import ProjectPathOwner
 from toad.prompt.extract import extract_paths_from_prompt
-
-if TYPE_CHECKING:
-    from textual.widget import Widget
-
 
 # A bare `name.ext` spelling is a path; a number with a unit (`40.1s`, `3.12.0`) or range
 # (`4..5`) never is.

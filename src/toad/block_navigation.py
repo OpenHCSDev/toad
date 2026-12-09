@@ -7,33 +7,34 @@ from collections.abc import Iterable, Sequence
 from functools import cached_property
 from typing import TYPE_CHECKING, Callable, ClassVar, cast
 
-from agent_comms.nominal.declared_family import DeclaredFamily
+from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.read_basis import DisplayCut, NoDisplaySelection
-from agent_comms.ui_model.message_category import MessageCategory, OtherCategory
+from agent_comms.nominal.declared_family import DeclaredFamily
+from agent_comms.ui_model.message_category import (
+    AgentActivityBoundary,
+    MessageCategory,
+    OtherCategory,
+)
+from textual import on
 from textual.app import App
+from textual.events import Mount
 from textual.geometry import Spacing
 from textual.message import Message
+from textual.screen import Screen
 from textual.widget import Widget
 
 from toad.block_content import BlockContent, BlockInteraction
+from toad.client.history_preparation import NewerEnd, OlderEnd, PageEnd
+from toad.client.notification_status import MessageQueueEntry
 from toad.entry_placement import PostedEntry
 from toad.tone_paint import TonePaint
-from toad.client.notification_status import MessageQueueEntry
 from toad.widgets.presentation_window import (
     UNPLACED,
     Placed,
     Unplaced,
     arranged,
 )
-from toad.client.history_preparation import NewerEnd, OlderEnd, PageEnd
 from toad.widgets.transcript_fragments import NO_REST, CursorRest, TranscriptFragment
-from textual.events import Mount
-from textual import on
-
-if TYPE_CHECKING:
-    from agent_comms.messaging.message_reference import MessageReference
-    from agent_comms.ui_model.message_category import AgentActivityBoundary
-    from textual.screen import Screen
 
 
 class CursorDirection(PageEnd, DeclaredFamily, affix="Cursor"):

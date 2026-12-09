@@ -10,8 +10,8 @@ only Qt widgets, reading them, and how a request leaves: back through
 from __future__ import annotations
 
 from abc import abstractmethod
-from typing import TYPE_CHECKING
 
+from agent_comms.installer.harness_install import Harness
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
@@ -22,15 +22,17 @@ from PySide6.QtWidgets import (
 )
 
 from toad.client.connection import CapturedSource
-from toad.client.transfer_forms import ExportFormatInput, ExportScopeInput, ThreadImportForm, TransferForm, WireExportForm
+from toad.client.transfer_forms import (
+    ExportFormatInput,
+    ExportScopeInput,
+    ThreadImportForm,
+    TransferForm,
+    WireExportForm,
+)
 from toad.client.transfers import Transfer, TransferHost
 from toad.qt.menu import QtChoiceBox
 from toad.qt.metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
-
-if TYPE_CHECKING:
-    from agent_comms.installer.harness_install import Harness
-
 
 
 def _line(text: str = "", placeholder: str = "") -> QLineEdit:

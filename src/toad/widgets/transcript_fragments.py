@@ -9,22 +9,35 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from functools import cached_property
-from typing import TYPE_CHECKING
+
+from textual.widget import Widget
 
 from toad.client.fragment_parts import Shown
 from toad.client.fragments import CursorRest
 from toad.client.line_blocks import LineBlock
 from toad.client.transcript_fragments import (
     BusMessageFragment as _BusMessageFragment,
+)
+from toad.client.transcript_fragments import (
     ContextTranscriptFragment as _ContextTranscriptFragment,
+)
+from toad.client.transcript_fragments import (
     FragmentClasses,
-    FragmentLineConsumer,
     FragmentPlan,
-    RenderBudget,
+)
+from toad.client.transcript_fragments import (
     SentMessageFragment as _SentMessageFragment,
+)
+from toad.client.transcript_fragments import (
     SessionTextFragment as _SessionTextFragment,
+)
+from toad.client.transcript_fragments import (
     ThinkingTranscriptFragment as _ThinkingTranscriptFragment,
+)
+from toad.client.transcript_fragments import (
     ToolTranscriptFragment as _ToolTranscriptFragment,
+)
+from toad.client.transcript_fragments import (
     TranscriptFragment as _TranscriptFragment,
 )
 from toad.menus import MenuCommand
@@ -42,10 +55,6 @@ from toad.widgets.transcript_lines import (
     TranscriptLinesRenderTask,
     link_place,
 )
-
-
-if TYPE_CHECKING:
-    from textual.widget import Widget
 
 
 class TextualCursorRest(CursorRest):
