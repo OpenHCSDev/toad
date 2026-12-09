@@ -3,20 +3,17 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from agent_comms.ui_model.status import ThreadStatusModel
 
-from toad.client.subscribers import CoreObserver, ThreadCallbackSubscription
 from toad.client.branch_source import BranchSource, NoBranchSource, ThreadBranchSource
+from toad.client.subscribers import CoreObserver, ThreadCallbackSubscription
 from toad.conversation_turn import ConversationTurn
 from toad.core.events import ThreadRowsChanged
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
 
 
 class ActivityView:

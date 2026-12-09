@@ -9,19 +9,16 @@ come from each backend. `FragmentSpan` still inherits `BlockSpan` from
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterator
 from dataclasses import dataclass, field
 from itertools import accumulate
-from typing import TYPE_CHECKING, ClassVar
 
 from agent_comms.nominal.fold import Absorbs, Accumulates, Fold
+from textual.widget import Widget
 
 from toad.block_navigation import FragmentBlockCursor
 from toad.client.fragment_parts import FragmentKey
 from toad.client.reader_position import (
     FragmentLocation,
-    FragmentPosition,
-    ReaderPosition,
     UnloadedFragment,
 )
 from toad.message_rows import RecordedMessageClock
@@ -37,10 +34,6 @@ class TranscriptLaidOutRow(ABC):
 
     __slots__ = ()
     slot: int
-
-
-if TYPE_CHECKING:
-    from textual.widget import Widget
 
 
 @dataclass(frozen=True)

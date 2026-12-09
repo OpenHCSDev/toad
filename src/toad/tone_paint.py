@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
 from textual._paint_state import PaintLayer
 from textual.color import TRANSPARENT, Color
+from textual.css.styles import StylesBase
 from textual.widget import Widget
-from ui_theme.scheme import AlternateRowToneColour, BackgroundColour, SidebarToneColour, ThemeColour
-
-if TYPE_CHECKING:
-    from textual.css.styles import StylesBase
+from ui_theme.scheme import (
+    AlternateRowToneColour,
+    BackgroundColour,
+    SidebarToneColour,
+    ThemeColour,
+)
 
 
 class ToneLayer(PaintLayer):

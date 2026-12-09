@@ -4,13 +4,11 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from agent_comms.projects.checkouts import Checkout
-from toad.core.link_context_changed import LinkContextChanged
+from textual.widget import Widget
 
-if TYPE_CHECKING:
-    from textual.widget import Widget
+from toad.core.link_context_changed import LinkContextChanged
 
 
 class ProjectPathOwner:

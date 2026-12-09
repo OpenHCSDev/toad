@@ -5,19 +5,17 @@ from __future__ import annotations
 from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
 
 from agent_comms.execution.turn_lease import NoTurn as IdleTurn
 from agent_comms.execution.turn_lease import TurnState
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.registry.activity import ActivityState
 from agent_comms.ui_model.status import ThreadStatusModel
+from textual.widget import Widget
+
 from toad.client.block_claim import block_claim
 from toad.core.link_context_changed import Publication
 from toad.turn_presentation import TurnPresentation
-
-if TYPE_CHECKING:
-    from textual.widget import Widget
 
 
 class TurnOwner(DeclaredFamily, affix="Turn"):
