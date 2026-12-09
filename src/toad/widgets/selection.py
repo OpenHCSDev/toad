@@ -56,9 +56,9 @@ class ViewLabel(NameWave, Animated[Band], Static):
     def stop_wave(self) -> None:
         self.stop_effect(self.name_wave)
 
-    def wave_cells(self) -> tuple[int, int] | None:
+    def wave_cells(self) -> tuple[tuple[int, int], ...] | None:
         """The wave's cells in this terminal row."""
-        return self.band_cells(self.effect_frame(self.name_wave), self.size.width)
+        return self.band_spans(self.effect_frame(self.name_wave), self.size.width)
 
     def repaint_wave(self) -> None:
         """Paint the rows this view's name occupies."""

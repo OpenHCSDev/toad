@@ -15,8 +15,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from ui_theme.clock import AnimationClock
-from ui_theme.effects import Amount, Effect, Fade, Glide, Mix, Motion, NEW_TEXT, TextFade
-from ui_theme.scheme import ThemeColour
+from typing import Any
+
+from ui_theme.backend import Backend
+from ui_theme.effects import Amount, Band, Effect, Fade, Glide, Mix, Motion, NEW_TEXT, TextFade
+from ui_theme.scheme import AccentColour, ThemeColour
 
 _TAB_DURATION = 0.15
 TAB_OPEN = Glide(Amount, 0.0, 1.0, _TAB_DURATION)
@@ -97,6 +100,47 @@ class Cascade(TextFade):
 
 # Arriving transcript rows: the new-text fade, started row after row across 0.4 s.
 ARRIVAL = Cascade(NEW_TEXT, span=0.4)
+
+
+@dataclass(frozen=True)
+class CirculatingBand(Band):
+    """A band that leaves the line's end and comes back in at its start in the same frame, so
+    some of it is always on the line. `end` past 1 is the part already back at the start."""
+
+    def pieces(self) -> tuple[Band, Band]:
+        """The band as plain bands on the line: what is still before the end, then what has
+        come back at the start (empty until the band reaches the end)."""
+        return (Band(self.colour, self.start, min(self.end, 1.0)),
+                Band(self.colour, 0.0, max(0.0, self.end - 1.0)))
+
+    def paint(self, backend: Backend[Any, Any, Any, Any], target: Any) -> Any:
+        for piece in self.pieces():
+            target = piece.paint(backend, target)
+        return target
+
+
+@dataclass(frozen=True)
+class CirculatingSweep(Motion[CirculatingBand]):
+    """A band of `colour` going round a line once per `period`, never leaving it: a busy
+    indicator a glance can never miss. Tristan, 2026-12-09: the glow that went off the end and
+    came back left a moment with no indicator at all."""
+
+    colour: type[ThemeColour]
+    width: float
+    period: float
+    duration: float | None = None
+
+    def frame(self, elapsed: float) -> CirculatingBand:
+        start = self.phase(elapsed, self.period)
+        return CirculatingBand(self.colour, start, start + self.width)
+
+    @property
+    def final(self) -> CirculatingBand:
+        """Animation off, or nothing happening: no band, and the text as it is."""
+        return CirculatingBand(self.colour, 0.0, 0.0)
+
+
+NAME_WAVE = CirculatingSweep(AccentColour, width=0.34, period=1.4)
 
 
 @dataclass(frozen=True)

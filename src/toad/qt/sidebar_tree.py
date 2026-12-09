@@ -161,7 +161,7 @@ class SidebarItem(DetailedLine, PaintedRowTone, QTreeWidgetItem):
     def expansion_changed(self, expanded: bool) -> None:
         """Record a user's expand/collapse choice when this line persists its tree state."""
 
-    def wave_span(self) -> tuple[int, int] | None:
+    def wave_span(self) -> tuple[tuple[int, int], ...] | None:
         """The title characters the name wave covers now; None for a line that is not
         waving (`ConversationRow` waves while its thread works)."""
         return None
@@ -326,12 +326,12 @@ class WavingItem(QtClockedWave, SidebarItem):
             if not rect.isEmpty():
                 tree.viewport().update(rect)
 
-    def wave_cells(self) -> tuple[int, int] | None:
+    def wave_cells(self) -> tuple[tuple[int, int], ...] | None:
         """The band's cells over the line's width in cells, as Textual's row paints it."""
         tree = self.treeWidget()
         if tree is None:
             return None
-        return self.band_cells(self.wave_frame(), tree.line_width(self) // tree.char_width())
+        return self.band_spans(self.wave_frame(), tree.line_width(self) // tree.char_width())
 
 
 class ConversationRow(WavingItem, TargetLine, OpensExpandedItem):
@@ -530,7 +530,7 @@ class ChannelLine(HeaderLine, ChannelEntry):
     def narrows_members(self) -> bool:
         return self.isExpanded()
 
-    def wave_cells(self) -> tuple[int, int] | None:
+    def wave_cells(self) -> tuple[tuple[int, int], ...] | None:
         """Channel headers do not run a name wave."""
         return None
 

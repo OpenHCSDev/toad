@@ -15,9 +15,9 @@ from abc import ABC, abstractmethod
 
 from typing import ClassVar
 
-from ui_theme.effects import NAME_WAVE, TAB_WIPE, Band, Effect
+from ui_theme.effects import TAB_WIPE, Band, Effect
 
-from toad.motion import TAB_MARQUEE, MarqueeSweep
+from toad.motion import NAME_WAVE, TAB_MARQUEE, CirculatingBand, MarqueeSweep
 
 
 class PaintedRowTone:
@@ -37,28 +37,34 @@ class BandCells:
         end = max(start, min(width, round(band.end * width)))
         return start, end
 
+    @classmethod
+    def band_spans(cls, band: CirculatingBand, width: int) -> tuple[tuple[int, int], ...]:
+        """The cells each piece of a band going round the line covers: one span, or two while
+        it wraps from the end back to the start. Pieces that cover no cell are left out."""
+        return tuple(span for piece in band.pieces() if (span := cls.band_cells(piece, width))[0] < span[1])
+
 
 class NameWave(BandCells):
     """A line that waves through its name while its thread works. A plain parent: each
     frontend's line says how its effect runs (`wave_running`, `start_wave`, `stop_wave`)
     and paints the frame it reads."""
 
-    name_wave: ClassVar[Effect[Band]] = NAME_WAVE
-    painted_span: tuple[int, int] | None = None  # the band's cells as the line last drew them
+    name_wave: ClassVar[Effect[CirculatingBand]] = NAME_WAVE
+    painted_span: tuple[tuple[int, int], ...] | None = None  # the band's cells as the line last drew them
 
-    def wave_moved(self, span: tuple[int, int] | None) -> bool:
+    def wave_moved(self, span: tuple[tuple[int, int], ...] | None) -> bool:
         """Whether a frame's band covers other cells than the line last drew. The band is
         drawn in whole cells, so a frame that leaves it on the same cells would paint the same
         line: on a busy bus about 40% of 660 sidebar row frames a second did (`qt_drive idle`)."""
         moved, self.painted_span = span != self.painted_span, span
         return moved
 
-    def wave_span(self) -> tuple[int, int] | None:
+    def wave_span(self) -> tuple[tuple[int, int], ...] | None:
         """The band's cells over this line now, or none while it does not wave. (Each line
         wrote the idle check itself, three times; a line answers only its cells.)"""
         return self.wave_cells() if self.wave_running() else None
 
-    def wave_cells(self) -> tuple[int, int] | None:
+    def wave_cells(self) -> tuple[tuple[int, int], ...] | None:
         """The band's cells over this line while its wave runs, or none when it has no place
         to draw them (a line whose tree is gone)."""
         raise NotImplementedError
