@@ -99,6 +99,10 @@ class NameWave(BandCells):
         """The whole name is bold while the wave runs."""
         return self.wave_running()
 
+    def present(self, *args, **kwargs):
+        """Present fresh source state into this waving line."""
+        raise NotImplementedError
+
 
 class TitleMarquee(ABC):
     """Shared banner-scroll state for overflowing tab titles. Runs on the frontend's

@@ -65,6 +65,16 @@ class QtCallbackHintTarget(HintTarget):
 class QtHintTargetSource(HintTargetSource):
     """Mixin for Qt controls that expose primary and/or contextual Vimium hint targets."""
 
+    _bound_app: object = None
+
+    @property
+    def app(self) -> object:
+        return self._bound_app
+
+    @app.setter
+    def app(self, value: object) -> None:
+        self._bound_app = value
+
     @staticmethod
     def hint_anchor(widget: QWidget, host: QWidget, local: QPoint | None = None) -> tuple[int, int]:
         point = QPoint(2, 2) if local is None else local

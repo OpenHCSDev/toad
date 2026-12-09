@@ -56,10 +56,17 @@ class StyledRows(RestylesOnTheme, LinkedRows, ToadNode, Widget):
     RESTYLE_INTERVAL = 0.25
     _styled: BlockLines = NoStyledLines()
     _render_worker: Worker[None] | NoWorker = NoWorker()
+    _styled_content: object = None
 
     @abstractmethod
     def styled_blocks(self) -> tuple[LineBlock, ...]:
         """The semantic rows the next render styles."""
+
+    def update(self, content: object) -> None:
+        """Replace the content; its rows arrive with the next render, without blocking."""
+        if content != self._styled_content:
+            self._styled_content = content
+            self.restyle()
 
     def layout_extent(self, lines: Lines) -> tuple[int, ...]:
         """Dimensions these rows own in their parent's layout."""

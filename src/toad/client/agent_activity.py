@@ -16,7 +16,7 @@ from toad.client.line_blocks import (
     ToggleDetails,
     ToolOutputRole,
 )
-from toad.client.structured_context import ThinkingPart
+from toad.client.structured_parts import ThinkingPart
 
 
 class AgentActivityPresentation:

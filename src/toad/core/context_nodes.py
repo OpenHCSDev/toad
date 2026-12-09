@@ -27,13 +27,15 @@ from agent_comms.pi_payloads import (
 from agent_comms.working_memory.working_memory_questions import SpanAnswer
 from metaclass_registry.mro_dispatch import handles
 from toad.client.structured_context import (
+    format_structured_detail,
+    parse_context_sections,
+)
+from toad.client.structured_parts import (
     AnswerPart,
     StructuredPart,
     ThinkingPart,
     ToolCallPart,
     compact_preview,
-    format_structured_detail,
-    parse_context_sections,
 )
 from toad.core.projection import MroProjection
 

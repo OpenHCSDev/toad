@@ -31,6 +31,7 @@ from toad.client.fragment_parts import (
     PartPosition,
     Shown,
 )
+from toad.client.structured_parts import compact_preview
 
 from formbridge.forms.declared_fields import DeclaredViews
 from metaclass_registry.mro_dispatch import handles
@@ -47,7 +48,6 @@ from toad.client.line_blocks import (
 )
 from toad.client.notification_status import MessageQueueEntry
 from toad.client.message_file_links import MessageFileLink
-from toad.client.structured_context import compact_preview
 from toad.commit_claims import CommitClaim
 from toad.core.projection import MroProjection
 from toad.message_rows import MessageRow

@@ -837,7 +837,7 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
         self.update_modes()
         self.model_switcher.configuration_changed()
 
-    def ask(self, ask: Ask) -> None:
+    def enqueue_ask(self, ask: Ask) -> None:
         """Replace the textarea prompt with a menu of options.
 
         Args:
@@ -856,7 +856,7 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
                 pending for pending in self.ask_queue if pending is not ask
             ]
 
-    def open_dialog(self, spec, callback=None) -> None:
+    def present_dialog(self, spec, callback=None) -> None:
         """Replace the text editor with a structured interactive dialog until answered."""
         def _done(outcome) -> None:
             self.query_one(TextPrompt).display = self._ask is None

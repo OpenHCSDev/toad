@@ -20,9 +20,12 @@ class LineMarkdown(SelectsSource, AtomicBlock, AutoHeight, StyledRows, Reference
     def __init__(self, text: str = "", *, role: type[LineRole] = TextRole,
                  bar: type[LineRole] = NoBar, body: type[Body] = MarkdownBody) -> None:
         super().__init__()
-        self.text = text
+        self._styled_content = text
         self.role, self.bar, self.body_type = role, bar, body
 
+    @property
+    def text(self) -> str:
+        return self._styled_content
 
     def line_blocks(self, text: str) -> tuple[LineBlock, ...]:
         """Semantic rows for this text; subclasses may add a final row."""
@@ -37,12 +40,6 @@ class LineMarkdown(SelectsSource, AtomicBlock, AutoHeight, StyledRows, Reference
 
     def get_clipboard_text(self) -> str:
         return self.text
-
-    def update(self, text: str) -> None:
-        """Replace the text; its rows arrive with the next render, without blocking."""
-        if text != self.text:
-            self.text = text
-            self.restyle()
 
     def append(self, text: str) -> None:
         self.update(self.text + text)

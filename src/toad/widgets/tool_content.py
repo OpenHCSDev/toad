@@ -26,7 +26,11 @@ class ToolContent(
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.blocks: tuple[LineBlock, ...] = ()
+        self._styled_content: tuple[LineBlock, ...] = ()
+
+    @property
+    def blocks(self) -> tuple[LineBlock, ...]:
+        return self._styled_content
 
     def layout_extent(self, lines: Lines) -> tuple[int, ...]:
         """Horizontal tool output owns its scrollable width as well as its height."""
@@ -34,11 +38,6 @@ class ToolContent(
 
     def styled_blocks(self) -> tuple[LineBlock, ...]:
         return self.blocks
-
-    def update(self, blocks: tuple[LineBlock, ...]) -> None:
-        if blocks != self.blocks:
-            self.blocks = blocks
-            self.restyle()
 
     def painted_row(self, strip: Strip, y: int) -> Strip:
         return selection_painted(self, strip, y)
