@@ -84,6 +84,8 @@ from toad.setting_choices import UnreadCount
 from toad.sidebar_changes import AllSidebarRows, SidebarChange
 from toad.sidebar_contracts import ChannelGroupRows, FindsOpenViews, NavigationRefresh
 from toad.sidebar_rows import (
+    AGELESS,
+    AgedSince,
     ChannelLineText,
     ChannelRowFace,
     ThreadLineText,
@@ -1206,9 +1208,11 @@ class QtChannelGroup(ChannelGroupRows, TreeItemRows[str]):
         if thread is None:
             return
         channel = shown.channels.rows.get(self.name)
-        row.present_thread(thread, pinned=channel is not None and key in channel.pinned_members,
+        pinned, age = ((key in channel.pinned_members, AgedSince(channel.member_since[key]))
+                       if channel is not None else (False, AGELESS))
+        row.present_thread(thread, pinned=pinned,
                            action_status=self.sidebar.window.thread_actions.pending.get(key, ""),
-                           counts=self.sidebar.window.settings.sidebar.unread_counts)
+                           counts=self.sidebar.window.settings.sidebar.unread_counts, age=age)
 
     @property
     def parent(self) -> ConversationRow:

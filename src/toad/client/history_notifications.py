@@ -4,11 +4,14 @@ Every frontend's history subscribes for the messages it shows and redraws their 
 from what Core answers; the frontend says where its rows are and how its work runs.
 """
 
+import asyncio
+import time
 from abc import abstractmethod
 from collections.abc import Awaitable, Iterable, Iterator
 from dataclasses import replace
 from functools import partial
 from itertools import chain
+from typing import ClassVar
 
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.notification_reads import LiveNotificationRead
@@ -62,7 +65,37 @@ class HistoryNotifications(NotificationSubscriber):
     while the same messages are visible and no rows were published since, the read it would
     build is the one already shown, so it is not built again."""
 
+    ages_kept = False
+    """Whether the loop rewording headers' ages ("5 min ago") is running for this view."""
+
+    age_wake: ClassVar[float] = 60.0
+    """The longest the age loop sleeps, so a newly drawn header is worded within a minute."""
+
+    def keep_ages(self) -> None:
+        if self.can_draw_on_screen and not self.ages_kept:
+            self.ages_kept = True
+            asyncio.ensure_future(self._keep_ages())
+
+    async def _keep_ages(self) -> None:
+        """Sleep until the soonest drawn header's wording goes stale, then redraw just the
+        fragments whose wording changed, through the same path a receipt answer takes."""
+        try:
+            while self.can_draw_on_screen:
+                targets = self.notification_targets()
+                soonest = min((fragment.age_changes_at for target in targets
+                               for fragment in target.fragments_in_range), default=float("inf"))
+                await asyncio.sleep(min(self.age_wake, max(0.0, soonest - time.time())) + 0.05)
+                now = time.time()
+                for target in self.notification_targets():
+                    changes = [(fragment, replace(fragment.shown, read_at=now))
+                               for fragment in target.fragments_in_range if fragment.age_changes_at <= now]
+                    if changes:
+                        await target._show(changes)
+        finally:
+            self.ages_kept = False
+
     def check_notifications(self) -> None:
+        self.keep_ages()
         fragments = self.notification_targets() if self.can_draw_on_screen else ()
         references = tuple(dict.fromkeys(
             reference for fragment in fragments for reference in fragment.notification_references))

@@ -410,7 +410,7 @@ class RichLineRenderer(LineBlockPainter[None]):
 
     @handles(Divider)
     def divider(self, block: Divider) -> None:
-        groups = DIVIDER_TIME.project_value(block.timestamp, block.spans, CellRoom(self.width))
+        groups = DIVIDER_TIME.project_value(block.timestamp, block.spans, CellRoom(self.width), block.age)
         rule, bold = self.theme.style(block.role), Style(bold=True)
         rule_clickable = rule + LINK_STYLE.project_value(block.rule_link)
         # Fit actual content, not a guessed phone width. Each semantic span and

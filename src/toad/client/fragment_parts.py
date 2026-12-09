@@ -1,3 +1,4 @@
+import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field, replace
 from typing import ClassVar
@@ -32,6 +33,9 @@ class Shown(ShownFragment):
 
     details_open: bool = False
     collapsed: bool = False
+    read_at: float = field(default_factory=time.time)
+    """The clock reading its headers' ages are worded at; moving it on redraws only the
+    fragments whose wording changed."""
 
     @property
     def layout_shape(self) -> tuple[object, ...]:

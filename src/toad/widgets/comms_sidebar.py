@@ -20,8 +20,11 @@ from abc import abstractmethod
 from agent_comms.messaging.display_order import ThreadSort
 from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel, ThreadRowModel
 from toad.sidebar_rows import (
+    AGELESS,
+    AgedSince,
     ChannelLineText,
     ChannelRowFace,
+    RowAge,
     ThreadLineText,
     ThreadRowFace,
 )
@@ -181,7 +184,8 @@ class ChannelGroup(ChannelGroupRows, SidebarGroup["ThreadRow"]):
         """Paint one member row from its current model row."""
         sidebar = self.sidebar
         channel = self.channel
-        view.show(sidebar.model_state.shown.threads.rows[name], pinned=name in channel.pinned_members)
+        view.show(sidebar.model_state.shown.threads.rows[name], pinned=name in channel.pinned_members,
+                  age=AgedSince(channel.member_since[name]))
 
     def accepts_members(self) -> bool:
         """Attached groups may outlive the model while their sidebar is hidden."""
@@ -233,6 +237,7 @@ class ThreadStatusRow(
         self.thread_row: ThreadRowModel | None = None
         self.pinned = False
         self.action_status: str = ""
+        self.age_text: str = ""
 
     @property
     def busy(self) -> bool:
@@ -246,19 +251,21 @@ class ThreadStatusRow(
             return ""
         return self.line_text.detail
 
-    def show(self, row: ThreadRowModel, *, pinned: bool = False) -> None:
-        """Render the model with this app's pin and pending action."""
+    def show(self, row: ThreadRowModel, *, pinned: bool = False, age: RowAge = AGELESS) -> None:
+        """Render the model with this app's pin and pending action, after its age in the list."""
         app = self.app
         row = app.session_navigation.thread_row(row)
         action_status = app.thread_actions.pending.get(row.name, "")
-        if (row, pinned, action_status) == (self.thread_row, self.pinned, self.action_status):
+        # The age's wording, not its instant: a row repaints when "1h" becomes "2h".
+        shown = (row, pinned, action_status, age.before(""))
+        if shown == (self.thread_row, self.pinned, self.action_status, self.age_text):
             return
         previous = self.thread_row
-        self.thread_row, self.pinned, self.action_status = row, pinned, action_status
+        self.thread_row, self.pinned, self.action_status, self.age_text = shown
         # The drawn row knows the thread's birth: opening it asks Core nothing first.
         self.target = KnownThreadTarget(row.name, row.incarnation)
         self.present_thread(row, pinned=pinned, action_status=action_status,
-                            counts=app.settings.sidebar.unread_counts)
+                            counts=app.settings.sidebar.unread_counts, age=age)
         if self.is_mounted and previous is not None and (
                 previous.status.is_working() != row.status.is_working() or previous.unread != row.unread):
             self.run_effect(NEW_MESSAGE)

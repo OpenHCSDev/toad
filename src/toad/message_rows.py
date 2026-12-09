@@ -36,6 +36,7 @@ from toad.core.projection import MroProjection
 from toad.inline_spans import inline_spans
 from toad.client.line_blocks import (
     Divider,
+    HeaderAge,
     IncomingRole,
     LineBlock,
     LineLink,
@@ -120,13 +121,13 @@ class DividerTime(MroProjection[tuple[tuple[Span, ...], ...]]):
     on one line; an unrecorded one shows none. Each group is one line of the divider."""
 
     @handles(RecordedEventTime)
-    def recorded(self, time: RecordedEventTime, spans: tuple[Span, ...], room: LineRoom):
-        shown = RecordedMessageClock(time.at).display()[0]
+    def recorded(self, time: RecordedEventTime, spans: tuple[Span, ...], room: LineRoom, age: HeaderAge):
+        shown = age.worded(RecordedMessageClock(time.at).display()[0])
         timed = (*spans, Span(f" · {shown}"))
         return (timed,) if room.fits(timed) else (spans, (Span(shown),))
 
     @handles(UnrecordedEventTime)
-    def unrecorded(self, time: UnrecordedEventTime, spans: tuple[Span, ...], room: LineRoom):
+    def unrecorded(self, time: UnrecordedEventTime, spans: tuple[Span, ...], room: LineRoom, age: HeaderAge):
         return (spans,)
 
 

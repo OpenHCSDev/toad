@@ -11,10 +11,12 @@ clashes with one.
 
 from __future__ import annotations
 
-from abc import abstractmethod
+import time
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import ClassVar
 
+from agent_comms.storage.elapsed import Elapsed
 from agent_comms.ui_model.sidebar import ChannelRowModel, ThreadRowModel
 from ui_theme.scheme import AlternateRowToneColour, SidebarToneColour, ThemeColour
 
@@ -41,6 +43,35 @@ class ThreadLineText:
         return DetailedLine.status_prefix(self.badge) + self.pin
 
 
+class RowAge(ABC):
+    """How long ago a thread's row last moved on its list's sort clock, said before its detail."""
+
+    @abstractmethod
+    def before(self, detail: str) -> str: ...
+
+
+class Ageless(RowAge):
+    """A row in a list with no sort clock: its detail alone."""
+
+    def before(self, detail: str) -> str:
+        return detail
+
+
+@dataclass(frozen=True)
+class AgedSince(RowAge):
+    """A row in a channel: its age on the channel's own sort clock (created, activity or sent),
+    so the age follows the sort the reader picked."""
+
+    at: float
+
+    def before(self, detail: str) -> str:
+        age = Elapsed.between(self.at, time.time()).compact()
+        return f"{age} · {detail}" if detail else age
+
+
+AGELESS = Ageless()
+
+
 class ThreadRowFace:
     """A thread's line in a sidebar list."""
 
@@ -50,13 +81,13 @@ class ThreadRowFace:
     )
 
     def present_thread(self, row: ThreadRowModel, *, pinned: bool, action_status: str = "",
-                       counts: type[UnreadCount]) -> None:
+                       counts: type[UnreadCount], age: RowAge = AGELESS) -> None:
         """`counts` is the reader's unread-count setting, which says how the badge reads."""
         self.show_thread_text(ThreadLineText(
             badge=counts.badge(row.unread),
             pin="* " if pinned else "",
             name=row.label,
-            detail=action_status or row.summary,
+            detail=age.before(action_status or row.summary),
             tooltip=row.tooltip(pinned=pinned, pending_detail=action_status or None),
             busy=bool(action_status) or row.status.is_working(),
         ))
