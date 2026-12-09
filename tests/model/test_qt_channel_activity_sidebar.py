@@ -68,7 +68,6 @@ def _channel_row(name: str, members: tuple[str, ...], *, working: int = 0) -> Ch
         members=members,
         pinned_members=frozenset(),
         order=LastActivityThreadSort,
-        listed=not name.startswith("##"),
     )
 
 
@@ -92,6 +91,9 @@ def test_channel_activity_sidebar_reuses_sidebar_tree_for_selected_channel(monke
     class _Waiting(type(sidebar_model.observation)):
         def require_snapshot(self):
             return statuses
+
+        def listed_channel_names(self):
+            return ("#comms", "#other")
 
     sidebar_model.observation = _Waiting()
 
