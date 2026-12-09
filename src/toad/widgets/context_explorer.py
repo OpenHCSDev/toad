@@ -287,7 +287,7 @@ class ContextReadFull(SelectedSourceButton):
             await explorer.show_detail(model).wait()
         except WorkerCancelled:
             return
-        if not explorer.selected(model):
+        if not explorer.is_selected(model):
             return
         detail = explorer.query_one(ProcessTextArea)
         self.screen.maximize(detail, container=False)
@@ -298,7 +298,7 @@ class ContextCopy(SelectedSourceButton):
     @work(group="context-copy", exclusive=True)
     async def apply(self, explorer: ContextExplorer, model: ContextNode) -> None:
         detail = await model.read()
-        if explorer.selected(model):
+        if explorer.is_selected(model):
             self.app.copy_to_clipboard(detail)
             self.notify("Complete selected public text and source copied")
 
@@ -318,11 +318,11 @@ class ContextCorrect(SelectedSourceButton):
 
     @work(group="context-correction", exclusive=True)
     async def _correct(self, explorer: ContextExplorer, model: ContextNode, answer: type[SpanAnswer]) -> None:
-        if not explorer.selected(model):
+        if not explorer.is_selected(model):
             return
         worktree = explorer.query_ancestor(SessionScope).project_root
         await model.correct(answer, worktree)
-        if explorer.selected(model):
+        if explorer.is_selected(model):
             self.notify("Original human correction recorded")
             explorer.read()
 
@@ -608,20 +608,20 @@ class ContextExplorer(
             self.intent.selected = event.node.data
             self.show_detail(event.node.data)
 
-    def selected(self, model):
+    def is_selected(self, model):
         return self.query_one(ContextTree).selected(model) if self.is_attached else False
 
     @ContextDetailWork.work
     async def show_detail(self, model: ContextNode) -> None:
         # Publication belongs to this exact selected original tree model, not
         # a reusable string key shared by another thread or context snapshot.
-        if not self.selected(model):
+        if not self.is_selected(model):
             return
         area = self.query_one(ProcessTextArea)
         # A read borrows the native document; it does not replace the reader's
         # selection and scroll with a temporary one-line document.
         detail = await model.read()
-        if self.selected(model):
+        if self.is_selected(model):
             # A new authenticated node may supply identical displayed text.
             # Its source is still read above; unchanged native answers need
             # neither document reconstruction nor a cursor/reader reset.

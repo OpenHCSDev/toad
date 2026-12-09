@@ -31,6 +31,7 @@ from textual.widgets import LoadingIndicator
 from textual.widgets._footer import KeyGroup
 from textual.widgets.markdown import Markdown
 
+from toad import paths
 from toad.keymap import KeyInvocationId, report_broken_keymap
 from toad.screen_width import ScreenWidth
 from toad.app_core import CorePrewarm
@@ -528,6 +529,32 @@ class ToadApp(DeclaredWidgetActions, WorkspaceSessionShutdown, WorkspaceHost, Cl
     def follow_line_renderer(self) -> None:
         self.colours.refresh_line_renderer()
         self.theme_changed_signal.publish(self.current_theme)
+
+    @staticmethod
+    def save_terminal_failure(error: BaseException) -> None:
+        """Keep the terminal failure in the existing diagnostic directory."""
+        try:
+            path = paths.save_error(error, "Terminal_crash")
+        except OSError as log_error:
+            print(f"Unable to save terminal traceback: {log_error}", file=sys.stderr)
+        else:
+            print(f"Terminal traceback saved: {path}", file=sys.stderr)
+
+    def run_terminal(self) -> None:
+        """Run in the terminal, saving the failure that ended the run: one that escaped, and
+        the one Textual retained, which is saved even when closing the app then raised its own
+        error or was interrupted."""
+        try:
+            self.run()
+        except Exception as error:
+            self.save_terminal_failure(error)
+            raise
+        finally:
+            if self._exception is not None:
+                self.save_terminal_failure(self._exception)
+        if self._exception is not None:
+            raise SystemExit(self.return_code or 1)
+        self.return_value.finish()
 
 
 # Screens that declare keys but open lazily: loaded with the app, after it (they import from

@@ -72,10 +72,6 @@ class GoalDetails(SourceModal):
         return self.view
 
     @property
-    def goal_display(self):
-        return self.view.goal_display
-
-    @property
     def execution(self):
         return self.view.goal_execution
 
@@ -110,7 +106,7 @@ class GoalDetails(SourceModal):
         widget = self.query_one_optional(CurrentHeading)
         if widget is None:
             return
-        state = self.goal_display
+        state = self.view.goal_display
         goal = state.snapshot
         heading = state.details_heading(self.execution)
         widget.update(heading)
