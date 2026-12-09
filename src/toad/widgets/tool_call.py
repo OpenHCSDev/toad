@@ -1,4 +1,4 @@
-from toad.block_navigation import CategorizedBlock, ConversationBlock
+from toad.block_navigation import CategorizedBlock, ConversationBlock, ConversationSurface
 
 from agent_comms.ui_model.message_category import ToolCategory
 from typing import Iterable
@@ -30,7 +30,6 @@ from toad.widgets.message_divider import ConversationLineBlock
 from toad.widgets.tool_content import ToolContent
 from toad.app_node import ToadNode
 from toad.native_style import PointerCursor, RightMargin
-from toad.widgets.conversation import Conversation
 from textual import on
 
 
@@ -164,7 +163,7 @@ class ToolCall(ConversationBlock, SnapshotPresentation, CategorizedBlock, contai
         self.expanded = expanded
 
         try:
-            conversation = self.query_ancestor(Conversation)
+            conversation = self.query_ancestor(ConversationSurface)
         except NoMatches:
             return
         tool_id = self.current_status.call.tool_call_id
@@ -187,7 +186,7 @@ class ToolCall(ConversationBlock, SnapshotPresentation, CategorizedBlock, contai
     def on_mount(self) -> None:
 
         try:
-            conversation = self.query_ancestor(Conversation)
+            conversation = self.query_ancestor(ConversationSurface)
         except NoMatches:
             pass
         else:
@@ -241,7 +240,7 @@ class ToolCall(ConversationBlock, SnapshotPresentation, CategorizedBlock, contai
             pass
 
         try:
-            conversation = self.query_ancestor(Conversation)
+            conversation = self.query_ancestor(ConversationSurface)
         except NoMatches:
             pass
         else:

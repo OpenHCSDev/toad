@@ -79,7 +79,7 @@ class ContextInspectionReader(PanelSource):
 
     def inspect_identity(self, identity: SessionIdentity) -> None:
         """A new thread starts its own inspection."""
-        self.state = identity.inspection_state()
+        self.state = InspectionState.for_identity(identity)
 
     def observe_revision(self, revision) -> InspectionState:
         """Mark the coordination revision this read observes; returns the state before it."""

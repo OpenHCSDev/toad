@@ -26,7 +26,6 @@ from agent_comms.messaging.delivery_failure import delivery_failure
 from agent_comms.messaging.message_files import FileUpload
 from agent_comms.messaging.message_reference import MessageReference
 
-from toad.client.application import ClientApplication
 from toad.client.connection import Observing
 from toad.client.input_decision import InputAccepted, InputDecision, InputRefused
 from toad.client.line_blocks import MutedRole, Span
@@ -53,7 +52,7 @@ class SubmissionView(TakesInputContract):
     """What a submission asks of the view it was typed in. Each toolkit's conversation view
     answers it; the shared submissions never touch a widget."""
 
-    app: ClientApplication
+    app: object
 
     @staticmethod
     def refusal_notice(description: str) -> str:

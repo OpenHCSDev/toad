@@ -23,7 +23,7 @@ from agent_comms.registry.thread_identity import ThreadIncarnation
 
 from toad.client.connection import Observing
 from toad.client.referenced_core import LIVE_REGISTRY_READ, PrefetchedRegistryRead, RegistryRead
-from toad.constants import ALL_COMMS_TARGET
+from toad.constants import ALL_COMMS_TARGET, WELCOME
 from toad.client.conversation import (
     ChannelConversation,
     ConversationKind,
@@ -275,3 +275,41 @@ def channel_target(name: str) -> NavigationTarget:
         case PersonalChannelTarget():
             return PersonalTarget(name)
     return ChannelTarget(name)
+
+
+class ThreadViewNavigation:
+    """A view showing one thread navigates as that thread: its target is the thread, and
+    what it opens attaches to the view's own tab, in its project, acting as the thread.
+    Textual's `MainScreen` and Qt's `QtThreadView` both inherit this, so a thread's
+    configuration actions (model, thinking level, service tier) reach both."""
+
+    @property
+    @abstractmethod
+    def navigation_mode(self) -> str:
+        """The tab this view is."""
+
+    @property
+    def navigation_target(self):
+        return self.thread_identity.navigation_target(ThreadTarget, NoTarget)
+
+    @property
+    def navigation_context(self) -> NavigationContext:
+        return NavigationContext(self.app, self.navigation_mode, self.project_path,
+                                 self.thread_identity.thread_name())
+
+
+class ConversationViewNavigation:
+    """A conversation tab (a channel's history) navigates as its conversation: its target is
+    the conversation's history destination, and what it opens attaches to home (no session
+    owns the tab). Textual's `CommsChatView` and Qt's `ConversationView` both inherit this, so
+    a channel's configuration actions reach both."""
+
+    @property
+    def navigation_target(self):
+        names = self.app.coordination_access.observation.observed().sidebar.observation.thread_names()
+        return HistoryTarget.for_conversation(self.conversation, names)
+
+    @property
+    def navigation_context(self) -> NavigationContext:
+        return NavigationContext(self.app, WELCOME, self.project_path,
+                                 self.thread_identity.thread_name())

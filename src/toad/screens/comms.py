@@ -19,7 +19,8 @@ from toad.client.conversation import ConversationKind
 from toad.core import session_requests
 from toad.core.input_events import SelectHistoricalIdentity
 from toad.core_event_carrier import CoreEventMessage
-from toad.navigation_context import ConversationViewNavigation, NavigationContext
+from toad.navigation_context import NavigationContext
+from toad.navigation_target import ConversationViewNavigation
 from toad.navigation_target import (
     FeedTarget,
     HistoryTarget,

@@ -18,7 +18,7 @@ from abc import abstractmethod
 from collections.abc import Awaitable, Iterable
 from functools import cached_property, partial
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
 from agent_comms.display_order import ThreadSort
 from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
@@ -62,15 +62,13 @@ from toad.navigation_preparation import NavigationReader
 from toad.render_backend import PreparedRenderer
 from toad.session_host import NavigationHost
 from toad.session_navigation import SessionNavigation
+from toad.preferences import SETTINGS, SavedSettings
 from toad.setting_declarations import Effect
 from toad.sourced_state import SourcedState
 from toad.sidebar_layout import SidebarLayout
 from toad.terminal_origin import TerminalOrigin
 from toad.thread_actions import ThreadActions
 from toad.thread_navigation import ThreadNavigator
-
-if TYPE_CHECKING:
-    from toad.preferences import SavedSettings
 
 
 class SettingsKept(OperationKind, ExclusiveKind):
@@ -173,7 +171,6 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost, Core
         change applies its `Effect` through `apply_setting_effect`, so a setting changed in
         either frontend's settings screen repaints what it reaches at once. A frontend
         applies them all once its widgets exist (`SavedSettings.apply_all`)."""
-        from toad.preferences import SavedSettings
         path = SavedSettings.path()
         try:
             raw = json.loads(path.read_text("utf-8"))
@@ -231,8 +228,6 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost, Core
 
     def set_message_font_scale(self, percent: int) -> int:
         """Set `ui.message_font_scale` within [50, 200] and persist it."""
-        from toad.preferences import SETTINGS
-
         updated = max(50, min(200, int(percent)))
         if updated != self.settings.ui.message_font_scale:
             self.saved_settings.set(SETTINGS.ui.message_font_scale, updated)

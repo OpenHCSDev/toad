@@ -70,7 +70,7 @@ from toad.client.structured_context import (
     parse_context_sections,
 )
 from toad.core.projection import MroProjection
-from toad.thread_identity import ThreadIdentity
+from toad.thread_identity import SessionIdentity, ThreadIdentity
 
 @dataclass(frozen=True)
 class ContextNode(ABC):
@@ -814,6 +814,14 @@ class ThreadStatusInspection(MroProjection[type[ContextInspection]]):
 
 class InspectionState(DeclaredFamily, affix="Inspection"):
     """One inspection lifetime; Textual owns workers and Tree resources separately."""
+
+    @classmethod
+    def for_identity(cls, identity: SessionIdentity) -> InspectionState:
+        return (
+            DetachedInspection()
+            if identity.bound_owner() is None
+            else ReadingOwnerInspection()
+        )
 
     def observed_at(self, revision: ReadState) -> bool:
         return True

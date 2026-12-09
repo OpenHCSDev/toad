@@ -1,6 +1,7 @@
 """The shared line-block view for live tool details and permission previews."""
 from textual.strip import Strip
 from toad.block_content import SelectsSource
+from toad.block_navigation import AtomicBlock
 from toad.native_style import AutoHeight
 from toad.client.line_blocks import LineBlock
 from toad.widgets.linked_rows import HorizontalRows, ReferenceRendering, selection_painted
@@ -10,6 +11,7 @@ from toad.widgets.transcript_lines import Lines
 
 class ToolContent(
     SelectsSource,
+    AtomicBlock,
     AutoHeight,
     StyledRows,
     ReferenceRendering,

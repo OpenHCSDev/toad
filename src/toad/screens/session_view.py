@@ -7,6 +7,7 @@ from toad.native_style import FillHeight, FillWidth
 from textual.color import Color
 from textual.layout import Layout
 from toad.configured_view import ActionProperties, ConfiguredView
+from toad.block_navigation import ConversationSurface
 from toad.widgets.history_anchor import HistoryWindow
 from ui_theme.scheme import BackgroundColour
 from textual.reactive import reactive
@@ -139,10 +140,8 @@ class SessionView(
 
     async def retire_presentation(self) -> None:
         """Release rich presentation without stopping its operational sources."""
-        from toad.widgets.conversation import Conversation
-
-        for conversation in self.query(Conversation):
-            conversation.window.park_reader(conversation.contents)
+        for conversation in self.query(ConversationSurface):
+            conversation.park_reader()
         # Clear focus before hiding any native resource;
         # shared chrome retains its independently owned focus.
         if self.has_focus_within:

@@ -24,6 +24,7 @@ from toad.client.connection import Observing
 from toad.client.conversation_sources import ConversationSources
 from toad.client.goal_source import CommsGoalSource
 from toad.client.input_decision import InputAccepted, InputDecision
+from toad.client.session_scope import SessionScope
 from toad.goal_controls import GoalSource
 from toad.submission_queue import BusQueueSource, NativeQueueSource, QueueSource
 from toad.transcript_publication import CanonicalSourcePublication
@@ -208,3 +209,29 @@ class SourcedConversation:
         publication path.
         """
         self.external_transcript_changed()
+
+
+class BoundSources(SessionScope):
+    """A view thread navigation binds: it holds the sources its conversation reads its queue
+    and starts its submissions through, and the navigation's bind changes them. Both hooks
+    are decided here, once. A frontend says only where the sources are kept
+    (`operational_sources`: Textual's screen keeps them on its presentation, Qt's view on
+    itself)."""
+
+    operational_sources: object
+
+    def session_settings_entries(self, contents) -> tuple:
+        return self.operational_sources.session_settings_entries(contents, self)
+
+    def mailbox_sources(self):
+        """The sources of a thread whose input goes to Core's inbox. A frontend whose
+        mailbox adds to them (Textual's, its prompt) answers its own."""
+        return MailboxSources()
+
+    def apply_external_mailbox_sources(self) -> None:
+        """The opened thread takes its input through Core's inbox, not an agent session."""
+        self.operational_sources = self.mailbox_sources()
+
+    def apply_native_load_plan(self, plan) -> None:
+        """The opened thread's session resumes from `plan`."""
+        self.operational_sources.load_plan = plan

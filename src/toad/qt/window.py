@@ -109,7 +109,7 @@ from toad.launch_opening import LaunchOpening, NoLaunchOpening
 from toad.navigation_context import NavigationOwner
 from toad.session_navigation import TabElement
 from toad.client.session_scope import HomeSessionOrigin
-from toad.navigation_context import ConversationViewNavigation
+from toad.navigation_target import ConversationViewNavigation
 from toad.navigation_target import NavigationTarget
 from toad.qt.action_shortcuts import ActionKeys
 from toad.qt.application_state import settled_states

@@ -4,9 +4,11 @@ import msgpack
 import pytest
 
 from toad.neovim_editing import (
-    BufferHandle,
     NeovimCall,
     NeovimHost,
+)
+from toad.neovim_state import (
+    BufferHandle,
     NeovimWireFailure,
     TabpageHandle,
     WindowHandle,

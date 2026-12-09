@@ -92,12 +92,14 @@ def test_hoisted_frontend_owners_for_mentions_sidebars_context_and_agent_turns()
             newer = "cursor-newer"
 
     class _FakeState:
-        def present(self, fn):
-            fn(type("_Holding", (), {"inspection": _FakeInspection()})())
+        def held(self):
+            return type("_Holding", (), {"inspection": _FakeInspection()})()
+
+    from toad.core.context_inspection import ReadingOwnerInspection
 
     class _FakeIdentity:
-        def inspection_state(self):
-            return "fresh-state"
+        def bound_owner(self):
+            return self
 
     class _ProbeReader(ContextInspectionReader):
         thread_identity = _FakeIdentity()
@@ -119,7 +121,7 @@ def test_hoisted_frontend_owners_for_mentions_sidebars_context_and_agent_turns()
     reader.state = _FakeState()
     reader.older_requests()
     assert reader.intent.cursor == "cursor-older"
-    assert reader.state == "fresh-state"
+    assert isinstance(reader.state, ReadingOwnerInspection)
     assert events == [
         ("cancel",),
         ("controls", False, False),
@@ -261,7 +263,8 @@ def test_a_view_with_nothing_to_wait_for_or_retire_inherits_that_and_its_origin(
 def test_the_qt_agent_tab_is_a_session_scope_as_the_mailbox_view_is():
     """Navigation asks every view it opens to take a load plan, wait for its content and
     retire its presentation; the Qt agent tab answered none of them."""
-    from toad.client.session_scope import BoundSources, SessionScope
+    from toad.client.session_scope import SessionScope
+    from toad.client.session_sources import BoundSources
     from toad.qt.acp_tab import QtAcpSessionView
     from toad.qt.mailbox_view import QtMailboxView
 
