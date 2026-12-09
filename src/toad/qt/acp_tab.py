@@ -62,8 +62,7 @@ class QtAcpSessionView(
         # ``ComposerHost.app: ClientApplication`` directly and gives the Composer access to
         # the theme, renderer and Core event stream.
         self.app = app
-        self.project = project
-        self.project_path = project
+        self._project = project
         self.launch = binding
         self._agent_session_id = NoAcpSessionId()
         self._session_pk = session_pk
@@ -78,6 +77,11 @@ class QtAcpSessionView(
         self._lay_out_thread(app, f"ACP session #{session_pk}",
                              binding.initial_identity(NoThreadIdentity()).optional_thread_incarnation())
         self.on_agent_binding_change(self._on_agent_binding_change)
+
+    @property
+    def project_path(self) -> Checkout:
+        """The session's own project; `QtConversation` answers the app's."""
+        return self._project
 
     # ---- AgentOrigin: what the launch reads of the session it attaches to ----
 

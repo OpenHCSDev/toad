@@ -1618,7 +1618,7 @@ class ProjectComposer(Composer):
 
     def __init__(self, host: ComposerHost, renderer: QtLineRenderer, placeholder: str = "") -> None:
         super().__init__(host, renderer, placeholder)
-        self.info_bar.show_path(home_relative(str(host.project.path)))
+        self.info_bar.show_path(home_relative(str(host.project_path.path)))
 
     def input_placeholder(self) -> str:
         """Textual's `Prompt`: the kind's own placeholder, else `ui.input.placeholder`."""
@@ -1626,7 +1626,7 @@ class ProjectComposer(Composer):
 
     def rebind_conversation(self, host: ComposerPoolHost, draft: ComposerDraft) -> None:
         super().rebind_conversation(host, draft)
-        self.info_bar.show_path(home_relative(str(host.project.path)))
+        self.info_bar.show_path(home_relative(str(host.project_path.path)))
 
 
 class MailboxComposer(MessageComposer, ProjectComposer):
