@@ -289,10 +289,12 @@ class TranscriptPageView(
         self._measured = False
         self.refresh(layout=True)
 
-    def _lines(self, fragment: TranscriptFragment, width: int) -> BlockLines:
-        """The fragment's styled rows, or the styled rows it drew before a status change."""
+    def _lines(self, fragment: TranscriptFragment, width: int) -> tuple[BlockLines, BlockLines]:
+        """The fragment's own rows, and what draws now: those rows while styled, else the
+        styled rows it drew before a status change."""
         theme = self.app.colours.line_theme
-        return fragment.lines_for(width, theme).styled_or(partial(fragment.stand_in_lines, width, theme))
+        own = fragment.lines_for(width, theme)
+        return own, own.styled_or(partial(fragment.stand_in_lines, width, theme))
 
     def _style_before_measuring(self, fragments: tuple[TranscriptFragment, ...]) -> None:
         """Style fragments that have no rows yet, then measure: their height is stated once,
@@ -311,11 +313,16 @@ class TranscriptPageView(
     def _measure(self, width: int) -> None:
         shown = tuple(fragment for fragment in self.prepared.fragments_in_range
                       if fragment.shown_in(self.visible_categories)) if width > 0 else ()
-        drawn = tuple((fragment, self._lines(fragment, width)) for fragment in shown)
-        unstyled = tuple(waiting for fragment, lines in drawn for waiting in lines.unstyled(fragment))
-        if unstyled:
+        acquired = tuple((fragment, *self._lines(fragment, width)) for fragment in shown)
+        # A stand-in draws a changed fragment only until its own rows arrive: a fragment
+        # whose change was recorded off range still asks for them (it painted "Checking"
+        # forever after a resize brought it back).
+        restyle = tuple(waiting for fragment, own, _lines in acquired for waiting in own.unstyled(fragment))
+        if restyle:
+            self._style_before_measuring(restyle)
+        drawn = tuple((fragment, lines) for fragment, _own, lines in acquired)
+        if any(lines.unstyled(fragment) for fragment, lines in drawn):
             # The rows drawn stay the measured ones until these have styled rows.
-            self._style_before_measuring(unstyled)
             return
         if self.is_mounted:
             self.history.window.keep_reader()
