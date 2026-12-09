@@ -272,8 +272,6 @@ def described(chain: list[ImportSite]) -> str:
 # move the frontend decision behind its host, or make the shared caller unreachable, then delete
 # the line. A NEW finding fails; a listed one that is gone fails until its line is deleted.
 KNOWN_LAZY: dict[str, str] = {
-    'agent_comms.execution.native_arguments -> agent_comms.execution.context_language_model':
-        "packaging.markers. Qt: local CLM native harness launch, never called by the Android client (exposed once Core #5143 removed packaging from the closure)",
     'objectstate.object_state_registry -> dill':
         'dill. Qt: no caller of ObjectStateRegistry.save_history_to_file',
     'psygnal._async -> anyio':
@@ -286,6 +284,12 @@ KNOWN_LAZY: dict[str, str] = {
         "textual.screen. Qt: Textual DOM helper, never called by Qt (exposed once #2255 dropped textual.screen from Qt cold start)",
     'textual.message_pump -> textual.app':
         "textual.app. Qt: Textual message pump helper, never called by Qt (exposed once #2255 dropped textual.app from Qt cold start)",
+    'textual.widget -> textual.app':
+        "textual.app. Qt: Widget.watch_disabled, a Textual widget reactive Qt never mounts (exposed by the Textual main relock in core 8bcecde20)",
+    'textual.widget -> textual.screen':
+        "textual.screen. Qt: Widget.move, Textual reparenting Qt never calls (exposed by the Textual main relock in core 8bcecde20)",
+    'toad.shell -> psutil':
+        "psutil. Qt: Shell.is_busy; Shell is built only by the Textual TerminalShellHost widget (toad/widgets/terminal_shell_host.py:42), never by Qt",
     'textual.selection -> textual.screen':
         "textual.screen. Qt: Textual selection helper, never called by Qt (exposed once #2255 dropped textual.screen from Qt cold start)",
     'toad.application_lifetime -> httpx':
@@ -302,8 +306,6 @@ KNOWN_LAZY: dict[str, str] = {
         "notifypy.os_notifiers.linux. Qt: desktop notifications come from TerminalAttention.notify, Textual's",
     'toad.version -> httpx':
         "httpx. Qt: the version check is the terminal app's start",
-    'toad.version -> packaging.version':
-        "packaging.version. Qt: the version check is the terminal app's start (exposed once Core #5143 removed packaging from the closure)",
 }
 new = sorted(set(lazy) - set(KNOWN_LAZY))
 gone = sorted(set(KNOWN_LAZY) - set(lazy))
