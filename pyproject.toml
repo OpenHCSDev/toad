@@ -44,15 +44,15 @@ dependencies = [
 members = ["toad"]
 
 [tool.uv.sources]
-ui-theme = { git = "https://github.com/OpenHCSDev/ui-theme.git", branch = "main" }
-agent-comms = { git = "https://github.com/OpenHCSDev/agent-comms.git", branch = "main" }
-textual = { git = "https://github.com/OpenHCSDev/textual.git", branch = "main" }
-formbridge = { git = "https://github.com/OpenHCSDev/formbridge.git", branch = "main" }
-pyqt-reactive = { git = "https://github.com/OpenHCSDev/PyQT-reactive.git", branch = "main" }
-textual-image = { git = "https://github.com/OpenHCSDev/textual-image.git", branch = "main" }
-textual-diff-view = { git = "https://github.com/OpenHCSDev/textual-diff-view.git", branch = "main" }
-objectstate = { git = "https://github.com/OpenHCSDev/objectstate.git", branch = "main" }
-metaclass-registry = { git = "https://github.com/OpenHCSDev/metaclass-registry.git", branch = "main" }
+ui-theme = { git = "https://github.com/OpenHCSDev/ui-theme", branch = "main" }
+agent-comms = { git = "https://github.com/OpenHCSDev/agent-comms", branch = "main" }
+textual = { git = "https://github.com/OpenHCSDev/textual", branch = "main" }
+formbridge = { git = "https://github.com/OpenHCSDev/formbridge", branch = "main" }
+pyqt-reactive = { git = "https://github.com/OpenHCSDev/PyQT-reactive", branch = "main" }
+textual-image = { git = "https://github.com/OpenHCSDev/textual-image", branch = "main" }
+textual-diff-view = { git = "https://github.com/OpenHCSDev/textual-diff-view", branch = "main" }
+objectstate = { git = "https://github.com/OpenHCSDev/objectstate", branch = "main" }
+metaclass-registry = { git = "https://github.com/OpenHCSDev/metaclass-registry", branch = "main" }
 
 [project.scripts]
 toad = "toad.cli:main"
