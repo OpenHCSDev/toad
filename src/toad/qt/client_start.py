@@ -8,6 +8,7 @@ import argparse
 import asyncio
 import inspect
 from collections import deque
+from collections.abc import Coroutine
 from pathlib import Path
 from time import monotonic
 from typing import TYPE_CHECKING
@@ -22,6 +23,7 @@ from toad.settings_schema import ToadSettings
 from ui_theme.scheme import ColourScheme
 
 from toad.application_lifetime import ApplicationStart
+from toad.application_outcome import ApplicationOutcome
 from toad.client.connection import CoreConnection
 from toad.launch_binding import AgentBinding
 from toad.launch_opening import LaunchOpening, NoLaunchOpening
@@ -29,7 +31,6 @@ from toad.qt.finger_press import FingerPress
 from toad.qt.finger_scrolling import FingerScrollGesture, FingerScrolling
 from toad.qt.frame_probe import FrameProbe
 from toad.qt.menu import QtChoiceBox
-from toad.no_worker import UnitFuture
 from toad.qt.window import QtToadApp
 from toad.render_processes import RenderProcessPool
 from toad.work_preparation import PreparationRuntime
@@ -62,28 +63,23 @@ async def open_app(connection: CoreConnection, project: Checkout, scheme: Colour
 
 
 async def serve(connection: CoreConnection, project: Checkout, scheme: ColourScheme,
-                agent: str = "", opening: LaunchOpening = NoLaunchOpening()) -> None:
+                agent: str = "", opening: LaunchOpening = NoLaunchOpening()) -> ApplicationOutcome:
     """Show the bus behind ``connection`` until Qt is asked to end, then end the way every
     end does: the window closes while its client still serves its views, then the shared
-    client shutdown, and qasync stops the loop when this returns.
+    client shutdown, and qasync stops the loop when this returns what follows the window.
 
     Qt 6 answers QCoreApplication.quit() (desktop session end; Android QtActivityBase.onDestroy)
     by closing every window and exiting the event loop within one QEvent.Quit, before the shared
     asyncio client shutdown can run. `ToadApplication.on_quit` intercepts QEvent.Quit directly on
-    QApplication.event (zero application-wide event filter overhead) and completes `asked`."""
+    QApplication.event (zero application-wide event filter overhead) and ends the window (`QtToadApp.end`)."""
     app = await open_app(connection, project, scheme, agent, opening)
     application = QApplication.instance()
-    asked: UnitFuture = asyncio.get_running_loop().create_future()
-
-    def ask() -> None:
-        if not asked.done():
-            asked.set_result(None)
-
-    application.on_quit(ask)
-    application.lastWindowClosed.connect(ask)
-    await asked
+    application.on_quit(app.end)
+    application.lastWindowClosed.connect(app.end)
+    await app.ended
     app.close()
     await app.close_client()
+    return app.outcome
 
 
 class CoalescedQEventLoop(qasync.QEventLoop):
@@ -201,9 +197,9 @@ class CoalescedQEventLoop(qasync.QEventLoop):
         super().close()
 
 
-def run_qt_loop(coro) -> None:
+def run_qt_loop[Result](coro: Coroutine[object, object, Result]) -> Result:
     """Run ``coro`` on `CoalescedQEventLoop` bound to the active `QApplication`."""
-    asyncio.run(coro, loop_factory=lambda: CoalescedQEventLoop(QApplication.instance()))
+    return asyncio.run(coro, loop_factory=lambda: CoalescedQEventLoop(QApplication.instance()))
 
 
 def serve_launch(launch: ClientLaunch, own: list[str], scheme: ColourScheme) -> None:
@@ -214,4 +210,4 @@ def serve_launch(launch: ClientLaunch, own: list[str], scheme: ColourScheme) -> 
     parser.add_argument("project", type=Path, nargs="?", default=Path.home())
     parser.add_argument("-a", "--agent", default="", help="The agent New Session starts, as Toad's -a.")
     options = parser.parse_args(own)
-    run_qt_loop(serve(launch.connection, Checkout(options.project), scheme, options.agent, launch.opening))
+    run_qt_loop(serve(launch.connection, Checkout(options.project), scheme, options.agent, launch.opening)).finish()
