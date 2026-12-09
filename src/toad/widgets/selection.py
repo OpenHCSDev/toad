@@ -90,8 +90,16 @@ class ViewLabel(NameWave, Animated[Band], Static):
         return self.name_wave if self.wave_running() and y == 0 else None
 
     def decorate_line(self, line: Strip, y: int) -> Strip:
+        """The current target's name is bold and underlined; the line under it is not, or the
+        underline runs through its glyphs. A highlighted row's ink goes over every segment's own
+        colour, so no text is left in its resting colour on the highlight."""
         current = self.current
-        return self.emphasize(line, Style(bold=current or self.name_bold(), underline=current), y)
+        line = self.emphasize(line, Style(bold=current or self.name_bold(), underline=current and not y), y)
+        return self.highlight_ink(line)
+
+    def highlight_ink(self, line: Strip) -> Strip:
+        """A label nothing highlights keeps its segments' own colours."""
+        return line
 
     def emphasize(self, line: Strip, style: Style, y: int) -> Strip:
         """The whole line carries the row's current-target emphasis."""
