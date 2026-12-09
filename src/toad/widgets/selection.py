@@ -8,7 +8,6 @@ from typing import ClassVar
 
 from rich.style import Style
 from textual import events, on
-from textual._paint_state import PaintState
 from textual.content import Content
 from textual.strip import Strip
 from textual.visual import VisualType, visualize
@@ -56,7 +55,7 @@ class ViewLabel(NameWave, Animated[Band], Static):
     def stop_wave(self) -> None:
         self.stop_effect(self.name_wave)
 
-    def wave_cells(self) -> tuple[tuple[int, int], ...] | None:
+    def wave_cells(self) -> tuple[tuple[int, int], ...]:
         """The wave's cells in this terminal row."""
         return self.band_spans(self.effect_frame(self.name_wave), self.size.width)
 

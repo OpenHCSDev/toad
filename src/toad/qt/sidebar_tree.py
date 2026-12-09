@@ -5,14 +5,24 @@ from __future__ import annotations
 
 import asyncio
 from abc import abstractmethod
-import shiboken6
-from contextlib import contextmanager
 from collections.abc import Callable, Iterator, Mapping
-from typing import ClassVar, Self
+from contextlib import contextmanager, nullcontext
 from functools import cached_property, partial
-from agent_comms.messaging.channel_targets import ChannelSelection, NoChannel, OneChannel
+from typing import ClassVar, Self
+
+import shiboken6
+from agent_comms.messaging.channel_targets import (
+    ChannelSelection,
+    NoChannel,
+    OneChannel,
+)
 from agent_comms.messaging.display_order import ThreadSort
 from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel
+from pyqt_reactive.widgets.shared.list_item_delegate import (
+    LAYOUT_ROLE,
+    MultilinePreviewItemDelegate,
+)
+from pyqt_reactive.widgets.shared.styled_text_layout import Segment, StyledTextLayout
 from PySide6.QtCore import (
     QEvent,
     QObject,
@@ -33,23 +43,19 @@ from PySide6.QtWidgets import (
     QTreeWidgetItem,
     QWidget,
 )
-from pyqt_reactive.widgets.shared.list_item_delegate import LAYOUT_ROLE, MultilinePreviewItemDelegate
-from pyqt_reactive.widgets.shared.styled_text_layout import Segment, StyledTextLayout
-from toad.client.line_blocks import MutedRole
-from toad.qt.disclosure_tree import QtDisclosureTree, _scrollbar_qss
-from toad.qt.menu import QtMenu
-from toad.qt.name_wave_delegate import QtNameWaveDelegate
-from toad.qt.sidebar_panel import QtSidebarSearch
-from toad.qt.hints import QtCallbackHintTarget, QtContextMenuHintSource
-from toad.qt.tree_item_rows import TreeItemRows
 from ui_theme.scheme import AlternateRowToneColour, SidebarToneColour, ThemeColour
-from toad.client.theme_tones import WorkspaceTabTones
-from toad.qt.workspace_frame import QtWorkspaceHosted
+
+from toad.client import platform as toad_platform
 from toad.client.application import ClientApplication
 from toad.client.application_actions import MenuActionRun, NewSessionControl
 from toad.client.bus_selection import BusListing
-from toad.client import platform as toad_platform
-from toad.client.sidebar_models import UnpaintedChannel
+from toad.client.line_blocks import MutedRole
+from toad.client.menu_entry import MenuEntry
+from toad.client.sidebar_filter import (
+    MemberSearchField,
+    SearchedChannels,
+    SidebarFilter,
+)
 from toad.client.sidebar_lines import (
     DetailedLine,
     HeaderLine,
@@ -58,24 +64,30 @@ from toad.client.sidebar_lines import (
     SidebarStatusLine,
     TargetLine,
 )
+from toad.client.sidebar_models import UnpaintedChannel
+from toad.client.sidebar_state import SidebarStateMachine
+from toad.client.theme_tones import WorkspaceTabTones
+from toad.navigation_target import KnownThreadTarget, NavigationTarget, channel_target
+from toad.qt.channel_sort import QtChannelSortControl
+from toad.qt.disclosure_tree import QtDisclosureTree, _scrollbar_qss
+from toad.qt.hints import QtCallbackHintTarget, QtContextMenuHintSource
+from toad.qt.lines import QtLineRenderer
+from toad.qt.menu import QtMenu
+from toad.qt.metrics import UiGap
+from toad.qt.name_wave import PaintedRowTone, QtClockedWave
+from toad.qt.name_wave_delegate import QtNameWaveDelegate
+from toad.qt.sidebar_panel import QtSidebarSearch
+from toad.qt.tree_item_rows import TreeItemRows
+from toad.qt.workspace_frame import QtWorkspaceHosted
 from toad.setting_choices import UnreadCount
+from toad.sidebar_changes import AllSidebarRows, SidebarChange
+from toad.sidebar_contracts import ChannelGroupRows, FindsOpenViews, NavigationRefresh
 from toad.sidebar_rows import (
     ChannelLineText,
     ChannelRowFace,
     ThreadLineText,
     ThreadRowFace,
 )
-from toad.sidebar_changes import AllSidebarRows, SidebarChange
-from toad.sidebar_contracts import ChannelGroupRows, FindsOpenViews, NavigationRefresh
-from contextlib import nullcontext
-from toad.client.sidebar_state import SidebarStateMachine
-from toad.client.sidebar_filter import MemberSearchField, SearchedChannels, SidebarFilter
-from toad.navigation_target import KnownThreadTarget, NavigationTarget, channel_target
-from toad.client.menu_entry import MenuEntry
-from toad.qt.channel_sort import QtChannelSortControl
-from toad.qt.name_wave import PaintedRowTone, QtClockedWave
-from toad.qt.lines import QtLineRenderer
-from toad.qt.metrics import UiGap
 
 
 class SidebarItem(DetailedLine, PaintedRowTone, QTreeWidgetItem):
@@ -161,10 +173,10 @@ class SidebarItem(DetailedLine, PaintedRowTone, QTreeWidgetItem):
     def expansion_changed(self, expanded: bool) -> None:
         """Record a user's expand/collapse choice when this line persists its tree state."""
 
-    def wave_span(self) -> tuple[tuple[int, int], ...] | None:
-        """The title characters the name wave covers now; None for a line that is not
+    def wave_span(self) -> tuple[tuple[int, int], ...]:
+        """The title characters the name wave covers now; none for a line that is not
         waving (`ConversationRow` waves while its thread works)."""
-        return None
+        return ()
 
     def wave_running(self) -> bool:
         """Whether the line's name waves now: only a conversation's line ever does
@@ -326,11 +338,11 @@ class WavingItem(QtClockedWave, SidebarItem):
             if not rect.isEmpty():
                 tree.viewport().update(rect)
 
-    def wave_cells(self) -> tuple[tuple[int, int], ...] | None:
+    def wave_cells(self) -> tuple[tuple[int, int], ...]:
         """The band's cells over the line's width in cells, as Textual's row paints it."""
         tree = self.treeWidget()
         if tree is None:
-            return None
+            return ()
         return self.band_spans(self.wave_frame(), tree.line_width(self) // tree.char_width())
 
 
@@ -530,9 +542,9 @@ class ChannelLine(HeaderLine, ChannelEntry):
     def narrows_members(self) -> bool:
         return self.isExpanded()
 
-    def wave_cells(self) -> tuple[tuple[int, int], ...] | None:
+    def wave_cells(self) -> tuple[tuple[int, int], ...]:
         """Channel headers do not run a name wave."""
-        return None
+        return ()
 
 
 class NewSessionRow(NewSessionControl, SidebarItem):

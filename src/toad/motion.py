@@ -14,11 +14,20 @@ from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from ui_theme.clock import AnimationClock
-from typing import Any
-
 from ui_theme.backend import Backend
-from ui_theme.effects import Amount, Band, Effect, Fade, Glide, Mix, Motion, NEW_TEXT, TextFade
+from ui_theme.clock import AnimationClock
+from ui_theme.effects import (
+    NEW_TEXT,
+    Amount,
+    Band,
+    BandSweep,
+    Effect,
+    Fade,
+    Glide,
+    Mix,
+    Motion,
+    TextFade,
+)
 from ui_theme.scheme import AccentColour, ThemeColour
 
 _TAB_DURATION = 0.15
@@ -113,25 +122,20 @@ class CirculatingBand(Band):
         return (Band(self.colour, self.start, min(self.end, 1.0)),
                 Band(self.colour, 0.0, max(0.0, self.end - 1.0)))
 
-    def paint(self, backend: Backend[Any, Any, Any, Any], target: Any) -> Any:
+    def paint(self, backend: Backend[object, object, object, object], target: object) -> object:
         for piece in self.pieces():
             target = piece.paint(backend, target)
         return target
 
 
 @dataclass(frozen=True)
-class CirculatingSweep(Motion[CirculatingBand]):
-    """A band of `colour` going round a line once per `period`, never leaving it: a busy
-    indicator a glance can never miss. Tristan, 2026-12-09: the glow that went off the end and
-    came back left a moment with no indicator at all."""
-
-    colour: type[ThemeColour]
-    width: float
-    period: float
-    duration: float | None = None
+class CirculatingSweep(BandSweep):
+    """`BandSweep`'s band going round the line instead of across it: it never leaves, so a
+    glance can never miss the busy indicator. Tristan, 2026-12-09: the glow that went off the
+    end and came back left a moment with no indicator at all."""
 
     def frame(self, elapsed: float) -> CirculatingBand:
-        start = self.phase(elapsed, self.period)
+        start = self.travelled(elapsed)
         return CirculatingBand(self.colour, start, start + self.width)
 
     @property

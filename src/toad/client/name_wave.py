@@ -12,7 +12,6 @@ Qt's sidebar rows, tabs and row delegate, inherit them.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-
 from typing import ClassVar
 
 from ui_theme.effects import TAB_WIPE, Band, Effect
@@ -50,21 +49,21 @@ class NameWave(BandCells):
     and paints the frame it reads."""
 
     name_wave: ClassVar[Effect[CirculatingBand]] = NAME_WAVE
-    painted_span: tuple[tuple[int, int], ...] | None = None  # the band's cells as the line last drew them
+    painted_span: tuple[tuple[int, int], ...] = ()  # the band's cells as the line last drew them; none before its first frame
 
-    def wave_moved(self, span: tuple[tuple[int, int], ...] | None) -> bool:
+    def wave_moved(self, span: tuple[tuple[int, int], ...]) -> bool:
         """Whether a frame's band covers other cells than the line last drew. The band is
         drawn in whole cells, so a frame that leaves it on the same cells would paint the same
         line: on a busy bus about 40% of 660 sidebar row frames a second did (`qt_drive idle`)."""
         moved, self.painted_span = span != self.painted_span, span
         return moved
 
-    def wave_span(self) -> tuple[tuple[int, int], ...] | None:
-        """The band's cells over this line now, or none while it does not wave. (Each line
+    def wave_span(self) -> tuple[tuple[int, int], ...]:
+        """The band's cells over this line now; none while it does not wave. (Each line
         wrote the idle check itself, three times; a line answers only its cells.)"""
-        return self.wave_cells() if self.wave_running() else None
+        return self.wave_cells() if self.wave_running() else ()
 
-    def wave_cells(self) -> tuple[tuple[int, int], ...] | None:
+    def wave_cells(self) -> tuple[tuple[int, int], ...]:
         """The band's cells over this line while its wave runs, or none when it has no place
         to draw them (a line whose tree is gone)."""
         raise NotImplementedError
@@ -95,10 +94,10 @@ class NameWave(BandCells):
         """Being busy is drawn, never spelled: it starts the wave without changing the text."""
         if busy:
             if not self.wave_running():
-                self.painted_span = None  # its first frame draws: the name turns bold with it
+                self.painted_span = ()  # its first frame draws: the band always covers a cell, and the name turns bold with it
                 self.start_wave()
         else:
-            self.painted_span = None
+            self.painted_span = ()
             self.stop_wave()
 
     def name_bold(self) -> bool:
