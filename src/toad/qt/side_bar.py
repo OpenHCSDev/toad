@@ -25,7 +25,7 @@ from PySide6.QtCore import QPoint, QPointF, QRect, QTimer, Qt
 from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPalette
 from PySide6.QtWidgets import QGridLayout, QLabel, QStyle, QStyleOption, QVBoxLayout, QWidget
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
-from textual.geometry import Offset, Region, Size, Spacing
+from textual.geometry import Offset, Region, Size
 from toad.client import platform as toad_platform
 from toad.client.application import ClientApplication
 from toad.client.theme_tones import SidebarHeaderToneColour, SidebarSearchBorderToneColour
