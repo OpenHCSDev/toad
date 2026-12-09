@@ -660,7 +660,7 @@ def test_gui_and_tui_share_theme_tones_and_resolve_identical_colours() -> None:
 def test_relationship_panel_owns_open_current_and_target_on_both_frontends():
     import asyncio
     from pathlib import Path
-    from agent_comms.registry.relationships import RelationshipEntry
+    from agent_comms.registry.relationship_store import NamedEntry
     from agent_comms.registry.thread_identity import RecordedThreadIncarnation
     from toad.client.relationship_tree_state import RelationshipPanel
     from toad.qt.thread_comms_panel import QtThreadCommsPanel
@@ -714,11 +714,7 @@ def test_relationship_panel_owns_open_current_and_target_on_both_frontends():
         def show_source_unavailable(self, text: str) -> None:
             events.append(("unavail", text))
 
-    entry = RelationshipEntry(
-        target="peer",
-        kind="thread",
-        available=True,
-    )
+    entry = NamedEntry("peer")
     bound = ThreadIdentity(RecordedThreadIncarnation(name="me", created_at=1.0), "/tmp/bus-a")
 
     async def _run() -> None:

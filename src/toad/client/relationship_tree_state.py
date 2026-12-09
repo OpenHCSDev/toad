@@ -10,22 +10,47 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import ClassVar
 
+from agent_comms.registry.relationship_store import (
+    NamedEntry,
+    PersonEntry,
+    RelationshipEntryPresenter,
+    UnavailableEntry,
+)
 from agent_comms.registry.relationships import (
     RelationshipEntry,
     ShadowingRelationshipGroup,
     ThreadCommsSnapshot,
 )
+from agent_comms.registry.thread_views import ThreadView
 
 from toad.client.menu_entry import MenuEntry
 from toad.client.panel_source import PanelSource
 from toad.client.relationship_row_menu import entry_target
 
 
+class ShadowEligibility(RelationshipEntryPresenter[bool]):
+    """Only a live thread whose role runs work can be shadowed."""
+
+    def person(self, entry: PersonEntry, person: ThreadView) -> bool:
+        return bool(person.thread.role.executor(person.thread))
+
+    def named(self, entry: NamedEntry) -> bool:
+        return False
+
+    def unavailable(self, entry: UnavailableEntry) -> bool:
+        return False
+
+
+@dataclass(frozen=True)
+class NoRangeAnchor:
+    """Before any row is navigated nothing anchors a shift-range; this identity names no row."""
+
+
 @dataclass
 class RelationshipTreeState:
     expanded: dict[type, bool] = field(default_factory=dict)
-    selected: tuple[type, tuple[str, str]] | None = None
-    selected_targets: tuple[tuple[type, tuple[str, str]], ...] = ()
+    selected: tuple[type, str] | NoRangeAnchor = NoRangeAnchor()
+    selected_targets: tuple[tuple[type, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -164,10 +189,7 @@ class RelationshipPanel(PanelSource):
 
     @staticmethod
     def _can_shadow_entry(snapshot: ThreadCommsSnapshot, entry: RelationshipEntry) -> bool:
-        if not entry.available or entry.kind != "thread" or entry.target == snapshot.owner:
-            return False
-        person = entry.person
-        return person is not None and bool(person.thread.role.executor(person.thread))
+        return entry.target != snapshot.owner and entry.present(ShadowEligibility())
 
     @classmethod
     def _shadow_toggle(
