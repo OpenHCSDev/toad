@@ -7,6 +7,7 @@ so scope selection, file row formatting, Core RPC requests (``CommsCheckoutChang
 
 from __future__ import annotations
 
+from agent_comms.transport.request import CoreAccess
 from collections.abc import Callable
 from pathlib import Path
 
@@ -144,13 +145,10 @@ class ChangesPanelView:
 
     async def load_changes(
         self,
-        core_getter: Callable[[], object | None],
+        core_getter: Callable[[], CoreAccess],
         run_thread: Callable,
     ) -> CheckoutChanges | None:
         core = core_getter()
-        if core is None:
-            self.present_changes_error("No active bus connection.")
-            return None
         self._loading = True
         request = self.changes_request()
         try:
@@ -166,14 +164,11 @@ class ChangesPanelView:
 
     async def execute_action(
         self,
-        core_getter: Callable[[], object | None],
+        core_getter: Callable[[], CoreAccess],
         run_thread: Callable,
         action: CheckoutAction,
     ) -> CheckoutActionResult | None:
         core = core_getter()
-        if core is None:
-            self.present_changes_error("No active bus connection.")
-            return None
         request = self.action_request(action)
         try:
             result = await run_thread(core.call, request)
