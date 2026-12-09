@@ -46,6 +46,7 @@ from PySide6.QtGui import QContextMenuEvent, QImage, QInputMethodEvent, QKeyEven
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QAbstractButton, QAbstractScrollArea, QComboBox, QDialog, QFileDialog, QLabel, QLineEdit, QScroller, QStyleOptionViewItem, QApplication, QPushButton, QWidget
 
+from agent_comms.installer.active_route import CommsRoute
 from agent_comms.messaging.channel_targets import ChannelTarget
 from agent_comms.registry.thread_presentation import LiveThreadOwnerBinding
 from agent_comms.nominal.declared_family import DeclaredFamily
@@ -179,6 +180,24 @@ class Scenario(DeclaredFamily, affix="Scenario"):
     counts_work: ClassVar[bool] = False
     """Whether the walk counts what its frames do (`FrameWork`): its application is then the
     probed one, which delivers each event through the counter."""
+
+    acts_in_open_conversations: ClassVar[bool] = False
+    """Whether the walk presses keys or runs actions in whatever conversation it has open, so
+    it can post as the bus's owner into a real channel: such a walk runs only on a scratch
+    root (`refuse_live_root`). Walks that post only to the scratch targets they name may run
+    on the live bus."""
+
+    @classmethod
+    def refuse_live_root(cls, own: list[str]) -> None:
+        """Refuse this machine's own bus for a walk that acts in open conversations: on
+        2026-12-09 `shipped` posted "drafted by the shipped run" into #comms as Tristan."""
+        if not cls.acts_in_open_conversations or "--comms-root" not in own:
+            return
+        root = Path(own[own.index("--comms-root") + 1]).resolve()
+        if root == CommsRoute.current().root.resolve():
+            raise SystemExit(f"{cls.declared_name} presses keys in the conversations it opens and would "
+                             f"post into {root} as its owner: run it on a scratch root "
+                             "(tools/android/shipped_run.ScratchBus)")
 
     @classmethod
     def before_open(cls) -> None:
@@ -1288,6 +1307,7 @@ class UnadoptedPanelsScenario(Scenario):
 
 class MenuScenario(Scenario):
     summary = "list the menu's actions and run each one but Quit"
+    acts_in_open_conversations = True
 
     async def run(self) -> None:
         await self.listed()
@@ -1684,6 +1704,7 @@ class FeedbackScenario(Scenario):
 class ShippedScenario(ParticipantSteps):
     summary = ("open every view kind the phone has and press every bound key, failing on any "
                "exception: tools/android/shipped_run.py runs it on the shipped bundle")
+    acts_in_open_conversations = True
 
     # Menu actions that start an agent, create a thread, quit, or launch external desktop
     # applications change outside state; the conversation views they open are opened directly.
@@ -5093,6 +5114,8 @@ def cli_root() -> tuple[str, ...]:
 
 def main(arguments: list[str]) -> None:
     own = arguments[1:]
+    if own:
+        Scenario.member_named(own[0]).refuse_live_root(own)
     connection = select_connection(own) if len(own) == 4 else None
     if connection is None or len(own) != 2:
         names = "\n".join(f"  {member.declared_name:10} {member.summary}" for member in Scenario.members_with(Scenario))
