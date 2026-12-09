@@ -88,6 +88,7 @@ from toad.client.bus_connect import BusConnectDecision
 from toad.client.bus_selection import BusChoice, BusListing, TailnetAnswer
 from toad.submission_queue import NoQueueSource, QueueSource
 from toad.client.connection import CoreConnection
+from toad.client.host import BusOnAnotherRuntime
 from toad.client.conversation import ConversationKind
 from toad.client.conversation_capabilities import ConversationSource
 from toad.client.history import WireView
@@ -512,14 +513,6 @@ PRESENCE_TRANSITIONS: dict[Qt.ApplicationState, Callable[[ApplicationPresence, Q
     Qt.ApplicationState.ApplicationInactive: lambda presence, app: presence.deactivate(app),
     Qt.ApplicationState.ApplicationActive: lambda presence, app: presence.activate(app),
 }
-
-
-class BusOnAnotherRuntime(RuntimeError):
-    """The bus is another runtime's: this window ends so that runtime can open it (a
-    RuntimeError, as every refused attach is, so the opening records it as its failure)."""
-
-    def __init__(self, runtime: LaunchRuntime) -> None:
-        super().__init__(f"The bus belongs to runtime {runtime.prefix}; reopening there")
 
 
 class QtToadApp(ClientApplication, LayoutFollower, HintHostSurface, QtWorkspaceFrame, QtCommsHost, ScreenWideWindow, QWidget, metaclass=PyQtWidgetMeta):
