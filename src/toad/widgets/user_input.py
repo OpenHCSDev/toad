@@ -1,18 +1,12 @@
-from toad.block_navigation import CategorizedBlock, ConversationBlock
-
-from agent_comms.ui_model.message_category import UserCategory
-from textual.app import ComposeResult
+from agent_comms.ui_model.message_category import MessageCategory, UserCategory
 from textual import containers
-from toad.widgets.line_markdown import LineMarkdown
+from textual.app import ComposeResult
 
+from toad.block_navigation import CategorizedBlock, ConversationBlock
 from toad.client.line_blocks import MessageBody, UserRole
-from toad.message_rows import RouteHeader
-from toad.message_rows import MessageClock, LiveMessageClock
-from toad.widgets.message_divider import MessageDivider
-from agent_comms.ui_model.message_category import MessageCategory
-from toad.commit_claims import UserInputPresentation
-from toad.commit_claims import CAPTURED_CLAIM, CommitClaim
-
+from toad.commit_claims import CAPTURED_CLAIM, CommitClaim, UserInputPresentation
+from toad.message_rows import LiveMessageClock, MessageClock, RouteHeader
+from toad.widgets.message_divider import HeadedBody
 
 
 class UserInput(
@@ -34,10 +28,9 @@ class UserInput(
         self.claim = claim
 
     def compose(self) -> ComposeResult:
-        for header in self.headers:
-            yield MessageDivider(header.header, clock=self.clock)
-        # The same Body block committed history draws for this message.
-        yield LineMarkdown(self.content, bar=UserRole, body=MessageBody)
+        # The same Gap, Divider and Body blocks committed history draws for this message.
+        yield HeadedBody(self.content, headers=tuple(header.header for header in self.headers),
+                         clock=self.clock, bar=UserRole, body=MessageBody)
 
     def get_clipboard_text(self) -> str:
         return self.content

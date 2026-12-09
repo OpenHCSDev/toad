@@ -1,4 +1,4 @@
-"""A full-width, timestamped separator owned by one displayed message."""
+"""Line-block rows: a live message headed as history heads it, the pinned header, and the activity-group row."""
 
 from __future__ import annotations
 
@@ -7,24 +7,26 @@ from dataclasses import replace
 from agent_comms.ui_model.message_category import MessageCategory
 from metaclass_registry.mro_dispatch import handles
 from rich.style import Style
+from textual import on
 from textual._measurement import INDEPENDENT_HEIGHT, height_dependency
 from textual._paint_state import PaintState
+from textual.events import Mount
 from textual.geometry import Size
 from textual.selection import Selection
 from textual.strip import Strip
 from textual.widget import Widget
-from toad.client.block_claim import block_claim
-from toad.client.fragment_parts import FragmentToggle
-from toad.widgets.rich_line_renderer import (
-    LineTheme,
-    RichLineRenderer,
-)
 from ui_theme.effects import NEW_MESSAGE, Mix
 
 from toad.block_content import BlockContent
 from toad.block_navigation import CategorizedBlock, ConversationBlock
-from toad.frame_presentation import Animated, EffectInContent
+from toad.client.agent_activity import AgentActivityPresentation
+from toad.client.block_claim import block_claim
+from toad.client.fragment_parts import FragmentToggle
+from toad.client.history_changes import HeaderPin, PinsMessageHeader
 from toad.client.line_blocks import Divider, Gap, LineBlock
+from toad.commit_claims import CommitParticipant
+from toad.frame_presentation import Animated, EffectInContent
+from toad.message_rows import LiveMessageClock, MessageClock, MessageRow
 from toad.native_style import (
     AutoHeight,
     FillWidth,
@@ -32,19 +34,17 @@ from toad.native_style import (
     SpacedAbove,
     StartsHidden,
 )
-from toad.message_rows import LiveMessageClock, MessageClock, MessageRow
-from toad.commit_claims import CommitParticipant
+from toad.widgets.line_markdown import LineMarkdown
 from toad.widgets.linked_rows import LinkedRows, MessageRowBlock
+from toad.widgets.rich_line_renderer import (
+    LineTheme,
+    RichLineRenderer,
+)
 from toad.widgets.transcript_lines import (
     BlockLines,
     NoRows,
     RowAcquisition,
 )
-from toad.client.history_changes import HeaderPin, PinsMessageHeader
-from toad.client.agent_activity import AgentActivityPresentation
-from textual.events import Mount
-from textual import on
-
 
 
 class LineBlockRow(FillWidth, AutoHeight, LinkedRows, Widget):
@@ -144,43 +144,49 @@ class StickyHeader(HeaderPin, StartsHidden, ScreenOverlay, LineBlockRow):
         self.display = shown
 
 
-class MessageDivider(EffectInContent, SpacedAbove, Animated[Mix], ConversationLineBlock):
-    """The rule above a live message: the same `Divider` block saved history draws.
+class HeadedBody(Animated[Mix], LineMarkdown):
+    """A live message drawn as the blocks saved history draws for it: a gap and the header
+    for each route, then its text.
 
-    A message that has just arrived fades in from the accent colour.
+    A message that has just arrived fades its header rows in from the accent colour.
     """
 
-    block: Divider
-
-
-    def __init__(self, block: Divider, *, clock: MessageClock = LiveMessageClock()) -> None:
-        super().__init__(replace(block, timestamp=clock.event_time))
+    def __init__(self, text: str = "", *, headers: tuple[Divider, ...] = (),
+                 clock: MessageClock = LiveMessageClock(), **body) -> None:
+        super().__init__(text, **body)
+        self.headers = tuple(replace(header, timestamp=clock.event_time) for header in headers)
         self.fresh = clock.fresh
         self.tooltip = clock.display()[1]
 
     @property
-    def line_theme(self) -> LineTheme:
-        colours = self.app.colours
-        theme = colours.line_theme
-        mix = self.effect_frame(NEW_MESSAGE.ending_at(self.block.role.colour))
-        colour = colours.mixed(mix.start, mix.end, mix.amount)
-        return theme.with_colour(self.block.role.colour, Style(color=colour.rich_color),
-                                 colours.schemes[self.app.theme].palette)
+    def leading(self) -> tuple[LineBlock, ...]:
+        return tuple(block for header in self.headers for block in (Gap(), header))
+
+    def styled_blocks(self) -> tuple[LineBlock, ...]:
+        return (*self.leading, *super().styled_blocks())
+
+    @property
+    def leading_height(self) -> int:
+        """Rows the gaps and headers take at the drawn width."""
+        prepared = self._lines(self.content_size.width).prepared_blocks
+        return sum(block.height for block in prepared[: len(self.leading)])
+
+    def pinned(self, row: int) -> tuple[Divider, ...]:
+        """The headers to pin over the window's top row, which is `row` of this message: once
+        the last header's first row is above it, as history pins (`TranscriptFragment.sticky_header`)."""
+        prepared = self._lines(self.content_size.width).prepared_blocks[: len(self.leading)]
+        return self.headers if row > sum(block.height for block in prepared[:-1]) else ()
+
+    def decorate_line(self, strip: Strip, y: int) -> Strip:
+        strip = super().decorate_line(strip, y)
+        return self.paint_effects(strip, self.effect_frame(NEW_MESSAGE)) if y < self.leading_height else strip
 
     @on(Mount)
     def on_mount(self) -> None:
         if self.fresh:
-            # Once: a divider moved to another parent is not a new message.
+            # Once: a message moved to another parent is not a new message.
             self.fresh = False
-            self.run_effect(NEW_MESSAGE.ending_at(self.block.role.colour))
-
-
-class MessageRowDivider(MessageRowBlock, MessageDivider):
-    """The rule above a live bus message: the cursor's menu on it opens the sender or the destination."""
-
-    def __init__(self, row: MessageRow, *, clock: MessageClock = LiveMessageClock()) -> None:
-        super().__init__(row.header, clock=clock)
-        self.message_row = row
+            self.run_effect(NEW_MESSAGE)
 
 
 class AgentActivityDivider(ConversationBlock, CommitParticipant, CategorizedBlock, ConversationLineBlock):

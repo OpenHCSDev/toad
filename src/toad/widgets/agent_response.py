@@ -1,20 +1,21 @@
 from __future__ import annotations
-from toad.block_navigation import CategorizedBlock, ConversationBlock, ChildBlockCursor
+
 from functools import cached_property
 
-from textual.app import ComposeResult
-from textual.containers import VerticalGroup
-from toad.native_style import RightMargin
-from toad.client.line_blocks import MarkdownMessageBody
-from toad.message_rows import RouteHeader
-from toad.commit_claims import LiveResponsePresentation
-from toad.widgets.line_markdown import LineMarkdown
-from toad.message_rows import MessageClock, LiveMessageClock
-from toad.widgets.message_divider import MessageDivider
-from toad import response_delivery
 from agent_comms.ui_model.message_category import (
     MessageCategory,
 )
+from textual.app import ComposeResult
+from textual.containers import VerticalGroup
+
+from toad import response_delivery
+from toad.block_navigation import CategorizedBlock, ChildBlockCursor, ConversationBlock
+from toad.client.line_blocks import MarkdownMessageBody
+from toad.commit_claims import LiveResponsePresentation
+from toad.message_rows import LiveMessageClock, MessageClock, RouteHeader
+from toad.native_style import RightMargin
+from toad.widgets.message_divider import HeadedBody
+
 
 class AgentResponse(
     RightMargin,
@@ -42,12 +43,11 @@ class AgentResponse(
                  headers: tuple[RouteHeader, ...] = (), clock: MessageClock = LiveMessageClock()) -> None:
         self._message_category = category or delivery.category
         super().__init__()
-        self._prefix = tuple(MessageDivider(header.header, clock=clock) for header in headers)
-        self.body = LineMarkdown(markdown or "", body=MarkdownMessageBody)
+        self.body = HeadedBody(markdown or "", headers=tuple(header.header for header in headers),
+                               clock=clock, body=MarkdownMessageBody)
         self.delivery = delivery
 
     def compose(self) -> ComposeResult:
-        yield from self._prefix
         yield self.body
 
     async def append_fragment(self, fragment: str) -> None:
