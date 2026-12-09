@@ -37,10 +37,12 @@ class BandCells:
         return start, end
 
     @classmethod
-    def band_spans(cls, band: CirculatingBand, width: int) -> tuple[tuple[int, int], ...]:
-        """The cells each piece of a band going round the line covers: one span, or two while
-        it wraps from the end back to the start. Pieces that cover no cell are left out."""
-        return tuple(span for piece in band.pieces() if (span := cls.band_cells(piece, width))[0] < span[1])
+    def band_spans(cls, band: Band, width: int) -> tuple[tuple[int, int], ...]:
+        """The cells the name wave's band covers as it goes round the line (`CirculatingSweep`):
+        one span, or two while it wraps from the end back to the start. Pieces that cover no
+        cell are left out."""
+        pieces = CirculatingBand(band.colour, band.start, band.end).pieces()
+        return tuple(span for piece in pieces if (span := cls.band_cells(piece, width))[0] < span[1])
 
 
 class NameWave(BandCells):
@@ -48,7 +50,7 @@ class NameWave(BandCells):
     frontend's line says how its effect runs (`wave_running`, `start_wave`, `stop_wave`)
     and paints the frame it reads."""
 
-    name_wave: ClassVar[Effect[CirculatingBand]] = NAME_WAVE
+    name_wave: ClassVar[Effect[Band]] = NAME_WAVE
     painted_span: tuple[tuple[int, int], ...] = ()  # the band's cells as the line last drew them; none before its first frame
 
     def wave_moved(self, span: tuple[tuple[int, int], ...]) -> bool:

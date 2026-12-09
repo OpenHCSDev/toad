@@ -70,7 +70,7 @@ class QtClockedWave(NameWave):
         """The clock's frame (`AnimationTarget.repaint`)."""
         self.wave_frame_drawn()
 
-    def wave_frame(self) -> CirculatingBand:
+    def wave_frame(self) -> Band:
         """The shared name-wave band at the app clock's current frame."""
         if self.animation is None:
             raise RuntimeError("An idle name has no working frame")
