@@ -3,7 +3,7 @@ recent messages and its delivery."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from abc import abstractmethod
 
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.ui_model.status import ThreadStatusModel
@@ -197,7 +197,21 @@ class SessionDetails(
         self._refresh_summary()
 
 
-class OperationalSessionDetails(SessionDetails):
+class HeadActionSessionDetails(SessionDetails):
+    """A session details bar whose head menu runs one async action."""
+
+    @property
+    @abstractmethod
+    def head_action_label(self) -> str: ...
+
+    @abstractmethod
+    async def run_head_action(self) -> None: ...
+
+    def head_entries(self) -> tuple[MenuEntry, ...]:
+        return (MenuEntry(self.head_action_label, lambda: self.run_worker(self.run_head_action())),)
+
+
+class OperationalSessionDetails(HeadActionSessionDetails):
     """The agent's status source is available before its disclosure is mounted."""
 
     def __init__(self, conversation, **kwargs) -> None:
@@ -208,17 +222,18 @@ class OperationalSessionDetails(SessionDetails):
     def form_view(self):
         return self.conversation
 
-    async def inspect(self) -> None:
-        await self.conversation.inspect_session()
+    @property
+    def head_action_label(self) -> str:
+        return self.inspect_label
 
-    def head_entries(self) -> tuple[MenuEntry, ...]:
-        return (MenuEntry(self.inspect_label, lambda: self.run_worker(self.inspect())),)
+    async def run_head_action(self) -> None:
+        await self.conversation.inspect_session()
 
     def status_source(self) -> ThreadStatusModel:
         return self.conversation.operational_sources.status_row(self.conversation)
 
 
-class ConversationSessionDetails(SessionDetails):
+class ConversationSessionDetails(HeadActionSessionDetails):
     """A direct message's peer: its head's menu opens its thread."""
 
     DEFAULT_ID = None
@@ -227,10 +242,11 @@ class ConversationSessionDetails(SessionDetails):
         self.peer = peer
         super().__init__(history=NativeHistory(), delivery=InputDeliveryBar())
 
-    def head_entries(self) -> tuple[MenuEntry, ...]:
-        return (MenuEntry("Open thread", lambda: self.run_worker(self.open_thread())),)
+    @property
+    def head_action_label(self) -> str:
+        return "Open thread"
 
-    async def open_thread(self) -> None:
+    async def run_head_action(self) -> None:
         context = self.query_ancestor(NavigationScope).navigation_owner.navigation_context
         await self.app.thread_navigation.open_named(
             owner_mode=context.owner_mode, project_path=context.project_path, name=self.head_name)

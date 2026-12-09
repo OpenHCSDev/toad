@@ -54,10 +54,8 @@ class BackgroundArea(Widget):
     )
 
 
-class FaintArea(Widget):
-    native_theme = (
-        NativeDeclaration.of(Styles.background, Keyword("black"), Percent(10)),
-    )
+class BackgroundFillArea(FillArea, BackgroundArea):
+    """Full-size area painted with the theme background."""
 
 
 class FramedArea(Widget):
@@ -75,6 +73,12 @@ class FramedArea(Widget):
         return (*super().native_declarations(), self.frame_declaration)
 
 
+class FaintArea(FramedArea):
+    native_theme = (
+        NativeDeclaration.of(Styles.background, Keyword("black"), Percent(10)),
+    )
+
+
 class FocusedFrame(FramedArea):
     focused_border = NativeDeclaration.of(
         Styles.border, Keyword("tall"), Variable(PrimaryColour.name)
@@ -90,7 +94,7 @@ class FocusedFrame(FramedArea):
         self.apply_native_styles(self.app.stylesheet)
 
 
-class PermissionGrid(NoPadding, FillArea, BackgroundArea, containers.Grid):
+class PermissionGrid(NoPadding, BackgroundFillArea, containers.Grid):
     def apply_native_layout(self) -> None:
         super().apply_native_layout()
         self.styles.margin = 1
@@ -99,7 +103,7 @@ class PermissionGrid(NoPadding, FillArea, BackgroundArea, containers.Grid):
         self.styles.grid_rows = (AUTO, FILL)
 
 
-class PermissionInstructions(FramedArea, FaintArea, Static):
+class PermissionInstructions(FaintArea, Static):
     def apply_native_layout(self) -> None:
         super().apply_native_layout()
         self.styles.padding = (0, 2)
@@ -144,8 +148,7 @@ class NavigationArea(AutoWidth, containers.Vertical):
 class ToolScroll(
     SpacedAbove,
     FocusedFrame,
-    BackgroundArea,
-    FillArea,
+    BackgroundFillArea,
     containers.VerticalScroll,
 ):
     BINDING_GROUP_TITLE = "Changes window"

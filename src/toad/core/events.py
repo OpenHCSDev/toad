@@ -391,7 +391,7 @@ If that fails, ask for help in [Discussions](https://github.com/batrachianai/toa
 """
 
 
-class FailureLog:
+class FailureLog(AgentFail):
     """Log access shared by failures without copying their feedback."""
 
     log_path: Path
@@ -416,7 +416,7 @@ class LogAgentFail(FailureLog, TextAgentFail):
 
 
 @dataclass(frozen=True)
-class RequestAgentFail(FailureLog, AgentFail):
+class RequestAgentFail(FailureLog):
     """The decoded request failure asks its source where feedback belongs."""
 
     update: RequestFailedUpdate

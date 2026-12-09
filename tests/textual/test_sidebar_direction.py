@@ -3,9 +3,10 @@
 import pytest
 
 from toad.sidebar_placement import HeightSidebarEdge, SidebarEdge, WidthSidebarEdge
-from toad.widgets.side_bar import SideBar, SidebarAction
+from toad.widgets.side_bar import SideBar
 
 from test_sidebar_layout_policy import side_by_side
+from toad.widgets.sidebar_chrome import SidebarAction
 
 
 @pytest.mark.parametrize("side", SidebarEdge.members_with(SidebarEdge))

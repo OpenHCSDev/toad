@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 from abc import abstractmethod
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import ClassVar
 
@@ -58,6 +58,11 @@ class DialogOption:
     label: str
     value: str
     description: str = ""
+
+    @classmethod
+    def from_enum(cls, values: Iterable[str]) -> tuple[DialogOption, ...]:
+        """Build identical label/value choices from a sequence of enum strings."""
+        return tuple(cls(label=value, value=value) for value in values)
 
     @classmethod
     @boundary_decoder

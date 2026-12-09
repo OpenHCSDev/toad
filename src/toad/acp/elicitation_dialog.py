@@ -37,7 +37,7 @@ class MultiSelectItemsDecoder(MroDispatch):
 
     @handles(schema.StringMultiSelectItems)
     def untitled(self, items: schema.StringMultiSelectItems) -> tuple[DialogOption, ...]:
-        return tuple(DialogOption(label=value, value=value) for value in items.enum)
+        return DialogOption.from_enum(items.enum)
 
     @handles(schema.OtherMultiSelectItems)
     def other(self, items: schema.OtherMultiSelectItems) -> tuple[DialogOption, ...]:
@@ -62,7 +62,7 @@ class ElicitationFieldDecoder(MroDispatch):
                 options=options, default=prop.default,
             )
         if prop.enum:
-            options = tuple(DialogOption(label=value, value=value) for value in prop.enum)
+            options = DialogOption.from_enum(prop.enum)
             return SingleSelectDialogField(
                 name=name, title=title, description=description, required=required,
                 options=options, default=prop.default,

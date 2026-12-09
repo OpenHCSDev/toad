@@ -11,7 +11,8 @@ from toad.application_actions import VimSidebarAction
 from toad.client.application_actions import (
     CycleTabAction, MoveTabAction, VisitedBackAction, VisitedForwardAction, VisitedTabAction,
 )
-from toad.widgets.side_bar import MainMenuButton, SideBar, SidebarAction
+from toad.widgets.side_bar import MainMenuButton, SideBar
+from toad.widgets.sidebar_chrome import SidebarAction
 
 
 async def test_history_tab_selection_and_persisted_reorder_keep_original_tabs(workspace):

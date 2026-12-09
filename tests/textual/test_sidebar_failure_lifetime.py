@@ -2,7 +2,7 @@
 
 from contextlib import asynccontextmanager
 
-from toad.client.connection import UnselectedRoute
+from toad.client.connection_retry import UnselectedRoute
 from toad.widgets.comms_sidebar import CommsSidebar
 from toad.client.sidebar_state import FailedSidebarState
 

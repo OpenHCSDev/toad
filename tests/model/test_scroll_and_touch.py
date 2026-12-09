@@ -78,14 +78,11 @@ from toad.client.committed_presentation import (
     RetainViewportCommit,
 )
 from toad.client.connection import (
-    OBSERVATION_FAILURE_REPORT,
     ClosedObservation,
     CoordinationAccess,
     FailedObservation,
     HeldPreviousObservedRoot,
-    ObservationRetry,
     RemoteObserving,
-    UnselectedRoute,
 )
 from toad.client.history_state import TRANSIENT_SOURCE_ERRORS
 from toad.client.sidebar_state import FailedSidebarState, SidebarStateMachine

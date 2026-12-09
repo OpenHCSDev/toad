@@ -9,7 +9,7 @@ from textual.widgets import Input
 
 from toad.client.branch_source import BranchSource
 from toad.client.branch_view import BranchView
-from toad.client.channel_scope import ConversationChannel, OwnChannel
+from toad.client.channel_scope import ConversationChannel, OneChannelTree, OwnChannel
 from toad.client.conversation import ConversationKind
 from toad.client.session_tracker import SidebarState
 from toad.client.sidebar_filter import MemberSearchField, SidebarFilter
@@ -17,7 +17,7 @@ from toad.client.sidebar_lines import OpensCollapsed
 from toad.native_style import AutoHeight
 from toad.sidebar_changes import AllSidebarRows
 from toad.widgets.comms_sidebar import ChannelHeaderRow, ChannelTree
-from toad.widgets.side_bar import SidebarSearch
+from toad.widgets.sidebar_chrome import SidebarSearch
 
 
 class ClosedChannelHeaderRow(OpensCollapsed, ChannelHeaderRow):
@@ -53,7 +53,7 @@ class MemberSearch(MemberSearchField, SidebarSearch):
         self.set_display_constraint("closed", shown)
 
 
-class BarChannelTree(ChannelTree):
+class BarChannelTree(OneChannelTree, ChannelTree):
     """A bar's channel tree: its own expansion, selection and search. The All bar's are the app's,
     and selecting in one tree prunes the selection to that tree's rows."""
 
