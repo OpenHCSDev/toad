@@ -400,13 +400,13 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
     def header_document(self, header: Divider, font: QFont, width: int) -> QTextDocument | None:
         """A pinned header laid out as its row lays it out at this width. Reuses the same
         cache key as `block_row` so crossing a message during scroll lays its header out once,
-        and prepares a lightweight `Divider` (`renders_inline=True`) inline on the warm
-        renderer if its cache entry is cold (e.g. immediately after resize or theme switch)."""
+        and prepares the lightweight `Divider` inline on the warm renderer if its cache entry
+        is cold (e.g. immediately after resize or theme switch)."""
         key = self.header_key(header, font, width)
-        if key not in self._prepared and width > 0 and header.renders_inline:
+        if key not in self._prepared and width > 0:
             cell, _line = self._font_metrics(font)
             cols = max(1, int((width - 8) / cell))
-            html = self.renderer.at_width(cols).html((header,))
+            html = header.inline_html(self.renderer.at_width(cols))
             self._row_prepared(key, RenderedRow(html, (), ()))
         formatting = self.keyed_formatting(key, "", self.block_preparation((header,), font, width))
         return self.laid_out(key, font, width, formatting) if formatting.final else None
@@ -460,7 +460,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         if self._stopped or width <= 0 or not fragment.has_blocks:
             return False
         blocks = tuple(fragment.line_blocks)
-        if not blocks or not all(block.renders_inline for block in blocks):
+        if not blocks:
             return False
         key = self.fragment_key(fragment, font, width) if key is None else key
         if key in self._prepared:
@@ -468,11 +468,17 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         cell, _line, metrics = self._font_measurement(font)
         cols = max(1, int((width - 8) / cell))
         fit = MeasuredSummaryFit(max(1.0, width - 8.0), metrics.horizontalAdvance)
-        html = self.renderer.at_width(cols, summary_fit=fit).html
+        inline_renderer = self.renderer.at_width(cols, summary_fit=fit)
+        rendered_blocks: list[str] = []
+        for block in blocks:
+            block_html = block.inline_html(inline_renderer)
+            if block_html is None:
+                return False
+            rendered_blocks.append(block_html)
         headed = fragment.header_blocks + 1
         pinned = fragment.pinned_dividers
         trailing = 0 if fragment.shown.collapsed else len(fragment.trailing(fragment.shown))
-        per_block = tuple(html((block,)) for block in blocks)
+        per_block = tuple(rendered_blocks)
         full_html = "".join(per_block)
         prefix_html = (
             "".join(per_block[:len(per_block) - trailing])
@@ -482,7 +488,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         rendered = RenderedRow(
             full_html,
             per_block[:headed],
-            tuple((header, html((header,))) for header in pinned),
+            tuple((header, header.inline_html(inline_renderer)) for header in pinned),
             prefix_html,
         )
         self._row_prepared(key, rendered)
@@ -504,12 +510,19 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         if old_rendered is None:
             return False
         trailing_blocks = fragment.trailing(fragment.shown)
-        if not trailing_blocks or not all(block.renders_inline for block in trailing_blocks):
+        if not trailing_blocks:
             return False
         cell, _line, metrics = self._font_measurement(font)
         cols = max(1, int((width - 8) / cell))
         fit = MeasuredSummaryFit(max(1.0, width - 8.0), metrics.horizontalAdvance)
-        trailing_html = self.renderer.at_width(cols, summary_fit=fit).html(trailing_blocks)
+        inline_renderer = self.renderer.at_width(cols, summary_fit=fit)
+        trailing_parts: list[str] = []
+        for block in trailing_blocks:
+            block_html = block.inline_html(inline_renderer)
+            if block_html is None:
+                return False
+            trailing_parts.append(block_html)
+        trailing_html = "".join(trailing_parts)
         new_rendered = RenderedRow(
             old_rendered.prefix_html + trailing_html,
             old_rendered.leading,

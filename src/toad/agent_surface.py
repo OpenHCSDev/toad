@@ -110,7 +110,7 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
 
     @handles(ShellTerminalOutput)
     async def show_shell_terminal(self, output: ShellTerminalOutput, target):
-        if output.terminal is None:
+        if not output.attached:
             terminal = next(
                 (terminal for terminal in target.query(ShellTerminal) if terminal.state is output.state), None
             )

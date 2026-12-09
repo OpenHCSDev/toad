@@ -185,7 +185,7 @@ class ChannelGroup(ChannelGroupRows, SidebarGroup["ThreadRow"]):
 
     def accepts_members(self) -> bool:
         """Attached groups may outlive the model while their sidebar is hidden."""
-        return super().accepts_members() and self.sidebar.model_state.shows_model()
+        return super().accepts_members() and self.sidebar.model_state.current_model() is not None
 
     @property
     def member_keys(self):

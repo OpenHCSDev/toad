@@ -96,7 +96,8 @@ class ModeSwitcher(
 
     @on(OptionList.OptionSelected)
     def on_option_selected(self, event: OptionList.OptionSelected):
-        self.publish_core(input_events.ChangeMode(event.option_id))
+        if event.option_id is not None:
+            self.publish_core(input_events.ChangeMode(event.option_id))
         self.blur()
 
     def dismiss_control(self) -> None:

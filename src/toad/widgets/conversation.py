@@ -1175,8 +1175,7 @@ class Conversation(
     @work
     @handles(input_events.ChangeMode)
     async def on_change_mode(self, event: input_events.ChangeMode) -> None:
-        if event.mode_id is not None:
-            await self.set_mode(event.mode_id)
+        await self.set_mode(event.mode_id)
 
     @handles(input_events.ProviderLogin)
     def on_provider_login(self, event: input_events.ProviderLogin, message: CoreEventMessage) -> None:

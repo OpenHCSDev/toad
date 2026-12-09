@@ -38,13 +38,13 @@ class MenuEntry(MenuAction):
 
     ``inherited`` visually marks a scoped value coming from an ancestor (dim/italic
     placeholder semantics instead of verbose parenthetical provenance text); ``tooltip``
-    holds the provenance wording on hover; ``inline_action`` places a compact secondary
-    button (such as ``↺`` reset) on the same row instead of a separate menu line."""
+    holds the provenance wording on hover; ``inline_actions`` places compact secondary
+    buttons (such as ``↺`` reset) on the same row instead of a separate menu line."""
 
     key_display: str = ""
     description: str = ""
     inherited: bool = False
-    inline_action: MenuInlineAction | None = None
+    inline_actions: tuple[MenuInlineAction, ...] = ()
     children: tuple[MenuEntry, ...] = ()
 
 

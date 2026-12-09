@@ -9,12 +9,12 @@ from textual.css.scalar import Scalar
 from textual.view import FILL
 from textual.widgets import Button
 
+from toad.client.model_picker_core import SessionChoiceSelection
 from toad.client.session_settings import AdvertisedSetting, SessionSettingsPanel
 from toad.acp.agent_configuration import (
     AdvertisedChoices,
     ModelConfigurationSetting,
 )
-from toad.client.model_selection import SessionChoiceSelection
 from toad.core import input_events
 from toad.core_event_carrier import CoreEventReceiver
 from toad.forms.editors import ValueEditor

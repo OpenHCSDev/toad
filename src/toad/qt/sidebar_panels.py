@@ -179,8 +179,7 @@ class ChannelActivitySidebar(ConversationChannel, RowFittedTree, ChannelTreeSide
 
     def fit_rows(self) -> None:
         super().fit_rows()
-        if self.parentWidget() is not None and self.model_state.shows_model():
-            self.setVisible(self.topLevelItemCount() > 0)
+        self.model_state.fit_panel_visibility(self)
 
     def after_sync(self) -> None:
         self.fit_rows()

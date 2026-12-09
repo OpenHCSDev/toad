@@ -30,7 +30,7 @@ async def showing_sidebar(workspace):
     async with workspace.app(session=False) as ui:
         panel = await ui.revealed(ui.app.workspace_chrome.channels)
         sidebar = panel.query_one(CommsSidebar)
-        await ui.until(lambda: sidebar.model_state.shows_model(), why="the original sidebar model")
+        await ui.until(lambda: sidebar.model_state.current_model() is not None, why="the original sidebar model")
         yield ui, sidebar
 
 
@@ -47,7 +47,7 @@ async def test_failed_sidebar_interest_does_not_repeat_the_failure_transition(wo
         assert sidebar.model_state is state, "An interest change rebound an already failed view"
         await pilot.press("tab")
         await access.route_changed()
-        await ui.until(lambda: sidebar.model_state.shows_model(), why="the sidebar to recover")
+        await ui.until(lambda: sidebar.model_state.current_model() is not None, why="the sidebar to recover")
 
 
 async def test_reentrant_sidebar_failure_cannot_restore_an_unsubscribed_state(workspace, monkeypatch):
@@ -61,7 +61,7 @@ async def test_reentrant_sidebar_failure_cannot_restore_an_unsubscribed_state(wo
                 "The old present() result overwrote a newer failure transition")
         await ui.step()
         await access.route_changed()
-        await ui.until(lambda: sidebar.model_state.shows_model(), why="the reentrant failure to recover")
+        await ui.until(lambda: sidebar.model_state.current_model() is not None, why="the reentrant failure to recover")
         sidebar.stop_showing()
         sidebar.stop_showing()
         await ui.step()

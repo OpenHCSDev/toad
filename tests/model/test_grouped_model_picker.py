@@ -163,7 +163,8 @@ async def test_apply_thread_model_choice_passes_worker_group(monkeypatch) -> Non
 def test_model_picker_ranks_current_provider_first_deduplicates_id_and_shows_loading() -> None:
     from types import SimpleNamespace
     from agent_comms.installer.model_listing import CatalogChoice, CliModels, ListedModels, ListingModels
-    from toad.client.model_selection import RankedModel, ThreadModelSelection, ThreadModelState
+    from toad.client.model_picker_core import RankedModel
+    from toad.client.model_selection import ThreadModelSelection, ThreadModelState
 
     dedup = CatalogChoice(
         name="AionLabs: Aion 3.5 (openrouter/aion-labs/aion-3.5)",

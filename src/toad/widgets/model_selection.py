@@ -1,5 +1,13 @@
 from __future__ import annotations
 
+from toad.client.model_picker_core import (
+    KeepsHighlight,
+    ModelSelectionCore,
+    RankedModel,
+    ResetsHighlight,
+    RowPresenter,
+)
+
 from formbridge.key_declarations import TextEntryMode
 from textual import getters, on, work
 from textual.app import ComposeResult
@@ -19,14 +27,6 @@ from ui_theme.scheme import (
     PrimaryColour,
 )
 
-from toad.client.model_selection import (
-    KeepsHighlight,
-    ModelSelectionCore,
-    PickerRow,
-    RankedModel,
-    ResetsHighlight,
-    RowPresenter,
-)
 from toad.core_event_carrier import CoreEventReceiver
 from toad.native_style import (
     AutoHeight,

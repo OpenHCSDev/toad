@@ -115,5 +115,6 @@ class ThreadChannel(AutoHeight, OwnChannel, BarChannelTree):
 
     def scope_changed(self) -> None:
         """The bar follows a thread now, or the thread took a new name: show its channel."""
-        if self.model_state.shows_model() and set(self.groups) != set(self.shown_channels(self.model_state.shown)):
+        shown = self.model_state.current_model()
+        if shown is not None and set(self.groups) != set(self.shown_channels(shown)):
             self.present(change=AllSidebarRows(), reorder=True)
