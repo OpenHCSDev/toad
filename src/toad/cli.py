@@ -13,7 +13,7 @@ from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, NoAcpSessi
 from agent_comms.projects.checkouts import Checkout
 
 import __main__
-from toad import about, get_version, paths
+from toad import about, get_version
 from toad.client.agent_schema import AgentDefinition
 from toad.app import ToadApp
 from toad.application_lifetime import TerminalApplicationLifetime
@@ -27,34 +27,6 @@ from toad.web_server import (
     TailnetBrowserAuthentication,
     ToadWebServer,
 )
-
-
-def persist_terminal_failure(error: Exception) -> None:
-    """Keep Textual's terminal failure in the existing diagnostic directory."""
-
-    try:
-        path = paths.save_error(error, "Terminal_crash")
-    except OSError as log_error:
-        click.echo(f"Unable to save terminal traceback: {log_error}", err=True)
-    else:
-        click.echo(f"Terminal traceback saved: {path}", err=True)
-
-
-def run_terminal(app: ToadApp) -> None:
-    """Own both escaping and Textual-retained failures at the CLI boundary."""
-    try:
-        app.run()
-    except Exception as error:
-        persist_terminal_failure(error)
-        raise
-    finally:
-        # The failure that ended the app is saved even when closing the app
-        # then raised its own error, or was interrupted.
-        if app._exception is not None:
-            persist_terminal_failure(app._exception)
-    if app._exception is not None:
-        raise SystemExit(app.return_code or 1)
-    app.return_value.finish()
 
 
 async def get_agent_binding(connection: CoreConnection, launch_agent: str) -> AgentBinding:
@@ -136,7 +108,7 @@ def run(launch: ClientLaunch, project_dir: str, agent: str = "1"):
         connection=launch.connection,
         opening=launch.opening,
     )
-    run_terminal(app)
+    app.run_terminal()
 
 
 @main.command("acp", cls=AcpCommand)
@@ -199,7 +171,7 @@ def acp(
         agent_session_id=session_id,
         opening=launch.opening,
     )
-    run_terminal(app)
+    app.run_terminal()
 
     rich.print("")
     rich.print("[bold magenta]Thanks for trying out Toad!")

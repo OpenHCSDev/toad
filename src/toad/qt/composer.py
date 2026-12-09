@@ -1460,11 +1460,10 @@ class Composer(PromptSettingEffects, DraftComposer, PromptComposer, metaclass=Py
     def after_rebind_conversation(self) -> None:
         self.fit_height()
 
-
-Composer.action_methods = (
-    *DraftComposer.action_methods,
-    (SubmitNowAction, Composer.submit_now),
-)
+    action_methods = (
+        *DraftComposer.action_methods,
+        (SubmitNowAction, submit_now),
+    )
 
 
 class QtAttachedFileChip(AttachedFileChip, QtPushButton):
