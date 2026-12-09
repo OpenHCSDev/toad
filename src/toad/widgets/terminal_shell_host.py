@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+
 from textual import on
 from textual.reactive import var
 from textual.widget import Widget
