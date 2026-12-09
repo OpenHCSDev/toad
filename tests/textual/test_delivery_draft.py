@@ -1,11 +1,11 @@
 """Actual mounted compose controls preserve the draft across delivery failures."""
 
 import pytest
-from agent_comms.acp_extension import (
+
+from agent_comms.execution.acp_extension import (
     BackendDeliveryFailure,
     ClaimBlockedFailure,
 )
-
 from toad.client.bus_submission import TypedText
 
 

@@ -36,7 +36,7 @@ def write_journal(path: Path, *entries: dict) -> Path:
     """Write `entries` as the lines of a session journal and return its path."""
     from agent_comms.nominal.field_codec import FieldCodec
     from agent_comms.execution.native_entries import MessageEntry, NativeEntry
-    from agent_comms.pi_payloads import UnknownMessage
+    from agent_comms.execution.pi_payloads import UnknownMessage
 
     for entry in entries:
         decoded = NativeEntry.read(json.dumps(entry).encode())

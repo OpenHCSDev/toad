@@ -6,8 +6,8 @@ from abc import abstractmethod
 from functools import partial
 from time import time_ns
 
-import agent_comms.agent_events as comms_events
-from agent_comms.acp_extension import (
+import agent_comms.execution.agent_events as comms_events
+from agent_comms.execution.acp_extension import (
     CompactionChangedUpdate,
     CoordinationChangedUpdate,
     GoalChangedUpdate,

@@ -1,12 +1,16 @@
 """A queue attachment authorizes human input only from its original bound scope."""
 
+from agent_comms.execution.acp_extension import (
+    AvailableQueueProjection,
+    LiveQueueScope,
+    NoQueueScope,
+    PendingQueueProjection,
+    QueueChangedUpdate,
+)
 from agent_comms.projects.checkouts import Checkout
 import os
 
 import pytest
-from agent_comms.acp_extension import (
-    AvailableQueueProjection, PendingQueueProjection, QueueChangedUpdate, LiveQueueScope, NoQueueScope,
-)
 from agent_comms.execution.child_process import ProcessIdentity
 from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.registry.threads import NativeThread
@@ -58,7 +62,7 @@ def test_capture_after_a_replacement_begins_is_refused(tmp_path):
 
 
 def test_input_start_members_dispatch_before_queue_revision_checks(tmp_path):
-    from agent_comms.acp_extension import (
+    from agent_comms.execution.acp_extension import (
         IdentifiedInputStarted,
         UnidentifiedInputStarted,
     )

@@ -14,7 +14,7 @@ import asyncio
 from collections.abc import Callable
 
 import shiboken6
-from agent_comms.config_options import ModelConfigOption
+from agent_comms.execution.config_options import ModelConfigOption
 from toad.client.model_picker_core import (
     CatalogChoiceSelection,
     CatalogModelField,

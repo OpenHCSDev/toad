@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
+from agent_comms.execution.input_attempt import HistoricalInput
 from textual.app import ComposeResult
 from textual.containers import HorizontalGroup, Vertical, VerticalScroll
 from textual.css.native import Keyword, NativeDeclaration, Percent, TextVariable, Variable
@@ -15,7 +16,6 @@ from toad.widgets.acting_button import ActingButton, DismissButton
 from toad.screens.modal import DismissibleScreen
 from textual.widgets import Static
 
-from agent_comms.input_attempt import HistoricalInput
 from agent_comms.ui_model.delivery import DeliveryView
 from toad.project_link import AcpLogLink
 from toad.client.prompt_stack import DeliveryDetailsPage

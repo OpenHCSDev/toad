@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-from agent_comms.acp_extension import InputStartedUpdate
+from agent_comms.execution.acp_extension import InputStartedUpdate
 from agent_comms.execution.transcript_sources import TranscriptCursor
 from agent_comms.messaging.sent_message import (
     OutgoingMessageReference,

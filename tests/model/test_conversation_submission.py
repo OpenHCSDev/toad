@@ -1,7 +1,7 @@
 """A new input intent is one declaration, with inherited request/execution behavior."""
+from agent_comms.execution.acp_extension import QueuePromptRequest
 from toad.core import input_events
 from types import SimpleNamespace
-from agent_comms.acp_extension import QueuePromptRequest
 from toad import messages
 from toad.conversation_submission import InputSubmission, OrdinaryInputSubmission
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import ClassVar
 
-from agent_comms.acp_tool_action import AcpToolAction
+from agent_comms.execution.acp_tool_action import AcpToolAction
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.transcript.transcript_events import (
     ToolEndTranscript,

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from agent_comms.execution.context_store import (
+    LATEST_CONTEXT,
+    CapturedContext,
+    ContextManifestCursor,
+    ContextManifestReference,
+)
 from pydantic import JsonValue
 
-from agent_comms.context_store import (
-    LATEST_CONTEXT, CapturedContext, ContextManifestCursor, ContextManifestReference,
-)
 from agent_comms.transport.request import CoreAccess
 from agent_comms.transport.runtime_request import RuntimeRequest
 from agent_comms.registry.thread_identity import ThreadIncarnation

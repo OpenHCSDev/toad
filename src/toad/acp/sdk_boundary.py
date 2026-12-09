@@ -5,8 +5,7 @@ from abc import abstractmethod
 from dataclasses import dataclass
 
 from acp.schema import SessionNotification, ToolCall
-from agent_comms.acp_extension import decode_updates
-from agent_comms.acp_extension import AgentCommsUpdate
+from agent_comms.execution.acp_extension import AgentCommsUpdate, decode_updates
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldRepresentation
 

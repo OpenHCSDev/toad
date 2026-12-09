@@ -16,7 +16,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from agent_comms.acp_extension import QueuePromptRequest
+from agent_comms.execution.acp_extension import QueuePromptRequest
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.native_entries import NativeEntry
 from agent_comms.input_disposition import InputDispositions

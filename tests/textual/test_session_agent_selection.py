@@ -2,7 +2,7 @@
 import os
 
 import pytest
-from agent_comms.acp_extension import CoordinationChangedUpdate
+from agent_comms.execution.acp_extension import CoordinationChangedUpdate
 from agent_comms.execution.session_updates import encode_updates
 from agent_comms.execution.child_process import ProcessIdentity
 from agent_comms.ui_model.delivery import DeliveryView

@@ -7,7 +7,7 @@ import asyncio
 from abc import abstractmethod
 from typing import Self
 
-from agent_comms.acp_extension import TurnChangedUpdate
+from agent_comms.execution.acp_extension import TurnChangedUpdate
 from agent_comms.transport.asked_questions import AskedQuestion
 from agent_comms.transport.background_runs import BackgroundRun
 from agent_comms.transport.tools.sidebar import BranchGroup

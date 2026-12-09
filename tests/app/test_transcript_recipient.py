@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 
-from agent_comms.acp_extension import TranscriptSnapshotUpdate
+from agent_comms.execution.acp_extension import TranscriptSnapshotUpdate
 from agent_comms.execution.session_updates import encode_updates
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.projects.checkouts import Checkout

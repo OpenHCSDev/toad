@@ -3,7 +3,7 @@ already holds it is drawn once, by the saved history, with no second live block 
 
 from functools import partial
 
-from agent_comms.acp_extension import (
+from agent_comms.execution.acp_extension import (
     NoQueueScope,
     UnidentifiedInputStarted,
 )

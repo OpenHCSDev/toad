@@ -9,8 +9,11 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Literal, Self
 
-from agent_comms.acp_extension import TranscriptDraftUpdate, TranscriptSnapshotUpdate
 from agent_comms.coordination.errors import TranscriptChanged
+from agent_comms.execution.acp_extension import (
+    TranscriptDraftUpdate,
+    TranscriptSnapshotUpdate,
+)
 from agent_comms.execution.transcript_sources import TranscriptCursor
 from agent_comms.messaging.sent_message import OutgoingMessageReference
 from agent_comms.transcript.transcript_events import TranscriptCoverage

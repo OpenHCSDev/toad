@@ -46,7 +46,6 @@ import threading
 import time
 from dataclasses import dataclass
 import pytest
-from agent_comms.acp_extension import TranscriptSnapshotUpdate
 from agent_comms.coordination.errors import ReloadRequired, TranscriptChanged
 from agent_comms.errors import RouteChangedError
 from agent_comms.execution.transcript_sources import LatestPage, Through, UnreadTranscriptCursor

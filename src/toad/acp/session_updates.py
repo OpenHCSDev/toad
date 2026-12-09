@@ -21,8 +21,8 @@ from acp.schema import (
     UsageUpdate,
     UserMessageChunk,
 )
+from agent_comms.execution.acp_extension import AgentCommsUpdate
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
-from agent_comms.acp_extension import AgentCommsUpdate
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from toad.acp.client_session import ClientRequestOwner, ClientSessionRequest

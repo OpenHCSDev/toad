@@ -5,28 +5,26 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import partial
 
-from agent_comms.acp_extension import (
+from agent_comms.execution.acp_extension import (
     CompactionChangedUpdate,
     CompactionCommittedUpdate,
     CoordinationChangedUpdate,
     CursorAdvancedUpdate,
     GoalChangedUpdate,
     InputDeliveryChangedUpdate,
+    InputFailedUpdate,
     InputStartedUpdate,
     McpClientAcknowledgementUpdate,
     NativeOutputCommittedUpdate,
     NativeRoundCommittedUpdate,
     PromptCancelledUpdate,
     QueueChangedUpdate,
+    RequestFailedUpdate,
     SelectedWriteAcceptedUpdate,
     TextNoticeUpdate,
     TranscriptChangedUpdate,
     TranscriptSnapshotUpdate,
     TurnChangedUpdate,
-)
-from agent_comms.acp_extension import (
-    InputFailedUpdate,
-    RequestFailedUpdate,
 )
 from agent_comms.execution.context_reading import UnmeasuredContext
 from agent_comms.execution.native_output import AssistantOutput, ToolOutput

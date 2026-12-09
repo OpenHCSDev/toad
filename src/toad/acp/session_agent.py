@@ -6,14 +6,14 @@ from dataclasses import replace
 from functools import cache, partial
 from pathlib import Path
 
-from rich.text import Text as RichText
-
-from agent_comms.acp_extension import (
+from agent_comms.execution.acp_extension import (
     CoordinationChangedUpdate,
     GoalSnapshotReply,
     PromptRequest,
     QueueScope,
 )
+from rich.text import Text as RichText
+
 from agent_comms.messaging.sent_message import AssignedSourceIdentity
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, GoalId
 from agent_comms.planning.goal_actions import GoalAction

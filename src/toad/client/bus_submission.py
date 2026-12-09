@@ -13,7 +13,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import ClassVar
 
-from agent_comms.acp_extension import InputStartedUpdate, QueueItem
+from agent_comms.execution.acp_extension import InputStartedUpdate, QueueItem
+
 from formbridge.operations import OperationKind
 from agent_comms.errors import (
     CommittedMessageError,

@@ -1,12 +1,12 @@
 """Textual-facing: goal bar standby row, goal edit screen and goal details screen as Textual widgets over a scripted goal owner."""
 
+from agent_comms.execution.acp_extension import GoalChangedUpdate
 from support.goal_controls import goal_control
 import asyncio
 from dataclasses import replace
 
 import pytest
 
-from agent_comms.acp_extension import GoalChangedUpdate
 from agent_comms.planning.goal_actions import ClearGoalAction, RetryGoalAction
 from agent_comms.nominal.field_codec import AttemptId, FieldCodec, MalformedRecord, TurnId
 from agent_comms.planning.goal_ledger import FailedTurnEvidence

@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from agent_comms.messaging.display_order import (
+    ChannelSort,
+    DisplayOrder,
+)
 from toad.native_style import (
     AutoWidth,
     EllipsisOverflow,
@@ -19,9 +23,6 @@ from dataclasses import dataclass
 from functools import partial
 from typing import ClassVar
 
-from agent_comms.display_order import (
-    ChannelSort, DisplayOrder, ThreadSort,
-)
 from toad.client.sort_control import ChannelListOrder, ChannelSortForm, CommsSortWrite, SortControlBase, ThreadSortForm
 from textual.geometry import Region
 from textual.widget import Widget

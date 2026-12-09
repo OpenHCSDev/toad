@@ -4,7 +4,7 @@ import json
 from dataclasses import replace
 
 import pytest
-from agent_comms.acp_extension import (
+from agent_comms.execution.acp_extension import (
     TranscriptSnapshotUpdate,
     decode_updates,
 )

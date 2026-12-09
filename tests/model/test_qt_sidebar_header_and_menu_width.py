@@ -6,7 +6,7 @@ import shiboken6
 from PySide6.QtCore import QCoreApplication, QEvent, QSize, Qt
 from PySide6.QtWidgets import QApplication, QStyledItemDelegate
 
-from agent_comms.display_order import CreatedThreadSort
+from agent_comms.messaging.display_order import CreatedThreadSort
 from toad.client.menu_entry import MenuEntry
 from toad.client.sidebar_models import UnpaintedChannel
 from toad.qt.menu import QtMenuRow, platform_input

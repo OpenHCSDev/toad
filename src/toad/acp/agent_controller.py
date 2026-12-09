@@ -9,7 +9,7 @@ from functools import partial
 from pathlib import Path
 
 from acp.exceptions import RequestError
-from agent_comms.acp_extension import (
+from agent_comms.execution.acp_extension import (
     ClearQueueRequest,
     CommsRequest,
     CompactRequest,

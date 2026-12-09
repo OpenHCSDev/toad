@@ -17,6 +17,7 @@ from collections.abc import Collection
 
 from abc import abstractmethod
 
+from agent_comms.messaging.display_order import ThreadSort
 from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel, ThreadRowModel
 from toad.sidebar_rows import (
     ChannelLineText,
@@ -27,7 +28,6 @@ from toad.sidebar_rows import (
 from toad.client.sidebar_filter import SearchedChannels
 from toad.widget_actions import ActivationKeys
 from textual.content import Content
-from agent_comms.display_order import ThreadSort
 from toad.client.sort_control import ChannelMemberOrder
 from textual.geometry import Region
 from textual.widget import Widget

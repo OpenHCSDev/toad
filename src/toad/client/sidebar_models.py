@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from agent_comms.display_order import ThreadSort
+from agent_comms.messaging.display_order import ThreadSort
 from agent_comms.ui_model.sidebar import ChannelRowModel
 from agent_comms.ui_model.unread import UnobservedUnread
 

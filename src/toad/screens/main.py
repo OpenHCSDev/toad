@@ -8,8 +8,8 @@ from functools import partial
 from pathlib import Path
 from typing import Literal
 
-from agent_comms.acp_extension import CoordinationChangedUpdate
 from agent_comms.coordination.errors import DMScopeChanged, Refused
+from agent_comms.execution.acp_extension import CoordinationChangedUpdate
 from agent_comms.execution.transcript_sources import TranscriptCursor
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec

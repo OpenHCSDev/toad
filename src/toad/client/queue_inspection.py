@@ -7,7 +7,7 @@ from abc import abstractmethod
 from collections.abc import Awaitable, Callable
 from typing import ClassVar
 
-from agent_comms.acp_extension import QueueScope
+from agent_comms.execution.acp_extension import QueueScope
 from metaclass_registry import AbstractHooksMeta
 
 from toad.client.line_blocks import SpanColumns

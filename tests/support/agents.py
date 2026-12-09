@@ -144,7 +144,12 @@ def queued_session_response(session: str, *, next_owner: bool = False):
     """A session answer whose queue already holds two accepted prompts, as a live agent's
     ``QueueChangedUpdate`` reports them."""
     from acp.schema import NewSessionResponse
-    from agent_comms.acp_extension import AvailableQueueProjection, LiveQueueScope, QueueChangedUpdate, QueueItem
+    from agent_comms.execution.acp_extension import (
+        AvailableQueueProjection,
+        LiveQueueScope,
+        QueueChangedUpdate,
+        QueueItem,
+    )
     from agent_comms.execution.child_process import ProcessIdentity
     from agent_comms.nominal.field_codec import InputId
     from agent_comms.registry.thread_identity import ClaimedIdentity, RecordedThreadIncarnation

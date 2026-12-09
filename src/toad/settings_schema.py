@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Annotated
 
-from agent_comms.display_order import CreatedThreadSort, ThreadSort
+from agent_comms.messaging.display_order import CreatedThreadSort, ThreadSort
 from agent_comms.nominal.field_codec import WireName
 from agent_comms.registry.agent_settings_wire import (
     AgentSettingsScope,

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
-from agent_comms.acp_extension import InputStartedUpdate
+from agent_comms.execution.acp_extension import InputStartedUpdate
 from agent_comms.messaging.sent_message import PublishedSentMessage
 
 from toad.client.history_coverage import HistoryCoverage

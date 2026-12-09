@@ -6,7 +6,7 @@ from abc import abstractmethod
 
 from agent_comms.cli_verbs.cli_command import TargetAction
 from agent_comms.cli_verbs.target_fields import TargetField
-from agent_comms.config_options import ModelConfigOption
+from agent_comms.execution.config_options import ModelConfigOption
 from agent_comms.execution.login import run_login
 from agent_comms.transport.request import CoreAccess
 from toad.client.model_picker_core import (

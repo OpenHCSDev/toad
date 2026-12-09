@@ -20,7 +20,7 @@ from functools import cached_property, partial
 from pathlib import Path
 from typing import ClassVar
 
-from agent_comms.display_order import ThreadSort
+from agent_comms.messaging.display_order import ThreadSort
 from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
 from agent_comms.registry.agent_settings_wire import ChannelSettingsScope
 from agent_comms.registry.roster_visibility import RosterVisibility

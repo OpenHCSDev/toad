@@ -8,12 +8,12 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import ClassVar
 
-from agent_comms.acp_extension import NoQueueScope, QueueScope
 from agent_comms.errors import RelationViolationError, RouteChangedError, UnregisteredThreadError
+from agent_comms.execution.acp_extension import NoQueueScope, QueueScope
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.messaging.notification_assignment import NotificationSelection
 from agent_comms.nominal.field_codec import ThreadLookup
-from agent_comms.notification_assignment import NotificationSelection
 from agent_comms.transport.tools.sidebar import (
     ClearQueueQueueAction,
     CommsQueueActionTool,

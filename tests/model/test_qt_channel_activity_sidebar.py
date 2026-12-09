@@ -7,11 +7,11 @@ from pathlib import Path
 from collections import defaultdict
 from types import SimpleNamespace
 
+from agent_comms.messaging.display_order import LastActivityThreadSort
 from agent_comms.registry.roster_visibility import RosterVisibility
 from agent_comms.registry.thread_status import IdleThreadStatus
 from weakref import WeakSet
 
-from agent_comms.display_order import LastActivityThreadSort
 from agent_comms.messaging.channel_targets import ChannelTarget
 from agent_comms.messaging.display_references import ProjectReferences
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation

@@ -2,7 +2,7 @@
 
 import json
 
-from agent_comms.display_order import LastMessageThreadSort
+from agent_comms.messaging.display_order import LastMessageThreadSort
 from support.textual_steps import channel_roster
 from toad.widgets.comms_menu import ContextMenu
 from toad.widgets.comms_sidebar import CHANNEL_SORT

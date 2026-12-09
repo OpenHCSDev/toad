@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from weakref import ref
 
-from agent_comms.acp_extension import CoordinationChangedUpdate
+from agent_comms.execution.acp_extension import CoordinationChangedUpdate
 from agent_comms.ui_model.message_category import MessageCategory
 from textual.document._editing import EditingMode
 from textual.screen import Screen

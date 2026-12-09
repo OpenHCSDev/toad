@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from agent_comms.acp_extension import (
+from agent_comms.execution.acp_extension import (
     IdentifiedInputStarted,
     InputStartedUpdate,
     NoQueueScope,
