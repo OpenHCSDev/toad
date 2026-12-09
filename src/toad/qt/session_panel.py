@@ -13,9 +13,13 @@ its existing metaclass without conflict, matching how `SessionScope` in
 """
 from __future__ import annotations
 
+import asyncio
+
 from PySide6.QtCore import Qt
 
+from toad.client.panel_source import PanelSource
 from toad.client.session_scope import NoConversationView, SessionScope
+from toad.no_worker import UnitTask
 from toad.thread_identity import SessionIdentity
 from toad.thread_sidebar_declarations import ThreadSidebarPanelBody
 
@@ -44,3 +48,18 @@ class SessionPanel(ThreadSidebarPanelBody):
         """Follow ``view``; `present()` paints its state at once."""
         self._view = view
         self.present()
+
+
+class RefreshingSessionPanel(PanelSource, SessionPanel):
+    """A `SessionPanel` whose asyncio refresh ignores overlapping calls while one is in flight."""
+
+    _refresh_task: UnitTask | None = None
+
+    async def _refresh(self, **kwargs) -> None:
+        if self._refresh_task is not None and not self._refresh_task.done():
+            return
+        self._refresh_task = asyncio.current_task()
+        try:
+            await super()._refresh(**kwargs)
+        finally:
+            self._refresh_task = None

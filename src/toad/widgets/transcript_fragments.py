@@ -11,10 +11,8 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from typing import TYPE_CHECKING
 
-from toad.client.fragments import (
-    CursorRest,
-    Shown,
-)
+from toad.client.fragment_parts import Shown
+from toad.client.fragments import CursorRest
 from toad.client.line_blocks import LineBlock
 from toad.client.transcript_fragments import (
     BusMessageFragment as _BusMessageFragment,

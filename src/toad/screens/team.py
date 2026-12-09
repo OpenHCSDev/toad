@@ -53,7 +53,7 @@ from toad.app_node import ToadNode
 from toad.client.team_board import BoardCommand, TeamBoardState, TeamHudChanged, TeamMemberBoard
 from toad.core.events import TeamHudFailed
 from toad.core_event_carrier import CoreEventReceiver
-from toad.widgets.keyed_rows import WidgetKeyedRows
+from toad.widgets.keyed_rows import QueriedWidgetKeyedRows
 from toad.native_style import (
     AutoHeight,
     AutoWidth,
@@ -167,8 +167,10 @@ class GroupHeading(Bold, Static):
     """A team group's heading, coloured by the group's tone."""
 
 
-class TeamGroup(WidgetKeyedRows[type[HudRecord]], ToadNode, VerticalGroup):
+class TeamGroup(QueriedWidgetKeyedRows[type[HudRecord], TeamTable], ToadNode, VerticalGroup):
     """One native band really contains its rows, including ready unheld plan phases."""
+
+    row_type = TeamTable
 
     def __init__(self, section: HudSection) -> None:
         self.section = section
@@ -185,9 +187,8 @@ class TeamGroup(WidgetKeyedRows[type[HudRecord]], ToadNode, VerticalGroup):
     def member_container(self) -> VerticalGroup:
         return self.table_body
 
-    @property
-    def rows(self) -> dict[type[HudRecord], TeamTable]:
-        return {table.source.record: table for table in self.table_body.query_children(TeamTable)}
+    def row_key(self, row: TeamTable) -> type[HudRecord]:
+        return row.source.record
 
     @property
     def sources(self) -> dict[type[HudRecord], ViewTable[HudRecord]]:
@@ -370,8 +371,10 @@ class TeamActionButton(ActingButton):
         self.app.notify("\n".join(result.lines), title=self.command.label, markup=False)
 
 
-class TeamActions(WidgetKeyedRows[BoardActionOffer], HorizontalGroup):
+class TeamActions(QueriedWidgetKeyedRows[BoardActionOffer, TeamActionButton], HorizontalGroup):
     """Keep unchanged action buttons while one recipient frame changes."""
+
+    row_type = TeamActionButton
 
     def __init__(self, hud: TeamHud) -> None:
         self.commands = {
@@ -379,13 +382,8 @@ class TeamActions(WidgetKeyedRows[BoardActionOffer], HorizontalGroup):
         }
         super().__init__()
 
-    @property
-    def member_container(self) -> TeamActions:
-        return self
-
-    @property
-    def rows(self) -> dict[BoardActionOffer, TeamActionButton]:
-        return {button.command.offer: button for button in self.query_children(TeamActionButton)}
+    def row_key(self, row: TeamActionButton) -> BoardActionOffer:
+        return row.command.offer
 
     def create_row(self, key: BoardActionOffer) -> TeamActionButton:
         return TeamActionButton(self.commands[key])
@@ -404,12 +402,14 @@ class TeamActions(WidgetKeyedRows[BoardActionOffer], HorizontalGroup):
             self.reconcile_keys(tuple(self.commands), changed=frozenset())
 
 
-class TeamFrameView(TeamMemberBoard, WidgetKeyedRows[type[HudGroup]], ToadNode, VerticalGroup):
+class TeamFrameView(TeamMemberBoard, QueriedWidgetKeyedRows[type[HudGroup], TeamGroup], ToadNode, VerticalGroup):
     """Keep native groups, filters, selection and original details across frame replacement.
 
     `state` is the shared `TeamBoardState` owned by the parent `TeamPage`; its
     `filter_hud_sections` method applies the per-member text + needs-hand
     filter identically for both frontends."""
+
+    row_type = TeamGroup
 
     def __init__(self, state: TeamBoardState, hud: TeamHud) -> None:
         self.state = state
@@ -446,9 +446,8 @@ class TeamFrameView(TeamMemberBoard, WidgetKeyedRows[type[HudGroup]], ToadNode, 
     def member_container(self) -> VerticalGroup:
         return self.groups
 
-    @property
-    def rows(self) -> dict[type[HudGroup], TeamGroup]:
-        return {view.section.group: view for view in self.groups.query_children(TeamGroup)}
+    def row_key(self, row: TeamGroup) -> type[HudGroup]:
+        return row.section.group
 
     def create_row(self, key: type[HudGroup]) -> TeamGroup:
         return TeamGroup(self.shown[key])
@@ -523,12 +522,14 @@ class TeamClose(DockedBottom, NoMargin, DismissButton):
     """Its look is its bases."""
 
 
-class TeamPage(ShadedScreen, WidgetKeyedRows[ThreadIncarnation], CoreEventReceiver, DismissibleScreen[None]):
+class TeamPage(ShadedScreen, QueriedWidgetKeyedRows[ThreadIncarnation, TeamFrameView], CoreEventReceiver, DismissibleScreen[None]):
     """Current Core frames preserve table selection, focus and the conversation below.
 
     Owns a `TeamBoardState` — the toolkit-neutral owner shared with Qt's
     `QtTeamBoardScreen` — so both frontends apply the same team-name filter
     and route `TeamHudChanged` / `TeamHudFailed` through one place."""
+
+    row_type = TeamFrameView
 
     def __init__(self, teammate: str = "") -> None:
         self.state = TeamBoardState(team_name_filter=teammate)
@@ -542,9 +543,8 @@ class TeamPage(ShadedScreen, WidgetKeyedRows[ThreadIncarnation], CoreEventReceiv
     def member_container(self) -> HudRows:
         return self.query_one(HudRows)
 
-    @property
-    def rows(self) -> dict[ThreadIncarnation, TeamFrameView]:
-        return {row.hud.teammate: row for row in self.member_container.query_children(TeamFrameView)}
+    def row_key(self, row: TeamFrameView) -> ThreadIncarnation:
+        return row.hud.teammate
 
     @property
     def frames(self) -> dict[ThreadIncarnation, TeamHud]:

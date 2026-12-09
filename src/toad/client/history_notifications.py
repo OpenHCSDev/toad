@@ -16,7 +16,8 @@ from agent_comms.messaging.read_basis import DisplayIdentity, NoDisplaySelection
 from agent_comms.ui_model.observation import ReadNotifications
 
 from toad.client.application import ClientApplication
-from toad.client.fragments import HistoryFragment, Shown
+from toad.client.fragment_parts import Shown
+from toad.client.fragments import HistoryFragment
 from toad.client.notification_status import CheckedNotifications, MessageQueueEntry, UnavailableNotifications
 from toad.client.subscribers import NotificationSubscriber
 

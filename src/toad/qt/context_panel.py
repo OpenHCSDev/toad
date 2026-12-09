@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
 
 from toad.core.context_nodes import ContextNode
 from toad.qt.disclosure_tree import QtDisclosureTree
-from toad.qt.session_panel import SessionPanel
+from toad.qt.session_panel import RefreshingSessionPanel
 from toad.client.context_intent import ContextInspectionReader, ContextTreeIntent
 from toad.core.context_inspection import (
     DetachedInspection,
@@ -47,7 +47,7 @@ from toad.qt.placement import DeferredSidebarPanel
 from toad.qt.tap_flash import QtPushButton
 
 
-class QtContextExplorer(ContextInspectionReader, SessionPanel, QWidget, metaclass=PyQtWidgetMeta):
+class QtContextExplorer(ContextInspectionReader, RefreshingSessionPanel, QWidget, metaclass=PyQtWidgetMeta):
     panel_type = ContextSidebarPanel
 
     """Qt sibling of `widgets.context_explorer.ContextExplorer`.
@@ -67,7 +67,6 @@ class QtContextExplorer(ContextInspectionReader, SessionPanel, QWidget, metaclas
         super().__init__(parent)
         self._app = app
         self.start_inspection(intents)
-        self._refresh_task: asyncio.Task | None = None
         self._native_task: asyncio.Task | None = None
         self._search_task: asyncio.Task | None = None
 
@@ -154,38 +153,19 @@ class QtContextExplorer(ContextInspectionReader, SessionPanel, QWidget, metaclas
 
     # --- read / render loop ------------------------------------------------
 
-    async def _refresh(self, *, force: bool = False) -> None:
-        if self._refresh_task is not None and not self._refresh_task.done():
-            return
-        self._refresh_task = asyncio.current_task()
-        try:
-            if (identity := self.thread_identity.bound_owner()) is None:
-                self._show_detached(self.thread_identity.detached_status())
-            else:
-                await self._refresh_owner(identity, force=force)
-        finally:
-            self._refresh_task = None
-
-    def _show_detached(self, text: str) -> None:
+    def show_detached_owner(self, text: str) -> None:
         self._status.setText(f"Context · {text}")
         self._older.setEnabled(False)
         self._newer.setEnabled(False)
         self._tree.clear()
 
-    async def _refresh_owner(self, identity, *, force: bool) -> None:
-        app = self._app
-        access = app.coordination_access
-        observed = await self.observed_source(access, app.preparation, identity.root_path)
-        if observed is None or identity != self.thread_identity:
-            return
-        previous = self.observe_revision(access.revision)
-        acquired = await self.acquire_inspection(observed, access.revision, identity)
-        if identity != self.thread_identity:
-            return
-        self.receive_inspection(acquired)
-        self._status.setText(self.state.status)
-        if (current := self.state.held()) is not None:
-            self._inspection_acquired(previous, current, force)
+    async def _refresh_owner(self, identity, *, force: bool = False) -> None:
+        await self.refresh_inspection_owner(
+            self._app.coordination_access,
+            self._app.preparation,
+            identity,
+            force=force,
+        )
 
     def show_source_unavailable(self, text: str) -> None:
         self._status.setText(text)

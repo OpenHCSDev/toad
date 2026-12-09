@@ -172,11 +172,11 @@ class BranchMembers(PlacedWidgetKeyedRows[tuple[type, str]]):
 
     def update_row(self, key: tuple[type, str], row: BranchRow) -> None:
         if row.is_attached:
-            self.present(key)
+            self._present_row(key)
         else:
-            self.member_container.call_later(self.present, key)
+            self.member_container.call_later(self._present_row, key)
 
-    def present(self, key: tuple[type, str]) -> None:
+    def _present_row(self, key: tuple[type, str]) -> None:
         """Draw a row that is mounted: its ink and its tones are the app's."""
         if key in self.shown and key in self.rows:
             self.rows[key].present(self.shown[key][0], self.member_container)

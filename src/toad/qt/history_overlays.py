@@ -21,7 +21,8 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QPushButton, QWidget
 from metaclass_registry.mro_dispatch import handles
-from toad.client.fragments import FragmentCollapse, HistoryFragment
+from toad.client.fragment_parts import FragmentCollapse
+from toad.client.fragments import HistoryFragment
 from toad.client.history_changes import HeaderPin, PinnedHeader, TopPage
 from toad.client.line_blocks import Divider
 from toad.client.reader_position import FragmentLocation, FragmentPosition, RowPosition

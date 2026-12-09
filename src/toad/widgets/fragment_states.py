@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, ClassVar
 from agent_comms.nominal.fold import Absorbs, Accumulates, Fold
 
 from toad.block_navigation import FragmentBlockCursor
-from toad.client.fragments import FragmentKey
+from toad.client.fragment_parts import FragmentKey
 from toad.client.reader_position import (
     FragmentLocation,
     FragmentPosition,

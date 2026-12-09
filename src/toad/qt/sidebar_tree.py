@@ -40,7 +40,7 @@ from toad.qt.disclosure_tree import QtDisclosureTree, _scrollbar_qss
 from toad.qt.menu import QtMenu
 from toad.qt.name_wave_delegate import QtNameWaveDelegate
 from toad.qt.sidebar_panel import QtSidebarSearch
-from toad.qt.hints import QtCallbackHintTarget, QtHintTargetSource
+from toad.qt.hints import QtCallbackHintTarget, QtContextMenuHintSource
 from ui_theme.scheme import AlternateRowToneColour, SidebarToneColour, ThemeColour
 from toad.client.theme_tones import WorkspaceTabTones
 from toad.qt.workspace_frame import QtWorkspaceHosted
@@ -693,7 +693,7 @@ class KeptLines(TreeItemRows[tuple[type, str]]):
         self.close()
 
 
-class ConversationRows(LineMenuTree, QtDisclosureTree, QtHintTargetSource):
+class ConversationRows(LineMenuTree, QtDisclosureTree, QtContextMenuHintSource):
     """A tree of Toad's conversation rows in the theme's sidebar tones, every other row a
     step off: pyqt-reactive's preview delegate paints each row's unread badge and label with
     its summary under it in muted text; a tap activates the line."""
@@ -728,16 +728,12 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtHintTargetSource):
                     targets.append(QtCallbackHintTarget(vp, sx, sy, lambda it=item, rect=anchor: it.open_sort_menu(rect)))
         return targets
 
-    def context_hint_targets(self, host):
+    def context_menu_hint_items(self):
         vp = self.viewport()
-        targets = []
-        for _item, rect in self._visible_row_items():
-            x, y = self.hint_anchor(vp, host, QPoint(rect.left() + 4, rect.top() + 2))
-            center = rect.center()
-            targets.append(
-                QtCallbackHintTarget(vp, x, y, lambda pt=center: self.customContextMenuRequested.emit(pt))
-            )
-        return targets
+        return [
+            (vp, QPoint(rect.left() + 4, rect.top() + 2), rect.center())
+            for _item, rect in self._visible_row_items()
+        ]
 
     def __init__(self, window: ClientApplication, parent: QWidget | None = None) -> None:
         super().__init__(parent)

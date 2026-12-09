@@ -12,7 +12,7 @@ from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QApplication
 import pytest
 
-from toad.client.fragments import Shown
+from toad.client.fragment_parts import Shown
 from toad.markdown_links import LinkContext
 from toad.client.connection import CoreConnection
 from toad.client.line_blocks import Divider, MutedRole, Span, Summary, ToolArgumentRole, ToolVerbRole

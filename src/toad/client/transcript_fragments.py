@@ -37,11 +37,13 @@ from agent_comms.ui_model.message_category import AgentActivityBoundary
 from metaclass_registry.mro_dispatch import handles
 
 from toad.acp.status import ToolCallStatus
+from toad.client.fragment_parts import (
+    PartPosition,
+    Shown,
+)
 from toad.client.fragments import (
     BusMessageHistoryFragment,
     HistoryFragment,
-    PartPosition,
-    Shown,
 )
 from toad.client.message_file_links import NO_PAGE_FILES, FileReader, PageFiles
 from toad.message_rows import MessageRow, RouteHeader, Speaker, ThreadSpeaker
@@ -247,14 +249,19 @@ class TranscriptFragment(HistoryFragment):
             consumer.project_value(event)
         return consumer
 
-    def blocks(self, shown: Shown) -> tuple[LineBlock, ...]:
-        """What this fragment draws in committed history when shown so: a message's first part
-        draws its header as a disclosure, collapsed over a preview of its text."""
+    def collapsed_leading(self, shown: Shown) -> tuple[LineBlock, ...] | None:
+        """A message's first part draws its disclosed header ahead of its collapsed preview."""
         blocks, end = self.consumed.blocks, self.consumed.header_end
         if not end:
-            return tuple(blocks) if not shown.collapsed else ()
-        headed = (*blocks[:end - 1], *self.disclosed_header(shown))
-        return (*headed, *(self.collapsed_summary() if shown.collapsed else blocks[end:]))
+            return None
+        return (*blocks[:end - 1], *self.disclosed_header(shown))
+
+    def expanded_blocks(self, shown: Shown) -> tuple[LineBlock, ...]:
+        """A message's first part draws its disclosed header above its full body."""
+        blocks, end = self.consumed.blocks, self.consumed.header_end
+        if not end:
+            return tuple(blocks)
+        return (*blocks[:end - 1], *self.disclosed_header(shown), *blocks[end:])
 
     @property
     def block_menu(self) -> tuple[MenuCommand, ...]:

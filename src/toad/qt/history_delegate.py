@@ -22,7 +22,8 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QWidget
 from pyqt_reactive.widgets.virtual_rows import HtmlRow, RowFormatting, RowPreparer
 from toad.arrivals import SETTLED_ARRIVAL, ViewportArrivalState
-from toad.client.fragments import HistoryFragment, Shown
+from toad.client.fragment_parts import Shown
+from toad.client.fragments import HistoryFragment
 from toad.client.line_blocks import Divider, LineBlock
 from toad.client.presentation_budget import PresentationBudget
 from toad.client.row_preparation import HoldsRows, RowsAsked

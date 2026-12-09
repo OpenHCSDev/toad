@@ -35,7 +35,8 @@ from metaclass_registry.mro_dispatch import handles
 from toad.client.connection import CoordinationAccess, Observation
 from toad.client.conversation import ConversationKind
 from toad.client.conversation_capabilities import ConversationSource
-from toad.client.fragments import EvidencedFragment, MessageShown
+from toad.client.fragment_parts import MessageShown
+from toad.client.fragments import EvidencedFragment
 from toad.client.history_preparation import PageRequest
 from toad.client.history_reads import PaintedRead, ReadWork
 from toad.client.history_state import (

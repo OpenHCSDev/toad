@@ -32,3 +32,18 @@ class PanelSource:
     def show_source_unavailable(self, text: str) -> None:
         """Say in the panel why its source cannot be read."""
         raise NotImplementedError
+
+    def show_detached_owner(self, text: str) -> None:
+        """Say in the panel that its view has no bound Core thread yet."""
+        self.show_source_unavailable(text)
+
+    async def _refresh_owner(self, identity, **kwargs) -> None:
+        """Read and present data for one bound Core thread identity."""
+        raise NotImplementedError
+
+    async def _refresh(self, **kwargs) -> None:
+        """Refresh the bound owner or show the view's detached status."""
+        if (identity := self.thread_identity.bound_owner()) is None:
+            self.show_detached_owner(self.thread_identity.detached_status())
+        else:
+            await self._refresh_owner(identity, **kwargs)

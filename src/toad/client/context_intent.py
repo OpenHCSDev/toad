@@ -94,6 +94,22 @@ class ContextInspectionReader(PanelSource):
     def receive_inspection(self, acquired) -> None:
         self.state = self.state.receive_inspection(acquired)
 
+    async def refresh_inspection_owner(
+        self, access, preparation, identity, *, force: bool = False
+    ) -> None:
+        """Read and apply one context inspection for ``identity`` if still current."""
+        observed = await self.observed_source(access, preparation, identity.root_path)
+        if observed is None or not self.still_reading_identity(identity):
+            return
+        previous = self.observe_revision(access.revision)
+        acquired = await self.acquire_inspection(observed, access.revision, identity)
+        if not self.still_reading_identity(identity):
+            return
+        self.receive_inspection(acquired)
+        self.set_status_text(self.state.status)
+        if (current := self.state.held()) is not None:
+            self._inspection_acquired(previous, current, force)
+
     def still_reading_identity(self, identity: SessionIdentity) -> bool:
         """Whether this panel is still viewing `identity` when an async read finishes."""
         return self.thread_identity == identity

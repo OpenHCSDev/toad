@@ -37,6 +37,7 @@ from textual.widgets import Static
 from textual.worker import Worker
 
 from toad.block_navigation import ConversationEntry, FragmentBlockCursor
+from toad.client.fragment_parts import FragmentKey, Shown
 from toad.client.history_coverage import ReportsCoveredPages
 from toad.client.committed_history import CommittedHistoryBase
 from toad.client.history_pager import ConversationPager, DrawsBusMessages, HistoryPager, NativePager
@@ -115,7 +116,7 @@ from toad.widgets.fragment_states import (
     TranscriptLaidOutRow,
     UndrawnFragment,
 )
-from toad.client.fragments import FragmentKey, HistoryFragment, Shown
+from toad.client.fragments import HistoryFragment
 from toad.link_opening import TogglesFragmentShown
 from toad.widgets.transcript_lines import (
     BlockLines,

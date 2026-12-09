@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+from typing import ClassVar
 
 from textual.widget import Widget
 
@@ -11,6 +12,20 @@ from toad.keyed_rows import KeyedRows
 
 class WidgetKeyedRows[KeyT](KeyedRows[KeyT]):
     """Rows are the member container's child widgets."""
+
+    _member_container: Widget | None = None
+
+    @property
+    def member_container(self) -> Widget:
+        return self if self._member_container is None else self._member_container
+
+    @member_container.setter
+    def member_container(self, container: Widget) -> None:
+        self._member_container = container
+
+    def present(self, *args, **kwargs) -> None:
+        """Present fresh source state into these keyed rows."""
+        raise NotImplementedError
 
     def member_order(self) -> Iterable[Widget]:
         return self.member_container.children
@@ -26,6 +41,23 @@ class WidgetKeyedRows[KeyT](KeyedRows[KeyT]):
 
     def retire_row(self, row: Widget) -> None:
         row.remove()
+
+
+class QueriedWidgetKeyedRows[KeyT, RowT: Widget](WidgetKeyedRows[KeyT]):
+    """Widget rows discovered directly from ``member_container`` by row widget class."""
+
+    row_type: ClassVar[type[Widget]]
+
+    def row_key(self, row: RowT) -> KeyT:
+        """The reconciliation key carried by one mounted row widget."""
+        raise NotImplementedError
+
+    @property
+    def rows(self) -> dict[KeyT, RowT]:
+        return {
+            self.row_key(row): row
+            for row in self.member_container.query_children(self.row_type)
+        }
 
 
 class PlacedWidgetKeyedRows[KeyT](WidgetKeyedRows[KeyT]):

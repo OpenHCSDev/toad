@@ -16,7 +16,7 @@ from agent_comms.pi_payloads import (
 from agent_comms.transcript.transcript_events import AgentTextTranscript, ThinkingTranscript
 
 from toad.client.agent_activity import AgentActivityPresentation
-from toad.client.fragments import OnlyPart
+from toad.client.fragment_parts import OnlyPart
 from toad.client.line_blocks import MarkdownBody, MutedRole, Summary, ThinkingRole
 from toad.client.structured_context import (
     AnswerPart,

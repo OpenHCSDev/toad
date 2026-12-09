@@ -10,7 +10,8 @@ from agent_comms.transport.remote_core import ConnectorObserverClosed
 from PySide6.QtCore import QRect
 from PySide6.QtGui import QBrush, QColor, QTextDocument
 from PySide6.QtWidgets import QApplication, QTreeWidget, QTreeWidgetItem, QWidget
-from toad.client.fragments import Shown, WireMessage
+from toad.client.fragment_parts import Shown
+from toad.client.fragments import WireMessage
 from toad.client.history_state import LatestReplacementViewportRequest
 from toad.client.presentation_budget import PresentationBudget
 from toad.client.reader_travel import (
@@ -67,7 +68,6 @@ from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QApplication, QWidget
 from pyqt_reactive.theming import ColorScheme, StatusColorRole
 from yarl import URL
-from toad.client.fragments import Shown
 from toad.client.application import ACTIVE_PRESENCE
 from toad.client.committed_presentation import (
     CommitTranscript,

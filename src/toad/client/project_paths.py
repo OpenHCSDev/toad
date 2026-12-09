@@ -49,3 +49,7 @@ class ProjectPathSearch:
 
     async def ranked(self, text: str) -> list[str]:
         return [match.path for match in await self.ranking.search(text)]
+
+    def search(self, text: str):
+        """Filter and show ranked project paths for ``text``."""
+        raise NotImplementedError

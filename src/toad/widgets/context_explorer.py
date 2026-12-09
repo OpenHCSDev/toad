@@ -498,30 +498,17 @@ class ContextExplorer(
 
     @ContextReadWork.work
     async def read(self, *, force: bool = False) -> None:
-        if (identity := self.thread_identity.bound_owner()) is None:
-            self.query_one(ContextStatus).update(self.thread_identity.detached_status())
-        else:
-            await self._read_owner(identity, force=force)
+        await self._refresh(force=force)
         # Once this read has stopped, observe again: the revision may have moved while it ran.
         self.call_later(self._observed)
 
-    async def _read_owner(self, identity: ThreadIdentity, *, force: bool = False):
-        status = self.query_one(ContextStatus)
-        access = self.app.coordination_access
-        previous = self.observe_revision(access.revision)
-        try:
-            observed = await self.observed_source(access, self.app.preparation, identity.root_path)
-            if observed is None or not self._reading(identity):
-                return
-            acquired = await self.acquire_inspection(observed, access.revision, identity)
-            if not self._reading(identity):
-                return
-            self.receive_inspection(acquired)
-            status.update(self.state.status)
-            if (current := self.state.held()) is not None:
-                self._inspection_acquired(previous, current, force)
-        except asyncio.CancelledError:
-            raise
+    async def _refresh_owner(self, identity: ThreadIdentity, *, force: bool = False) -> None:
+        await self.refresh_inspection_owner(
+            self.app.coordination_access,
+            self.app.preparation,
+            identity,
+            force=force,
+        )
 
     def show_source_unavailable(self, text: str) -> None:
         self.query_one(ContextStatus).update(text)

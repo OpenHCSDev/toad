@@ -34,6 +34,7 @@ from PySide6.QtGui import (
     QTextDocument,
 )
 from PySide6.QtWidgets import QApplication, QScroller, QScrollerProperties, QWidget
+from toad.client.fragment_parts import FragmentCollapse, Shown
 from toad.client.paging_window import (
     PagingWindow,
     ReaderPlacement,
@@ -68,7 +69,7 @@ from toad.qt.virtual_scroll import VirtualRowCanvas
 from toad.arrivals import AnimatesArrivals
 from toad.client.view_settings import SettingsReading
 from toad.qt.finger_press import FingerPress, Press
-from toad.client.fragments import FragmentCollapse, HistoryFragment, Shown
+from toad.client.fragments import HistoryFragment
 from toad.link_opening import TogglesFragmentShown
 from toad.navigation_target import NavigationTarget
 from toad.project_link import ProjectLink

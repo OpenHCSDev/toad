@@ -21,6 +21,7 @@ from metaclass_registry.mro_dispatch import handles
 
 from toad.client.composer_pool import ComposerPoolHost
 from toad.client.conversation import ConversationKind
+from toad.client.fragment_parts import FragmentKey
 from toad.client.wire_pages import (
     PreparedWirePage,
     WirePage,
@@ -31,7 +32,7 @@ from toad.core.link_context_changed import Publication
 from toad.core.source_events import TranscriptSourceWorkFinished
 from toad.client.conversation_capabilities import ConversationActivity
 
-from toad.client.fragments import EvidencedFragment, FragmentKey, HistoryFragment
+from toad.client.fragments import EvidencedFragment, HistoryFragment
 from toad.client.history_preparation import HistorySourceSnapshot
 from toad.client.history_reads import NothingToRead, PaintedRead, ReadMarking
 from toad.client.history_state import (

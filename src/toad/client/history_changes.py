@@ -13,7 +13,7 @@ from abc import abstractmethod
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 
-from toad.client.fragments import FragmentKey
+from toad.client.fragment_parts import FragmentKey
 from toad.client.reader_position import (
     BlockPosition,
     FragmentLocation,

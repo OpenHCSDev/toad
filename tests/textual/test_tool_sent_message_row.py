@@ -15,7 +15,7 @@ from agent_comms.transcript.transcript_events import (
 )
 from support.journals import assistant_entry, write_journal
 
-from toad.client.fragments import Shown
+from toad.client.fragment_parts import Shown
 from toad.client.message_file_links import NO_PAGE_FILES
 from toad.client.transcript_fragments import (
     FragmentPlan,

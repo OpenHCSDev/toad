@@ -10,7 +10,7 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, field, replace
 from typing import ClassVar
 
-from toad.client.fragments import FragmentKey
+from toad.client.fragment_parts import FragmentKey
 from toad.client.history_preparation import NEWER_END, OLDER_END, PageEnd
 from toad.client.history_state import LatestViewportRequest
 from toad.client.prepared_page import (
@@ -311,6 +311,14 @@ class ReaderPosition(ABC):
     def place(self, window: ReaderWindow) -> bool:
         """Scroll the window here in the layout just made; False when the layout is too short to reach it."""
 
+    @staticmethod
+    def place_at_tail(window: ReaderWindow) -> bool:
+        """Anchor ``window`` to the tail and move it to the latest scroll position."""
+        if not window.follows_tail:
+            window.anchor()
+        window.scroll_y = window.tail_scroll_y
+        return True
+
     def moved(self, window: ReaderWindow, rows: float) -> ReaderPosition:
         """Shift the held message during a change; otherwise read the current viewport."""
         return window.history_change.moved(self, window, rows)
@@ -414,10 +422,7 @@ class TailPosition(ReaderPosition):
                                   self.preparation_start(history), rows_needed, limit)
 
     def place(self, window: ReaderWindow) -> bool:
-        if not window.follows_tail:
-            window.anchor()
-        window.scroll_y = window.tail_scroll_y
-        return True
+        return self.place_at_tail(window)
 
     def arrival_target(self, window: ReaderWindow) -> ArrivalTarget | None:
         return TAIL_ARRIVAL_TARGET
@@ -607,7 +612,7 @@ class ArrivalPosition(NativeReaderHolder, OffsetPosition):
     def place(self, window: ReaderWindow) -> bool:
         if self.tall(window):
             return super().place(window)
-        return TailPosition().place(window)
+        return self.place_at_tail(window)
 
     def shifted(self, rows: float) -> ReaderPosition:
         # Kept through its change, so every layout of the change places it

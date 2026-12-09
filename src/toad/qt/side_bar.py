@@ -583,7 +583,7 @@ class PaneSlide(TransitionTarget):
     def cancel(self) -> None:
         """Abort an in-flight slide that is being replaced immediately by a reverse slide,
         skipping the throwaway intermediate `present()` + `place()` + `pages.setGeometry()`."""
-        self.animation.stop()
+        super().cancel()
         self.chrome.slides.pop(self.bar, None)
 
     def land(self) -> None:
