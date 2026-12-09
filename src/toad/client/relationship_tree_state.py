@@ -10,7 +10,13 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import ClassVar
 
-from agent_comms.registry.relationship_store import RelationshipEntryPresenter
+from agent_comms.registry.relationship_store import (
+    NamedEntry,
+    PersonEntry,
+    RelationshipEntryPresenter,
+    UnavailableEntry,
+)
+from agent_comms.registry.thread_views import ThreadView
 from agent_comms.registry.relationships import (
     RelationshipEntry,
     ShadowingRelationshipGroup,
@@ -25,13 +31,13 @@ from toad.client.relationship_row_menu import entry_target
 class ShadowEligibility(RelationshipEntryPresenter[bool]):
     """Only a live thread whose role runs work can be shadowed."""
 
-    def person(self, entry, person) -> bool:
+    def person(self, entry: PersonEntry, person: ThreadView) -> bool:
         return bool(person.thread.role.executor(person.thread))
 
-    def named(self, entry) -> bool:
+    def named(self, entry: NamedEntry) -> bool:
         return False
 
-    def unavailable(self, entry) -> bool:
+    def unavailable(self, entry: UnavailableEntry) -> bool:
         return False
 
 

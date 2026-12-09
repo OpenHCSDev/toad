@@ -5,7 +5,13 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from agent_comms.registry.relationship_store import RelationshipEntryPresenter
+from agent_comms.registry.relationship_store import (
+    NamedEntry,
+    PersonEntry,
+    RelationshipEntryPresenter,
+    UnavailableEntry,
+)
+from agent_comms.registry.thread_views import ThreadView
 
 from collections.abc import Callable
 
@@ -131,23 +137,23 @@ class RowPresentation(RelationshipEntryPresenter[None]):
     """How one Textual relationship row shows each kind of entry."""
 
     row: RelationshipRow
-    previous: RelationshipEntry | None
+    changed: bool
     threads: Mapping[str, ThreadRowModel]
 
-    def person(self, entry, person) -> None:
-        model = self.threads.get(person.thread.name)
-        if model is not None and model.incarnation == person.thread.incarnation:
+    def person(self, entry: PersonEntry, person: ThreadView) -> None:
+        name = person.thread.name
+        if name in self.threads and self.threads[name].incarnation == person.thread.incarnation:
             RelationshipRowPresentation.cancel_all(self.row)
-            self.row._show_person(entry, model)
-        elif self.previous != entry:
+            self.row._show_person(entry, self.threads[name])
+        elif self.changed:
             RelationshipRowPresentation.run_on(self.row, self.row._present_person(entry, person))
 
-    def named(self, entry) -> None:
-        if self.previous != entry:
+    def named(self, entry: NamedEntry) -> None:
+        if self.changed:
             self.row.set_label(entry.target)
         self.row.show_name_tooltip(entry)
 
-    def unavailable(self, entry) -> None:
+    def unavailable(self, entry: UnavailableEntry) -> None:
         self.row.retire_thread_row()
         self.row.update(Content(f"? {entry.target}\n  Unavailable · Ctrl+C copies name"), layout=False)
         self.row.show_name_tooltip(entry)
@@ -159,9 +165,9 @@ class RelationshipRow(RelationshipLine, ThreadStatusRow, actions=(CopyIdentityAc
     def present(self, entry, threads) -> None:
         previous, self.entry = self.entry, entry
         self.available, self.target = entry.available, entry_target(entry)
-        entry.present(RowPresentation(self, previous, threads))
+        entry.present(RowPresentation(self, previous != entry, threads))
 
-    def show_name_tooltip(self, entry) -> None:
+    def show_name_tooltip(self, entry: RelationshipEntry) -> None:
         self.tooltip = Content(f"{entry.target}\n{entry.detail}") if entry.detail else entry.target
 
     def _show_person(self, entry, model):
@@ -169,7 +175,7 @@ class RelationshipRow(RelationshipLine, ThreadStatusRow, actions=(CopyIdentityAc
         if entry.detail:
             self.tooltip = Content(f"{entry.target}\n{entry.detail}")
 
-    async def _present_person(self, entry, person):
+    async def _present_person(self, entry: PersonEntry, person: ThreadView) -> None:
         model = await self.app.preparation.run_thread(
             ThreadRowModel.of, person, UnobservedUnread()
         )

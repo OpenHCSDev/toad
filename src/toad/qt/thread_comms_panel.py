@@ -15,7 +15,13 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from agent_comms.registry.relationship_store import RelationshipEntryPresenter
+from agent_comms.registry.relationship_store import (
+    NamedEntry,
+    PersonEntry,
+    RelationshipEntryPresenter,
+    UnavailableEntry,
+)
+from agent_comms.registry.thread_views import ThreadView
 
 import asyncio
 from collections.abc import Awaitable
@@ -308,23 +314,24 @@ class QtEntryItem(RelationshipEntryPresenter[QtRelationshipItem]):
     pending: Mapping[str, str]
     counts: object
 
-    def person(self, entry, person) -> QtRelationshipItem:
-        candidate = self.shown.threads.rows.get(person.thread.name) if self.shown is not None else None
-        if candidate is not None and candidate.incarnation == person.thread.incarnation:
-            model = candidate
+    def person(self, entry: PersonEntry, person: ThreadView) -> QtRelationshipItem:
+        rows = self.shown.threads.rows if self.shown else {}
+        name = person.thread.name
+        if name in rows and rows[name].incarnation == person.thread.incarnation:
+            model = rows[name]
         else:
             model = ThreadRowModel.of(person, UnobservedUnread())
         return QtRelationshipThreadItem.for_entry(
             self.group, entry, model, action_status=self.pending.get(entry.target, ""), counts=self.counts,
         )
 
-    def named(self, entry) -> QtRelationshipItem:
-        channel = self.shown.channels.rows.get(entry.target) if self.shown is not None else None
-        if channel is not None:
-            return QtRelationshipChannelItem.for_entry(self.group, entry, channel, counts=self.counts)
+    def named(self, entry: NamedEntry) -> QtRelationshipItem:
+        channels = self.shown.channels.rows if self.shown else {}
+        if entry.target in channels:
+            return QtRelationshipChannelItem.for_entry(self.group, entry, channels[entry.target], counts=self.counts)
         return QtRelationshipTargetItem(self.group, entry)
 
-    def unavailable(self, entry) -> QtRelationshipItem:
+    def unavailable(self, entry: UnavailableEntry) -> QtRelationshipItem:
         return QtRelationshipTargetItem(self.group, entry)
 
 class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QScrollArea, metaclass=PyQtWidgetMeta):

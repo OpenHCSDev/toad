@@ -20,7 +20,13 @@ from abc import ABC
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from agent_comms.registry.relationship_store import RelationshipEntryPresenter
+from agent_comms.registry.relationship_store import (
+    NamedEntry,
+    PersonEntry,
+    RelationshipEntryPresenter,
+    UnavailableEntry,
+)
+from agent_comms.registry.thread_views import ThreadView
 from agent_comms.registry.relationships import RelationshipEntry
 
 from toad.client.menu_entry import MenuEntry
@@ -30,13 +36,13 @@ from toad.navigation_target import NavigationTarget, ThreadTarget
 class EntryNavigation(RelationshipEntryPresenter[NavigationTarget]):
     """Where a relationship row opens: the person's own thread, else the target it names."""
 
-    def person(self, entry, person) -> NavigationTarget:
+    def person(self, entry: PersonEntry, person: ThreadView) -> NavigationTarget:
         return ThreadTarget(person.thread.name)
 
-    def named(self, entry) -> NavigationTarget:
+    def named(self, entry: NamedEntry) -> NavigationTarget:
         return NavigationTarget.named(entry.target)
 
-    def unavailable(self, entry) -> NavigationTarget:
+    def unavailable(self, entry: UnavailableEntry) -> NavigationTarget:
         return NavigationTarget.named(entry.target)
 
 
