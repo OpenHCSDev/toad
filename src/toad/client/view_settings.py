@@ -114,6 +114,9 @@ class ViewSettingsOwner:
             self.configuration_state.off_resolved_changed(self.apply_settings_changes)
             del self.configuration_state
 
+    async def _prepare_content(self) -> None:
+        """Prepare this view's initial content once navigation has bound it."""
+
 
 class ApplicationSettings:
     """An application's own ToadSettings lifecycle, inherited by ClientApplication and ThemedApp."""

@@ -104,7 +104,7 @@ class HistoricalSessions(HoldsNoQueue, CenteredView, CoreEventReceiver, ProjectP
 
     @on(Select.Changed)
     @work(exclusive=True, group="historical-selection")
-    async def selected(self, event: Select.Changed) -> None:
+    async def _thread_selected(self, event: Select.Changed) -> None:
         if event.value is Select.BLANK:
             return
         self._selection_generation += 1

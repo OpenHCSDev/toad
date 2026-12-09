@@ -29,6 +29,14 @@ class AgentTurnEvents(MroDispatch):
     def request_permissions(self, request) -> object:
         """Present one pending permission request through this view's question."""
 
+    def ask(self, options, title: str = "", get_content=None, callback=None):
+        """Offer an inline choice prompt and return its active Ask handle."""
+        raise NotImplementedError
+
+    def open_dialog(self, spec, callback=None) -> None:
+        """Show a structured interactive dialog and deliver its outcome to ``callback``."""
+        raise NotImplementedError
+
     @abstractmethod
     def update_slash_commands(self) -> object:
         """Offer the agent's current commands in the composer."""

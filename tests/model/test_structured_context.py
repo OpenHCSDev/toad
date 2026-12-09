@@ -19,12 +19,14 @@ from toad.client.agent_activity import AgentActivityPresentation
 from toad.client.fragment_parts import OnlyPart
 from toad.client.line_blocks import MarkdownBody, MutedRole, Summary, ThinkingRole
 from toad.client.structured_context import (
+    parse_context_sections,
+    parse_structured_text,
+)
+from toad.client.structured_parts import (
     AnswerPart,
     LiveContextPart,
     ThinkingPart,
     ToolCallPart,
-    parse_context_sections,
-    parse_structured_text,
 )
 from toad.client.transcript_fragments import SessionLineConsumer
 from toad.core.context_nodes import NativeMessageNode, StructuredSectionNode

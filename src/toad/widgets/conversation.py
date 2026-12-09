@@ -1447,7 +1447,7 @@ class Conversation(
         )
 
         ask = Ask(title, options, get_content, callback)
-        self.prompt.ask(ask)
+        self.prompt.enqueue_ask(ask)
         return ask
 
     def open_dialog(self, spec, callback=None) -> None:
@@ -1458,7 +1458,7 @@ class Conversation(
             title=title or "Input requested",
             sound="question",
         )
-        self.prompt.open_dialog(spec, callback)
+        self.prompt.present_dialog(spec, callback)
 
     def retract_dialog(self, spec) -> None:
         """Withdraw `spec` if it is still the active dialog."""
