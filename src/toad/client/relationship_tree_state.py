@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import ClassVar
 
+from agent_comms.registry.relationship_store import RelationshipEntryPresenter
 from agent_comms.registry.relationships import (
     RelationshipEntry,
     ShadowingRelationshipGroup,
@@ -19,10 +20,7 @@ from agent_comms.registry.relationships import (
 from toad.client.menu_entry import MenuEntry
 from toad.client.panel_source import PanelSource
 from toad.client.relationship_row_menu import entry_target
-from agent_comms.registry.relationship_store import RelationshipEntryPresenter
 
-
-@dataclass
 
 class ShadowEligibility(RelationshipEntryPresenter[bool]):
     """Only a live thread whose role runs work can be shadowed."""
@@ -36,10 +34,12 @@ class ShadowEligibility(RelationshipEntryPresenter[bool]):
     def unavailable(self, entry) -> bool:
         return False
 
+
+@dataclass
 class RelationshipTreeState:
     expanded: dict[type, bool] = field(default_factory=dict)
-    selected: tuple[type, tuple[str, str]] | None = None
-    selected_targets: tuple[tuple[type, tuple[str, str]], ...] = ()
+    selected: tuple[type, str] | None = None
+    selected_targets: tuple[tuple[type, str], ...] = ()
 
 
 @dataclass(frozen=True)
