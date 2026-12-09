@@ -718,7 +718,7 @@ class CommsRow(
         badge left in its resting colour is unreadable on the highlight."""
         if not self.paint_highlighted:
             return line
-        ink = Style(color=self.app.colours.colour(self.highlight_foreground).rich_color)
+        ink = Style(color=self.paint_foreground.rich_color)
         return Strip(Segment.apply_style(list(line), post_style=ink), line.cell_length)
 
     def show_menu(self, sidebar: TargetTree, offset: Offset) -> None:
