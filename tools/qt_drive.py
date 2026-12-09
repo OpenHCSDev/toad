@@ -46,7 +46,6 @@ from PySide6.QtGui import QContextMenuEvent, QImage, QInputMethodEvent, QKeyEven
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QAbstractButton, QAbstractScrollArea, QComboBox, QDialog, QFileDialog, QLabel, QLineEdit, QScroller, QStyleOptionViewItem, QApplication, QPushButton, QWidget
 
-from agent_comms.installer.active_route import CommsRoute
 from agent_comms.messaging.channel_targets import ChannelTarget
 from agent_comms.registry.thread_presentation import LiveThreadOwnerBinding
 from agent_comms.nominal.declared_family import DeclaredFamily
@@ -121,6 +120,9 @@ from toad.qt.sidebar_panel import QtSidebarPanelFrame
 from toad.qt.sidebar_panels import ChannelActivitySidebar
 from toad.qt.sidebar_tree import ChannelLine, ConversationRow
 from toad.qt.window import ConversationView, MenuActionRun, QtTabAt, QtToadApp
+# The scratch bus's owner sits beside the APK tools, as agent_session_check imports it.
+sys.path.insert(0, str(Path(__file__).resolve().parent / "android"))
+from shipped_run import ScratchBus  # noqa: E402
 from toad.conversation_turn import LocalTurnBinding
 from toad.core.events import TextAgentFail, UnsupportedResumeAgentFail
 from toad.live_output import ResponseStream, ThoughtStream
@@ -166,6 +168,11 @@ class StrayWindows(QObject):
             raise AssertionError(f"{step}: widgets shown as their own top-level windows: {sorted(set(cls.seen))}")
 
 
+class ScratchBusRequired(RuntimeError):
+    """A walk that acts in open conversations was opened on a bus no ScratchBus made. Raised
+    as an ordinary failure, so the drive closes its client the way a failed walk does."""
+
+
 class Scenario(DeclaredFamily, affix="Scenario"):
     """One walk through the client; its declared name is the command-line word."""
 
@@ -183,21 +190,22 @@ class Scenario(DeclaredFamily, affix="Scenario"):
 
     acts_in_open_conversations: ClassVar[bool] = False
     """Whether the walk presses keys or runs actions in whatever conversation it has open, so
-    it can post as the bus's owner into a real channel: such a walk runs only on a scratch
-    root (`refuse_live_root`). Walks that post only to the scratch targets they name may run
-    on the live bus."""
+    it can post as the bus's owner into a real channel: such a walk runs only on a bus
+    `ScratchBus` made (`require_scratch`). Walks that post only to the scratch targets they
+    name may run on any bus."""
 
     @classmethod
-    def refuse_live_root(cls, own: list[str]) -> None:
-        """Refuse this machine's own bus for a walk that acts in open conversations: on
+    def require_scratch(cls, app: QtToadApp) -> None:
+        """Refuse every bus but a scratch one for a walk that acts in open conversations, read
+        from the root the opened connection observes, by root or by profile alike: on
         2026-12-09 `shipped` posted "drafted by the shipped run" into #comms as Tristan."""
-        if not cls.acts_in_open_conversations or "--comms-root" not in own:
+        if not cls.acts_in_open_conversations:
             return
-        root = Path(own[own.index("--comms-root") + 1]).resolve()
-        if root == CommsRoute.current().root.resolve():
-            raise SystemExit(f"{cls.declared_name} presses keys in the conversations it opens and would "
-                             f"post into {root} as its owner: run it on a scratch root "
-                             "(tools/android/shipped_run.ScratchBus)")
+        root = app.coordination_access.open_current().root
+        if not ScratchBus.made(root):
+            raise ScratchBusRequired(f"{cls.declared_name} presses keys in the conversations it opens and "
+                                     f"would post into {root} as its owner: run it on a bus ScratchBus made "
+                                     "(tools/android/shipped_run.py)")
 
     @classmethod
     def before_open(cls) -> None:
@@ -5033,6 +5041,7 @@ async def drive(scenario: type[Scenario], connection: CoreConnection, out: Path)
     WirePageBuffer.mark_page = record_mark
     app = await open_app(connection, Checkout(PROJECT), current_scheme(os.environ))
     try:
+        scenario.require_scratch(app)
         await scenario(app, out).run()
     finally:
         # End as the real app does (toad.qt.client_start.serve): the window, then the shared client
@@ -5114,8 +5123,6 @@ def cli_root() -> tuple[str, ...]:
 
 def main(arguments: list[str]) -> None:
     own = arguments[1:]
-    if own:
-        Scenario.member_named(own[0]).refuse_live_root(own)
     connection = select_connection(own) if len(own) == 4 else None
     if connection is None or len(own) != 2:
         names = "\n".join(f"  {member.declared_name:10} {member.summary}" for member in Scenario.members_with(Scenario))
