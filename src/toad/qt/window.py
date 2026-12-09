@@ -27,10 +27,12 @@ from toad.qt.page import NonTranscriptPage, Page
 from toad.qt.metrics import UiGap, scaled_px
 from toad.qt.disclosure_tree import _scrollbar_qss
 from toad.qt.qt_types import UnitTask
-from toad.qt.sidebar_tree import (
+from toad.qt.sidebar_panels import (
     ChannelActivitySidebar,
-    ConversationRow,
     QtSidebarBuses,
+)
+from toad.qt.sidebar_tree import (
+    ConversationRow,
     Sidebar,
 )
 from toad.qt.team_board_screen import QtTeamBoardScreen

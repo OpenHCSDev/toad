@@ -182,7 +182,7 @@ class CommsUpdateConsumer(MroDispatch):
 
     @handles(InputStartedUpdate)
     def input_started(self, update: InputStartedUpdate) -> None:
-        update.when_unidentified(lambda: self._post_unidentified(update))
+        update.post_unidentified(self)
         self.session_id.selected(None, partial(self._queue_started, update))
 
     def _queue_started(self, update: InputStartedUpdate, session: AcpSessionId) -> None:
@@ -191,7 +191,7 @@ class CommsUpdateConsumer(MroDispatch):
             starts = self.agent.queue_attachment.started(update, session)
             self.agent._post_queue_view(starts)
 
-    def _post_unidentified(self, update: InputStartedUpdate) -> None:
+    def post_unidentified(self, update: InputStartedUpdate) -> None:
         if self.session_id == self.agent.session_id:
             self.agent.events.publish(
                 core_events.CommsUpdated(update, session_id=self.session_id)

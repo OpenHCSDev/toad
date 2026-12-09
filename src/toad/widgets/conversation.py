@@ -1102,7 +1102,8 @@ class Conversation(
             return NothingToRead()
         if any(history.blocks_visible_read for history in window.histories):
             return NothingToRead()
-        return self.transcript.displayed_cursor.painted_read(acknowledge, NothingToRead())
+        read_at = self.transcript.displayed_cursor.read_position()
+        return NothingToRead() if read_at is None else acknowledge(read_at)
 
     def watch_visible_categories(
         self,

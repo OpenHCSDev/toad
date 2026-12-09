@@ -180,7 +180,7 @@ def test_flash_coordination_held_rows_and_live_revision_are_the_shared_owners():
     from toad.flash_host import FlashNotice
     from toad.qt.agent_surface import QtLiveToolFragment
     from toad.qt.bus_switcher import QtBusSwitcher
-    from toad.qt.sidebar_tree import QtSidebarBuses
+    from toad.qt.sidebar_panels import QtSidebarBuses
     from toad.message_rows import ThreadSpeaker
     from toad.qt.live_turn import QtLiveFragment
     from toad.qt.composer_strip import ThreadStrip

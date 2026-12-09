@@ -6,7 +6,7 @@ BusSubmissions); this module draws them and reads the keys."""
 from __future__ import annotations
 
 import asyncio
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Callable, Iterator
 from itertools import islice
 from dataclasses import dataclass, replace
@@ -61,7 +61,7 @@ from toad.client.application import ClientApplication
 from toad.client.bus_submission import BusSubmissions
 from toad.client.commands import ConversationCommands
 from toad.client.composer_pool import ComposerDraft, ComposerPoolHost
-from toad.client.line_blocks import FailureRole, LineRole, MutedRole
+from toad.client.line_blocks import FailureRole, LineRole
 from toad.client.mention_completion import MentionCompletion, MentionEditor
 from toad.client.message_files import AttachedFileChip, ImageCompressionControl, MessagePromptComposer
 from toad.client.prompt_composer import (
@@ -79,6 +79,7 @@ from toad.client.condensed_path import home_relative
 from toad.key_modes import KeyMode, Standard
 from toad.neovim_editing import NeovimEditing, NeovimEditorSurface
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
+from toad.qt.composer_keys import _qt_key_to_input
 from ui_theme.scheme import ForegroundColour, MutedColour, PrimaryColour, SecondaryColour
 from toad.prompt_actions import (
     AttachFileAction,
@@ -247,99 +248,6 @@ class OfferList(QListWidget, SelectsContract, OpensSelectedContract):
     def take_item(self, item: QListWidgetItem) -> None:
         self.offers[self.row(item)].accept(self.composer)
         self.composer.editor.setFocus()
-
-
-_QT_MODIFIER_KEYS = frozenset({
-    Qt.Key.Key_Shift,
-    Qt.Key.Key_Control,
-    Qt.Key.Key_Alt,
-    Qt.Key.Key_Meta,
-    Qt.Key.Key_AltGr,
-    Qt.Key.Key_CapsLock,
-    Qt.Key.Key_NumLock,
-    Qt.Key.Key_ScrollLock,
-})
-
-_QT_SPECIAL_KEYS: dict[int, str] = {
-    Qt.Key.Key_Escape: "escape",
-    Qt.Key.Key_Return: "enter",
-    Qt.Key.Key_Enter: "enter",
-    Qt.Key.Key_Backspace: "backspace",
-    Qt.Key.Key_Delete: "delete",
-    Qt.Key.Key_Tab: "tab",
-    Qt.Key.Key_Backtab: "shift+tab",
-    Qt.Key.Key_Left: "left",
-    Qt.Key.Key_Right: "right",
-    Qt.Key.Key_Up: "up",
-    Qt.Key.Key_Down: "down",
-    Qt.Key.Key_Home: "home",
-    Qt.Key.Key_End: "end",
-    Qt.Key.Key_PageUp: "pageup",
-    Qt.Key.Key_PageDown: "pagedown",
-    Qt.Key.Key_Insert: "insert",
-    Qt.Key.Key_Space: "space",
-    **{getattr(Qt.Key, f"Key_F{n}"): f"f{n}" for n in range(1, 13)},
-}
-
-
-def _qt_key_to_input(event: QKeyEvent) -> tuple[str, str] | None:
-    """Translate one Qt `QKeyEvent` into `(key_name, character)` for `NeovimEditing.input_code`."""
-    key = event.key()
-    if key in _QT_MODIFIER_KEYS:
-        return None
-    mods = event.modifiers()
-    ctrl = bool(mods & Qt.KeyboardModifier.ControlModifier)
-    alt = bool(mods & Qt.KeyboardModifier.AltModifier)
-    meta = bool(mods & Qt.KeyboardModifier.MetaModifier)
-    shift = bool(mods & Qt.KeyboardModifier.ShiftModifier)
-    text = event.text()
-
-    if key in _QT_SPECIAL_KEYS:
-        base = _QT_SPECIAL_KEYS[key]
-        parts: list[str] = []
-        if ctrl:
-            parts.append("ctrl")
-        if alt:
-            parts.append("alt")
-        if meta:
-            parts.append("meta")
-        if shift and not base.startswith("shift+") and base != "space":
-            parts.append("shift")
-        parts.append(base)
-        if not (ctrl or alt or meta) and base == "space":
-            return ("space", " ")
-        return ("+".join(parts), "")
-
-    if not (ctrl or alt or meta) and text and text.isprintable():
-        return (text, text)
-
-    if Qt.Key.Key_A <= key <= Qt.Key.Key_Z:
-        char = chr(ord("a") + (key - Qt.Key.Key_A))
-        parts = []
-        if ctrl:
-            parts.append("ctrl")
-        if alt:
-            parts.append("alt")
-        if meta:
-            parts.append("meta")
-        if shift:
-            parts.append("shift")
-        parts.append(char)
-        return ("+".join(parts), char.upper() if shift and not (ctrl or alt or meta) else char)
-
-    if 0x20 <= key <= 0x7E:
-        char = chr(key)
-        parts = []
-        if ctrl:
-            parts.append("ctrl")
-        if alt:
-            parts.append("alt")
-        if meta:
-            parts.append("meta")
-        parts.append(char)
-        return ("+".join(parts), char)
-
-    return None
 
 
 class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtFocusHintSource):
@@ -782,7 +690,7 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtFocusHintSource):
 
     def insertFromMimeData(self, source: QMimeData) -> None:  # type: ignore[override]
         """Route clipboard/dragged images through the composer's attachment path."""
-        if not self.composer.paste_mime_data(HeldPasteMimePayload(source)):
+        if not self.composer.paste_mime_data(source):
             super().insertFromMimeData(source)
 
 
@@ -809,49 +717,6 @@ class DeferredFilePickers(
     @classmethod
     def active(cls) -> type[DeferredFilePickers]:
         return next(iter(cls.members_with(cls)))
-
-
-class PasteMimePayload(ABC):
-    """MIME payload offered to the composer for pasting."""
-
-    @abstractmethod
-    def paste_mime_data(self, owner: DraftComposer) -> bool:
-        ...
-
-    @classmethod
-    def from_optional(cls, value: QMimeData | None) -> PasteMimePayload:
-        return AbsentPasteMimePayload() if value is None else HeldPasteMimePayload(value)
-
-
-@dataclass(frozen=True)
-class AbsentPasteMimePayload(PasteMimePayload):
-    """Absent `PasteMimePayload` carrying no value."""
-
-    def paste_mime_data(self, owner: DraftComposer) -> bool:
-        return False
-
-
-@dataclass(frozen=True)
-class HeldPasteMimePayload(PasteMimePayload):
-    """Held `PasteMimePayload` carrying its present value."""
-
-    value: QMimeData
-
-    def paste_mime_data(self, owner: DraftComposer) -> bool:
-        if owner.editor.isReadOnly():
-            return False
-        if self.value.hasImage():
-            data = self.value.imageData()
-            image = as_qimage(data) or QImage(data)
-            if not image.isNull():
-                owner._paste_qimage(image)
-                return True
-        if self.value.hasText():
-            text = self.value.text()
-            if text:
-                owner.editor.editing_mode.insert_text(owner.editor, text)
-                return True
-        return False
 
 
 class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContract, QWidget, metaclass=PyQtWidgetMeta):
@@ -1233,7 +1098,8 @@ class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContrac
         if self.editor.isReadOnly():
             return
         clipboard = QApplication.clipboard()
-        if not self.paste_mime_data(PasteMimePayload.from_optional(clipboard.mimeData())):
+        mime = clipboard.mimeData()
+        if mime is None or not self.paste_mime_data(mime):
             image = clipboard.image()
             if not image.isNull():
                 self._paste_qimage(image)
@@ -1242,9 +1108,22 @@ class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContrac
             if text:
                 self.editor.editing_mode.insert_text(self.editor, text)
 
-    def paste_mime_data(self, mime: PasteMimePayload) -> bool:
+    def paste_mime_data(self, mime: QMimeData) -> bool:
         """Handle image or text MIME data; return True when handled."""
-        return mime.paste_mime_data(self)
+        if self.editor.isReadOnly():
+            return False
+        if mime.hasImage():
+            data = mime.imageData()
+            image = as_qimage(data) or QImage(data)
+            if not image.isNull():
+                self._paste_qimage(image)
+                return True
+        if mime.hasText():
+            text = mime.text()
+            if text:
+                self.editor.editing_mode.insert_text(self.editor, text)
+                return True
+        return False
 
     def _paste_qimage(self, image: QImage) -> None:
         buffer = QBuffer()

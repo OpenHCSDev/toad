@@ -112,36 +112,8 @@ async def read_inventory(project_root: Path) -> mcp_declarations.Inventory | Non
             await process.wait()
 
 
-class McpInventoryState(ABC):
-    """Available MCP package inventory or its unavailable state."""
-
-    @abstractmethod
-    def render_inventory(self) -> str:
-        ...
-
-    @classmethod
-    def from_optional(cls, value: mcp_declarations.Inventory | None) -> McpInventoryState:
-        return AbsentMcpInventoryState() if value is None else HeldMcpInventoryState(value)
-
-
-@dataclass(frozen=True)
-class AbsentMcpInventoryState(McpInventoryState):
-    """Absent `McpInventoryState` carrying no value."""
-
-    def render_inventory(self) -> str:
-        return 'MCP package inventory unavailable or unsupported.\nThe current Comms native package must provide its MCP CLI.\nNo MCP action is available here.'
-
-
-@dataclass(frozen=True)
-class HeldMcpInventoryState(McpInventoryState):
-    """Held `McpInventoryState` carrying its present value."""
-
-    value: mcp_declarations.Inventory
-
-    def render_inventory(self) -> str:
-        return self.value.render()
-
-
-def render_inventory(inventory: McpInventoryState) -> str:
-    """Display only typed, redacted package fields; no authority inference."""
-    return inventory.render_inventory()
+UNAVAILABLE_INVENTORY_TEXT = (
+    "MCP package inventory unavailable or unsupported.\n"
+    "The current Comms native package must provide its MCP CLI.\n"
+    "No MCP action is available here."
+)

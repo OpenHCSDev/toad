@@ -768,9 +768,11 @@ class BoundView(ViewBinding):
         await owner.suspend()
         await history.retire_source(parked=True)
         source = history.page_source
-        prefix = cursor.painted_read(
-            lambda at: FrozenSavedPrefix(source, owner, at, self.view.app.preparation, fragments=source.fragments),
-            FrozenClosedHistory(cursor, self.view.app.preparation),
+        read_at = cursor.read_position()
+        prefix = (
+            FrozenClosedHistory(cursor, self.view.app.preparation)
+            if read_at is None
+            else FrozenSavedPrefix(source, owner, read_at, self.view.app.preparation, fragments=source.fragments)
         )
         prepared = await prefix.latest(history.pages[-1].prepared)
         if not self.current() or self.history is not history:
@@ -1007,7 +1009,7 @@ class TranscriptPresentation(TranscriptPages, EntryPlacement):
 
     @property
     def latest_cursor(self) -> TranscriptCursor:
-        return self.observed_cursor.painted_read(lambda cursor: cursor, self.displayed_cursor)
+        return self.observed_cursor.read_position() or self.displayed_cursor
 
     @property
     def live_order(self) -> int:

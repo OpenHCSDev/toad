@@ -116,7 +116,8 @@ from agent_comms.transport.tools.sidebar import CommsThreadConfigurationTool
 from toad.qt.thread_comms_panel import QtCoordinationStatus, QtRelationshipItem, QtThreadCommsPanel
 from toad.qt.channel_sort import QtChannelListSort
 from toad.qt.sidebar_panel import QtSidebarPanelFrame
-from toad.qt.sidebar_tree import ChannelActivitySidebar, ChannelLine, ConversationRow
+from toad.qt.sidebar_panels import ChannelActivitySidebar
+from toad.qt.sidebar_tree import ChannelLine, ConversationRow
 from toad.qt.window import ConversationView, MenuActionRun, QtTabAt, QtToadApp
 from toad.conversation_turn import LocalTurnBinding
 from toad.core.events import TextAgentFail, UnsupportedResumeAgentFail
