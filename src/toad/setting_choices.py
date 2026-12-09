@@ -16,6 +16,7 @@ from rich.cells import cell_len, set_cell_size
 from toad.acp.status import ToolCallStatus
 from toad.client.platform import DesktopService, host
 from toad.geometry import Spacing
+from toad.sidebar_placement import ChannelsSidebarPlacement, SidebarPlacement, ThreadSidebarPlacement
 from toad.client.switch_toast import (
     CurrentToastRun,
     NeighborToastRun,
@@ -347,6 +348,68 @@ class BottomNavigationBar(NavigationBarPosition):
     @classmethod
     def around[W](cls, navigation: W, body: W) -> tuple[W, W]:
         return body, navigation
+
+
+class NavigationControlsBar(DeclaredChoice, affix="NavigationControls"):
+    """The bar the menu and history arrows ride on: the tab bar, or the message or settings
+    bar while that bar is open and loaded. A folded or absent bar leaves them on the tab bar,
+    so they are never lost."""
+
+    @classmethod
+    @abstractmethod
+    def carrier(cls, chrome):
+        """The widget whose controls show: the navigation bar or one open sidebar."""
+
+
+class TabBarNavigationControls(NavigationControlsBar):
+    @classmethod
+    def carrier(cls, chrome):
+        return chrome.navigation
+
+
+class SidebarNavigationControls(NavigationControlsBar, declared_name=None):
+    placement: ClassVar[type[SidebarPlacement]]
+
+    @classmethod
+    def carrier(cls, chrome):
+        return next((bar for bar in chrome.presented_sidebars()
+                     if bar.placement_identity is cls.placement and not bar.collapsed
+                     and bar.panels_loaded), chrome.navigation)
+
+
+class MessageBarNavigationControls(SidebarNavigationControls):
+    """The bar listing every channel and thread."""
+
+    placement = ChannelsSidebarPlacement
+
+
+class SettingsBarNavigationControls(SidebarNavigationControls):
+    """The bar naming the viewed tab, with its settings, actions and panels."""
+
+    placement = ThreadSidebarPlacement
+
+
+class NavigationControlsSide(DeclaredChoice, affix="NavigationControlsSide"):
+    """Which end of its bar the menu and history arrows sit at."""
+
+    @classmethod
+    @abstractmethod
+    def place(cls, controls) -> None:
+        """Move the controls to this end of the row they share."""
+
+
+class LeftNavigationControlsSide(NavigationControlsSide):
+    @classmethod
+    def place(cls, controls) -> None:
+        if controls.parent.children[0] is not controls:
+            controls.parent.move_child(controls, before=0)
+
+
+class RightNavigationControlsSide(NavigationControlsSide):
+    @classmethod
+    def place(cls, controls) -> None:
+        if controls.parent.children[-1] is not controls:
+            controls.parent.move_child(controls, after=len(controls.parent.children) - 1)
 
 
 def _clip_toast_cells(text: str, limit: int) -> str:

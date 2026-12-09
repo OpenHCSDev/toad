@@ -211,6 +211,11 @@ class SidebarSearch(SidebarSearchField, DeclaredWidgetActions, widgets.Input, ac
         NativeDeclaration.of(Styles.color, Variable(SidebarSearchField.search_foreground_colour.name)),
     )
 
+    def apply_native_layout(self) -> None:
+        """It shares its row with the menu and arrows when its bar carries them."""
+        super().apply_native_layout()
+        self.styles.width = "1fr"
+
     @property
     def search_text(self) -> str:
         return self.value
