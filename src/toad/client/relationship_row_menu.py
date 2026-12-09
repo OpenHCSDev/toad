@@ -26,8 +26,8 @@ from agent_comms.registry.relationship_store import (
     RelationshipEntryPresenter,
     UnavailableEntry,
 )
-from agent_comms.registry.thread_views import ThreadView
 from agent_comms.registry.relationships import RelationshipEntry
+from agent_comms.registry.thread_views import ThreadView
 
 from toad.client.menu_entry import MenuEntry
 from toad.navigation_target import NavigationTarget, ThreadTarget

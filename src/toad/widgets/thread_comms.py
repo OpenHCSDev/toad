@@ -385,8 +385,6 @@ class ThreadCommsSidebar(
 
     def identity_changed(self, identity: SessionIdentity) -> None:
         self._reset_relationships()
-        selected = self.view_state.selected
-        self.selected = selected[1] if selected is not None else None
         self.query_one(RelationshipContext).update(Content(), layout=False)
         self.refresh_relationships(force=True)
 

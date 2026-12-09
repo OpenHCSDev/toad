@@ -16,12 +16,12 @@ from agent_comms.registry.relationship_store import (
     RelationshipEntryPresenter,
     UnavailableEntry,
 )
-from agent_comms.registry.thread_views import ThreadView
 from agent_comms.registry.relationships import (
     RelationshipEntry,
     ShadowingRelationshipGroup,
     ThreadCommsSnapshot,
 )
+from agent_comms.registry.thread_views import ThreadView
 
 from toad.client.menu_entry import MenuEntry
 from toad.client.panel_source import PanelSource
@@ -41,10 +41,15 @@ class ShadowEligibility(RelationshipEntryPresenter[bool]):
         return False
 
 
+@dataclass(frozen=True)
+class NoRangeAnchor:
+    """Before any row is navigated nothing anchors a shift-range; this identity names no row."""
+
+
 @dataclass
 class RelationshipTreeState:
     expanded: dict[type, bool] = field(default_factory=dict)
-    selected: tuple[type, str] | None = None
+    selected: tuple[type, str] | NoRangeAnchor = NoRangeAnchor()
     selected_targets: tuple[tuple[type, str], ...] = ()
 
 
