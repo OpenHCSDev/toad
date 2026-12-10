@@ -14,7 +14,7 @@ from textual.widget import Widget
 from toad.sidebar_arrangement import SidebarLayout
 from toad.widgets.channels_sidebar import ChannelsSidebar
 from toad.widgets.session_tabs import SessionsTabs
-from toad.widgets.side_bar import SideBar, TabHistoryControls
+from toad.widgets.side_bar import NavigationControlsCarrier, SideBar, TabHistoryControls
 from toad.widgets.footer import ToadFooter
 from toad.widgets.switch_toast import SwitchToast
 from toad.client.theme_tones import WorkspaceTabTones
@@ -23,10 +23,11 @@ from toad.layout_preferences import FollowsLayoutPreferences
 from toad.session_presentation import NativeSessionSurface
 from toad.session_scope import SessionScope
 from toad.sidebar_layout import SidebarChromeArrangement
-from toad.sidebar_placement import SidebarEdge
+from toad.setting_choices import NavigationCarrier, NavigationCarriers
+from toad.sidebar_placement import SidebarEdge, SidebarPlacement
 
 
-class WorkspaceHeader(FollowsLayoutPreferences, TonePaint, WidgetView, Horizontal):
+class WorkspaceHeader(NavigationControlsCarrier, FollowsLayoutPreferences, TonePaint, WidgetView, Horizontal):
     COMPOSITING_LAYER = True
     tone = WorkspaceTabTones.bar_tone
     width = FILL
@@ -38,7 +39,7 @@ class WorkspaceHeader(FollowsLayoutPreferences, TonePaint, WidgetView, Horizonta
 
     def compose(self) -> ComposeResult:
 
-        yield TabHistoryControls()
+        yield self.navigation_controls
         yield SessionsTabs()
 
 
@@ -46,7 +47,9 @@ class WorkspaceBody(Horizontal):
     """The row the sidebars and the session share, between the navigation bar and the footer."""
 
 
-class WorkspaceChrome(SidebarChromeArrangement[SideBar], VerticalLayout):
+class WorkspaceChrome(NavigationCarriers, SidebarChromeArrangement[SideBar], VerticalLayout):
+    navigation: WorkspaceHeader
+
     @property
     def sidebar_layout(self) -> SidebarLayout:
         return self.app.sidebar_layout
@@ -63,6 +66,11 @@ class WorkspaceChrome(SidebarChromeArrangement[SideBar], VerticalLayout):
         source = self.app.workspace_sessions.source
         return tuple(bar for bar in (self.channels, *source.sidebars())
                      if bar.presentation_visible)
+
+    def sidebar_carrier(self, placement: type[SidebarPlacement]) -> NavigationCarrier:
+        return next((bar for bar in self.presented_sidebars()
+                     if bar.placement_identity is placement and not bar.collapsed
+                     and bar.panels_loaded), self.navigation)
 
     def toggle_sidebar(self, side: type[SidebarEdge]) -> None:
         bars = tuple(bar for bar in self.presented_sidebars()
@@ -88,6 +96,18 @@ class WorkspaceChrome(SidebarChromeArrangement[SideBar], VerticalLayout):
             bar.present_controls()
             # Native invalidation retires this resource's parent arrangement.
             bar.refresh(repaint=False, layout=True)
+        # A bar that folds, opens or leaves hands the menu and arrows back or takes them.
+        for controls in self.navigation_controls():
+            controls.apply_layout_preferences()
+
+    def navigation_controls(self) -> tuple[TabHistoryControls, ...]:
+        """Every mounted copy of the menu and history arrows: the tab bar's, and each presented
+        bar's. A session's bars live under its own screen, so a screen query would miss them;
+        a copy not mounted yet places itself when it mounts."""
+        return tuple(controls for controls in (
+            self.navigation.navigation_controls,
+            *(bar.navigation_controls for bar in self.presented_sidebars() if bar.panels_loaded))
+            if controls.is_mounted)
 
     def arrange(
         self, parent: Widget, children: list[Widget], size: Size, greedy: bool = True

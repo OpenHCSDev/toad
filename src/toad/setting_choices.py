@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
 from importlib.resources import files
@@ -11,11 +11,13 @@ from threading import Lock
 from typing import ClassVar, Literal
 
 from agent_comms.nominal.declared_choice import DeclaredChoice, TitledChoice
+from metaclass_registry import AbstractHooksMeta
 from rich.cells import cell_len, set_cell_size
 
 from toad.acp.status import ToolCallStatus
 from toad.client.platform import DesktopService, host
 from toad.geometry import Spacing
+from toad.sidebar_placement import ChannelsSidebarPlacement, SidebarPlacement, ThreadSidebarPlacement
 from toad.client.switch_toast import (
     CurrentToastRun,
     NeighborToastRun,
@@ -347,6 +349,88 @@ class BottomNavigationBar(NavigationBarPosition):
     @classmethod
     def around[W](cls, navigation: W, body: W) -> tuple[W, W]:
         return body, navigation
+
+
+class NavigationCarrier:
+    """A bar that can carry the menu and history arrows: the tab bar or a sidebar."""
+
+
+class NavigationCarriers(ABC):
+    """The workspace's bars that can carry the menu and history arrows."""
+
+    navigation: NavigationCarrier
+
+    @abstractmethod
+    def sidebar_carrier(self, placement: type[SidebarPlacement]) -> NavigationCarrier:
+        """The open, loaded bar with this placement; the tab bar while it is folded or absent,
+        so the arrows are never lost."""
+
+
+class NavigationControlsRow(metaclass=AbstractHooksMeta):
+    """The menu and history arrows inside the row they share with their bar."""
+
+    @abstractmethod
+    def move_to_start(self) -> None: ...
+
+    @abstractmethod
+    def move_to_end(self) -> None: ...
+
+
+class NavigationControlsBar(DeclaredChoice, affix="NavigationControls"):
+    """The bar the menu and history arrows ride on: the tab bar, or the message or settings
+    bar while that bar is open and loaded."""
+
+    @classmethod
+    @abstractmethod
+    def carrier(cls, bars: NavigationCarriers) -> NavigationCarrier:
+        """The bar whose copy of the controls shows."""
+
+
+class TabBarNavigationControls(NavigationControlsBar):
+    @classmethod
+    def carrier(cls, bars: NavigationCarriers) -> NavigationCarrier:
+        return bars.navigation
+
+
+class SidebarNavigationControls(NavigationControlsBar, declared_name=None):
+    placement: ClassVar[type[SidebarPlacement]]
+
+    @classmethod
+    def carrier(cls, bars: NavigationCarriers) -> NavigationCarrier:
+        return bars.sidebar_carrier(cls.placement)
+
+
+class MessageBarNavigationControls(SidebarNavigationControls):
+    """The bar listing every channel and thread."""
+
+    placement = ChannelsSidebarPlacement
+
+
+class SettingsBarNavigationControls(SidebarNavigationControls):
+    """The bar naming the viewed tab, with its settings, actions and panels."""
+
+    placement = ThreadSidebarPlacement
+
+
+class NavigationControlsSide(DeclaredChoice, affix="NavigationControlsSide"):
+    """Which end of its bar the menu and history arrows sit at."""
+
+    @classmethod
+    @abstractmethod
+    def place(cls, controls: NavigationControlsRow) -> None:
+        """Move the controls to this end of their row."""
+
+
+class LeftNavigationControlsSide(NavigationControlsSide):
+    @classmethod
+    def place(cls, controls: NavigationControlsRow) -> None:
+        controls.move_to_start()
+
+
+class RightNavigationControlsSide(NavigationControlsSide):
+    @classmethod
+    def place(cls, controls: NavigationControlsRow) -> None:
+        controls.move_to_end()
 
 
 def _clip_toast_cells(text: str, limit: int) -> str:
