@@ -84,7 +84,6 @@ from toad.setting_choices import UnreadCount
 from toad.sidebar_changes import AllSidebarRows, SidebarChange
 from toad.sidebar_contracts import ChannelGroupRows, FindsOpenViews, NavigationRefresh
 from toad.sidebar_rows import (
-    AGELESS,
     AgedSince,
     ChannelLineText,
     ChannelRowFace,
