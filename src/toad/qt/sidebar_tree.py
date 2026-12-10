@@ -414,11 +414,19 @@ class ThreadLine(ThreadRowFace, ConversationRow):
     rows. It opens as a `KnownThreadTarget`, carrying the birth, as Textual's ThreadRow does."""
 
     @classmethod
-    def of(cls, name: str, thread, *, pinned: bool, action_status: str = "",
+    def of(cls, name: str, thread, channel: ChannelRowModel, *, action_status: str,
            counts: type[UnreadCount]) -> ThreadLine:
         line = cls(KnownThreadTarget(name, thread.incarnation))
-        line.present_thread(thread, pinned=pinned, action_status=action_status, counts=counts)
+        line.present_member(thread, channel, action_status=action_status, counts=counts)
         return line
+
+    def present_member(self, thread, channel: ChannelRowModel, *, action_status: str,
+                       counts: type[UnreadCount]) -> None:
+        """The line as a member of `channel`: its pin there, and its age on the channel's
+        own sort clock, so the time shown is the time the list is ordered by."""
+        name = self.target_name
+        self.present_thread(thread, pinned=name in channel.pinned_members, action_status=action_status,
+                            counts=counts, age=AgedSince(channel.member_since[name]))
 
     def show_thread_text(self, text: ThreadLineText) -> None:
         self.draw(text.badge, text.pin + text.name, text.detail, text.tooltip)
@@ -1205,14 +1213,12 @@ class QtChannelGroup(ChannelGroupRows, TreeItemRows[str]):
     def update_row(self, key: str, row: ThreadLine) -> None:
         shown = self.sidebar.model_state.shown
         thread = shown.threads.rows.get(key)
-        if thread is None:
-            return
         channel = shown.channels.rows.get(self.name)
-        pinned, age = ((key in channel.pinned_members, AgedSince(channel.member_since[key]))
-                       if channel is not None else (False, AGELESS))
-        row.present_thread(thread, pinned=pinned,
+        if thread is None or channel is None:
+            return
+        row.present_member(thread, channel,
                            action_status=self.sidebar.window.thread_actions.pending.get(key, ""),
-                           counts=self.sidebar.window.settings.sidebar.unread_counts, age=age)
+                           counts=self.sidebar.window.settings.sidebar.unread_counts)
 
     @property
     def parent(self) -> ConversationRow:
@@ -1290,7 +1296,7 @@ class DrawsChannels(SearchedChannels):
             with lines.group(self.channel_line(name, channel, counts)) as group:
                 for member in members:
                     group.keep(ThreadLine.of(
-                        member, model.threads.rows[member], pinned=member in channel.pinned_members,
+                        member, model.threads.rows[member], channel,
                         action_status=pending.get(member, ""), counts=counts))
 
 

@@ -35,14 +35,18 @@ class ChannelGroupRows(MemberRows[str]):
     channel: ChannelRowModel
 
     def present(self, channel: ChannelRowModel) -> frozenset[str]:
-        """Paint the header and return the members whose channel pin changed. One sequence
-        for both frontends: the row paints the channel, the sort control takes its order,
-        and the frontend does what is its own with what changed (`header_presented`)."""
+        """Paint the header and return the members the channel draws differently now: their
+        pin, or their time on the channel's sort clock (a new order, or new activity under an
+        activity order), which their row shows as its age. One sequence for both frontends:
+        the row paints the channel, the sort control takes its order, and the frontend does
+        what is its own with what changed (`header_presented`)."""
         previous, self.channel = self.channel, channel
         self.row.present_channel(channel, counts=self.unread_counts)
         self.sort_choice.update_order(channel.order)
         self.header_presented(previous, channel)
-        return previous.pinned_members ^ channel.pinned_members
+        since = previous.member_since
+        return (previous.pinned_members ^ channel.pinned_members) | {
+            name for name, at in channel.member_times if since.get(name) != at}
 
     @property
     @abstractmethod
