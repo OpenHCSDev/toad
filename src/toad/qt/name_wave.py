@@ -14,7 +14,7 @@ from math import ceil
 import shiboken6
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.widgets.shared.tear_off_tab_widget import TearOffTabBar
-from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QSize, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QCursor, QFont, QImage, QPainter, QPixmap, QTextLayout
 from PySide6.QtWidgets import QLabel, QScrollArea, QStyle, QStyleOptionTab
 from ui_theme.effects import Amount, Band, Effect
@@ -78,6 +78,32 @@ class QtClockedWave(NameWave):
         if self.animation is None:
             raise RuntimeError("An idle name has no working frame")
         return self.animation.frame()
+
+
+class ClockedWaveView:
+    """A widget whose waves show only while it shows them (`QtClockedWave.wave_visible`).
+
+    The app's clock turns its timer off once none of its waves is on screen: an endless wave
+    has no last frame to wait for (`AnimationClock._refresh`). Nothing turns it back on but
+    `refresh`, so a sidebar shown again, scrolled or laid out kept every spinner and name wave
+    still until some thread happened to start or stop working. The view asks the clock again
+    whenever what it shows may have changed, once per turn of the event loop."""
+
+    _wave_refresh_queued = False
+
+    def wave_view_clock(self):
+        """The clock this view's waves run on."""
+        raise NotImplementedError
+
+    def waves_moved(self) -> None:
+        """What this view shows may have changed: the clock looks again on the next turn."""
+        if not self._wave_refresh_queued:
+            self._wave_refresh_queued = True
+            QTimer.singleShot(0, self, self._refresh_wave_clock)
+
+    def _refresh_wave_clock(self) -> None:
+        self._wave_refresh_queued = False
+        self.wave_view_clock().refresh()
 
 
 class QtTabWave(QtClockedWave):
@@ -237,7 +263,7 @@ class QtTabWipe(WidgetAnimation, TabWipe):
             self.index = -1
 
 
-class QtSessionTabBar(QtWaveBandCache, QtContextMenuHintSource, TearOffTabBar, metaclass=PyQtWidgetMeta):
+class QtSessionTabBar(ClockedWaveView, QtWaveBandCache, QtContextMenuHintSource, TearOffTabBar, metaclass=PyQtWidgetMeta):
     """The workspace's tab bar: compact tabs sized to their title up to a width cap so at least
     three tabs fit across Android's tab strip, with overflowing titles scrolling like a banner
     on the shared `AnimationClock` and busy tabs waving in the theme accent."""
@@ -326,6 +352,10 @@ class QtSessionTabBar(QtWaveBandCache, QtContextMenuHintSource, TearOffTabBar, m
         self._mode_index = None
         self._mode_x_bounds = None
         self._visible_x = None
+        self.waves_moved()
+
+    def wave_view_clock(self):
+        return self.clock
 
     def apply_scale(self, percent: int) -> None:
         """Rescale tab chrome dimensions, close buttons, and cached tab renders."""
@@ -968,11 +998,13 @@ class QtSessionTabBar(QtWaveBandCache, QtContextMenuHintSource, TearOffTabBar, m
     def moveEvent(self, event) -> None:  # type: ignore[override]
         super().moveEvent(event)
         self._visible_x = None
+        self.waves_moved()
 
     def showEvent(self, event) -> None:  # type: ignore[override]
         super().showEvent(event)
         self._shown_on_screen = True
         self._visible_x = None
+        self.waves_moved()
         self._sync_marquee()
 
     def hideEvent(self, event) -> None:  # type: ignore[override]

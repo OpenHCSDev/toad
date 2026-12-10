@@ -75,7 +75,7 @@ from toad.qt.hints import QtCallbackHintTarget, QtContextMenuHintSource
 from toad.qt.lines import QtLineRenderer
 from toad.qt.menu import QtMenu
 from toad.qt.metrics import UiGap
-from toad.qt.name_wave import QtClockedWave
+from toad.qt.name_wave import ClockedWaveView, QtClockedWave
 from toad.qt.name_wave_delegate import QtNameWaveDelegate
 from toad.qt.sidebar_panel import QtSidebarSearch
 from toad.qt.tree_item_rows import TreeItemRows
@@ -568,10 +568,6 @@ class ChannelLine(HeaderLine, ChannelEntry):
     def narrows_members(self) -> bool:
         return self.isExpanded()
 
-    def wave_cells(self) -> tuple[tuple[int, int], ...]:
-        """Channel headers do not run a name wave."""
-        return ()
-
 
 class NewSessionRow(NewSessionControl, SidebarItem):
     """The Channels sidebar's first line, as Textual's `NewSessionButton`: a tap starts what
@@ -663,7 +659,7 @@ class KeptLines(TreeItemRows[tuple[type, str]]):
         self.close()
 
 
-class ConversationRows(LineMenuTree, QtDisclosureTree, QtContextMenuHintSource):
+class ConversationRows(ClockedWaveView, LineMenuTree, QtDisclosureTree, QtContextMenuHintSource):
     """A tree of Toad's conversation rows in the theme's sidebar tones, every other row a
     step off: pyqt-reactive's preview delegate paints each row's unread badge and label with
     its summary under it in muted text; a tap activates the line."""
@@ -927,6 +923,15 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtContextMenuHintSource):
             self.viewport().update(self.visualRect(previous))
         super().leaveEvent(event)
 
+    def wave_view_clock(self):
+        return self.window.animation_clock
+
+    def waves_moved(self) -> None:
+        """Scrolled, laid out, resized, shown, hidden or expanded: the visible rows are read
+        again, and the clock looks at the waves on them."""
+        self._visible_rows_cache = None
+        super().waves_moved()
+
     def _visible_row_set(self) -> set[QTreeWidgetItem]:
         """Cached set of items intersecting the viewport; recomputed once per scroll, resize,
         or structural change in O(visible rows) instead of calling `visualItemRect` on every
@@ -949,11 +954,11 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtContextMenuHintSource):
         return visible
 
     def scrollContentsBy(self, dx: int, dy: int) -> None:  # type: ignore[override]
-        self._visible_rows_cache = None
+        self.waves_moved()
         super().scrollContentsBy(dx, dy)
 
     def doItemsLayout(self) -> None:  # type: ignore[override]
-        self._visible_rows_cache = None
+        self.waves_moved()
         super().doItemsLayout()
 
     def _row_tone_brush(self, tone: type[ThemeColour]) -> QBrush:
@@ -978,7 +983,7 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtContextMenuHintSource):
                     for parent, start in dirty:
                         if shiboken6.isValid(parent) and parent.treeWidget() is self:
                             self._paint_children_tones(parent, start)
-                    self._visible_rows_cache = None
+                    self.waves_moved()
 
     def _sync_item_disclosure(self, item: SidebarItem) -> None:
         state = (2 if item.isExpanded() else 1) if item.childCount() > 0 else 0
@@ -1011,7 +1016,7 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtContextMenuHintSource):
                 self._paint_subtree_row_tones(child)
 
     def _paint_row_tones_from(self, parent_index, first: int, _last: int) -> None:
-        self._visible_rows_cache = None
+        self.waves_moved()
         parent = self.itemFromIndex(parent_index) if parent_index.isValid() else self.invisibleRootItem()
         if parent is None:
             return
@@ -1077,14 +1082,14 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtContextMenuHintSource):
             self._restoring_expansion -= 1
 
     def _on_item_expanded(self, item: SidebarItem) -> None:
-        self._visible_rows_cache = None
+        self.waves_moved()
         self._sync_item_disclosure(item)
         self._fit_expanded_children(item)
         if self._restoring_expansion == 0:
             item.expansion_changed(True)
 
     def _on_item_collapsed(self, item: SidebarItem) -> None:
-        self._visible_rows_cache = None
+        self.waves_moved()
         self._sync_item_disclosure(item)
         if self._restoring_expansion == 0:
             item.expansion_changed(False)
@@ -1099,7 +1104,7 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtContextMenuHintSource):
     def showEvent(self, event) -> None:  # type: ignore[override]
         super().showEvent(event)
         self._shown_on_screen = True
-        self._visible_rows_cache = None
+        self.waves_moved()
         vp = self.viewport()
         self._paint_vp_width = vp.width()
         self._paint_dpr = vp.devicePixelRatioF()
@@ -1107,7 +1112,7 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtContextMenuHintSource):
 
     def hideEvent(self, event) -> None:  # type: ignore[override]
         self._shown_on_screen = False
-        self._visible_rows_cache = None
+        self.waves_moved()
         super().hideEvent(event)
 
     def changeEvent(self, event) -> None:  # type: ignore[override]
@@ -1119,7 +1124,7 @@ class ConversationRows(LineMenuTree, QtDisclosureTree, QtContextMenuHintSource):
         """A new width fits every currently visible line's text again; collapsed groups fit
         lazily on expansion."""
         super().resizeEvent(event)
-        self._visible_rows_cache = None
+        self.waves_moved()
         vp = self.viewport()
         self._paint_vp_width = vp.width()
         self._paint_dpr = vp.devicePixelRatioF()
