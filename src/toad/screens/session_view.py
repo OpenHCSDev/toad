@@ -198,8 +198,8 @@ class SidebarSessionView[SidebarT: ThreadSidebar](ConfiguredView, WidgetView, Na
     async def configuration_action_panels(self):
         declarations = await self.app.preparation.run_thread(self.configuration_actions)
         panels = []
+        panel = self.configuration_action_panel()
         for context, action, fields in declarations:
-            panel = self.configuration_action_panel(action)
             panels.append(SideBar.Panel(title=panel.title, widget=ActionProperties(context, action, fields),
                                         flex=panel.flex))
         return tuple(panels)

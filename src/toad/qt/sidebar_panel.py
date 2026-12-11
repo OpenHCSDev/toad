@@ -376,7 +376,18 @@ class QtPanelEntry:
             self.widget.release_page()
 
 
-class QtPanelMenu(PanelMenuModel[QtPanelEntry], QWidget, metaclass=PyQtWidgetMeta):
+class QtPanelPage(QWidget, metaclass=PyQtWidgetMeta):
+    """A sidebar page owns the column containing its original body and inline forms."""
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.setWindowFlags(Qt.WindowType.Widget)
+        self.column = QVBoxLayout(self)
+        self.column.setContentsMargins(0, 0, 0, 0)
+        self.column.setSpacing(0)
+
+
+class QtPanelMenu(PanelMenuModel[QtPanelEntry, QtPanelPage], QWidget, metaclass=PyQtWidgetMeta):
     """The thread sidebar's panels, one shown at a time and picked from a compact list, as
     Textual's `PanelMenu`: the entries are the viewed object's, the pick opens on the entry
     the sidebar's `SidebarState` remembers, and each page holds its controls over its panel."""
@@ -426,6 +437,9 @@ class QtPanelMenu(PanelMenuModel[QtPanelEntry], QWidget, metaclass=PyQtWidgetMet
             f" border: {border_w}px solid {focus_border}; }}"
         )
 
+    def entry_panel(self, entry: QtPanelEntry) -> PanelSpec:
+        return entry.spec
+
     def entry_identity(self, entry: QtPanelEntry) -> object:
         return entry.identity
 
@@ -458,23 +472,18 @@ class QtPanelMenu(PanelMenuModel[QtPanelEntry], QWidget, metaclass=PyQtWidgetMet
         if 0 <= index < len(self.entries) and self.entries[index] not in self.pages:
             self.show_entry(self.entries[index])
 
-    def add_entries(self, entries: tuple[QtPanelEntry, ...]) -> None:
-        """List these entries after the current ones, keeping the current pick (Textual's
-        menu adds its loaded configuration actions this way)."""
-        self.entries += entries
-        self.picker.blockSignals(True)
-        for entry in entries:
-            self.picker.addItem(entry.spec.title)
-        self.picker.blockSignals(False)
+    def add_configuration_forms(self, panel: PanelSpec, forms: tuple[QWidget, ...]) -> None:
+        """Keep the existing destination and embed the original forms beneath its body."""
+        page = self.page(self.configuration_entry(panel))
+        for form in forms:
+            form.setParent(page)
+            page.column.addWidget(form)
+            form.show()
 
-    def realize_page(self, entry: QtPanelEntry) -> QWidget:
-        page = QWidget(self.stack)
-        page.setWindowFlags(Qt.WindowType.Widget)
-        column = QVBoxLayout(page)
-        column.setContentsMargins(0, 0, 0, 0)
-        column.setSpacing(0)
+    def realize_page(self, entry: QtPanelEntry) -> QtPanelPage:
+        page = QtPanelPage(self.stack)
         entry.widget.setParent(page)
-        column.addWidget(entry.widget, 1)
+        page.column.addWidget(entry.widget, 1)
         entry.widget.show()
         self.stack.addWidget(page)
         return page

@@ -32,15 +32,17 @@ from textual.css.scalar import Scalar
 from textual.events import Mount, Unmount
 from textual.screen import Screen
 from textual.widgets import Button, Static
+from textual.widget import Widget
 
 from textual.worker import Worker, WorkerFailed
 from toad.forms.editors import MultilineEditor, ValueEditor
 from toad.forms.form_view import InlineFormView
 from toad.native_style import (
-    AutoWidth,
+    AutoHeight,
     DockedBottom,
     EllipsisOverflow,
     FillHeight,
+    FillWidth,
     SideMargin,
 )
 from toad.screens.modal import (
@@ -187,6 +189,10 @@ class CommandFormScroll(FillHeight, VerticalScroll):
     """The form scrolls within the space left above its fixed command footer."""
 
 
+class InlineCommandFormScroll(AutoHeight, CommandFormScroll):
+    """An embedded form takes its content height inside the existing panel."""
+
+
 class CommandTitle(ThreeRowMaxHeight, EllipsisOverflow, Static):
     pass
 
@@ -198,10 +204,14 @@ class CommandButtons(DockedBottom, Horizontal):
         self.styles.align_horizontal = "center"
 
 
-class CommandButton(AutoWidth, SideMargin, Button):
+class InlineCommandButtons(AutoHeight, Vertical):
+    """An embedded form's actions stack within the available sidebar width."""
+
+
+class CommandButton(FillWidth, SideMargin, Button):
     def apply_native_layout(self) -> None:
         super().apply_native_layout()
-        self.styles.min_width = 12
+        self.styles.min_width = 0
 
 
 class ApplyCommandButton(ConfirmButton, CommandButton):
@@ -226,6 +236,10 @@ class CommandPreparation(WorkerGroup):
 
 class CommandForm(CommandFormCore, Confirms, DismissibleControl, Vertical, actions=(ApplyCommandAction,)):
     """One backend operation, embedded in a panel or presented as a dialog."""
+
+    scroll_type = CommandFormScroll
+    buttons_type: type[Widget] = CommandButtons
+
     def __init__(self, definition: TargetAction, target: str, fields: tuple[TargetField, ...],
                  core: CoreAccess):
         super().__init__()
@@ -234,11 +248,11 @@ class CommandForm(CommandFormCore, Confirms, DismissibleControl, Vertical, actio
 
     def compose(self) -> ComposeResult:
         yield CommandTitle(f"{self.definition.label} — {self.target}", markup=False)
-        with CommandFormScroll():
+        with self.scroll_type():
             yield CommandConfirmation('', markup=False)
             yield self.form
             yield CommandConfirmed('I confirm this operation')
-        with CommandButtons():
+        with self.buttons_type():
             yield ApplyCommandButton('Apply', variant='primary')
             yield CancelCommandButton('Cancel')
 
@@ -309,6 +323,13 @@ class CommandForm(CommandFormCore, Confirms, DismissibleControl, Vertical, actio
 
     def draft_failed(self, error: BaseException) -> None:
         self.app.show_error(error, self.definition.label)
+
+
+class InlineCommandForm(AutoHeight, CommandForm):
+    """The same command, draft and writer fitted inside another panel."""
+
+    scroll_type = InlineCommandFormScroll
+    buttons_type = InlineCommandButtons
 
 
 class CommandDialog(CommandForm, ShadedScreen, DismissibleScreen[dict[str, str | None]]):
