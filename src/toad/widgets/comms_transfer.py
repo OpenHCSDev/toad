@@ -1,13 +1,11 @@
 """Inputs for the existing agent-comms export and thread-import operations."""
 
-from abc import abstractmethod
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from functools import cached_property, partial
+from functools import partial
 from time import monotonic
 
-from agent_comms.installer.harness_install import Harness
 from agent_comms.nominal.field_codec import boundary_decoder
 from agent_comms.transport.progress import (
     WireExportProgress,
@@ -15,15 +13,15 @@ from agent_comms.transport.progress import (
 from textual import on
 from textual.app import ComposeResult
 from textual.color import Color
-from textual.containers import Vertical, VerticalGroup, VerticalScroll
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.css.native import Keyword, NativeDeclaration, Percent, Variable
 from textual.css.scalar import Scalar, Unit
 from textual.css.styles import Styles
-from textual.events import Mount, Unmount
+from textual.events import Unmount
 from textual.geometry import Spacing
 from textual.message import Message
 from textual.view import FILL, WidgetView
-from textual.widgets import Input, Select, Static
+from textual.widgets import Static
 from toad.comms_host import CommsHost
 from toad.widgets.comms_menu import ScreenOverlayBox
 from ui_theme.scheme import (
@@ -36,8 +34,6 @@ from ui_theme.scheme import (
 from toad.app_node import ToadNode
 from toad.client.connection import CapturedSource, Observing
 from toad.client.transfer_forms import (
-    ExportFormatInput,
-    ExportScopeInput,
     ThreadImportForm,
     TransferForm,
     WireExportForm,
@@ -47,10 +43,11 @@ from toad.client.transfers import (
     Transfer,
     TransferHost,
 )
+from toad.forms.form_view import InlineFormView
 from toad.native_style import (
+    AutoHeight,
     CenteredChildren,
     DockedBottom,
-    FillWidth,
     SurfaceBackground,
 )
 from toad.screens.modal import DismissibleScreen
@@ -118,69 +115,12 @@ class TransferFields(VerticalScroll, can_focus=False):
     """The native scroll viewport retains the actual field widgets and values."""
 
 
-class TransferActions(DockedBottom, VerticalGroup):
-    """Actions retain their vertical order outside the scrolling fields."""
+class TransferActions(DockedBottom, AutoHeight, Horizontal):
+    """Submit and Cancel share one row outside the scrolling fields."""
 
     def apply_native_layout(self) -> None:
         super().apply_native_layout()
         self.styles.margin = Spacing(1, 0, 0, 0)
-
-
-class TransferField(FillWidth):
-    """One field-spacing declaration shared by native text and choice controls."""
-
-    def apply_native_layout(self) -> None:
-        super().apply_native_layout()
-        self.styles.margin = Spacing(0, 0, 1, 0)
-
-
-class TextField(TransferField, Input):
-    """A transfer's text entry, retaining Input's native editing behavior."""
-
-
-class ChoiceField[Value](TransferField, Select[Value]):
-    """A transfer's choice entry, retaining Select's native popup behavior."""
-
-
-class ExportPath(TextField):
-    """Where the export is written."""
-
-
-class ExportTarget(TextField):
-    """The channel or DM peers an export reads."""
-
-
-class ExportLimit(TextField):
-    """The export's byte budget."""
-
-
-class ImportSource(TextField):
-    """The transcript an import reads."""
-
-
-class ImportName(TextField):
-    """The imported thread's new name."""
-
-
-class ImportSessionId(TextField):
-    """The OpenCode session an import selects."""
-
-
-class ImportWorktree(TextField):
-    """The imported thread's project directory."""
-
-
-class ExportFormatChoice(ChoiceField[type[ExportFormatInput]]):
-    """The export's file format; choosing one moves a default destination with it."""
-
-    @on(Select.Changed)
-    def chosen(self, message: Select.Changed) -> None:
-        message.stop()
-        self.query_ancestor(WireExportDialog).format_changed()
-
-
-class ExportScopeChoice(ChoiceField[type[ExportScopeInput]]):
-    """What the export reads."""
 
 
 class ExportProgress(Static):
@@ -203,20 +143,21 @@ class TransferDialog(TransferForm, Confirms, CenteredChildren, DismissibleScreen
     def __init__(self, selected: CapturedSource) -> None:
         super().__init__()
         self.begin(selected)
-
+        self.form = InlineFormView.whole(self.state)
 
     def compose(self) -> ComposeResult:
         with TransferPanel():
             yield Static(self.heading)
             with TransferFields():
-                yield from self.fields()
+                yield self.form
             yield TransferError("")
             with TransferActions():
                 yield ConfirmButton(self.submit_label)
                 yield DismissButton("Cancel")
 
-    @abstractmethod
-    def fields(self) -> ComposeResult: ...
+    @on(Unmount)
+    def close_transfer_form(self) -> None:
+        self.close_form()
 
     def show_error(self, text: str) -> None:
         self.query_one(TransferError).update(text)
@@ -226,16 +167,6 @@ class TransferDialog(TransferForm, Confirms, CenteredChildren, DismissibleScreen
 
     async def confirm(self) -> None:
         self.confirm_request()
-
-    @staticmethod
-    @boundary_decoder
-    def require_selection[Value](control: Select[Value]) -> Value:
-        """Admit the native optional value once, without a wire encode/decode."""
-        value = control.selection
-        if value is None:
-            raise ValueError("Choose an option.")
-        return value
-
 
 class CancelExportButton(ActingButton):
     """Stops the running export."""
@@ -299,77 +230,8 @@ class WireExportProgressView(
 
 
 class WireExportDialog(WireExportForm, TransferDialog):
-    @cached_property
-    def destination_input(self) -> Input:
-        return ExportPath(self.default_destination, placeholder=self.destination_placeholder)
-
-    @cached_property
-    def format_select(self) -> Select[type[ExportFormatInput]]:
-        return ExportFormatChoice(list(self.format_options()), value=self.default_format, allow_blank=False)
-
-    @cached_property
-    def scope_select(self) -> Select[type[ExportScopeInput]]:
-        return ExportScopeChoice(list(self.scope_options()), value=self.default_scope, allow_blank=False)
-
-    def fields(self) -> ComposeResult:
-        yield self.destination_input
-        yield self.format_select
-        yield self.scope_select
-        yield ExportTarget(placeholder=self.target_placeholder)
-        yield ExportLimit(self.limit_default, placeholder=self.limit_placeholder)
-
-    @on(Mount)
-    def on_mount(self) -> None:
-        self.destination_input.focus()
-
-    def format_changed(self) -> None:
-        self.destination_input.value = self.destination_for_format(
-            self.destination_input.value, self.require_selection(self.format_select))
-
-    def destination_text(self) -> str:
-        return self.destination_input.value
-
-    def target_text(self) -> str:
-        return self.query_one(ExportTarget).value
-
-    def limit_text(self) -> str:
-        return self.query_one(ExportLimit).value
-
-    def chosen_format(self) -> type[ExportFormatInput]:
-        return self.require_selection(self.format_select)
-
-    def chosen_scope(self) -> type[ExportScopeInput]:
-        return self.require_selection(self.scope_select)
+    """Export's shared draft in a Textual dialog."""
 
 
 class ThreadImportDialog(ThreadImportForm, TransferDialog):
-    @cached_property
-    def harness_select(self) -> Select[type[Harness]]:
-        options = list(self.harness_options())
-        return ChoiceField(options, value=options[0][1], allow_blank=False)
-
-    def fields(self) -> ComposeResult:
-        yield self.harness_select
-        yield ImportSource(placeholder=self.source_placeholder)
-        yield ImportName(placeholder=self.name_placeholder)
-        yield ImportSessionId(placeholder=self.session_placeholder)
-        yield ImportWorktree(placeholder=self.worktree_placeholder)
-
-    @on(Mount)
-    def on_mount(self) -> None:
-        self.query_one(ImportSource).focus()
-
-    def source_text(self) -> str:
-        return self.query_one(ImportSource).value
-
-    def name_text(self) -> str:
-        return self.query_one(ImportName).value
-
-    def session_text(self) -> str:
-        return self.query_one(ImportSessionId).value
-
-    def worktree_text(self) -> str:
-        return self.query_one(ImportWorktree).value
-
-    def chosen_harness(self) -> type[Harness]:
-        return self.require_selection(self.harness_select)
+    """Import's shared draft in a Textual dialog."""

@@ -1,16 +1,12 @@
-"""The transfer forms both frontends inherit: each transfer's heading, the fields it asks
-for (labels, placeholders, defaults, choices), and how the answers become its typed
-request. Textual's `TransferDialog` and Qt's `QtTransferDialog` add only native widgets,
-reading those widgets, and how a composed request leaves the dialog.
-"""
+"""Shared Formbridge drafts for the transfer dialogs on Qt and Textual."""
 
 from __future__ import annotations
 
-from abc import abstractmethod
-from collections.abc import Iterator
+from abc import ABC, abstractmethod
+from dataclasses import dataclass, field, fields
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import ClassVar, Self
+from typing import Annotated, ClassVar, Self, cast
 
 from agent_comms.installer.harness_install import Harness
 from agent_comms.messaging.exporting import (
@@ -26,14 +22,16 @@ from agent_comms.messaging.exporting import (
 )
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
-from formbridge.forms.declared_fields import DeclaredViews
 from agent_comms.registry.thread_results import ImportDirectory
 from agent_comms.registry.thread_text import ExpectedSession
+from formbridge.forms.declared_fields import DeclaredField, DeclaredViews
+from objectstate import DottedFieldPath, ObjectState
+from python_introspect import FieldLabel
+from python_introspect.choices import LabelledChoices
 
 from toad.client.connection import CapturedSource
 from toad.client.transfers import ThreadImportRequest, Transfer, WireExportRequest
 
-# What an export's choices offer.
 
 class ExportFormatInput(DeclaredFamily, affix="FormatInput"):
     """UI labels and default filenames, not another wire-format identity."""
@@ -60,7 +58,7 @@ class JsonlFormatInput(ExportFormatInput):
 
 
 class TextFormatInput(ExportFormatInput):
-    label = "Readable text"
+    label = "Readable text (.txt)"
     suffix = ".txt"
 
     @classmethod
@@ -69,7 +67,7 @@ class TextFormatInput(ExportFormatInput):
 
 
 class ExportScopeInput(DeclaredFamily, affix="ScopeInput"):
-    """The dialog's human input grammar; Core still resolves the wire scope."""
+    """The dialog's human input grammar; Core resolves the wire scope."""
 
     label: ClassVar[str]
 
@@ -103,20 +101,92 @@ class DmScopeInput(ExportScopeInput):
         return DmScope((first, second))
 
 
-# The forms.
+class ExportFormats(LabelledChoices):
+    def labelled_choices(self) -> tuple[tuple[str, object], ...]:
+        return tuple((choice.label, choice) for choice in ExportFormatInput.members_with(ExportFormatInput))
+
+
+class ExportScopes(LabelledChoices):
+    def labelled_choices(self) -> tuple[tuple[str, object], ...]:
+        return tuple((choice.label, choice) for choice in ExportScopeInput.members_with(ExportScopeInput))
+
+
+class ImportHarnesses(LabelledChoices):
+    def labelled_choices(self) -> tuple[tuple[str, object], ...]:
+        return tuple((harness.title, harness) for harness in Harness.members_with(Harness))
+
+
+class TransferDraft(ABC):
+    """Editable transfer inputs; native forms share their declarations and validation."""
+
+    @abstractmethod
+    def request(self) -> Transfer: ...
+
+    @staticmethod
+    def required_path(text: str, description: str) -> Path:
+        text = text.strip()
+        if not text:
+            raise ValueError(f"Choose {description}.")
+        return Path(text).expanduser()
+
+
+@dataclass
+class WireExportDraft(TransferDraft):
+    destination: Annotated[str, FieldLabel("Destination path"), "Where to write the exported history."]
+    format: Annotated[type[ExportFormatInput], FieldLabel("File format"), ExportFormats()] = JsonlFormatInput
+    scope: Annotated[type[ExportScopeInput], FieldLabel("History scope"), ExportScopes()] = EverythingScopeInput
+    target: Annotated[
+        str, FieldLabel("Channel or DM"),
+        "For One channel: #channel. For One DM: first,second. Everything ignores this field.",
+    ] = ""
+    max_bytes: Annotated[
+        int | None, FieldLabel("Maximum bytes"),
+        "Export size ceiling in bytes. Leave unset for full history.",
+    ] = 5242880
+
+    def request(self) -> WireExportRequest:
+        path = self.required_path(self.destination, "an output path")
+        scope = self.scope.parse(self.target.strip())
+        limit = FullLimit() if self.max_bytes is None else MaxBytesLimit(self.max_bytes)
+        return WireExportRequest(path, self.format.format(), scope, limit)
+
+
+@dataclass
+class ThreadImportDraft(TransferDraft):
+    harness: Annotated[type[Harness], FieldLabel("Session format"), ImportHarnesses()] = field(
+        default_factory=lambda: next(iter(Harness.members_with(Harness))))
+    source: Annotated[
+        str, FieldLabel("Source path"), "Saved session JSON, OpenCode database, or rollout JSONL.",
+    ] = ""
+    name: Annotated[str, FieldLabel("New thread name"), "The imported thread starts stopped."] = ""
+    session: Annotated[
+        str, FieldLabel("Session ID"),
+        "Only needed to select a session from an OpenCode database. Leave empty for other session formats.",
+    ] = ""
+    worktree: Annotated[
+        str, FieldLabel("Project directory"), "Optional override; leave empty to use the session's directory.",
+    ] = ""
+
+    def request(self) -> ThreadImportRequest:
+        path = self.required_path(self.source, "a source path")
+        name = self.name.strip()
+        if not name:
+            raise ValueError("Enter a new thread name.")
+        return ThreadImportRequest(
+            path, self.harness, name,
+            FieldCodec.decode(ExpectedSession, self.session.strip() or None),
+            FieldCodec.decode(ImportDirectory, self.worktree.strip() or None),
+        )
+
 
 class TransferForm(DeclaredViews):
-    """One transfer's input form. A frontend dialog inherits a member and supplies the
-    native reads below, `show_error`, and `submit` (how the request leaves the dialog).
-
-    `request_kind` is the `Transfer` member the form composes; each form names it, and
-    every frontend's dialog for the form inherits it.
-    """
+    """A transfer's shared draft, request construction and native presentation hooks."""
 
     heading: ClassVar[str]
     submit_label: ClassVar[str]
     request_kind: ClassVar[type[Transfer] | None] = None
     selected: CapturedSource
+    state: ObjectState
 
     def __init_subclass__(cls, **kwargs: object) -> None:
         shows = (cls.request_kind,) if cls.request_kind is not None else ()
@@ -124,158 +194,67 @@ class TransferForm(DeclaredViews):
 
     @classmethod
     def for_kind(cls, kind: type[Transfer]) -> type[Self]:
-        """The member of this frontend's dialog family that composes `kind`."""
         return cls.showing((kind,))
 
     def begin(self, selected: CapturedSource) -> None:
-        """The route the composed request runs against."""
         self.selected = selected
+        self.state = ObjectState(self.initial_draft())
+        self.state.on_resolved_changed(self.draft_changed)
 
     @abstractmethod
-    def request_path_text(self) -> str:
-        """The user-entered filesystem path for this transfer."""
+    def initial_draft(self) -> TransferDraft: ...
 
-    @abstractmethod
-    def missing_path_error(self) -> str:
-        """Message shown when the required path input is blank."""
+    def draft_changed(self, paths: set[str]) -> None:
+        """A draft with dependent defaults updates them here."""
 
-    @abstractmethod
-    def request_arguments(self) -> tuple[object, ...]:
-        """Arguments after the expanded path passed to `request_kind`."""
+    def close_form(self) -> None:
+        self.state.off_resolved_changed(self.draft_changed)
 
     def compose_request(self) -> Transfer:
-        """The typed request from the answers; a ValueError/TypeError says what is wrong."""
-        path = self.request_path_text().strip()
-        if not path:
-            raise ValueError(self.missing_path_error())
-        return self.request_kind(Path(path).expanduser(), *self.request_arguments())
+        for declared in fields(self.state.object_instance):
+            DeclaredField(self.state, DottedFieldPath(declared.name)).validate(
+                self.state.get_resolved_value(declared.name))
+        return cast(TransferDraft, self.state.to_object()).request()
 
     @abstractmethod
-    def show_error(self, text: str) -> None:
-        """Show why the answers were refused."""
+    def show_error(self, text: str) -> None: ...
 
     @abstractmethod
-    def submit(self, request: Transfer) -> None:
-        """Hand the composed request on and close."""
+    def submit(self, request: Transfer) -> None: ...
 
     def confirm_request(self) -> None:
         try:
             request = self.compose_request()
         except (TypeError, ValueError) as error:
-            self.show_error(str(error) or "Invalid input.")
+            self.show_error(str(error))
             return
         self.submit(request)
 
 
 class WireExportForm(TransferForm):
-    """Select destination, representation, scope and an explicit size ceiling."""
-
     heading = "Export message history (not a Pi session)"
     submit_label = "Export"
     request_kind = WireExportRequest
-    default_format: ClassVar[type[ExportFormatInput]] = JsonlFormatInput
-    default_scope: ClassVar[type[ExportScopeInput]] = EverythingScopeInput
-    destination_placeholder = "Destination path"
-    target_placeholder = "#channel or first,second (for DM)"
-    limit_default = "5242880"
-    limit_placeholder = "Max bytes; empty = full"
-
     destination_stem: Path
 
-    def begin(self, selected: CapturedSource) -> None:
-        """A fresh, timestamped destination stem under the route's exports directory."""
-        super().begin(selected)
-        self.destination_stem = selected.root / "exports" / f"wire-{datetime.now(UTC):%Y%m%d-%H%M%S-%f}"
+    def initial_draft(self) -> WireExportDraft:
+        self.destination_stem = self.selected.root / "exports" / f"wire-{datetime.now(UTC):%Y%m%d-%H%M%S-%f}"
+        return WireExportDraft(str(WireExportDraft.format.destination(self.destination_stem)))
 
-    @property
-    def default_destination(self) -> str:
-        return str(self.default_format.destination(self.destination_stem))
-
-    @staticmethod
-    def format_options() -> Iterator[tuple[str, type[ExportFormatInput]]]:
-        return ((choice.label, choice) for choice in ExportFormatInput.members_with(ExportFormatInput))
-
-    @staticmethod
-    def scope_options() -> Iterator[tuple[str, type[ExportScopeInput]]]:
-        return ((choice.label, choice) for choice in ExportScopeInput.members_with(ExportScopeInput))
-
-    def destination_for_format(self, current: str, chosen: type[ExportFormatInput]) -> str:
-        """A destination still at some format's default follows the chosen format; one the
-        user typed stays."""
-        defaults = {str(choice.destination(self.destination_stem)) for _, choice in self.format_options()}
-        return str(chosen.destination(self.destination_stem)) if current in defaults else current
-
-    @abstractmethod
-    def destination_text(self) -> str: ...
-
-    @abstractmethod
-    def target_text(self) -> str: ...
-
-    @abstractmethod
-    def limit_text(self) -> str: ...
-
-    @abstractmethod
-    def chosen_format(self) -> type[ExportFormatInput]: ...
-
-    @abstractmethod
-    def chosen_scope(self) -> type[ExportScopeInput]: ...
-
-    def request_path_text(self) -> str:
-        return self.destination_text()
-
-    def missing_path_error(self) -> str:
-        return "Choose an output path."
-
-    def request_arguments(self) -> tuple[object, ...]:
-        scope = self.chosen_scope().parse(self.target_text().strip())
-        limit_text = self.limit_text().strip()
-        limit = MaxBytesLimit(int(limit_text)) if limit_text else FullLimit()
-        return (self.chosen_format().format(), scope, limit)
+    def draft_changed(self, paths: set[str]) -> None:
+        if "format" in paths:
+            destination = self.state.get_resolved_value("destination")
+            defaults = {str(choice.destination(self.destination_stem))
+                        for choice in ExportFormatInput.members_with(ExportFormatInput)}
+            if destination in defaults:
+                chosen = self.state.get_resolved_value("format")
+                self.state.update_parameter("destination", str(chosen.destination(self.destination_stem)))
 
 
 class ThreadImportForm(TransferForm):
-    """Create one stopped, resumable thread from a stored harness session."""
-
     heading = "Import a saved session"
     submit_label = "Import stopped thread"
     request_kind = ThreadImportRequest
-    source_placeholder = "Source JSON, database or rollout JSONL"
-    name_placeholder = "New thread name"
-    session_placeholder = "Session ID (OpenCode database only)"
-    worktree_placeholder = "Project directory override (optional)"
 
-    @staticmethod
-    def harness_options() -> Iterator[tuple[str, type[Harness]]]:
-        return ((harness.declared_name, harness) for harness in Harness.members_with(Harness))
-
-    @abstractmethod
-    def source_text(self) -> str: ...
-
-    @abstractmethod
-    def name_text(self) -> str: ...
-
-    @abstractmethod
-    def session_text(self) -> str: ...
-
-    @abstractmethod
-    def worktree_text(self) -> str: ...
-
-    @abstractmethod
-    def chosen_harness(self) -> type[Harness]: ...
-
-    def request_path_text(self) -> str:
-        return self.source_text()
-
-    def missing_path_error(self) -> str:
-        return "A source and a new thread name are required."
-
-    def request_arguments(self) -> tuple[object, ...]:
-        name = self.name_text().strip()
-        if not name:
-            raise ValueError(self.missing_path_error())
-        return (
-            self.chosen_harness(),
-            name,
-            FieldCodec.decode(ExpectedSession, self.session_text().strip() or None),
-            FieldCodec.decode(ImportDirectory, self.worktree_text().strip() or None),
-        )
+    def initial_draft(self) -> ThreadImportDraft:
+        return ThreadImportDraft()
