@@ -189,6 +189,7 @@ class FormView(FieldForm, WidgetView, containers.VerticalScroll, can_focus=False
             ve.paint_value()
 
 class InlineFormView(FormView):
-    """An intrinsically sized form inside a bounded dialog panel."""
+    """An intrinsically sized form; its containing panel owns scrolling."""
 
     height = AUTO
+    overflow_y = "hidden"

@@ -32,16 +32,17 @@ from textual.css.scalar import Scalar
 from textual.events import Mount, Unmount
 from textual.screen import Screen
 from textual.widgets import Button, Static
+from textual.widget import Widget
 
 from textual.worker import Worker, WorkerFailed
 from toad.forms.editors import MultilineEditor, ValueEditor
 from toad.forms.form_view import InlineFormView
 from toad.native_style import (
     AutoHeight,
-    AutoWidth,
     DockedBottom,
     EllipsisOverflow,
     FillHeight,
+    FillWidth,
     SideMargin,
 )
 from toad.screens.modal import (
@@ -203,18 +204,14 @@ class CommandButtons(DockedBottom, Horizontal):
         self.styles.align_horizontal = "center"
 
 
-class InlineCommandButtons(CommandButtons):
-    """An embedded form's controls follow its fields rather than the whole sidebar."""
+class InlineCommandButtons(AutoHeight, Vertical):
+    """An embedded form's actions stack within the available sidebar width."""
 
+
+class CommandButton(FillWidth, SideMargin, Button):
     def apply_native_layout(self) -> None:
         super().apply_native_layout()
-        self.styles.dock = "none"
-
-
-class CommandButton(AutoWidth, SideMargin, Button):
-    def apply_native_layout(self) -> None:
-        super().apply_native_layout()
-        self.styles.min_width = 12
+        self.styles.min_width = 0
 
 
 class ApplyCommandButton(ConfirmButton, CommandButton):
@@ -241,7 +238,7 @@ class CommandForm(CommandFormCore, Confirms, DismissibleControl, Vertical, actio
     """One backend operation, embedded in a panel or presented as a dialog."""
 
     scroll_type = CommandFormScroll
-    buttons_type = CommandButtons
+    buttons_type: type[Widget] = CommandButtons
 
     def __init__(self, definition: TargetAction, target: str, fields: tuple[TargetField, ...],
                  core: CoreAccess):
