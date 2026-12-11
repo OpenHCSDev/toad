@@ -1224,7 +1224,7 @@ class PanelBody(FillHeight, containers.Vertical):
     """The space left below the selected-view menu."""
 
 
-class PanelPage(SidebarPanelHost, PanelBody):
+class PanelPage(SidebarPanelHost, FillHeight, containers.VerticalScroll):
     """The original panel and its controls, retained while another entry is selected."""
 
     def finish(self) -> None:
