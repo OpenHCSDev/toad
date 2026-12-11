@@ -30,7 +30,6 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.css.scalar import Scalar
 
 from textual.events import Mount, Unmount
-from textual.view import AUTO
 from textual.screen import Screen
 from textual.widgets import Button, Static
 
@@ -38,6 +37,7 @@ from textual.worker import Worker, WorkerFailed
 from toad.forms.editors import MultilineEditor, ValueEditor
 from toad.forms.form_view import InlineFormView
 from toad.native_style import (
+    AutoHeight,
     AutoWidth,
     DockedBottom,
     EllipsisOverflow,
@@ -188,10 +188,8 @@ class CommandFormScroll(FillHeight, VerticalScroll):
     """The form scrolls within the space left above its fixed command footer."""
 
 
-class InlineCommandFormScroll(CommandFormScroll):
+class InlineCommandFormScroll(AutoHeight, CommandFormScroll):
     """An embedded form takes its content height inside the existing panel."""
-
-    height = AUTO
 
 
 class CommandTitle(ThreeRowMaxHeight, EllipsisOverflow, Static):
@@ -330,10 +328,9 @@ class CommandForm(CommandFormCore, Confirms, DismissibleControl, Vertical, actio
         self.app.show_error(error, self.definition.label)
 
 
-class InlineCommandForm(CommandForm):
+class InlineCommandForm(AutoHeight, CommandForm):
     """The same command, draft and writer fitted inside another panel."""
 
-    height = AUTO
     scroll_type = InlineCommandFormScroll
     buttons_type = InlineCommandButtons
 
