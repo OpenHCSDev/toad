@@ -59,6 +59,8 @@ class AttachFileAction(MessageAction):
     keys = {TextEntryMode: ("ctrl+shift+a",)}
     title = "Attach"
 
+    glyph = "+"
+
     def available(self, editor):
         """Offered while the composer's bus takes files (`ComposeAccess.takes_files`)."""
         return editor.prompt.takes_files

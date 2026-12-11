@@ -159,14 +159,13 @@ class DeliveryControls(
 
 
 class EditingModeLabel(EditingModeBadge, AutoWidth, OneRow, SidePadding, NoWrap, Label):
-    """The info bar's badge; `EditingModeBadge` decides its text."""
+    """The input controls' badge; `EditingModeBadge` decides its text."""
 
     def show_mode_label(self, label: str) -> None:
         self.update(label)
 
     def apply_native_layout(self) -> None:
         super().apply_native_layout()
-        self.styles.dock = "right"
         self.styles.text_style = "reverse"
 
 

@@ -65,13 +65,14 @@ from toad.client.line_blocks import FailureRole, LineRole
 from toad.client.mention_completion import MentionCompletion, MentionEditor
 from toad.client.message_files import AttachedFileChip, ImageCompressionControl, MessagePromptComposer
 from toad.client.prompt_composer import (
+    SEND_PRIMARY_ACTION,
     ComposerOffer,
     ComposerPrimaryAction,
+    ComposerPrimaryView,
     InputBox,
     MentionCandidateOffer,
     PromptComposer,
     PromptSettingEffects,
-    SEND_PRIMARY_ACTION,
     SlashCommandOffer,
 )
 from toad.client import platform as toad_platform
@@ -102,7 +103,7 @@ from toad.widget_contracts import (
 from toad.qt.hints import QtFocusHintSource
 from toad.qt.lines import QtLineRenderer
 from toad.qt.queue_ui import QtDeliveryControls, QtQueueHint, QtQueueInspection, QtQueueSummary, RowReveal
-from toad.qt.prompt_stack import QtInfoBar
+from toad.qt.prompt_stack import QtEditingModeBadge, QtInfoBar
 from toad.slash_command import SlashCommand
 from toad.slash_command_results import CommandMatch, SlashCommandResults
 from toad.qt.metrics import UiGap, delete_layout_widgets
@@ -257,6 +258,14 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtFocusHintSource):
     Down move through them and Enter or Tab takes one, Escape hides them. Escape with no offers
     visible routes through Neovim (exiting Insert/Visual/Command to Normal, and firing
     `StandardEditingAction` from idle Normal to focus the conversation window)."""
+
+    def last_line_width(self) -> int:
+        """The final visual line's occupied right edge, from Qt's own text layout."""
+        document = self.document()
+        block = document.lastBlock()
+        document.documentLayout().blockBoundingRect(block)
+        layout = block.layout()
+        return ceil(layout.lineAt(layout.lineCount() - 1).naturalTextRect().right())
 
     def __init__(self, composer: DraftComposer) -> None:
         super().__init__()
@@ -719,7 +728,7 @@ class DeferredFilePickers(
         return next(iter(cls.members_with(cls)))
 
 
-class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContract, QWidget, metaclass=PyQtWidgetMeta):
+class DraftComposer(InputBox, MentionEditor, DismissibleContract, QWidget, metaclass=PyQtWidgetMeta):
     """Mention-enabled editing without a conversation or delivery authority, Textual's
     `DraftPrompt` drawn natively: the offer list over the framed editor, the keys that move
     through and take an offer, and under it why a paste did not go. Enter hands what is typed
@@ -734,6 +743,7 @@ class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContrac
     action_methods: ClassVar[tuple[tuple[type[PromptAction | MessageAction], Callable[..., None]], ...]]
 
     def __init__(self, host: DraftComposerHost, renderer: QtLineRenderer, placeholder: str) -> None:
+        self._frame_ready = False
         super().__init__()
         self.host, self.renderer = host, renderer
         # The composer's area is its own surface (`area_tone`), as Textual's prompt area is.
@@ -743,7 +753,7 @@ class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContrac
         self.mention_candidates: tuple[MentionCandidate, ...] = ()
         self.dismissed_text = ""
         self._last_glyph: str | None = None
-        self._last_fit_state: tuple[int, bool, int] | None = None
+        self._last_fit_state: tuple[int, bool, int, int] | None = None
         self._last_offer_state: tuple | None = None
         self.offers = OfferList(self)
         self.editor = ComposerEditor(self)
@@ -771,9 +781,9 @@ class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContrac
         self.button_row = QHBoxLayout(self.button_box)
         self.button_row.setContentsMargins(0, 0, 0, 0)
         self.button_row.setSpacing(UiGap.tight)
-        self.button_row.addStretch(1)
+        self.mode_badge = QtEditingModeBadge(renderer, self.button_box)
+        self.button_row.addWidget(self.mode_badge)
         frame_layout.addLayout(editor_row)
-        frame_layout.addWidget(self.button_box)
         self.failure = self.line(FailureRole)
         # Reusable single-shot timers avoid per-call PySide QMetaObject::normalizedSignature
         # allocations from QTimer.singleShot(0, self, slot).
@@ -856,16 +866,19 @@ class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContrac
         self.fit_height()
 
     def one_line_box_height(self) -> int:
-        """The input box's height holding one line: one editor line above the docked action
-        strip, plus the box's padding and border."""
+        """An empty text row shares room with the trailing controls when they fit."""
         padding = self.frame.layout().contentsMargins()
-        border = self.settings.ui.input.box.qt_border_pixels
-        btn_h = max((button.height() for button in self.box_buttons if not button.isHidden()), default=0)
-        strip_h = (btn_h + UiGap.tight) if btn_h else 0
-        return self.editor.height_for(1) + strip_h + padding.top() + padding.bottom() + border
+        controls = self.button_row.sizeHint()
+        editor = self.editor
+        inset = editor.document_margin() + editor.frameWidth()
+        tail = self.trailing_controls(
+            max(0, editor.width() - 2 * inset), controls.width(), lambda: 0, 1, 1, UiGap.tight
+        )
+        content = max(editor.height_for(1), editor.height_for(tail.row) + controls.height())
+        return content + padding.top() + padding.bottom() + self.settings.ui.input.box.qt_border_pixels
 
     def add_box_button(self, button: QPushButton) -> None:
-        """Dock a compact symbol button in the bottom-right strip under `self.editor` (Send
+        """Dock a compact symbol button in the trailing group beside the final text row (Send
         last, Attach before it)."""
         button.setParent(self.button_box)
         # Send is added first and stays last; every later button goes before it.
@@ -940,9 +953,13 @@ class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContrac
         field = self.renderer.theme(self.input_tone)
         self.renderer.apply_sheet(self.frame, self.settings.ui.input.box.qt_frame_sheet(field, colour))
         self.editor.sync_cursor_shape()
+        self.mode_badge.present_editing_mode(self.editor.editing_mode, focused)
+        self._schedule_fit_height()
 
     def refresh_editing_mode(self) -> None:
         self.editor.sync_cursor_shape()
+        self.mode_badge.present_editing_mode(self.editor.editing_mode, self.editor.hasFocus())
+        self._schedule_fit_height()
 
     def refresh_glyph(self) -> None:
         symbol = self.prompt_symbol(self.text, False)
@@ -958,28 +975,41 @@ class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContrac
         return label
 
     def fit_height(self) -> None:
-        """Grow strictly by visual line count under the shared viewport limit, then scroll inside
-        the editor. Because `+` / `➤` sit beside the editor in `editor_row`, text never collides
-        with them and adding/removing characters never bounces composer height."""
-        # QPlainTextDocumentLayout's height is the visual line count.  ``blockCount`` is
-        # only the number of explicit newlines, so one long phone-width paragraph stayed a
-        # one-line editor while Qt wrapped five lines of text underneath it.
+        """Fit full-width text and apply the shared trailing-group placement."""
         typed = self.editor.visual_line_count()
         line_spacing = self.editor.line_height()
         doc_margin = self.editor.document_margin()
-        viewport_h = self.visible_viewport_height()
-        lines = self.visible_editor_lines(typed, viewport_h, line_spacing, 2 * doc_margin)
+        lines = self.visible_editor_lines(
+            typed, self.visible_viewport_height(), line_spacing, 2 * doc_margin
+        )
         scrollable = typed > lines
-        target_h = self.editor.height_for(lines)
-        state = (lines, scrollable, target_h)
+        controls = self.button_row.sizeHint()
+        frame_width = self.editor.frameWidth()
+        available = max(0, self.editor.width() - 2 * (doc_margin + frame_width))
+        tail = self.trailing_controls(
+            available, controls.width(), self.editor.last_line_width, typed, lines, UiGap.tight
+        )
+        row_top = self.editor.height_for(tail.row) - doc_margin - frame_width - 1
+        text_height = self.editor.height_for(lines)
+        target_h = max(text_height, row_top + controls.height() + doc_margin + frame_width + 1)
+        footer_room = target_h - text_height if scrollable else 0
+        state = (lines, scrollable, target_h, footer_room)
         if state != self._last_fit_state:
             self._last_fit_state = state
             self.editor.setVerticalScrollBarPolicy(
-                Qt.ScrollBarPolicy.ScrollBarAsNeeded if scrollable else Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+                Qt.ScrollBarPolicy.ScrollBarAsNeeded if scrollable else Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+            )
+            self.editor.setViewportMargins(0, 0, 0, footer_room)
             self.editor.setFixedHeight(target_h)
+        self.frame_layout.activate()
+        self.button_box.setGeometry(
+            self.editor.x() + doc_margin + frame_width + tail.left,
+            self.editor.y() + row_top,
+            controls.width(),
+            controls.height(),
+        )
+        self.button_box.raise_()
         if not scrollable:
-            # QPlainTextEdit scrolls down to line 1 while wrapping at 1-line height before
-            # `fit_height` grows it; resetting to 0 brings line 0 back into view.
             bar = self.editor.verticalScrollBar()
             if bar.value() != 0:
                 bar.setValue(0)
@@ -1036,7 +1066,6 @@ class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContrac
             self._last_frame_width = width
             self._schedule_fit_height()
 
-    _frame_ready: bool = False
 
     def changeEvent(self, event: QEvent) -> None:  # type: ignore[override]
         """Refit box margins, floating buttons and height when the app text scale changes."""
@@ -1171,17 +1200,30 @@ class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContrac
     )
 
 
-class QtPrimaryActionButton(QtPushButton):
-    """Composer primary button delegating its glyph/geometric icon to `ComposerPrimaryAction`."""
+class QtPrimaryActionButton(ComposerPrimaryView, QtPushButton, metaclass=PyQtWidgetMeta):
+    """Native primary-action label and geometric Stop icon."""
+
+    def paint_plain(self) -> None:
+        """The native label needs no extra painted icon."""
+
+    def show_stop(self, glyph: str, title: str) -> None:
+        del glyph
+        self.show_primary("", title)
+        self._paint_primary_overlay = self.paint_stop_square
+
+    def show_primary(self, glyph: str, title: str) -> None:
+        self.setText(glyph)
+        self.setToolTip(title)
+        self.setAccessibleName(title)
+        self._paint_primary_overlay = self.paint_plain
 
     def __init__(self, renderer: QtLineRenderer, parent: QWidget | None = None) -> None:
         super().__init__(SEND_PRIMARY_ACTION.glyph, parent)
         self._renderer = renderer
-        self._action: ComposerPrimaryAction = SEND_PRIMARY_ACTION
+        self._paint_primary_overlay = self.paint_plain
 
     def set_primary_action(self, action: ComposerPrimaryAction) -> None:
-        self._action = action
-        action.apply_to_button(self)
+        action.present(self)
         self.update()
 
     def paint_stop_square(self) -> None:
@@ -1207,7 +1249,7 @@ class QtPrimaryActionButton(QtPushButton):
 
     def paintEvent(self, event) -> None:  # type: ignore[override]
         super().paintEvent(event)
-        self._action.paint_overlay(self)
+        self._paint_primary_overlay()
 
 
 class Composer(PromptSettingEffects, DraftComposer, PromptComposer, metaclass=PyQtWidgetMeta):
@@ -1272,8 +1314,12 @@ class Composer(PromptSettingEffects, DraftComposer, PromptComposer, metaclass=Py
         self.primary_action.trigger(self)
 
     def _apply_primary_button_style(self, action: ComposerPrimaryAction) -> None:
+        self.send_button.set_primary_action(action)
         pad_x, radius = self._button_metrics
-        self.renderer.apply_sheet(self.send_button, action.button_sheet(self.renderer, pad_x, radius))
+        self.renderer.apply_sheet(
+            self.send_button,
+            f"QPushButton {{ padding: 0px {pad_x}px; border-radius: {radius}px; }}",
+        )
 
     def sync_primary_action(self, *, force: bool = False) -> None:
         """Keep the primary frame button synced between Send (➤) and Stop (centered square)."""
@@ -1281,7 +1327,6 @@ class Composer(PromptSettingEffects, DraftComposer, PromptComposer, metaclass=Py
         if not force and action is self._last_primary_action:
             return
         self._last_primary_action = action
-        self.send_button.set_primary_action(action)
         self._apply_primary_button_style(action)
 
     def fit_buttons(self) -> None:
@@ -1300,14 +1345,8 @@ class Composer(PromptSettingEffects, DraftComposer, PromptComposer, metaclass=Py
         queue = self.renderer.theme(self.queue_tone)
         return f"{super().area_sheet()} #composer-queue, #composer-delivery {{ background: {queue} }}"
 
-    def focus_changed(self, focused: bool) -> None:
-        """The draft's frame and cursor, and the badge following the active editing mode."""
-        super().focus_changed(focused)
-        self.info_bar.badge.present_editing_mode(self.editor.editing_mode, focused)
-
     def refresh_editing_mode(self) -> None:
         super().refresh_editing_mode()
-        self.info_bar.badge.present_editing_mode(self.editor.editing_mode, self.editor.hasFocus())
         RowReveal.toggle(self.delivery_controls, self.shows_delivery_controls, self)
 
     @property
@@ -1498,7 +1537,7 @@ class QtMessageComposer(MessagePromptComposer, Composer):
 
     def __init__(self, host: ComposerHost, renderer: QtLineRenderer, placeholder: str) -> None:
         super().__init__(host, renderer, placeholder)
-        self.attach_button = QtPushButton("+", self.button_box)
+        self.attach_button = QtPushButton(AttachFileAction.glyph, self.button_box)
         self.attach_button.setToolTip(AttachFileAction.title)
         self.attach_button.setAccessibleName(AttachFileAction.title)
         self.attach_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # tapping keeps the keyboard up

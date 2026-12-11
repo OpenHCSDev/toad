@@ -40,6 +40,12 @@ from textual.reactive import Initialize, Required, var
 from textual.widgets import Label, TextArea
 from textual.widgets.option_list import Option
 from textual.widgets.text_area import Selection, TextAreaComponent, TextAreaState
+from toad.widgets.composer_layout import (
+    AttachInputButton,
+    InputControls,
+    PrimaryInputButton,
+    TextPrompt,
+)
 from toad.widgets.prompt_controls import (
     AttachedFiles,
     DeliveryControls,
@@ -79,7 +85,13 @@ from toad.native_style import (
 )
 from toad.tone_paint import TonePaint
 from toad.path_complete import AnyPath, CompletingEditor, DirectoriesOnly, FilesOnly, PathComplete
-from toad.prompt_actions import MessageAction, PromptAction, SubmitInputAction, SubmitNowAction
+from toad.prompt_actions import (
+    MessageAction,
+    PromptAction,
+    SubmitAction,
+    SubmitInputAction,
+    SubmitNowAction,
+)
 from toad.app_node import ToadNode
 from toad.prompt_cursor import (
     CommandText,
@@ -252,10 +264,6 @@ class PromptContainer(TonePaint, SettingsReader, FocusWithinView, containers.Hor
     @on(events.MouseDown)
     def on_mouse_down(self, event: events.MouseUp) -> None:
         self.query_ancestor(Prompt).focus()
-
-
-class TextPrompt(containers.HorizontalGroup):
-    """The label and editor; hidden while the prompt asks a question."""
 
 
 class PromptSubmissionState:
@@ -685,6 +693,23 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
     model_history_scope = var("")
     status: var[str | Content | RichText] = var("")
 
+    def sync_input_controls(self) -> None:
+        """Refresh mounted native controls from their existing shared owners."""
+        for button in self.query(PrimaryInputButton):
+            button.sync_action()
+        for button in self.query(AttachInputButton):
+            button.sync_availability()
+        self.query_one(TextPrompt).refresh(layout=True)
+
+    def compose_input_controls(self) -> ComposeResult:
+        yield PrimaryInputButton(self)
+
+    def submit(self) -> None:
+        """A frame button enters the existing coalesced editor submission path."""
+        editor = self.prompt_text_area
+        editor.focus()
+        editor.schedule_submission(SubmitAction())
+
     def __init__(
         self,
         *,
@@ -917,6 +942,7 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
     def sync_turn(self) -> None:
         if not self.is_mounted:
             return
+        self.sync_input_controls()
         editor = self.prompt_text_area
         self.query_one(DeliveryControls).show(self.shows_delivery_preview and SubmitNowAction().available(editor))
         editor.refresh_bindings()
@@ -933,6 +959,7 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
     def on_mount(self) -> None:
         self.sync_configuration()
         self.sync_session()
+        self.sync_input_controls()
         self.call_after_refresh(self.sync_queue)
 
     def _update_queue_summary(self) -> None:
@@ -1072,6 +1099,7 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
     @on(TextArea.Changed)
     def on_text_area_changed(self, event: TextArea.Changed) -> None:
         self.update_prompt()
+        self.sync_input_controls()
 
     @on(Question.Answer)
     def on_question_answer(self, event: Question.Answer) -> None:
@@ -1127,18 +1155,16 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
         with PromptContainer():
             yield PromptQuestion()
             yield PromptDialog()
-            with TextPrompt():
-                yield PromptLabel(markup=False)
-                editor = self.TEXT_AREA_CLASS(prompt=self).data_bind(
-                    shell_mode=Prompt.shell_mode,
-                    project_path=Prompt.project_path,
-                    working_directory=Prompt.working_directory,
-                    slash_commands=Prompt.slash_commands,
-                )
-                yield editor
+            editor = self.TEXT_AREA_CLASS(prompt=self).data_bind(
+                shell_mode=Prompt.shell_mode,
+                project_path=Prompt.project_path,
+                working_directory=Prompt.working_directory,
+                slash_commands=Prompt.slash_commands,
+            )
+            controls = InputControls(editor.editing_mode_label, *self.compose_input_controls())
+            yield TextPrompt(self, PromptLabel(markup=False), editor, controls)
         yield from self.compose_info_popups()
         with InfoBar():
-            yield editor.editing_mode_label
             yield QueueHint("", markup=False)
             yield from self.compose_agent_info()
             yield StatusLine(markup=False).data_bind(status=Prompt.status)
@@ -1163,6 +1189,10 @@ class MessagePrompt(MessagePromptComposer, Prompt):
 
     attached = getters.query_one(AttachedFiles)
 
+    def compose_input_controls(self) -> ComposeResult:
+        yield AttachInputButton(self)
+        yield from super().compose_input_controls()
+
     def __init__(self, *, placeholder: str | None = None, **kwargs):
         self.simple_placeholder = placeholder
         super().__init__(**kwargs)
@@ -1174,6 +1204,7 @@ class MessagePrompt(MessagePromptComposer, Prompt):
     def show_files_offered(self) -> None:
         """Attach's key is offered (`AttachFileAction.available`) only while the bus takes files."""
         self.refresh_bindings()
+        self.sync_input_controls()
 
     def sync_configuration(self) -> None:
         pass

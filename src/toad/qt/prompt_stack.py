@@ -139,14 +139,13 @@ class QtStatusLine(QtSettingVisibility, ElidedLine, setting="ui.status_line", me
 
 
 class QtEditingModeBadge(EditingModeBadge, QLabel, metaclass=PyQtWidgetMeta):
-    """The editing mode in reverse video at the info bar's right edge.
+    """The editing mode in reverse video beside the input controls.
 
     Hidden when vim/modal editing is off (`Standard`), so non-vim mobile composers do not
     spend a full row advertising `STANDARD`."""
 
-    def __init__(self, renderer: QtLineRenderer, info_bar: QtInfoBar) -> None:
-        super().__init__()
-        self._info_bar = info_bar
+    def __init__(self, renderer: QtLineRenderer, parent: QWidget) -> None:
+        super().__init__(parent)
         renderer.themed(self, lambda: self.setStyleSheet(
             f"color: {renderer.theme(self.badge_foreground)};"
             f" background: {renderer.theme(self.badge_background)};"
@@ -163,15 +162,14 @@ class QtEditingModeBadge(EditingModeBadge, QLabel, metaclass=PyQtWidgetMeta):
         else:
             self.setText("")
             self.hide()
-        self._info_bar.sync_visibility()
+        self.updateGeometry()
 
     def show_mode_label(self, label: str) -> None:
         self.setText(label)
 
 
 class QtInfoBar(QtSettingVisibility, QWidget, setting="ui.info_bar", metaclass=PyQtWidgetMeta):
-    """Under the prompt frame: the composer's directory (a CLI thread's), the status line and
-    the editing-mode badge, in Textual's `InfoBar` order. Always present while the setting is
+    """Under the prompt frame: the composer's directory (a CLI thread's) and status line. Always present while the setting is
     on, so the history never moves for content that appears in it (QtQueueHint)."""
 
     def __init__(self, scope, renderer: QtLineRenderer, parent: QWidget) -> None:
@@ -184,16 +182,14 @@ class QtInfoBar(QtSettingVisibility, QWidget, setting="ui.info_bar", metaclass=P
         renderer.themed(self.path, lambda: self.path.setStyleSheet(f"color: {renderer.theme(SecondaryColour)}"))
         self.path.hide()
         self.status = QtStatusLine(scope, renderer, self)
-        self.badge = QtEditingModeBadge(renderer, self)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(UiGap.frame, 0, UiGap.frame, UiGap.tight)
         layout.setSpacing(UiGap.loose)
         layout.addWidget(self.path, 1)
         # Without a path (a message prompt) the free space sits left of the status, so the
-        # status and badge keep to the right edge as Textual docks them.
+        # Status keeps to the right edge as Textual docks it.
         layout.addStretch(0)
         layout.addWidget(self.status)
-        layout.addWidget(self.badge)
         self._sync_line_height()
 
     def changeEvent(self, event) -> None:  # noqa: N802

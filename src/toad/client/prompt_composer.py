@@ -9,11 +9,14 @@ paint calls.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import ClassVar
 
 from agent_comms.messaging.message_files import FileUpload
 from agent_comms.nominal.declared_family import DeclaredFamily
 from metaclass_registry import AbstractHooksMeta
+from toad.widget_contracts import SubmitsContract
 from ui_theme.scheme import (
     ForegroundColour,
     InputToneColour,
@@ -29,6 +32,16 @@ from toad.client.theme_tones import InputPlaceholderToneColour
 from toad.setting_declarations import EachOpenWidget
 
 
+class ComposerPrimaryView(metaclass=AbstractHooksMeta):
+    """Native presentation of the shared primary action."""
+
+    @abstractmethod
+    def show_primary(self, glyph: str, title: str) -> None: ...
+
+    def show_stop(self, glyph: str, title: str) -> None:
+        self.show_primary(glyph, title)
+
+
 class ComposerPrimaryAction(DeclaredFamily, affix="PrimaryAction"):
     """What the composer's primary frame button does: send typed/attached input, or stop
     the conversation's active turn when the input box has no unsent content."""
@@ -36,22 +49,11 @@ class ComposerPrimaryAction(DeclaredFamily, affix="PrimaryAction"):
     glyph: ClassVar[str]
     title: ClassVar[str]
 
+    def present(self, view: ComposerPrimaryView) -> None:
+        view.show_primary(self.glyph, self.title)
+
     @abstractmethod
     def trigger(self, composer: PromptComposer) -> None: ...
-
-    def button_sheet(self, renderer, pad_x: int, radius: int) -> str:
-        """Qt stylesheet for the primary frame button in this state."""
-        return f"QPushButton {{ padding: 0px {pad_x}px; border-radius: {radius}px; }}"
-
-    def apply_to_button(self, button) -> None:
-        """Populate the native button's label, tooltip, and accessible name."""
-        button.setText(self.glyph)
-        button.setToolTip(self.title)
-        button.setAccessibleName(self.title)
-
-    def paint_overlay(self, button) -> None:
-        """Optional geometric overlay drawn after the button's standard frame."""
-
 
 class SendPrimaryAction(ComposerPrimaryAction):
     """Send typed text or attached files."""
@@ -69,17 +71,11 @@ class StopPrimaryAction(ComposerPrimaryAction):
     glyph = "■"
     title = "Stop turn"
 
+    def present(self, view: ComposerPrimaryView) -> None:
+        view.show_stop(self.glyph, self.title)
+
     def trigger(self, composer: PromptComposer) -> None:
         composer.cancel_turn()
-
-    def apply_to_button(self, button) -> None:
-        button.setText("")
-        button.setToolTip(self.title)
-        button.setAccessibleName(self.title)
-
-    def paint_overlay(self, button) -> None:
-        button.paint_stop_square()
-
 
 SEND_PRIMARY_ACTION = SendPrimaryAction()
 STOP_PRIMARY_ACTION = StopPrimaryAction()
@@ -108,7 +104,15 @@ class PromptSettingEffects:
         self.sync_queue()
 
 
-class InputBox(metaclass=AbstractHooksMeta):
+@dataclass(frozen=True)
+class ComposerTail:
+    """The trailing control group's left edge and visual text row, in native units."""
+
+    left: int
+    row: int
+
+
+class InputBox(SubmitsContract, metaclass=AbstractHooksMeta):
     """The box a prompt is typed into, whether or not it delivers what is typed: the settings
     it reads, its tones, how many lines it shows before it scrolls, and the glyph that leads
     it. Every composer has one, and so does a draft (Textual's `DraftPrompt`, Qt's
@@ -128,6 +132,28 @@ class InputBox(metaclass=AbstractHooksMeta):
     input_tone: ClassVar[type[ThemeColour]] = InputToneColour
     text_colour: ClassVar[type[ThemeColour]] = ForegroundColour
     placeholder_colour: ClassVar[type[ThemeColour]] = InputPlaceholderToneColour
+
+    @staticmethod
+    def trailing_controls(
+        available_width: int,
+        controls_width: int,
+        last_line_width: Callable[[], int],
+        text_lines: int,
+        visible_lines: int,
+        gap: int = 0,
+    ) -> ComposerTail:
+        """Right-anchor one group after the text; completed rows keep their full width.
+
+        Native editors measure their actual wrapped text, not character-count estimates.
+        When the editor scrolls, its controls get their own row below the viewport.
+        """
+        left = max(0, available_width - controls_width)
+        if text_lines > visible_lines:
+            return ComposerTail(left, visible_lines)
+        row = max(0, visible_lines - 1)
+        if last_line_width() + gap > left:
+            row += 1
+        return ComposerTail(left, row)
 
     @property
     @abstractmethod
