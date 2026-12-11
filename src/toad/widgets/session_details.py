@@ -128,7 +128,7 @@ class SessionDetails(
             self.notifications, self.branch_tree, self.thread_channel, history, delivery,
             title="", collapsed=True, id=self.DEFAULT_ID,
         )
-        self._title = StripTitle(
+        self._title: StripTitle = StripTitle(
             label=self._title.label, collapsed_symbol=self._title.collapsed_symbol,
             expanded_symbol=self._title.expanded_symbol, collapsed=self.collapsed)
 

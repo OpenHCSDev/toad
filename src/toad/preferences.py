@@ -11,11 +11,12 @@ from __future__ import annotations
 import asyncio
 import builtins
 import json
+from abc import abstractmethod
 from functools import cached_property
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import Self, cast
 from uuid import uuid4
 
 from agent_comms.messaging.display_order import ThreadSort
@@ -71,7 +72,11 @@ class ScopeSettingsDocument:
 class ScopedSettingsState(SourcedState):
     """The read-facing rules shared by a stored scope and its viewed contexts."""
 
-    edit_state: ScopeSettings
+    @property
+    @abstractmethod
+    def edit_state(self) -> ScopeSettings:
+        """The saved author that receives edits through this reader."""
+        raise NotImplementedError
 
     @property
     def visual_scope_id(self) -> str:
@@ -115,6 +120,10 @@ class ScopedSettingsState(SourcedState):
 class ScopeSettings(ScopedSettingsState):
     """One scope's explicit values; unassigned fields follow the scope above it. A setting no
     project, channel or thread may hold is the global one: writing it here writes global."""
+
+    @property
+    def edit_state(self) -> Self:
+        return self
 
     def __init__(self, scope: AgentSettingsScope, parents: tuple[ScopeState, ...], global_settings: SavedSettings) -> None:
         self.scope, self.global_settings = scope, global_settings
@@ -180,8 +189,6 @@ class ScopeSettings(ScopedSettingsState):
         self.mark_saved()
 
     def close(self) -> None:
-        self.off_state_changed(self.save_changes)
-        self.off_state_changed(self.apply_app_effects)
         ObjectStateRegistry.unregister(self)
         super().close()
 

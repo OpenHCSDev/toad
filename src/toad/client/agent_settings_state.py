@@ -176,11 +176,6 @@ class AgentScopeState(AgentChainState):
         if updates:
             self.chain.emit_edits(self.agent_scope, updates)
 
-    def close(self) -> None:
-        self.off_state_changed(self._state_changed)
-        super().close()
-
-
 class AgentSettingsChain:
     """Linked ``ObjectState`` ancestry hydrated from one Core ``ScopedSettingsProjection``.
 

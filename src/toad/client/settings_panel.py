@@ -389,9 +389,17 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing, ConfigurationEditor):
     def set_settings_enabled(self, enabled: bool) -> None:
         """Pause input while a retained page changes its read and write binding."""
 
-    @abstractmethod
     async def redraw_settings_binding(self) -> None:
         """Replace the old graph's forms, keeping the page's search and section state."""
+        await self.unmount_settings_sections()
+        self.show_page()
+        await self.mount_settings_sections()
+
+    async def unmount_settings_sections(self) -> None:
+        """Toolkits with explicit mounts remove the old sections before drawing."""
+
+    async def mount_settings_sections(self) -> None:
+        """Toolkits with explicit mounts attach the newly drawn sections."""
 
     @abstractmethod
     def settings_panel_alive(self) -> bool: ...
