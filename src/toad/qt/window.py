@@ -1307,9 +1307,9 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
         self._nav_separators[2].setVisible(shown)
 
     def pane_open(self, identity: type[SidebarPlacement]) -> bool:
-        """Read through SidebarLayout — the single collapsed-state owner. A collapsed
-        bar means the pane is NOT open, so pane_open is `not is_collapsed`."""
-        return not self.sidebar_layout.is_collapsed(identity)
+        """Report this viewport's visible pane, including compact drawer presentation."""
+        layout = self.sidebar_layout
+        return not layout.shown_collapsed(identity, layout.is_collapsed(identity))
 
     def _conversation_open(self) -> bool:
         return self.workspace_sessions.selected is not self.workspace_sessions.home
@@ -1352,8 +1352,6 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
         self.tabs.sync_strip_width(self.tab_strip.viewport().width())
         self._bind_thread_pane()
         self.present_alone()
-        for side in self.chrome.sidebars:
-            side.present()
         self.chrome.arrange()
 
     def rearrange_sidebars(self) -> None:
@@ -1369,11 +1367,11 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
         self.present_panes()
 
     def show_sidebar(self) -> None:
-        self.sidebar_layout.set_collapsed(ChannelsSidebarPlacement, False)
+        self.channels_side.fold(False)
         self.present_panes()
 
     def hide_sidebar(self) -> None:
-        self.sidebar_layout.set_collapsed(ChannelsSidebarPlacement, True)
+        self.channels_side.fold(True)
         self.present_panes()
 
     def begin_frontend(self) -> None:

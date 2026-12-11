@@ -69,15 +69,15 @@ class WorkspaceChrome(NavigationCarriers, SidebarChromeArrangement[SideBar], Ver
 
     def sidebar_carrier(self, placement: type[SidebarPlacement]) -> NavigationCarrier:
         return next((bar for bar in self.presented_sidebars()
-                     if bar.placement_identity is placement and not bar.collapsed
+                     if bar.placement_identity is placement and not bar.shown_collapsed
                      and bar.panels_loaded), self.navigation)
 
     def toggle_sidebar(self, side: type[SidebarEdge]) -> None:
         bars = tuple(bar for bar in self.presented_sidebars()
                      if bar.placement.side is side)
-        collapsed = any(not bar.collapsed for bar in bars)
+        collapsed = any(not bar.shown_collapsed for bar in bars)
         for bar in bars:
-            if bar.collapsed != collapsed:
+            if bar.shown_collapsed != collapsed:
                 bar.toggle(focus=False)
 
     async def prepare_navigation(self, screen) -> bool:
@@ -96,10 +96,6 @@ class WorkspaceChrome(NavigationCarriers, SidebarChromeArrangement[SideBar], Ver
             bar.present_controls()
             # Native invalidation retires this resource's parent arrangement.
             bar.refresh(repaint=False, layout=True)
-        # A bar that folds, opens or leaves hands the menu and arrows back or takes them.
-        for controls in self.navigation_controls():
-            controls.apply_layout_preferences()
-
     def navigation_controls(self) -> tuple[TabHistoryControls, ...]:
         """Every mounted copy of the menu and history arrows: the tab bar's, and each presented
         bar's. A session's bars live under its own screen, so a screen query would miss them;
@@ -115,6 +111,9 @@ class WorkspaceChrome(NavigationCarriers, SidebarChromeArrangement[SideBar], Ver
         """Place chrome and conversation directly in the native layout pass."""
         layout = self.sidebar_layout
         resolved = self.arrange_chrome(size)
+        # Navigation follows the resolved presentation, including compact drawer switches.
+        for controls in self.navigation_controls():
+            controls.apply_layout_preferences()
         bars = tuple(resolved.bars)
         # A session-owned sidebar means its SessionBody clears both gutters.
         # Textual arranges one layer at a time: children is only that layer,

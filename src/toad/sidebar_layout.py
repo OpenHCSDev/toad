@@ -158,7 +158,7 @@ class SidebarSurface(SidebarControlsOwner, metaclass=AbstractHooksMeta):
     @property
     @abstractmethod
     def collapsed(self) -> bool:
-        """Whether the surface shows only its toggle strip."""
+        """The frontend's retained fold intent, before compact presentation."""
 
     @property
     @abstractmethod
@@ -180,6 +180,19 @@ class SidebarSurface(SidebarControlsOwner, metaclass=AbstractHooksMeta):
         self.lay_out()
         self.client.keep_settings()
 
+    @property
+    def shown_collapsed(self) -> bool:
+        """Whether this viewport shows the pane's strip rather than its retained content."""
+        return self.sidebar_layout.shown_collapsed(self.placement_identity, self.collapsed)
+
+    @property
+    def resizable(self) -> bool:
+        return not self.holds_alone and self.sidebar_layout.presentation.resizable(self.placement_identity)
+
+    @abstractmethod
+    def present(self) -> None:
+        """Project the resolved fold and controls into this frontend's retained widgets."""
+
     @abstractmethod
     def show_controls(self, shown: bool) -> None:
         """Apply visibility of the extent slider and placement actions in this toolkit."""
@@ -187,26 +200,31 @@ class SidebarSurface(SidebarControlsOwner, metaclass=AbstractHooksMeta):
     def toggle_controls(self) -> None:
         """Show or hide the extent slider and placement actions."""
         self.controls_wanted = not self.controls_wanted
-        self.show_controls(self.controls_wanted and not self.holds_alone)
+        self.show_controls(self.controls_wanted and self.resizable)
 
     def reveal_or_toggle_controls(self) -> None:
         """Hold or right-click on the bar toggle: if folded, open the bar with its
         placement/extent settings visible; if open, toggle those settings."""
-        if self.collapsed:
+        if self.shown_collapsed:
             self.controls_wanted = True
             self.fold(False)
-            self.show_controls(not self.holds_alone)
+            self.show_controls(self.resizable)
         else:
             self.toggle_controls()
 
     @abstractmethod
+    def store_collapsed(self, value: bool) -> None:
+        """Write only a reader's deliberate fold through the frontend's settings owner."""
+
     def fold(self, collapsed: bool) -> None:
-        """Fold the surface to its strip (True) or open its pane (False), through the
-        frontend's one collapsed owner, and lay the workspace out again."""
+        """Operate a pane even if compact presentation folded it without changing intent."""
+        self.sidebar_layout.activate(self.placement_identity)
+        self.store_collapsed(collapsed)
+        self.lay_out()
 
     def toggle_pane(self) -> None:
         """A click on the strip: open a folded pane, fold an open one."""
-        self.fold(not self.collapsed)
+        self.fold(not self.shown_collapsed)
 
     controls_wanted = False
     """Whether the reader shows the extent slider and placement actions (`toggle_controls`);
@@ -228,7 +246,7 @@ class SidebarSurface(SidebarControlsOwner, metaclass=AbstractHooksMeta):
 
     def resize_to(self, percentage: int) -> None:
         """The extent slider or resize handle asks for a new extent."""
-        if self.sidebar_layout.resize(self.placement_identity, percentage):
+        if self.resizable and self.sidebar_layout.resize(self.placement_identity, percentage):
             self.arranged()
 
     def apply_placement_action(self, action: SidebarPlacementAction) -> None:
@@ -247,8 +265,10 @@ class SidebarSurface(SidebarControlsOwner, metaclass=AbstractHooksMeta):
         pane keeps its smallest extent (it folds when released there); from it upward the
         pane opens if folded and takes the extent. One rule for every grip on every frontend.
         A hold only lays the bars out: nothing reaches the settings until it ends."""
+        if not self.resizable:
+            return
         if percent >= SidebarLayout.fold_percent:
-            if self.collapsed:
+            if self.shown_collapsed:
                 self.fold(False)
             if self.sidebar_layout.hold(self.placement_identity, percent):
                 self.lay_out()
@@ -258,6 +278,8 @@ class SidebarSurface(SidebarControlsOwner, metaclass=AbstractHooksMeta):
         conversation takes its new room. Released below the fold threshold the pane folds
         instead, and keeps ``restore``, what it had before this hold, so a click on the strip
         reopens it there."""
+        if not self.resizable:
+            return
         layout = self.sidebar_layout
         if percent >= SidebarLayout.fold_percent:
             if layout.keep_held():
@@ -265,7 +287,7 @@ class SidebarSurface(SidebarControlsOwner, metaclass=AbstractHooksMeta):
             return
         layout.drop_held()
         layout.resize(self.placement_identity, restore)
-        if self.collapsed:
+        if self.shown_collapsed:
             self.arranged()
         else:
             self.fold(True)
@@ -283,7 +305,7 @@ class SidebarSurface(SidebarControlsOwner, metaclass=AbstractHooksMeta):
         folded strip beside an open band fills the band's height). When open, both strip
         and handle sit on the conversation-facing side. Passing ``folded=False`` lets a
         closing slide keep the opened layout while it moves out of view."""
-        is_folded = self.collapsed if folded is None else folded
+        is_folded = self.shown_collapsed if folded is None else folded
         edge = self.placement.side
         inner = edge.opposite()
         cross = size.width
@@ -321,7 +343,7 @@ class SidebarResizeGrip(GestureControl, metaclass=AbstractHooksMeta):
         surface = self.grip_surface
         self._grip_origin = origin
         self._grip_restore = surface.placement.extent_percent
-        self._grip_start = 0 if surface.collapsed else self._grip_restore
+        self._grip_start = 0 if surface.shown_collapsed else self._grip_restore
         self._grip_percent = self._grip_start
 
     def drag_grip(self, delta: Offset) -> None:
@@ -476,6 +498,7 @@ class SidebarChromeArrangement[Bar: SidebarSurface](ABC):
         # No tab shown: the sole bar is the whole window and nothing else is placed.
         for bar in bars:
             if layout.holds_alone(bar.placement_identity):
+                bar.present()
                 return ChromeArrangement(Region(viewport.width, 0, 0, viewport.height),
                                          Spacing(left=viewport.width),
                                          {bar: Region(0, 0, viewport.width, viewport.height)})
@@ -484,6 +507,8 @@ class SidebarChromeArrangement[Bar: SidebarSurface](ABC):
         # While a grip holds an extent the bars follow it, but the conversation keeps the room
         # the kept arrangement gives it: it is laid out (its rows measured) once, on release.
         gutter = layout.resolve(viewport, collapsed, resting=True).gutter if layout.holding else resolved.gutter
+        for bar in bars:
+            bar.present()
         content = Region(gutter.left, gutter.top, max(0, viewport.width - gutter.width),
                          max(0, viewport.height - gutter.height))
         return ChromeArrangement(content, gutter,

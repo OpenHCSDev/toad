@@ -82,6 +82,19 @@ class SidebarEdge(DeclaredFamily, affix="SidebarEdge"):
         one extent along the axis."""
 
     @classmethod
+    def has_room[K](cls, viewport: Size, slots: Sequence[Sequence[K]],
+                    collapsed: dict[K, bool]) -> bool:
+        """Fit each open slot's minimum and leave the conversation its own minimum."""
+        minimum = sum(cls.collapsed_extent if all(collapsed[key] for key in slot)
+                      else cls.minimum for slot in slots)
+        return cls.extent(viewport) >= minimum + cls.conversation_minimum
+
+    @classmethod
+    def drawer_extent(cls, total: int, handles: int, requested: int) -> int:
+        """A band keeps its requested depth while its pane takes the available columns."""
+        return requested
+
+    @classmethod
     @abstractmethod
     def onward(cls) -> type[SidebarEdge]:
         """The arrow pointing from a bar on this edge toward the next one in order."""
@@ -164,7 +177,14 @@ class TrailingSidebarEdge(SidebarEdge, declared_name=None):
 
 
 class WidthSidebarEdge(SidebarEdge):
-    minimum = 18
+    # Room for a form's label and value; narrower viewports present a full drawer.
+    minimum = 32
+
+    @classmethod
+    def drawer_extent(cls, total: int, handles: int, requested: int) -> int:
+        """A column drawer takes the width left by the other panes' strips."""
+        return max(0, total - handles)
+
     conversation_minimum = 24
     collapsed_extent = 3
     # Populated at module end once LeftSidebarEdge and RightSidebarEdge exist;
@@ -248,6 +268,16 @@ class HeightSidebarEdge(SidebarEdge):
     @classmethod
     def coordinate(cls, point: Offset) -> int:
         return point.y
+
+    @classmethod
+    def has_room[K](cls, viewport: Size, slots: Sequence[Sequence[K]],
+                    collapsed: dict[K, bool]) -> bool:
+        """A band also needs enough columns for its open panes and folded peer strips."""
+        return super().has_room(viewport, slots, collapsed) and all(
+            viewport.width >= sum(WidthSidebarEdge.collapsed_extent if collapsed[key]
+                                  else cls.cross_minimum for key in slot)
+            for slot in slots
+        )
 
     splitter = 1
     """Columns of the handle on a band's first bar that drags the split between its bars."""
