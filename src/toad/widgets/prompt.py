@@ -695,10 +695,10 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
 
     def sync_input_controls(self) -> None:
         """Refresh mounted native controls from their existing shared owners."""
-        for button in self.query(PrimaryInputButton):
-            button.sync_action()
-        for button in self.query(AttachInputButton):
-            button.sync_availability()
+        for primary in self.query(PrimaryInputButton):
+            primary.sync_action()
+        for attachment in self.query(AttachInputButton):
+            attachment.sync_availability()
         self.query_one(TextPrompt).refresh(layout=True)
 
     def compose_input_controls(self) -> ComposeResult:
