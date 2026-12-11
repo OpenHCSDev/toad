@@ -19,7 +19,7 @@ from __future__ import annotations
 from abc import abstractmethod
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt
-from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QLabel, QLayout, QToolButton, QWidget
+from PySide6.QtWidgets import QBoxLayout, QDialog, QHBoxLayout, QLabel, QLayout, QToolButton, QWidget
 
 from toad.qt.menu import QtMenu
 from toad.qt.metrics import UiGap
@@ -116,7 +116,7 @@ class FloatingWindow(QtWindowPresentation, BesideApp):
         window.setGeometry(placed)
 
 
-class PresentedWindow:
+class PresentedWindow(QDialog):
     """A window opened over the app window. Listed before the window's Qt dialog class, so its
     `setVisible` presents the window each time it is shown, and its header's ← and Android's
     back key close it as the dialog's own Close does."""
@@ -226,7 +226,7 @@ class PresentedWindow:
 
 
 class ContentSizedWindow(PresentedWindow):
-    """A command form fits its content and parent instead of taking workspace space."""
+    """Generated forms fit their content and parent instead of taking workspace space."""
 
     def floating_size(self, host: QWidget, roomy: QSize) -> QSize:
         settings = WindowSizingSettings.live()

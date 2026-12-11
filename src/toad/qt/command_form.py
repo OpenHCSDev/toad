@@ -37,7 +37,7 @@ from toad.client.host import CommandOrigin
 from toad.qt.host import QtCommsHost
 from toad.qt.thread_view import DeferredModelPicker
 from toad.widget_contracts import DismissibleContract, SubmitsContract
-from toad.qt.presented_window import PresentedWindow
+from toad.qt.presented_window import ContentSizedWindow
 from toad.no_worker import UnitFuture
 from toad.qt.scrolled_page import QtScrolledPage
 from toad.window_sizing import WindowSizingSettings
@@ -181,7 +181,7 @@ class QtCommandForm(CommandFormCore, QWidget, DismissibleContract, SubmitsContra
         self.form.editor(DottedFieldPath(name)).paint()
 
 
-class QtCommandWindow(PresentedWindow, QDialog, DismissibleContract, metaclass=PyQtWidgetMeta):
+class QtCommandWindow(ContentSizedWindow, QDialog, DismissibleContract, metaclass=PyQtWidgetMeta):
     """The window a command dialog's form is presented in, over the window it started on;
     dismissing it (Escape, Back, Cancel) closes the dialog unanswered, as Textual's
     `CommandDialog` screen dismisses."""

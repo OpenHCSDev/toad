@@ -11,11 +11,11 @@ from toad.client.transfer_forms import ThreadImportForm, TransferForm, WireExpor
 from toad.client.transfers import Transfer, TransferHost
 from toad.qt.menu import QtMenu
 from toad.qt.metrics import UiGap
-from toad.qt.presented_window import PresentedWindow
+from toad.qt.presented_window import ContentSizedWindow
 from toad.qt.scrolled_page import QtScrolledPage
 
 
-class QtTransferDialog(PresentedWindow, TransferForm, QDialog):
+class QtTransferDialog(ContentSizedWindow, TransferForm, QDialog):
     """The native frame around a transfer's declared fields and submit/cancel actions."""
 
     def __init__(self, host: TransferHost, selected: CapturedSource, parent: QWidget | None = None) -> None:
@@ -24,7 +24,6 @@ class QtTransferDialog(PresentedWindow, TransferForm, QDialog):
         self.begin(selected)
         self.setWindowTitle(self.heading)
         self.setModal(True)
-        self.resize(560, 540)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog)
