@@ -242,6 +242,12 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
     def settings_panel_alive(self) -> bool:
         return self._alive
 
+    def set_settings_enabled(self, enabled: bool) -> None:
+        self.setEnabled(enabled)
+
+    async def redraw_settings_binding(self) -> None:
+        self.show_page()
+
     def schedule_settings_persist(self, coro) -> None:
         self._start_task(coro)
 
@@ -460,6 +466,7 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
 
     def release_page(self) -> None:
         self._alive = False
+        self.release_settings_binding()
         self.stop_editing()
         self.finish()
         for task in tuple(self._tasks):

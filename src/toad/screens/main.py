@@ -399,11 +399,11 @@ class MainScreen(
         return MailboxSessionSources()
 
     def identity_changed(self, previous) -> None:
-        self.close_configuration()
-        if self.id is not None:
-            self.app.session_tracker.bind_identity(
-                self.session_details.identity, previous.thread_name(), self.thread_identity.thread_name()
-            )
+        with self.rebind_configuration():
+            if self.id is not None:
+                self.app.session_tracker.bind_identity(
+                    self.session_details.identity, previous.thread_name(), self.thread_identity.thread_name()
+                )
 
     @classmethod
     def opening(cls, request, origin, app) -> MainScreen:
@@ -539,11 +539,11 @@ class MainScreen(
     def bind_project(self, project: Checkout) -> None:
         """The accepted source and later coordination updates use one project owner."""
         if project != self.project_path:
-            self.close_configuration()
-            self.project_path = project
-            self._project_panel.show_project(project.path)
-            self.update_title()
-            self.link_context_changed()
+            with self.rebind_configuration():
+                self.project_path = project
+                self._project_panel.show_project(project.path)
+                self.update_title()
+                self.link_context_changed()
 
     @handles(CoordinationChangedUpdate)
     async def on_coordination_update(self, event: CoordinationChangedUpdate) -> None:

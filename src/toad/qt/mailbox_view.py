@@ -145,10 +145,10 @@ class QtMailboxView(QtThreadView, BoundSources):
 
         The status rows bound at construction read `NoTranscript`; with the identity
         known, the status thread and Core's configuration answer are read for it."""
-        self.close_configuration()
-        self._identity = ThreadIdentity(owner, root)
-        self.refresh_thread_status()
-        self.present_thread_status()
+        with self.rebind_configuration():
+            self._identity = ThreadIdentity(owner, root)
+            self.refresh_thread_status()
+            self.present_thread_status()
 
     # ---- ThreadNavigation.bind hooks ----
 
