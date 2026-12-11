@@ -20,6 +20,7 @@ from agent_comms.registry.agent_settings_wire import AgentSettingsScope, Setting
 from objectstate import ObjectState, ObjectStateRegistry
 
 from toad.client.menu_entry import MenuEntry
+from toad.client.session_scope import SessionScope
 from toad.client.sidebar_panels import PanelSpec
 from toad.command_catalog import CommandCatalog
 from toad.setting_declarations import Effect
@@ -55,7 +56,7 @@ class ConfigurationEditor:
         """Rebuild from the view's new graph after its identity or parent changes."""
 
 
-class ViewSettingsOwner:
+class ViewSettingsOwner(SessionScope):
     """A file, thread or channel reads its scope's settings and follows their changes.
 
     A plain parent, as `SessionScope` is: ABCMeta would conflict with each toolkit's widget
