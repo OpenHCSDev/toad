@@ -9,6 +9,7 @@ from functools import partial
 from formbridge.publications import Subscription
 from pyqt_reactive.services.publication_delivery import QtDeliveryReceiver
 
+from toad.client.application import ClientApplication
 from toad.client.connection import CoordinationAccess
 from toad.client.subscribers import CallbackSubscription, CoreObserverDispatch
 from toad.core.link_context_changed import CoreEvent, Publication
@@ -38,7 +39,7 @@ class QtCoreObserver(QtDeliveryReceiver, CoreObserverDispatch):
     DOMNode property instead of this writable annotation.
     """
 
-    app: object
+    app: ClientApplication
 
     @property
     def coordination(self) -> CoordinationAccess:
