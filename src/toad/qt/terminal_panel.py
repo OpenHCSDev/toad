@@ -6,10 +6,13 @@ import asyncio
 from PySide6.QtCore import QEvent, QObject, Qt
 from live_surfaces.terminal.ansi import TerminalDamage, WholeTerminal
 from PySide6.QtWidgets import (
+    QGridLayout,
     QHBoxLayout,
+    QLayout,
     QLabel,
     QLineEdit,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -56,18 +59,27 @@ class QtTerminalPanel(ThreadSidebarPanelBody, TerminalPanelView, QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(UiGap.tight)
 
-        top = QHBoxLayout()
+        top = QVBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(UiGap.tight)
         self.header_label = QLabel(f"{self.checkout_path.name} · shell", self)
         self.header_label.setObjectName("toad-terminal-header")
+        self.header_label.setMinimumWidth(0)
+        self.header_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.interrupt_button = QPushButton("Ctrl+C", self)
         self.interrupt_button.clicked.connect(lambda: self._spawn(self.send_interrupt()))
         self.restart_button = QPushButton("Restart", self)
         self.restart_button.clicked.connect(lambda: self._spawn(self.restart_shell()))
-        top.addWidget(self.header_label, 1)
-        top.addWidget(self.interrupt_button)
-        top.addWidget(self.restart_button)
+        top.addWidget(self.header_label)
+        self._header_bar = QWidget(self)
+        self._header_bar.setMinimumWidth(0)
+        self._header_actions = QGridLayout(self._header_bar)
+        self._header_actions.setContentsMargins(0, 0, 0, 0)
+        self._header_actions.setSpacing(UiGap.tight)
+        self._header_actions.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
+        self._header_actions.addWidget(self.interrupt_button, 0, 0)
+        self._header_actions.addWidget(self.restart_button, 0, 1)
+        top.addWidget(self._header_bar)
         outer.addLayout(top)
 
         self.screen_view = QtTerminalView(app.renderer, self)
@@ -89,6 +101,7 @@ class QtTerminalPanel(ThreadSidebarPanelBody, TerminalPanelView, QWidget):
         outer.addLayout(bottom)
 
         app.renderer.themed(self, self._paint_theme)
+        self._header_bar.installEventFilter(self)
 
     def _paint_theme(self) -> None:
         r = self._app.renderer
@@ -134,7 +147,21 @@ class QtTerminalPanel(ThreadSidebarPanelBody, TerminalPanelView, QWidget):
         self.command_input.clear()
         self._spawn(self.send_input(text + "\r"))
 
+    def _arrange_terminal_controls(self) -> None:
+        buttons = self._header_bar.findChildren(
+            QPushButton, options=Qt.FindChildOption.FindDirectChildrenOnly
+        )
+        columns = self.header_columns(
+            self._header_bar.width(),
+            tuple(button.minimumSizeHint().width() for button in buttons),
+            self._header_actions.horizontalSpacing(),
+        )
+        for index, button in enumerate(buttons):
+            self._header_actions.addWidget(button, index // columns, index % columns)
+
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt virtual
+        if watched is self._header_bar and event.type() == QEvent.Type.Resize:
+            self._arrange_terminal_controls()
         if watched is self.screen_view and event.type() == QEvent.Type.KeyPress:
             key = event.key()  # type: ignore[attr-defined]
             mods = event.modifiers()  # type: ignore[attr-defined]

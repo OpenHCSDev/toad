@@ -25,8 +25,8 @@ class TerminalPanelView:
         self._execution: TerminalExecution | None = None
         self._state: ansi.TerminalState | None = None
         self._write_stdin = None
-        self._cols: int = 80
-        self._rows: int = 24
+        self._cols: int = ansi.TerminalState.DEFAULT_WIDTH
+        self._rows: int = ansi.TerminalState.DEFAULT_HEIGHT
 
     @property
     def checkout_path(self) -> Path:
@@ -96,10 +96,16 @@ class TerminalPanelView:
         await self.send_input("\x03")
 
     def resize_terminal(self, cols: int, rows: int) -> None:
-        self._cols = max(20, cols)
-        self._rows = max(6, rows)
+        self._cols = max(1, cols)
+        self._rows = max(1, rows)
         if self._execution is not None:
             self._execution.update_size(self._cols, self._rows)
+
+    @staticmethod
+    def header_columns(width: int, control_widths: tuple[int, ...], gap: int) -> int:
+        """Keep all controls in one row only when their measured widths fit."""
+        required = sum(control_widths) + gap * (len(control_widths) - 1)
+        return len(control_widths) if required <= width else 1
 
     def present_terminal_header(self, text: str) -> None:
         """Render the checkout/shell status header in the concrete frontend widget."""

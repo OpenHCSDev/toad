@@ -6,8 +6,8 @@ from pathlib import Path
 
 from textual import on
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical
-from textual.events import Show, Unmount
+from textual.containers import Grid, Vertical
+from textual.events import Mount, Resize, Show, Unmount
 from textual.widgets import Button, Input, Static
 
 from live_surfaces.terminal.ansi import TerminalDamage
@@ -34,7 +34,12 @@ class TerminalPanel(TerminalPanelView, SidebarPanelWidget, Vertical):
     DEFAULT_CSS = """
     TerminalPanel {
         height: 1fr;
-        #terminal-header-bar { height: 1; }
+        #terminal-header-bar {
+            height: auto;
+            grid-size: 2;
+            grid-columns: 1fr 1fr;
+            grid-rows: 1;
+        }
         #terminal-header { width: 1fr; height: 1; }
         #terminal-header-bar Button {
             width: auto;
@@ -54,12 +59,22 @@ class TerminalPanel(TerminalPanelView, SidebarPanelWidget, Vertical):
         self.screen_view = SidebarTerminal(self)
 
     def compose(self) -> ComposeResult:
-        with Horizontal(id="terminal-header-bar"):
-            yield Static(f"{self.checkout_path.name} · shell", id="terminal-header")
+        yield Static(f"{self.checkout_path.name} · shell", id="terminal-header")
+        with Grid(id="terminal-header-bar"):
             yield Button("Ctrl+C", id="terminal-interrupt")
             yield Button("Restart", id="terminal-restart")
         yield self.screen_view
         yield Input(placeholder="Run command in shell…", id="terminal-input")
+
+    @on(Mount)
+    @on(Resize)
+    def _arrange_terminal_controls(self) -> None:
+        bar = self.query_one("#terminal-header-bar", Grid)
+        widths = tuple(
+            button.get_content_width(self.size, self.screen.size) + button.styles.gutter.width
+            for button in bar.query(Button)
+        )
+        bar.styles.grid_size_columns = self.header_columns(bar.size.width, widths, 0)
 
     @on(Show)
     def _on_show(self) -> None:
