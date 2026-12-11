@@ -71,7 +71,7 @@ for name, module in sorted(sys.modules.items()):
     path = Path(origin).resolve()
     if path.is_relative_to(stdlib) and "site-packages" not in path.parts:
         continue
-    root_module = sys.modules.get(top)
+    root_module = sys.modules[top]
     root_file = getattr(root_module, "__file__", None)
     if root_file is None:
         # Namespace packages have no __file__; their search location owns the source.
