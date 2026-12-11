@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.agent_settings_wire import SettingsScopeContext
 
 from toad.constants import WELCOME
 
@@ -15,6 +16,7 @@ class NavigationContext:
     owner_mode: str
     project_path: Checkout
     actor: str
+    settings_context: SettingsScopeContext = field(default_factory=SettingsScopeContext.global_only, kw_only=True)
 
 
 class NavigationDestination(ABC):

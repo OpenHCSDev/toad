@@ -34,6 +34,7 @@ class HistorySessionEntry(SessionEntry, MroProjection[OpenTab], declared_name=No
         super().__init__(identity)
         self.key, self.viewer, self.participants = opened.key, opened.viewer, opened.participants
         self.project = project
+        self.settings_context = opened.settings_context
 
     @property
     def viewer_identity(self):
