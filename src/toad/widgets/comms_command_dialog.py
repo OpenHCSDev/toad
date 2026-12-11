@@ -37,10 +37,10 @@ from textual.worker import Worker, WorkerFailed
 from toad.forms.editors import MultilineEditor, ValueEditor
 from toad.forms.form_view import InlineFormView
 from toad.native_style import (
+    AutoHeight,
     AutoWidth,
     DockedBottom,
     EllipsisOverflow,
-    FillHeight,
     SideMargin,
 )
 from toad.screens.modal import (
@@ -53,6 +53,7 @@ from toad.screens.modal import (
 from toad.widget_actions import DismissibleControl, WidgetAction
 from toad.widgets.acting_button import ConfirmButton, Confirms, DismissButton
 from toad.widgets.checkbox import Checkbox
+from toad.window_sizing import WindowSizingSettings
 from toad.widgets.model_selection import ModelSelection
 from toad.worker_group import WorkerGroup
 
@@ -177,31 +178,36 @@ class ApplyCommandAction(ViewAction):
 class CommandBox(ModalPanel):
     def apply_native_layout(self) -> None:
         super().apply_native_layout()
-        self.styles.width = 68
-        self.styles.max_width = "95%"
-        self.styles.height = "90%"
-        self.styles.padding = (1, 2)
+        sizing = WindowSizingSettings.live()
+        self.styles.width = sizing.form_width_columns
+        self.styles.max_width = f"{sizing.form_max_width * 100}%"
+        self.styles.height = "auto"
+        self.styles.max_height = f"{sizing.form_max_height * 100}%"
+        self.styles.padding = (sizing.form_padding_rows, sizing.form_padding_columns)
 
 
-class CommandFormScroll(FillHeight, VerticalScroll):
-    """The form scrolls within the space left above its fixed command footer."""
+class CommandFormScroll(AutoHeight, VerticalScroll):
+    """Fit short forms; scroll long forms within the space above their footer."""
+
+    def apply_native_layout(self) -> None:
+        super().apply_native_layout()
+        self.styles.max_height = "1fr"
 
 
 class CommandTitle(ThreeRowMaxHeight, EllipsisOverflow, Static):
     pass
 
 
-class CommandButtons(DockedBottom, Horizontal):
+class CommandButtons(AutoHeight, DockedBottom, Horizontal):
     def apply_native_layout(self) -> None:
         super().apply_native_layout()
-        self.styles.height = 3
         self.styles.align_horizontal = "center"
 
 
 class CommandButton(AutoWidth, SideMargin, Button):
     def apply_native_layout(self) -> None:
         super().apply_native_layout()
-        self.styles.min_width = 12
+        self.styles.min_width = WindowSizingSettings.live().form_button_min_width
 
 
 class ApplyCommandButton(ConfirmButton, CommandButton):
@@ -224,7 +230,14 @@ class CommandPreparation(WorkerGroup):
     """One preparation follows the current draft without restarting on each edit."""
 
 
-class CommandForm(CommandFormCore, Confirms, DismissibleControl, Vertical, actions=(ApplyCommandAction,)):
+class CommandForm(
+    AutoHeight,
+    CommandFormCore,
+    Confirms,
+    DismissibleControl,
+    Vertical,
+    actions=(ApplyCommandAction,),
+):
     """One backend operation, embedded in a panel or presented as a dialog."""
     def __init__(self, definition: TargetAction, target: str, fields: tuple[TargetField, ...],
                  core: CoreAccess):

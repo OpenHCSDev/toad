@@ -19,6 +19,7 @@ from toad.sidebar_placement import (
     SidebarGeometry,
     SidebarPlacement,
 )
+from toad.sidebar_presentation import SidebarWindowPresentation
 from toad.terminal_origin import TerminalLayout, TerminalOrigin
 
 
@@ -362,6 +363,7 @@ class SidebarLayout:
         Float changes only conversation clearance. A pushed inner peer clears
         its floating outer peer too; collapsed handles always reserve space.
         """
+        presentation = SidebarWindowPresentation.for_viewport(viewport)
         placements = self.resting_placements if resting else self.placements
         spans: dict[type[SidebarPlacement], SidebarGeometry] = {}
         occupied = gutter = Spacing()
@@ -378,7 +380,7 @@ class SidebarLayout:
             folded = {slot: all(collapsed[key] for key in slot) for slot in slots}
             extents = {
                 slot: axis.collapsed_extent if folded[slot] else max(
-                    max(axis.minimum, total * placements[key].extent_percent // 100)
+                    presentation.requested_extent(axis, total, placements[key].extent_percent)
                     for key in slot if not collapsed[key])
                 for slot in slots
             }
@@ -387,7 +389,7 @@ class SidebarLayout:
             rank = {key: index for index, key in enumerate(placements)}
             expanded = sorted((slot for slot in extents if not folded[slot]),
                               key=lambda slot: min(rank[key] for key in slot))
-            budget = max(total - axis.conversation_minimum,
+            budget = max(total - presentation.conversation_reserve(axis),
                          min(total, handles + axis.minimum * len(expanded)))
             wanted = sum(extents[slot] for slot in expanded)
             available = max(0, budget - handles)

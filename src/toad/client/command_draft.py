@@ -70,13 +70,14 @@ class CommandDraft:
         self.choices = {}
         declarations = []
         for parameter in fields:
-            hints = [FieldLabel(parameter.label), parameter.description]
+            hints: list[object] = [FieldLabel(parameter.label)]
             hints.extend(parameter.editor_hints(
                 lambda item: self.choices.setdefault(item.name, PreparedChoices(item))))
             if parameter.multiline:
                 hints.append(CommandText())
             declarations.append((parameter.name, Annotated[compile_decoder(parameter.plan.annotation).editor_annotation, *hints],
-                                 dc_field(default=parameter.editor_default)))
+                                 dc_field(default=parameter.editor_default,
+                                          metadata={"description": parameter.description})))
         self.state = ObjectState(make_dataclass(type(self).__name__, declarations)())
 
     def open_draft(self) -> None:

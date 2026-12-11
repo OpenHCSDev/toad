@@ -59,6 +59,7 @@ from toad.terminal_origin import TerminalLayout
 from toad.version import CheckedVersionMonitor, VersionMonitor
 
 from formbridge.forms.declared_fields import FieldPath, FormPage, Multiline
+from toad.window_sizing import WindowSizingSettings
 
 
 @dataclass(frozen=True)
@@ -203,7 +204,11 @@ class NavigationPlacementSettings(SettingsDeclaration):
 
 
 @dataclass(frozen=True)
-class UiSettings(NavigationPlacementSettings, ConversationUiSettings):
+class UiSettings(
+    WindowSizingSettings,
+    NavigationPlacementSettings,
+    ConversationUiSettings,
+):
     wheel_scroll_rows: Annotated[
         int, FieldLabel("Rows per mouse wheel notch"), Ge(1), effects.wheel_scroll_rows,
         WireName("wheel-scroll-rows"),
