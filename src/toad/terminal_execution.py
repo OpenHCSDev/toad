@@ -429,11 +429,8 @@ class TerminalExecution(SurfaceSubscriptions):
         self.subscribe(terminal)
         terminal.present_execution(ansi.WholeTerminal())
 
-    def detach(self, terminal=None):
-        if terminal is None:
-            self.close_subscriptions()
-        else:
-            self.unsubscribe(terminal)
+    def detach(self, terminal):
+        self.unsubscribe(terminal)
 
     def project(self, damage: ansi.TerminalDamage):
         for terminal in self.subscribers:
@@ -446,7 +443,7 @@ class TerminalExecution(SurfaceSubscriptions):
         self.project(ansi.WholeTerminal())
 
     async def close(self):
-        self.detach()
+        self.close_subscriptions()
         # Active acquisition already revokes another start. Only a never-started
         # operation needs retirement; retain the SAME active task while joining.
         self.operation = self.operation.retire()

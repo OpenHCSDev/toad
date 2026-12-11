@@ -210,7 +210,7 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
         shown = [tool for tool in target.query(TerminalTool) if tool.terminal_id == projection.terminal_id]
         for existing in shown:
             if existing.execution is projection.execution:
-                projection.execution.attach(existing)
+                self.attach_terminal_reader(projection.execution, existing)
                 return  # Reuse the original bounded rendering resource.
             await existing.remove()  # A replaced ACP controller may reuse its address.
         if not self.owns_terminal(projection, target):
@@ -219,3 +219,5 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
         await target.post(terminal)
         if not self.owns_terminal(projection, target):
             await terminal.remove()
+            return
+        self.track_surface_reader(projection.execution, terminal)
