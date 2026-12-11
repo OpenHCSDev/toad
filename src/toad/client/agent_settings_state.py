@@ -55,6 +55,8 @@ def _concrete_declarations() -> tuple[dict[str, ParameterInfo], dict[str, type]]
 class AgentSettingField(ObjectSettingField):
     """One ``GlobalAgentSettings`` field on a scoped ``AgentScopeState``."""
 
+    state: AgentScopeState
+
     @property
     def declaration(self) -> ParameterInfo:
         declarations, _owners = _concrete_declarations()
@@ -161,14 +163,13 @@ class AgentScopeState(AgentChainState):
             return
         plans = setting_paths()
         updates: dict[str, JsonValue] = {}
-        for dotted_path in sorted(paths):
-            if dotted_path not in plans:
-                continue
-            raw_value = self.parameters.get(dotted_path)
-            if raw_value == self._authored_raw.get(dotted_path):
+        # Materialized notifications include indexed leaves, not wire field names.
+        # Compare each declared whole value once per batch; the plans own wire keys.
+        for dotted_path, (_group, plan) in plans.items():
+            raw_value = self.parameters[dotted_path]
+            if raw_value == self._authored_raw[dotted_path]:
                 continue
             self._authored_raw[dotted_path] = raw_value
-            _group, plan = plans[dotted_path]
             updates[dotted_path] = (
                 None if raw_value is None else FieldCodec.encode(raw_value, plan.annotation)
             )
@@ -196,7 +197,6 @@ class AgentSettingsChain:
         self._prefix = str(ScopeKey.of("agent_settings", f"chain{next(_CHAIN_IDS)}"))
         self._states: dict[AgentSettingsScope, AgentScopeState] = {}
         self._registry_to_scope: dict[str, AgentSettingsScope] = {}
-        self._registered: list[ScopeState] = []
 
         defaults = builtin_default_values()
         self.defaults_state = ScopeState(AgentSettingsConfig(), scope_id=self._prefix)
@@ -205,7 +205,6 @@ class AgentSettingsChain:
                 self.defaults_state.update_parameter(dotted_path, default_value)
         self.defaults_state.mark_saved()
         ObjectStateRegistry.register(self.defaults_state)
-        self._registered.append(self.defaults_state)
 
         def state_for(scope_id: str) -> AgentScopeState:
             scope = AgentSettingsScope.parse(scope_id)
@@ -217,7 +216,6 @@ class AgentSettingsChain:
                 chain=self, agent_scope=scope, registry_scope=registry_scope, parents=parents,
             )
             ObjectStateRegistry.register(state)
-            self._registered.append(state)
             self._states[scope] = state
             self._registry_to_scope[registry_scope] = scope
             return state
@@ -260,10 +258,8 @@ class AgentSettingsChain:
         self._on_edit(scope, updates)
 
     def close(self) -> None:
-        for state in self._states.values():
+        for state in reversed((self.defaults_state, *self._states.values())):
             state.close()
-        for state in reversed(self._registered):
             ObjectStateRegistry.unregister(state)
-        self._registered.clear()
         self._states.clear()
         self._registry_to_scope.clear()
