@@ -21,7 +21,8 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
-from agent_comms.registry.agent_settings import setting_groups
+from agent_comms.registry.agent_settings import setting_group, setting_groups
+from agent_comms.team.rule_deal import RuleGateSettings
 from agent_comms.registry.agent_settings_wire import (
     AgentSettingsScope,
     GlobalSettingsScope,
@@ -61,6 +62,7 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
     loading_text: ClassVar[str] = "Loading agent settings…"
     search_placeholder: ClassVar[str] = "Search settings"
     reset_all_label: ClassVar[str] = "Reset All"
+    rule_sources_title: ClassVar[str] = "Configured rule files (next refresh)"
 
     _chain: AgentSettingsChain | None
     _agent_text: str
@@ -174,7 +176,24 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
             return True
         if self.agent_state() is None:
             return False
-        return any(self.group_matches(group, term) for group in self.agent_groups())
+        return self.rule_sources_match(term) or any(
+            self.group_matches(group, term) for group in self.agent_groups()
+        )
+
+    @property
+    def rule_sources_text(self) -> str:
+        """Core's configured preview, not evidence of any session's past delivery."""
+        assert self._chain is not None
+        sources = self._chain.projection.rule_sources
+        labels = "\n".join(source.label for source in sources)
+        return f"{self.rule_sources_title}: {len(sources)}\n{labels or 'No files configured.'}"
+
+    def rule_sources_match(self, term: str) -> bool:
+        state = self.agent_state()
+        if state is None:
+            return False
+        return (not term or term in self.rule_sources_text.lower()
+                or self.group_matches(state.field(setting_group(RuleGateSettings).name), term))
 
     def reset_section(self, section: SettingsSection) -> None:
         self.finish()
