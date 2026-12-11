@@ -140,7 +140,6 @@ class QtConversation(
     Page,
     QtWorkspaceHosted,
     ReadsCommandCatalog,
-    ViewSettingsOwner,
     ComposerHost,
     QtHistoryNotifications,
     MenuConversation,
