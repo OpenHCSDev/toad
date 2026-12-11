@@ -1272,8 +1272,6 @@ class PanelMenu(PanelMenuModel[SideBar.Panel], FillHeight, containers.Vertical):
                 pass
         self.entries = ()
         self.pages.clear()
-        with self.prevent(widgets.Select.Changed):
-            self.picker.set_options((("", None),))
 
     async def load_configuration(self):
         try:

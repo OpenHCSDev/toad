@@ -18,6 +18,8 @@ from textual import navigation
 from textual.screen import ModalScreen
 from textual.widgets._hints import HintHost
 
+from toad.app import ToadApp
+
 ROOT = Path(__file__).resolve().parents[2] / 'src/toad'
 OWNER = ROOT / 'widget_actions.py'
 PREFERENCES = ROOT / 'preferences.py'
@@ -207,7 +209,6 @@ def keys(binding: Binding) -> list[str]:
 
 
 def test_no_app_key_is_claimed_twice_without_a_declaration():
-    from toad.app import ToadApp
     from toad.client.application_actions import ApplicationAction, YieldingKey
     from toad.widget_actions import DeclaredWidgetActions
     app = {key: action for action in ApplicationAction.members_with(ApplicationAction)

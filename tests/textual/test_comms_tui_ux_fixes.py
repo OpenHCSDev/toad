@@ -40,7 +40,7 @@ def test_conversation_on_click_ignores_link_clicks() -> None:
     stub = _StubConv.__new__(_StubConv)
     stub._mouse_down_offset = Offset(5, 5)
     stub.navigation = SimpleNamespace(select=lambda w: selected.append(w) or True)
-    stub.refresh_block_cursor = lambda fn: selected.append("scrolled")
+    stub.refresh_block_cursor = lambda show: selected.append("scrolled")
 
     link_event = SimpleNamespace(
         screen_offset=Offset(5, 5),

@@ -118,6 +118,10 @@ class ModelSelectionCore:
     choice_name: str = "models"
     history_scope: str = ""
 
+    @property
+    def can_connect_provider(self) -> bool:
+        return True
+
     def init_model_selection(self) -> None:
         self.recent_ids: list[str] = []
         self._open_generation = 0

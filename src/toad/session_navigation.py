@@ -105,15 +105,14 @@ class DetachedSelectedView(DetachedSelected):
 
 
 class TabElement:
-    """An open tab as a pointer finds it: Textual's `SessionLabel`, Qt's `QtTabAt`. Its menu
-    is declared here, from the navigator's `tab_menu`, and each toolkit only draws the
-    entries; a toolkit tab that built its own fails `tests/model/test_menu_owners.py`."""
+    """The pointed tab borrows its viewed object's actions, as its settings bar does.
+    Textual's `SessionLabel` and Qt's `QtTabAt` only draw those shared entries."""
 
-    app: object
+    app: NavigationHost
     mode_name: str
 
-    def menu_entries(self) -> tuple[MenuEntry, ...]:
-        return self.app.session_navigation.tab_menu(self.mode_name)
+    async def menu_entries(self) -> tuple[MenuEntry, ...]:
+        return await self.app.workspace_sessions.menu_entries(self.mode_name)
 
 
 class SessionNavigation(StartsSessions, SessionNavigator):

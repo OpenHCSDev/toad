@@ -86,7 +86,7 @@ class ClearModelSearchAction(WidgetAction):
         context.search_input.clear()
 
 
-class ModelCount(MutedText, OneRow, SidePadding, Static):
+class ModelCount(MutedText, AutoHeight, SidePadding, Static):
 
     """Its look is its bases."""
 
@@ -234,6 +234,7 @@ class ModelSelection(
             self.option_list.set_options(presenter.options)
             self.option_list.highlighted = highlighted_index
         self.query_one(ModelCount).update(summary)
+        self.query_one(ConnectProvider).disabled = not self.can_connect_provider
 
     @on(Input.Changed)
     def on_search_changed(self, event: Input.Changed):

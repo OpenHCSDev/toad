@@ -89,17 +89,13 @@ class ViewSettingsOwner:
         return tuple(entries)
 
     async def view_menu_entries(self) -> tuple[MenuEntry, ...]:
-        """The right-click options for this view (thread, channel, or file), read from the
-        same declared menu owners (`CommandCatalog.pointer_menu` and `tab_menu`) so the view
-        settings bar stays one declaration with right-click."""
+        """The viewed subject's declared actions; the workspace adds its tab navigation."""
         contexts = await self.app.preparation.run_thread(
             self.navigation_target.configuration_contexts, self
         )
         entries: list[MenuEntry] = []
         for context in contexts:
             entries.extend(await CommandCatalog.pointer_menu(context))
-        if not entries and self.configuration_mode:
-            entries.extend(self.app.session_navigation.tab_menu(self.configuration_mode))
         return tuple(entries)
 
     @staticmethod

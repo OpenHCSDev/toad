@@ -46,6 +46,7 @@ from pydantic import JsonValue
 from textual.geometry import Region
 from ui_theme.wal import WalFile
 
+from toad.app import ToadApp
 from toad.acp.agent import Agent
 from toad.agent_binding import NoAgentConnection
 from toad.core.projection import MroProjection
@@ -387,8 +388,6 @@ class StartOperation(PhysicalOperation):
                 raise ValueError("Observation packet is outside this startup's operation directory")
             from textual._context import NoActiveAppError
 
-            from toad.app import ToadApp
-
             try:
                 app = ToadApp.running_app()
                 if not app.is_running:
@@ -534,7 +533,6 @@ class ObserveOperation(PhysicalOperation):
         from xdg_base_dirs import xdg_config_home, xdg_data_home, xdg_state_home
 
         import toad
-        from toad.app import ToadApp
         from toad.live_output import ResponseStream
         from toad.widgets.conversation import Conversation
         from toad.widgets.history_anchor import HistoryWindow

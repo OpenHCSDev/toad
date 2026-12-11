@@ -107,7 +107,9 @@ class ThreadCommand(AlwaysAvailableContextualCommand, ContextualCommand):
         ThreadAction.collect(ctx, self.definition)
 
 
-class ViewCommand(ContextualCommand, SlashCommand, ViewLocalCommand):
+class ViewContextCommand(ContextualCommand, SlashCommand, declared_name=None):
+    """Commands taking their target from a viewed object, independent of menu placement."""
+
     @classmethod
     def parse(cls, arguments: str) -> Self:
         if arguments.strip():
@@ -116,6 +118,10 @@ class ViewCommand(ContextualCommand, SlashCommand, ViewLocalCommand):
 
     def label(self, ctx: TargetContext) -> str:
         return self.help
+
+
+class ViewCommand(ViewContextCommand, ViewLocalCommand, declared_name=None):
+    """View commands also offered by the pointer menu."""
 
 
 class DirectMessagesCommand(ViewCommand, declared_name="dm"):
@@ -155,7 +161,7 @@ class SortMembersCommand(SortCapable, ViewCommand, declared_name="sort"):
         ctx.app.open_channel_sort(channel)
 
 
-class CloseViewCommand(ViewCommand, declared_name="close_view"):
+class CloseViewCommand(ViewContextCommand, declared_name="close_view"):
     help = "Close view"
 
     def available(self, ctx: TargetContext) -> bool:

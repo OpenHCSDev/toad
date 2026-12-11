@@ -16,6 +16,7 @@ from agent_comms.registry.setting_roles import ModelSetting
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.thread_status import StoppedThreadStatus
 from agent_comms.registry.threads import NativeThread
+from agent_comms.transport.request import CoreAccess
 from agent_comms.transport.served_tools.served import ServedRequest
 from agent_comms.transport.tool_caller import HumanCaller
 
@@ -43,7 +44,7 @@ SIGN_IN = ["Connect a provider", "  Antigravity", "  Codex", "  Pi"]
 REASONING_ROWS = ["Gem B · Thinking Level", "✓ High · high", "  Low · low"]
 
 
-class LocalCore:
+class LocalCore(CoreAccess):
     """Core answering in this process, as a local Toad's CoreAccess does."""
 
     def __init__(self, comms: Comms) -> None:

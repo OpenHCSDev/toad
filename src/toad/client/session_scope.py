@@ -136,7 +136,7 @@ class SessionScope:
         return scope.ancestry(channel=channel)
 
     async def view_menu_entries(self) -> tuple:
-        """A view without a subject or tab offers no right-click menu options."""
+        """A view without a subject supplies no subject actions; the workspace adds navigation."""
         return ()
 
     @property

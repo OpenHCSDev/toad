@@ -143,7 +143,7 @@ class QtViewActions(ViewActionsPanel, QScrollArea, metaclass=PyQtWidgetMeta):
 
     async def refresh_entries(self) -> None:
         try:
-            entries = await self._view.view_menu_entries()
+            entries = await self.menu_entries_for(self._view)
         except CLI_FAILURES as error:
             self._view.app.show_error(error, "View actions")
             return

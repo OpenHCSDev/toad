@@ -22,9 +22,9 @@ from agent_comms.messaging.notification_progress import (
 )
 from agent_comms.nominal.field_codec import MessageId, ThreadLookup
 
-from toad.client.bus_submission import SubmittingTexts
 from toad.client.notification_status import CheckedNotifications, MessageQueueEntry
 from toad.client.prompt_composer import PromptComposer
+from toad.client.submitting_texts import SubmittingTexts
 from toad.submission_queue import BusQueueSource, QueueEvidence
 
 

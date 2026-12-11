@@ -35,6 +35,7 @@ from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from toad.agent_binding import AgentConnection, NoAgentConnection
 from toad.agent_turn_events import AgentTurnEvents
 from toad.answer import Ask
+from toad.client.composer_host import ComposerHost
 from toad.qt.history_adapter import QtHistoryNotifications
 from toad.qt.metrics import UiGap
 from toad.client.agent_bound import ObservedAgentBinding
@@ -47,7 +48,6 @@ from toad.client.observed_field import ObservedField
 from toad.client.prompt_composer import ComposerStatus
 from toad.client.session_sources import SessionSources, SourcedConversation
 from toad.client.thread_binding_dispatch import ThreadBindingDispatch
-from toad.client.view_settings import ViewSettingsOwner
 from toad.command_catalog import CommandRead, ReadsCommandCatalog
 from toad.commit_claims import StartedInputClaim
 from toad.conversation_comms_handlers import ConversationCommsHandlers
@@ -55,7 +55,7 @@ from toad.conversation_submission import ConversationSubmissions
 from toad.conversation_turn import ConversationTurn
 from toad.history_jump import JumpsHistory, JumpsToLatest
 from toad.menus import MenuCommand, MenuConversation
-from toad.qt.composer import Composer, ComposerHost
+from toad.qt.composer import Composer
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.history import QtHistoryWindow
 from toad.qt.live_turn import QtLiveBlock, QtResponseBlock, QtThoughtBlock, QtUserInputBlock
@@ -128,7 +128,6 @@ class QtConversation(
     CategorySelection,
     WorkingStatusOwner,
     ComposerStatus,
-    ViewSettingsOwner,
     ObservedAgentBinding,
     ConversationThreadReadMixin,
     ThreadBindingDispatch,
@@ -592,7 +591,7 @@ class QtConversation(
     def is_current_session(self) -> bool:
         """Whether this view is the one on screen; a hidden tab stashes its presentation
         for its next show."""
-        return self.app.workspace_sessions.selected is self
+        return self.app.workspace_sessions.owns(self)
 
     # ---- Its tab's settings ----
 

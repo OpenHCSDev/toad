@@ -20,7 +20,9 @@ from pathlib import Path
 from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import QApplication
 
-FONT_DIRECTORY = Path(__file__).with_name("fonts")
+import toad.qt
+
+FONT_DIRECTORY = Path(toad.qt.__file__).with_name("fonts")
 
 GLYPH_FONT_FILES = (
     "NotoSansMono-Regular.ttf",

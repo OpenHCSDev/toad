@@ -54,7 +54,7 @@ class OverlayScrollBar(QScrollBar):
         super().__init__(Qt.Orientation.Vertical, area)
         # Opaque paint: fills its right-margin strip with BackgroundColour so updating the
         # moving thumb never walks up five ancestor widgets (QtHistoryWindow -> ConversationView
-        # -> QStackedWidget -> QtWorkspaceChrome -> QtToadApp) painting backgrounds every frame.
+        # -> QStackedWidget -> QtWorkspaceChrome -> the app) painting backgrounds every frame.
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
         self.area, self.clock, self.renderer = area, clock, renderer
         self.source = area.verticalScrollBar()

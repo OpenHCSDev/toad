@@ -22,7 +22,7 @@ def test_application_action_caller_deletion():
     assert app.end_lineno-app.lineno+1<=500
     assert not any(isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) and n.name.startswith('action_')
                    for n in app.body)
-    # Bindings derive from DeclaredWidgetActions; ToadApp writes none by hand.
+    # Bindings derive from DeclaredWidgetActions; the app writes none by hand.
     assert not any(isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='BINDINGS'
                    for t in n.targets) for n in app.body)
     assert not any(isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='SCREENS'

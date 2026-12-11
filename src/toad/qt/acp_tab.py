@@ -58,7 +58,7 @@ class QtAcpSessionView(
         initial_prompt: str | None = None,
     ) -> None:
         super().__init__()
-        # ``QtToadApp`` subclasses ``ClientApplication``, so its ``.app`` attribute satisfies
+        # The Qt app subclasses ``ClientApplication``, so its ``.app`` attribute satisfies
         # ``ComposerHost.app: ClientApplication`` directly and gives the Composer access to
         # the theme, renderer and Core event stream.
         self.app = app

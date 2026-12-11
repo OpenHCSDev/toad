@@ -193,7 +193,7 @@ class QtHistoryWindow(
         self.tap_highlight: TapHighlight = NO_TAP_HIGHLIGHT
         # Mark the history window opaque with the theme's background colour so repainting
         # floating overlays (`QtJumpBar`, `QtStickyHeader`) or the viewport stops here instead
-        # of walking up 5 ancestor widgets to `QtToadApp` on every scroll frame.
+        # of walking up 5 ancestor widgets to the app on every scroll frame.
         self.setAutoFillBackground(True)
         self._apply_opaque_background()
         self.configuration_scope = scope  # the view this window reads in

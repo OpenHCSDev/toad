@@ -155,9 +155,9 @@ class StrayWindows(QObject):
     ALLOWED = (Qt.WindowType.ToolTip, Qt.WindowType.Dialog, Qt.WindowType.Sheet)
     seen: ClassVar[list[str]] = []
 
-    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+    def eventFilter(self, watched: object, event: QEvent) -> bool:
         if (event.type() == QEvent.Type.Show and isinstance(watched, QWidget) and watched.isWindow()
-                and type(watched).__name__ != "QtToadApp" and watched.windowType() not in self.ALLOWED):
+                and not isinstance(watched, QtToadApp) and watched.windowType() not in self.ALLOWED):
             StrayWindows.seen.append(f"{type(watched).__module__}.{type(watched).__qualname__}"
                                      f" ({watched.metaObject().className()})")
         return False

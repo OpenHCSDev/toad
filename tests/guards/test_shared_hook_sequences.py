@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
+from toad.app import ToadApp
+from toad.qt.window import ConversationView, QtToadApp
 from toad.client.history import WireView
 from toad.client.keymap_browser import KeymapBrowsing
 from toad.client.prompt_composer import PromptComposer
@@ -174,9 +176,7 @@ def test_a_wire_views_refresh_is_deferred_once_the_view_is_detached():
 
 
 def test_closing_rendering_closes_the_renderer_every_frontend_submits_to():
-    from toad.app import ToadApp
     from toad.client.application import ClientApplication
-    from toad.qt.window import QtToadApp
 
     for application in (ToadApp, QtToadApp):
         assert application.close_rendering is ClientApplication.close_rendering, application
@@ -226,9 +226,7 @@ def test_no_view_or_application_a_frontend_makes_leaves_a_hook_abstract():
     refused it and no unit test did, because none makes a view."""
     import inspect
 
-    from toad.app import ToadApp
     from toad.qt.acp_tab import QtAcpSessionView
-    from toad.qt.window import ConversationView, QtToadApp
     from toad.widgets.comms_chat import CommsChatView
     from toad.widgets.conversation import Conversation
 
@@ -1162,7 +1160,7 @@ def test_model_selection_and_catalog_field_share_one_core_across_frontends(tmp_p
     declared = DeclaredField(state, DottedFieldPath("model"))
 
     host = QWidget()
-    # The window a dialog opens over has the window's own menu, as QtToadApp has (#2472).
+    # The window a dialog opens over has the window's own menu, as the Qt app has (#2472).
     QtMenu(host, QtLineRenderer(current_scheme(os.environ), LinkContext(tmp_path, ProjectReferences()),
                                 DiffSettings()))
     host.resize(800, 600)

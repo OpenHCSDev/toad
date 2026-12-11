@@ -11,6 +11,7 @@ from support.workspace import Workspace
 from test_scroll_down_bounce import RecordedHistoryScreen, recorded_app, wheel
 from textual import events
 
+from toad.app import ToadApp
 from toad.client.presentation_budget import PresentationBudget
 from toad.widgets.agent_response import AgentResponse
 from toad.widgets.agent_thought import AgentThought
@@ -199,8 +200,6 @@ def block_top_row_text(window, block) -> str:
 
 
 def top_row_app(*, connection, **kwargs):
-    from toad.app import ToadApp
-
     app = ToadApp(connection=connection, **kwargs)
     app.remove_mode("workspace")
     app.add_mode("workspace", partial(TopRowScreen, id="workspace"))

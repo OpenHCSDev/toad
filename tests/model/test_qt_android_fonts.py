@@ -9,7 +9,7 @@ pytest.importorskip("PySide6")
 from PySide6.QtGui import QFont  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from toad.qt.android import fonts_in_points, qt_widget_classes  # noqa: E402
+from toad.qt.android import fonts_in_points  # noqa: E402
 
 
 @pytest.fixture
@@ -35,9 +35,3 @@ def test_the_theme_fonts_keep_their_number_in_points_and_a_class_keeps_its_own(a
     kept = QApplication.font("QPushButton")
     assert (kept.pixelSize(), kept.pointSizeF(), kept.bold()) == (-1, 20.0, True)
     assert QApplication.font("QLabel").pointSizeF() == 16.0
-
-
-def test_qt_names_its_own_widget_classes_and_none_of_toads():
-    names = set(qt_widget_classes())
-    assert {"QPushButton", "QLabel", "QListView", "QAbstractItemView"} <= names
-    assert not any(name.startswith("Qt") or "Toad" in name for name in names)

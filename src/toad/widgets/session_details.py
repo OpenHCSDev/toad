@@ -99,6 +99,7 @@ class SessionDetails(
 
     tone = TurnBandColour
     DEFAULT_ID = "session-details"
+    _title: CollapsibleTitle
     overview_text: var[str] = var("")
     Contents = SessionDetailsContents
 

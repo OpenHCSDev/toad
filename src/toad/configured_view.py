@@ -107,7 +107,7 @@ class ViewActions(ViewActionsPanel, FillHeight, SidebarPanelWidget):
         self.run_worker(self._refresh(), group="view-actions", exclusive=True)
 
     async def _refresh(self) -> None:
-        entries = await self.view.view_menu_entries()
+        entries = await self.menu_entries_for(self.view)
         if not self.is_mounted:
             return
         self._options.clear_options()

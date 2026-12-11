@@ -25,7 +25,7 @@ from metaclass_registry import AbstractHooksMeta
 from ui_theme.scheme import ForegroundColour, SidebarToneColour, ThemeColour
 
 from toad.client.lazy_pages import LazyPages
-from toad.client.menu_entry import MenuRowDisplay
+from toad.client.menu_entry import MenuEntry, MenuRowDisplay
 from toad.client.session_tracker import SidebarState
 from toad.thread_actions import ThreadAction
 
@@ -140,8 +140,11 @@ class ActionPropertiesPanel:
 class ViewActionsPanel(MenuRowDisplay):
     """The viewed object's right-click options as a settings-pane entry: Textual's
     `ViewActions` and Qt's `QtViewActions` both inherit this and render the exact
-    `MenuEntry` list `ViewSettingsOwner.view_menu_entries` reads from the declared
-    menu owners."""
+    menu the workspace also supplies to the viewed tab."""
 
     panel_spec: ClassVar[PanelSpec] = PanelSpec(title="Actions", flex=True, id="view-actions")
     panel_identity: ClassVar[object] = "view-actions"
+
+    async def menu_entries_for(self, view) -> tuple[MenuEntry, ...]:
+        """Bind the settings-bar entry to the same viewed tab as its context menu."""
+        return await view.app.workspace_sessions.menu_entries(view.configuration_mode)

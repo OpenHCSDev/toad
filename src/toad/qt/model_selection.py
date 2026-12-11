@@ -107,6 +107,7 @@ class QtModelSelection(
         self.search_input.installEventFilter(self)
 
         self.count_label = QLabel("", self)
+        self.count_label.setWordWrap(True)
         self.option_list = QListWidget(self)
         self.option_list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.option_list.setTextElideMode(Qt.TextElideMode.ElideMiddle)
@@ -180,6 +181,7 @@ class QtModelSelection(
         self.option_list.setCurrentRow(highlighted_index if highlighted_index is not None else -1)
         self.option_list.blockSignals(False)
         self.count_label.setText(summary)
+        self.connect_button.setEnabled(self.can_connect_provider)
 
     def _on_search_changed(self, _text: str) -> None:
         self.search_changed()

@@ -175,6 +175,9 @@ class QtTabAt(TabElement):
     app: QtToadApp
     mode_name: str
 
+    async def offer_menu(self, anchor: QRect) -> None:
+        self.app.offer_entries(await self.menu_entries(), anchor)
+
 
 class QtWelcomeOrigin(HomeSessionOrigin):
     """Standalone origin for Qt's welcome tab: Qt's `Welcome` widget cannot inherit
@@ -415,6 +418,9 @@ class QtWorkspaceViews(WorkspaceViews):
     @property
     def selected(self) -> Page:
         return self.pages.currentWidget()
+
+    def owns(self, view: object) -> bool:
+        return self.selected is view
 
     def resident_origin(self, identity: str) -> SessionOrigin:
         return self.home_origin if identity == WELCOME else NoSessionOrigin(identity)
@@ -761,7 +767,7 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
         self.hint_overlay = QtHintOverlay(self, self.renderer)
         self.switch_toast = QtSwitchToast(self)
         # Android Back via native C++ QShortcut (zero per-event Python filter overhead);
-        # unhandled Escape bubbles from child widgets into QtToadApp.keyPressEvent.
+        # unhandled Escape bubbles from child widgets into the app's keyPressEvent.
         self._back_shortcut = QShortcut(QKeySequence("Back"), self)
         self._back_shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
         self._back_shortcut.activated.connect(self._handle_back_shortcut)
@@ -1748,7 +1754,9 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
         """The tab under a right-click or a held finger offers the shared tab menu."""
         index = self.tabs.tabAt(point)
         if index >= 0:
-            self.offer_entries(QtTabAt(self, self.session_navigation.tabs[index].mode_name).menu_entries())
+            tab = QtTabAt(self, self.session_navigation.tabs[index].mode_name)
+            pressed = self.tabs.mapTo(self, point)
+            asyncio.ensure_future(tab.offer_menu(QRect(pressed, pressed)))
 
     def move_index(self, start: int, end: int) -> None:
         """A tab dragged from one place in the bar to another: it moves past the tab it

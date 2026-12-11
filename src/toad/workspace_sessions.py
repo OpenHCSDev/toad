@@ -29,7 +29,7 @@ class WorkspaceSource(DeclaredFamily, affix="WorkspaceSource"):
     @abstractmethod
     def matches(self, view: SessionScope) -> bool: ...
 
-    def current(self, view: SessionScope) -> bool:
+    def current(self, view: object) -> bool:
         return False
 
     def shown(self, view: SessionScope) -> bool:
@@ -225,7 +225,7 @@ class WorkspaceSessions(WorkspaceViews):
             WELCOME: lambda sessions: WelcomeScreen()
         }
         self.views: dict[str, SessionScope] = {}
-        self.source: WorkspaceSource = DetachedWorkspaceSource()
+        self.source = DetachedWorkspaceSource()
 
     def has_origin(self, identity: str) -> bool:
         return super().has_origin(identity) or identity in self.resident
@@ -286,7 +286,7 @@ class WorkspaceSessions(WorkspaceViews):
         """Derived from the selected view, so a closed or non-navigating view never answers."""
         return self.source.navigation_owner(self)
 
-    def owns(self, view: SessionScope) -> bool:
+    def owns(self, view: object) -> bool:
         return self.source.current(view)
 
     def visible_target(self, root: Path) -> NavigationTarget:

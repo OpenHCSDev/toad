@@ -167,7 +167,7 @@ class QtMailboxView(QtThreadView, BoundSources):
         so the same `shown` transition used by later tab selections owns the
         initial publication too.
         """
-        if self.app.workspace_sessions.selected is self:
+        if self.app.workspace_sessions.owns(self):
             self.shown(self.app)
 
     # ---- SessionScope lifecycle ----

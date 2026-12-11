@@ -164,6 +164,17 @@ class ConversationCommands(FlashHost, metaclass=AbstractHooksMeta):
     def update_slash_commands(self) -> None: ...
 
 
+class OpensStatus:
+    """Activate the status row's conversation, independently of its settings scope."""
+
+    @property
+    @abstractmethod
+    def status_owner(self) -> ConversationCommands: ...
+
+    def activate(self) -> None:
+        self.status_owner.open_status()
+
+
 class ThreadConversationCommands(ConversationCommands):
     """A conversation bound to one thread runs the commands that act on that thread."""
 
