@@ -1,10 +1,10 @@
 """A viewed object's own settings, owned once for both frontends.
 
 Textual's `ViewSettingsScope` and Qt's conversation and thread views inherit these owners. A
-view's settings are the layer of its scope in Core's scope chain (Global -> Project ->
-[Channel] -> Thread, `AgentSettingsScope`): the app holds one layer per scope, each following
-the one above it, so two views of one thread read one layer, and a project's value reaches
-every thread in it. A setting declaration names the scopes that may hold it
+view's settings follow Core's ordered parent graph through native ObjectState inheritance.
+The app holds one saved author per scope; each view owns its inherited read context, so
+views of one thread can read different channel parents while editing the same author.
+A setting declaration names the scopes that may hold it
 (`SettingsDeclaration(scopes=...)`).
 """
 
@@ -13,7 +13,7 @@ from __future__ import annotations
 from abc import abstractmethod
 from functools import cached_property
 
-from agent_comms.registry.agent_settings_wire import AgentSettingsScope
+from agent_comms.registry.agent_settings_wire import AgentSettingsScope, SettingsScopeContext
 from objectstate import ObjectState, ObjectStateRegistry
 
 from toad.client.menu_entry import MenuEntry
@@ -58,10 +58,22 @@ class ViewSettingsOwner:
         return self.navigation_target.settings_target(self)
 
     @cached_property
+    def configuration_context(self) -> SettingsScopeContext:
+        """The prepared declarations for this view, before its first settings read."""
+        return self.navigation_target.settings_context(self)
+
+    @cached_property
+    def configuration_states(self) -> dict[AgentSettingsScope, SourcedState]:
+        scope, _channel = self.settings_target()
+        return self.app.saved_settings.scope_contexts(
+            scope, self.configuration_context, context_id=self.configuration_mode
+        )
+
+    @cached_property
     def configuration_state(self) -> SourcedState:
-        """This view's scope's settings: what it reads, and what its Settings page edits
-        first. The view follows every change its scope resolves."""
-        state = self.app.saved_settings.scope_settings(self.settings_scopes())
+        """This view reads its native graph; field edits target its saved author."""
+        scope, _channel = self.settings_target()
+        state = self.configuration_states[scope]
         state.on_resolved_changed(self.apply_settings_changes)
         return state
 
@@ -104,11 +116,16 @@ class ViewSettingsOwner:
         return PanelSpec(title=action.label, flex=True)
 
     def close_configuration(self) -> None:
-        """Stop following the scope's settings when the view retires; the layer stays with
-        the app for the other views of its scope."""
+        """Release this view's read graph, keeping shared saved authors alive."""
         if "configuration_state" in vars(self):
             self.configuration_state.off_resolved_changed(self.apply_settings_changes)
             del self.configuration_state
+        if "configuration_states" in vars(self):
+            for state in reversed(tuple(self.configuration_states.values())):
+                state.release_context()
+            del self.configuration_states
+        if "configuration_context" in vars(self):
+            del self.configuration_context
 
     async def _prepare_content(self) -> None:
         """Prepare this view's initial content once navigation has bound it."""

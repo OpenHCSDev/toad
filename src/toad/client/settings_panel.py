@@ -26,6 +26,7 @@ from agent_comms.registry.agent_settings_wire import (
     AgentSettingsScope,
     GlobalSettingsScope,
     ScopedSettingsProjection,
+    SettingsScopeContext,
 )
 from agent_comms.transport.request import CoreAccess
 from agent_comms.transport.tools.settings_tools import CommsAgentSettingsTool, CommsSetAgentSettingsTool
@@ -65,6 +66,8 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
     _agent_text: str
     _filter_term: str
     _editing_registered: bool
+    _scope_context: SettingsScopeContext
+    _settings_states: dict[AgentSettingsScope, SourcedState]
 
     def init_settings(
         self, app, view=None, *, scope: AgentSettingsScope | None = None
@@ -72,11 +75,17 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
         self._settings_app = app
         self._settings_view = view
         if view is not None:
-            self._scopes = view.settings_scopes()
-            self._selected = self._scopes[-1]
+            self._scope_context = view.configuration_context
+            self._settings_states = view.configuration_states
+            self._scopes = tuple(self._settings_states)
+            self._selected = view.settings_target()[0]
         else:
+            self._scope_context = SettingsScopeContext.global_only()
             target = scope or GlobalSettingsScope()
             self._scopes = target.ancestry()
+            self._settings_states = {
+                item: app.saved_settings.scope_settings(item.ancestry()) for item in self._scopes
+            }
             self._selected = target
         self._chain = None
         self._agent_text = self.loading_text
@@ -177,7 +186,7 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
         prefix = f"{field.path.value}."
         for leaf in state.parameter_structure.leaf_paths():
             if (leaf.value == field.path.value or leaf.value.startswith(prefix)) and state.admits(leaf.value):
-                state.reset_parameter(leaf.value)
+                state.field(leaf.value).reset()
 
     def reset_agent_group(self, group: AgentSettingField) -> None:
         state = self.agent_state()
@@ -187,7 +196,7 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
         prefix = f"{group.path.value}."
         for leaf in state.parameter_structure.leaf_paths():
             if leaf.value == group.path.value or leaf.value.startswith(prefix):
-                state.reset_parameter(leaf.value)
+                state.field(leaf.value).reset()
 
     def reset_agent_groups(self) -> None:
         state = self.agent_state()
@@ -197,7 +206,7 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
             prefix = f"{group.path.value}."
             for leaf in state.parameter_structure.leaf_paths():
                 if leaf.value == group.path.value or leaf.value.startswith(prefix):
-                    state.reset_parameter(leaf.value)
+                    state.field(leaf.value).reset()
 
     # The page.
 
@@ -207,7 +216,7 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
 
     def settings_state(self) -> SourcedState:
         """The settings tree at the chosen scope."""
-        return self._settings_app.saved_settings.scope_settings(self._scopes[:self._scopes.index(self._selected) + 1])
+        return self._settings_states[self._selected]
 
     def sections(self) -> Iterator[SettingsSection]:
         """Each group the tree shows at the chosen scope, in declaration order."""
@@ -258,7 +267,10 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
 
     def _read_agent_settings(self) -> ScopedSettingsProjection:
         """This scope's projection, read from Core off the UI loop."""
-        return self._core_access().call(CommsAgentSettingsTool(scope=self._selected.scope_id))
+        return self._core_access().call(CommsAgentSettingsTool(
+            scope=self._selected.scope_id,
+            channel=self._scope_context.selected.context_channel,
+        ))
 
     async def load_agent_settings(self) -> None:
         """Read the view's scoped projection from Core off the UI loop and hydrate the chain."""
@@ -282,7 +294,11 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
         try:
             projection = await self.run_settings_thread(
                 lambda: self._core_access().call(
-                    CommsSetAgentSettingsTool(scope=scope.scope_id, values=updates)))
+                    CommsSetAgentSettingsTool(
+                        scope=scope.scope_id,
+                        values=updates,
+                        channel=self._scope_context.selected.context_channel,
+                    )))
         except CLI_FAILURES as error:
             if self.settings_panel_alive():
                 self._settings_app.show_error(error, "Agent settings")

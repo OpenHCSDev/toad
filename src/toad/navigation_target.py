@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import ClassVar
 
@@ -17,6 +17,7 @@ from agent_comms.registry.agent_settings_wire import (
     AgentSettingsScope,
     ChannelSettingsScope,
     GlobalSettingsScope,
+    SettingsScopeContext,
     ThreadSettingsScope,
 )
 from agent_comms.registry.thread_identity import ThreadIncarnation
@@ -68,6 +69,10 @@ class NavigationTarget(DeclaredFamily, NavigationDestination, affix="Target"):
     def configuration_contexts(self, view):
         """A destination without a configurable subject supplies no command context."""
         return ()
+
+    def settings_context(self, view) -> SettingsScopeContext:
+        """A destination without channel ancestry reads the global root."""
+        return SettingsScopeContext.global_only()
 
     def settings_target(self, view) -> tuple[AgentSettingsScope, str]:
         """The settings scope for this destination (Global by default)."""
@@ -251,9 +256,15 @@ class FeedTarget(ChannelLike, HistoryRouted):
 class ChannelTarget(ChannelLike, HistoryRouted):
     history_kind = ChannelConversation
 
+    def catalog_context(self, view) -> SettingsScopeContext:
+        observed = view.app.coordination_access.observing(view.coordination_root)
+        return observed.sidebar.observation.require_snapshot().scope_context
+
+    def settings_context(self, view) -> SettingsScopeContext:
+        return self.catalog_context(view).for_channel(self.name)
+
     def settings_target(self, view) -> tuple[AgentSettingsScope, str]:
-        del view
-        return (ChannelSettingsScope(self.name), "")
+        return (view.configuration_context.selected, "")
 
 
 class DirectTarget(ThreadScopedSettings, HistoryRouted):
@@ -267,6 +278,9 @@ class PersonalTarget(ChannelTarget):
     """A thread's own channel."""
 
     history_kind = PersonalConversation
+
+    def settings_context(self, view) -> SettingsScopeContext:
+        return replace(self.catalog_context(view), selected=ChannelSettingsScope(self.name))
 
 
 def channel_target(name: str) -> NavigationTarget:
