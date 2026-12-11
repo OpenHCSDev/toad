@@ -135,7 +135,7 @@ from toad.qt.name_wave import QtSessionTabBar
 from toad.qt.sidebar_panel import QtPanelEntry, QtSidebarPanels, QtSidebarShell
 from toad.qt.view_settings import capability_widgets
 from toad.qt.attention import QtWindowAttention
-from toad.qt.theme import offered_schemes
+from toad.qt.theme import WalThemeFollower, offered_schemes
 from toad.client.view_layout import LayoutFollower
 from toad.qt.paste_profile import QtProfilePastePanel
 from agent_comms.messaging.display_references import ProjectReferences
@@ -515,7 +515,7 @@ PRESENCE_TRANSITIONS: dict[Qt.ApplicationState, Callable[[ApplicationPresence, Q
 }
 
 
-class QtToadApp(ClientApplication, LayoutFollower, HintHostSurface, QtWorkspaceFrame, QtCommsHost, ScreenWideWindow, QWidget, metaclass=PyQtWidgetMeta):
+class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSurface, QtWorkspaceFrame, QtCommsHost, ScreenWideWindow, QWidget, metaclass=PyQtWidgetMeta):
     """The shared client application on Qt, over the Core its connection selects: the threads,
     and a tab per open conversation; the bar under them is Toad's: the menu button, back
     and forward through the visit history, and the tabs."""
@@ -812,6 +812,7 @@ class QtToadApp(ClientApplication, LayoutFollower, HintHostSurface, QtWorkspaceF
         # The saved settings drawn now the widgets exist, as Textual's `on_load` applies them
         # all; from here each change applies its `Effect` (`ClientApplication.open_settings`).
         self.saved_settings.apply_all()
+        self.start_following_wal(os.environ)
         self.input_attention.attach()
 
     def connection_for(self, choice: BusChoice) -> CoreConnection:
@@ -1252,6 +1253,10 @@ class QtToadApp(ClientApplication, LayoutFollower, HintHostSurface, QtWorkspaceF
         if self._applied_nav_edge != self.settings.ui.navigation_bar.qt_separator_edge:
             self.paint_chrome_colours()
         self._sync_keyboard_chrome()
+
+    @property
+    def follows_wal(self) -> bool:
+        return self.settings.ui.theme == WalFile.SCHEME
 
     def follow_theme(self) -> None:
         """Draw in the `ui.theme` scheme, among those Textual's colours offer; a name not
