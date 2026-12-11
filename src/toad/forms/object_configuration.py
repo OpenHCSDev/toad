@@ -10,6 +10,7 @@ from formbridge.utils.styling_utils import RESET_BUTTON_TOOLTIP
 from textual import containers, events
 from textual.app import ComposeResult
 from textual.content import Content
+from textual.view import AUTO, FILL, WidgetView
 from toad.app_node import ToadNode
 from toad.client.settings_panel import SettingsPanel
 from toad.form_family import ObjectFieldViews, ObjectValueFields, SchemeChoosing
@@ -80,6 +81,13 @@ class ResetAllButton(ActingButton):
         self._on_reset()
 
 
+class FieldControls(WidgetView, containers.Grid):
+    """The editor fills the space left beside its reset control."""
+
+    grid_size_columns = 2
+    grid_columns = (FILL, AUTO)
+
+
 class ObjectValueView(ObjectValueFields, ValueView, ObjectFieldView, shows=(ParameterInfo,)):
     def __init__(self, field):
         super().__init__(field)
@@ -89,7 +97,7 @@ class ObjectValueView(ObjectValueFields, ValueView, ObjectFieldView, shows=(Para
     def compose(self):
         yield self.title
         yield FieldHelp(self.description())
-        with containers.HorizontalGroup():
+        with FieldControls():
             yield self.editor
             yield self.reset
         yield self.refusal
