@@ -14,7 +14,7 @@ import itertools
 from collections.abc import Callable, Mapping
 from functools import cache
 
-from agent_comms.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import Description, FieldCodec
 from agent_comms.registry.agent_settings import (
     AgentSettingsConfig,
     GlobalAgentSettings,
@@ -64,6 +64,11 @@ class AgentSettingField(ObjectSettingField):
     def owner_type(self) -> type:
         _declarations, owners = _concrete_declarations()
         return owners[self.path.value]
+
+    @property
+    def help(self) -> str:
+        description = self.metadata(Description)
+        return description.value if description is not None else super().help
 
     @property
     def allows_override(self) -> bool:
