@@ -42,7 +42,7 @@ class SessionPanel(ThreadSidebarPanelBody):
 
     @property
     def thread_identity(self) -> SessionIdentity:
-        return self._view.thread_identity
+        return self._view.sidebar_thread_identity
 
     def bind(self, view: SessionScope) -> None:
         """Follow ``view``; `present()` paints its state at once."""

@@ -452,7 +452,7 @@ class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QScrollArea,
         """Follow ``view``: the head reads its thread again, then apply any cached snapshot
         for this thread immediately so reopening the right sidebar never flashes 'No thread'
         before the async refresh settles."""
-        self.head.identity_changed(view.thread_identity)
+        self.head.identity_changed(view.sidebar_thread_identity)
         super().bind(view)
         identity = self.thread_identity
         cached = self.cached_relationship_snapshot(identity)

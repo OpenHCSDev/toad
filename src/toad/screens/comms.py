@@ -130,7 +130,7 @@ class CommsScreen(
         return NoSessionOrigin(self.id or "conversation tab")
 
     def make_thread_sidebar(self):
-        return ConversationThreadSidebar(self, self.conversation.sidebar_threads())
+        return ConversationThreadSidebar(self)
 
     def compose(self) -> ComposeResult:
         content = (

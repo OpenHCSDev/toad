@@ -115,7 +115,7 @@ class SessionScope:
         return self.thread_identity.wire_root()
 
     @property
-    def sidebar_thread_identity(self) -> object:
+    def sidebar_thread_identity(self) -> SessionIdentity:
         return self.thread_identity
 
     def close_configuration(self) -> None:

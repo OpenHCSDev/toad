@@ -22,6 +22,7 @@ from agent_comms.registry.agent_settings_wire import (
 from agent_comms.registry.thread_identity import ThreadIncarnation
 
 from toad.client.connection import Observing
+from toad.client.sidebar_thread_identity import SidebarThreadIdentity
 from toad.client.referenced_core import LIVE_REGISTRY_READ, PrefetchedRegistryRead, RegistryRead
 from toad.constants import ALL_COMMS_TARGET, WELCOME
 from toad.client.conversation import (
@@ -40,6 +41,7 @@ from toad.navigation_context import (
 from toad.sidebar_contracts import TargetRows
 from toad.target_commands import TargetContext
 from toad.work_preparation import PreparationRuntime
+from toad.thread_identity import NoThreadIdentity, SessionIdentity
 
 
 @dataclass(frozen=True)
@@ -308,6 +310,13 @@ class ConversationViewNavigation:
     def navigation_target(self):
         names = self.app.coordination_access.observation.observed().sidebar.observation.thread_names()
         return HistoryTarget.for_conversation(self.conversation, names)
+
+    @property
+    def sidebar_thread_identity(self) -> SessionIdentity:
+        """Describe the conversation's declared peer, independently of its history reader."""
+        references = self.app.coordination_access.observation.observed().sidebar.observation.thread_names()
+        return next((references.thread(thread).read(SidebarThreadIdentity(self.coordination_root))
+                     for thread in self.conversation.sidebar_threads()), NoThreadIdentity())
 
     @property
     def navigation_context(self) -> NavigationContext:

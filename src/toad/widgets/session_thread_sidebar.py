@@ -1,15 +1,8 @@
 """Session side panels retain reader position while their view is parked."""
 from weakref import ref
-from agent_comms.messaging.display_references import ThreadReferenceReader
 from textual.worker import WorkerCancelled
 from toad.client.presentation_budget import NativePresentation
 from toad.plan import PlanItem
-from toad.thread_identity import (
-    LocalThreadIdentity,
-    NoThreadIdentity,
-    SessionIdentity,
-    ThreadIdentity,
-)
 from toad.session_scope import ThreadIdentityScope
 from toad.widgets.side_bar import (
     AbsentPanels,
@@ -25,24 +18,10 @@ from toad.widgets.session_thread_panels import (
 from toad.widgets.project_panel import NO_PROJECT_VIEW
 
 
-class SidebarThreadIdentity(ThreadReferenceReader[SessionIdentity]):
-    """A retired peer's old name must never address a replacement thread."""
-
-    def __init__(self, root):
-        self.root = root
-
-    def current(self, reference):
-        return ThreadIdentity(reference.incarnation, self.root)
-
-    def retired(self, reference):
-        return LocalThreadIdentity(f"{reference.name} (gone)")
-
-
 class ConversationThreadSidebar(ThreadIdentityScope, LazyThreadSidebar):
     """A DM's original declared panels describe its peer; channels supply no thread."""
 
-    def __init__(self, screen, threads):
-        self.threads = threads
+    def __init__(self, screen):
         self._owner = ref(screen)
         super().__init__(state=screen._thread_sidebar_state)
 
@@ -51,14 +30,12 @@ class ConversationThreadSidebar(ThreadIdentityScope, LazyThreadSidebar):
         screen = self._owner()
         if screen is None:
             raise ReferenceError("The conversation sidebar owner has retired")
-        references = screen.app.coordination_access.observation.observed().sidebar.observation.thread_names()
-        return next((references.thread(thread).read(SidebarThreadIdentity(screen.wire_root))
-                     for thread in self.threads), NoThreadIdentity())
+        return screen.sidebar_thread_identity
 
     def _make_panels_step(self, screen):
         if screen is None:
             raise ReferenceError("The conversation sidebar owner has retired")
-        return (member().compose_panel(screen) for thread in self.threads
+        return (member().compose_panel(screen) for thread in screen.conversation.sidebar_threads()
                 for member in SessionPanel.members_with(ThreadDetailsPanel))
 
 

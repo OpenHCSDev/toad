@@ -1328,15 +1328,12 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
         return iter((self.coordination_access.observation.tab(entry, self.session_navigation).title,))
 
     def _bind_thread_pane(self) -> None:
-        """The thread's settings follow the selected page: a conversation, or the welcome,
-        which is a `NoConversationView`. A collapsed pane shows only its bar, so it follows the
-        welcome until it opens (opening it lays the panes out again, which binds the selected
-        page): binding a conversation lists its settings and binds its comms, plan and context
-        panels, work every tab open and switch paid for a pane nobody saw. Following the
-        welcome, not the last page, keeps no closed view behind the collapsed panels."""
-        sessions = self.workspace_sessions
-        collapsed = self.sidebar_layout.is_collapsed(ThreadSidebarPlacement)
-        self.thread_pane.bind(sessions.home if collapsed else sessions.selected)
+        """Follow the selected page independently of the pane's visibility.
+
+        Folding changes layout, not the bound subject or its execution. A real selection or
+        retirement still binds the replacement page; unrealized panels remain lazy.
+        """
+        self.thread_pane.bind(self.workspace_sessions.selected)
 
     def present_alone(self) -> None:
         """Show the welcome's parts in the comms sidebar while it holds the window; hide them
@@ -1360,8 +1357,8 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
 
     def rearrange_sidebars(self) -> None:
         """A move, resize, float or fold: present the panes again, once per turn of the event
-        loop however many grip moves arrived in it. A fold can change what the thread pane
-        follows (`_bind_thread_pane`); a resize cannot, and binding the same view is free."""
+        loop however many grip moves arrived in it. Folds and resizes retain the bound
+        view; binding that same view is free."""
         if not self._layout_pending:
             self._layout_pending = True
             QTimer.singleShot(0, self, self._present_pending)
