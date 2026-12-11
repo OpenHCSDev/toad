@@ -116,7 +116,7 @@ class CommsScreen(
         super().__init__()
         self.project_path = project_path
         self._identity = identity
-        self.conversation = conversation
+        self.conversation: ConversationKind = conversation
         self.wire_root = wire_root
         self._content_ready = asyncio.Event()
         self._content_error: BaseException | None = None
