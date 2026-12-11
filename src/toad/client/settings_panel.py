@@ -15,17 +15,20 @@ inherit `SettingsPanel` and supply only widgets.
 
 from __future__ import annotations
 
+import asyncio
 from abc import abstractmethod
 from collections.abc import Coroutine, Iterator
 from dataclasses import dataclass
 from typing import ClassVar
 
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
-from agent_comms.registry.agent_settings import setting_groups
+from agent_comms.registry.agent_settings import setting_group, setting_groups
+from agent_comms.team.rule_deal import RuleGateSettings
 from agent_comms.registry.agent_settings_wire import (
     AgentSettingsScope,
     GlobalSettingsScope,
     ScopedSettingsProjection,
+    SettingsScopeContext,
 )
 from agent_comms.transport.request import CoreAccess
 from agent_comms.transport.tools.settings_tools import CommsAgentSettingsTool, CommsSetAgentSettingsTool
@@ -41,6 +44,7 @@ from toad.client.agent_settings_state import (
 from toad.client.connection import Observing
 from toad.client.session_tracker import SidebarState
 from toad.client.sidebar_panels import PanelSpec, SettingsPanelMeta
+from toad.client.view_settings import ConfigurationEditor
 from toad.setting_declarations import SectionDrawing, SectionPart
 from toad.sourced_state import SourcedState
 
@@ -53,30 +57,39 @@ class SettingsSection:
     parts: tuple[SectionPart, ...]
 
 
-class SettingsPanel(SettingsPanelMeta, SectionDrawing):
+class SettingsPanel(SettingsPanelMeta, SectionDrawing, ConfigurationEditor):
     """The one Settings page for both frontends, at Global or view scope: scope header, live
     search across every section, collapsible sections with Reset All, and Core's agent settings."""
 
     loading_text: ClassVar[str] = "Loading agent settings…"
     search_placeholder: ClassVar[str] = "Search settings"
     reset_all_label: ClassVar[str] = "Reset All"
+    rule_sources_title: ClassVar[str] = "Configured rule files (next refresh)"
 
     _chain: AgentSettingsChain | None
     _agent_text: str
     _filter_term: str
     _editing_registered: bool
+    _scope_context: SettingsScopeContext
+    _settings_states: dict[AgentSettingsScope, SourcedState]
 
     def init_settings(
         self, app, view=None, *, scope: AgentSettingsScope | None = None
     ) -> None:
         self._settings_app = app
         self._settings_view = view
+        self._settings_io = asyncio.Lock()
         if view is not None:
-            self._scopes = view.settings_scopes()
-            self._selected = self._scopes[-1]
+            self.bind_view_settings()
+            view.configuration_editors.add(self)
         else:
+            self._settings_root = None
+            self._scope_context = SettingsScopeContext.global_only()
             target = scope or GlobalSettingsScope()
             self._scopes = target.ancestry()
+            self._settings_states = {
+                item: app.saved_settings.scope_settings(item.ancestry()) for item in self._scopes
+            }
             self._selected = target
         self._chain = None
         self._agent_text = self.loading_text
@@ -84,6 +97,43 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
         self._editing_registered = False
         self.section_state = SidebarState()
         """Which sections are open, by title."""
+
+    def bind_view_settings(self) -> None:
+        view = self._settings_view
+        self._settings_root = view.coordination_root
+        self._scope_context = view.configuration_context
+        self._settings_states = view.configuration_states
+        self._scopes = tuple(self._settings_states)
+        self._selected = view.settings_target()[0]
+
+    def prepare_configuration_rebind(self) -> None:
+        self.finish()
+        self.set_settings_enabled(False)
+
+    def configuration_rebound(self) -> None:
+        self.schedule_settings_persist(self.rebind_settings())
+
+    def refresh_settings_binding(self) -> None:
+        self.close_agent_settings_chain()
+        self.bind_view_settings()
+        self._agent_text = self.loading_text
+
+    async def rebind_settings(self) -> None:
+        """Pending old-context writes finish before the new-context projection is read."""
+        try:
+            async with self._settings_io:
+                if not self.settings_panel_alive():
+                    return
+                self.refresh_settings_binding()
+                await self.redraw_settings_binding()
+                await self._load_agent_settings()
+        finally:
+            if self.settings_panel_alive():
+                self.set_settings_enabled(True)
+
+    def release_settings_binding(self) -> None:
+        if self._settings_view is not None:
+            self._settings_view.configuration_editors.discard(self)
 
     @staticmethod
     def reset_all_tooltip(label: str) -> str:
@@ -165,7 +215,24 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
             return True
         if self.agent_state() is None:
             return False
-        return any(self.group_matches(group, term) for group in self.agent_groups())
+        return self.rule_sources_match(term) or any(
+            self.group_matches(group, term) for group in self.agent_groups()
+        )
+
+    @property
+    def rule_sources_text(self) -> str:
+        """Core's configured preview, not evidence of any session's past delivery."""
+        assert self._chain is not None
+        sources = self._chain.projection.rule_sources
+        labels = "\n".join(source.label for source in sources)
+        return f"{self.rule_sources_title}: {len(sources)}\n{labels or 'No files configured.'}"
+
+    def rule_sources_match(self, term: str) -> bool:
+        state = self.agent_state()
+        if state is None:
+            return False
+        return (not term or term in self.rule_sources_text.lower()
+                or self.group_matches(state.field(setting_group(RuleGateSettings).name), term))
 
     def reset_section(self, section: SettingsSection) -> None:
         self.finish()
@@ -177,7 +244,7 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
         prefix = f"{field.path.value}."
         for leaf in state.parameter_structure.leaf_paths():
             if (leaf.value == field.path.value or leaf.value.startswith(prefix)) and state.admits(leaf.value):
-                state.reset_parameter(leaf.value)
+                state.field(leaf.value).reset()
 
     def reset_agent_group(self, group: AgentSettingField) -> None:
         state = self.agent_state()
@@ -187,7 +254,7 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
         prefix = f"{group.path.value}."
         for leaf in state.parameter_structure.leaf_paths():
             if leaf.value == group.path.value or leaf.value.startswith(prefix):
-                state.reset_parameter(leaf.value)
+                state.field(leaf.value).reset()
 
     def reset_agent_groups(self) -> None:
         state = self.agent_state()
@@ -197,7 +264,7 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
             prefix = f"{group.path.value}."
             for leaf in state.parameter_structure.leaf_paths():
                 if leaf.value == group.path.value or leaf.value.startswith(prefix):
-                    state.reset_parameter(leaf.value)
+                    state.field(leaf.value).reset()
 
     # The page.
 
@@ -207,7 +274,7 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
 
     def settings_state(self) -> SourcedState:
         """The settings tree at the chosen scope."""
-        return self._settings_app.saved_settings.scope_settings(self._scopes[:self._scopes.index(self._selected) + 1])
+        return self._settings_states[self._selected]
 
     def sections(self) -> Iterator[SettingsSection]:
         """Each group the tree shows at the chosen scope, in declaration order."""
@@ -250,7 +317,7 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
 
     def _observed(self) -> Observing:
         access = self._settings_app.coordination_access
-        root = None if self._settings_view is None else self._settings_view.coordination_root
+        root = self._settings_root
         return access.observing(root) if root is not None else access.open_current()
 
     def _core_access(self) -> CoreAccess:
@@ -258,10 +325,17 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
 
     def _read_agent_settings(self) -> ScopedSettingsProjection:
         """This scope's projection, read from Core off the UI loop."""
-        return self._core_access().call(CommsAgentSettingsTool(scope=self._selected.scope_id))
+        return self._core_access().call(CommsAgentSettingsTool(
+            scope=self._selected.scope_id,
+            channel=self._scope_context.selected.context_channel,
+        ))
 
     async def load_agent_settings(self) -> None:
-        """Read the view's scoped projection from Core off the UI loop and hydrate the chain."""
+        """Read the view's scoped projection without racing writes or a binding change."""
+        async with self._settings_io:
+            await self._load_agent_settings()
+
+    async def _load_agent_settings(self) -> None:
         try:
             projection = await self.run_settings_thread(self._read_agent_settings)
         except CLI_FAILURES as error:
@@ -276,21 +350,29 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
         self.agent_settings_changed()
 
     def _on_chain_edit(self, scope: AgentSettingsScope, updates: dict[str, JsonValue]) -> None:
-        self.schedule_settings_persist(self._persist_edits(scope, updates))
+        core = self._core_access()
+        command = CommsSetAgentSettingsTool(
+            scope=scope.scope_id,
+            values=updates,
+            channel=self._scope_context.selected.context_channel,
+        )
+        self.schedule_settings_persist(self._persist_edits(core, command))
 
-    async def _persist_edits(self, scope: AgentSettingsScope, updates: dict[str, JsonValue]) -> None:
-        try:
-            projection = await self.run_settings_thread(
-                lambda: self._core_access().call(
-                    CommsSetAgentSettingsTool(scope=scope.scope_id, values=updates)))
-        except CLI_FAILURES as error:
-            if self.settings_panel_alive():
-                self._settings_app.show_error(error, "Agent settings")
-                await self.load_agent_settings()
-            return
-        if not self.settings_panel_alive() or self._chain is None:
-            return
-        self._chain.apply_projection(projection)
+    async def _persist_edits(self, core: CoreAccess, command: CommsSetAgentSettingsTool) -> None:
+        async with self._settings_io:
+            try:
+                projection = await self.run_settings_thread(lambda: core.call(command))
+            except CLI_FAILURES as error:
+                if self.settings_panel_alive():
+                    self._settings_app.show_error(error, "Agent settings")
+                    await self._load_agent_settings()
+                return
+            if not self.settings_panel_alive() or self._chain is None:
+                return
+            sources_changed = self._chain.projection.rule_sources != projection.rule_sources
+            self._chain.apply_projection(projection)
+            if sources_changed:
+                self.agent_settings_changed()
 
     def close_agent_settings_chain(self) -> None:
         if self._chain is not None:
@@ -302,6 +384,22 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
         return await self._settings_app.preparation.run_thread(work)
 
     # What each frontend draws with.
+
+    @abstractmethod
+    def set_settings_enabled(self, enabled: bool) -> None:
+        """Pause input while a retained page changes its read and write binding."""
+
+    async def redraw_settings_binding(self) -> None:
+        """Replace the old graph's forms, keeping the page's search and section state."""
+        await self.unmount_settings_sections()
+        self.show_page()
+        await self.mount_settings_sections()
+
+    async def unmount_settings_sections(self) -> None:
+        """Toolkits with explicit mounts remove the old sections before drawing."""
+
+    async def mount_settings_sections(self) -> None:
+        """Toolkits with explicit mounts attach the newly drawn sections."""
 
     @abstractmethod
     def settings_panel_alive(self) -> bool: ...

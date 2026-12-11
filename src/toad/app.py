@@ -306,7 +306,8 @@ class ToadApp(DeclaredWidgetActions, WorkspaceSessionShutdown, WorkspaceHost, Cl
 
     def thread_view(self, prepared):
         return MainScreen.from_thread(prepared.project, prepared.root,
-                                      prepared.thread.incarnation, self.agent_binding)
+                                      prepared.thread.incarnation, self.agent_binding,
+                                      settings_context=prepared.settings_context)
 
     def replace_opening_view(self, opening_view, prepared, identity):
         """Textual's `MainScreen` handles both opening and bound lifecycle phases on

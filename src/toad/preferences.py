@@ -11,16 +11,17 @@ from __future__ import annotations
 import asyncio
 import builtins
 import json
+from abc import abstractmethod
 from functools import cached_property
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import Self, cast
 from uuid import uuid4
 
 from agent_comms.messaging.display_order import ThreadSort
 from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.registry.agent_settings_wire import AgentSettingsScope
+from agent_comms.registry.agent_settings_wire import AgentSettingsScope, SettingsScopeContext
 from agent_comms.registry.roster_visibility import RosterVisibility
 from agent_comms.storage.locked_store import FilesRequest
 from agent_comms.storage.typed_table import ExternalStore
@@ -31,6 +32,7 @@ from objectstate import (
     set_base_config_type,
 )
 from objectstate.lazy_factory import LazyDataclassFactory
+from objectstate.scope_state import ScopeContextState, ScopeState
 from pydantic import JsonValue
 
 from toad import atomic, paths
@@ -67,35 +69,22 @@ class ScopeSettingsDocument:
     values: dict[str, JsonValue]
 
 
-class ScopeSettings(SourcedState):
-    """One scope's explicit values; unassigned fields follow the scope above it. A setting no
-    project, channel or thread may hold is the global one: writing it here writes global."""
-
-    def __init__(self, scope: AgentSettingsScope, parent: ObjectState,
-                 global_settings: SavedSettings) -> None:
-        self.scope, self.global_settings = scope, global_settings
-        self.path = global_settings.path().parent / "scopes" / f"{scope.scope_id.replace(scope.separator, '.')}.json"
-        super().__init__(self.lazy_settings_type(global_settings)(), scope_id=scope.scope_id,
-                         parent_state=parent)
-        if self.path.exists():
-            document = FieldCodec.decode(ScopeSettingsDocument, FieldCodec.parse(self.path.read_text("utf-8")))
-            if document.scope != scope.scope_id:
-                raise ValueError(f"{self.path} holds the settings of {document.scope!r}, not {scope.scope_id!r}")
-            for path, encoded in document.values.items():
-                if path not in self.editable_paths:
-                    raise ValueError(f"{path} cannot be set for {scope.label}")
-                setting = self.field(path)
-                setting.edit(FieldCodec.decode(setting.annotation, encoded))
-        self.mark_saved()
-        # Registered under its scope id, a change above it reaches it: Core's scope ids nest
-        # ("project::p" holds "project::p::channel::c"), as ObjectState's scopes do.
-        ObjectStateRegistry.register(self)
-        self.on_state_changed(self.save_changes)
-        self.on_state_changed(self.apply_app_effects)
+class ScopedSettingsState(SourcedState):
+    """The read-facing rules shared by a stored scope and its viewed contexts."""
 
     @property
-    def defaults(self) -> ObjectState:
-        return self.global_settings.state
+    @abstractmethod
+    def edit_state(self) -> ScopeSettings:
+        """The saved author that receives edits through this reader."""
+        raise NotImplementedError
+
+    @property
+    def visual_scope_id(self) -> str:
+        return self.edit_state.scope.scope_id
+
+    @property
+    def defaults(self) -> ScopeState:
+        return self.edit_state.global_settings.state
 
     @staticmethod
     def lazy_settings_type(global_settings: SavedSettings) -> type:
@@ -112,7 +101,7 @@ class ScopeSettings(SourcedState):
         if path not in self.parameters:
             return False
         field = self.field(path)
-        return field.owner_type.admits_field(field.path.field_name, self.scope)
+        return field.owner_type.admits_field(field.path.field_name, self.edit_state.scope)
 
     @cached_property
     def global_paths(self) -> frozenset[str]:
@@ -122,10 +111,38 @@ class ScopeSettings(SourcedState):
     def source_text(self, path: str) -> str:
         if path in self.global_paths:
             return "Global setting · applies everywhere"
-        if self.parameters[path] is not None:
-            return f"Override for {self.scope.label}"
+        if self.edit_state.parameters[path] is not None:
+            return f"Override for {self.edit_state.scope.label}"
         scope_id, _owner = self.get_provenance(path)
         return f"Inherited from {scope_label(scope_id)}"
+
+
+class ScopeSettings(ScopedSettingsState):
+    """One scope's explicit values; unassigned fields follow the scope above it. A setting no
+    project, channel or thread may hold is the global one: writing it here writes global."""
+
+    @property
+    def edit_state(self) -> Self:
+        return self
+
+    def __init__(self, scope: AgentSettingsScope, parents: tuple[ScopeState, ...], global_settings: SavedSettings) -> None:
+        self.scope, self.global_settings = scope, global_settings
+        self.path = global_settings.path().parent / "scopes" / f"{scope.scope_id.replace(scope.separator, '.')}.json"
+        super().__init__(self.lazy_settings_type(global_settings)(), scope_id=scope.scope_id, parents=parents)
+        if self.path.exists():
+            document = FieldCodec.decode(ScopeSettingsDocument, FieldCodec.parse(self.path.read_text("utf-8")))
+            if document.scope != scope.scope_id:
+                raise ValueError(f"{self.path} holds the settings of {document.scope!r}, not {scope.scope_id!r}")
+            for path, encoded in document.values.items():
+                if path not in self.editable_paths:
+                    raise ValueError(f"{path} cannot be set for {scope.label}")
+                setting = self.field(path)
+                setting.edit(FieldCodec.decode(setting.annotation, encoded))
+        self.mark_saved()
+        # Register the saved author's identity; ScopeState owns its declared parent graph.
+        ObjectStateRegistry.register(self)
+        self.on_state_changed(self.save_changes)
+        self.on_state_changed(self.apply_app_effects)
 
     def update_parameter(self, param_name: str, value: object) -> set[str]:
         if param_name in self.global_paths:
@@ -172,9 +189,26 @@ class ScopeSettings(SourcedState):
         self.mark_saved()
 
     def close(self) -> None:
-        self.off_state_changed(self.save_changes)
-        self.off_state_changed(self.apply_app_effects)
         ObjectStateRegistry.unregister(self)
+        super().close()
+
+
+class ScopedSettingsContext(ScopeContextState[ScopeSettings], ScopedSettingsState):
+    """A view's inherited reads, with edits owned by its one saved scope."""
+
+    def __init__(
+        self,
+        author: ScopeSettings,
+        *,
+        scope_id: str,
+        parents: tuple[ScopeState, ...],
+    ) -> None:
+        super().__init__(
+            self.lazy_settings_type(author.global_settings)(),
+            scope_id=scope_id,
+            author=author,
+            parents=parents,
+        )
 
 
 class SavedSettings(ExternalStore):
@@ -249,9 +283,33 @@ class SavedSettings(ExternalStore):
         state: SourcedState = self.state
         for scope in scopes[1:]:
             if (layer := self.opened_scopes.get(scope)) is None:
-                layer = self.opened_scopes[scope] = ScopeSettings(scope, state, self)
+                layer = self.opened_scopes[scope] = ScopeSettings(scope, (state,), self)
             state = layer
         return state
+
+    def scope_contexts(
+        self,
+        scope: AgentSettingsScope,
+        context: SettingsScopeContext,
+        *,
+        context_id: str,
+    ) -> dict[AgentSettingsScope, SourcedState]:
+        """Build one view's read graph from Core, borrowing context-free saved authors."""
+        states: dict[AgentSettingsScope, SourcedState] = {scope.ancestry()[0]: self.state}
+
+        def state_for(target: AgentSettingsScope) -> SourcedState:
+            if target not in states:
+                author = cast(ScopeSettings, self.scope_settings(target.ancestry()))
+                parents = tuple(state_for(parent) for parent in target.parent_scopes(context))
+                states[target] = ScopedSettingsContext(
+                    author,
+                    scope_id=f"{context_id}:{target.scope_id}",
+                    parents=parents,
+                )
+            return states[target]
+
+        state_for(scope)
+        return states
 
     def resolved_scope_settings(self, scopes: tuple[AgentSettingsScope, ...]) -> SourcedState:
         """The deepest opened layer in ``scopes``, falling back to Global without allocating."""

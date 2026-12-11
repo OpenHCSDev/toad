@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import asyncio
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from typing import Generic, TypeVar, cast
 
 from agent_comms.coordination.errors import Refused
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.registry.registry_document import RegistrySnapshot
+from agent_comms.registry.agent_settings_wire import SettingsScopeContext
 from agent_comms.registry.thread_presentation import ExistingSessionLoadPlan
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.threads import ConversationPreparation, Thread
@@ -26,7 +27,15 @@ from toad.client.connection import Observing
 ResultT = TypeVar("ResultT")
 
 
+@dataclass(frozen=True)
 class NavigationRequest(ABC, Generic[ResultT]):
+    observed: Observing
+    settings_context: SettingsScopeContext = field(default_factory=SettingsScopeContext.global_only, kw_only=True)
+
+    async def prepare(self) -> None:
+        """Acquire the complete scope cut before constructing any configured view."""
+        (await self.observed.access.current_sidebar()).require_snapshot()
+
     @abstractmethod
     def read(self) -> ResultT:
         """Resolve authoritative metadata on a reader thread."""
@@ -37,11 +46,11 @@ class CommsNavigation:
     key: CommsViewKey
     viewer: str
     participants: tuple[ThreadIncarnation, ...]
+    settings_context: SettingsScopeContext = field(default_factory=SettingsScopeContext.global_only, kw_only=True)
 
 
 @dataclass(frozen=True)
 class CommsNavigationRequest(NavigationRequest[CommsNavigation]):
-    observed: Observing
     project_path: Checkout
     route: HistoryRouted
 
@@ -52,6 +61,7 @@ class CommsNavigationRequest(NavigationRequest[CommsNavigation]):
             CommsViewKey(str(self.observed.root), resolved.conversation),
             resolved.viewer,
             resolved.participants,
+            settings_context=self.settings_context,
         )
 
 
@@ -69,6 +79,7 @@ class ThreadScope:
     root: str
     thread: Thread
     project: Checkout
+    settings_context: SettingsScopeContext = field(default_factory=SettingsScopeContext.global_only, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -115,6 +126,7 @@ class ExistingThreadNavigation(ThreadNavigation):
                 self.existing.root,
                 self.existing.name,
             ):
+                source.select_settings_parent(self.settings_context)
                 await navigator.app.session_navigation.close_many((opening.view.id,))
                 await navigator.app.select_session(self.existing.mode)
         # An obsolete open-view identity must never manufacture a duplicate.
@@ -125,7 +137,6 @@ class ExistingThreadNavigation(ThreadNavigation):
 class ThreadNavigationRequest(NavigationRequest[ThreadNavigation]):
     """Open a thread from what the observed Core answers: its root and its registry."""
 
-    observed: Observing
     target: str
     project: Checkout
     open_threads: tuple[OpenThread, ...]
@@ -138,7 +149,7 @@ class ThreadNavigationRequest(NavigationRequest[ThreadNavigation]):
     def read(self) -> ThreadNavigation:
         names = (self.target, *(view.name for view in self.open_threads if view.root == self.root))
         snapshot = self.registry_read.snapshot(self.observed, names)
-        return self.read_from(snapshot)
+        return replace(self.read_from(snapshot), settings_context=self.settings_context)
 
     def read_from(self, snapshot: RegistrySnapshot) -> ThreadNavigation:
         thread = snapshot.require(self.target)
@@ -255,8 +266,11 @@ class NavigationReader:
         self._generation += 1
 
     async def read(self, request: NavigationRequest[ResultT]) -> ResultT | None:
+        if self._closed:
+            return None
         self.invalidate()
         generation = self._generation
+        await request.prepare()
         await self._slots.acquire()
         if self._closed or generation != self._generation:
             self._slots.release()

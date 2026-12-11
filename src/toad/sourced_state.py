@@ -8,17 +8,17 @@ from __future__ import annotations
 
 import json
 from abc import ABC, abstractmethod
-from functools import cached_property
 from typing import ClassVar
 
 from agent_comms.nominal.field_codec import FieldCodec
 from formbridge.forms.declared_fields import DeclaredField
 from formbridge.forms.parameter_form_service import ParameterFormService
 from formbridge.forms.placeholder_wording import PlaceholderWording
-from objectstate import LazyDefaultPlaceholderService, ObjectState
+from objectstate import LazyDefaultPlaceholderService
+from objectstate.scope_state import ScopeState
 
 
-class SourcedState(ObjectState, ABC):
+class SourcedState(ScopeState, ABC):
     """A settings state that says where each of its values comes from: a scope's settings over
     the scopes above it, or a scope of Core's agent settings over its ancestors."""
 
@@ -53,7 +53,7 @@ class SourcedState(ObjectState, ABC):
 
     @property
     @abstractmethod
-    def defaults(self) -> ObjectState:
+    def defaults(self) -> ScopeState:
         """The global settings state, whose concrete declarations every layer's fields show."""
 
     def field(self, path: str) -> ObjectSettingField:
@@ -89,7 +89,7 @@ class WholeState(SourcedState):
         return "Reset sort order and filters to built-in defaults"
 
     @property
-    def defaults(self) -> ObjectState:
+    def defaults(self) -> ScopeState:
         return self
 
     def admits(self, path: str) -> bool:
@@ -100,6 +100,8 @@ class ObjectSettingField(DeclaredField):
 
     Lives on the light side so form_family can import it without pulling in
     the runtime preferences module. Every `SourcedState` builds instances of it."""
+
+    state: SourcedState
 
     @property
     def declaration(self):
@@ -115,19 +117,10 @@ class ObjectSettingField(DeclaredField):
 
     @property
     def overridden(self) -> bool:
-        return self.allows_override and self.state.parameters[self.path.value] is not None
+        return self.allows_override and self.edit_state.parameters[self.path.value] is not None
 
     def marked(self, changed: bool) -> bool:
         return self.state.is_field_marked(self.path.value, changed)
-
-    @cached_property
-    def search_text(self) -> str:
-        """What a search matches: concrete declared labels along the path plus the path itself."""
-        labels = " ".join(
-            self.state.field(step.value).label
-            for step in self.state.parameter_structure.ancestors(self.path)
-        )
-        return f"{labels} {self.path.value}".lower()
 
     @property
     def source_text(self) -> str:
@@ -135,12 +128,9 @@ class ObjectSettingField(DeclaredField):
 
     @property
     def source_detail(self) -> str:
-        scope, owner = self.state.get_provenance(self.path.value)
-        return f"{owner.__module__}.{owner.__qualname__} · {scope or 'global'}"
-
-    def reset(self) -> None:
-        """Back to the signature default; the state decides which scope that writes to."""
-        self.state.reset_parameter(self.path.value)
+        resolved = self.state.get_resolved_field(self.path.value)
+        owner = resolved.source_type or self.owner_type
+        return f"{owner.__module__}.{owner.__qualname__} · {resolved.source_scope or 'global'}"
 
 
 class SourcedStateWording(PlaceholderWording):
@@ -155,4 +145,5 @@ class SourcedStateWording(PlaceholderWording):
         return encoded if isinstance(encoded, str) else json.dumps(encoded)
 
     def tooltip(self, state: SourcedState, path: str) -> str:
-        return state.source_text(path)
+        field = state.field(path)
+        return "\n\n".join(part for part in (field.help, field.source_text) if part)

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Self
 
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.agent_settings_wire import SettingsScopeContext
 
 from agent_comms.cli_verbs.cli_command import TargetAction
 from agent_comms.transport.tools.sidebar import CommsTargetActionsTool
@@ -30,12 +31,14 @@ from toad.thread_actions import ThreadAction
 class TargetContext(SharedTargetContext):
     @classmethod
     def in_conversation(cls, app: CommsHost, root: str | Path, conversation: ConversationKind,
-                        me: str, project: Checkout, mode: str | None) -> TargetContext:
+                        me: str, project: Checkout, mode: str | None,
+                        *, settings_context: SettingsScopeContext) -> TargetContext:
         """The context a conversation's composer commands run in: its destination as the
         sidebar currently names it, read by `me` on the root the conversation came from."""
         access = app.coordination_access
         references = access.observation.observed().sidebar.observation.thread_names()
-        return cls(app, access.observing(root), conversation.destination(references), me, project, mode)
+        return cls(app, access.observing(root), conversation.destination(references), me, project, mode,
+                   settings_context=settings_context)
 
     def current(self):
         self.app.coordination_access.selected(self.observed.root)

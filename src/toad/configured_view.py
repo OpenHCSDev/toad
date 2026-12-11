@@ -158,6 +158,10 @@ class SettingsSection(SideBarCollapsible):
             self._filtering = False
 
 
+class ConfiguredRuleSources(Static):
+    """The read-only configured-file preview inside Core's settings, not an editable form."""
+
+
 class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
     """The Settings page in Textual: this scope's header, live search, then each section of
     that scope as a collapsible holding its forms and Reset All control."""
@@ -212,6 +216,24 @@ class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
     def settings_panel_alive(self) -> bool:
         return self.is_mounted
 
+    def configuration_rebound(self) -> None:
+        if self.is_mounted:
+            super().configuration_rebound()
+        else:
+            # Sidebar entries exist before their pages are first mounted.
+            self.refresh_settings_binding()
+            self.show_page()
+            self.set_settings_enabled(True)
+
+    def set_settings_enabled(self, enabled: bool) -> None:
+        self.disabled = not enabled
+
+    async def unmount_settings_sections(self) -> None:
+        await self._sections.remove_children()
+
+    async def mount_settings_sections(self) -> None:
+        await self._sections.mount(*(widget for widget, _section, _index, _forms in self._section_entries))
+
     def schedule_settings_persist(self, coro) -> None:
         self.run_worker(coro, group="settings-save", exclusive=False)
 
@@ -252,7 +274,9 @@ class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
             for group in self.agent_groups()
         ]
         self._forms.extend(forms)
-        return tuple(forms), forms
+        sources = ConfiguredRuleSources(self.rule_sources_text, markup=False)
+        sources.display = self.rule_sources_match(self.filter_term)
+        return (*forms, sources), forms
 
     def sections_drawn(self) -> None:
         entries = []
@@ -266,14 +290,14 @@ class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
             )
             entries.append((widget, section, index, section_forms))
         self._section_entries = entries
-        if self._sections.is_mounted:
-            self._sections.mount_all(widget for widget, _section, _index, _forms in entries)
 
     def apply_section_filter(self, term: str) -> None:
         for widget, section, index, section_forms in self._section_entries:
             title_matched = bool(term) and term in section.title.lower()
             form_term = "" if title_matched else term
-            matched = not term or title_matched
+            matched = self.section_matches(section, form_term)
+            for sources in widget.query(ConfiguredRuleSources):
+                sources.display = self.rule_sources_match(form_term)
             for form in section_forms:
                 form.filter(form_term)
                 if term and any(part.display for part in form.parts):

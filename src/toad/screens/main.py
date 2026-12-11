@@ -14,6 +14,7 @@ from agent_comms.execution.transcript_sources import TranscriptCursor
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.agent_settings_wire import SettingsScopeContext
 from metaclass_registry.mro_dispatch import handles
 from formbridge.key_declarations import TextEntryMode
 from textual import getters, on
@@ -361,7 +362,10 @@ class MainScreen(
         binding: AgentBinding = NoAgent(),
         session_pk: int | None = None,
         initial_prompt: str | None = None,
+        *,
+        settings_context: SettingsScopeContext = SettingsScopeContext.global_only(),
     ) -> None:
+        self.settings_parent_context = settings_context
         super().__init__()
         self.set_reactive(MainScreen.project_path, project_path)
         self._agent_binding = binding
@@ -377,9 +381,11 @@ class MainScreen(
 
     @classmethod
     def from_thread(
-        cls, project: Checkout, root: str, target, binding: AgentBinding = NoAgent()
+        cls, project: Checkout, root: str, target, binding: AgentBinding = NoAgent(),
+        *, settings_context: SettingsScopeContext = SettingsScopeContext.global_only(),
     ) -> MainScreen:
-        screen = cls(project, binding.for_session(FieldCodec.decode(AcpSessionId, target.name)))
+        screen = cls(project, binding.for_session(FieldCodec.decode(AcpSessionId, target.name)),
+                     settings_context=settings_context)
         screen.bind_thread(target, root)
         return screen
 
@@ -393,10 +399,11 @@ class MainScreen(
         return MailboxSessionSources()
 
     def identity_changed(self, previous) -> None:
-        if self.id is not None:
-            self.app.session_tracker.bind_identity(
-                self.session_details.identity, previous.thread_name(), self.thread_identity.thread_name()
-            )
+        with self.rebind_configuration():
+            if self.id is not None:
+                self.app.session_tracker.bind_identity(
+                    self.session_details.identity, previous.thread_name(), self.thread_identity.thread_name()
+                )
 
     @classmethod
     def opening(cls, request, origin, app) -> MainScreen:
@@ -406,6 +413,7 @@ class MainScreen(
             origin.source.agent_for_opening(app.agent_binding).for_session(
                 FieldCodec.decode(AcpSessionId, request.target)
             ),
+            settings_context=request.settings_context,
         )
         screen.content = NavigatedOpeningContent()
         return screen
@@ -531,10 +539,11 @@ class MainScreen(
     def bind_project(self, project: Checkout) -> None:
         """The accepted source and later coordination updates use one project owner."""
         if project != self.project_path:
-            self.project_path = project
-            self._project_panel.show_project(project.path)
-            self.update_title()
-            self.link_context_changed()
+            with self.rebind_configuration():
+                self.project_path = project
+                self._project_panel.show_project(project.path)
+                self.update_title()
+                self.link_context_changed()
 
     @handles(CoordinationChangedUpdate)
     async def on_coordination_update(self, event: CoordinationChangedUpdate) -> None:

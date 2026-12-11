@@ -116,7 +116,8 @@ class ThreadAction:
         await app.session_navigation.reconnect(selected, result.reconnect_targets())
         for target in result.open_targets():
             await app.thread_navigation.open_named(owner_mode=self.context.mode,
-                project_path=self.context.project, name=target)
+                project_path=self.context.project, name=target,
+                settings_context=self.context.settings_context)
         result.show(app, self.definition.label, self.context.title)
 
     @classmethod
