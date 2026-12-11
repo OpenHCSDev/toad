@@ -1,15 +1,15 @@
-# Core5515 client join — in progress
+# Core5515 client join — published, not merged
 
-Now: Both Core5515 commits carried; snapshot imports and frozen row keys migrated; channel subject and Comms eligibility wired into both frontends. Actual joined cold class probe EXIT0 after fixing PanelSpec import cycle by native extraction.
-Uncommitted: App relationship/channel binding files plus native-created client/bus_identity.py and client/panel_spec.py, migrated PanelSpec consumer imports, and retained QA/verification. Core has two LOCAL/UNPUSHED carry commits.
-Next: Exercise separate actual Qt/plain-st channel controls, selection refresh and replacement-incarnation rejection; correct any owner failures, then publish qualified joined heads.
+Now: Published Core70b58c85a72ac8bc0a565c5ff48af6c90981eee1 (Core5544) and App3b42653e86c71a50860b4f166300e28ee387dcb3 (App2600). Actual matched Qt/plain-st pairs exercised channel refresh and frozen replacement rejection below. Direct handoff sent to session-store (47466); its scoped channel-history review found no regression (47521). Provider/PTY/settings changes are outside that disposition.
+Uncommitted: Separate TerminalOutput work; the relationship/channel join is committed and pushed. Core remote-login carry0e8299462 is local and is NOT the qualified Core70 dependency.
+Next: Finish remaining menu/Tags and populated native-picker acceptance, complete shared terminal binding, and land the coherent dependent set. Full structural audit/NEW0 and installed acceptance remain unfinished.
 
 ## Exact sources
 
 - Published App2600 baseline e14753a43bdae4f78e0b4bf2bb252eabffaf6b7a.
 - Core5544 baseline3af4f20c159ff91be55391b23a7f5b9b0e2c99b8.
 - Actual Core5515 OPEN head b3ceea350b0dcd72ea0be10f41febbeddd16f512. Whole PR has85554a699 and b3ceea350, eight files (+223/-36 against its merge base), not only the final six-file commit.
-- Local carry85554a699 ->35f177698; b3ceea350 ->27981c329. Second carry's two import conflicts resolved by retaining existing metaclass_registry.DeclaredFamily and adding MroDispatch/handles and ThreadLookup. No other conflict. Actual 1d7cee7a EXIT0 and complete diff/stat read. Not published or qualified.
+- Local carry85554a699 ->35f177698; b3ceea350 ->27981c329. Second carry's two import conflicts resolved by retaining existing metaclass_registry.DeclaredFamily and adding MroDispatch/handles and ThreadLookup. No other conflict. Actual carry1d7cee7a EXIT0 and complete diff/stat read. Both carries are now in published Core70b58c85a72ac8bc0a565c5ff48af6c90981eee1; the following extraction notes record how that head was prepared.
 
 ## Traced facts and edits
 
@@ -23,7 +23,7 @@ Applied targeted product changes only where no structural move was needed:
 - ThreadCommsSidebar.member_keys and selection_for use identity.
 - Existing shared open_current_relationship continues to reread via original service and call snapshot.current_entry(group, earlier), then navigates entry_target(current). No independent name lookup, fallback or incarnation bypass added.
 
-Snapshot type rename is now applied across all four AST-discovered App consumers: CommsRelationshipSnapshot imports/annotations match carried Core. Channel wiring is source-complete but remains unqualified in the actual channel UI; do NOT claim the intermediate cohort ready. Original native rename preview a342d164 completed/native1 (operation9976eb548a564e2c976cef7959d1627d): parsed3012 modules/27.2s, then NeedsInput because carried Core no longer declares old ThreadCommsSnapshot. No apply/replay. Reported consumer-only external-rename capability gap to #nra45574; continuing targeted product migration without alias. Snapshot-use discovery f7376caf is the new bounded read-only query, not a codemod resubmission.
+Snapshot type rename is now applied across all four AST-discovered App consumers: CommsRelationshipSnapshot imports/annotations match carried Core. Channel wiring at this intermediate preparation step was source-complete; later physical qualification is recorded below, with its exact limits. Original native rename preview a342d164 completed/native1 (operation9976eb548a564e2c976cef7959d1627d): parsed3012 modules/27.2s, then NeedsInput because carried Core no longer declares old ThreadCommsSnapshot. No apply/replay. Reported consumer-only external-rename capability gap to #nra45574; continuing targeted product migration without alias. Snapshot-use discovery f7376caf is the new bounded read-only query, not a codemod resubmission.
 
 ## Current channel join and receipts
 
@@ -35,8 +35,15 @@ Snapshot type rename is now applied across all four AST-discovered App consumers
 - Documented SDK extraction under Linux RLIMIT_AS soft/hard768MiB: initial preview needed a real client→thread_identity edge; added existing session_scope.py to source/package homes. Reviewed joined preview, then APPLIED clean:1 created,1 modified,written2,EXIT0. Logs history-279-bound-sdk-joined-preview.log and history-279-bound-sdk-apply.log. No server peak/reserve/forecast changed.
 - Cold import exposed conversation→thread_sidebar_declarations→sidebar_panels→session_tracker cycle. NRA query PanelSpec --include-tests found all25 refs; native extract_symbol_closure_operation moved just PanelSpec to client/panel_spec.py and retargeted8 consumers. Reviewed preview EXIT0,224628KiB RSS; actual post-apply cold probe EXIT0. Full source audit still unfinished.
 
+## Actual joined channel runs
+
+- Matched source-overlay pair2766359: a real TUI channel message refreshed already-open Qt Comms0→1 without reopening. Both channel views hide thread-only controls; outbound navigation opens the original thread.
+- Pair2808413 retained the original frozen-probe lookup after withdrawal and same-name redeclaration. Real double-clicks in Qt and TUI, plus Return in TUI, stayed on #comms with no replacement tab. Lifecycle probe printed current_entry(earlier)=None, then reached its3s timeout; this is NOT EXIT0.
+- Both pairs ended at their command bounds, not clean Quit. The later Qt post-await bound-owner predicate and TUI abstract-contract dedup are in App3b, but no delayed in-flight view-switch race is physically qualified.
+- Source-overlay proof is not installed qualification. Screenshots are under scratch/provider-runtime-matched/ and scratch/picker-single-identity/; the provider receipt records the matched interpreter and overlay.
+
 ## Boundaries
 
-No new unit suite. No live install, namespace cutover or APK prerequisite. Latest-main Core activation and QA's latest-main APK work proceed independently. sol-pi-session-store requested exact final joined heads and actual Qt/plain-st channel receipt (45500); send after actual delivery, not this intermediate state.
+No new unit suite or live install by this work. Namespace cutover and latest-main Core/APK activation proceed independently. Exact published joined heads and these physical limits were handed to session-store in47466. Its47521 source disposition found no regression in carried history, identity-keyed Qt/TUI rows, ChannelViewAddress binding or the shared navigation path. Retained trace: session-store .verification/channel-frame/joined-source-review.md. Its final bare-property query was ambiguous (overall exit2), not an audit success; no full NEW0 or approval of provider/PTY/settings changes is claimed. Core5515 is carried by this join and remains accounted for even while its original PR is open.
 
 Current e147 startup Settings screenshot and independent clean-Quit evidence are documented separately in compact-presentation.md. App2600 PR body refreshed3c3111e6 EXIT0; no full audit/NEW0 or installed claim. Full audit's earlier queued operation remains cancelled/reaped; do not resubmit it blindly.
