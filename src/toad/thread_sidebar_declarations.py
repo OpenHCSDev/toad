@@ -143,6 +143,6 @@ class ThreadSidebarContents[Entry](metaclass=AbstractHooksMeta):
         return (
             *self.roster_entries(),
             *self.view_action_entries(view),
-            self.settings_entry(view),
+            *view.view_settings_entries(self),
             *view.session_settings_entries(self),
         )

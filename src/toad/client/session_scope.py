@@ -60,6 +60,10 @@ class SessionScope:
     settings_parent_context: SettingsScopeContext = SettingsScopeContext.global_only()
     """The selected settings ancestry retained before this view's first read."""
 
+    def view_settings_entries(self, contents) -> tuple:
+        """A view without a settings read graph supplies no view-settings editor."""
+        return ()
+
     def session_settings_entries(self, contents) -> tuple:
         """The settings-pane entry for this view's agent session, as ``contents`` (a thread
         sidebar) draws it: none unless the view is bound to an agent session's sources

@@ -64,6 +64,10 @@ class ViewSettingsOwner(SessionScope):
     layer, which the app holds. A changed value reaches the view's open widgets through its
     `settings_widgets` (each `Effect` asks for them by capability)."""
 
+    def view_settings_entries(self, contents) -> tuple:
+        """Only an owner of a settings read graph supplies its sidebar editor."""
+        return (contents.settings_entry(self),)
+
     @property
     @abstractmethod
     def configuration_mode(self) -> str:
