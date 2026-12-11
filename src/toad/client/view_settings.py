@@ -24,6 +24,7 @@ from toad.client.sidebar_panels import PanelSpec
 from toad.command_catalog import CommandCatalog
 from toad.setting_declarations import Effect
 from toad.sourced_state import SourcedState
+from toad.thread_sidebar_declarations import CommsSidebarPanel
 
 
 class SettingsReading:
@@ -152,9 +153,9 @@ class ViewSettingsOwner:
         return tuple(entries)
 
     @staticmethod
-    def configuration_action_panel(action) -> PanelSpec:
-        """The settings pane entry a configuration action is listed under."""
-        return PanelSpec(title=action.label, flex=True)
+    def configuration_action_panel() -> PanelSpec:
+        """Core configuration forms belong to the viewed thread's Comms panel."""
+        return CommsSidebarPanel.panel_spec()
 
     def close_configuration(self) -> None:
         """Release this view's read graph, keeping shared saved authors alive."""

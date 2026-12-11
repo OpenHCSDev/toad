@@ -29,7 +29,7 @@ from toad.client.sidebar_panels import ActionPropertiesPanel, ViewActionsPanel
 from toad.settings_scope import ViewSettingsScope
 from toad.client.command_draft import FinishesForm
 from toad.widgets.acting_button import DismissButton
-from toad.widgets.comms_command_dialog import CommandForm
+from toad.widgets.comms_command_dialog import InlineCommandForm
 from toad.widgets.comms_menu import ActionMenu, ContextMenuItem
 from toad.widgets.model_switcher import SessionForm
 from toad.widgets.side_bar import (
@@ -82,7 +82,7 @@ class AgentProperties(SessionSettingsPanel, CoreEventReceiver, FormSidebarPanel)
         await self.recompose()
 
 
-class ActionProperties(ActionPropertiesPanel, CommandForm, SidebarPanelWidget):
+class ActionProperties(ActionPropertiesPanel, InlineCommandForm, SidebarPanelWidget):
     """The original backend operation form, using its original target writer."""
 
     def __init__(self, context, definition, fields):

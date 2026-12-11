@@ -245,8 +245,7 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
         self._actions_task = asyncio.ensure_future(self._load_actions(view))
 
     async def _load_actions(self, view) -> None:
-        """The view's backend configuration operations, read off the UI loop and listed after
-        its settings, as Textual's `PanelMenu.load_configuration` lists them."""
+        """Read Core's original configuration forms and embed them in Comms."""
         try:
             declarations = await self.app.preparation.run_thread(view.configuration_actions)
         except CLI_FAILURES as error:
@@ -254,12 +253,15 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
             return
         if view is not self._view:
             return
+        if not declarations:
+            return
+        panel = view.configuration_action_panel()
         actions = tuple(
-            QtPanelEntry(view.configuration_action_panel(action), partial(QtActionProperties, self.app, context, action, fields),
+            QtPanelEntry(panel, partial(QtActionProperties, self.app, context, action, fields),
                          (), action.declaration)
             for context, action, fields in declarations)
         self._view_entries += actions
-        self.menu.add_entries(actions)
+        self.menu.add_configuration_forms(panel, tuple(entry.widget for entry in actions))
 
     def _release_view_entries(self) -> None:
         if self._actions_task is not None:
