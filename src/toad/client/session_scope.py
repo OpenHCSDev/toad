@@ -125,6 +125,10 @@ class SessionScope:
     def sidebar_thread_identity(self) -> SessionIdentity:
         return self.thread_identity
 
+    @property
+    def sidebar_relationship_identity(self):
+        return self.sidebar_thread_identity
+
     def close_configuration(self) -> None:
         """A view without its own settings holds no configuration to close."""
 

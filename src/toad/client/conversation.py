@@ -12,6 +12,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
+from typing import ClassVar
 
 from agent_comms.messaging.channel_targets import (
     ChannelTarget,
@@ -39,6 +40,8 @@ from agent_comms.transport.tools.sidebar import (
 from agent_comms.ui_model.sidebar import SidebarObservation
 
 from metaclass_registry.declared_family import DeclaredFamily
+from toad.client.bus_identity import BoundBusIdentity
+from toad.thread_sidebar_declarations import ChannelSidebarPanel, DmSidebarPanel, ThreadSidebarPanel
 from toad.client.submission import MessageDestination
 from toad.client.conversation_capabilities import (
     ConversationActivity,
@@ -86,6 +89,12 @@ class ConversationKind(MessageDestination, DeclaredFamily, affix="Conversation")
 
     def sidebar_threads(self):
         return ()
+
+    def sidebar_panel_types(self):
+        return ()
+
+    def relationship_identity(self, root: str, peer):
+        return peer
 
     def threads_needed(self, source, me: str):
         return ()
@@ -163,9 +172,16 @@ class CommsViewKey:
 
 
 @dataclass(frozen=True)
-class ChannelViewAddress:
+class ChannelViewAddress(BoundBusIdentity):
     root: str
     conversation: ConversationKind
+    show_thread_controls: ClassVar[bool] = False
+
+    def relationship_name(self) -> str:
+        return self.conversation.retained_target().name
+
+    def relationship_extra_entries(self, panel, line):
+        return ()
 
 
 @dataclass(frozen=True)
@@ -262,6 +278,12 @@ CHANNEL_LABEL = ChannelLabel()
 class ChannelConversation(ChannelHistory):
     target: ChannelTarget
 
+    def sidebar_panel_types(self):
+        return ThreadSidebarPanel.members_with(ChannelSidebarPanel)
+
+    def relationship_identity(self, root: str, peer):
+        return ChannelViewAddress(root, self)
+
     def label(self, references: ThreadNames) -> str:
         return references.channel(self.target.name).read(CHANNEL_LABEL)
 
@@ -335,6 +357,9 @@ class DmConversation(ConversationKind):
 
     def sidebar_threads(self):
         return (self.peer,)
+
+    def sidebar_panel_types(self):
+        return ThreadSidebarPanel.members_with(DmSidebarPanel)
 
     def threads_needed(self, source: ReferencedCore, me: str):
         return source.viewer_incarnation(me), self.peer

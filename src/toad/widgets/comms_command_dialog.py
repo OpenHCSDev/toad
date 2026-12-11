@@ -109,15 +109,7 @@ class CatalogFieldSelection(CatalogChoiceSelection, ModalModelSelection):
 
     @work(exclusive=True)
     async def connect_provider(self):
-        command = self.editor.query_ancestor(CommandForm)
-        with self.app.suspend():
-            result = await asyncio.to_thread(run_login)
-        if result == 0 and self.is_attached:
-            await command.refresh_catalogs(command.arguments())
-            self.configuration_changed()
-        elif self.is_attached:
-            self.app.notify(f'Provider login exited with status {result}',
-                            title='Provider login', severity='warning', markup=False)
+        await self.connect_catalog_provider()
         if self.is_attached:
             self.search_input.focus()
 
@@ -245,6 +237,14 @@ class CommandForm(CommandFormCore, Confirms, DismissibleControl, Vertical, actio
         super().__init__()
         self.init_draft(definition, target, fields, core)
         self.form: InlineFormView = InlineFormView.whole(self.state)
+
+    @property
+    def provider_processes(self):
+        return self.app.coordination_access.connection.agent_processes
+
+    async def run_provider_login(self) -> int:
+        with self.app.suspend():
+            return run_login()
 
     def compose(self) -> ComposeResult:
         yield CommandTitle(f"{self.definition.label} — {self.target}", markup=False)

@@ -37,9 +37,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from toad.client.panel_spec import PanelSpec
 from toad.client.session_tracker import SidebarState
 from toad.client.sidebar_filter import SidebarFilter, SidebarSearchField
-from toad.client.sidebar_panels import PanelMenuModel, PanelSpec, SidebarPanelCollapse, SidebarPanelColumn
+from toad.client.sidebar_panels import (
+    PanelMenuModel,
+    SidebarPanelCollapse,
+    SidebarPanelColumn,
+)
 from toad.qt.action_shortcuts import ActionKeys
 from toad.qt.hints import QtFocusHintSource
 from toad.qt.lines import QtLineRenderer

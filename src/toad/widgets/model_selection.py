@@ -127,8 +127,7 @@ class ModelOptionRows(RowPresenter):
             (model.name, "bold"),
             (" · recent" if entry.is_recent else "", "dim"),
         )
-        if model.value != model.name:
-            label += Content.styled(f" · {model.value}", "dim")
+        label += Content.styled(entry.identity_detail, "dim")
         if entry.will_fork:
             label += Content.styled(" · ↪ forks", "$text-warning")
         self.options.append(Option(label, id=model.value))

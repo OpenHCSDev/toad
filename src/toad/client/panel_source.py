@@ -41,9 +41,11 @@ class PanelSource:
         """Read and present data for one bound Core thread identity."""
         raise NotImplementedError
 
+    @property
+    def source_identity(self):
+        """The subject this reader follows; thread panels use their viewed thread."""
+        return self.thread_identity
+
     async def _refresh(self, **kwargs) -> None:
-        """Refresh the bound owner or show the view's detached status."""
-        if (identity := self.thread_identity.bound_owner()) is None:
-            self.show_detached_owner(self.thread_identity.detached_status())
-        else:
-            await self._refresh_owner(identity, **kwargs)
+        """Let the subject supply its bound read or detached status."""
+        await self.source_identity.refresh_panel(self, **kwargs)

@@ -31,6 +31,10 @@ class ThreadIdentityScope(DOMNode):
     @abstractmethod
     def sidebar_thread_identity(self) -> SessionIdentity: ...
 
+    @property
+    @abstractmethod
+    def sidebar_relationship_identity(self): ...
+
 
 class SessionScope(SharedSessionScope, ThreadIdentityScope, ProjectPathOwner, NavigationScope, ToadNode):
     """The session answers read by ancestors and workspace owners.

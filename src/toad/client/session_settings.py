@@ -9,11 +9,12 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from typing import ClassVar
 
+from toad.client.panel_spec import PanelSpec
+
 from formbridge.forms.declared_fields import DeclaredField
 from metaclass_registry import AbstractHooksMeta
 from objectstate import ObjectState
 
-from toad.client.sidebar_panels import PanelSpec
 from toad.core.events import CoreEvent
 
 

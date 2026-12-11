@@ -341,6 +341,12 @@ class ConversationViewNavigation:
                      for thread in self.conversation.sidebar_threads()), NoThreadIdentity())
 
     @property
+    def sidebar_relationship_identity(self):
+        return self.conversation.relationship_identity(
+            self.coordination_root, self.sidebar_thread_identity,
+        )
+
+    @property
     def navigation_context(self) -> NavigationContext:
         return NavigationContext(self.app, WELCOME, self.project_path,
                                  self.thread_identity.thread_name(),

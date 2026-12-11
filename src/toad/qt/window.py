@@ -978,6 +978,7 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
     def stores_changed(self, event: CoordinationObserved, subscription: object) -> None:
         self.bus_label.present(self)
         self.workspace_sessions.selected.stores_observed(event.revision)
+        self._bind_thread_pane()
 
     def external_transcript_changed(self, event: ExternalTranscriptChanged, subscription: object) -> None:
         self.workspace_sessions.external_transcript_changed()

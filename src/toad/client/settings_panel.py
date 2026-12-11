@@ -32,6 +32,8 @@ from agent_comms.registry.agent_settings_wire import (
 )
 from agent_comms.transport.request import CoreAccess
 from agent_comms.transport.tools.settings_tools import CommsAgentSettingsTool, CommsSetAgentSettingsTool
+from toad.client.panel_spec import PanelSpec
+
 from formbridge.forms.declared_fields import DeclaredField
 from formbridge.forms.parameter_form_service import ParameterFormService
 from pydantic import JsonValue
@@ -43,7 +45,7 @@ from toad.client.agent_settings_state import (
 )
 from toad.client.connection import Observing
 from toad.client.session_tracker import SidebarState
-from toad.client.sidebar_panels import PanelSpec, SettingsPanelMeta
+from toad.client.sidebar_panels import SettingsPanelMeta
 from toad.client.view_settings import ConfigurationEditor
 from toad.setting_declarations import SectionDrawing, SectionPart
 from toad.sourced_state import SourcedState

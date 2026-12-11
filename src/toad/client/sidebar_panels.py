@@ -18,24 +18,16 @@ whether a panel is open, so the two frontends can never disagree about its state
 from __future__ import annotations
 
 from abc import abstractmethod
-from dataclasses import dataclass
 from typing import ClassVar
 
 from metaclass_registry import AbstractHooksMeta
+from toad.client.panel_spec import PanelSpec
 from ui_theme.scheme import ForegroundColour, SidebarToneColour, ThemeColour
 
 from toad.client.lazy_pages import LazyPages
 from toad.client.menu_entry import MenuEntry, MenuRowDisplay
 from toad.client.session_tracker import SidebarState
 from toad.thread_actions import ThreadAction
-
-
-@dataclass(frozen=True)
-class PanelSpec:
-    title: str
-    flex: bool = False
-    collapsed: bool = False
-    id: str | None = None
 
 
 class SettingsPanelMeta:

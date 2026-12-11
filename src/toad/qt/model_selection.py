@@ -288,6 +288,8 @@ class QtModelChoiceDialog(PresentedWindow, QDialog, DismissibleContract, metacla
         super().__init__(parent)
         self.setWindowTitle("Choose model")
         self.chosen: str | None = None
+        self._connect_task: asyncio.Task | None = None
+        self.finished.connect(self._finish_connection)
         self.selection = selection_factory(self)
         layout = QVBoxLayout(self)
         layout.addWidget(self.selection)
@@ -311,7 +313,17 @@ class QtModelChoiceDialog(PresentedWindow, QDialog, DismissibleContract, metacla
         self.accept()
 
     def _connect_provider(self) -> None:
-        self.selection.count_label.setText("Run provider login from a terminal to connect a provider")
+        if self._connect_task is None or self._connect_task.done():
+            self._connect_task = asyncio.ensure_future(self.selection.connect_catalog_provider())
+            self._connect_task.add_done_callback(self._connected)
+
+    def _connected(self, task: asyncio.Task) -> None:
+        if not task.cancelled() and (error := task.exception()) is not None:
+            self.selection.editor.command_draft.draft_failed(error)
+
+    def _finish_connection(self, result: int) -> None:
+        if self._connect_task is not None:
+            self._connect_task.cancel()
 
     def open_picker(self) -> None:
         self.open()

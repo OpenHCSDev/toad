@@ -8,8 +8,8 @@ from typing import ClassVar, Protocol
 
 from metaclass_registry import AbstractHooksMeta
 from metaclass_registry.declared_family import DeclaredFamily
+from toad.client.panel_spec import PanelSpec
 from toad.geometry import Region, Size, Spacing
-from toad.client.sidebar_panels import PanelSpec
 from toad.sidebar_placement import (
     ActiveSidebarPlacement,
     BandSplit,

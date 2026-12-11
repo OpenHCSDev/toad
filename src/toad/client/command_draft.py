@@ -25,6 +25,7 @@ from formbridge.operations import OperationKind
 from objectstate import DottedFieldPath, ObjectState
 from python_introspect import FieldLabel
 from python_introspect.choices import LabelledChoices
+from toad.client.commands import CommandRefused
 from toad.client.pending import Applying, ChoicesPreparation, awaited
 
 
@@ -37,6 +38,7 @@ class CommandApply(OperationKind):
 class PreparedChoices(LabelledChoices, DeclaredMetadata):
     """The catalog last prepared for a draft, not another copy of its value."""
     parameter: ChoiceTargetField
+    owner: CommandDraft
 
     def labelled_choices(self):
         return self.parameter.choices
@@ -72,7 +74,7 @@ class CommandDraft:
         for parameter in fields:
             hints = [FieldLabel(parameter.label), parameter.description]
             hints.extend(parameter.editor_hints(
-                lambda item: self.choices.setdefault(item.name, PreparedChoices(item))))
+                lambda item: self.choices.setdefault(item.name, PreparedChoices(item, self))))
             if parameter.multiline:
                 hints.append(CommandText())
             declarations.append((parameter.name, Annotated[compile_decoder(parameter.plan.annotation).editor_annotation, *hints],
@@ -129,6 +131,28 @@ class CommandDraft:
             break
         if self.draft_alive():
             self.update_confirmation()
+
+    @property
+    @abstractmethod
+    def provider_processes(self):
+        """The current Core connection's authority to run provider sign-in here."""
+
+    @abstractmethod
+    async def run_provider_login(self) -> int:
+        """Present the native provider sign-in on this frontend's terminal surface."""
+
+    async def provider_login_elsewhere(self, reason: str) -> int:
+        raise CommandRefused(f"{reason} Connect the provider on the machine running Core.")
+
+    async def connect_provider(self) -> None:
+        """Connect through Core's process authority, then refresh choices without author edits."""
+        code = await self.provider_processes.start(
+            self.run_provider_login, self.provider_login_elsewhere,
+        )
+        if code:
+            raise CommandRefused(f"Provider sign-in ended with status {code}")
+        if self.draft_alive():
+            await self.refresh_catalogs(self.arguments())
 
     def preparation_failed(self, error: BaseException) -> None:
         """A catalog refresh failed; its original error is shown, the choices stay as they were."""

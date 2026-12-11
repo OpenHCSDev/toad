@@ -4,15 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import os
-import pty
 import shlex
 import signal
-import termios
 from abc import abstractmethod
 from collections import deque
-from contextlib import AsyncExitStack, suppress
+from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
-from io import FileIO
 from collections.abc import Mapping
 
 from acp import schema as protocol
@@ -21,11 +18,8 @@ from agent_comms.execution.child_outcome import (
     ExitedOutcome,
     SignaledOutcome,
 )
-from agent_comms.execution.child_process import (
-    AttachedChild,
-    TerminalChildStdio,
-    join_retirement,
-)
+from agent_comms.execution.child_process import join_retirement
+from agent_comms.execution.pty_process import PtyProcess
 from live_surfaces.subscriptions import SurfaceSubscriptions
 from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
@@ -57,6 +51,9 @@ class Command:
     def for_argv(cls, command: str, args: list[str], *, env: Mapping[str, str], cwd: str) -> Command:
         """Compile ACP executable/arguments exactly once at its typed boundary."""
         return cls(shlex.join([command, *args]), env, cwd)
+
+    def environment(self) -> Mapping[str, str]:
+        return os.environ | self.env
 
     @property
     def shell_command(self) -> tuple[str, str, str]:
@@ -188,92 +185,6 @@ class ToolState:
         return protocol.TerminalOutputResponse(
             output=self.output, truncated=self.truncated, exit_status=self.outcome.exit_status()
         )
-
-
-@dataclass(frozen=True)
-class PtyProcess:
-    """Complete acquired handles, scoped by the execution's AsyncExitStack."""
-
-    child: AttachedChild
-    master: FileIO
-    reader: asyncio.StreamReader
-    transport: asyncio.ReadTransport
-
-    @classmethod
-    async def acquire(
-        cls,
-        command: tuple[str, ...],
-        *,
-        env: Mapping[str, str],
-        cwd,
-        width: int,
-        height: int,
-        cleanup: AsyncExitStack,
-        buffer_size: int = 128 * 1024,
-    ):
-        master, slave = pty.openpty()
-        master_file = cleanup.enter_context(os.fdopen(master, "rb", 0))
-        slave_file = cleanup.enter_context(os.fdopen(slave, "wb", 0))
-        os.set_blocking(master, False)
-        # The child can query its geometry immediately after exec.
-        cls.resize_fd(master, width, height)
-
-        reader = asyncio.StreamReader(buffer_size)
-        protocol = asyncio.StreamReaderProtocol(reader)
-        transport, _ = await asyncio.get_running_loop().connect_read_pipe(
-            lambda: protocol,
-            master_file,
-        )
-        cleanup.callback(transport.close)
-
-        async def acquire_child():
-            child = await AttachedChild.start(
-                command,
-                stdio=TerminalChildStdio(slave_file),
-                env=env,
-                cwd=cwd,
-            )
-            cleanup.push_async_callback(child.stop)
-            return child
-
-        spawn = asyncio.create_task(acquire_child())
-        try:
-            child = await asyncio.shield(spawn)
-        except asyncio.CancelledError:
-            # Register the SAME child before releasing its descriptors, even
-            # when cancellation races the operating system's actual spawn.
-            await join_retirement(spawn)
-            raise
-        slave_file.close()
-        return cls(child, master_file, reader, transport)
-
-    def resize(self, width: int, height: int):
-        with suppress(OSError, ValueError):
-            self.resize_fd(self.master.fileno(), width, height)
-
-    @staticmethod
-    def resize_fd(fd: int, width: int, height: int):
-        termios.tcsetwinsize(fd, (height, width))
-
-    async def write(self, data: bytes) -> int:
-        # Nonblocking owned FD is consumed on this loop, not by a delayed
-        # thread that could write to an unrelated reused descriptor.
-        try:
-            return os.write(self.master.fileno(), data)
-        except OSError, ValueError:
-            return 0
-
-    def kill(self) -> None:
-        self.child.force()
-
-    async def close(self):
-        """Hang up the terminal: the launched child stops, then the master closes.
-
-        A process the child left behind (an interactive shell, a background job)
-        can hold the slave open forever; the master's EOF must not wait for it.
-        """
-        await self.child.stop()
-        self.transport.close()
 
 
 class TerminalOperation(DeclaredFamily, affix="TerminalOperation"):
@@ -461,7 +372,7 @@ class TerminalExecution(SurfaceSubscriptions):
                 command = self.command
                 acquired = await PtyProcess.acquire(
                     command.shell_command,
-                    env=os.environ | command.env,
+                    env=command.environment(),
                     cwd=command.cwd,
                     width=self.state.width,
                     height=self.state.height,

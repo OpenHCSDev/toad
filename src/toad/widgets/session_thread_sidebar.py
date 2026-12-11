@@ -13,13 +13,12 @@ from toad.widgets.side_bar import (
 from toad.widgets.session_thread_panels import (
     PlanSessionPanel,
     SessionPanel,
-    ThreadDetailsPanel,
 )
 from toad.widgets.project_panel import NO_PROJECT_VIEW
 
 
 class ConversationThreadSidebar(ThreadIdentityScope, LazyThreadSidebar):
-    """A DM's original declared panels describe its peer; channels supply no thread."""
+    """The conversation declares its panels; a channel's Comms panel reads that channel."""
 
     def __init__(self, screen):
         self._owner = ref(screen)
@@ -32,11 +31,19 @@ class ConversationThreadSidebar(ThreadIdentityScope, LazyThreadSidebar):
             raise ReferenceError("The conversation sidebar owner has retired")
         return screen.sidebar_thread_identity
 
+    @property
+    def sidebar_relationship_identity(self):
+        screen = self._owner()
+        if screen is None:
+            raise ReferenceError("The conversation sidebar owner has retired")
+        return screen.sidebar_relationship_identity
+
     def _make_panels_step(self, screen):
         if screen is None:
             raise ReferenceError("The conversation sidebar owner has retired")
-        return (member().compose_panel(screen) for thread in screen.conversation.sidebar_threads()
-                for member in SessionPanel.members_with(ThreadDetailsPanel))
+        panels = {member.panel_type: member for member in SessionPanel.members_with(SessionPanel)}
+        return (panels[panel_type]().compose_panel(screen)
+                for panel_type in screen.conversation.sidebar_panel_types())
 
 
 class SessionThreadSidebar(LazyThreadSidebar, NativePresentation):
