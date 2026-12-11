@@ -9,6 +9,7 @@ does (`load_client`, after the first frame), and writes
 import json
 import sys
 import sysconfig
+from importlib.machinery import ModuleSpec
 from pathlib import Path
 
 stdlib = Path(sysconfig.get_paths()["stdlib"]).resolve()
@@ -73,8 +74,16 @@ for name, module in sorted(sys.modules.items()):
     root_module = sys.modules.get(top)
     root_file = getattr(root_module, "__file__", None)
     if root_file is None:
-        continue
-    root = Path(root_file).resolve()
+        # Namespace packages have no __file__; their search location owns the source.
+        # This closure's one-root format requires one location, just as for file packages.
+        match root_module.__spec__:
+            case ModuleSpec(submodule_search_locations=locations) if locations is not None:
+                directory, = locations
+                root = Path(directory).resolve()
+            case _:
+                continue
+    else:
+        root = Path(root_file).resolve()
     if not root.exists():
         made_at_runtime.append(top)
         continue
