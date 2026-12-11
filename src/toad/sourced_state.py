@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 from abc import ABC, abstractmethod
-from functools import cached_property
 from typing import ClassVar
 
 from agent_comms.nominal.field_codec import FieldCodec
@@ -123,15 +122,6 @@ class ObjectSettingField(DeclaredField):
     def marked(self, changed: bool) -> bool:
         return self.state.is_field_marked(self.path.value, changed)
 
-    @cached_property
-    def search_text(self) -> str:
-        """What a search matches: concrete declared labels along the path plus the path itself."""
-        labels = " ".join(
-            self.state.field(step.value).label
-            for step in self.state.parameter_structure.ancestors(self.path)
-        )
-        return f"{labels} {self.path.value}".lower()
-
     @property
     def source_text(self) -> str:
         return self.state.source_text(self.path.value)
@@ -155,4 +145,5 @@ class SourcedStateWording(PlaceholderWording):
         return encoded if isinstance(encoded, str) else json.dumps(encoded)
 
     def tooltip(self, state: SourcedState, path: str) -> str:
-        return state.source_text(path)
+        field = state.field(path)
+        return "\n\n".join(part for part in (field.help, field.source_text) if part)
