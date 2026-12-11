@@ -23,6 +23,7 @@ from toad.client.fragment_parts import Shown
 from toad.client.fragments import HistoryFragment
 from toad.client.notification_status import CheckedNotifications, MessageQueueEntry, UnavailableNotifications
 from toad.client.subscribers import NotificationSubscriber
+from toad.no_worker import NO_TASK, NoTask, UnitTask
 
 
 class HistoryNotifications(NotificationSubscriber):
@@ -65,31 +66,35 @@ class HistoryNotifications(NotificationSubscriber):
     while the same messages are visible and no rows were published since, the read it would
     build is the one already shown, so it is not built again."""
 
-    ages_kept = False
-    """Whether the loop rewording headers' ages ("5 min ago") is running for this view."""
+    age_work: UnitTask | NoTask = NO_TASK
+    """The view owns its age clock and cancels it when hidden or detached."""
 
     age_wake: ClassVar[float] = 60.0
     """The longest the age loop sleeps, so a newly drawn header is worded within a minute."""
 
     def keep_ages(self) -> None:
-        if self.can_draw_on_screen and not self.ages_kept:
-            self.ages_kept = True
-            asyncio.ensure_future(self._keep_ages())
+        if self.can_draw_on_screen and self.age_work.done():
+            self.age_work = asyncio.create_task(self._keep_ages())
+
+    def stop_history_notifications(self) -> None:
+        """Retire the view's age clock and Core subscription together."""
+        self.age_work.cancel()
+        self.age_work = NO_TASK
+        self.app.coordination_access.stop_notifications(self)
 
     async def _keep_ages(self) -> None:
         """Sleep until the soonest drawn header's wording goes stale, then redraw just the
         fragments whose wording changed, through the same path Core's delivery answers take."""
-        try:
-            while self.can_draw_on_screen:
-                soonest = min((target.age_changes_at() for target in self.notification_targets()),
-                              default=float("inf"))
-                await asyncio.sleep(min(self.age_wake, max(0.0, soonest - time.time())) + 0.05)
-                now = time.time()
-                for target in self.notification_targets():
-                    if changes := target.aged(now):
-                        await target._show(changes)
-        finally:
-            self.ages_kept = False
+        while self.can_draw_on_screen:
+            soonest = min((target.age_changes_at() for target in self.notification_targets()),
+                          default=float("inf"))
+            await asyncio.sleep(min(self.age_wake, max(0.0, soonest - time.time())) + 0.05)
+            if not self.can_draw_on_screen:
+                return
+            now = time.time()
+            for target in self.notification_targets():
+                if changes := target.aged(now):
+                    await target._show(changes)
 
     def check_notifications(self) -> None:
         self.keep_ages()
@@ -126,7 +131,7 @@ class HistoryNotifications(NotificationSubscriber):
 
     def notifications_observed(self, results) -> None:
         if not self.can_draw_on_screen:
-            self.app.coordination_access.stop_notifications(self)
+            self.stop_history_notifications()
             return
         self.run_notification_work(self._show_notifications(results))
 
