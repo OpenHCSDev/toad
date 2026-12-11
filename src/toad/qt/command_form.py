@@ -165,9 +165,6 @@ class QtCommandForm(CommandFormCore, QWidget, DismissibleContract, SubmitsContra
     def is_confirmed(self) -> bool:
         return self.confirmed.isChecked()
 
-    def draft_refused(self) -> bool:
-        return self.form.refused
-
     def draft_failed(self, error: BaseException) -> None:
         self.host.show_error(error, self.definition.label)
 

@@ -238,6 +238,9 @@ class CommandFormCore(FinishesForm, CommandDraft):
     letting the two drift.
     """
 
+    def draft_refused(self) -> bool:
+        return self.form.refused
+
     def dismiss_control(self) -> None:
         """An embedded form discards its draft without closing the containing view."""
         for path in self.state.parameters:

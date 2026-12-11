@@ -161,6 +161,11 @@ class FormView(FieldForm, WidgetView, containers.VerticalScroll, can_focus=False
     height = None
     overflow_y = "scroll"
 
+    @property
+    def refused(self) -> bool:
+        """Whether any editor is refusing what was typed."""
+        return any(view.editor.feedback for view in self.values.values())
+
     def __init__(self, state: ObjectState, parts: list[FieldView]) -> None:
         super().__init__()
         self.state = state

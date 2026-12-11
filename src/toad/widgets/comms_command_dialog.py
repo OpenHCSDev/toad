@@ -307,9 +307,6 @@ class CommandForm(CommandFormCore, Confirms, DismissibleControl, Vertical, actio
     def is_confirmed(self) -> bool:
         return self.query_one(CommandConfirmed).value
 
-    def draft_refused(self) -> bool:
-        return any(view.editor.feedback for view in self.form.values.values())
-
     def draft_failed(self, error: BaseException) -> None:
         self.app.show_error(error, self.definition.label)
 
