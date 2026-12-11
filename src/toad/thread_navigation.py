@@ -50,9 +50,11 @@ class ThreadNavigator:
         self.app = app
         self.pending: dict[tuple[str, str, str], ThreadOpening] = {}
 
-    async def open_named(self, *, owner_mode: str, project_path: Checkout, name: str) -> str:
+    async def open_named(self, *, owner_mode: str, project_path: Checkout, name: str,
+                         settings_context: SettingsScopeContext) -> str:
         """A thread known only by name (a command's result, a label): Core answers its birth."""
-        return await self.open(owner_mode=owner_mode, project_path=project_path, target=ThreadTarget(name))
+        return await self.open(owner_mode=owner_mode, project_path=project_path, target=ThreadTarget(name),
+                               settings_context=settings_context)
 
     async def open(self, *, owner_mode: str, project_path: Checkout, target: ThreadTarget,
                    settings_context: SettingsScopeContext = SettingsScopeContext.global_only()) -> str:

@@ -442,15 +442,19 @@ class SessionNavigation(StartsSessions, SessionNavigator):
 
     def open_thread_form(self, project: Checkout) -> None:
         app = self.app
-        app.run_operation(NewThreadForm, partial(self.collect_thread_form, app.selected_mode, project))
+        context = app.workspace_sessions.navigation_owner().navigation_context
+        app.run_operation(NewThreadForm, partial(self.collect_thread_form, app.selected_mode, project,
+                                               settings_context=context.settings_context))
 
-    async def collect_thread_form(self, mode: str, project: Checkout) -> None:
+    async def collect_thread_form(self, mode: str, project: Checkout,
+                                  *, settings_context: SettingsScopeContext) -> None:
         """Prepare the new-thread form off the UI thread; open it if its tab is still selected."""
         app = self.app
 
         def prepare():
             ctx = TargetContext(app, app.coordination_access.observation.observed(),
-                                ProjectTarget(project), "", project, mode)
+                                ProjectTarget(project), "", project, mode,
+                                settings_context=settings_context)
             definition = next(action for action in ctx.available_actions()
                               if issubclass(action.declaration, CreatesThread))
             return partial(ThreadAction.collect, ctx, definition)

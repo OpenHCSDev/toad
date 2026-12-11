@@ -110,6 +110,7 @@ class QtThreadView(
 
     def bind_project(self, project: Checkout) -> None:
         """`session_navigation.bind_opened` rebinds the project the thread opened in."""
+        self.close_configuration()
         self._project = project
 
     def open_model_picker(self, state: ThreadModelState):

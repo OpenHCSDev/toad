@@ -20,6 +20,7 @@ from agent_comms.messaging.channel_targets import (
 )
 from agent_comms.planning.goal_actions import GoalAction
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.agent_settings_wire import SettingsScopeContext
 from metaclass_registry import AbstractHooksMeta
 
 from toad.client.connection import Observing
@@ -76,6 +77,7 @@ class SharedTargetContext(CommandContext):
     mode: str | None = None
     channel: ChannelSelection = field(default_factory=NoChannel)
     targets: tuple[CommandTarget, ...] = ()
+    settings_context: SettingsScopeContext = field(kw_only=True)
 
     @property
     def selection(self) -> tuple[CommandTarget, ...]:
