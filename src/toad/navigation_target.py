@@ -138,6 +138,9 @@ class ThreadScopedSettings:
 
     name: str
 
+    def settings_context(self, view) -> SettingsScopeContext:
+        return view.settings_parent_context
+
     def settings_target(self, view) -> tuple[AgentSettingsScope, str]:
         checkout = view.view_project()
         project = (
@@ -150,7 +153,7 @@ class ThreadScopedSettings:
             if project
             else AgentOnlySettingsScope(self.name)
         )
-        return (scope, "")
+        return (scope, view.configuration_context.selected.context_channel)
 
 
 class ThreadTarget(ThreadScopedSettings, ConfigurationTarget, NavigationTarget):
@@ -161,6 +164,7 @@ class ThreadTarget(ThreadScopedSettings, ConfigurationTarget, NavigationTarget):
     async def open(self, context: NavigationContext) -> str:
         return await context.app.thread_navigation.open(
             owner_mode=context.owner_mode, project_path=context.project_path, target=self,
+            settings_context=context.settings_context,
         )
 
     async def incarnation_in(
@@ -231,6 +235,7 @@ class HistoryRouted(HistoryTarget, declared_name=None):
     async def open(self, context: NavigationContext) -> str:
         return await context.app.session_navigation.history(
             project_path=context.project_path, route=self,
+            settings_context=context.settings_context,
         )
 
 
@@ -311,7 +316,8 @@ class ThreadViewNavigation:
     @property
     def navigation_context(self) -> NavigationContext:
         return NavigationContext(self.app, self.navigation_mode, self.project_path,
-                                 self.thread_identity.thread_name())
+                                 self.thread_identity.thread_name(),
+                                 settings_context=self.navigation_target.settings_context(self))
 
 
 class ConversationViewNavigation:
@@ -335,4 +341,5 @@ class ConversationViewNavigation:
     @property
     def navigation_context(self) -> NavigationContext:
         return NavigationContext(self.app, WELCOME, self.project_path,
-                                 self.thread_identity.thread_name())
+                                 self.thread_identity.thread_name(),
+                                 settings_context=self.navigation_target.settings_context(self))

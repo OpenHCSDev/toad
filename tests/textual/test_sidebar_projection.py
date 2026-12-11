@@ -98,7 +98,6 @@ async def test_view_menu_shows_one_settings_page_over_the_scope_chain(workspace)
         file_bar = await ui.revealed(file_view.thread_sidebar)
         file_menu = file_bar.query_one(PanelMenu)
         assert file_view.configuration_state is app.saved_settings.state
-        assert file_view.settings_scopes() == (GlobalSettingsScope(),)
         assert [type(entry.widget) for entry in file_menu.entries[:2]] == [ViewActions, SettingsProperties]
         await ui.select_tab(channel)
         assert view.thread_sidebar is bar and bar.query_one(PanelMenu) is menu

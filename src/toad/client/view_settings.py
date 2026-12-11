@@ -77,6 +77,16 @@ class ViewSettingsOwner:
         state.on_resolved_changed(self.apply_settings_changes)
         return state
 
+    def select_settings_parent(self, context: SettingsScopeContext) -> None:
+        """An already-open view follows its newly selected parent without editing authors."""
+        if self.settings_parent_context == context:
+            return
+        reading = "configuration_state" in vars(self)
+        self.close_configuration()
+        self.settings_parent_context = context
+        if reading:
+            self.apply_settings_changes(set(self.configuration_state.parameters))
+
     def apply_settings_changes(self, paths: set[str]) -> None:
         """Changes this view's scope resolved: each view-wide effect repaints this view."""
         state = self.configuration_state

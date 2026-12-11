@@ -264,6 +264,7 @@ class ConversationView(WireView, QtConversation, ConversationViewNavigation, Ses
     def __init__(self, app: QtToadApp, entry: QtHistorySessionEntry) -> None:
         super().__init__()
         self.app, self.entry = app, entry
+        self.settings_parent_context = entry.settings_context
         self.content_ready = asyncio.Event()
         label = entry.unobserved_tab().label()
         self._setup_conversation(app)
@@ -1719,7 +1720,8 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
     def thread_view(self, prepared):
         """The `QtMailboxView` a sidebar open swaps in, bound to the thread as Textual's
         `MainScreen.from_thread` binds its screen."""
-        view = QtMailboxView(self, prepared.project, prepared.thread.incarnation, prepared.root)
+        view = QtMailboxView(self, prepared.project, prepared.thread.incarnation, prepared.root,
+                             settings_context=prepared.settings_context)
         view.bind_thread(prepared.thread.incarnation, prepared.root)
         return view
 
@@ -1732,9 +1734,8 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
         bound-state view — the Qt analogue of Textual's MainScreen handling both
         phases on one widget.
 
-        Lazy-imports `QtMailboxView` to keep `toad.qt.window` import-light at
-        module load, same pattern as `make_opening_view` above."""
-        bound = QtMailboxView(self, prepared.project, prepared.thread.incarnation, prepared.root)
+        Uses the same prepared-thread factory as restored tabs."""
+        bound = self.thread_view(prepared)
         bound.id = opening_view.id
         self.workspace_sessions.swap_page(opening_view, bound)
         if self.workspace_sessions.selected is bound:

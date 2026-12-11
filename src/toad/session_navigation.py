@@ -22,6 +22,7 @@ from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
 from agent_comms.presentation import NoRevision, ReadState
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import ThreadIncarnation
+from agent_comms.registry.agent_settings_wire import SettingsScopeContext
 from agent_comms.transport.tools.sidebar import CommsRetiredViewsTool
 from agent_comms.ui_model.sidebar import ThreadRowModel
 from formbridge.operations import ExclusiveKind, OperationKind
@@ -462,14 +463,15 @@ class SessionNavigation(StartsSessions, SessionNavigator):
         await self.new(tab, partial(self.app.session_entries.declared_for(tab).session_view,
                                     self.app, project, binding, session_pk=tab.key))
 
-    async def history(self, *, project_path: Checkout, route: HistoryRouted) -> str:
+    async def history(self, *, project_path: Checkout, route: HistoryRouted,
+                      settings_context: SettingsScopeContext = SettingsScopeContext.global_only()) -> str:
         """Open, or select, the owner's one tab for a conversation on the app's bus."""
         app = self.app
         try:
             observed = await app.preparation.run_thread(app.coordination_access.observation.observed)
             requested_root = str(observed.root)
             prepared = await app.navigation_reader.read(
-                CommsNavigationRequest(observed, project_path, route)
+                CommsNavigationRequest(observed, project_path, route, settings_context=settings_context)
             )
         except (UnknownChannelError, UnregisteredThreadError, RouteChangedError) as error:
             app.show_error(error, "Comms target unavailable")
@@ -488,6 +490,8 @@ class SessionNavigation(StartsSessions, SessionNavigator):
             lambda: self.app.session_entries.declared_for(identity)(identity, prepared, project_path),
             self.open,
         )
+        entry.settings_context = settings_context
+        app.workspace_sessions.require(entry.mode).select_settings_parent(settings_context)
         return entry.mode
 
     async def show(self, address: object, build: Callable[[], SessionEntry],

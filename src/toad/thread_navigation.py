@@ -8,6 +8,7 @@ from pathlib import Path
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.agent_settings_wire import SettingsScopeContext
 from toad.navigation_target import ThreadTarget
 from toad.client.session_scope import ProjectSessionOrigin
 from toad.client.tab_identity.kinds import MailboxTab
@@ -53,7 +54,8 @@ class ThreadNavigator:
         """A thread known only by name (a command's result, a label): Core answers its birth."""
         return await self.open(owner_mode=owner_mode, project_path=project_path, target=ThreadTarget(name))
 
-    async def open(self, *, owner_mode: str, project_path: Checkout, target: ThreadTarget) -> str:
+    async def open(self, *, owner_mode: str, project_path: Checkout, target: ThreadTarget,
+                   settings_context: SettingsScopeContext = SettingsScopeContext.global_only()) -> str:
         app = self.app
         try:
             source = app.workspace_sessions.origin(owner_mode).require()
@@ -78,6 +80,7 @@ class ThreadNavigator:
                 continue
             root, name = view.coordination_root, view.thread_identity.thread_name()
             if (root, name) == (mounted_root, target.name):
+                view.select_settings_parent(settings_context)
                 await app.select_session(details.mode_name)
                 return details.mode_name
             if root is not None:
@@ -86,7 +89,8 @@ class ThreadNavigator:
         incarnation, registry_read = await target.incarnation_in(app.preparation, observed, same_root_names)
         identity = MailboxTab(incarnation, requested_root)
         request = ThreadNavigationRequest(
-            observed, target.name, project_path, tuple(open_threads), registry_read=registry_read
+            observed, target.name, project_path, tuple(open_threads), registry_read=registry_read,
+            settings_context=settings_context,
         )
         key = owner_mode, request.root, request.target
         if pending := self.pending.get(key):
