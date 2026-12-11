@@ -494,7 +494,6 @@ class SessionNavigation(StartsSessions, SessionNavigator):
             lambda: self.app.session_entries.declared_for(identity)(identity, prepared, project_path),
             self.open,
         )
-        entry.settings_context = settings_context
         app.workspace_sessions.require(entry.mode).select_settings_parent(settings_context)
         return entry.mode
 

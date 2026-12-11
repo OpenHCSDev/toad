@@ -228,9 +228,10 @@ class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
     def set_settings_enabled(self, enabled: bool) -> None:
         self.disabled = not enabled
 
-    async def redraw_settings_binding(self) -> None:
+    async def unmount_settings_sections(self) -> None:
         await self._sections.remove_children()
-        self.show_page()
+
+    async def mount_settings_sections(self) -> None:
         await self._sections.mount(*(widget for widget, _section, _index, _forms in self._section_entries))
 
     def schedule_settings_persist(self, coro) -> None:

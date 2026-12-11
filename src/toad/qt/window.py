@@ -264,7 +264,7 @@ class ConversationView(WireView, QtConversation, ConversationViewNavigation, Ses
     def __init__(self, app: QtToadApp, entry: QtHistorySessionEntry) -> None:
         super().__init__()
         self.app, self.entry = app, entry
-        self.settings_parent_context = entry.settings_context
+        self.settings_parent_context = entry.initial_settings_context
         self.content_ready = asyncio.Event()
         label = entry.unobserved_tab().label()
         self._setup_conversation(app)

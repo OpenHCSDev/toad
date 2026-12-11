@@ -245,9 +245,6 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
     def set_settings_enabled(self, enabled: bool) -> None:
         self.setEnabled(enabled)
 
-    async def redraw_settings_binding(self) -> None:
-        self.show_page()
-
     def schedule_settings_persist(self, coro) -> None:
         self._start_task(coro)
 
