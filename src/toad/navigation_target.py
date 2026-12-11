@@ -62,9 +62,10 @@ class NavigationTarget(DeclaredFamily, NavigationDestination, affix="Target"):
         raise TypeError("Expected a named channel or thread target")
 
     def menu_context(self, sidebar, *, channel: ChannelSelection, mode_name=None):
+        navigation = sidebar.app.workspace_sessions.navigation_owner().navigation_context
         return TargetContext(sidebar.app, sidebar.model_state.observed, CommandTarget.named(self.name),
-                             sidebar.app.workspace_sessions.navigation_owner().navigation_context.actor,
-                             sidebar.app.project_dir, mode_name, channel)
+                             navigation.actor, sidebar.app.project_dir, mode_name, channel,
+                             settings_context=navigation.settings_context)
 
     def configuration_contexts(self, view):
         """A destination without a configurable subject supplies no command context."""
@@ -125,11 +126,11 @@ class ConfigurationTarget:
 
     def configuration_contexts(self, view):
         targets = self.configuration_subjects(view)
+        navigation = view.navigation_context
         return tuple(TargetContext(view.app,
                                    view.app.coordination_access.observing(view.coordination_root),
-                                   subject, view.navigation_context.actor,
-                                   view.navigation_context.project_path,
-                                   view.navigation_context.owner_mode)
+                                   subject, navigation.actor, navigation.project_path, navigation.owner_mode,
+                                   settings_context=navigation.settings_context)
                      for subject in targets)
 
 
@@ -243,9 +244,10 @@ class ChannelLike:
     """Shared channel-row capability; consumers never enumerate row kinds."""
 
     def menu_context(self, sidebar, **kwargs):
+        navigation = sidebar.app.workspace_sessions.navigation_owner().navigation_context
         return TargetContext(sidebar.app, sidebar.model_state.observed, CommandTarget.named(self.name),
-                              sidebar.app.workspace_sessions.navigation_owner().navigation_context.actor,
-                              sidebar.app.project_dir)
+                              navigation.actor, sidebar.app.project_dir,
+                              settings_context=navigation.settings_context)
 
 
 @dataclass(frozen=True)

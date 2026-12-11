@@ -250,4 +250,5 @@ class ConversationSessionDetails(HeadActionSessionDetails):
     async def run_head_action(self) -> None:
         context = self.query_ancestor(NavigationScope).navigation_owner.navigation_context
         await self.app.thread_navigation.open_named(
-            owner_mode=context.owner_mode, project_path=context.project_path, name=self.head_name)
+            owner_mode=context.owner_mode, project_path=context.project_path, name=self.head_name,
+            settings_context=context.settings_context)

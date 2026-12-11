@@ -164,7 +164,8 @@ class AddressesItsThread(ThreadConversationCommands):
             raise CommandContextChanged("Command view changed during discovery")
         return scope.thread_identity.command_target(
             lambda actor: TargetContext(
-                self.app, observed, CommandTarget.named(actor), actor, navigation.project_path, navigation.owner_mode))
+                self.app, observed, CommandTarget.named(actor), actor, navigation.project_path, navigation.owner_mode,
+                settings_context=navigation.settings_context))
 
     @abstractmethod
     def command_target_scope(self) -> object:
