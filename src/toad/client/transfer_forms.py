@@ -119,15 +119,18 @@ class ImportHarnesses(LabelledChoices):
 class TransferDraft(ABC):
     """Editable transfer inputs; native forms share their declarations and validation."""
 
+    @property
     @abstractmethod
-    def request(self) -> Transfer: ...
+    def path_text(self) -> str: ...
 
-    @staticmethod
-    def required_path(text: str, description: str) -> Path:
-        text = text.strip()
+    @abstractmethod
+    def request_at(self, path: Path) -> Transfer: ...
+
+    def request(self) -> Transfer:
+        text = self.path_text.strip()
         if not text:
-            raise ValueError(f"Choose {description}.")
-        return Path(text).expanduser()
+            raise ValueError("Enter a file path.")
+        return self.request_at(Path(text).expanduser())
 
 
 @dataclass
@@ -144,8 +147,11 @@ class WireExportDraft(TransferDraft):
         "Export size ceiling in bytes. Leave unset for full history.",
     ] = 5242880
 
-    def request(self) -> WireExportRequest:
-        path = self.required_path(self.destination, "an output path")
+    @property
+    def path_text(self) -> str:
+        return self.destination
+
+    def request_at(self, path: Path) -> WireExportRequest:
         scope = self.scope.parse(self.target.strip())
         limit = FullLimit() if self.max_bytes is None else MaxBytesLimit(self.max_bytes)
         return WireExportRequest(path, self.format.format(), scope, limit)
@@ -167,8 +173,11 @@ class ThreadImportDraft(TransferDraft):
         str, FieldLabel("Project directory"), "Optional override; leave empty to use the session's directory.",
     ] = ""
 
-    def request(self) -> ThreadImportRequest:
-        path = self.required_path(self.source, "a source path")
+    @property
+    def path_text(self) -> str:
+        return self.source
+
+    def request_at(self, path: Path) -> ThreadImportRequest:
         name = self.name.strip()
         if not name:
             raise ValueError("Enter a new thread name.")
