@@ -9,6 +9,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import ClassVar
 
+from agent_comms.registry.agent_settings_wire import SettingsScopeContext
+
 from toad.core.session_requests import TargetOpen
 from toad.navigation_target import NavigationTarget
 
@@ -48,11 +50,12 @@ class NoLaunchOpening(LaunchOpening):
 
 @dataclass(frozen=True)
 class OpensTarget(LaunchOpening):
-    """A thread or `#channel` the launch named: opened from home, as its sidebar row and a
-    link naming it are (`TargetOpen`)."""
+    """A launch target opens from home without a viewed settings parent."""
 
     name: str
 
     async def open(self, app) -> None:
 
-        await TargetOpen(NavigationTarget.named(self.name)).apply(app.session_navigation)
+        await TargetOpen(
+            NavigationTarget.named(self.name), SettingsScopeContext.global_only()
+        ).apply(app.session_navigation)

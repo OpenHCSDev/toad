@@ -1672,9 +1672,11 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
         self.open_target(row.target)
 
     def open_target(self, target: NavigationTarget) -> None:
-        """Open a thread or channel as its sidebar row does: from a row, or a link naming it.
-        The shared navigator applies the request (`TargetOpen`), from home."""
-        self.session_navigation.events.publish(session_requests.TargetOpen(target))
+        """Open from home with the selected view's settings parent captured now."""
+        context = self.workspace_sessions.navigation_owner().navigation_context
+        self.session_navigation.events.publish(
+            session_requests.TargetOpen(target, context.settings_context)
+        )
 
     @property
     def selected_mode(self) -> str:
