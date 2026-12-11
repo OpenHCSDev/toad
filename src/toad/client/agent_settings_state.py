@@ -228,6 +228,7 @@ class AgentSettingsChain:
         return self._states[scope]
 
     def apply_projection(self, projection: ScopedSettingsProjection) -> None:
+        self.projection = projection
         for scope in self.scopes:
             state = self._states[scope]
             state.apply_wire_overrides(projection.layers.get(scope.scope_id, {}))
