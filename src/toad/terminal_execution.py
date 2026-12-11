@@ -303,35 +303,43 @@ class ActiveTerminalOperation(TerminalOperation):
         await asyncio.gather(self.task, return_exceptions=True)
 
 
-class TerminalExecution(SurfaceSubscriptions):
-    """One ANSI/output owner and one acquired operation, independent of views."""
+class TerminalOutput(SurfaceSubscriptions):
+    """ANSI state and retained output shared by local and Core-hosted terminals."""
 
-    def __init__(
+    def init_terminal_output(
         self,
-        command: Command,
         output_byte_limit: int | None = None,
         *,
         width: int = ansi.TerminalState.DEFAULT_WIDTH,
         height: int = ansi.TerminalState.DEFAULT_HEIGHT,
         state: ansi.TerminalState | None = None,
-    ):
-        self._command = command
+    ) -> None:
         self._output_byte_limit = output_byte_limit
         self._output: deque[bytes] = deque()
         self._bytes_read = 0
         self._output_bytes_count = 0
-        self.operation: TerminalOperation = NewTerminalOperation()
         # An existing ANSI resource retains prefixes and sequential command output.
         self.state = ansi.TerminalState(self.write_stdin, width=width, height=height) if state is None else state
 
-    @property
-    def command(self):
-        return self._command
+    @abstractmethod
+    async def write_stdin(self, text: str | bytes, hide_echo: bool = False):
+        """Send terminal input through its original transport."""
 
-    @property
-    def tool_state(self):
-        output, truncated = self.get_output()
-        return ToolState(output, truncated, self.operation.outcome())
+    @abstractmethod
+    async def start(self) -> None:
+        """Attach to the original terminal operation."""
+
+    @abstractmethod
+    async def wait(self) -> TerminalCompletion:
+        """Read the original child outcome after output and pending I/O finish."""
+
+    @abstractmethod
+    async def close(self) -> None:
+        """Retire this attachment and its accepted I/O."""
+
+    @abstractmethod
+    def update_size(self, width: int, height: int) -> None:
+        """Resize the original terminal and its ANSI projection."""
 
     def attach(self, terminal):
         terminal.set_state(self.state)
@@ -346,6 +354,63 @@ class TerminalExecution(SurfaceSubscriptions):
         for terminal in self.subscribers:
             if terminal.is_attached:
                 terminal.present_execution(damage)
+
+    def _record_output(self, data: bytes) -> None:
+        """Retain output chunks under the configured byte ceiling."""
+        self._output.append(data)
+        self._output_bytes_count += len(data)
+        self._bytes_read += len(data)
+        if self._output_byte_limit is None:
+            return
+        while self._output_bytes_count > self._output_byte_limit and self._output:
+            oldest_bytes = self._output[0]
+            oldest_bytes_count = len(oldest_bytes)
+            if self._output_bytes_count - oldest_bytes_count < self._output_byte_limit:
+                break
+            self._output.popleft()
+            self._output_bytes_count -= oldest_bytes_count
+
+    def get_output(self) -> tuple[str, bool]:
+        """Decode retained bytes without splitting the leading UTF-8 code point."""
+        output_bytes = b"".join(self._output)
+        truncated = self._bytes_read > len(output_bytes)
+        if self._output_byte_limit is not None and len(output_bytes) > self._output_byte_limit:
+            truncated = True
+            output_bytes = output_bytes[len(output_bytes) - self._output_byte_limit :]
+            for offset, byte_value in enumerate(output_bytes):
+                if (byte_value & 0b11000000) != 0b10000000:
+                    if offset:
+                        output_bytes = output_bytes[offset:]
+                    break
+            else:
+                output_bytes = b""
+        return output_bytes.decode("utf-8", "replace"), truncated
+
+
+class TerminalExecution(TerminalOutput):
+    """One ANSI/output owner and one acquired operation, independent of views."""
+
+    def __init__(
+        self,
+        command: Command,
+        output_byte_limit: int | None = None,
+        *,
+        width: int = ansi.TerminalState.DEFAULT_WIDTH,
+        height: int = ansi.TerminalState.DEFAULT_HEIGHT,
+        state: ansi.TerminalState | None = None,
+    ):
+        self._command = command
+        self.operation: TerminalOperation = NewTerminalOperation()
+        self.init_terminal_output(output_byte_limit, width=width, height=height, state=state)
+
+    @property
+    def command(self):
+        return self._command
+
+    @property
+    def tool_state(self):
+        output, truncated = self.get_output()
+        return ToolState(output, truncated, self.operation.outcome())
 
     def update_size(self, width: int, height: int):
         self.state.update_size(width, height)
@@ -365,6 +430,9 @@ class TerminalExecution(SurfaceSubscriptions):
         self.state.bind_stdin(self.write_stdin)
         self.state.show_cursor = True
         await asyncio.shield(operation.ready)
+
+    async def wait(self) -> TerminalCompletion:
+        return await self.operation.wait()
 
     async def run(self, ready: asyncio.Future[PtyProcess]):
         try:
@@ -398,61 +466,3 @@ class TerminalExecution(SurfaceSubscriptions):
     async def write_stdin(self, text: str | bytes, hide_echo: bool = False):
         data = text.encode("utf-8", "ignore") if isinstance(text, str) else text
         return await self.operation.write(data)
-
-    def _record_output(self, data: bytes) -> None:
-        """Keep a record of the bytes left.
-
-        Store at most the limit set in self._output_byte_limit (if set).
-
-        """
-
-        self._output.append(data)
-        self._output_bytes_count += len(data)
-        self._bytes_read += len(data)
-
-        if self._output_byte_limit is None:
-            return
-
-        while self._output_bytes_count > self._output_byte_limit and self._output:
-            oldest_bytes = self._output[0]
-            oldest_bytes_count = len(oldest_bytes)
-            if self._output_bytes_count - oldest_bytes_count < self._output_byte_limit:
-                break
-            self._output.popleft()
-            self._output_bytes_count -= oldest_bytes_count
-
-    def get_output(self) -> tuple[str, bool]:
-        """Get the output.
-
-        Returns:
-            A tuple of the output and a bool to indicate if the output was truncated.
-        """
-        output_bytes = b"".join(self._output)
-
-        def is_continuation(byte_value: int) -> bool:
-            """Check if the given byte is a utf-8 continuation byte.
-
-            Args:
-                byte_value: Ordinal of the byte.
-
-            Returns:
-                `True` if the byte is a continuation, or `False` if it is the start of a character.
-            """
-            return (byte_value & 0b11000000) == 0b10000000
-
-        truncated = self._bytes_read > len(output_bytes)
-        if self._output_byte_limit is not None and len(output_bytes) > self._output_byte_limit:
-            truncated = True
-            output_bytes = output_bytes[len(output_bytes) - self._output_byte_limit :]
-            # Must start on a utf-8 boundary
-            # Discard initial bytes that aren't a utf-8 continuation byte.
-            for offset, byte_value in enumerate(output_bytes):
-                if not is_continuation(byte_value):
-                    if offset:
-                        output_bytes = output_bytes[offset:]
-                    break
-            else:
-                output_bytes = b""  # No complete leading code point fits the bound.
-
-        output = output_bytes.decode("utf-8", "replace")
-        return output, truncated

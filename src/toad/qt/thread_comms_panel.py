@@ -381,6 +381,7 @@ class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QScrollArea,
         context_row.addWidget(self._shadow_button, 0)
         column.addLayout(context_row)
         self.sort = QtRelationshipSort(self)
+        column.addWidget(self.sort)
         self._checks_holder = QWidget(self._body)
         self._checks_holder.setObjectName("toad-thread-comms-checks")
         self._checks_grid = QGridLayout(self._checks_holder)
@@ -444,9 +445,6 @@ class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QScrollArea,
         super().showEvent(event)
         self._relayout_checks()
         self._tree.fit_rows()
-
-    def sidebar_controls(self) -> tuple[QWidget, ...]:
-        return (self.sort,)
 
     def bind(self, view) -> None:
         """Follow ``view``: the head reads its thread again, then apply any cached snapshot

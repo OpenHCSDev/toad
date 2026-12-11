@@ -14,7 +14,7 @@ import shlex
 
 from live_surfaces.terminal import ansi
 from toad.terminal_environment import TerminalEnvironment
-from toad.terminal_execution import Command, TerminalExecution
+from toad.terminal_execution import Command, TerminalExecution, TerminalOutput
 
 
 class TerminalPanelView:
@@ -22,7 +22,7 @@ class TerminalPanelView:
 
     def init_terminal_view(self, checkout: Path) -> None:
         self._checkout: Path = Path(checkout)
-        self._execution: TerminalExecution | None = None
+        self._execution: TerminalOutput | None = None
         self._state: ansi.TerminalState | None = None
         self._write_stdin = None
         self._cols: int = ansi.TerminalState.DEFAULT_WIDTH
@@ -33,7 +33,7 @@ class TerminalPanelView:
         return self._checkout
 
     @property
-    def execution(self) -> TerminalExecution | None:
+    def execution(self) -> TerminalOutput | None:
         return self._execution
 
     def set_checkout(self, checkout: Path) -> bool:
@@ -71,10 +71,17 @@ class TerminalPanelView:
             width=self._cols,
             height=self._rows,
         )
+        await self.start_terminal(execution)
+        self.present_terminal_header(f"{self._checkout.name} · {Path(execution.command.shell).name}")
+
+    async def start_terminal(self, execution: TerminalOutput) -> None:
+        """Attach an existing original operation without choosing its transport again."""
+        if self._execution is not None:
+            return
         self._execution = execution
         execution.attach(self)
         await execution.start()
-        self.present_terminal_header(f"{self._checkout.name} · {Path(execution.command.shell).name}")
+        self.resize_terminal(self._cols, self._rows)
 
     async def restart_shell(self) -> None:
         await self.close_shell()

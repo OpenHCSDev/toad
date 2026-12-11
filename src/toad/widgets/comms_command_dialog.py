@@ -57,6 +57,8 @@ from toad.widgets.acting_button import ConfirmButton, Confirms, DismissButton
 from toad.widgets.checkbox import Checkbox
 from toad.widgets.model_selection import ModelSelection
 from toad.worker_group import WorkerGroup
+from toad.terminal_execution import TerminalOutput
+from toad.widgets.provider_login import ProviderLoginScreen
 
 
 
@@ -239,12 +241,15 @@ class CommandForm(CommandFormCore, Confirms, DismissibleControl, Vertical, actio
         self.form: InlineFormView = InlineFormView.whole(self.state)
 
     @property
-    def provider_processes(self):
-        return self.app.coordination_access.connection.agent_processes
+    def provider_host(self):
+        return self.app.coordination_access.connection
 
     async def run_provider_login(self) -> int:
         with self.app.suspend():
             return run_login()
+
+    async def present_provider_login(self, execution: TerminalOutput) -> int:
+        return await ProviderLoginScreen(self.app.project_dir.path, execution).run(self.app)
 
     def compose(self) -> ComposeResult:
         yield CommandTitle(f"{self.definition.label} — {self.target}", markup=False)

@@ -111,6 +111,7 @@ from agent_comms.ui_model.status import OpenThreadStatus
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from toad.client.agent_processes import AgentProcesses, NoAgentProcesses
+from toad.client.provider_login import ProviderLoginHost, ProviderLoginPresentation
 from toad.client.transcript_reader import CoordinationTranscriptReader
 from toad.client.bus_selection import BusChoice, ProfileArgument, hold_ui_profile, release_ui_grant
 from toad.client.host import CommsHost
@@ -207,7 +208,7 @@ class CurrentObservation(CapturedSource):
         return self.observing
 
 
-class CoreConnection(ABC):
+class CoreConnection(ProviderLoginHost, ABC):
     """The selected Core transport: it owns its route selection and opens its observation."""
 
     helper_start: ClassVar[WorkerStart] = Platform.current().worker_start()
@@ -304,6 +305,10 @@ class RemoteCoreConnection(ProfileArgument, ProcessRemoteCoreAccess, CoreConnect
     UI's interpreter stays free for frames."""
 
     agent_processes: ClassVar[AgentProcesses] = NoAgentProcesses()
+
+    async def connect_provider(self, presentation: ProviderLoginPresentation) -> int:
+        """Core's authenticated connector owns hosted login, never this client's credentials."""
+        return await presentation.run_remote_provider_login(self)
 
     @classmethod
     def startup(cls, arguments: list[str]) -> RemoteCoreConnection:

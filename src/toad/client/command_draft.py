@@ -8,6 +8,7 @@ framework's form or modal and supply the native hooks.
 
 from __future__ import annotations
 
+import asyncio
 from abc import abstractmethod
 from collections.abc import Coroutine
 from dataclasses import dataclass, field as dc_field, fields as draft_fields, make_dataclass
@@ -27,6 +28,8 @@ from python_introspect import FieldLabel
 from python_introspect.choices import LabelledChoices
 from toad.client.commands import CommandRefused
 from toad.client.pending import Applying, ChoicesPreparation, awaited
+from toad.client.provider_login import ProviderLoginHost, ProviderLoginPresentation
+from toad.no_worker import NO_TASK, NoTask
 
 
 @awaited(Applying)
@@ -52,7 +55,7 @@ class CommandText(Multiline):
     """Multiline hint for command text fields. Native editors register for it."""
 
 
-class CommandDraft:
+class CommandDraft(ProviderLoginPresentation):
     """The draft state and algorithms of a command operation form.
 
     A native form composes this with its widgets, calls ``open_draft`` when it is
@@ -69,6 +72,8 @@ class CommandDraft:
     def init_draft(self, definition: TargetAction, target: str,
                    fields: tuple[TargetField, ...], core: CoreAccess) -> None:
         self.definition, self.target, self.core = definition, target, core
+        self._provider_host = self.provider_host
+        self._provider_task: asyncio.Task[int] | NoTask = NO_TASK
         self.choices = {}
         declarations = []
         for parameter in fields:
@@ -88,6 +93,7 @@ class CommandDraft:
         self.update_confirmation()
 
     def close_draft(self) -> None:
+        self._provider_task.cancel()
         self.state.off_resolved_changed(self.draft_changed)
 
     def arguments(self) -> dict[str, object]:
@@ -134,25 +140,30 @@ class CommandDraft:
 
     @property
     @abstractmethod
-    def provider_processes(self):
-        """The current Core connection's authority to run provider sign-in here."""
+    def provider_host(self) -> ProviderLoginHost:
+        """The Core connection that hosts this form's provider sign-in."""
 
-    @abstractmethod
-    async def run_provider_login(self) -> int:
-        """Present the native provider sign-in on this frontend's terminal surface."""
-
-    async def provider_login_elsewhere(self, reason: str) -> int:
-        raise CommandRefused(f"{reason} Connect the provider on the machine running Core.")
+    def check_provider_host(self) -> None:
+        """A login never follows a form onto a different Core connection."""
+        if self.provider_host is not self._provider_host:
+            raise CommandRefused("The provider form's Core connection changed")
 
     async def connect_provider(self) -> None:
-        """Connect through Core's process authority, then refresh choices without author edits."""
-        code = await self.provider_processes.start(
-            self.run_provider_login, self.provider_login_elsewhere,
-        )
-        if code:
-            raise CommandRefused(f"Provider sign-in ended with status {code}")
-        if self.draft_alive():
-            await self.refresh_catalogs(self.arguments())
+        """Use the connection's login host, then refresh choices without author edits."""
+        if not self.draft_alive():
+            raise CommandRefused("The provider form closed")
+        self.check_provider_host()
+        operation = asyncio.create_task(self._provider_host.connect_provider(self))
+        self._provider_task = operation
+        try:
+            code = await operation
+            if code:
+                raise CommandRefused(f"Provider sign-in ended with status {code}")
+            self.check_provider_host()
+            if self.draft_alive():
+                await self.refresh_catalogs(self.arguments())
+        finally:
+            self._provider_task = NO_TASK
 
     def preparation_failed(self, error: BaseException) -> None:
         """A catalog refresh failed; its original error is shown, the choices stay as they were."""

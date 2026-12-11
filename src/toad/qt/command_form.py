@@ -10,7 +10,10 @@ nested event loop, so every other task keeps running while it is up.
 
 from __future__ import annotations
 
-from toad.client.provider_login import NativeProviderLoginCommand
+from toad.client.provider_login import (
+    NativeProviderLoginCommand,
+)
+from toad.terminal_execution import TerminalExecution, TerminalOutput
 from toad.qt.provider_login import QtProviderLoginDialog
 
 import asyncio
@@ -90,14 +93,17 @@ class QtCommandForm(CommandFormCore, QWidget, DismissibleContract, SubmitsContra
         layout.addWidget(buttons)
 
     @property
-    def provider_processes(self):
-        return self.host.coordination_access.connection.agent_processes
+    def provider_host(self):
+        return self.host.coordination_access.connection
 
     async def run_provider_login(self) -> int:
         command = await self.host.preparation.run_thread(
             NativeProviderLoginCommand.prepare, str(self.host.project_dir.path),
         )
-        return await QtProviderLoginDialog(self.host, command).run()
+        return await self.present_provider_login(TerminalExecution(command))
+
+    async def present_provider_login(self, execution: TerminalOutput) -> int:
+        return await QtProviderLoginDialog(self.host, execution).run()
 
     def release_page(self) -> None:
         """The embedding drops this page: close it and let Qt delete it."""
