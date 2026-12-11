@@ -134,6 +134,9 @@ class ChannelPrompt(MentionEditor, MessagePrompt):
 class DraftPrompt(ChannelPrompt):
     """Mention-enabled editing without a conversation or delivery authority."""
 
+    def compose_input_controls(self) -> ComposeResult:
+        return ()
+
     def compose_delivery_controls(self) -> ComposeResult:
         return ()
 
