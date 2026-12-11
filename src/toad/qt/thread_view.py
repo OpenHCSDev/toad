@@ -68,8 +68,8 @@ class DeferredModelPicker(
 class QtThreadView(
     AddressesItsThread,
     ThreadModelPicking,
-    QtConversation,
     ThreadViewNavigation,
+    QtConversation,
     QtBoundViewHost,
     NavigationOwner,
     metaclass=PyQtWidgetMeta,
