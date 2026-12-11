@@ -1227,6 +1227,10 @@ class PanelBody(FillHeight, containers.Vertical):
 class PanelPage(SidebarPanelHost, PanelBody):
     """The original panel and its controls, retained while another entry is selected."""
 
+    def finish(self) -> None:
+        for widget in self.query(SidebarPanelWidget):
+            widget.finish()
+
     def reveal(self):
         menu = self.query_ancestor(PanelMenu)
         menu.picker.value = next(entry for entry, page in menu.pages.items() if page is self)
@@ -1236,7 +1240,7 @@ class PanelPicker(OneRow, FillWidth, widgets.Select):
     """One compact selector over the entries supplied by the viewed object."""
 
 
-class PanelMenu(PanelMenuModel[SideBar.Panel], FillHeight, containers.Vertical):
+class PanelMenu(PanelMenuModel[SideBar.Panel, PanelPage], FillHeight, containers.Vertical):
     """Discover once from the owner; mount each original panel only when selected."""
 
     def __init__(self, entries, navigation: SidebarState, scope: ViewSettingsScope):
@@ -1283,11 +1287,12 @@ class PanelMenu(PanelMenuModel[SideBar.Panel], FillHeight, containers.Vertical):
             return
         if not self.is_attached:
             return
-        selected = self.picker.value
-        self.entries += tuple(entries)
-        with self.prevent(widgets.Select.Changed):
-            self.picker.set_options((entry.title, entry) for entry in self.entries)
-            self.picker.value = selected
+        if not entries:
+            return
+        destination = self.configuration_entry(self.scope.configuration_action_panel())
+        page = await self.mounted_page(destination)
+        await page.mount(*(entry.widget for entry in entries))
+        page.display = self.picker.value is destination
 
     @on(widgets.Select.Changed)
     async def selection_changed(self, event):
@@ -1295,16 +1300,26 @@ class PanelMenu(PanelMenuModel[SideBar.Panel], FillHeight, containers.Vertical):
             event.stop()
             await self.show_panel(event.value)
 
+    async def mounted_page(self, entry) -> PanelPage:
+        new = entry not in self.pages
+        page = self.page(entry)
+        if new:
+            await self.body.mount(page)
+        return page
+
     async def show_panel(self, entry):
         for panel, page in self.pages.items():
             if page.display and panel is not entry:
-                panel.widget.finish()
+                page.finish()
             page.display = panel is entry
             panel.widget.sidebar_visibility_changed()
-        if entry not in self.pages:
-            await self.body.mount(self.page(entry))
+        page = await self.mounted_page(entry)
+        page.display = True
         self.remember_entry(entry)
         entry.widget.sidebar_visibility_changed()
+
+    def entry_panel(self, entry) -> PanelSpec:
+        return entry
 
     def entry_identity(self, entry) -> object:
         return entry.widget.panel_identity
@@ -1316,8 +1331,8 @@ class PanelMenu(PanelMenuModel[SideBar.Panel], FillHeight, containers.Vertical):
         self.picker.value = next(entry for entry in self.entries if entry.widget is widget)
 
     def finish(self):
-        for entry in self.pages:
-            entry.widget.finish()
+        for page in self.pages.values():
+            page.finish()
 
 
 class ThreadSidebar(ThreadSidebarContents[SideBar.Panel], SideBar):

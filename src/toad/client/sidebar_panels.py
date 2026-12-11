@@ -46,7 +46,14 @@ class SettingsPanelMeta:
     panel_identity: ClassVar[object] = "settings"
 
 
-class PanelMenuModel[Entry](LazyPages[Entry, object]):
+class PanelEntries[Entry]:
+    """The declared panel behind a frontend's entry."""
+
+    @abstractmethod
+    def entry_panel(self, entry: Entry) -> PanelSpec: ...
+
+
+class PanelMenuModel[Entry, Page](PanelEntries[Entry], LazyPages[Entry, Page]):
     """A sidebar whose panels are shown one at a time, picked from a list: Textual's
     `PanelMenu` and Qt's `QtPanelMenu` both inherit this. The entries come from the viewed
     object in its order; the pick opens on the entry the sidebar's `SidebarState` last
@@ -62,6 +69,10 @@ class PanelMenuModel[Entry](LazyPages[Entry, object]):
     @abstractmethod
     def entry_identity(self, entry: Entry) -> object:
         """What names this entry across lazy realizations of its panel."""
+
+    def configuration_entry(self, panel: PanelSpec) -> Entry:
+        """Find the existing destination declared for the viewed object's forms."""
+        return next(entry for entry in self.entries if self.entry_panel(entry).id == panel.id)
 
     def initial_entry(self) -> Entry:
         remembered = self.navigation.panel_identity
@@ -95,15 +106,11 @@ class SidebarPanelCollapse(metaclass=AbstractHooksMeta):
         self.panel_state.set_panel_collapsed(self.panel_title, collapsed)
 
 
-class SidebarPanelColumn[Entry](metaclass=AbstractHooksMeta):
+class SidebarPanelColumn[Entry](PanelEntries[Entry], metaclass=AbstractHooksMeta):
     """A sidebar's scrolling column of collapsible panels: Textual's `SidebarViewport` and
     Qt's `QtSidebarPanels` both inherit this. Each entry becomes one collapsible framing its
     panel, opened as the sidebar's `SidebarState` last left it (else as the panel declares);
     an open flex panel takes the column's spare room."""
-
-    @abstractmethod
-    def entry_panel(self, entry: Entry) -> PanelSpec:
-        """The panel spec an entry declares."""
 
     @abstractmethod
     def panel_frame(self, entry: Entry, collapsed: bool):
@@ -122,9 +129,10 @@ class SidebarPanelColumn[Entry](metaclass=AbstractHooksMeta):
 
 
 class ActionPropertiesPanel:
-    """One backend configuration operation as a settings-pane entry: Textual's
-    `ActionProperties` and Qt's `QtActionProperties` both inherit this. The operation's
-    declaration names the entry, and Apply submits through the original guarded writer."""
+    """One Core configuration form embedded in Comms on both frontends.
+
+    Its original declaration supplies the editor; Apply uses the original guarded writer.
+    """
 
     context: object
     definition: object
