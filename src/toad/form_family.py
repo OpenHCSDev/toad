@@ -59,6 +59,7 @@ class LineFieldEditing(LineEditing, FieldEditing):
     def commit(self, text: str) -> None:
         """Send the typed text as the field's value; an unchanged text sends nothing."""
         if text == self.current_text():
+            self.clear_feedback()
             return
         try:
             value = self.read(text)
