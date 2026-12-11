@@ -92,7 +92,7 @@ Tap escape *twice* to exit.
         elif minimum_terminal_width:
             self.state.update_size(width=minimum_terminal_width)
 
-        self.minimum_terminal_width = self.state.width
+        self.minimum_terminal_width = minimum_terminal_width
 
         self.max_window_width = 0
         self._escape_time = monotonic()
@@ -268,32 +268,15 @@ Tap escape *twice* to exit.
         rich_style = visual_style.rich_style
 
         state = self.state
-        buffer = state.scrollback_buffer
-        buffer_offset = 0
-        # If alternate screen is active place it (virtually) at the end
-        if y >= buffer.height and state.alternate_screen:
-            buffer_offset = buffer.height
-            buffer = state.alternate_buffer
-        # Get the folded line, which as a one to one relationship with y
-        try:
-            folded_line_ = buffer.folded_lines[y - buffer_offset]
-            line_no, _, offset, line, updates = folded_line_
-        except IndexError:
+        if y < 0 or y >= state.row_count:
             return Strip.blank(width, rich_style)
-
-        line_record = buffer.lines[line_no]
+        row = state.row(y)
+        line_no, offset, line = row.line_number, row.offset, row.content
         cache_key: tuple | None = (
-            self.state.alternate_screen,
-            y,
-            line_record.updates,
-            updates,
+            id(row.content), y, row.line_updates, row.fold_updates,
         )
 
-        draw_cursor = (
-            not self.hide_cursor
-            and state.show_cursor
-            and buffer.cursor_line == y - buffer_offset
-        )
+        draw_cursor = not self.hide_cursor and row.cursor_column is not None
         if draw_cursor:
             cache_key = None
 
@@ -305,7 +288,7 @@ Tap escape *twice* to exit.
         ):
             strip = strip.crop(x, x + width)
             strip = strip.adjust_cell_length(
-                width, rich_style + line_record.style
+                width, rich_style + row.padding_style
             )
             strip = strip.apply_offsets(x + offset, line_no)
             return strip
@@ -314,11 +297,10 @@ Tap escape *twice* to exit.
         # Textual content. A Strip cache hit does not repeat that work.
         line = Content.from_rich_text(line, self.app.console)
         if draw_cursor:
-            if buffer.cursor_offset >= len(line):
-                line = line.pad_right(buffer.cursor_offset - len(line) + 1)
-            line = line.stylize(
-                self.CURSOR_STYLE, buffer.cursor_offset, buffer.cursor_offset + 1
-            )
+            cursor = row.cursor_column
+            if cursor >= len(line):
+                line = line.pad_right(cursor - len(line) + 1)
+            line = line.stylize(self.CURSOR_STYLE, cursor, cursor + 1)
 
         # Apply selection
         if selection is not None and (select_span := selection.get_span(line_no)):
@@ -340,7 +322,7 @@ Tap escape *twice* to exit.
 
         strip = strip.crop(x, x + width)
         strip = strip.adjust_cell_length(
-            width, rich_style + line_record.style
+            width, rich_style + row.padding_style
         )
         strip = strip.apply_offsets(x + offset, line_no)
 

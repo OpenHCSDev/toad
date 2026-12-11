@@ -6,28 +6,59 @@ from pathlib import Path
 
 from textual import on
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import Horizontal, Vertical
 from textual.events import Show, Unmount
 from textual.widgets import Button, Input, Static
 
+from live_surfaces.terminal.ansi import TerminalDamage
 from toad.client.terminal_panel import TerminalPanelView
+from toad.widgets.terminal import Terminal
 from toad.widgets.side_bar import SidebarPanelWidget
+
+
+class SidebarTerminal(Terminal):
+    """The existing styled terminal renderer, sized by its sidebar's execution owner."""
+
+    def __init__(self, owner: TerminalPanelView) -> None:
+        super().__init__()
+        self.owner = owner
+        self.id = "terminal-screen"
+
+    def resize_process(self, width: int, height: int) -> None:
+        self.owner.resize_terminal(width, height)
 
 
 class TerminalPanel(TerminalPanelView, SidebarPanelWidget, Vertical):
     """Textual right-sidebar interactive PTY shell inheriting shared ``TerminalPanelView``."""
 
+    DEFAULT_CSS = """
+    TerminalPanel {
+        height: 1fr;
+        #terminal-header-bar { height: 1; }
+        #terminal-header { width: 1fr; height: 1; }
+        #terminal-header-bar Button {
+            width: auto;
+            min-width: 0;
+            height: 1;
+            border: none;
+            padding: 0 1;
+        }
+        SidebarTerminal { width: 1fr; height: 1fr; }
+        #terminal-input { height: 3; }
+    }
+    """
+
     def __init__(self, checkout: Path) -> None:
         super().__init__()
         self.init_terminal_view(checkout)
+        self.screen_view = SidebarTerminal(self)
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="terminal-header-bar"):
             yield Static(f"{self.checkout_path.name} · shell", id="terminal-header")
             yield Button("Ctrl+C", id="terminal-interrupt")
             yield Button("Restart", id="terminal-restart")
-        with VerticalScroll(id="terminal-scroll"):
-            yield Static("", id="terminal-screen", markup=False)
+        yield self.screen_view
         yield Input(placeholder="Run command in shell…", id="terminal-input")
 
     @on(Show)
@@ -36,9 +67,8 @@ class TerminalPanel(TerminalPanelView, SidebarPanelWidget, Vertical):
             self.run_worker(self.start_shell(), group="terminal-shell")
 
     @on(Unmount)
-    def _on_unmount(self) -> None:
-        if self.execution is not None:
-            self.run_worker(self.close_shell(), group="terminal-shell")
+    async def _on_unmount(self) -> None:
+        await self.close_shell()
 
     @on(Button.Pressed, "#terminal-interrupt")
     def _on_interrupt(self) -> None:
@@ -58,6 +88,8 @@ class TerminalPanel(TerminalPanelView, SidebarPanelWidget, Vertical):
         if self.is_mounted:
             self.query_one("#terminal-header", Static).update(text)
 
-    def present_terminal_text(self, text: str) -> None:
+    def present_execution(self, damage: TerminalDamage) -> None:
+        self.screen_view.set_state(self._state)
+        self.screen_view.set_write_to_stdin(self.send_input)
         if self.is_mounted:
-            self.query_one("#terminal-screen", Static).update(text)
+            self.screen_view.project_state(damage)

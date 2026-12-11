@@ -15,7 +15,6 @@ from contextlib import AsyncExitStack, suppress
 from dataclasses import dataclass, field
 from io import FileIO
 from collections.abc import Mapping
-from weakref import ref
 
 from acp import schema as protocol
 from agent_comms.execution.child_outcome import (
@@ -28,6 +27,7 @@ from agent_comms.execution.child_process import (
     TerminalChildStdio,
     join_retirement,
 )
+from live_surfaces.subscriptions import SurfaceSubscriptions
 from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
@@ -393,7 +393,7 @@ class ActiveTerminalOperation(TerminalOperation):
         await asyncio.gather(self.task, return_exceptions=True)
 
 
-class TerminalExecution:
+class TerminalExecution(SurfaceSubscriptions):
     """One ANSI/output owner and one acquired operation, independent of views."""
 
     def __init__(
@@ -413,7 +413,6 @@ class TerminalExecution:
         self.operation: TerminalOperation = NewTerminalOperation()
         # An existing ANSI resource retains prefixes and sequential command output.
         self.state = ansi.TerminalState(self.write_stdin, width=width, height=height) if state is None else state
-        self._view = lambda: None
 
     @property
     def command(self):
@@ -425,22 +424,26 @@ class TerminalExecution:
         return ToolState(output, truncated, self.operation.outcome())
 
     def attach(self, terminal):
-        self._view = ref(terminal)
         terminal.set_state(self.state)
         terminal.set_write_to_stdin(self.write_stdin)
-        self.project(ansi.WholeTerminal())
+        self.subscribe(terminal)
+        terminal.present_execution(ansi.WholeTerminal())
 
     def detach(self, terminal=None):
-        if terminal is None or self._view() is terminal:
-            self._view = lambda: None
+        if terminal is None:
+            self.close_subscriptions()
+        else:
+            self.unsubscribe(terminal)
 
     def project(self, damage: ansi.TerminalDamage):
-        if (terminal := self._view()) is not None and terminal.is_attached:
-            terminal.present_execution(damage)
+        for terminal in self.subscribers:
+            if terminal.is_attached:
+                terminal.present_execution(damage)
 
     def update_size(self, width: int, height: int):
         self.state.update_size(width, height)
         self.operation.resize(width, height)
+        self.project(ansi.WholeTerminal())
 
     async def close(self):
         self.detach()

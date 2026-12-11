@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import asyncio
 from PySide6.QtCore import QEvent, QObject, Qt
-from PySide6.QtGui import QFont
+from live_surfaces.terminal.ansi import TerminalDamage, WholeTerminal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QPlainTextEdit,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -24,6 +23,7 @@ from ui_theme.scheme import (
 
 from toad.client.terminal_panel import TerminalPanelView
 from toad.qt.metrics import UiGap
+from toad.qt.terminal_view import QtTerminalView
 from toad.qt.placement import DeferredSidebarPanel
 from toad.thread_sidebar_declarations import TerminalSidebarPanel, ThreadSidebarPanelBody
 
@@ -70,13 +70,9 @@ class QtTerminalPanel(ThreadSidebarPanelBody, TerminalPanelView, QWidget):
         top.addWidget(self.restart_button)
         outer.addLayout(top)
 
-        self.screen_view = QPlainTextEdit(self)
+        self.screen_view = QtTerminalView(app.renderer, self)
         self.screen_view.setObjectName("toad-terminal-screen")
-        self.screen_view.setReadOnly(True)
-        self.screen_view.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
-        mono = QFont("monospace")
-        mono.setStyleHint(QFont.StyleHint.Monospace)
-        self.screen_view.setFont(mono)
+        self.screen_view.resized.connect(self.resize_terminal)
         self.screen_view.installEventFilter(self)
         outer.addWidget(self.screen_view, 1)
 
@@ -122,10 +118,16 @@ class QtTerminalPanel(ThreadSidebarPanelBody, TerminalPanelView, QWidget):
             if self.isVisible() and self.execution is not None:
                 self._spawn(self.restart_shell())
 
+    @property
+    def is_attached(self) -> bool:
+        return self.isVisible()
+
     def showEvent(self, event) -> None:  # noqa: N802 - Qt virtual method name
         super().showEvent(event)
         if self.execution is None:
             self._spawn(self.start_shell())
+        else:
+            self.present_execution(WholeTerminal())
 
     def _send_line(self) -> None:
         text = self.command_input.text()
@@ -152,12 +154,9 @@ class QtTerminalPanel(ThreadSidebarPanelBody, TerminalPanelView, QWidget):
     def present_terminal_header(self, text: str) -> None:
         self.header_label.setText(text)
 
-    def present_terminal_text(self, text: str) -> None:
-        bar = self.screen_view.verticalScrollBar()
-        at_bottom = bar.value() >= bar.maximum() - 4
-        self.screen_view.setPlainText(text)
-        if at_bottom:
-            bar.setValue(bar.maximum())
+    def present_execution(self, damage: TerminalDamage) -> None:
+        self.screen_view.set_state(self._state)
+        self.screen_view.project_state(damage)
 
 
 class TerminalPanelDeferredSidebarPanel(DeferredSidebarPanel):

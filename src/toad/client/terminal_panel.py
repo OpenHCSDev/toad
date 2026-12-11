@@ -7,7 +7,7 @@ live in one shared owner with zero frontend duplication.
 
 from __future__ import annotations
 
-import asyncio
+from abc import abstractmethod
 import os
 from pathlib import Path
 import shlex
@@ -25,13 +25,8 @@ class TerminalPanelView:
         self._execution: TerminalExecution | None = None
         self._state: ansi.TerminalState | None = None
         self._write_stdin = None
-        self._attached: bool = False
         self._cols: int = 80
         self._rows: int = 24
-
-    @property
-    def is_attached(self) -> bool:
-        return self._attached
 
     @property
     def checkout_path(self) -> Path:
@@ -54,19 +49,9 @@ class TerminalPanelView:
     def set_write_to_stdin(self, writer) -> None:
         self._write_stdin = writer
 
+    @abstractmethod
     def present_execution(self, damage: ansi.TerminalDamage) -> None:
-        del damage
-        self.present_terminal_text(self.rendered_text())
-
-    def rendered_text(self) -> str:
-        """Flatten scrollback + active ANSI screen lines into plain terminal text."""
-        if self._state is None:
-            return ""
-        lines: list[str] = [line.content.plain for line in self._state.scrollback_buffer.lines]
-        lines.extend(line.content.plain for line in self._state.buffer.lines)
-        while lines and not lines[-1].strip():
-            lines.pop()
-        return "\n".join(lines)
+        """Schedule the native viewport using shared styled rows and document damage."""
 
     def make_shell_command(self) -> Command:
         shell = TerminalEnvironment.login_shell(os.environ)
@@ -81,7 +66,6 @@ class TerminalPanelView:
     async def start_shell(self) -> None:
         if self._execution is not None:
             return
-        self._attached = True
         execution = TerminalExecution(
             self.make_shell_command(),
             width=self._cols,
@@ -97,7 +81,6 @@ class TerminalPanelView:
         await self.start_shell()
 
     async def close_shell(self) -> None:
-        self._attached = False
         execution, self._execution = self._execution, None
         self._write_stdin = None
         if execution is not None:
@@ -120,6 +103,3 @@ class TerminalPanelView:
 
     def present_terminal_header(self, text: str) -> None:
         """Render the checkout/shell status header in the concrete frontend widget."""
-
-    def present_terminal_text(self, text: str) -> None:
-        """Render updated terminal output in the concrete frontend widget."""
