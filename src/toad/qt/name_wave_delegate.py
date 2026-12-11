@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import ceil
 
 from pyqt_reactive.widgets.shared.list_item_delegate import MultilinePreviewItemDelegate
 from pyqt_reactive.widgets.shared.list_item_text_rendering import PreparedTextLayout
-from PySide6.QtCore import QModelIndex, QPointF, QRect, Qt
+from PySide6.QtCore import QModelIndex, QPointF, QRect, QSize, Qt
 from PySide6.QtGui import (
     QColor,
     QCursor,
     QFont,
+    QFontMetricsF,
     QImage,
     QPainter,
     QTextCharFormat,
@@ -134,7 +136,8 @@ OUTSIDE_COLD_PAINT = OutsideColdPaint(False)
 class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
     """The sidebar's row delegate: a line whose thread works (`SidebarItem.wave_span`) draws
     its title bold with the band's cells in the accent, as Textual's `ViewLabel` paints its
-    first row. Other lines draw as pyqt-reactive prepares them.
+    first row. Title and detail rows share the UI font's line spacing even when symbols
+    select a fallback font.
 
     A frame of the wave changes which characters are in the accent and nothing else: the bold
     title (`bold_titled`) and each accent band position (`baked_band_layout`) are laid out once
@@ -368,6 +371,31 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
             painter.restore()
         else:
             painter.drawImage(frame.left(), frame.top(), image)
+
+    def _laid_out_text(
+        self, option: QStyleOptionViewItem, index: QModelIndex, selected: bool, width: int | None
+    ) -> PreparedTextLayout:
+        """Sidebar lines use their base font's line spacing, not a fallback glyph's box.
+
+        A channel's symbols may select an emoji/symbol font while a thread's detail stays
+        in the UI font. Those fallback metrics must not turn the channel into a tall card.
+        Align both to the UI baseline and keep the same spacing for every text line.
+        The inherited row cache retains this result; animation does no extra layout.
+        """
+        prepared = super()._laid_out_text(option, index, selected, width)
+        paragraphs = []
+        y = 0.0
+        for source in prepared.paragraphs:
+            paragraph = self.clone_layout(source)
+            metrics = QFontMetricsF(paragraph.font())
+            for number in range(paragraph.lineCount()):
+                line = paragraph.lineAt(number)
+                line.setPosition(QPointF(line.x(), y + metrics.ascent() - line.ascent()))
+                y += metrics.lineSpacing()
+            paragraphs.append(paragraph)
+        return PreparedTextLayout(
+            tuple(paragraphs), QSize(prepared.size.width(), ceil(y)), prepared.line_guides
+        )
 
     def sizeHint(self, option: QStyleOptionViewItem, index):  # type: ignore[override]
         """Wave bolding and accent-band format ranges preserve `prepared.size`, so sizeHint
