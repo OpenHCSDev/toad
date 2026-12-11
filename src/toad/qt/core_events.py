@@ -9,7 +9,7 @@ from functools import partial
 from formbridge.publications import Subscription
 from pyqt_reactive.services.publication_delivery import QtDeliveryReceiver
 
-from toad.app_node import AppScoped
+from toad.client.application import ClientApplication
 from toad.client.connection import CoordinationAccess
 from toad.client.subscribers import CallbackSubscription, CoreObserverDispatch
 from toad.core.link_context_changed import CoreEvent, Publication
@@ -29,16 +29,17 @@ class QtPublication(Publication):
         await receiver.dispatch(self.event, message)
 
 
-class QtCoreObserver(QtDeliveryReceiver, CoreObserverDispatch, AppScoped):
+class QtCoreObserver(QtDeliveryReceiver, CoreObserverDispatch):
     """A Qt view's Core subscriptions, each callback consumed after the one before it.
 
     The handler dispatch chassis (``@handles``, ``consumed_core_events``, the default
     ``consume_handlers`` loop) comes from the shared `CoreObserverDispatch`; delivery
-    into Qt's loop stays here through `QtDeliveryReceiver.deliver`. `AppScoped` declares
-    ``self.app: ToadApp`` so every Qt widget inheriting `QtCoreObserver` (`ThreadStrip`,
-    `QtGoalBar`, ...) carries the same application-refinement type ``ToadNode`` gives
-    Textual widgets, without re-declaring it per subclass.
+    into Qt's loop stays here through `QtDeliveryReceiver.deliver`. The application
+    reference is supplied by the Qt view; Textual gets its reference from its native
+    DOMNode property instead of this writable annotation.
     """
+
+    app: ClientApplication
 
     @property
     def coordination(self) -> CoordinationAccess:

@@ -117,6 +117,14 @@ class QtSettingVisibility(SettingVisible, SettingsReading):
 class QtStatusLine(QtSettingVisibility, ElidedLine, setting="ui.status_line", metaclass=PyQtWidgetMeta):
     """The info bar's status, right-aligned in the secondary ink, as Textual's `StatusLine`."""
 
+    def show_setting(self, visible: bool) -> None:
+        super().show_setting(visible)
+        self._info_bar.sync_visibility()
+
+    @property
+    def has_setting_content(self) -> bool:
+        return bool(self.text().strip())
+
     def __init__(self, scope, renderer: QtLineRenderer, info_bar: QtInfoBar) -> None:
         super().__init__()
         self.configuration_scope = scope
@@ -129,7 +137,7 @@ class QtStatusLine(QtSettingVisibility, ElidedLine, setting="ui.status_line", me
         text = str(status)
         self.setText(text)
         self.setToolTip(text)
-        self._info_bar.sync_visibility()
+        self.apply_setting_visibility()
 
     def mousePressEvent(self, event) -> None:  # noqa: N802
         """The status names the thread's model; a click opens its picker, as Textual's info
@@ -169,8 +177,12 @@ class QtEditingModeBadge(EditingModeBadge, QLabel, metaclass=PyQtWidgetMeta):
 
 
 class QtInfoBar(QtSettingVisibility, QWidget, setting="ui.info_bar", metaclass=PyQtWidgetMeta):
-    """Under the prompt frame: the composer's directory (a CLI thread's) and status line. Always present while the setting is
-    on, so the history never moves for content that appears in it (QtQueueHint)."""
+    """Under the prompt frame: directory, status and queue hint when they have content.
+    An enabled but empty bar gives its room back to history."""
+
+    @property
+    def has_setting_content(self) -> bool:
+        return not self.row_layout.isEmpty()
 
     def __init__(self, scope, renderer: QtLineRenderer, parent: QWidget) -> None:
         # Parented at construction: a parentless widget shown is a top-level window with its
@@ -182,7 +194,7 @@ class QtInfoBar(QtSettingVisibility, QWidget, setting="ui.info_bar", metaclass=P
         renderer.themed(self.path, lambda: self.path.setStyleSheet(f"color: {renderer.theme(SecondaryColour)}"))
         self.path.hide()
         self.status = QtStatusLine(scope, renderer, self)
-        layout = QHBoxLayout(self)
+        self.row_layout = layout = QHBoxLayout(self)
         layout.setContentsMargins(UiGap.frame, 0, UiGap.frame, UiGap.tight)
         layout.setSpacing(UiGap.loose)
         layout.addWidget(self.path, 1)
