@@ -728,7 +728,7 @@ class DeferredFilePickers(
         return next(iter(cls.members_with(cls)))
 
 
-class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContract, QWidget, metaclass=PyQtWidgetMeta):
+class DraftComposer(InputBox, MentionEditor, DismissibleContract, QWidget, metaclass=PyQtWidgetMeta):
     """Mention-enabled editing without a conversation or delivery authority, Textual's
     `DraftPrompt` drawn natively: the offer list over the framed editor, the keys that move
     through and take an offer, and under it why a paste did not go. Enter hands what is typed
@@ -743,6 +743,7 @@ class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContrac
     action_methods: ClassVar[tuple[tuple[type[PromptAction | MessageAction], Callable[..., None]], ...]]
 
     def __init__(self, host: DraftComposerHost, renderer: QtLineRenderer, placeholder: str) -> None:
+        self._frame_ready = False
         super().__init__()
         self.host, self.renderer = host, renderer
         # The composer's area is its own surface (`area_tone`), as Textual's prompt area is.
@@ -1065,7 +1066,6 @@ class DraftComposer(InputBox, MentionEditor, SubmitsContract, DismissibleContrac
             self._last_frame_width = width
             self._schedule_fit_height()
 
-    _frame_ready: bool = False
 
     def changeEvent(self, event: QEvent) -> None:  # type: ignore[override]
         """Refit box margins, floating buttons and height when the app text scale changes."""

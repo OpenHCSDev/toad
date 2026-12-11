@@ -16,6 +16,7 @@ from typing import ClassVar
 from agent_comms.messaging.message_files import FileUpload
 from agent_comms.nominal.declared_family import DeclaredFamily
 from metaclass_registry import AbstractHooksMeta
+from toad.widget_contracts import SubmitsContract
 from ui_theme.scheme import (
     ForegroundColour,
     InputToneColour,
@@ -111,7 +112,7 @@ class ComposerTail:
     row: int
 
 
-class InputBox(metaclass=AbstractHooksMeta):
+class InputBox(SubmitsContract, metaclass=AbstractHooksMeta):
     """The box a prompt is typed into, whether or not it delivers what is typed: the settings
     it reads, its tones, how many lines it shows before it scrolls, and the glyph that leads
     it. Every composer has one, and so does a draft (Textual's `DraftPrompt`, Qt's
@@ -131,10 +132,6 @@ class InputBox(metaclass=AbstractHooksMeta):
     input_tone: ClassVar[type[ThemeColour]] = InputToneColour
     text_colour: ClassVar[type[ThemeColour]] = ForegroundColour
     placeholder_colour: ClassVar[type[ThemeColour]] = InputPlaceholderToneColour
-
-    @abstractmethod
-    def submit(self) -> None:
-        """The native input trigger hands the current edit to its existing submission path."""
 
     @staticmethod
     def trailing_controls(

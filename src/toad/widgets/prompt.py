@@ -693,6 +693,14 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
     model_history_scope = var("")
     status: var[str | Content | RichText] = var("")
 
+    def sync_input_controls(self) -> None:
+        """Refresh mounted native controls from their existing shared owners."""
+        for button in self.query(PrimaryInputButton):
+            button.sync_action()
+        for button in self.query(AttachInputButton):
+            button.sync_availability()
+        self.query_one(TextPrompt).refresh(layout=True)
+
     def compose_input_controls(self) -> ComposeResult:
         yield PrimaryInputButton(self)
 
@@ -934,8 +942,7 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
     def sync_turn(self) -> None:
         if not self.is_mounted:
             return
-        for button in self.query(PrimaryInputButton):
-            button.sync_action()
+        self.sync_input_controls()
         editor = self.prompt_text_area
         self.query_one(DeliveryControls).show(self.shows_delivery_preview and SubmitNowAction().available(editor))
         editor.refresh_bindings()
@@ -952,6 +959,7 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
     def on_mount(self) -> None:
         self.sync_configuration()
         self.sync_session()
+        self.sync_input_controls()
         self.call_after_refresh(self.sync_queue)
 
     def _update_queue_summary(self) -> None:
@@ -1091,8 +1099,7 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
     @on(TextArea.Changed)
     def on_text_area_changed(self, event: TextArea.Changed) -> None:
         self.update_prompt()
-        for button in self.query(PrimaryInputButton):
-            button.sync_action()
+        self.sync_input_controls()
 
     @on(Question.Answer)
     def on_question_answer(self, event: Question.Answer) -> None:
@@ -1197,8 +1204,7 @@ class MessagePrompt(MessagePromptComposer, Prompt):
     def show_files_offered(self) -> None:
         """Attach's key is offered (`AttachFileAction.available`) only while the bus takes files."""
         self.refresh_bindings()
-        for button in self.query(AttachInputButton):
-            button.sync_availability()
+        self.sync_input_controls()
 
     def sync_configuration(self) -> None:
         pass

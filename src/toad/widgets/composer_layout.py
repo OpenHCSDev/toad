@@ -23,7 +23,6 @@ class PrimaryInputButton(ComposerPrimaryView, Activates, PointerCursor, SidePadd
     def __init__(self, composer: PromptComposer) -> None:
         self.composer = composer
         super().__init__("", markup=False)
-        self.sync_action()
 
     def sync_action(self) -> None:
         self.composer.primary_action.present(self)
@@ -39,7 +38,6 @@ class AttachInputButton(Activates, PointerCursor, SidePadding, AutoWidth, OneRow
         self.composer = composer
         super().__init__(AttachFileAction.glyph, markup=False)
         self.tooltip = AttachFileAction.title
-        self.sync_availability()
 
     def sync_availability(self) -> None:
         self.display = self.composer.takes_files
