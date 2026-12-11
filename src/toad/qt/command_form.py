@@ -40,6 +40,7 @@ from toad.widget_contracts import DismissibleContract, SubmitsContract
 from toad.qt.presented_window import PresentedWindow
 from toad.no_worker import UnitFuture
 from toad.qt.scrolled_page import QtScrolledPage
+from toad.window_sizing import WindowSizingSettings
 
 
 class QtCommandForm(CommandFormCore, QWidget, DismissibleContract, SubmitsContract,
@@ -80,6 +81,14 @@ class QtCommandForm(CommandFormCore, QWidget, DismissibleContract, SubmitsContra
         self.apply_button.clicked.connect(self.apply)
         buttons.rejected.connect(self.dismiss_control)
         layout = QVBoxLayout(self)
+        sizing = WindowSizingSettings.live()
+        metrics = self.fontMetrics()
+        horizontal_padding = sizing.form_padding_columns * metrics.averageCharWidth()
+        vertical_padding = sizing.form_padding_rows * metrics.height()
+        layout.setContentsMargins(horizontal_padding, vertical_padding,
+                                  horizontal_padding, vertical_padding)
+        for button in buttons.buttons():
+            button.setMinimumWidth(sizing.form_button_min_width * metrics.averageCharWidth())
         layout.addWidget(title)
         layout.addWidget(scroll, 1)
         layout.addWidget(self.confirmation_text)

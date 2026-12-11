@@ -10,7 +10,7 @@ its toolkit base, so a width class with no member in a frontend fails there, not
 
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import ClassVar, Self
 
 from agent_comms.nominal.declared_family import DeclaredFamily
 
@@ -23,7 +23,7 @@ class WindowPresentation(DeclaredFamily, declared_name=None):
     width: ClassVar[ScreenWidth]
 
     @classmethod
-    def for_width(cls, width: ScreenWidth) -> type[WindowPresentation]:
+    def for_width(cls, width: ScreenWidth) -> type[Self]:
         """The member of this (toolkit's) family that lays a window out at `width`."""
         concrete = [member for member in cls.members_with(cls) if member.width is width]
         if len(concrete) != 1:

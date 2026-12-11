@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt
 from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QLabel, QLayout, QToolButton, QWidget
 
 from toad.qt.menu import QtMenu
@@ -26,6 +26,7 @@ from toad.qt.metrics import UiGap
 from toad.qt.tap_flash import QtTextButton
 from toad.screen_width import ScreenWidth
 from toad.window_presentation import BesideApp, FillsApp, WindowPresentation
+from toad.window_sizing import WindowSizingSettings
 
 def window_width(host: QWidget) -> ScreenWidth:
     """The width class of the window `host`: its width in columns of its font's text."""
@@ -57,7 +58,7 @@ class QtWindowPresentation(WindowPresentation):
 
     @classmethod
     @abstractmethod
-    def place(cls, window: QWidget, host: QWidget) -> None:
+    def place(cls, window: PresentedWindow, host: QWidget) -> None:
         """Size and place `window`; also run when the app window resizes or turns while it shows."""
 
 
@@ -79,12 +80,11 @@ class FilledWindow(QtWindowPresentation, FillsApp):
 
 
 class FloatingWindow(QtWindowPresentation, BesideApp):
-    """A desktop dialog centred over the app: at least half the app window wide and seven
-    tenths as tall (more when its own size or its layout asks for more), never past its screen
-    less the system's bars. Settings once floated at its layout's 228x165 hint over the chat."""
+    """A desktop dialog centred over the app, bounded by the screen less its bars.
 
-    least_width = 1 / 2
-    least_height = 7 / 10
+    Each window supplies its preferred size: roomy windows retain their working
+    space; content-sized windows fit their form instead.
+    """
 
     @classmethod
     def window_flags(cls) -> Qt.WindowType:
@@ -95,16 +95,19 @@ class FloatingWindow(QtWindowPresentation, BesideApp):
         return False
 
     @classmethod
-    def place(cls, window: QWidget, host: QWidget) -> None:
+    def place(cls, window: PresentedWindow, host: QWidget) -> None:
         # The window's client area, inside the screen less its bars and the window's frame (as
         # thick as the app window's own).
         frame, inside = host.frameGeometry(), host.geometry()
         available = host.screen().availableGeometry().adjusted(
             inside.left() - frame.left(), inside.top() - frame.top(),
             inside.right() - frame.right(), inside.bottom() - frame.bottom())
-        hint = window.sizeHint()
-        width = min(available.width(), max(window.width(), hint.width(), int(host.width() * cls.least_width)))
-        height = min(available.height(), max(window.height(), hint.height(), int(host.height() * cls.least_height)))
+        settings = WindowSizingSettings.live()
+        roomy = QSize(int(host.width() * settings.floating_min_width),
+                      int(host.height() * settings.floating_min_height))
+        preferred = window.floating_size(host, roomy)
+        width = min(available.width(), preferred.width())
+        height = min(available.height(), preferred.height())
         placed = QRect(0, 0, width, height)
         placed.moveCenter(QRect(host.mapToGlobal(QPoint(0, 0)), host.size()).center())
         placed.moveLeft(max(available.left(), min(placed.left(), available.right() + 1 - width)))
@@ -133,6 +136,10 @@ class PresentedWindow:
         # `window` (the shared contract Textual also answers), shadowing the Qt method.
         return QWidget.window(parent)
 
+    def floating_size(self, host: QWidget, roomy: QSize) -> QSize:
+        """Keep a roomy window's own working size and its layout's minimum."""
+        return self.size().expandedTo(self.sizeHint()).expandedTo(roomy)
+
     def page_header(self) -> QWidget:
         """The ← header a filled window shows above its content, built the first time."""
         if self._page_header is None:
@@ -156,10 +163,14 @@ class PresentedWindow:
             self._page_header = header
         return self._page_header
 
+    def present_over(self, host: QWidget) -> None:
+        """Select the presentation again when the parent changes width class."""
+        self._presentation = QtWindowPresentation.for_width(window_width(host))
+        self._presentation.present(self, host)
+
     def setVisible(self, visible: bool) -> None:  # noqa: N802 (Qt override)
         if visible and not self.isVisible():
             host = self.presentation_host()
-            presentation = QtWindowPresentation.for_width(window_width(host))
             if self._presentation_host is not host:
                 host.installEventFilter(self)
                 self._presentation_host = host
@@ -167,8 +178,7 @@ class PresentedWindow:
                 # this window lists in it, inside this window (`QtMenuChoice`).
                 host_menu = QtMenu.of(host)
                 QtMenu(self, host_menu.renderer, host_menu.clock)
-            self._presentation = presentation
-            presentation.present(self, host)
+            self.present_over(host)
         super().setVisible(visible)
 
     def position_on_show(self) -> None:
@@ -189,7 +199,8 @@ class PresentedWindow:
         """The app window resized or turned while this window shows: place it again.
         Dialogs exposing `filter_list_controls()` also route Up/Down/Escape from their input."""
         if self._presentation is not None and self._follows_host_geometry(watched, event):
-            self._presentation.place(self, watched)
+            self.present_over(self.presentation_host())
+            super().setVisible(True)
         controls = self.filter_list_controls()
         if controls is not None and watched is controls[0] and event.type() == QEvent.Type.KeyPress:
             results = controls[1]
@@ -212,3 +223,15 @@ class PresentedWindow:
             self.close()
             return
         super().keyPressEvent(event)
+
+
+class ContentSizedWindow(PresentedWindow):
+    """A command form fits its content and parent instead of taking workspace space."""
+
+    def floating_size(self, host: QWidget, roomy: QSize) -> QSize:
+        settings = WindowSizingSettings.live()
+        width = int(self.fontMetrics().averageCharWidth() * settings.form_width_columns)
+        preferred = self.sizeHint().expandedTo(QSize(width, 0))
+        bounds = QSize(int(host.width() * settings.form_max_width),
+                       int(host.height() * settings.form_max_height))
+        return preferred.boundedTo(bounds)
