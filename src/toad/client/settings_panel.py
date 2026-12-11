@@ -306,7 +306,10 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing):
             return
         if not self.settings_panel_alive() or self._chain is None:
             return
+        sources_changed = self._chain.projection.rule_sources != projection.rule_sources
         self._chain.apply_projection(projection)
+        if sources_changed:
+            self.agent_settings_changed()
 
     def close_agent_settings_chain(self) -> None:
         if self._chain is not None:
