@@ -26,7 +26,14 @@ from toad.client.connection import Observing
 ResultT = TypeVar("ResultT")
 
 
+@dataclass(frozen=True)
 class NavigationRequest(ABC, Generic[ResultT]):
+    observed: Observing
+
+    async def prepare(self) -> None:
+        """Acquire the complete scope cut before constructing any configured view."""
+        (await self.observed.access.current_sidebar()).require_snapshot()
+
     @abstractmethod
     def read(self) -> ResultT:
         """Resolve authoritative metadata on a reader thread."""
@@ -41,7 +48,6 @@ class CommsNavigation:
 
 @dataclass(frozen=True)
 class CommsNavigationRequest(NavigationRequest[CommsNavigation]):
-    observed: Observing
     project_path: Checkout
     route: HistoryRouted
 
@@ -125,7 +131,6 @@ class ExistingThreadNavigation(ThreadNavigation):
 class ThreadNavigationRequest(NavigationRequest[ThreadNavigation]):
     """Open a thread from what the observed Core answers: its root and its registry."""
 
-    observed: Observing
     target: str
     project: Checkout
     open_threads: tuple[OpenThread, ...]
@@ -255,8 +260,11 @@ class NavigationReader:
         self._generation += 1
 
     async def read(self, request: NavigationRequest[ResultT]) -> ResultT | None:
+        if self._closed:
+            return None
         self.invalidate()
         generation = self._generation
+        await request.prepare()
         await self._slots.acquire()
         if self._closed or generation != self._generation:
             self._slots.release()

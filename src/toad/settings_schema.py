@@ -8,7 +8,7 @@ from agent_comms.messaging.display_order import CreatedThreadSort, ThreadSort
 from agent_comms.nominal.field_codec import WireName
 from agent_comms.registry.agent_settings_wire import (
     AgentSettingsScope,
-    ChannelSettingsScope,
+    ChannelViewSettingsScope,
     ProjectSettingsScope,
 )
 from annotated_types import Ge, Le, MinLen
@@ -277,7 +277,7 @@ class NotificationsSettings(SettingsDeclaration):
 
 
 @dataclass(frozen=True)
-class ChannelListSettings(SettingsDeclaration, scopes=(ProjectSettingsScope, ChannelSettingsScope)):
+class ChannelListSettings(SettingsDeclaration, scopes=(ProjectSettingsScope, ChannelViewSettingsScope)):
     """Which threads a channel lists. The channel list's menu sets them for every channel; a
     channel's own menu, or its Settings page, sets them for that channel alone."""
 
