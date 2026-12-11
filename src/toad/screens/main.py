@@ -11,10 +11,10 @@ from typing import Literal
 from agent_comms.coordination.errors import DMScopeChanged, Refused
 from agent_comms.execution.acp_extension import CoordinationChangedUpdate
 from agent_comms.execution.transcript_sources import TranscriptCursor
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.agent_settings_wire import SettingsScopeContext
+from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import handles
 from formbridge.key_declarations import TextEntryMode
 from textual import getters, on

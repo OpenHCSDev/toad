@@ -14,10 +14,10 @@ from collections.abc import Callable
 from functools import partial
 
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_presentation import EnsuringSessionLoadPlan
 
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.agent_binding import NoAgentConnection
 from toad.shell_slot import NoShell, ShellSlot
 from toad.core import events as core_events

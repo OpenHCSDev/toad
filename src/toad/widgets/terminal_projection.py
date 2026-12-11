@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from live_surfaces.terminal.ansi import BufferRepaint, TerminalDamage, TerminalRepaint
 from textual.geometry import Region, Size
 
-from toad.ansi import BufferRepaint, TerminalDamage, TerminalRepaint
 
 
 @dataclass(frozen=True)

@@ -17,7 +17,6 @@ from functools import partial
 from pathlib import Path
 
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
-from agent_comms.nominal.declared_family import DeclaredFamily, ModuleMembers
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -27,6 +26,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from metaclass_registry.declared_family import DeclaredFamily, ModuleMembers
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from ui_theme.scheme import FloatHoverToneColour, MutedColour
 

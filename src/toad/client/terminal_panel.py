@@ -12,7 +12,7 @@ import os
 from pathlib import Path
 import shlex
 
-from toad import ansi
+from live_surfaces.terminal import ansi
 from toad.terminal_environment import TerminalEnvironment
 from toad.terminal_execution import Command, TerminalExecution
 

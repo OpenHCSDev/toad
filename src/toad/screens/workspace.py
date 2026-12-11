@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from functools import cached_property
 from pathlib import Path
 
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
 from textual.containers import Container
 from textual.document._editing import EditingMode
 from textual.box_model import DEFAULT_LAYER

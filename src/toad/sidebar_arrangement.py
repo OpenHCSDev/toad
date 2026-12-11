@@ -6,8 +6,8 @@ from dataclasses import dataclass, replace
 from operator import attrgetter
 from typing import ClassVar, Protocol
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 from metaclass_registry import AbstractHooksMeta
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.geometry import Region, Size, Spacing
 from toad.client.sidebar_panels import PanelSpec
 from toad.sidebar_placement import (

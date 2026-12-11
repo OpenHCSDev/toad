@@ -8,7 +8,6 @@ from dataclasses import dataclass, field, replace
 from typing import Generic, TypeVar, cast
 
 from agent_comms.coordination.errors import Refused
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.agent_settings_wire import SettingsScopeContext
 from agent_comms.registry.thread_presentation import ExistingSessionLoadPlan
@@ -16,6 +15,7 @@ from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.threads import ConversationPreparation, Thread
 from agent_comms.projects.checkouts import Checkout
 
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.client.agent_processes import AgentProcesses
 from toad.client.conversation import CommsViewKey
 from toad.client.referenced_core import LIVE_REGISTRY_READ, RegistryRead

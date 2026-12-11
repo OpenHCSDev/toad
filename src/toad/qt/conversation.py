@@ -19,8 +19,8 @@ from collections.abc import Callable
 from functools import partial
 
 import shiboken6
+from metaclass_registry.declared_family import DeclaredFamily
 from textual.content import Content
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import ReportedError
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_presentation import NoThreadPresentation, ThreadPresentation

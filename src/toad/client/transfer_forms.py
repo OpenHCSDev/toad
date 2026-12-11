@@ -20,11 +20,11 @@ from agent_comms.messaging.exporting import (
     WireExportFormat,
     WireExportScope,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_results import ImportDirectory
 from agent_comms.registry.thread_text import ExpectedSession
 from formbridge.forms.declared_fields import DeclaredField, DeclaredViews
+from metaclass_registry.declared_family import DeclaredFamily
 from objectstate import DottedFieldPath, ObjectState
 from python_introspect import FieldLabel
 from python_introspect.choices import LabelledChoices

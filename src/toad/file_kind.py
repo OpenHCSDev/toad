@@ -8,7 +8,7 @@ preview library.
 """
 from pathlib import Path
 
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
 
 
 class FileKind(DeclaredFamily, affix='FileKind'):

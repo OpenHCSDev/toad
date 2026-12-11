@@ -22,7 +22,7 @@ from textual._paint_state import PaintState
 from textual.strip import Strip
 from textual.timer import Timer
 
-from toad import ansi
+from live_surfaces.terminal import ansi
 
 
 # Time required to double tab escape

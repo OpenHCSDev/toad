@@ -1,5 +1,6 @@
 """Logical session membership; Textual owns only the persistent native frame."""
 
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.screens.welcome import WelcomeScreen
 from toad.screens.workspace import SessionHost, WorkspaceScreen
 from abc import ABC, abstractmethod
@@ -7,7 +8,6 @@ from dataclasses import dataclass
 from collections.abc import Callable
 from pathlib import Path
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 from toad.client.connection import Observing
 from toad.comms_host import CommsHost
 from toad.session_host import NavigationHost, WorkspaceViews

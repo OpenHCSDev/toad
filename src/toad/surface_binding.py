@@ -3,7 +3,7 @@
 from abc import abstractmethod
 from weakref import ref
 
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch
 from toad.core import events as core_events
 from formbridge.publications import Subscription

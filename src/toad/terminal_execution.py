@@ -28,10 +28,10 @@ from agent_comms.execution.child_process import (
     TerminalChildStdio,
     join_retirement,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
-from toad import ansi
+from live_surfaces.terminal import ansi
 from toad.shell_read import shell_read
 from toad.terminal_environment import TerminalEnvironment
 

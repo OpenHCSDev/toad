@@ -11,7 +11,6 @@ from agent_comms.messaging.channel_targets import ChannelSelection, CommandTarge
 from agent_comms.messaging.channel_targets import ChannelTarget as CoreChannelTarget
 from agent_comms.messaging.channel_targets import ThreadTarget as CoreThreadTarget
 from agent_comms.messaging.display_references import ThreadNames
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.registry.agent_settings_wire import (
     AgentOnlySettingsScope,
     AgentSettingsScope,
@@ -22,6 +21,7 @@ from agent_comms.registry.agent_settings_wire import (
 )
 from agent_comms.registry.thread_identity import ThreadIncarnation
 
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.client.connection import Observing
 from toad.client.sidebar_thread_identity import SidebarThreadIdentity
 from toad.client.referenced_core import LIVE_REGISTRY_READ, PrefetchedRegistryRead, RegistryRead

@@ -5,9 +5,9 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from functools import cached_property
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.transport.tools.sidebar import CommsRetiredViewsTool
+from metaclass_registry.declared_family import DeclaredFamily
 
 
 class TabTargetGone(Exception):

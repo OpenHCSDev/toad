@@ -1,6 +1,6 @@
 """A long ANSI stream with screen switches keeps only the screen's lines and the text it drew."""
 
-from toad.ansi import TerminalState
+from live_surfaces.terminal.ansi import TerminalState
 
 
 async def test_streamed_ansi_stays_within_the_screen_and_keeps_its_text():

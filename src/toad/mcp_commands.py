@@ -5,10 +5,10 @@ from __future__ import annotations
 from abc import abstractmethod
 from dataclasses import dataclass
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.planning.command import Command
 
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.constants import POSIX_PLATFORM
 from toad.mcp_declarations import Declaration, Inventory
 

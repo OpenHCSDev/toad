@@ -30,7 +30,6 @@ from agent_comms.messaging.display_references import (
 )
 from agent_comms.messaging.mentions import MentionCandidate
 from agent_comms.messaging.message_page import MessagePage, PageBounds
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.transport.tools.sidebar import (
     CommsChannelTool,
@@ -39,6 +38,7 @@ from agent_comms.transport.tools.sidebar import (
 )
 from agent_comms.ui_model.sidebar import SidebarObservation
 
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.client.submission import MessageDestination
 from toad.client.conversation_capabilities import (
     ConversationActivity,

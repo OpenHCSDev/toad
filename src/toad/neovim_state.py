@@ -6,8 +6,8 @@ from dataclasses import dataclass, field
 from typing import ClassVar, Self
 
 import msgpack
-from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
 from agent_comms.nominal.field_codec import FieldCodec, boundary_decoder
+from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
 from textual.cursor_shape import CursorShape, SteadyBlock, TextEntryCursor
 from textual.document._document import (
     DocumentBase,

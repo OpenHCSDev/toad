@@ -3,6 +3,7 @@
 from contextlib import AsyncExitStack
 from functools import partial
 
+from live_surfaces.terminal.ansi import TerminalState
 from metaclass_registry.mro_dispatch import handles
 from textual.message import Message
 from textual.widget import Widget
@@ -11,7 +12,6 @@ from toad.acp.agent_controller import AgentController, ProcessTaskRunner
 from toad.acp.permission_controller import PermissionRequest
 from toad.acp.terminal_controller import TerminalController
 from toad.acp.terminal_owner import OperationalTerminalOwner
-from toad.ansi import TerminalState
 from toad.answer import Answer
 from toad.core.link_context_changed import CoreEventStream, Publication
 from toad.permission_presentation import (

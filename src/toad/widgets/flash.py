@@ -1,6 +1,6 @@
 from typing import ClassVar
 
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
 from textual.content import Content
 from textual.css.native import DeclaresTheme, ThemeState, NativeDeclaration, Percent, TextVariable, Variable
 from textual.css.styles import Styles

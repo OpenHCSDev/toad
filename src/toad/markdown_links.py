@@ -10,11 +10,11 @@ from pathlib import Path
 from threading import local
 
 from agent_comms.messaging.display_references import ReferenceContext
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
 from markdown_it import MarkdownIt
 from markdown_it.rules_core import StateCore
 from markdown_it.token import Token
+from metaclass_registry.declared_family import DeclaredFamily
 from textual.widget import Widget
 
 from toad.client.line_blocks import LineLink, LinkHref, OpenReference

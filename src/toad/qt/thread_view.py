@@ -18,6 +18,7 @@ from functools import partial
 
 import shiboken6
 from PySide6.QtWidgets import QDialog, QVBoxLayout
+from metaclass_registry.declared_family import DeclaredFamily
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.widgets.fitted_text import ElidedLine
 from toad.client.application import ClientApplication
@@ -26,7 +27,6 @@ from toad.client.platform import host
 from toad.client.session_tracker import SessionDetails
 from toad.transcript_scope import TranscriptScope
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.ui_model.delivery import DeliveryView
 from toad.command_catalog import AddressesItsThread

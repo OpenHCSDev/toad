@@ -6,7 +6,7 @@ from types import FunctionType
 from typing import ClassVar
 from weakref import ref
 
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
 from textual.document._editing import EditingMode
 from textual.widgets import TextArea
 from textual.widgets.text_area import Selection

@@ -15,10 +15,10 @@ from pathlib import Path
 from typing import Awaitable, Callable
 
 from agent_comms.execution.native_failures import NativePiUnavailable
+from live_surfaces.terminal.ansi import TerminalState
 from toad.constants import POSIX_PLATFORM
 from toad.mcp_inventory import installed_mcp_command, read_inventory
 from toad.terminal_execution import PtyProcess
-from toad.ansi import TerminalState
 from toad.mcp_commands import MCPDecision, MCPSelection
 from toad.mcp_outcomes import (
     DecisionOutcome, ControllerLostOutcome, ExitedZeroOutcome, ExitedErrorOutcome,

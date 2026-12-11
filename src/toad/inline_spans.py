@@ -5,9 +5,9 @@ from dataclasses import dataclass, field
 from functools import cache
 from typing import ClassVar
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
 
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.client.line_blocks import NO_LINK, CodeRole, EmphasisRole, LineLink, LineRole, Span, StrongRole, TextRole
 from toad.markdown_links import MessageMarkdownParser
 

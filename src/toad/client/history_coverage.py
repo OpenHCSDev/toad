@@ -9,11 +9,11 @@ from typing import ClassVar
 from agent_comms.execution.acp_extension import InputStartedUpdate
 from agent_comms.execution.transcript_sources import TranscriptCursor
 from agent_comms.messaging.sent_message import OutgoingMessageReference
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.transcript.transcript_events import TranscriptCoverage, TranscriptEvent
 from agent_comms.transcript.transcript_wire import TranscriptPage
 from metaclass_registry import AbstractHooksMeta
 
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.core.source_events import TranscriptCoverage as CoverageEvent
 
 

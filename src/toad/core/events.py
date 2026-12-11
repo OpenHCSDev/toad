@@ -19,10 +19,10 @@ from agent_comms.execution.acp_extension import (
 from formbridge.publications import Subscription
 
 from agent_comms.messaging.sent_message import AssignedSourceIdentity
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import AcpSessionId, FieldRepresentation, NoAcpSessionId, PathText
 from agent_comms.presentation import ReadState
 
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.acp.attachment_presentation import CursorPresentation, QueuePresentation
 from toad.acp.status import ToolCallStatus
 from toad.core.link_context_changed import (

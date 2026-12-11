@@ -17,7 +17,8 @@ from typing import ClassVar
 import shiboken6
 
 from agent_comms.messaging.mentions import MentionCandidate
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
+from objectstate import ObjectState
 from agent_comms.messaging.message_files import FileUpload
 from PySide6.QtCore import QBuffer, QEvent, QIODevice, QMimeData, QPoint, QRectF, Qt, QTimer, Slot
 from PySide6.QtGui import (

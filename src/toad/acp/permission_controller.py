@@ -5,9 +5,9 @@ import asyncio
 from abc import abstractmethod
 
 from acp import schema as protocol
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
 
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.acp.client_session import ClientRequestOwner, ClientSessionRequest
 from toad.answer import Answer
 from toad.client.interactive_dialog import DialogCancelled, DialogOutcome, DialogSpec

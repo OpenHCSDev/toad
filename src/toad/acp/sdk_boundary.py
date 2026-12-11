@@ -6,9 +6,9 @@ from dataclasses import dataclass
 
 from acp.schema import SessionNotification, ToolCall
 from agent_comms.execution.acp_extension import AgentCommsUpdate, decode_updates
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldRepresentation
 
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.acp.notification_items import NotificationItems
 from toad.acp.status import ToolCallStatus
 from toad.core.events import ToolCallWire, ToolCallWireBackend

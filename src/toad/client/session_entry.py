@@ -15,6 +15,7 @@ from pathlib import Path
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.ui_model.sidebar import ThreadRowModel
 
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.client.connection import Observing
 from toad.client.session_projection import SessionProjection
 from toad.client.session_scope import SessionScope
@@ -24,7 +25,6 @@ from toad.launch_binding import AgentBinding
 from toad.owner_preparation import ExistingOwnerPlan
 from toad.session_host import SessionNavigator
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.registry.thread_identity import ThreadIncarnation
 
 

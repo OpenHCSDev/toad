@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.registry.thread_presentation import ThreadPresentationStatus
+from metaclass_registry.declared_family import DeclaredFamily
 
 
 class CursorStatus(DeclaredFamily, affix="CursorStatus"):

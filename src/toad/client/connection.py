@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import ClassVar, Never, TypeVar
 from weakref import WeakKeyDictionary, WeakSet
 
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.client.connection_retry import (
     OBSERVATION_FAILURE_REPORT,
     ROUTE_CHECK_SECONDS,
@@ -62,7 +63,6 @@ from agent_comms.messaging.revision_views import (
     RegistrationsView,
     StatusView,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.presentation import NoRevision, ReadState
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_document import (

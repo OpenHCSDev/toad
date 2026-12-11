@@ -7,8 +7,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import ClassVar
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 from metaclass_registry import AbstractHooksMeta
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.geometry import Offset, Region, Size, Spacing
 from toad.sidebar_arrangement import SidebarLayout, SidebarShift
 from ui_theme.scheme import (

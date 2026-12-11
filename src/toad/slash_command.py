@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar, Self
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.planning.command import Command
 from agent_comms.planning.goal_actions import (
     ActiveGoalAction,
@@ -19,6 +18,7 @@ from agent_comms.planning.goal_actions import (
     SetGoalAction,
 )
 
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.client.commands import (
     AgentConversationCommands,
     CommandContext,

@@ -9,8 +9,8 @@ from itertools import accumulate
 from operator import attrgetter
 from typing import ClassVar, Literal, Protocol, Self
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.geometry import Offset, Region, Size, Spacing
 
 

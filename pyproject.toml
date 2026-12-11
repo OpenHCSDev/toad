@@ -29,6 +29,7 @@ dependencies = [
     "format-currency>=0.0.10",
     "agent-comms",
     "metaclass-registry",
+    "live-surfaces",
     "agent-client-protocol==0.12.1",
     "ui-theme",
     "formbridge",
@@ -53,6 +54,7 @@ textual-image = { git = "https://github.com/OpenHCSDev/textual-image", branch = 
 textual-diff-view = { git = "https://github.com/OpenHCSDev/textual-diff-view", branch = "main" }
 objectstate = { git = "https://github.com/OpenHCSDev/objectstate", branch = "main" }
 metaclass-registry = { git = "https://github.com/OpenHCSDev/metaclass-registry", branch = "main" }
+live-surfaces = { git = "https://github.com/OpenHCSDev/live-surfaces", branch = "main" }
 
 [project.scripts]
 toad = "toad.cli:main"

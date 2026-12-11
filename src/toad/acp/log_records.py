@@ -19,7 +19,7 @@ from acp.schema import (
     TextContentBlock,
 )
 from agent_comms.execution.acp_failure import ACPFailure, RequestFailure
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import TypeAdapter, ValidationError
 
 

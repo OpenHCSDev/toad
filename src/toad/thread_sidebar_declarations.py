@@ -13,9 +13,9 @@ from abc import abstractmethod
 from collections.abc import Iterable
 from typing import ClassVar
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 from metaclass_registry import AbstractHooksMeta
 
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.client.sidebar_panels import PanelSpec
 
 
