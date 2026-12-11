@@ -158,6 +158,10 @@ class SettingsSection(SideBarCollapsible):
             self._filtering = False
 
 
+class ConfiguredRuleSources(Static):
+    """The read-only configured-file preview inside Core's settings, not an editable form."""
+
+
 class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
     """The Settings page in Textual: this scope's header, live search, then each section of
     that scope as a collapsible holding its forms and Reset All control."""
@@ -252,7 +256,9 @@ class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
             for group in self.agent_groups()
         ]
         self._forms.extend(forms)
-        return tuple(forms), forms
+        sources = ConfiguredRuleSources(self.rule_sources_text, markup=False)
+        sources.display = self.rule_sources_match(self.filter_term)
+        return (*forms, sources), forms
 
     def sections_drawn(self) -> None:
         entries = []
@@ -273,7 +279,9 @@ class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
         for widget, section, index, section_forms in self._section_entries:
             title_matched = bool(term) and term in section.title.lower()
             form_term = "" if title_matched else term
-            matched = not term or title_matched
+            matched = self.section_matches(section, form_term)
+            for sources in widget.query(ConfiguredRuleSources):
+                sources.display = self.rule_sources_match(form_term)
             for form in section_forms:
                 form.filter(form_term)
                 if term and any(part.display for part in form.parts):
