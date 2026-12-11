@@ -216,6 +216,23 @@ class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
     def settings_panel_alive(self) -> bool:
         return self.is_mounted
 
+    def configuration_rebound(self) -> None:
+        if self.is_mounted:
+            super().configuration_rebound()
+        else:
+            # Sidebar entries exist before their pages are first mounted.
+            self.refresh_settings_binding()
+            self.show_page()
+            self.set_settings_enabled(True)
+
+    def set_settings_enabled(self, enabled: bool) -> None:
+        self.disabled = not enabled
+
+    async def redraw_settings_binding(self) -> None:
+        await self._sections.remove_children()
+        self.show_page()
+        await self._sections.mount(*(widget for widget, _section, _index, _forms in self._section_entries))
+
     def schedule_settings_persist(self, coro) -> None:
         self.run_worker(coro, group="settings-save", exclusive=False)
 
@@ -272,8 +289,6 @@ class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
             )
             entries.append((widget, section, index, section_forms))
         self._section_entries = entries
-        if self._sections.is_mounted:
-            self._sections.mount_all(widget for widget, _section, _index, _forms in entries)
 
     def apply_section_filter(self, term: str) -> None:
         for widget, section, index, section_forms in self._section_entries:

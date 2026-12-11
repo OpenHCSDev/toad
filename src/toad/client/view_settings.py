@@ -11,7 +11,10 @@ A setting declaration names the scopes that may hold it
 from __future__ import annotations
 
 from abc import abstractmethod
+from collections.abc import Iterator
+from contextlib import contextmanager
 from functools import cached_property
+from weakref import WeakSet
 
 from agent_comms.registry.agent_settings_wire import AgentSettingsScope, SettingsScopeContext
 from objectstate import ObjectState, ObjectStateRegistry
@@ -37,6 +40,18 @@ class SettingsReading:
     @property
     def settings(self):
         return self.configuration_state.fields
+
+
+class ConfigurationEditor:
+    """A retained editor follows its view's read-graph lifetime."""
+
+    @abstractmethod
+    def prepare_configuration_rebind(self) -> None:
+        """Flush editing before the old graph is released."""
+
+    @abstractmethod
+    def configuration_rebound(self) -> None:
+        """Rebuild from the view's new graph after its identity or parent changes."""
 
 
 class ViewSettingsOwner:
@@ -82,10 +97,26 @@ class ViewSettingsOwner:
         if self.settings_parent_context == context:
             return
         reading = "configuration_state" in vars(self)
-        self.close_configuration()
-        self.settings_parent_context = context
+        with self.rebind_configuration():
+            self.settings_parent_context = context
         if reading:
             self.apply_settings_changes(set(self.configuration_state.parameters))
+
+    @cached_property
+    def configuration_editors(self) -> WeakSet[ConfigurationEditor]:
+        """The view does not retain closed editor widgets."""
+        return WeakSet()
+
+    @contextmanager
+    def rebind_configuration(self) -> Iterator[None]:
+        """Finish old edits, change the binding, then refresh retained readers and editors."""
+        editors = tuple(self.configuration_editors)
+        for editor in editors:
+            editor.prepare_configuration_rebind()
+        self.close_configuration()
+        yield
+        for editor in editors:
+            editor.configuration_rebound()
 
     def apply_settings_changes(self, paths: set[str]) -> None:
         """Changes this view's scope resolved: each view-wide effect repaints this view."""
