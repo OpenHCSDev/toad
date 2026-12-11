@@ -1,9 +1,12 @@
 """Prompt bindings, eligibility and effects share the native action owners."""
 from __future__ import annotations
+
+from dataclasses import replace
+
 from formbridge.key_declarations import TextEntryMode
 
 from toad.key_modes import ModalKeyMode
-from toad.widget_actions import Action, EngineKey
+from toad.widget_actions import Action, ActionBinding, EngineKey
 from toad.core.input_events import UserInputSubmitted
 from agent_comms.messaging.message_files import FileUpload
 
@@ -159,6 +162,12 @@ class NewlineAction(PromptAction):
     keys = {TextEntryMode: ("ctrl+j", "shift+enter")}
     priority = True
     show = True
+
+    @classmethod
+    def refine_binding(cls, binding: ActionBinding) -> ActionBinding:
+        """Advertise the primary key; enhanced-terminal aliases stay bound."""
+        binding = super().refine_binding(binding)
+        return replace(binding, show=binding.key == cls.keys[binding.mode][0])
 
     async def apply(self, editor) -> None:
         editor._replace_via_keyboard("\n", *editor.selection)
