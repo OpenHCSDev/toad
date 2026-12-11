@@ -115,7 +115,7 @@ class QtTerminalPanel(ThreadSidebarPanelBody, TerminalPanelView, QWidget):
         checkout = (view.view_project() or self._app.project_dir).path
         if self.set_checkout(checkout):
             self.header_label.setText(f"{checkout.name} · shell")
-            if self.isVisible() and self.execution is not None:
+            if self.execution is not None:
                 self._spawn(self.restart_shell())
 
     @property

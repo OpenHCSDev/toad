@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import codecs
 import os
 import pty
 import shlex
@@ -469,12 +468,10 @@ class TerminalExecution(SurfaceSubscriptions):
                     cleanup=cleanup,
                 )
                 ready.set_result(acquired)
-                decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
                 while True:
                     data = await shell_read(acquired.reader, 128 * 1024)
                     self._record_output(data)  # Preserve partial UTF-8 bytes too.
-                    if decoded := decoder.decode(data, final=not data):
-                        self.project(await self.state.write(decoded))
+                    self.project(await self.state.write_bytes(data, final=not data))
                     if not data:
                         break
                 return TerminalCompletion.capture(await acquired.child.wait())
