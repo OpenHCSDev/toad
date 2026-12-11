@@ -29,6 +29,7 @@ from objectstate import DottedFieldPath, ObjectState
 from python_introspect import FieldLabel
 from python_introspect.choices import LabelledChoices
 
+from toad.client.command_draft import FinishesForm
 from toad.client.connection import CapturedSource
 from toad.client.transfers import ThreadImportRequest, Transfer, WireExportRequest
 
@@ -135,17 +136,16 @@ class TransferDraft(ABC):
 
 @dataclass
 class WireExportDraft(TransferDraft):
-    destination: Annotated[str, FieldLabel("Destination path"), "Where to write the exported history."]
+    destination: Annotated[str, FieldLabel("Destination path")]
+    """Where to write the exported history."""
     format: Annotated[type[ExportFormatInput], FieldLabel("File format"), ExportFormats()] = JsonlFormatInput
+    """Write structured JSON Lines or readable text."""
     scope: Annotated[type[ExportScopeInput], FieldLabel("History scope"), ExportScopes()] = EverythingScopeInput
-    target: Annotated[
-        str, FieldLabel("Channel or DM"),
-        "For One channel: #channel. For One DM: first,second. Everything ignores this field.",
-    ] = ""
-    max_bytes: Annotated[
-        int | None, FieldLabel("Maximum bytes"),
-        "Export size ceiling in bytes. Leave unset for full history.",
-    ] = 5242880
+    """Export all history, one channel or one DM."""
+    target: Annotated[str, FieldLabel("Channel or DM")] = ""
+    """For One channel: #channel. For One DM: first,second. Everything ignores this field."""
+    max_bytes: Annotated[int | None, FieldLabel("Maximum bytes")] = 5242880
+    """Export size ceiling in bytes. Leave unset for full history."""
 
     @property
     def path_text(self) -> str:
@@ -161,17 +161,15 @@ class WireExportDraft(TransferDraft):
 class ThreadImportDraft(TransferDraft):
     harness: Annotated[type[Harness], FieldLabel("Session format"), ImportHarnesses()] = field(
         default_factory=lambda: next(iter(Harness.members_with(Harness))))
-    source: Annotated[
-        str, FieldLabel("Source path"), "Saved session JSON, OpenCode database, or rollout JSONL.",
-    ] = ""
-    name: Annotated[str, FieldLabel("New thread name"), "The imported thread starts stopped."] = ""
-    session: Annotated[
-        str, FieldLabel("Session ID"),
-        "Only needed to select a session from an OpenCode database. Leave empty for other session formats.",
-    ] = ""
-    worktree: Annotated[
-        str, FieldLabel("Project directory"), "Optional override; leave empty to use the session's directory.",
-    ] = ""
+    """The application that saved the session."""
+    source: Annotated[str, FieldLabel("Source path")] = ""
+    """Saved session JSON, OpenCode database, or rollout JSONL."""
+    name: Annotated[str, FieldLabel("New thread name")] = ""
+    """The imported thread starts stopped."""
+    session: Annotated[str, FieldLabel("Session ID")] = ""
+    """Only needed to select a session from an OpenCode database. Leave empty for other session formats."""
+    worktree: Annotated[str, FieldLabel("Project directory")] = ""
+    """Optional override; leave empty to use the session's directory."""
 
     @property
     def path_text(self) -> str:
@@ -188,7 +186,7 @@ class ThreadImportDraft(TransferDraft):
         )
 
 
-class TransferForm(DeclaredViews):
+class TransferForm(FinishesForm, DeclaredViews):
     """A transfer's shared draft, request construction and native presentation hooks."""
 
     heading: ClassVar[str]
@@ -232,6 +230,10 @@ class TransferForm(DeclaredViews):
     def submit(self, request: Transfer) -> None: ...
 
     def confirm_request(self) -> None:
+        self.finish()
+        if self.form.refused:
+            self.show_error("Correct the marked fields before continuing.")
+            return
         try:
             request = self.compose_request()
         except (TypeError, ValueError) as error:
