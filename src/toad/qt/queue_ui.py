@@ -202,8 +202,8 @@ class QtQueueSummary(QtOpensQueue):
 
 class QtQueueHint(QtOpensQueue):
     """Textual's ``QueueHint``: the held count in the info bar while the delivery preview is
-    off. A few words in a row that is always there, so the history never moves for it; a
-    press opens the queue inspection, as the summary's does."""
+    off. The info bar keeps room while this hint has content; a press opens the queue
+    inspection, as the summary's does."""
 
     def refresh(self, text: str) -> None:
         if text != self.text():

@@ -148,6 +148,11 @@ class SettingVisible:
 
     visibility_setting: ClassVar[str]
 
+    @property
+    def has_setting_content(self) -> bool:
+        """Ordinary rows have content; native optional rows derive it from what they draw."""
+        return True
+
     def __init_subclass__(cls, *, setting: str | None = None, **kwargs):
         super().__init_subclass__(**kwargs)
         if setting is not None:
@@ -158,7 +163,7 @@ class SettingVisible:
     app's)."""
 
     def setting_visible(self, configuration_state) -> bool:
-        return bool(configuration_state.get_resolved_value(self.visibility_setting))
+        return self.has_setting_content and bool(configuration_state.get_resolved_value(self.visibility_setting))
 
     def apply_setting_visibility(self) -> None:
         """Show or hide the row as its setting now resolves (the visibility effect)."""
