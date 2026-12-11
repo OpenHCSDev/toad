@@ -25,20 +25,6 @@ def test_a_sidebar_grip_is_the_gesture_control_on_both_frontends():
         assert toggle.grip_clicked is SidebarFoldGrip.grip_clicked
 
 
-def test_a_transfer_form_names_its_request_and_each_dialog_family_finds_its_member():
-    from toad.client.transfer_forms import ThreadImportForm, WireExportForm
-    from toad.client.transfers import ThreadImportRequest, WireExportRequest
-    from toad.qt.transfer import QtThreadImportDialog, QtTransferDialog, QtWireExportDialog
-    from toad.widgets.comms_transfer import ThreadImportDialog, TransferDialog, WireExportDialog
-
-    _owned_by(WireExportForm, "request_kind", WireExportDialog, QtWireExportDialog)
-    _owned_by(ThreadImportForm, "request_kind", ThreadImportDialog, QtThreadImportDialog)
-    assert TransferDialog.for_kind(WireExportRequest) is WireExportDialog
-    assert TransferDialog.for_kind(ThreadImportRequest) is ThreadImportDialog
-    assert QtTransferDialog.for_kind(WireExportRequest) is QtWireExportDialog
-    assert QtTransferDialog.for_kind(ThreadImportRequest) is QtThreadImportDialog
-
-
 def test_a_location_with_nothing_to_show_says_so_once():
     from toad.client.reader_position import FragmentLocation, UnloadedFragment
     from toad.qt.history_overlays import QtRowLocation

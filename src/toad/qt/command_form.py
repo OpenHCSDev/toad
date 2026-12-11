@@ -66,7 +66,7 @@ class QtCommandForm(CommandFormCore, QWidget, DismissibleContract, SubmitsContra
         self.confirmation: UnitFuture = loop.create_future()
         self.confirmation.set_result(None)
         title = WrappedText(f"{definition.label} — {target}")
-        self.form = DeclaredForm(self.state, host.theme.color_scheme)
+        self.form: DeclaredForm = DeclaredForm(self.state, host.theme.color_scheme)
         scroll = QtScrolledPage(self)
         scroll.column.addWidget(self.form)
         self.confirmation_text = WrappedText()
@@ -164,9 +164,6 @@ class QtCommandForm(CommandFormCore, QWidget, DismissibleContract, SubmitsContra
 
     def is_confirmed(self) -> bool:
         return self.confirmed.isChecked()
-
-    def draft_refused(self) -> bool:
-        return self.form.refused
 
     def draft_failed(self, error: BaseException) -> None:
         self.host.show_error(error, self.definition.label)

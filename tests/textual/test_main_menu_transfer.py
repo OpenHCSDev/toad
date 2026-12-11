@@ -26,12 +26,9 @@ from toad.client.transfer_forms import (
     TextFormatInput,
 )
 from toad.client.transfers import WireExportRequest
+from toad.forms.editors import ChoicesEditor, StrEditor
 from toad.widgets.comms_transfer import (
     CancelExportButton,
-    ExportPath,
-    ExportScopeChoice,
-    ImportName,
-    ImportSource,
     ThreadImportDialog,
     WireExportDialog,
     WireExportProgressView,
@@ -112,7 +109,7 @@ async def test_main_menu_exports_the_wire_as_jsonl(workspace):
         # export operation resolves the channel and refuses an unknown one.
         await choose(ui, await open_main_menu(ui), "Import / Export ▸", WireExportRequest.title)
         await ui.until(lambda: isinstance(app.screen, WireExportDialog), why="the export dialog")
-        app.screen.query_one(ExportScopeChoice).value = ChannelScopeInput
+        app.screen.form.values["scope"].query_one(ChoicesEditor).value = ChannelScopeInput
         async with ui.reporting_error():
             await app.screen.confirm()
             await ui.until(lambda: any(note.title == WireExportRequest.failure_title and "Unknown channel" in note.message
@@ -121,8 +118,8 @@ async def test_main_menu_exports_the_wire_as_jsonl(workspace):
         await choose(ui, await open_main_menu(ui), "Import / Export ▸", WireExportRequest.title)
         await ui.until(lambda: isinstance(app.screen, WireExportDialog), why="the export dialog")
         dialog = app.screen
-        dialog.query_one(ExportScopeChoice).value = EverythingScopeInput
-        dialog.query_one(ExportPath).value = str(destination)
+        dialog.form.values["scope"].query_one(ChoicesEditor).value = EverythingScopeInput
+        dialog.form.values["destination"].query_one(StrEditor).value = str(destination)
         await dialog.confirm()
         await ui.until(destination.exists, seconds=10, why="the export file")
         rows = [json.loads(line) for line in destination.read_text().splitlines()]
@@ -150,9 +147,9 @@ async def test_main_menu_imports_a_session_as_a_stopped_thread(workspace):
         await ui.until(lambda: isinstance(ui.textual[0].screen, ThreadImportDialog), why="the import dialog")
         dialog = ui.textual[0].screen
         # 23331e21 replaced the deleted ImportFormat with Core's Harness family on purpose.
-        dialog.harness_select.value = OpenCodeHarness
-        dialog.query_one(ImportSource).value = str(source)
-        dialog.query_one(ImportName).value = "imported"
+        dialog.form.values["harness"].query_one(ChoicesEditor).value = OpenCodeHarness
+        dialog.form.values["source"].query_one(StrEditor).value = str(source)
+        dialog.form.values["name"].query_one(StrEditor).value = "imported"
         await dialog.confirm()
         await ui.until(lambda: comms.registry.snapshot().taken("imported"), seconds=10, why="the imported thread")
         thread = comms.registry.require("imported")
@@ -169,16 +166,18 @@ async def test_export_format_updates_only_the_generated_destination(workspace):
         await choose(ui, await open_main_menu(ui), "Import / Export ▸", WireExportRequest.title)
         await ui.until(lambda: isinstance(app.screen, WireExportDialog), why="the export dialog")
         dialog = app.screen
-        assert dialog.format_select.selection is JsonlFormatInput
-        dialog.format_select.value = TextFormatInput
-        await ui.until(lambda: dialog.destination_input.value == str(TextFormatInput.destination(dialog.destination_stem)),
+        format_editor = dialog.form.values["format"].query_one(ChoicesEditor)
+        destination_editor = dialog.form.values["destination"].query_one(StrEditor)
+        assert format_editor.selection is JsonlFormatInput
+        format_editor.value = TextFormatInput
+        await ui.until(lambda: destination_editor.value == str(TextFormatInput.destination(dialog.destination_stem)),
                        why="the text format's generated destination")
         custom = str(workspace.project / "custom-output.log")
-        dialog.destination_input.value = custom
-        dialog.format_select.value = JsonlFormatInput
+        destination_editor.value = custom
+        format_editor.value = JsonlFormatInput
         await ui.press("tab")
-        assert dialog.format_select.selection is JsonlFormatInput
-        assert dialog.destination_input.value == custom, "format changes must retain the user's chosen path"
+        assert format_editor.selection is JsonlFormatInput
+        assert destination_editor.value == custom, "format changes must retain the user's chosen path"
 
 
 async def test_export_progress_presents_counters_and_native_cancel(workspace):

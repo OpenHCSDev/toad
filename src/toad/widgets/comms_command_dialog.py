@@ -230,7 +230,7 @@ class CommandForm(CommandFormCore, Confirms, DismissibleControl, Vertical, actio
                  core: CoreAccess):
         super().__init__()
         self.init_draft(definition, target, fields, core)
-        self.form = InlineFormView.whole(self.state)
+        self.form: InlineFormView = InlineFormView.whole(self.state)
 
     def compose(self) -> ComposeResult:
         yield CommandTitle(f"{self.definition.label} — {self.target}", markup=False)
@@ -306,9 +306,6 @@ class CommandForm(CommandFormCore, Confirms, DismissibleControl, Vertical, actio
 
     def is_confirmed(self) -> bool:
         return self.query_one(CommandConfirmed).value
-
-    def draft_refused(self) -> bool:
-        return any(view.editor.feedback for view in self.form.values.values())
 
     def draft_failed(self, error: BaseException) -> None:
         self.app.show_error(error, self.definition.label)

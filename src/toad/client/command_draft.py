@@ -20,6 +20,7 @@ from agent_comms.nominal.field_codec import compile_decoder
 from agent_comms.transport.request import CoreAccess
 from agent_comms.transport.tools.sidebar import CommsPrepareTargetActionTool
 from formbridge.forms.declared_fields import DeclaredField, DeclaredMetadata, Multiline
+from formbridge.forms.form_following import FollowingForm
 from formbridge.operations import OperationKind
 from objectstate import DottedFieldPath, ObjectState
 from python_introspect import FieldLabel
@@ -223,6 +224,8 @@ class CommandDraft:
 class FinishesForm:
     """Commits whatever is still being edited into the owned form."""
 
+    form: FollowingForm
+
     def finish(self) -> None:
         """Commit whatever is being edited into the form state."""
         self.form.finish()
@@ -237,6 +240,9 @@ class CommandFormCore(FinishesForm, CommandDraft):
     once. Previously both frontends restated the state machine with minor variations,
     letting the two drift.
     """
+
+    def draft_refused(self) -> bool:
+        return self.form.refused
 
     def dismiss_control(self) -> None:
         """An embedded form discards its draft without closing the containing view."""
