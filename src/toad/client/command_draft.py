@@ -20,6 +20,7 @@ from agent_comms.nominal.field_codec import compile_decoder
 from agent_comms.transport.request import CoreAccess
 from agent_comms.transport.tools.sidebar import CommsPrepareTargetActionTool
 from formbridge.forms.declared_fields import DeclaredField, DeclaredMetadata, Multiline
+from formbridge.forms.form_following import FollowingForm
 from formbridge.operations import OperationKind
 from objectstate import DottedFieldPath, ObjectState
 from python_introspect import FieldLabel
@@ -222,6 +223,8 @@ class CommandDraft:
 
 class FinishesForm:
     """Commits whatever is still being edited into the owned form."""
+
+    form: FollowingForm
 
     def finish(self) -> None:
         """Commit whatever is being edited into the form state."""

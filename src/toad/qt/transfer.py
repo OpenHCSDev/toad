@@ -33,7 +33,7 @@ class QtTransferDialog(PresentedWindow, TransferForm, QDialog):
         header.setWordWrap(True)
         layout.addWidget(header)
         scheme = QtMenu.of(self.presentation_host()).renderer.scheme
-        self.form = DeclaredForm(self.state, ColorScheme.from_theme(scheme), self)
+        self.form: DeclaredForm = DeclaredForm(self.state, ColorScheme.from_theme(scheme), self)
         scroll = QtScrolledPage(self)
         scroll.column.addWidget(self.form)
         layout.addWidget(scroll, 1)

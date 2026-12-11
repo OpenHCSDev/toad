@@ -66,7 +66,7 @@ class QtCommandForm(CommandFormCore, QWidget, DismissibleContract, SubmitsContra
         self.confirmation: UnitFuture = loop.create_future()
         self.confirmation.set_result(None)
         title = WrappedText(f"{definition.label} — {target}")
-        self.form = DeclaredForm(self.state, host.theme.color_scheme)
+        self.form: DeclaredForm = DeclaredForm(self.state, host.theme.color_scheme)
         scroll = QtScrolledPage(self)
         scroll.column.addWidget(self.form)
         self.confirmation_text = WrappedText()

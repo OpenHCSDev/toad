@@ -230,7 +230,7 @@ class CommandForm(CommandFormCore, Confirms, DismissibleControl, Vertical, actio
                  core: CoreAccess):
         super().__init__()
         self.init_draft(definition, target, fields, core)
-        self.form = InlineFormView.whole(self.state)
+        self.form: InlineFormView = InlineFormView.whole(self.state)
 
     def compose(self) -> ComposeResult:
         yield CommandTitle(f"{self.definition.label} — {self.target}", markup=False)

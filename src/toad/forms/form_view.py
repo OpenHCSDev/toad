@@ -116,6 +116,11 @@ class ValueView(ValueFields, FieldView, shows=(ParameterInfo,)):
             help = Content.assemble(help, (f"\n{accepts}", "$text-secondary"))
         return Content.assemble(help, (self.editor.default_note(), "$text-secondary"))
 
+    @property
+    def refused(self) -> bool:
+        """Whether this native editor is refusing what was typed."""
+        return bool(self.editor.feedback)
+
     def mark(self, changed: bool) -> None:
         """Say on the title whether the value differs from the saved one."""
         self.title.update(Content.assemble(self.field.label, (self.changed_mark(changed), "$text-warning")))
@@ -160,11 +165,6 @@ class FormView(FieldForm, WidgetView, containers.VerticalScroll, can_focus=False
     DEFAULT_LAYOUT = StreamLayout
     height = None
     overflow_y = "scroll"
-
-    @property
-    def refused(self) -> bool:
-        """Whether any editor is refusing what was typed."""
-        return any(view.editor.feedback for view in self.values.values())
 
     def __init__(self, state: ObjectState, parts: list[FieldView]) -> None:
         super().__init__()

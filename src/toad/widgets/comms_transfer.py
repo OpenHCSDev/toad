@@ -143,7 +143,7 @@ class TransferDialog(TransferForm, Confirms, CenteredChildren, DismissibleScreen
     def __init__(self, selected: CapturedSource) -> None:
         super().__init__()
         self.begin(selected)
-        self.form = InlineFormView.whole(self.state)
+        self.form: InlineFormView = InlineFormView.whole(self.state)
 
     def compose(self) -> ComposeResult:
         with TransferPanel():
