@@ -2,14 +2,15 @@
 from collections import ChainMap
 from functools import cached_property, partial
 from agent_comms.registry.agent_settings_wire import AgentSettingsScope
+from toad.widgets.sidebar_panel import SidebarPanelWidget
+
 from formbridge.forms.declared_fields import DeclaredField
 from metaclass_registry.mro_dispatch import handles
 from textual import containers, events, on, work
 from textual._callback import invoke
 from textual.geometry import Region
 from textual.widget import Widget
-from textual.widgets import Input, OptionList, Select, Static
-from textual.widgets.select import NoBlankChoiceSelect
+from textual.widgets import Input, OptionList, Static
 from toad.client.session_settings import SessionSettingsPanel
 from toad.client.settings_panel import SettingsPanel, SettingsSection as DeclaredSettingsSection
 from toad.core.events import ConfigurationChanged, CoordinationObserved
@@ -22,20 +23,18 @@ from toad.forms.object_configuration import (
     SectionFormView,
 )
 from toad.native_style import FillHeight
-from toad.screens.modal import DismissibleScreen, ModalPanel
+from toad.screens.modal import ModalPanel
 from toad.forms.presentation import FormInput, FormModal
 from toad.client.session_tracker import SidebarState
-from toad.client.sidebar_panels import ActionPropertiesPanel, ViewActionsPanel
+from toad.client.sidebar_panels import ViewActionsPanel
 from toad.settings_scope import ViewSettingsScope
 from toad.client.command_draft import FinishesForm
 from toad.widgets.acting_button import DismissButton
-from toad.widgets.comms_command_dialog import InlineCommandForm
 from toad.widgets.comms_menu import ActionMenu, ContextMenuItem
 from toad.widgets.model_switcher import SessionForm
 from toad.widgets.side_bar import (
     SideBar,
     SideBarCollapsible,
-    SidebarPanelWidget,
     ThreadSidebar,
 )
 from toad.widgets.sidebar_viewport import SidebarHeader
@@ -80,17 +79,6 @@ class AgentProperties(SessionSettingsPanel, CoreEventReceiver, FormSidebarPanel)
     @work(exclusive=True, group="agent-settings")
     async def rebuild_form(self):
         await self.recompose()
-
-
-class ActionProperties(ActionPropertiesPanel, InlineCommandForm, SidebarPanelWidget):
-    """The original backend operation form, using its original target writer."""
-
-    def __init__(self, context, definition, fields):
-        self.context = context
-        super().__init__(definition, context.title, fields, context.observed.core)
-
-    def request_configuration_refresh(self) -> None:
-        self.post_message(self.ConfigurationRefreshRequested())
 
 
 class ViewActions(ViewActionsPanel, CoreEventReceiver, FillHeight, SidebarPanelWidget):

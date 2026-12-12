@@ -7,7 +7,7 @@ from textual import work
 from textual.reactive import reactive
 from textual.app import ComposeResult
 from toad.widget_actions import ActivationKeys
-from toad.widgets.side_bar import SidebarPanelHost, SidebarPanelWidget
+from toad.widgets.side_bar import SidebarPanelHost
 from textual.containers import Vertical, VerticalScroll
 from textual.message import Message
 from textual.widgets import Static
@@ -15,6 +15,7 @@ from textual.widgets import Static
 from toad.client.project_view import NO_PROJECT_VIEW, ProjectView  # re-exported below
 from toad.widgets.project_directory_tree import ProjectDirectoryTree
 from toad.widgets.project_tree_intent import NO_TREE_INTENT, ProjectTreeIntent, TreeIntent
+from toad.widgets.sidebar_panel import SidebarPanelWidget
 
 __all__ = ["NO_PROJECT_VIEW", "ProjectView"]
 from toad.widgets.selection import HoverSelection

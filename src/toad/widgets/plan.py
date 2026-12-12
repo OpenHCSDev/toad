@@ -7,9 +7,9 @@ from textual.css.native import NativeDeclaration, Variable
 from textual.css.styles import Styles
 from textual.reactive import reactive
 from textual.view import AUTO, FILL
-from toad.widgets.side_bar import SidebarPanelWidget
 from textual import containers
 from textual.widgets import Static
+from toad.widgets.sidebar_panel import SidebarPanelWidget
 from ui_theme.scheme import PrimaryColour
 
 from toad.block_navigation import ConversationBlock

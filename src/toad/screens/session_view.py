@@ -6,7 +6,7 @@ from textual.view import FILL, WidgetView
 from toad.native_style import FillHeight, FillWidth
 from textual.color import Color
 from textual.layout import Layout
-from toad.configured_view import ActionProperties, ConfiguredView
+from toad.configured_view import ConfiguredView
 from toad.block_navigation import ConversationSurface
 from toad.widgets.history_anchor import HistoryWindow
 from ui_theme.scheme import BackgroundColour
@@ -195,14 +195,9 @@ class SidebarSessionView[SidebarT: ThreadSidebar](ConfiguredView, WidgetView, Na
     width = height = FILL
     layer_order = ("sidebar", "screen", "base")
 
-    async def configuration_action_panels(self):
-        declarations = await self.app.preparation.run_thread(self.configuration_actions)
-        panels = []
-        panel = self.configuration_action_panel()
-        for context, action, fields in declarations:
-            panels.append(SideBar.Panel(title=panel.title, widget=ActionProperties(context, action, fields),
-                                        flex=panel.flex))
-        return tuple(panels)
+    async def configuration_action_declarations(self):
+        """Read this viewed subject on its application's preparation worker."""
+        return await self.app.preparation.run_thread(self.configuration_actions)
 
     @property
     def paint_background(self) -> Color:

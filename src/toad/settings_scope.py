@@ -30,6 +30,6 @@ class ViewSettingsScope(ViewSettingsOwner, SettingsScope):
         (`BoundSources`, ahead of this class in an agent view's MRO), as `SessionScope`."""
         return ()
 
-    async def configuration_action_panels(self):
-        """Backend configuration is absent unless the viewed object supplies targets."""
+    async def configuration_action_declarations(self):
+        """A scope without backend configuration supplies no operation declarations."""
         return ()
