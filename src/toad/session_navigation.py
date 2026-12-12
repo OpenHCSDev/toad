@@ -52,6 +52,7 @@ from toad.client.session_tracker import OpenTab, SessionDetails
 from toad.client.tab_identity import EMPTY_RESTORE_BATCH, SessionTabIdentity, TabRestoreBatch, TabTargetGone
 from toad.client.tab_identity.kinds import AcpTab, CommsTab, MailboxTab, PreviewTab
 from toad.target_commands import TargetContext
+from toad.file_position import FilePosition
 from toad.thread_actions import ThreadAction
 
 
@@ -127,7 +128,7 @@ class SessionNavigation(StartsSessions, SessionNavigator):
         self._retired_at: ReadState = NoRevision()
         self._closing_retired: set[asyncio.Future] = set()
 
-    def direct_messages(self, target: str | None = None):
+    def direct_messages(self, target: str | None = None) -> None:
         """Capture the navigating view once; every DM entry point opens through it."""
 
         owner = self.app.workspace_sessions.navigation_owner()
@@ -509,7 +510,7 @@ class SessionNavigation(StartsSessions, SessionNavigator):
         await open_new(entry)
         return entry
 
-    async def preview(self, path: Path, *, position=None) -> str:
+    async def preview(self, path: Path, *, position: FilePosition | None = None) -> str:
         path = path.expanduser().resolve()
         entry = await self.show(
             path,

@@ -20,7 +20,7 @@ from toad.format_path import format_path
 from toad.message_rows import Speaker, ThreadSpeaker, UnboundSpeaker
 from toad.transcript_scope import KnownTranscript, NoTranscript, TranscriptScope
 from toad.client.history_state import UnboundTranscript, UnreadTranscript
-from toad.client.connection import Observing
+from toad.client.connection import CoordinationAccess, Observing
 from toad.client.session_tracker import SessionDetails
 from agent_comms.nominal.field_codec import AcpSessionId
 
@@ -65,6 +65,10 @@ class SessionIdentity(ABC):
 
     def wire_root(self) -> str | None:
         return None
+
+    def read_root(self, access: CoordinationAccess) -> Path:
+        """An unmanaged session reads through the currently selected bus."""
+        return access.observation.observed().root
 
     def belongs_to_wire(self, root: Path) -> bool:
         """A session without a managed wire may project whichever wire is selected."""
@@ -174,6 +178,10 @@ class ThreadIdentity(BoundBusIdentity, NamedThreadIdentity):
 
     def thread_name(self) -> str:
         return self.owner.name
+
+    def read_root(self, access: CoordinationAccess) -> Path:
+        """A managed session keeps its original bus when the selection changes."""
+        return self.root_path
 
     def configuration_targets(self):
         return (IncarnationThreadTarget(self.owner),)
