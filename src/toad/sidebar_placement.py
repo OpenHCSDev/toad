@@ -302,8 +302,9 @@ class HeightSidebarEdge(SidebarEdge):
     @classmethod
     def shares(cls, count: int, width: int, split: int) -> tuple[int, ...]:
         """The open bars' widths: the first takes `split` percent, the rest share what remains."""
-        cut = max(0, min(max(width * split // 100, cls.cross_minimum),
-                         width - cls.cross_minimum * (count - 1))) if count > 1 else width
+        minimum = min(cls.cross_minimum, width // count) if count else 0
+        cut = max(0, min(max(width * split // 100, minimum),
+                         width - minimum * (count - 1))) if count > 1 else width
         cuts = [0, *(cut + (width - cut) * index // max(count - 1, 1) for index in range(count - 1)), width]
         return tuple(end - start for start, end in zip(cuts, cuts[1:]))[:count]
 

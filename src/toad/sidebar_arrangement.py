@@ -117,18 +117,10 @@ class SidebarPresentation:
 
 @dataclass(frozen=True)
 class DrawerSidebarPresentation(SidebarPresentation):
-    """An axis that cannot fit its panes shows one drawer over the conversation.
-
-    These sets are the current geometry's projection, never saved fold changes.
-    Each cramped axis keeps its foreground pane and the other panes' strips.
-    """
+    """Cramped panes share the viewport over the conversation without changing folds."""
 
     axes: frozenset[type[SidebarEdge]]
     roles: frozenset[type[SidebarPlacement]]
-    folded_roles: frozenset[type[SidebarPlacement]]
-
-    def folded(self, identity: type[SidebarPlacement], collapsed: bool) -> bool:
-        return collapsed or identity in self.folded_roles
 
     def resizable(self, identity: type[SidebarPlacement]) -> bool:
         return identity not in self.roles
@@ -182,7 +174,6 @@ class SidebarLayout:
         # welcome mode is the one view that is not a tab), so nothing here keeps a copy.
         self._alone = alone
         self._collapsed: dict[type[SidebarPlacement], bool] = {}
-        self._foreground = self.sole_role
         self.presentation: SidebarPresentation = SidebarPresentation()
         # Extents a grip is holding: the bars are drawn at them, but nothing is written to the
         # settings until the hold ends (`keep_held`), so a drag costs only its layout.
@@ -210,10 +201,6 @@ class SidebarLayout:
         expanded pane too (False): its kept fold, except that a bar holding the window
         alone is open; its kept fold returns with the first tab."""
         return not self.holds_alone(identity) and self.kept_collapsed(identity)
-
-    def activate(self, identity: type[SidebarPlacement]) -> None:
-        """The pane the reader last operated; compact presentation gives it the drawer."""
-        self._foreground = identity
 
     def shown_collapsed(self, identity: type[SidebarPlacement], collapsed: bool) -> bool:
         return not self.holds_alone(identity) and self.presentation.folded(identity, collapsed)
@@ -418,7 +405,6 @@ class SidebarLayout:
         """Choose presentation from admitted panes and each axis's existing room contract."""
         cramped: set[type[SidebarEdge]] = set()
         drawer_roles: set[type[SidebarPlacement]] = set()
-        folded_roles: set[type[SidebarPlacement]] = set()
         groups: dict[type[SidebarEdge], list[type[SidebarPlacement]]] = {}
         for identity, placement in placements.items():
             if identity in collapsed:
@@ -431,11 +417,8 @@ class SidebarLayout:
             if open_roles and not axis.has_room(viewport, slots, collapsed):
                 cramped.add(axis)
                 drawer_roles.update(roles)
-                foreground = self._foreground if self._foreground in open_roles else open_roles[0]
-                folded_roles.update(identity for identity in roles if identity is not foreground)
         if cramped:
-            return DrawerSidebarPresentation(frozenset(cramped), frozenset(drawer_roles),
-                                             frozenset(folded_roles))
+            return DrawerSidebarPresentation(frozenset(cramped), frozenset(drawer_roles))
         return SidebarPresentation()
 
     def resolve(self, viewport: Size, collapsed: dict[type[SidebarPlacement], bool], *,

@@ -217,8 +217,7 @@ class SidebarSurface(SidebarControlsOwner, metaclass=AbstractHooksMeta):
         """Write only a reader's deliberate fold through the frontend's settings owner."""
 
     def fold(self, collapsed: bool) -> None:
-        """Operate a pane even if compact presentation folded it without changing intent."""
-        self.sidebar_layout.activate(self.placement_identity)
+        """Keep this pane's requested fold without changing another pane."""
         self.store_collapsed(collapsed)
         self.lay_out()
 
