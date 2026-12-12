@@ -22,7 +22,7 @@ from toad.client.sidebar_state import (
 from toad.core.events import ThreadRowStateChanged
 from toad.core_event_carrier import CoreEventReceiver
 from toad.sidebar_changes import ChangedThreads
-from toad.widgets.side_bar import SidebarPanelWidget
+from toad.widgets.sidebar_panel import SidebarPanelWidget
 
 
 class SidebarStatus(SidebarStatusLine, Static):

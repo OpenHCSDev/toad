@@ -21,6 +21,8 @@ from toad.widgets.sidebar_chrome import (
     SidebarLayoutActions,
     SidebarSearch,
 )
+from toad.widgets.action_properties import ActionProperties
+from toad.widgets.sidebar_panel import SidebarPanelWidget
 
 from formbridge.key_declarations import TextEntryMode
 from textual._callback import invoke
@@ -157,24 +159,6 @@ class SidebarPanelHost(Widget):
 
     @abstractmethod
     def reveal(self): ...
-
-
-class SidebarPanelWidget(Widget):
-    """Every sidebar panel accepts visibility changes; passive panels do nothing."""
-
-    class ConfigurationRefreshRequested(Message):
-        """Read the viewed subject's original configuration declarations again."""
-
-    @property
-    def panel_identity(self):
-        """The nominal widget role identifies a panel across its lazy realizations."""
-        return type(self)
-
-    def finish(self) -> None:
-        """Passive panels have no pending edit to submit."""
-
-    def sidebar_visibility_changed(self) -> None:
-        pass
 
 
 class SidebarVisibilityObserver(SidebarPanelWidget):
@@ -1292,7 +1276,7 @@ class PanelMenu(CoreEventReceiver, PanelMenuModel[SideBar.Panel, PanelPage], Fil
 
     async def load_configuration(self):
         try:
-            entries = await self.scope.configuration_action_panels()
+            entries = await self.scope.configuration_action_declarations()
         except CLI_FAILURES as error:
             self.app.show_error(error, "Object settings")
             return
@@ -1304,13 +1288,12 @@ class PanelMenu(CoreEventReceiver, PanelMenuModel[SideBar.Panel, PanelPage], Fil
         page = await self.mounted_page(destination)
         retained = {form.panel_identity: form for form in page.query(ActionPropertiesPanel)}
         additions = []
-        for entry in entries:
-            form = entry.widget
-            if form.panel_identity in retained:
-                await retained[form.panel_identity].refresh_configuration(
-                    form.context, form.definition, form.definition.editable_fields)
+        for context, definition, fields in entries:
+            if definition.declaration in retained:
+                await retained[definition.declaration].refresh_configuration(
+                    context, definition, fields)
             else:
-                additions.append(form)
+                additions.append(ActionProperties(context, definition, fields))
         if additions:
             await page.mount(*additions)
         page.display = self.picker.value is destination

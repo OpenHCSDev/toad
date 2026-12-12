@@ -18,7 +18,7 @@ from textual.widgets import Button, Input, OptionList, Static
 from textual.widgets.option_list import Option
 
 from toad.client.changes_panel import ChangesPanelView
-from toad.widgets.side_bar import SidebarPanelWidget
+from toad.widgets.sidebar_panel import SidebarPanelWidget
 
 
 class ChangesPanel(ChangesPanelView, SidebarPanelWidget, Vertical):

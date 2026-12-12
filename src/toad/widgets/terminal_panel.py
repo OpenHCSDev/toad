@@ -12,8 +12,8 @@ from textual.widgets import Button, Input, Static
 
 from live_surfaces.terminal.ansi import TerminalDamage
 from toad.client.terminal_panel import TerminalPanelView
+from toad.widgets.sidebar_panel import SidebarPanelWidget
 from toad.widgets.terminal import Terminal
-from toad.widgets.side_bar import SidebarPanelWidget
 
 
 class SidebarTerminal(Terminal):

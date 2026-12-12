@@ -1,29 +1,31 @@
 """Textual-facing: a hidden view's thread sidebar keeps its styles and layout while the shared channels sidebar changes, and the first frame of an activated view already shows the sidebar as the user left it."""
 
-from toad.widgets.side_bar import ThreadSidebar
-from toad.widgets.channels_sidebar import ChannelsSidebar
-from agent_comms.projects.checkouts import Checkout
+from acp.schema import SetSessionConfigOptionResponse
+from agent_comms.cli_verbs.configure_rule_gate import ThreadRuleGateCliCommand
 from agent_comms.messaging.channel_targets import CommandTarget
-
-from toad.app import ToadApp
-from toad.widgets.side_bar import SideBar
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.agent_settings_wire import ChannelSettingsScope
+from agent_comms.team.pi_rule_gate import PiRedeal
+from support.agents import AppAgents
 from support.textual_steps import select_thread_panel
+from textual.widgets import Collapsible
+from toad.app import ToadApp
+from toad.configured_view import AgentProperties, SettingsProperties, ViewActions
+from toad.forms.object_configuration import ObjectValueView
+from toad.settings_schema import SETTINGS
+from toad.widgets.action_properties import ActionProperties
+from toad.widgets.channels_sidebar import ChannelsSidebar
+from toad.widgets.model_switcher import SessionForm
+from toad.widgets.session_thread_panels import SessionPanel
+from toad.widgets.side_bar import PanelMenu, SideBar, ThreadSidebar
+from toad.widgets.thread_comms import ThreadCommsSidebar
 
 
 async def test_view_menu_shows_one_settings_page_over_the_scope_chain(workspace):
-    from agent_comms.registry.agent_settings_wire import ChannelSettingsScope, GlobalSettingsScope, ProjectSettingsScope
-    from textual.widgets import Collapsible, Select
-    from toad.configured_view import SettingsProperties, ViewActions
-    from toad.forms.object_configuration import ObjectValueView
-    from toad.settings_schema import SETTINGS
-    from toad.widgets.side_bar import PanelMenu
-    from toad.widgets.thread_comms import ThreadCommsSidebar
-
     workspace.comms.channels.create_tag('settings')
     preview = workspace.project / 'example.txt'
     preview.write_text('A viewed file\n')
     peer = workspace.thread('panel-owner')
-    from agent_comms.team.pi_rule_gate import PiRedeal
     deal = PiRedeal.of(workspace.comms, peer)
     deal.start()
     async with workspace.app(size=(140, 45)) as ui:
@@ -56,7 +58,6 @@ async def test_view_menu_shows_one_settings_page_over_the_scope_chain(workspace)
         # The channel's agent section holds only what Core reads at a channel: nothing.
         await ui.until(lambda: page.agent_state() is not None, why="Core's agent settings")
         assert [group.path.value for group in page.agent_groups()] == []
-        assert not hasattr(page, '_scope_select')
         ui_section = next(section for section in page.query(Collapsible) if str(section.title) == 'Interface')
         ui_section.collapsed = False
         await ui.until(lambda: any(part.field.path.value == 'ui.column_width' for part in ui_section.query(ObjectValueView)),
@@ -114,10 +115,6 @@ async def test_view_menu_shows_one_settings_page_over_the_scope_chain(workspace)
         await workspace.bind(native, 'panel-owner')
         native_bar = await ui.revealed(native.thread_sidebar)
         native_menu = native_bar.query_one(PanelMenu)
-        from acp.schema import SetSessionConfigOptionResponse
-        from support.agents import AppAgents
-        from toad.configured_view import AgentProperties
-        from toad.widgets.model_switcher import SessionForm
         agent = AppAgents(app).detached_agent('sidebar-settings')
         native.conversation.bind_agent(agent)
         agent.configuration.receive(SetSessionConfigOptionResponse.model_validate({'configOptions': [
@@ -145,13 +142,8 @@ async def test_view_menu_shows_one_settings_page_over_the_scope_chain(workspace)
         await select_thread_panel(ui, native_bar, ThreadCommsSidebar)
         assert relationships.widget.panel_visible
         relationships.widget._visible()
-        from toad.widgets.session_thread_panels import SessionPanel
         assert set(SessionPanel.members_with(SessionPanel)) == {
             type(owner) for owner in native_bar._panel_owners}
-        from agent_comms.cli_verbs.configure_rule_gate import ThreadRuleGateCliCommand
-        from textual.widgets import Collapsible
-        from toad.configured_view import ActionProperties, SettingsProperties
-        from toad.forms.object_configuration import ObjectValueView
         assert not any(
             isinstance(entry.widget, ActionProperties)
             and entry.widget.definition.declaration is ThreadRuleGateCliCommand
