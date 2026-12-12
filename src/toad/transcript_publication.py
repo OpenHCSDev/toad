@@ -488,8 +488,8 @@ class CommitPublication(CanonicalSourcePublication):
         if not await prepared.draw(page.after, publication_current, tuple(retired)):
             return True
         async with AsyncExitStack() as retirement:
-            async with plan.publication(view, prepared):
-                async with window.history_lock:
+            async with window.history_lock:
+                async with plan.publication(view, prepared):
                     retired = retirement_candidates(view.live_blocks, evidence)
                     if (
                         not is_current()
