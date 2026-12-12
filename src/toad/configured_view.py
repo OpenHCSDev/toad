@@ -327,6 +327,7 @@ class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
                     editor = form.values[path].editor
                     editor.clear_feedback()
                     form.repaint_editor(editor)
+        self.call_after_refresh(lambda: self.apply_section_filter(self.filter_term))
 
     def finish(self) -> None:
         for form in self._forms:
