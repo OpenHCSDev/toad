@@ -210,11 +210,10 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         the row, of each leading block the pin measures on its own (the header blocks and the
         one after them) and of the header the row pins."""
         trailing = 0 if fragment.shown.collapsed else len(fragment.trailing(fragment.shown))
-        return replace(
-            self.block_preparation(fragment.line_blocks, font, width,
-                                   headed=fragment.header_blocks + 1, pinned=fragment.pinned_dividers,
-                                   trailing=trailing),
-            surfaces=fragment.surfaces,
+        return self.block_preparation(
+            fragment.line_blocks, font, width,
+            headed=fragment.header_blocks + 1, pinned=fragment.pinned_dividers,
+            trailing=trailing,
         )
 
     def block_preparation(self, blocks, font: QFont, width: int, *, headed: int = 0,

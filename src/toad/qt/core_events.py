@@ -9,8 +9,7 @@ from functools import partial
 from formbridge.publications import Subscription
 from pyqt_reactive.services.publication_delivery import QtDeliveryReceiver
 
-from toad.client.application import ClientApplication
-from toad.client.connection import CoordinationAccess
+from toad.client.message_surfaces import CoordinationReading
 from toad.client.subscribers import CallbackSubscription, CoreObserverDispatch
 from toad.core.link_context_changed import CoreEvent, Publication
 
@@ -29,21 +28,15 @@ class QtPublication(Publication):
         await receiver.dispatch(self.event, message)
 
 
-class QtCoreObserver(QtDeliveryReceiver, CoreObserverDispatch):
+class QtCoreObserver(QtDeliveryReceiver, CoreObserverDispatch, CoordinationReading):
     """A Qt view's Core subscriptions, each callback consumed after the one before it.
 
     The handler dispatch chassis (``@handles``, ``consumed_core_events``, the default
     ``consume_handlers`` loop) comes from the shared `CoreObserverDispatch`; delivery
     into Qt's loop stays here through `QtDeliveryReceiver.deliver`. The application
-    reference is supplied by the Qt view; Textual gets its reference from its native
-    DOMNode property instead of this writable annotation.
+    reference declared by `CoordinationReading` is supplied by the Qt view;
+    Textual gets its reference from its native DOMNode property.
     """
-
-    app: ClientApplication
-
-    @property
-    def coordination(self) -> CoordinationAccess:
-        return self.app.coordination_access
 
     def post_core_callback(self, event: CoreEvent, subscription: CallbackSubscription) -> bool:
         self.deliver(partial(subscription.consume, self, QtPublication(event, subscription)))

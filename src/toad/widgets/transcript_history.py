@@ -28,7 +28,7 @@ from textual._measurement import INDEPENDENT_HEIGHT, height_dependency
 from textual._paint_state import PaintState
 from textual.app import ComposeResult
 from textual.containers import VerticalGroup
-from textual.events import Mount
+from textual.events import Mount, MouseScrollDown, MouseScrollUp
 from textual.geometry import Region, Size
 from textual.message import Message
 from textual.strip import Strip
@@ -117,6 +117,10 @@ from toad.widgets.fragment_states import (
     UndrawnFragment,
 )
 from toad.client.fragments import HistoryFragment
+from toad.client.subscribers import CoreObserverDispatch
+from toad.client.view_layout import SurfaceViewFollower
+from toad.core_event_carrier import CoreEventMessage
+from toad.widgets.message_surfaces import SurfaceRowsHost, TuiSurfaceRows
 from toad.link_opening import TogglesFragmentShown
 from toad.widgets.transcript_lines import (
     BlockLines,
@@ -164,6 +168,8 @@ class LaidOutRow(LaidOut, TranscriptLaidOutRow):
     def replaced_by(self, lines: BlockLines) -> RowChange:
         """Lines filling the same box repaint in place, so no other message shows through it;
         lines of another height need layout."""
+        fragment = self.page._layout[self.slot][0]
+        lines = self.page.bind_surface_rows(fragment, lines)
         return RepaintRows(((self, lines),)) if lines.height == self.lines.height else MeasureAgain()
 
     def placement(self, page: TranscriptPageView) -> UndrawnFragment:
@@ -191,6 +197,8 @@ class TranscriptPageView(
     TogglesFragmentShown,
     HorizontalRows,
     ReaderPage,
+    SurfaceRowsHost,
+    SurfaceViewFollower,
 ):
     """One transcript page, drawn as its loaded fragments' prepared lines.
 
@@ -219,9 +227,77 @@ class TranscriptPageView(
         self._layout: list[tuple[TranscriptFragment, int, BlockLines]] = []
         self._starts: list[int] = []
         self._fragment_slots: dict[FragmentKey, LaidOutRow] = {}
+        self._surface_rows: dict[FragmentKey, TuiSurfaceRows] = {}
         self._height = 0
         self._measured = False
         super().__init__()
+
+    def apply_surface_preferences(self) -> None:
+        self.range_changed()
+
+    def schedule_surface_publication(self, receiver: CoreObserverDispatch,
+                                     publication: CoreEventMessage) -> bool:
+        self.call_next(receiver.consume_publication, publication)
+        return True
+
+    def bind_surface_rows(self, fragment: TranscriptFragment, lines: BlockLines) -> BlockLines:
+        if lines.unstyled(fragment):
+            return lines
+        binding = self._surface_rows.get(fragment.key)
+        if not fragment.surfaces:
+            if binding is not None:
+                self._surface_rows.pop(fragment.key).close()
+            return lines
+        if binding is not None and not binding.matches(lines):
+            self._surface_rows.pop(fragment.key).close()
+            binding = None
+        if binding is None:
+            binding = self._surface_rows[fragment.key] = TuiSurfaceRows(self, fragment.key, lines)
+        return binding.wrap(lines)
+
+    def surface_rows_changed(self, binding: TuiSurfaceRows, block: int) -> None:
+        if self._surface_rows.get(binding.key) is not binding:
+            return
+        row = self._fragment_slots.get(binding.key)
+        if row is None:
+            self.range_changed()
+            return
+        lines = row.lines
+        if lines.update_surface_block(binding, block):
+            first = lines.block_offsets[block]
+            self.refresh(Region(0, row.first + first, self._width,
+                                lines.prepared_blocks[block].height))
+        else:
+            self.range_changed()
+
+    def _message_pump_closing(self) -> None:
+        for binding in self._surface_rows.values():
+            binding.close()
+        self._surface_rows.clear()
+        super()._message_pump_closing()
+
+    def _scroll_surface(self, y: int, delta: float) -> bool:
+        slot = bisect_right(self._starts, y) - 1
+        if slot < 0:
+            return False
+        fragment, first, lines = self._layout[slot]
+        binding = self._surface_rows.get(fragment.key)
+        if binding is None:
+            return False
+        block = bisect_right(lines.block_offsets, y - first) - 1
+        return binding.scroll(block, delta)
+
+    @on(MouseScrollDown)
+    def scroll_live_down(self, event: MouseScrollDown) -> None:
+        if self._scroll_surface(event.y, self.app.scroll_sensitivity_y):
+            event.stop()
+            event.prevent_default()
+
+    @on(MouseScrollUp)
+    def scroll_live_up(self, event: MouseScrollUp) -> None:
+        if self._scroll_surface(event.y, -self.app.scroll_sensitivity_y):
+            event.stop()
+            event.prevent_default()
 
     @property
     def history(self) -> LineHistory:
@@ -294,7 +370,8 @@ class TranscriptPageView(
         styled rows it drew before a status change."""
         theme = self.app.colours.line_theme
         own = fragment.lines_for(width, theme)
-        return own, own.styled_or(partial(fragment.stand_in_lines, width, theme))
+        drawn = own.styled_or(partial(fragment.stand_in_lines, width, theme))
+        return own, self.bind_surface_rows(fragment, drawn)
 
     def _style_before_measuring(self, fragments: tuple[TranscriptFragment, ...]) -> None:
         """Style fragments that have no rows yet, then measure: their height is stated once,
@@ -332,6 +409,10 @@ class TranscriptPageView(
             # retire them when replacing the geometry they were measured from.
             self._invalidate_layout()
         self._width, self._measured = width, True
+        retained = {fragment.key for fragment, _lines in drawn}
+        for key in tuple(self._surface_rows):
+            if key not in retained:
+                self._surface_rows.pop(key).close()
         previous = {fragment.key: lines for fragment, _first, lines in self._layout}
         layout, starts, y = [], [], 0
         repaint = []

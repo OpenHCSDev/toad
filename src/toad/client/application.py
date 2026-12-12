@@ -28,6 +28,7 @@ from agent_comms.transport.held_ui_profiles import HeldUiProfiles
 from agent_comms.transport.tailnet_buses import PeerBus
 from agent_comms.transport.tailnet_profiles import AskedPeer, HoldingPeerProfile, TailnetProfiles
 from agent_comms.transport.tools.tailnet import CommsTailnetBusesTool, CommsTailnetProfileTool
+from toad.client.application_settings import ApplicationSettings
 from toad.neovim_hosting import HostsNeovim
 from toad.settings_schema import SETTINGS
 from toad.sidebar_arrangement import SidebarLayout
@@ -56,7 +57,6 @@ from toad.client.input_attention import InputAttention
 from toad.client.resource_release import AsyncResourceRelease
 from toad.client.session_tracker import OpenTab, SessionTracker, SidebarState
 from toad.client.tab_order import TabOrder
-from toad.client.view_settings import ApplicationSettings
 from toad.constants import WELCOME
 from toad.core import session_requests
 from toad.launch_binding import AgentBinding
