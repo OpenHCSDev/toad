@@ -1368,6 +1368,8 @@ class QtHistoryWindow(
                      -event.angleDelta().y() / 120 * QApplication.wheelScrollLines())
         reader = self.surface_at(event.position().toPoint())
         if reader is not None and reader.scroll_rows(row_delta):
+            self._stop_scroll_momentum()
+            self.release_anchor()
             event.accept()
             return
         rows = row_delta * self._font_line_spacing()

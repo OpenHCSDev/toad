@@ -292,8 +292,12 @@ class RowDocumentStore(ABC):
         rect: QRectF, geometry_changed: bool,
     ) -> None:
         self._on_document_changed(document, rect, geometry_changed)
-        if geometry_changed:
-            self._metrics[key][width].size = None
+        if not geometry_changed:
+            self.view.rows_repainted(
+                tuple(kept.row for kept in self._row_size_keys.get(key, ()))
+            )
+            return
+        self._metrics[key][width].size = None
         moved = self._moves_rows(key, False)
         self._arrivals_moved_rows |= moved
         if self._scroll_paused:
