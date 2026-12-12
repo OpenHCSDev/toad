@@ -187,6 +187,12 @@ class RowPictures(NativePresentation):
             if entry is not None:
                 self.bytes -= entry[3]
 
+    def drop_document_tiles(self, document: object, first: int, stop: int) -> None:
+        """Pixel-only damage leaves every non-intersecting tile of this document warm."""
+        for key in tuple(self._by_document.get(id(document), ())):
+            if first <= key[1] < stop:
+                self.drop(key)
+
     def drop_document_tiles_from(self, document: object, min_tile_y: int) -> None:
         """Evict only tiles at or below `min_tile_y` for an in-place status-patched document,
         keeping all unchanged body tiles above the footer warm in the cache."""

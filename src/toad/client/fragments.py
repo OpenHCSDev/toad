@@ -13,6 +13,7 @@ from agent_comms.messaging.history_source import HistorySource
 from agent_comms.messaging.message_page import MessagePage
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
+from agent_comms.messaging.surface_provider import CommsSurfaceProvider
 from agent_comms.messaging.read_basis import DisplayIdentity, NoDisplaySelection
 from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.transcript.transcript_events import (
@@ -116,6 +117,10 @@ class HistoryFragment(CursorRest):
     # already skips the None case, so the row-painted call path works on any
     # subclass without a per-caller isinstance guard.
     evidence: MessagePage | None = field(default=None, kw_only=True)
+
+    @property
+    def surfaces(self) -> tuple[CommsSurfaceProvider, ...]:
+        return ()
 
     # Whether the fragment has details a reader can show and hide.
     has_details: ClassVar[bool] = False
@@ -428,6 +433,10 @@ class BusMessageHistoryFragment(MessageLines):
         """This part's text. Copying any part gives the whole message, which measured and
         painted as each of a long message's parts made it dozens of times its height."""
         return self.body_text
+
+    @property
+    def surfaces(self) -> tuple[CommsSurfaceProvider, ...]:
+        return () if self.shown.collapsed else self.part_position.surfaces(self.row.message.surfaces)
 
     def text(self, shown):
         return shown.style.body(self.row, self.body_text)

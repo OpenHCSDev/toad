@@ -34,6 +34,7 @@ from toad.client.connection_retry import (
     UiGrantRenewal,
     UnselectedRoute,
 )
+from toad.client.run_output import RunOutputPeer, RunOutputSubscriptions
 from toad.no_worker import UnitTask
 
 from agent_comms.messaging.message_files import FileUpload
@@ -851,7 +852,7 @@ class RegistryReads:
 
 
 @dataclass(frozen=True)
-class Observing(Observation, ReferencedCore, RegistryReferenceSource, RelationshipReads, ContextReads):
+class Observing(Observation, ReferencedCore, RegistryReferenceSource, RelationshipReads, ContextReads, RunOutputPeer):
     """An observation answering through its process; where its Core is belongs to the member."""
 
     sidebar: SidebarModel
@@ -948,6 +949,7 @@ class Observing(Observation, ReferencedCore, RegistryReferenceSource, Relationsh
         super().activate(access)
         access.update_sidebar_interest()
         access.update_team_interest()
+        access.update_run_output_interest()
         self.thread_interest(access)
         self.updates.enter_context(access.app.events.subscribe(OpenTabsChanged, self.views_changed))
         self.subscriptions.enter_context(self.updates)
@@ -973,10 +975,10 @@ class Observing(Observation, ReferencedCore, RegistryReferenceSource, Relationsh
         access.retiring.add(task)
         task.add_done_callback(access.retiring.discard)
 
-    def receive(self, result: Observed):
+    async def receive(self, result: Observed):
         if self.is_current():
             self.access.retry.arrived(time.monotonic())
-            self.access.receive_observed(result, self)
+            await self.access.receive_observed(result, self)
 
     def tell(self, wanted) -> None:
         """Tell the peer what this observation's views want.
@@ -1144,7 +1146,7 @@ class DeferredObservationHandler(
     def handle(cls, access: CoordinationAccess, result: Observed, observed: Observing) -> None: ...
 
 
-class CoordinationAccess(MroDispatch):
+class CoordinationAccess(RunOutputSubscriptions):
     """A validated Core route owns cached access, observations and UI write checks."""
 
     def __init__(self, app: CommsHost, connection: CoreConnection) -> None:
@@ -1240,7 +1242,7 @@ class CoordinationAccess(MroDispatch):
                 connection=connection, served_root=root, access=self))
 
     @handles(RevisionObserved)
-    def revision_observed(self, result: RevisionObserved, observed: Observing) -> None:
+    async def revision_observed(self, result: RevisionObserved, observed: Observing) -> None:
         previous = self.revision
         self.revision = result.revision
         if result.revision.changed_since(StatusView(), previous):
@@ -1249,18 +1251,21 @@ class CoordinationAccess(MroDispatch):
             self.events.publish(ExternalTranscriptChanged())
 
     @handles(TeamHudUnreadable)
-    def team_hud_unreadable(self, result: TeamHudUnreadable, observed: Observing) -> None:
+    async def team_hud_unreadable(self, result: TeamHudUnreadable, observed: Observing) -> None:
         self.events.publish(TeamHudFailed(result.error))
 
-    def receive_observed(self, result: Observed, observed: Observing) -> None:
+    def run_output_peer(self) -> Observing:
+        return self.observation.observed()
+
+    async def receive_observed(self, result: Observed, observed: Observing) -> None:
         handlers = tuple(self.handlers_for(result))
         if handlers:
-            self.consume_handlers_sync(result, handlers, observed)
+            await self.consume_handlers(result, handlers, observed)
             return
         DeferredObservationHandler.member_named(result.declared_name).handle(self, result, observed)
 
     @handles(SidebarObserved)
-    def sidebar_observed(self, result: SidebarObserved, observed: Observing) -> None:
+    async def sidebar_observed(self, result: SidebarObserved, observed: Observing) -> None:
         if result.request != self.sidebar_interest:
             return  # Read for an interest the views have since changed.
         app = self.app
@@ -1280,14 +1285,14 @@ class CoordinationAccess(MroDispatch):
             waiter.set_result(observed.sidebar.observation)
 
     @handles(SidebarPreparing)
-    def sidebar_preparing(self, result: SidebarPreparing, observed: Observing) -> None:
+    async def sidebar_preparing(self, result: SidebarPreparing, observed: Observing) -> None:
         if result.request != self.sidebar_interest:
             return
         observed.sidebar.observation = result
         self.present_sidebar()
 
     @handles(SidebarUnreadable)
-    def sidebar_unreadable(self, result: SidebarUnreadable, observed: Observing) -> None:
+    async def sidebar_unreadable(self, result: SidebarUnreadable, observed: Observing) -> None:
         if result.request != self.sidebar_interest:
             return
         observed.sidebar.clear(result.error)
@@ -1323,12 +1328,12 @@ class CoordinationAccess(MroDispatch):
         return answered_waiters
 
     @handles(ThreadsObserved)
-    def threads_observed(self, result: ThreadsObserved, observed: Observing) -> None:
+    async def threads_observed(self, result: ThreadsObserved, observed: Observing) -> None:
         self.thread_status.observed(result)
         self.events.publish(ThreadRowsChanged(names=result.changed, root=str(observed.root)))
 
     @handles(ViewsRetired)
-    def views_retired(self, result: ViewsRetired, observed: Observing) -> None:
+    async def views_retired(self, result: ViewsRetired, observed: Observing) -> None:
         self.app.retire_views(observed.root, result.retired)
 
     def show_notifications(self, view: NotificationSubscriber, read: ReadNotifications) -> bool:
@@ -1379,7 +1384,7 @@ class CoordinationAccess(MroDispatch):
             observed.observe_notifications(wanted)
 
     @handles(NotificationsObserved)
-    def notifications_observed(self, result: NotificationsObserved, observed: Observing) -> None:
+    async def notifications_observed(self, result: NotificationsObserved, observed: Observing) -> None:
         scope = self.notification_scope(result.request)
         self.notification_known.update(((scope, key), rows) for key, rows in result.outcomes.items())
         for view, request in tuple(self.notification_views.items()):
@@ -1390,13 +1395,13 @@ class CoordinationAccess(MroDispatch):
                 view.notifications_observed(overlapping)
 
     @handles(NotificationsUnreadable)
-    def notifications_unreadable(self, result: NotificationsUnreadable, observed: Observing) -> None:
+    async def notifications_unreadable(self, result: NotificationsUnreadable, observed: Observing) -> None:
         for view, request in tuple(self.notification_views.items()):
             if result.request == request:
                 view.notifications_failed(result.error)
 
     @handles(NotificationsReload)
-    def notifications_reload(self, result: NotificationsReload, observed: Observing) -> None:
+    async def notifications_reload(self, result: NotificationsReload, observed: Observing) -> None:
         for view, request in tuple(self.notification_views.items()):
             if result.request == request:
                 view.notifications_reload()

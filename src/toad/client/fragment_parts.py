@@ -6,6 +6,7 @@ from typing import ClassVar
 from agent_comms.execution.turn_item import NativeItemId
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.sent_message import PublishedSentMessage
+from agent_comms.messaging.surface_provider import CommsSurfaceProvider
 from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.transcript.transcript_events import TranscriptEvent
 from toad.client.line_blocks import (
@@ -93,6 +94,10 @@ class PartPosition(ABC):
     def file_blocks(self, links: tuple[MessageFileLink, ...]) -> tuple[LineBlock, ...]:
         """The chips of the message's files; only the part carrying its status draws them."""
 
+    def surfaces(self, providers: tuple[CommsSurfaceProvider, ...]) -> tuple[CommsSurfaceProvider, ...]:
+        """Only the final part borrows the message's live displays."""
+        return ()
+
     def draw_divider(self, consumer, divider: Divider) -> None:
         """A message's first part draws its header; later parts draw none."""
         consumer.blocks.append(divider)
@@ -146,6 +151,9 @@ class LastPart(PartPosition):
 
     def file_blocks(self, links: tuple[MessageFileLink, ...]) -> tuple[LineBlock, ...]:
         return file_chips(links)
+
+    def surfaces(self, providers: tuple[CommsSurfaceProvider, ...]) -> tuple[CommsSurfaceProvider, ...]:
+        return providers
 
 
 class InnerPart(PartPosition):

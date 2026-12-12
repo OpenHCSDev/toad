@@ -20,12 +20,12 @@ from collections import OrderedDict
 from collections.abc import Hashable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from functools import cached_property
+from functools import cached_property, partial
 import math
 import time
 
 import shiboken6
-from PySide6.QtCore import QPoint, QRect, QSize, Qt, QTimer
+from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import (
     QColor,
     QFont,
@@ -41,6 +41,7 @@ from pyqt_reactive.widgets.virtual_rows import PendingRow, RowFormatting, RowPre
 from toad.qt.application_state import settled_states
 from toad.arrivals import SETTLED_ARRIVAL, ViewportArrivalState
 from toad.qt.qt_types import as_qwidget
+from toad.qt.surface_document import QtSurfaceDocument
 from toad.qt.row_tiles import ABSENT_DIRECT_PAINT_CLIP, DirectPaintClip, HeldDirectPaintClip
 from toad.qt.tap_highlight import NO_TAP_HIGHLIGHT, TapHighlight
 
@@ -104,6 +105,10 @@ class ViewportCanvas:
     has_active_arrivals: bool = False
     arrival_slide_distance: float = 0.0
 
+    def surface_document(self, renderer) -> QtSurfaceDocument:
+        """A detached canvas has no client observation context to lend."""
+        return QtSurfaceDocument()
+
     def arrival_state(self, key: object, row_height: float = 0.0) -> ViewportArrivalState:
         return SETTLED_ARRIVAL
 
@@ -166,7 +171,7 @@ class RowDocumentStore(ABC):
         self._deferred_viewport_update = False
         self._prepared: OrderedDict[Hashable, RowFormatting] = OrderedDict()
         self._pending: set[Hashable] = set()
-        self._documents: OrderedDict[tuple[Hashable, int], QTextDocument] = OrderedDict()
+        self._documents: OrderedDict[tuple[Hashable, int], QtSurfaceDocument] = OrderedDict()
         self._metrics: OrderedDict[Hashable, dict[int, RowMetrics]] = OrderedDict()
         self._viewport_update_timer = QTimer()
         self._viewport_update_timer.setSingleShot(True)
@@ -269,8 +274,37 @@ class RowDocumentStore(ABC):
             self.preparer.prepare(key, prepare)
         return PendingRow(text)
 
-    def _on_document_discarded(self, document: QTextDocument) -> None:
-        """Hook called whenever a laid-out `QTextDocument` leaves `self._documents`."""
+    def _on_document_discarded(self, document: QtSurfaceDocument) -> None:
+        """Eviction releases this document's readers, never their shared execution."""
+        document.retire_surfaces()
+
+    def _on_document_changed(
+        self, document: QtSurfaceDocument, rect: QRectF, geometry_changed: bool,
+    ) -> None:
+        """Native pixel caches discard the tiles intersecting document-coordinate damage."""
+
+    def store_document(self, key: Hashable, width: int, document: QtSurfaceDocument) -> None:
+        self._documents[(key, width)] = document
+        document.observe_surface_changes(partial(self._surface_document_changed, key, width, document))
+
+    def _surface_document_changed(
+        self, key: Hashable, width: int, document: QtSurfaceDocument,
+        rect: QRectF, geometry_changed: bool,
+    ) -> None:
+        self._on_document_changed(document, rect, geometry_changed)
+        if geometry_changed:
+            self._metrics[key][width].size = None
+        moved = self._moves_rows(key, False)
+        self._arrivals_moved_rows |= moved
+        if self._scroll_paused:
+            self._deferred_viewport_update = True
+        elif not self._viewport_update_timer.isActive():
+            self._viewport_update_timer.start()
+
+    def refresh_surfaces(self) -> None:
+        """The cached documents retain their readers while a view changes their bounds."""
+        for document in tuple(self._documents.values()):
+            document.refresh_surfaces()
 
     def has_prepared_look(self, key: Hashable) -> bool:
         """Whether this row already has a rich prepared look to keep showing while a new one builds."""
@@ -314,8 +348,11 @@ class RowDocumentStore(ABC):
         entry = widths.get(width)
         return None if entry is None else entry.size
 
-    def new_document(self, font: QFont, width: int) -> QTextDocument:
-        document = QTextDocument()
+    def empty_document(self) -> QtSurfaceDocument:
+        return QtSurfaceDocument()
+
+    def new_document(self, font: QFont, width: int) -> QtSurfaceDocument:
+        document = self.empty_document()
         document.setUndoRedoEnabled(False)
         document.setDocumentMargin(0)
         document.setDefaultFont(font)
@@ -324,7 +361,7 @@ class RowDocumentStore(ABC):
 
     def laid_out(
         self, key: Hashable, font: QFont, width: int, formatting: RowFormatting
-    ) -> QTextDocument:
+    ) -> QtSurfaceDocument:
         cache_key = (key, width)
         document = self._documents.get(cache_key)
         if document is not None:
@@ -332,7 +369,7 @@ class RowDocumentStore(ABC):
             return document
         document = self.new_document(font, width)
         formatting.fill(document)
-        self._documents[cache_key] = document
+        self.store_document(key, width, document)
         widths = self._key_metrics(key)
         entry = widths.get(width)
         if entry is None:
@@ -404,7 +441,7 @@ class RowDocumentStore(ABC):
             self._drop_key_metrics(evicted)
         self._drop_key_metrics(key)
         had_kept = key in self._row_size_keys
-        moved = self._moves_rows(key, prepared, awaited)
+        moved = self._moves_rows(key, awaited)
         if moved:
             self._arrivals_moved_rows = True
         if moved or awaited or had_kept:
@@ -413,7 +450,7 @@ class RowDocumentStore(ABC):
             elif not self._viewport_update_timer.isActive():
                 self._viewport_update_timer.start()
 
-    def _moves_rows(self, key: Hashable, prepared: RowFormatting, awaited: bool) -> bool:
+    def _moves_rows(self, key: Hashable, awaited: bool) -> bool:
         """Invalidate row-slot height records without running synchronous `QTextDocument.setHtml`
         inside worker-completion batches; during active scroll, repaint a visible row in place only
         when its height is unchanged or it is replacing a plain-text placeholder."""
@@ -469,6 +506,8 @@ class RowDocumentStore(ABC):
                 self._suspend_release_timer.stop()
 
     def release_documents(self) -> None:
+        for document in self._documents.values():
+            self._on_document_discarded(document)
         self._documents.clear()
 
     def width_changed(self) -> None:
@@ -674,6 +713,7 @@ class RowDocumentStore(ABC):
         self.stop_preparation()
         self.preparer.stop()
         self._pending.clear()
+        self.release_documents()
 
 
 class FragmentRowList:

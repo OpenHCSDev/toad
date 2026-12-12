@@ -28,7 +28,7 @@ from agent_comms.team.team_hud_records import HudRecord, HudSection
 from agent_comms.transport.request import CoreAccess
 from agent_comms.transport.tools.team_reads import CommsBoardActionTool
 from agent_comms.ui_model.hud_groups import HudGroup
-from agent_comms.ui_model.team_board_observation import TeamHudObserved
+from agent_comms.ui_model.surface_observation import TeamHudObserved
 
 from toad.client.connection import DeferredObservationHandler
 from toad.core.events import CoalescingEvent
@@ -91,11 +91,7 @@ class TeamBoardState:
         self._observers.append(callback)
 
     def apply_update(self, cut: TeamBoardCut) -> TeamBoardCut:
-        selection = self.selection
-        selected = TeamBoardCut(
-            tuple(hud for hud in cut.huds if selection.includes(hud.teammate)),
-            frozenset(owner for owner in cut.changed if selection.includes(owner)),
-        )
+        selected = cut.selected(self.selection)
         self.huds = selected.huds
         self.last_error = None
         self._notify(selected)

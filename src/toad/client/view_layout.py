@@ -12,6 +12,8 @@ from abc import abstractmethod
 
 from metaclass_registry import AbstractHooksMeta
 
+from toad.setting_declarations import EachOpenWidget
+
 
 class LayoutFollower(metaclass=AbstractHooksMeta):
     """A widget that places itself from the layout settings whenever one changes."""
@@ -19,6 +21,18 @@ class LayoutFollower(metaclass=AbstractHooksMeta):
     @abstractmethod
     def apply_layout_preferences(self) -> None:
         """Read the current layout settings and place this widget by them."""
+
+
+class SurfaceViewFollower(metaclass=AbstractHooksMeta):
+    """A history refreshes its retained surface geometry when its view settings change."""
+
+    @EachOpenWidget
+    def surface_preferences_changed(self) -> None:
+        self.apply_surface_preferences()
+
+    @abstractmethod
+    def apply_surface_preferences(self) -> None:
+        """Refresh readers from this view's resolved surface settings."""
 
 
 class Column:
