@@ -15,7 +15,7 @@ import pytest
 from toad.client.fragment_parts import Shown
 from toad.markdown_links import LinkContext
 from toad.client.connection import CoreConnection
-from toad.client.line_blocks import Divider, MutedRole, Span, Summary, ToolArgumentRole, ToolVerbRole
+from toad.client.line_blocks import CELL_SUMMARY_FIT, Divider, MutedRole, Span, Summary, ToolArgumentRole, ToolVerbRole
 from toad.patch import (
     DiffSettings,
     NoWrapMode,
@@ -75,6 +75,7 @@ def test_qt_row_batch_is_data_only_at_the_process_boundary() -> None:
         80,
         1,
         (Divider.titled("claude-a", MutedRole),),
+        summary_fit=CELL_SUMMARY_FIT.prepared((patch,), 80),
     )
     task = QtHistoryRowBatchRenderTask((preparation,))
 

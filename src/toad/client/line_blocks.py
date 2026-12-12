@@ -358,6 +358,10 @@ class LineBlock:
     def prepared_rows[RowsT](self, width: int, draw: Callable[[LineBlock], RowsT]) -> RowsT:
         return draw(self)
 
+    def summary_fits(self, fit: SummaryFit, cells: int) -> tuple[tuple[Summary, tuple[Span, ...]], ...]:
+        """Measurements this block needs before leaving the native font owner."""
+        return ()
+
     def standalone_cache_key(self, row_key, index: int, shared_key: Callable[[LineBlock], object]):
         """Cache key when measuring this leading block on its own: `(row_key, index)` unless
         a subclass declares value-keyed sharing across rows and pinned headers."""
@@ -537,6 +541,9 @@ class Summary(InlineLineBlock, SpanText):
 
     kept: tuple[Span, ...] = ()
 
+    def summary_fits(self, fit: SummaryFit, cells: int) -> tuple[tuple[Summary, tuple[Span, ...]], ...]:
+        return ((self, fit.fit(self, cells)),)
+
     @staticmethod
     def _clipped(text: str, width: int) -> str:
         """One source value flattened and clipped to ``width`` display cells."""
@@ -686,6 +693,21 @@ class SummaryFit(ABC):
 
     @abstractmethod
     def fit(self, block: Summary, cells: int) -> tuple[Span, ...]: ...
+
+    def prepared(self, blocks: tuple[LineBlock, ...], cells: int) -> PreparedSummaryFit:
+        """Keep measured spans, not a live font callback, across a render transport."""
+        return PreparedSummaryFit({summary: spans for block in blocks
+                                   for summary, spans in block.summary_fits(self, cells)})
+
+
+@dataclass(frozen=True)
+class PreparedSummaryFit(SummaryFit):
+    """Exact fits for one row width, measured before the worker sees its original blocks."""
+
+    summaries: dict[Summary, tuple[Span, ...]]
+
+    def fit(self, block: Summary, cells: int) -> tuple[Span, ...]:
+        return self.summaries[block]
 
 
 class CellSummaryFit(SummaryFit):

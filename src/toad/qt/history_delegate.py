@@ -105,6 +105,15 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         cell, line, _metrics = self._font_measurement(font)
         return cell, line
 
+    def renderer_at_width(self, font: QFont, width: int) -> QtLineRenderer:
+        """Every Qt preparation fits summaries with the displayed font's pixel advances."""
+        cell, _line, metrics = self._font_measurement(font)
+        room = max(1.0, width - 8.0)
+        return self.renderer.at_width(
+            max(1, int(room / cell)),
+            summary_fit=MeasuredSummaryFit(room, metrics.horizontalAdvance),
+        )
+
     def _theme_colours(self) -> tuple[str, QColor, QColor]:
         scheme = self.renderer.scheme
         cached = self._colour_cache
@@ -219,13 +228,14 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
 
     def block_preparation(self, blocks, font: QFont, width: int, *, headed: int = 0,
                           pinned: tuple[Divider, ...] = (), trailing: int = 0) -> QtRowPreparation:
-        cell, _line = self._font_metrics(font)
+        bound = self.renderer_at_width(font, width)
         return QtRowPreparation(
             blocks=blocks,
             scheme=self.renderer.scheme,
             links=self.renderer.links,
             diff=self.renderer.diff,
-            width=max(1, int((width - 8) / cell)),
+            width=bound.width,
+            summary_fit=bound.summary_fit.prepared(blocks, bound.width),
             headed=headed,
             pinned=pinned,
             trailing=trailing,
@@ -484,10 +494,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         key = self.fragment_key(fragment, font, width) if key is None else key
         if key in self._prepared:
             return True
-        cell, _line, metrics = self._font_measurement(font)
-        cols = max(1, int((width - 8) / cell))
-        fit = MeasuredSummaryFit(max(1.0, width - 8.0), metrics.horizontalAdvance)
-        inline_renderer = self.renderer.at_width(cols, summary_fit=fit)
+        inline_renderer = self.renderer_at_width(font, width)
         rendered_blocks: list[str] = []
         for block in blocks:
             block_html = block.inline_html(inline_renderer)
@@ -531,10 +538,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         trailing_blocks = fragment.trailing(fragment.shown)
         if not trailing_blocks:
             return False
-        cell, _line, metrics = self._font_measurement(font)
-        cols = max(1, int((width - 8) / cell))
-        fit = MeasuredSummaryFit(max(1.0, width - 8.0), metrics.horizontalAdvance)
-        inline_renderer = self.renderer.at_width(cols, summary_fit=fit)
+        inline_renderer = self.renderer_at_width(font, width)
         trailing_parts: list[str] = []
         for block in trailing_blocks:
             block_html = block.inline_html(inline_renderer)

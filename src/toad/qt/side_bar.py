@@ -20,6 +20,7 @@ same column count does.
 from __future__ import annotations
 
 from collections.abc import Callable
+from math import ceil
 
 from PySide6.QtCore import QPoint, QPointF, QRect, QTimer, Qt
 from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPalette
@@ -639,9 +640,11 @@ class QtWorkspaceChrome(StoredSidebarLayout, SidebarChromeArrangement[QtSideBar]
         edges. Both open and folded panes use this grid, including during their slide.
         """
         metrics = self.fontMetrics()
-        column = max(1, metrics.averageCharWidth())
-        row = max(metrics.lineSpacing(),
-                  column * WidthSidebarEdge.collapsed_extent // HeightSidebarEdge.collapsed_extent)
+        column = max(1, metrics.averageCharWidth(), ceil(
+            metrics.lineSpacing() * HeightSidebarEdge.collapsed_extent
+            / WidthSidebarEdge.collapsed_extent,
+        ))
+        row = column * WidthSidebarEdge.collapsed_extent // HeightSidebarEdge.collapsed_extent
         return Size(max(1, self.width() // column), max(1, self.height() // row))
 
     def arrange(self, *, animate: bool = True) -> None:

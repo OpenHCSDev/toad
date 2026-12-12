@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from agent_comms.messaging.surface_provider import CommsSurfaceProvider
 from PySide6.QtGui import QTextCharFormat, QTextCursor, QTextDocument
 from pyqt_reactive.widgets.virtual_rows import HtmlRow, RowFormatting
-from toad.client.line_blocks import BlockPreparation, Divider
+from toad.client.line_blocks import BlockPreparation, Divider, PreparedSummaryFit
 from toad.markdown_links import LinkContext
 from toad.patch import DiffSettings
 from toad.qt.lines import QtLineRenderer
@@ -42,6 +42,7 @@ class QtRowPreparation(BlockPreparation):
     links: LinkContext
     diff: DiffSettings
     width: int
+    summary_fit: PreparedSummaryFit = field(kw_only=True)
     headed: int
     """How many of the row's first blocks are also rendered each on its own (`RenderedRow.leading`)."""
     pinned: tuple[Divider, ...]
@@ -56,7 +57,7 @@ class QtRowPreparation(BlockPreparation):
 
     def render(self, renderer: QtLineRenderer | None = None) -> RenderedRow:
         base = renderer if renderer is not None else _cached_worker_renderer(self.scheme, self.links, self.diff)
-        bound = base.at_width(self.width)
+        bound = base.at_width(self.width, summary_fit=self.summary_fit)
         per_block = tuple(bound.project_value(block) for block in self.blocks)
         leading = per_block[:self.headed]
         pinned_out: list[tuple[Divider, str]] = []
