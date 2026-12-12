@@ -684,6 +684,9 @@ def test_relationship_panel_owns_open_current_and_target_on_both_frontends():
             return self._service
 
     class _ProbePanel(RelationshipPanel):
+        def row_ages_visible(self) -> bool:
+            return False
+
         def __init__(self, identity):
             self.thread_identity = identity
             self._states = {}

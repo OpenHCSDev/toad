@@ -84,7 +84,7 @@ from toad.setting_choices import UnreadCount
 from toad.sidebar_changes import AllSidebarRows, SidebarChange
 from toad.sidebar_contracts import ChannelGroupRows, FindsOpenViews, NavigationRefresh
 from toad.sidebar_rows import (
-    AgedSince,
+    RowAge,
     ChannelLineText,
     ChannelRowFace,
     ThreadLineText,
@@ -426,7 +426,7 @@ class ThreadLine(ThreadRowFace, ConversationRow):
         own sort clock, so the time shown is the time the list is ordered by."""
         name = self.target_name
         self.present_thread(thread, pinned=name in channel.pinned_members, action_status=action_status,
-                            counts=counts, age=AgedSince(channel.member_since[name]))
+                            counts=counts, age=RowAge.of(channel.member_since[name]))
 
     def show_thread_text(self, text: ThreadLineText) -> None:
         self.draw(text.badge, text.pin + text.name, text.detail, text.tooltip)

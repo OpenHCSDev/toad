@@ -54,6 +54,7 @@ from toad.native_style import (
 )
 from toad.navigation_target import NavigationTarget, SelectTarget
 from toad.session_scope import SessionScope, ThreadIdentityScope
+from toad.sidebar_rows import RowAge
 from toad.sidebar_changes import SidebarChange
 from toad.sidebar_contracts import RelationshipMemberRows
 from toad.sidebar_model_view import SidebarModelView
@@ -171,7 +172,7 @@ class RelationshipRow(RelationshipLine, ThreadStatusRow, actions=(CopyIdentityAc
         self.tooltip = Content(f"{entry.target}\n{entry.detail}") if entry.detail else entry.target
 
     def _show_person(self, entry, model):
-        self.show(model)
+        self.show(model, age=RowAge.of(entry.sort_timestamp))
         if entry.detail:
             self.tooltip = Content(f"{entry.target}\n{entry.detail}")
 
@@ -366,8 +367,7 @@ class ThreadCommsSidebar(
 
     @on(Mount)
     def on_mount(self):
-        # Use the left roster's existing observation cadence; no extra timers
-        # per group or per mounted thread view.
+        # Core observations update the snapshot; its next age boundary only rewords rows.
         self._sync_filter_control()
         self.refresh_relationships()
 
@@ -383,6 +383,7 @@ class ThreadCommsSidebar(
 
     @on(Unmount)
     def on_unmount(self):
+        self.stop_row_ages()
         self._generation += 1
         if self._refresh_task is not None:
             self._refresh_task.cancel()
@@ -415,6 +416,16 @@ class ThreadCommsSidebar(
 
     def sync(self, *, change: SidebarChange, reorder: bool = False) -> None:
         change.apply_relationships(self.navigation_groups)
+
+    def row_ages_visible(self) -> bool:
+        return self._presentation_visible()
+
+    def reapply_unchanged_snapshot(self, snapshot: CommsRelationshipSnapshot) -> None:
+        """Reword retained rows without rebuilding groups or reading Core again."""
+        for group in self.groups.values():
+            if group.members_visible:
+                for key, row in group.rows.items():
+                    group.show_member(key, row)
 
     def _presentation_visible(self) -> bool:
         return (

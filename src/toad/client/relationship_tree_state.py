@@ -6,7 +6,7 @@ rather than resetting each time.
 """
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import ClassVar
 
@@ -25,6 +25,8 @@ from agent_comms.registry.thread_views import ThreadView
 
 from toad.client.menu_entry import MenuEntry
 from toad.client.panel_source import PanelSource
+from toad.client.row_age_refresh import RowAgeRefresh
+from toad.sidebar_rows import RowAge
 from toad.client.relationship_row_menu import entry_target
 
 
@@ -81,7 +83,7 @@ class ShadowToggle(ShadowToggleOption):
         )
 
 
-class RelationshipPanel(PanelSource):
+class RelationshipPanel(RowAgeRefresh, PanelSource):
     """The thread sidebar's Comms panel as both frontends hold it: Textual's
     `ThreadCommsSidebar` and Qt's `QtThreadCommsPanel` inherit this. It keeps each thread's
     tree state across binds, says what the rows were read from, re-reads relationships before
@@ -104,6 +106,16 @@ class RelationshipPanel(PanelSource):
         self._snapshot_identity = None
         self._revision = None
 
+    def row_ages(self) -> Iterable[RowAge]:
+        if self._snapshot is None:
+            return ()
+        return (RowAge.of(entry.sort_timestamp) for group in self._snapshot.groups
+                for entry in group.entries.values())
+
+    def paint_row_ages(self) -> None:
+        if self._snapshot is not None:
+            self.reapply_unchanged_snapshot(self._snapshot)
+
     def cached_relationship_snapshot(self, identity) -> CommsRelationshipSnapshot | None:
         cached = self._snapshots.get(identity)
         if cached is None:
@@ -124,6 +136,7 @@ class RelationshipPanel(PanelSource):
             self._snapshots.pop(next(iter(self._snapshots)))
 
     def clear_relationship_snapshot(self) -> None:
+        self.stop_row_ages()
         self._snapshot = None
         self._snapshot_identity = None
         self._revision = None
@@ -154,12 +167,15 @@ class RelationshipPanel(PanelSource):
         if identity == self._snapshot_identity and revision == self._revision:
             if self._snapshot is not None:
                 self.reapply_unchanged_snapshot(self._snapshot)
+                self.schedule_row_ages()
             return
         snapshot = await preparation.run_thread(service.relationships, identity.relationship_name())
         if not still_current():
             return
         self.record_relationship_snapshot(identity, revision, snapshot)
         await self.apply_relationship_snapshot(snapshot, still_current=still_current)
+        if still_current():
+            self.schedule_row_ages()
 
     @property
     def view_state(self) -> RelationshipTreeState:

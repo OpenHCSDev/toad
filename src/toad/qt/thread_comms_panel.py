@@ -63,6 +63,7 @@ from toad.client.sidebar_filter import SidebarFilter
 from toad.client.sidebar_lines import OpensCollapsed, RelationshipLine
 from toad.client.sort_control import RelationshipOrder, ThreadSortForm
 from toad.client.theme_tones import TreeDisclosureHoverToneColour, TreeDisclosureToneColour
+from toad.sidebar_rows import RowAge
 from toad.qt.channel_sort import QtSortButton
 from toad.qt.metrics import UiGap
 from toad.qt.session_panel import RefreshingSessionPanel
@@ -201,7 +202,8 @@ class QtRelationshipThreadItem(QtRelationshipItem, ThreadLine):
         counts,
     ) -> QtRelationshipThreadItem:
         item = cls(group, entry)
-        item.present_thread(model, pinned=False, action_status=action_status, counts=counts)
+        item.present_thread(model, pinned=False, action_status=action_status, counts=counts,
+                            age=RowAge.of(entry.sort_timestamp))
         if entry.detail:
             badge, label, summary, _tooltip = item.drawn
             item.draw(badge, label, summary, f"{entry.target}\n{entry.detail}")
@@ -445,6 +447,14 @@ class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QScrollArea,
         super().showEvent(event)
         self._relayout_checks()
         self._tree.fit_rows()
+        self.schedule_row_ages()
+
+    def hideEvent(self, event) -> None:
+        self.stop_row_ages()
+        super().hideEvent(event)
+
+    def row_ages_visible(self) -> bool:
+        return self.isVisible()
 
     def bind(self, view) -> None:
         """Follow ``view``: the head reads its thread again, then apply any cached snapshot
