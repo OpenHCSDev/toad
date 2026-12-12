@@ -12,7 +12,7 @@ from textual.widgets import Input, OptionList, Select, Static
 from textual.widgets.select import NoBlankChoiceSelect
 from toad.client.session_settings import SessionSettingsPanel
 from toad.client.settings_panel import SettingsPanel, SettingsSection as DeclaredSettingsSection
-from toad.core.events import ConfigurationChanged
+from toad.core.events import ConfigurationChanged, CoordinationObserved
 from toad.core_event_carrier import CoreEventReceiver
 from toad.forms.form_view import ValueView
 from toad.forms.object_configuration import (
@@ -89,8 +89,11 @@ class ActionProperties(ActionPropertiesPanel, InlineCommandForm, SidebarPanelWid
         self.context = context
         super().__init__(definition, context.title, fields, context.observed.core)
 
+    def request_configuration_refresh(self) -> None:
+        self.post_message(self.ConfigurationRefreshRequested())
 
-class ViewActions(ViewActionsPanel, FillHeight, SidebarPanelWidget):
+
+class ViewActions(ViewActionsPanel, CoreEventReceiver, FillHeight, SidebarPanelWidget):
     """The viewed object's right-click options inside the view settings bar, rendering the
     exact `MenuEntry` list from `ViewSettingsOwner.view_menu_entries`."""
 
@@ -103,8 +106,17 @@ class ViewActions(ViewActionsPanel, FillHeight, SidebarPanelWidget):
         yield self._options
 
     @on(events.Mount)
+    def follow_actions(self) -> None:
+        self.observe_core(self.app.coordination_access.events)
+        self.load_actions()
+
+    @handles(CoordinationObserved)
     def load_actions(self) -> None:
         self.run_worker(self._refresh(), group="view-actions", exclusive=True)
+
+    def sidebar_visibility_changed(self) -> None:
+        if self.is_mounted:
+            self.load_actions()
 
     async def _refresh(self) -> None:
         entries = await self.menu_entries_for(self.view)

@@ -278,23 +278,30 @@ class CommandForm(CommandFormCore, Confirms, DismissibleControl, Vertical, actio
     def on_unmount(self):
         self.close_draft()
 
+    async def replace_draft_form(self) -> None:
+        self.workers.cancel_group(self, CommandPreparation.group)
+        self.workers.cancel_group(self, 'command-confirmation')
+        self.form = InlineFormView.whole(self.state)
+        await self.recompose()
+
     @on(Worker.StateChanged)
     async def preparation_changed(self, event: Worker.StateChanged) -> None:
         if (event.worker.node is self and event.worker.group == CommandPreparation.group
-                and event.worker.is_finished and self.is_attached):
+                and event.worker.is_finished and not event.worker.is_cancelled
+                and self.draft_alive()):
             try:
                 await event.worker.wait()
             except WorkerFailed as error:
                 self.preparation_failed(error.error)
             else:
-                self.update_confirmation()
+                self.preparation_completed()
 
     def repaint_choice(self, name):
         editor = self.form.values[name].editor
         editor.call_after_refresh(editor.paint_value)
 
     def draft_alive(self) -> bool:
-        return self.is_attached
+        return self.is_attached and self.form.is_attached
 
     async def draft_run_thread(self, work):
         return await self.app.preparation.run_thread(work)

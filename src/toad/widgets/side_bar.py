@@ -82,7 +82,7 @@ from toad.workspace_frame import WorkspaceHosted
 from toad.tone_paint import TonePaint
 from toad.widgets.selection import HoverSelection, ColourSelection
 from toad.client.session_tracker import SidebarState
-from toad.client.sidebar_panels import PanelMenuModel, SidebarPanelCollapse
+from toad.client.sidebar_panels import ActionPropertiesPanel, PanelMenuModel, SidebarPanelCollapse
 from toad.thread_sidebar_declarations import ThreadSidebarContents
 from toad.sidebar_layout import (
     SidebarExtentTrack,
@@ -161,6 +161,9 @@ class SidebarPanelHost(Widget):
 
 class SidebarPanelWidget(Widget):
     """Every sidebar panel accepts visibility changes; passive panels do nothing."""
+
+    class ConfigurationRefreshRequested(Message):
+        """Read the viewed subject's original configuration declarations again."""
 
     @property
     def panel_identity(self):
@@ -1239,7 +1242,7 @@ class PanelPicker(OneRow, FillWidth, widgets.Select):
     """One compact selector over the entries supplied by the viewed object."""
 
 
-class PanelMenu(PanelMenuModel[SideBar.Panel, PanelPage], FillHeight, containers.Vertical):
+class PanelMenu(CoreEventReceiver, PanelMenuModel[SideBar.Panel, PanelPage], FillHeight, containers.Vertical):
     """Discover once from the owner; mount each original panel only when selected."""
 
     def __init__(self, entries, navigation: SidebarState, scope: ViewSettingsScope):
@@ -1259,8 +1262,18 @@ class PanelMenu(PanelMenuModel[SideBar.Panel, PanelPage], FillHeight, containers
 
     @on(events.Mount)
     async def open_selection(self):
+        self.observe_core(self.app.coordination_access.events)
         await self.show_panel(self.picker.value)
+        self.refresh_configuration()
+
+    @handles(core_events.CoordinationObserved)
+    def refresh_configuration(self) -> None:
         self.run_worker(self.load_configuration(), group="configuration-panels", exclusive=True)
+
+    @on(SidebarPanelWidget.ConfigurationRefreshRequested)
+    def configuration_refresh_requested(self, event) -> None:
+        event.stop()
+        self.refresh_configuration()
 
     @on(events.Unmount)
     def stop_configuration_load(self) -> None:
@@ -1268,6 +1281,7 @@ class PanelMenu(PanelMenuModel[SideBar.Panel, PanelPage], FillHeight, containers
 
     async def release(self) -> None:
         """Stop pending configuration loading and drop panel references before eviction."""
+        self.close_core_events()
         for worker in self.workers.cancel_group(self, "configuration-panels"):
             try:
                 await worker.wait()
@@ -1288,7 +1302,17 @@ class PanelMenu(PanelMenuModel[SideBar.Panel, PanelPage], FillHeight, containers
             return
         destination = self.configuration_entry(self.scope.configuration_action_panel())
         page = await self.mounted_page(destination)
-        await page.mount(*(entry.widget for entry in entries))
+        retained = {form.panel_identity: form for form in page.query(ActionPropertiesPanel)}
+        additions = []
+        for entry in entries:
+            form = entry.widget
+            if form.panel_identity in retained:
+                await retained[form.panel_identity].refresh_configuration(
+                    form.context, form.definition, form.definition.editable_fields)
+            else:
+                additions.append(form)
+        if additions:
+            await page.mount(*additions)
         page.display = self.picker.value is destination
 
     @on(widgets.Select.Changed)

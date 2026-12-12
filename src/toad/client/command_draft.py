@@ -279,6 +279,38 @@ class CommandFormCore(FinishesForm, CommandDraft):
     def draft_refused(self) -> bool:
         return self.form.refused
 
+    async def refresh_draft(self, definition: TargetAction, target: str,
+                            fields: tuple[TargetField, ...], core: CoreAccess) -> bool:
+        """Follow fresh declarations without replacing edits or an operation in progress."""
+        if not self.apply_enabled() or self.preparing() or not self._provider_task.done():
+            return False
+        self.finish()
+        if self.state.is_raw_dirty or self.draft_refused():
+            return False
+        defaults = {parameter.name: parameter.editor_default for parameter in fields}
+        signature_defaults = {
+            name: declaration.default_value
+            for name, declaration in self.state.parameter_structure.declarations.items()
+        }
+        if defaults == signature_defaults:
+            if (self.definition == definition and self.target == target
+                    and self.core == core and self.arguments() == defaults):
+                return True
+        self.close_draft()
+        self.form.leave_state()
+        self.init_draft(definition, target, fields, core)
+        await self.replace_draft_form()
+        self.open_draft()
+        return True
+
+    @abstractmethod
+    async def replace_draft_form(self) -> None:
+        """Replace native controls and settle their old work before opening the new draft."""
+
+    def preparation_completed(self) -> None:
+        """The native preparation settled; confirmation can read the current draft."""
+        self.update_confirmation()
+
     def dismiss_control(self) -> None:
         """An embedded form discards its draft without closing the containing view."""
         for path in self.state.parameters:

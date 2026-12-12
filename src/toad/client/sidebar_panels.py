@@ -136,6 +136,23 @@ class ActionPropertiesPanel:
     async def handle_submission(self, arguments) -> None:
         await ThreadAction.submit(self.context, self.definition, arguments)
 
+    async def refresh_configuration(self, context, definition, fields) -> None:
+        """A clean form follows its declaration; a draft keeps its captured writer."""
+        if await self.refresh_draft(definition, context.title, fields, context.observed.core):
+            self.context = context
+
+    def dismiss_control(self) -> None:
+        super().dismiss_control()
+        self.request_configuration_refresh()
+
+    def preparation_completed(self) -> None:
+        super().preparation_completed()
+        self.request_configuration_refresh()
+
+    @abstractmethod
+    def request_configuration_refresh(self) -> None:
+        """The native pane reads Core again after discarding this draft."""
+
 
 class ViewActionsPanel(MenuRowDisplay):
     """The viewed object's right-click options as a settings-pane entry: Textual's

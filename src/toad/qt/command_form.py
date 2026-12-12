@@ -71,10 +71,10 @@ class QtCommandForm(CommandFormCore, QWidget, DismissibleContract, SubmitsContra
         self.preparation.set_result(None)
         self.confirmation: UnitFuture = loop.create_future()
         self.confirmation.set_result(None)
-        title = WrappedText(f"{definition.label} — {target}")
+        self.title = WrappedText(f"{definition.label} — {target}")
         self.form: DeclaredForm = DeclaredForm(self.state, host.theme.color_scheme)
-        scroll = QtScrolledPage(self)
-        scroll.column.addWidget(self.form)
+        self.scroll = QtScrolledPage(self)
+        self.scroll.column.addWidget(self.form)
         self.confirmation_text = WrappedText()
         self.confirmed = QCheckBox("I confirm this operation", self)
         self.confirmed.hide()
@@ -86,11 +86,21 @@ class QtCommandForm(CommandFormCore, QWidget, DismissibleContract, SubmitsContra
         self.apply_button.clicked.connect(self.apply)
         buttons.rejected.connect(self.dismiss_control)
         layout = QVBoxLayout(self)
-        layout.addWidget(title)
-        layout.addWidget(scroll, 1)
+        layout.addWidget(self.title)
+        layout.addWidget(self.scroll, 1)
         layout.addWidget(self.confirmation_text)
         layout.addWidget(self.confirmed)
         layout.addWidget(buttons)
+
+    async def replace_draft_form(self) -> None:
+        self.preparation.cancel()
+        self.confirmation.cancel()
+        previous = self.form
+        self.form = DeclaredForm(self.state, self.host.theme.color_scheme)
+        self.scroll.column.replaceWidget(previous, self.form)
+        previous.hide()
+        previous.deleteLater()
+        self.title.setText(f"{self.definition.label} — {self.target}")
 
     @property
     def provider_host(self):
@@ -155,7 +165,7 @@ class QtCommandForm(CommandFormCore, QWidget, DismissibleContract, SubmitsContra
         except Exception as error:
             self.preparation_failed(error)
         else:
-            self.update_confirmation()
+            self.preparation_completed()
 
     async def preparation_settled(self) -> bool:
         await asyncio.wait((self.preparation,))
