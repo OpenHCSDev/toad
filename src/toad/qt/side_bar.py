@@ -53,7 +53,7 @@ from toad.sidebar_layout import (
     SidebarToggleFace,
 )
 from toad.qt.tap_flash import QtTextButton
-from toad.sidebar_placement import SidebarPlacement
+from toad.sidebar_placement import HeightSidebarEdge, SidebarPlacement, WidthSidebarEdge
 
 def cells_to_pixels(region: Region, cells: Size, pixels: QRect) -> QRect:
     """``region`` (in a ``cells``-sized grid) as a rectangle of ``pixels``: each cell edge maps
@@ -628,12 +628,17 @@ class QtWorkspaceChrome(StoredSidebarLayout, SidebarChromeArrangement[QtSideBar]
         )
 
     def cells(self) -> Size:
-        """This widget's size in the window font's character cells: a cell is the font's
-        average character across and one line down, so a row of text fits as many
-        characters as a terminal row of that many cells does."""
+        """The sidebar grid in native font units, with equally thick row and column grips.
+
+        A column grip spans several character cells; a row grip spans one line. Give that
+        line the same room instead of squeezing a folded horizontal label against its
+        edges. Both open and folded panes use this grid, including during their slide.
+        """
         metrics = self.fontMetrics()
-        return Size(max(1, self.width() // max(1, metrics.averageCharWidth())),
-                    max(1, self.height() // max(1, metrics.lineSpacing())))
+        column = max(1, metrics.averageCharWidth())
+        row = max(metrics.lineSpacing(),
+                  column * WidthSidebarEdge.collapsed_extent // HeightSidebarEdge.collapsed_extent)
+        return Size(max(1, self.width() // column), max(1, self.height() // row))
 
     def arrange(self, *, animate: bool = True) -> None:
         cells = self.cells()
