@@ -320,6 +320,14 @@ class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
             updated_hosts.append((host, section_forms, new_forms))
         self._agent_hosts = updated_hosts
 
+    def restore_settings_fields(self, state, paths: set[str]) -> None:
+        for form in self._forms:
+            if form.state is state and form.is_mounted:
+                for path in paths & form.values.keys():
+                    editor = form.values[path].editor
+                    editor.clear_feedback()
+                    form.repaint_editor(editor)
+
     def finish(self) -> None:
         for form in self._forms:
             if form.is_mounted:

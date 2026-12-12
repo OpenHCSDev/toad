@@ -102,6 +102,10 @@ class ObjectValueView(ObjectValueFields, ValueView, ObjectFieldView, shows=(Para
             yield self.reset
         yield self.refusal
 
+    def reset_field(self) -> None:
+        super().reset_field()
+        self.editor.paint_value()
+
     def mark(self, changed):
         overridden = self.overridden()
         super().mark(self.field.marked(changed))

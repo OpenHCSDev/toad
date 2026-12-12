@@ -248,6 +248,11 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
     def schedule_settings_persist(self, coro) -> None:
         self._start_task(coro)
 
+    def restore_settings_fields(self, state, paths: set[str]) -> None:
+        for form in self._forms:
+            if form.state is state:
+                form.chrome_sync.refresh_widgets_from_state(paths)
+
     def show_scope(self, scope: AgentSettingsScope) -> None:
         self.scope_header.setText(scope.label)
 

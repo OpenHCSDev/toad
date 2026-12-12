@@ -241,12 +241,23 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing, ConfigurationEditor):
         for part in section.parts:
             part.reset(self)
 
+    def reset_fields(self, state: SourcedState, paths: list[str]) -> None:
+        """Reset authors in declaration order, then discard the affected native drafts."""
+        for path in paths:
+            state.field(path).reset()
+        self.restore_settings_fields(state, set(paths))
+
+    @abstractmethod
+    def restore_settings_fields(self, state: SourcedState, paths: set[str]) -> None:
+        """Restore the affected native controls from their unchanged or reset author."""
+
     def reset_tree_field(self, field: DeclaredField) -> None:
         state = field.state
         prefix = f"{field.path.value}."
-        for leaf in state.parameter_structure.leaf_paths():
-            if (leaf.value == field.path.value or leaf.value.startswith(prefix)) and state.admits(leaf.value):
-                state.field(leaf.value).reset()
+        self.reset_fields(state, [
+            leaf.value for leaf in state.parameter_structure.leaf_paths()
+            if (leaf.value == field.path.value or leaf.value.startswith(prefix)) and state.admits(leaf.value)
+        ])
 
     def reset_agent_group(self, group: AgentSettingField) -> None:
         state = self.agent_state()
@@ -254,19 +265,20 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing, ConfigurationEditor):
             return
         self.finish()
         prefix = f"{group.path.value}."
-        for leaf in state.parameter_structure.leaf_paths():
-            if leaf.value == group.path.value or leaf.value.startswith(prefix):
-                state.field(leaf.value).reset()
+        self.reset_fields(state, [
+            leaf.value for leaf in state.parameter_structure.leaf_paths()
+            if leaf.value == group.path.value or leaf.value.startswith(prefix)
+        ])
 
     def reset_agent_groups(self) -> None:
         state = self.agent_state()
         if state is None:
             return
-        for group in self.agent_groups():
-            prefix = f"{group.path.value}."
-            for leaf in state.parameter_structure.leaf_paths():
-                if leaf.value == group.path.value or leaf.value.startswith(prefix):
-                    state.field(leaf.value).reset()
+        groups = {group.path.value for group in self.agent_groups()}
+        self.reset_fields(state, [
+            leaf.value for leaf in state.parameter_structure.leaf_paths()
+            if leaf.value.partition(".")[0] in groups
+        ])
 
     # The page.
 
