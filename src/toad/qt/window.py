@@ -175,6 +175,9 @@ class QtTabAt(TabElement):
     app: QtToadApp
     mode_name: str
 
+    async def offer_menu(self, anchor: QRect) -> None:
+        self.app.offer_entries(await self.menu_entries(), anchor)
+
 
 class QtWelcomeOrigin(HomeSessionOrigin):
     """Standalone origin for Qt's welcome tab: Qt's `Welcome` widget cannot inherit
@@ -261,6 +264,7 @@ class ConversationView(WireView, QtConversation, ConversationViewNavigation, Ses
     def __init__(self, app: QtToadApp, entry: QtHistorySessionEntry) -> None:
         super().__init__()
         self.app, self.entry = app, entry
+        self.settings_parent_context = entry.initial_settings_context
         self.content_ready = asyncio.Event()
         label = entry.unobserved_tab().label()
         self._setup_conversation(app)
@@ -415,6 +419,9 @@ class QtWorkspaceViews(WorkspaceViews):
     @property
     def selected(self) -> Page:
         return self.pages.currentWidget()
+
+    def owns(self, view: object) -> bool:
+        return self.selected is view
 
     def resident_origin(self, identity: str) -> SessionOrigin:
         return self.home_origin if identity == WELCOME else NoSessionOrigin(identity)
@@ -761,7 +768,7 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
         self.hint_overlay = QtHintOverlay(self, self.renderer)
         self.switch_toast = QtSwitchToast(self)
         # Android Back via native C++ QShortcut (zero per-event Python filter overhead);
-        # unhandled Escape bubbles from child widgets into QtToadApp.keyPressEvent.
+        # unhandled Escape bubbles from child widgets into the app's keyPressEvent.
         self._back_shortcut = QShortcut(QKeySequence("Back"), self)
         self._back_shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
         self._back_shortcut.activated.connect(self._handle_back_shortcut)
@@ -971,6 +978,7 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
     def stores_changed(self, event: CoordinationObserved, subscription: object) -> None:
         self.bus_label.present(self)
         self.workspace_sessions.selected.stores_observed(event.revision)
+        self._bind_thread_pane()
 
     def external_transcript_changed(self, event: ExternalTranscriptChanged, subscription: object) -> None:
         self.workspace_sessions.external_transcript_changed()
@@ -1300,9 +1308,9 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
         self._nav_separators[2].setVisible(shown)
 
     def pane_open(self, identity: type[SidebarPlacement]) -> bool:
-        """Read through SidebarLayout — the single collapsed-state owner. A collapsed
-        bar means the pane is NOT open, so pane_open is `not is_collapsed`."""
-        return not self.sidebar_layout.is_collapsed(identity)
+        """Report this viewport's visible pane, including compact drawer presentation."""
+        layout = self.sidebar_layout
+        return not layout.shown_collapsed(identity, layout.is_collapsed(identity))
 
     def _conversation_open(self) -> bool:
         return self.workspace_sessions.selected is not self.workspace_sessions.home
@@ -1322,15 +1330,12 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
         return iter((self.coordination_access.observation.tab(entry, self.session_navigation).title,))
 
     def _bind_thread_pane(self) -> None:
-        """The thread's settings follow the selected page: a conversation, or the welcome,
-        which is a `NoConversationView`. A collapsed pane shows only its bar, so it follows the
-        welcome until it opens (opening it lays the panes out again, which binds the selected
-        page): binding a conversation lists its settings and binds its comms, plan and context
-        panels, work every tab open and switch paid for a pane nobody saw. Following the
-        welcome, not the last page, keeps no closed view behind the collapsed panels."""
-        sessions = self.workspace_sessions
-        collapsed = self.sidebar_layout.is_collapsed(ThreadSidebarPlacement)
-        self.thread_pane.bind(sessions.home if collapsed else sessions.selected)
+        """Follow the selected page independently of the pane's visibility.
+
+        Folding changes layout, not the bound subject or its execution. A real selection or
+        retirement still binds the replacement page; unrealized panels remain lazy.
+        """
+        self.thread_pane.bind(self.workspace_sessions.selected)
 
     def present_alone(self) -> None:
         """Show the welcome's parts in the comms sidebar while it holds the window; hide them
@@ -1348,14 +1353,12 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
         self.tabs.sync_strip_width(self.tab_strip.viewport().width())
         self._bind_thread_pane()
         self.present_alone()
-        for side in self.chrome.sidebars:
-            side.present()
         self.chrome.arrange()
 
     def rearrange_sidebars(self) -> None:
         """A move, resize, float or fold: present the panes again, once per turn of the event
-        loop however many grip moves arrived in it. A fold can change what the thread pane
-        follows (`_bind_thread_pane`); a resize cannot, and binding the same view is free."""
+        loop however many grip moves arrived in it. Folds and resizes retain the bound
+        view; binding that same view is free."""
         if not self._layout_pending:
             self._layout_pending = True
             QTimer.singleShot(0, self, self._present_pending)
@@ -1365,11 +1368,11 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
         self.present_panes()
 
     def show_sidebar(self) -> None:
-        self.sidebar_layout.set_collapsed(ChannelsSidebarPlacement, False)
+        self.channels_side.fold(False)
         self.present_panes()
 
     def hide_sidebar(self) -> None:
-        self.sidebar_layout.set_collapsed(ChannelsSidebarPlacement, True)
+        self.channels_side.fold(True)
         self.present_panes()
 
     def begin_frontend(self) -> None:
@@ -1668,9 +1671,11 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
         self.open_target(row.target)
 
     def open_target(self, target: NavigationTarget) -> None:
-        """Open a thread or channel as its sidebar row does: from a row, or a link naming it.
-        The shared navigator applies the request (`TargetOpen`), from home."""
-        self.session_navigation.events.publish(session_requests.TargetOpen(target))
+        """Open from home with the selected view's settings parent captured now."""
+        context = self.workspace_sessions.navigation_owner().navigation_context
+        self.session_navigation.events.publish(
+            session_requests.TargetOpen(target, context.settings_context)
+        )
 
     @property
     def selected_mode(self) -> str:
@@ -1716,7 +1721,8 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
     def thread_view(self, prepared):
         """The `QtMailboxView` a sidebar open swaps in, bound to the thread as Textual's
         `MainScreen.from_thread` binds its screen."""
-        view = QtMailboxView(self, prepared.project, prepared.thread.incarnation, prepared.root)
+        view = QtMailboxView(self, prepared.project, prepared.thread.incarnation, prepared.root,
+                             settings_context=prepared.settings_context)
         view.bind_thread(prepared.thread.incarnation, prepared.root)
         return view
 
@@ -1729,9 +1735,8 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
         bound-state view — the Qt analogue of Textual's MainScreen handling both
         phases on one widget.
 
-        Lazy-imports `QtMailboxView` to keep `toad.qt.window` import-light at
-        module load, same pattern as `make_opening_view` above."""
-        bound = QtMailboxView(self, prepared.project, prepared.thread.incarnation, prepared.root)
+        Uses the same prepared-thread factory as restored tabs."""
+        bound = self.thread_view(prepared)
         bound.id = opening_view.id
         self.workspace_sessions.swap_page(opening_view, bound)
         if self.workspace_sessions.selected is bound:
@@ -1748,7 +1753,9 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
         """The tab under a right-click or a held finger offers the shared tab menu."""
         index = self.tabs.tabAt(point)
         if index >= 0:
-            self.offer_entries(QtTabAt(self, self.session_navigation.tabs[index].mode_name).menu_entries())
+            tab = QtTabAt(self, self.session_navigation.tabs[index].mode_name)
+            pressed = self.tabs.mapTo(self, point)
+            asyncio.ensure_future(tab.offer_menu(QRect(pressed, pressed)))
 
     def move_index(self, start: int, end: int) -> None:
         """A tab dragged from one place in the bar to another: it moves past the tab it

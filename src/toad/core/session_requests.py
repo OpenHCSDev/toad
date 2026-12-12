@@ -8,6 +8,7 @@ from functools import partial
 from typing import Literal
 
 from agent_comms.planning.command import Command
+from agent_comms.registry.agent_settings_wire import SettingsScopeContext
 from formbridge.operations import OperationKind
 from agent_comms.projects.checkouts import Checkout
 
@@ -89,16 +90,17 @@ class SessionMove(WorkspaceSessionRequest):
 
 @dataclass(frozen=True)
 class TargetOpen(WorkspaceSessionRequest):
-    """Open a thread or channel as its sidebar row does, from home: a row's tap or a link
-    naming it. Home is the origin whichever tab the request came from."""
+    """Open from home, retaining the settings parent captured by the caller."""
 
     target: NavigationTarget
+    settings_context: SettingsScopeContext
 
     async def apply(self, navigation) -> None:
-
         app = navigation.app
-        await self.target.open(NavigationContext(app=app, owner_mode=WELCOME,
-                                                 project_path=app.project_dir, actor=""))
+        await self.target.open(NavigationContext(
+            app=app, owner_mode=WELCOME, project_path=app.project_dir, actor="",
+            settings_context=self.settings_context,
+        ))
 
 
 @dataclass(frozen=True)

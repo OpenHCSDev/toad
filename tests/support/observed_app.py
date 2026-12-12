@@ -11,7 +11,6 @@ from textual import on
 from textual.events import Mount
 
 from toad.app import ToadApp
-from toad.cli import run_terminal
 from toad.launch_binding import AgentAttached
 
 
@@ -42,5 +41,5 @@ if __name__ == "__main__":
 
     launch_root = LaunchRoot.from_path(sys.argv[2])
     launch_root.install()
-    run_terminal(ObservedApp(project_dir=Checkout(Path(sys.argv[1])), connection=LocalCoreConnection.from_launch(launch_root),
-                             agent_binding=AgentAttached(peer("echo"))))
+    ObservedApp(project_dir=Checkout(Path(sys.argv[1])), connection=LocalCoreConnection.from_launch(launch_root),
+                             agent_binding=AgentAttached(peer("echo"))).run_terminal()

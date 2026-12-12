@@ -205,7 +205,7 @@ class QtSurfaceBinding(NonPostingSurfaceBinding, ViewSurfaceBinding):
             target.output.boundary()
             block = self.terminals[terminal_id] = QtTerminalBlock(target.messages, terminal_id, execution)
             target.messages.show_live(block)
-        execution.attach(block)
+        self.attach_terminal_reader(execution, block)
         return True
 
 

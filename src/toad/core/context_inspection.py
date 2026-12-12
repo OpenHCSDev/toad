@@ -27,7 +27,6 @@ from agent_comms.execution.turn_context import (
     SegmentManifest,
     TurnContext,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.presentation import ReadState
 from agent_comms.projects.checkouts import Checkout
@@ -50,6 +49,7 @@ from agent_comms.transport.runtime_requests import (
 )
 from agent_comms.working_memory.working_memory_labels import ModelLabel
 from agent_comms.working_memory.working_memory_questions import SpanAnswer
+from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import handles
 
 from toad.client.connection import Observing

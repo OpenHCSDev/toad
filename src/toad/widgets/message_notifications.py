@@ -158,11 +158,11 @@ class VisibleHistoryNotifications(HistoryNotifications):
 
     @on(Unmount)
     def on_unmount(self) -> None:
-        self.app.coordination_access.stop_notifications(self)
+        self.stop_history_notifications()
 
     @on(Hide)
     def on_hide(self) -> None:
-        self.app.coordination_access.stop_notifications(self)
+        self.stop_history_notifications()
 
     @on(Show)
     def on_show(self) -> None:

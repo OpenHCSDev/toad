@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import ClassVar
+from live_surfaces.terminal.ansi import TerminalDamage
 from rich.style import Style
 from textual.content import Content
 from textual.css.native import ThemeState, DeclaresTheme, Keyword, NativeDeclaration, Percent, TextVariable, Variable
@@ -13,7 +14,6 @@ from ui_theme.scheme import ErrorColour, PrimaryColour, SuccessColour, ThemeColo
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 from toad.acp.terminal_controller import TerminalController
-from toad.ansi import TerminalDamage
 from toad.terminal_execution import (
     TerminalExecution, TerminalCompletion, FailedTerminalOutcome,
     RunningTerminalOutcome, UnstartedTerminalOutcome, RetiredTerminalOutcome,

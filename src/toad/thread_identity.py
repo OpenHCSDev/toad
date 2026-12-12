@@ -5,8 +5,8 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
-from functools import cached_property
 from pathlib import Path
+from typing import ClassVar
 
 from agent_comms.errors import UnregisteredThreadError
 from agent_comms.messaging.channel_targets import IncarnationThreadTarget
@@ -15,6 +15,7 @@ from agent_comms.registry.thread_identity import (
     UnrecordedThreadIncarnation,
 )
 
+from toad.client.bus_identity import BoundBusIdentity
 from toad.format_path import format_path
 from toad.message_rows import Speaker, ThreadSpeaker, UnboundSpeaker
 from toad.transcript_scope import KnownTranscript, NoTranscript, TranscriptScope
@@ -25,6 +26,17 @@ from agent_comms.nominal.field_codec import AcpSessionId
 
 
 class SessionIdentity(ABC):
+    show_thread_controls: ClassVar[bool] = True
+
+    def relationship_name(self) -> str:
+        return self.thread_name()
+
+    async def refresh_panel(self, panel, **kwargs) -> None:
+        panel.show_detached_owner(self.detached_status())
+
+    def relationship_extra_entries(self, panel, line):
+        return panel.thread_relationship_extra_entries(line)
+
     @classmethod
     def for_thread(cls, thread: str, root: str | None):
         """Decode the optional wire binding once when accepting a source."""
@@ -156,7 +168,7 @@ class LocalThreadIdentity(NamedThreadIdentity):
 
 
 @dataclass(frozen=True)
-class ThreadIdentity(NamedThreadIdentity):
+class ThreadIdentity(BoundBusIdentity, NamedThreadIdentity):
     owner: ThreadIncarnation
     root: str
 
@@ -186,17 +198,8 @@ class ThreadIdentity(NamedThreadIdentity):
         """A managed thread keeps its declared name and incarnation."""
         return self
 
-    def bound_owner(self) -> ThreadIdentity:
-        return self
-
     def bind_history(self, histories) -> None:
         histories.bind_scope(f"thread:{self.thread_name()}")
-
-    def wire_root(self) -> str:
-        return self.root
-
-    def belongs_to_wire(self, root: Path) -> bool:
-        return self.root_path == root
 
     def transcript_scope(self) -> KnownTranscript:
         return KnownTranscript(self.root, self.owner)
@@ -206,9 +209,3 @@ class ThreadIdentity(NamedThreadIdentity):
 
     def display_root(self) -> str:
         return format_path(self.root_path)
-
-    @cached_property
-    def root_path(self) -> Path:
-        """The bound wire's root as the observer names it, resolved once per identity: the
-        sidebar asks for it on every row of every paint."""
-        return Path(self.root).expanduser().resolve()

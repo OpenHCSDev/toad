@@ -11,13 +11,13 @@ from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, NoAcpSessionId
 from agent_comms.projects.checkouts import Checkout
 
+from toad.app import ToadApp
 from toad.core.link_context_changed import CoreEvent
 from toad.launch_binding import NoAgent
 
 if TYPE_CHECKING:
     from toad.acp.agent import Agent
     from toad.client.agent_schema import AgentDefinition
-    from toad.app import ToadApp
 
 PEERS = Path(__file__).with_name("peers")
 
@@ -58,7 +58,6 @@ class AppAgents:
     @classmethod
     def unrun(cls, project: Path, launch_root: LaunchRoot) -> AppAgents:
         """For a test with no app running: agents of an app built on ``project`` and never run."""
-        from toad.app import ToadApp
         from toad.client.local_connection import LocalCoreConnection
 
         return cls(ToadApp(agent_binding=NoAgent(), project_dir=Checkout(project),

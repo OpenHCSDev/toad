@@ -47,6 +47,8 @@ from toad.client.reader_travel import (
 )
 from toad.qt.history_adapter import QtConversationHistory, QtPage
 from toad.qt.history_delegate import HistoryRowDelegate
+from toad.qt.message_surfaces import QtMessageDocument
+from toad.qt.surface_document import QtSurfaceObject
 from toad.qt.history_overlays import (
     QT_LINK_PREVIEW,
     QtJumpBar,
@@ -68,6 +70,7 @@ from toad.qt.tap_highlight import (
 from toad.qt.virtual_scroll import VirtualRowCanvas
 from toad.arrivals import AnimatesArrivals
 from toad.client.view_settings import SettingsReading
+from toad.client.view_layout import SurfaceViewFollower
 from toad.qt.finger_press import FingerPress, Press
 from toad.client.fragments import HistoryFragment
 from toad.link_opening import TogglesFragmentShown
@@ -112,6 +115,7 @@ class QtHistoryWindow(
     TogglesFragmentShown,
     PinsMessageHeader,
     SettingsReading,
+    SurfaceViewFollower,
     QtHintTargetSource,
     LiveTurnHistoryHost,
     metaclass=PyQtWidgetMeta,
@@ -193,7 +197,7 @@ class QtHistoryWindow(
         self.tap_highlight: TapHighlight = NO_TAP_HIGHLIGHT
         # Mark the history window opaque with the theme's background colour so repainting
         # floating overlays (`QtJumpBar`, `QtStickyHeader`) or the viewport stops here instead
-        # of walking up 5 ancestor widgets to `QtToadApp` on every scroll frame.
+        # of walking up 5 ancestor widgets to the app on every scroll frame.
         self.setAutoFillBackground(True)
         self._apply_opaque_background()
         self.configuration_scope = scope  # the view this window reads in
@@ -248,6 +252,12 @@ class QtHistoryWindow(
         self.customContextMenuRequested.connect(self._emit_block_menu_at)
         FingerPress.install(QApplication.instance()).tapped.connect(self._row_tapped)
         self._reader_shortcuts = scope.app.action_keys.bind_family(self, ReaderAction, self)
+
+    def surface_document(self, renderer: QtLineRenderer) -> QtMessageDocument:
+        return QtMessageDocument(self.configuration_scope, renderer)
+
+    def apply_surface_preferences(self) -> None:
+        self.rows.refresh_surfaces()
 
     @property
     def animation_clock(self):
@@ -488,6 +498,15 @@ class QtHistoryWindow(
         document = self.rows.row_document_for(self.model_rows.fragments[row], self.font(), width)
         local = point - rect.topLeft()
         return self._tapped_link_in_document(document, local.x(), local.y(), rect.width(), rect.height())
+
+    def surface_at(self, point: QPoint) -> QtSurfaceObject | None:
+        row = self.row_at_point(point)
+        if row < 0:
+            return None
+        rect = self.row_rect(row)
+        width = self.rows.layout_width(rect.width())
+        document = self.rows.row_document_for(self.model_rows.fragments[row], self.font(), width)
+        return document.surface_at(QPointF(point - rect.topLeft()))
 
     def anchor_at(self, point: QPoint) -> str:
         """The href of the link drawn at `point` (viewport coordinates), or "" over plain text."""
@@ -1344,7 +1363,14 @@ class QtHistoryWindow(
                 self.app.adjust_message_font_scale(5 if delta > 0 else -5)
             event.accept()
             return
-        rows = -event.angleDelta().y() / 120 * self._font_line_spacing() * QApplication.wheelScrollLines()
+        pixels = event.pixelDelta().y()
+        row_delta = (-pixels / max(1, self._font_line_spacing()) if pixels else
+                     -event.angleDelta().y() / 120 * QApplication.wheelScrollLines())
+        reader = self.surface_at(event.position().toPoint())
+        if reader is not None and reader.scroll_rows(row_delta):
+            event.accept()
+            return
+        rows = row_delta * self._font_line_spacing()
         if not self.lookahead.request_boundary(rows):
             super().wheelEvent(event)
 

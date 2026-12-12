@@ -6,10 +6,10 @@ from dataclasses import dataclass, replace
 from operator import attrgetter
 from typing import ClassVar, Protocol
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 from metaclass_registry import AbstractHooksMeta
+from metaclass_registry.declared_family import DeclaredFamily
+from toad.client.panel_spec import PanelSpec
 from toad.geometry import Region, Size, Spacing
-from toad.client.sidebar_panels import PanelSpec
 from toad.sidebar_placement import (
     ActiveSidebarPlacement,
     BandSplit,
@@ -95,6 +95,54 @@ CHANNELS_PANEL = PanelSpec(title="Channels", flex=True)
 each. Textual's ChannelsSidebar and Qt's channels surface both declare exactly this."""
 
 
+class SidebarPresentation:
+    """The current viewport's presentation, independent of saved fold and placement intent."""
+
+    def folded(self, identity: type[SidebarPlacement], collapsed: bool) -> bool:
+        return collapsed
+
+    def resizable(self, identity: type[SidebarPlacement]) -> bool:
+        return True
+
+    def budget(self, axis: type[SidebarEdge], total: int, handles: int, expanded: int) -> int:
+        return max(total - axis.conversation_minimum,
+                   min(total, handles + axis.minimum * expanded))
+
+    def extent(self, axis: type[SidebarEdge], total: int, handles: int, requested: int) -> int:
+        return requested
+
+    def clearance(self, axis: type[SidebarEdge], count: int, extent: int) -> int:
+        return extent
+
+
+@dataclass(frozen=True)
+class DrawerSidebarPresentation(SidebarPresentation):
+    """An axis that cannot fit its panes shows one drawer over the conversation.
+
+    These sets are the current geometry's projection, never saved fold changes.
+    Each cramped axis keeps its foreground pane and the other panes' strips.
+    """
+
+    axes: frozenset[type[SidebarEdge]]
+    roles: frozenset[type[SidebarPlacement]]
+    folded_roles: frozenset[type[SidebarPlacement]]
+
+    def folded(self, identity: type[SidebarPlacement], collapsed: bool) -> bool:
+        return collapsed or identity in self.folded_roles
+
+    def resizable(self, identity: type[SidebarPlacement]) -> bool:
+        return identity not in self.roles
+
+    def budget(self, axis: type[SidebarEdge], total: int, handles: int, expanded: int) -> int:
+        return total if axis in self.axes else super().budget(axis, total, handles, expanded)
+
+    def extent(self, axis: type[SidebarEdge], total: int, handles: int, requested: int) -> int:
+        return axis.drawer_extent(total, handles, requested) if axis in self.axes else requested
+
+    def clearance(self, axis: type[SidebarEdge], count: int, extent: int) -> int:
+        return axis.collapsed_extent * count if axis in self.axes else extent
+
+
 @dataclass(frozen=True, slots=True)
 class ResolvedSidebarLayout:
     bars: dict[type[SidebarPlacement], Region]
@@ -134,6 +182,8 @@ class SidebarLayout:
         # welcome mode is the one view that is not a tab), so nothing here keeps a copy.
         self._alone = alone
         self._collapsed: dict[type[SidebarPlacement], bool] = {}
+        self._foreground = self.sole_role
+        self.presentation: SidebarPresentation = SidebarPresentation()
         # Extents a grip is holding: the bars are drawn at them, but nothing is written to the
         # settings until the hold ends (`keep_held`), so a drag costs only its layout.
         self._held: dict[type[SidebarPlacement], int] = {}
@@ -160,6 +210,13 @@ class SidebarLayout:
         expanded pane too (False): its kept fold, except that a bar holding the window
         alone is open; its kept fold returns with the first tab."""
         return not self.holds_alone(identity) and self.kept_collapsed(identity)
+
+    def activate(self, identity: type[SidebarPlacement]) -> None:
+        """The pane the reader last operated; compact presentation gives it the drawer."""
+        self._foreground = identity
+
+    def shown_collapsed(self, identity: type[SidebarPlacement], collapsed: bool) -> bool:
+        return not self.holds_alone(identity) and self.presentation.folded(identity, collapsed)
 
     def set_collapsed(self, identity: type[SidebarPlacement], value: bool) -> bool:
         """Keep ``identity``'s fold; returns whether what the bar shows changed."""
@@ -355,6 +412,32 @@ class SidebarLayout:
         self._store(placements)
         return placements[identity].floating
 
+    def viewport_presentation(self, viewport: Size,
+                              collapsed: dict[type[SidebarPlacement], bool],
+                              placements: Mapping[type[SidebarPlacement], SidebarPlacement]) -> SidebarPresentation:
+        """Choose presentation from admitted panes and each axis's existing room contract."""
+        cramped: set[type[SidebarEdge]] = set()
+        drawer_roles: set[type[SidebarPlacement]] = set()
+        folded_roles: set[type[SidebarPlacement]] = set()
+        groups: dict[type[SidebarEdge], list[type[SidebarPlacement]]] = {}
+        for identity, placement in placements.items():
+            if identity in collapsed:
+                groups.setdefault(placement.side.axis(), []).append(identity)
+        for axis, roles in groups.items():
+            open_roles = [identity for identity in roles if not collapsed[identity]]
+            slots = [slot for side in SidebarEdge.members_with(axis)
+                     for slot in side.slots([identity for identity in roles
+                                             if placements[identity].side is side])]
+            if open_roles and not axis.has_room(viewport, slots, collapsed):
+                cramped.add(axis)
+                drawer_roles.update(roles)
+                foreground = self._foreground if self._foreground in open_roles else open_roles[0]
+                folded_roles.update(identity for identity in roles if identity is not foreground)
+        if cramped:
+            return DrawerSidebarPresentation(frozenset(cramped), frozenset(drawer_roles),
+                                             frozenset(folded_roles))
+        return SidebarPresentation()
+
     def resolve(self, viewport: Size, collapsed: dict[type[SidebarPlacement], bool], *,
                 resting: bool = False) -> ResolvedSidebarLayout:
         """Pack each axis once; top/bottom surfaces own the corners.
@@ -363,6 +446,11 @@ class SidebarLayout:
         its floating outer peer too; collapsed handles always reserve space.
         """
         placements = self.resting_placements if resting else self.placements
+        presentation = self.viewport_presentation(viewport, collapsed, placements)
+        if not resting:
+            self.presentation = presentation
+        collapsed = {identity: presentation.folded(identity, value)
+                     for identity, value in collapsed.items()}
         spans: dict[type[SidebarPlacement], SidebarGeometry] = {}
         occupied = gutter = Spacing()
         edges = SidebarEdge.members_with(SidebarEdge)
@@ -383,12 +471,13 @@ class SidebarLayout:
                 for slot in slots
             }
             handles = sum(extent for slot, extent in extents.items() if folded[slot])
+            extents = {slot: extent if folded[slot] else presentation.extent(axis, total, handles, extent)
+                       for slot, extent in extents.items()}
             # Rounding goes in the placements' fixed order, so a swap keeps every extent.
             rank = {key: index for index, key in enumerate(placements)}
             expanded = sorted((slot for slot in extents if not folded[slot]),
                               key=lambda slot: min(rank[key] for key in slot))
-            budget = max(total - axis.conversation_minimum,
-                         min(total, handles + axis.minimum * len(expanded)))
+            budget = presentation.budget(axis, total, handles, len(expanded))
             wanted = sum(extents[slot] for slot in expanded)
             available = max(0, budget - handles)
             if wanted > available:
@@ -411,9 +500,9 @@ class SidebarLayout:
                 spans.update(packed)
                 reach = {key: span.offset + span.extent for key, span in packed.items()}
                 occupied += side.gutter(max(reach.values(), default=0))
-                gutter += side.gutter(max((reach[key] for key in keys
-                                           if collapsed[key] or not placements[key].floating),
-                                          default=0))
+                clearance = max((reach[key] for key in keys
+                                 if collapsed[key] or not placements[key].floating), default=0)
+                gutter += side.gutter(presentation.clearance(axis, len(side.slots(keys)), clearance))
         return ResolvedSidebarLayout(
             {key: placements[key].side.region(viewport, span, occupied) for key, span in spans.items()},
             gutter,

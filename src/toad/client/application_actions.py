@@ -17,17 +17,17 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Literal, ClassVar, Generic, Self, TypeVar, cast
 
-from agent_comms.nominal.declared_family import (
-    DeclaredFamily,
-    DeclaredOrder,
-    FamilyMeta,
-    declared_words,
-)
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.planning.command import Command
 from formbridge.key_declarations import InputMode, KeyDeclaration, KeyDeclarationType, TextEntryMode
 from formbridge.operations import OperationKind
 
+from metaclass_registry.declared_family import (
+    DeclaredFamily,
+    DeclaredOrder,
+    FamilyMeta,
+    declared_words,
+)
 from toad.client.pending import ActionRunning, awaited
 from toad.client.platform import host
 from toad.client.transfers import Transfer

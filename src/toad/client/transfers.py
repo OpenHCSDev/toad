@@ -24,10 +24,10 @@ from agent_comms.messaging.exporting import (
     WireExportProvenance,
     WireExportScope,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.registry.thread_text import ExpectedSession
 from agent_comms.transport.progress import CancellableWireExport, WireExportCancelled
 from agent_comms.transport.tools.sidebar import CommsExportWireTool, CommsImportThreadTool
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.client.connection import CapturedSource, CoordinationAccess
 from toad.client.host import CommsHost
 from toad.core import events as core_events

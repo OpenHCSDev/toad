@@ -404,4 +404,4 @@ class QtHistoryNotifications(OneHistoryNotifications):
 
     def hideEvent(self, event) -> None:  # type: ignore[override]
         super().hideEvent(event)
-        self.app.coordination_access.stop_notifications(self)
+        self.stop_history_notifications()

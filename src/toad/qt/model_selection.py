@@ -100,13 +100,13 @@ class QtModelSelection(
         self.init_model_selection()
         self._recents_task: UnitTask | None = None
         self.search_input = QLineEdit(self)
-        self.search_input.setPlaceholderText(f"Search {self.choice_name} or providers…")
         self.search_input.setClearButtonEnabled(True)
         self.search_input.textChanged.connect(self._on_search_changed)
         self.search_input.returnPressed.connect(self.submit)
         self.search_input.installEventFilter(self)
 
         self.count_label = QLabel("", self)
+        self.count_label.setWordWrap(True)
         self.option_list = QListWidget(self)
         self.option_list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.option_list.setTextElideMode(Qt.TextElideMode.ElideMiddle)
@@ -180,6 +180,8 @@ class QtModelSelection(
         self.option_list.setCurrentRow(highlighted_index if highlighted_index is not None else -1)
         self.option_list.blockSignals(False)
         self.count_label.setText(summary)
+        self.search_input.setPlaceholderText(self.search_placeholder)
+        self.connect_button.setEnabled(self.can_connect_provider)
 
     def _on_search_changed(self, _text: str) -> None:
         self.search_changed()
@@ -286,6 +288,8 @@ class QtModelChoiceDialog(PresentedWindow, QDialog, DismissibleContract, metacla
         super().__init__(parent)
         self.setWindowTitle("Choose model")
         self.chosen: str | None = None
+        self._connect_task: asyncio.Task | None = None
+        self.finished.connect(self._finish_connection)
         self.selection = selection_factory(self)
         layout = QVBoxLayout(self)
         layout.addWidget(self.selection)
@@ -309,7 +313,17 @@ class QtModelChoiceDialog(PresentedWindow, QDialog, DismissibleContract, metacla
         self.accept()
 
     def _connect_provider(self) -> None:
-        self.selection.count_label.setText("Run provider login from a terminal to connect a provider")
+        if self._connect_task is None or self._connect_task.done():
+            self._connect_task = asyncio.ensure_future(self.selection.connect_catalog_provider())
+            self._connect_task.add_done_callback(self._connected)
+
+    def _connected(self, task: asyncio.Task) -> None:
+        if not task.cancelled() and (error := task.exception()) is not None:
+            self.selection.editor.command_draft.draft_failed(error)
+
+    def _finish_connection(self, result: int) -> None:
+        if self._connect_task is not None:
+            self._connect_task.cancel()
 
     def open_picker(self) -> None:
         self.open()

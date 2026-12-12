@@ -1,0 +1,157 @@
+"""Native provider login uses Core's verified invocation and the existing PTY owner."""
+from __future__ import annotations
+
+import asyncio
+from abc import abstractmethod
+from collections.abc import Mapping
+from functools import cached_property
+import shlex
+
+from agent_comms.execution.child_process import join_retirement
+from agent_comms.execution.login import LoginInvocation
+from agent_comms.transport.remote_core import ConnectorClient
+from agent_comms.transport.provider_login_client import ProviderLoginClient
+from agent_comms.transport.provider_login_wire import (
+    ExitedLoginOutput,
+    LoginGeometry,
+    OpenProviderLogin,
+    TextLoginOutput,
+)
+from live_surfaces.terminal import ansi
+from metaclass_registry.mro_dispatch import MroDispatch, handles
+from toad.terminal_execution import Command, TerminalCompletion, TerminalOutput
+from toad.client.terminal_panel import TerminalPanelView
+
+
+class ProviderLoginPresentation:
+    """Native presentations of the connection's local or hosted provider login."""
+
+    @abstractmethod
+    async def run_provider_login(self) -> int: ...
+
+    @abstractmethod
+    async def present_provider_login(self, execution: TerminalOutput) -> int: ...
+
+    async def run_remote_provider_login(self, connector: ConnectorClient) -> int:
+        geometry = LoginGeometry(ansi.TerminalState.DEFAULT_WIDTH, ansi.TerminalState.DEFAULT_HEIGHT)
+        async with connector.provider_login(OpenProviderLogin("", geometry)) as session:
+            execution = RemoteProviderLoginOutput(
+                session, width=geometry.width, height=geometry.height,
+            )
+            try:
+                return await self.present_provider_login(execution)
+            finally:
+                # A native view may already have dropped its attachment while closing.
+                # The connector still outlives retirement of the original I/O owner.
+                await execution.close()
+
+
+class ProviderLoginHost:
+    """Local Core runs login locally; a remote connection overrides the hosting choice."""
+
+    async def connect_provider(self, presentation: ProviderLoginPresentation) -> int:
+        return await presentation.run_provider_login()
+
+
+class ProviderLoginTerminalView(TerminalPanelView):
+    """Both native terminal widgets attach the same original login output owner."""
+
+    title = "Connect a provider"
+
+    def init_provider_login(self, execution: TerminalOutput) -> None:
+        self._login_execution = execution
+
+    async def start_shell(self) -> None:
+        await self.start_terminal(self._login_execution)
+        self.present_terminal_header(self.title)
+
+
+class NativeProviderLoginCommand(Command):
+    """Login's stripped environment is complete; never restore the launching thread's state."""
+
+    @classmethod
+    def prepare(cls, cwd: str) -> NativeProviderLoginCommand:
+        invocation = LoginInvocation.prepare()
+        return cls(shlex.join(invocation.command), invocation.env, cwd, shell="/bin/sh")
+
+    def environment(self) -> Mapping[str, str]:
+        return self.env
+
+
+class RemoteProviderLoginOutput(TerminalOutput, MroDispatch):
+    """Present Core's original typed terminal; never launch a local command."""
+
+    def __init__(self, session: ProviderLoginClient, *, width: int, height: int):
+        self.session = session
+        self.init_terminal_output(width=width, height=height)
+        loop = asyncio.get_running_loop()
+        self._ready: asyncio.Future[None] = loop.create_future()
+        self._completion: asyncio.Future[TerminalCompletion] = loop.create_future()
+        self._io = asyncio.TaskGroup()
+
+    @cached_property
+    def _task(self) -> asyncio.Task[TerminalCompletion]:
+        task = asyncio.create_task(self._read(), name=type(self).__name__)
+        task.add_done_callback(self._settle_startup)
+        return task
+
+    def _settle_startup(self, task: asyncio.Task[TerminalCompletion]) -> None:
+        if task.cancelled() and not self._ready.done():
+            self._ready.cancel()
+
+    async def start(self) -> None:
+        self.state.bind_stdin(self.write_stdin)
+        self.state.show_cursor = True
+        _ = self._task
+        await asyncio.shield(self._ready)
+
+    async def _read(self) -> TerminalCompletion:
+        try:
+            async with self._io:
+                self._ready.set_result(None)
+                async for output in self.session.outputs():
+                    await self.dispatch(output)
+            return self._completion.result()
+        except BaseException as error:
+            if not self._ready.done():
+                self._ready.set_exception(error)
+            raise
+        finally:
+            self.state.show_cursor = False
+            asyncio.get_running_loop().call_soon(self.project, ansi.WholeTerminal())
+
+    @handles(TextLoginOutput)
+    async def _text(self, output: TextLoginOutput) -> None:
+        data = output.text.encode("utf-8")
+        self._record_output(data)
+        self.project(await self.state.write_bytes(data))
+
+    @handles(ExitedLoginOutput)
+    async def _exited(self, output: ExitedLoginOutput) -> None:
+        self.project(await self.state.write_bytes(b"", final=True))
+        self._completion.set_result(TerminalCompletion.capture(output.outcome))
+
+    async def write_stdin(self, text: str | bytes, hide_echo: bool = False):
+        # The remote wire admits text, unlike the local PTY's byte input.
+        value = text.decode("utf-8") if isinstance(text, bytes) else text
+        await self._io.create_task(self.session.write(value))
+        return len(value.encode("utf-8"))
+
+    def update_size(self, width: int, height: int) -> None:
+        self.state.update_size(width, height)
+        if self._ready.done() and not self._task.done():
+            self._io.create_task(self.session.resize(LoginGeometry(width, height)))
+        self.project(ansi.WholeTerminal())
+
+    async def wait(self) -> TerminalCompletion:
+        return await asyncio.shield(self._task)
+
+    async def close(self) -> None:
+        self.close_subscriptions()
+        await join_retirement(asyncio.create_task(self._retire()))
+
+    async def _retire(self) -> None:
+        if not self._task.done():
+            self._task.cancel()
+        # The original task retains the outcome or error; close only joins it.
+        await asyncio.gather(self._task, return_exceptions=True)

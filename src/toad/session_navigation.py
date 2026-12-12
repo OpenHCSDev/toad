@@ -22,6 +22,7 @@ from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
 from agent_comms.presentation import NoRevision, ReadState
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import ThreadIncarnation
+from agent_comms.registry.agent_settings_wire import SettingsScopeContext
 from agent_comms.transport.tools.sidebar import CommsRetiredViewsTool
 from agent_comms.ui_model.sidebar import ThreadRowModel
 from formbridge.operations import ExclusiveKind, OperationKind
@@ -105,15 +106,14 @@ class DetachedSelectedView(DetachedSelected):
 
 
 class TabElement:
-    """An open tab as a pointer finds it: Textual's `SessionLabel`, Qt's `QtTabAt`. Its menu
-    is declared here, from the navigator's `tab_menu`, and each toolkit only draws the
-    entries; a toolkit tab that built its own fails `tests/model/test_menu_owners.py`."""
+    """The pointed tab borrows its viewed object's actions, as its settings bar does.
+    Textual's `SessionLabel` and Qt's `QtTabAt` only draw those shared entries."""
 
-    app: object
+    app: NavigationHost
     mode_name: str
 
-    def menu_entries(self) -> tuple[MenuEntry, ...]:
-        return self.app.session_navigation.tab_menu(self.mode_name)
+    async def menu_entries(self) -> tuple[MenuEntry, ...]:
+        return await self.app.workspace_sessions.menu_entries(self.mode_name)
 
 
 class SessionNavigation(StartsSessions, SessionNavigator):
@@ -441,15 +441,19 @@ class SessionNavigation(StartsSessions, SessionNavigator):
 
     def open_thread_form(self, project: Checkout) -> None:
         app = self.app
-        app.run_operation(NewThreadForm, partial(self.collect_thread_form, app.selected_mode, project))
+        context = app.workspace_sessions.navigation_owner().navigation_context
+        app.run_operation(NewThreadForm, partial(self.collect_thread_form, app.selected_mode, project,
+                                               settings_context=context.settings_context))
 
-    async def collect_thread_form(self, mode: str, project: Checkout) -> None:
+    async def collect_thread_form(self, mode: str, project: Checkout,
+                                  *, settings_context: SettingsScopeContext) -> None:
         """Prepare the new-thread form off the UI thread; open it if its tab is still selected."""
         app = self.app
 
         def prepare():
             ctx = TargetContext(app, app.coordination_access.observation.observed(),
-                                ProjectTarget(project), "", project, mode)
+                                ProjectTarget(project), "", project, mode,
+                                settings_context=settings_context)
             definition = next(action for action in ctx.available_actions()
                               if issubclass(action.declaration, CreatesThread))
             return partial(ThreadAction.collect, ctx, definition)
@@ -463,14 +467,15 @@ class SessionNavigation(StartsSessions, SessionNavigator):
         await self.new(tab, partial(self.app.session_entries.declared_for(tab).session_view,
                                     self.app, project, binding, session_pk=tab.key))
 
-    async def history(self, *, project_path: Checkout, route: HistoryRouted) -> str:
+    async def history(self, *, project_path: Checkout, route: HistoryRouted,
+                      settings_context: SettingsScopeContext = SettingsScopeContext.global_only()) -> str:
         """Open, or select, the owner's one tab for a conversation on the app's bus."""
         app = self.app
         try:
             observed = await app.preparation.run_thread(app.coordination_access.observation.observed)
             requested_root = str(observed.root)
             prepared = await app.navigation_reader.read(
-                CommsNavigationRequest(observed, project_path, route)
+                CommsNavigationRequest(observed, project_path, route, settings_context=settings_context)
             )
         except (UnknownChannelError, UnregisteredThreadError, RouteChangedError) as error:
             app.show_error(error, "Comms target unavailable")
@@ -489,6 +494,7 @@ class SessionNavigation(StartsSessions, SessionNavigator):
             lambda: self.app.session_entries.declared_for(identity)(identity, prepared, project_path),
             self.open,
         )
+        app.workspace_sessions.require(entry.mode).select_settings_parent(settings_context)
         return entry.mode
 
     async def show(self, address: object, build: Callable[[], SessionEntry],

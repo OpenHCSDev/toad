@@ -15,11 +15,11 @@ from dataclasses import dataclass, field, replace
 from typing import ClassVar, Self
 from urllib.parse import quote, unquote
 
+from metaclass_registry.declared_family import DeclaredFamily
 from rich.cells import cell_len, set_cell_size
 from markdown_it.token import Token
 
 from agent_comms.messaging.display_references import DisplayReference
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.storage.elapsed import Elapsed
 from agent_comms.storage.recorded_time import EventTime, RecordedEventTime, UnrecordedEventTime

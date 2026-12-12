@@ -3,6 +3,7 @@
 from contextlib import AsyncExitStack
 from functools import partial
 
+from live_surfaces.terminal.ansi import TerminalState
 from metaclass_registry.mro_dispatch import handles
 from textual.message import Message
 from textual.widget import Widget
@@ -11,7 +12,6 @@ from toad.acp.agent_controller import AgentController, ProcessTaskRunner
 from toad.acp.permission_controller import PermissionRequest
 from toad.acp.terminal_controller import TerminalController
 from toad.acp.terminal_owner import OperationalTerminalOwner
-from toad.ansi import TerminalState
 from toad.answer import Answer
 from toad.core.link_context_changed import CoreEventStream, Publication
 from toad.permission_presentation import (
@@ -210,7 +210,7 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
         shown = [tool for tool in target.query(TerminalTool) if tool.terminal_id == projection.terminal_id]
         for existing in shown:
             if existing.execution is projection.execution:
-                projection.execution.attach(existing)
+                self.attach_terminal_reader(projection.execution, existing)
                 return  # Reuse the original bounded rendering resource.
             await existing.remove()  # A replaced ACP controller may reuse its address.
         if not self.owns_terminal(projection, target):
@@ -219,3 +219,5 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
         await target.post(terminal)
         if not self.owns_terminal(projection, target):
             await terminal.remove()
+            return
+        self.track_surface_reader(projection.execution, terminal)

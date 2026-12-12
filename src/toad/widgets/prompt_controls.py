@@ -16,6 +16,7 @@ from textual.widget import Widget
 from textual.widgets import Button, Label, OptionList
 from textual.widgets.option_list import Option, OptionListComponent
 from toad import messages
+from toad.client.commands import ConversationCommands, OpensStatus
 from toad.client.message_files import AttachedFileChip, MessagePromptComposer
 from toad.client.prompt_composer import PromptComposer
 from toad.client.prompt_stack import EditingModeBadge
@@ -120,18 +121,26 @@ class SendNow(
 
 
 class StatusLine(
+    OpensStatus,
+    Activates,
     SettingVisibility,
     ChangingText,
     SecondaryText,
+    PointerCursor,
     SideMargin,
     AutoWidth,
     OneRow,
     NoWrap,
     EllipsisOverflow,
     Label,
+    can_focus=True,
     setting='ui.status_line',
 ):
     status: var[str | Content | RichText] = var("")
+
+    @property
+    def status_owner(self) -> ConversationCommands:
+        return self.query_ancestor(ConversationCommands)
 
     def apply_native_layout(self) -> None:
         super().apply_native_layout()

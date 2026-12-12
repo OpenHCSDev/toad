@@ -17,7 +17,7 @@ from typing import ClassVar
 import shiboken6
 
 from agent_comms.messaging.mentions import MentionCandidate
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
 from objectstate import ObjectState
 from agent_comms.messaging.message_files import FileUpload
 from PySide6.QtCore import QBuffer, QEvent, QIODevice, QMimeData, QPoint, QRectF, Qt, QTimer, Slot
@@ -55,11 +55,11 @@ from pyqt_reactive.widgets.fitted_text import WrappedText
 from textual.cursor_shape import SteadyBlock
 from textual.document._document import Document, DocumentBase, Location, RangedEditResult, Selection
 
+from toad.client.composer_host import ComposerHost, DraftComposerHost
 from toad.clipboard_image import save_clipboard_png
 
 from toad.client.application import ClientApplication
 from toad.client.bus_submission import BusSubmissions
-from toad.client.commands import ConversationCommands
 from toad.client.composer_pool import ComposerDraft, ComposerPoolHost
 from toad.client.line_blocks import FailureRole, LineRole
 from toad.client.mention_completion import MentionCompletion, MentionEditor
@@ -97,8 +97,6 @@ from toad.widget_contracts import (
     DismissibleContract,
     OpensSelectedContract,
     SelectsContract,
-    SubmitsContract,
-    TakesInputContract,
 )
 from toad.qt.hints import QtFocusHintSource
 from toad.qt.lines import QtLineRenderer
@@ -130,25 +128,6 @@ def _bind_composer_shortcuts(composer: DraftComposer):
         )
         for action_cls, method in composer.action_methods
     ]
-
-
-class DraftComposerHost(TakesInputContract):
-    """What a draft composer asks of what it sits in: the application it draws with, the
-    settings it reads, who takes its finished text (`take_input`) and where Escape goes."""
-
-    app: ClientApplication
-    configuration_state: ObjectState
-
-    @abstractmethod
-    def leave_composer(self) -> None:
-        """Escape left the editor (Standard, or idle Neovim Normal); the draft stays."""
-
-
-class ComposerHost(ConversationCommands, DraftComposerHost):
-    """What a composer asks of the conversation view it sits in: the commands it offers
-    after a /, and the submissions its sends join."""
-
-    submissions: BusSubmissions
 
 
 class Offer(ComposerOffer):
@@ -794,7 +773,7 @@ class DraftComposer(InputBox, MentionEditor, DismissibleContract, QWidget, metac
         # The top-level window is the shared layout viewport. Android can keep that native
         # window at the physical screen size while occluding its bottom with the IME, even
         # under ADJUST_RESIZE, so the input method's own rectangle is the authority for the
-        # visible part. Follow both facts: desktop resize (via QtToadApp.resizeEvent /
+        # visible part. Follow both facts: desktop resize (via the app's resizeEvent /
         # fit_safe_area -> viewport_geometry_changed) and Android keyboard geometry.
         self._viewport_window = host.app
         self._last_frame_width: int = 0

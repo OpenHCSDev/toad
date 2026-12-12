@@ -2,11 +2,11 @@
 import os
 from typing import ClassVar
 
+from live_surfaces.terminal.ansi import TerminalDamage, WholeTerminal
 from textual.css.native import DeclaresTheme, Keyword, NativeDeclaration, Percent, TextVariable, Variable
 from textual.css.styles import Styles
 from ui_theme.scheme import ErrorColour, PrimaryColour, SuccessColour
 
-from toad.ansi import TerminalDamage, WholeTerminal
 from toad.core.source_events import CommandComplete
 from toad.core_event_carrier import CoreEventReceiver
 from toad.terminal_environment import TerminalEnvironment

@@ -3,19 +3,14 @@
 from __future__ import annotations
 
 import asyncio
-import codecs
 import os
-import pty
 import shlex
 import signal
-import termios
 from abc import abstractmethod
 from collections import deque
-from contextlib import AsyncExitStack, suppress
+from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
-from io import FileIO
 from collections.abc import Mapping
-from weakref import ref
 
 from acp import schema as protocol
 from agent_comms.execution.child_outcome import (
@@ -23,15 +18,13 @@ from agent_comms.execution.child_outcome import (
     ExitedOutcome,
     SignaledOutcome,
 )
-from agent_comms.execution.child_process import (
-    AttachedChild,
-    TerminalChildStdio,
-    join_retirement,
-)
-from agent_comms.nominal.declared_family import DeclaredFamily
+from agent_comms.execution.child_process import join_retirement
+from agent_comms.execution.pty_process import PtyProcess
+from live_surfaces.subscriptions import SurfaceSubscriptions
+from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
-from toad import ansi
+from live_surfaces.terminal import ansi
 from toad.shell_read import shell_read
 from toad.terminal_environment import TerminalEnvironment
 
@@ -58,6 +51,9 @@ class Command:
     def for_argv(cls, command: str, args: list[str], *, env: Mapping[str, str], cwd: str) -> Command:
         """Compile ACP executable/arguments exactly once at its typed boundary."""
         return cls(shlex.join([command, *args]), env, cwd)
+
+    def environment(self) -> Mapping[str, str]:
+        return os.environ | self.env
 
     @property
     def shell_command(self) -> tuple[str, str, str]:
@@ -191,92 +187,6 @@ class ToolState:
         )
 
 
-@dataclass(frozen=True)
-class PtyProcess:
-    """Complete acquired handles, scoped by the execution's AsyncExitStack."""
-
-    child: AttachedChild
-    master: FileIO
-    reader: asyncio.StreamReader
-    transport: asyncio.ReadTransport
-
-    @classmethod
-    async def acquire(
-        cls,
-        command: tuple[str, ...],
-        *,
-        env: Mapping[str, str],
-        cwd,
-        width: int,
-        height: int,
-        cleanup: AsyncExitStack,
-        buffer_size: int = 128 * 1024,
-    ):
-        master, slave = pty.openpty()
-        master_file = cleanup.enter_context(os.fdopen(master, "rb", 0))
-        slave_file = cleanup.enter_context(os.fdopen(slave, "wb", 0))
-        os.set_blocking(master, False)
-        # The child can query its geometry immediately after exec.
-        cls.resize_fd(master, width, height)
-
-        reader = asyncio.StreamReader(buffer_size)
-        protocol = asyncio.StreamReaderProtocol(reader)
-        transport, _ = await asyncio.get_running_loop().connect_read_pipe(
-            lambda: protocol,
-            master_file,
-        )
-        cleanup.callback(transport.close)
-
-        async def acquire_child():
-            child = await AttachedChild.start(
-                command,
-                stdio=TerminalChildStdio(slave_file),
-                env=env,
-                cwd=cwd,
-            )
-            cleanup.push_async_callback(child.stop)
-            return child
-
-        spawn = asyncio.create_task(acquire_child())
-        try:
-            child = await asyncio.shield(spawn)
-        except asyncio.CancelledError:
-            # Register the SAME child before releasing its descriptors, even
-            # when cancellation races the operating system's actual spawn.
-            await join_retirement(spawn)
-            raise
-        slave_file.close()
-        return cls(child, master_file, reader, transport)
-
-    def resize(self, width: int, height: int):
-        with suppress(OSError, ValueError):
-            self.resize_fd(self.master.fileno(), width, height)
-
-    @staticmethod
-    def resize_fd(fd: int, width: int, height: int):
-        termios.tcsetwinsize(fd, (height, width))
-
-    async def write(self, data: bytes) -> int:
-        # Nonblocking owned FD is consumed on this loop, not by a delayed
-        # thread that could write to an unrelated reused descriptor.
-        try:
-            return os.write(self.master.fileno(), data)
-        except OSError, ValueError:
-            return 0
-
-    def kill(self) -> None:
-        self.child.force()
-
-    async def close(self):
-        """Hang up the terminal: the launched child stops, then the master closes.
-
-        A process the child left behind (an interactive shell, a background job)
-        can hold the slave open forever; the master's EOF must not wait for it.
-        """
-        await self.child.stop()
-        self.transport.close()
-
-
 class TerminalOperation(DeclaredFamily, affix="TerminalOperation"):
     def retire(self) -> TerminalOperation:
         return self
@@ -393,7 +303,91 @@ class ActiveTerminalOperation(TerminalOperation):
         await asyncio.gather(self.task, return_exceptions=True)
 
 
-class TerminalExecution:
+class TerminalOutput(SurfaceSubscriptions):
+    """ANSI state and retained output shared by local and Core-hosted terminals."""
+
+    def init_terminal_output(
+        self,
+        output_byte_limit: int | None = None,
+        *,
+        width: int = ansi.TerminalState.DEFAULT_WIDTH,
+        height: int = ansi.TerminalState.DEFAULT_HEIGHT,
+        state: ansi.TerminalState | None = None,
+    ) -> None:
+        self._output_byte_limit = output_byte_limit
+        self._output: deque[bytes] = deque()
+        self._bytes_read = 0
+        self._output_bytes_count = 0
+        # An existing ANSI resource retains prefixes and sequential command output.
+        self.state = ansi.TerminalState(self.write_stdin, width=width, height=height) if state is None else state
+
+    @abstractmethod
+    async def write_stdin(self, text: str | bytes, hide_echo: bool = False):
+        """Send terminal input through its original transport."""
+
+    @abstractmethod
+    async def start(self) -> None:
+        """Attach to the original terminal operation."""
+
+    @abstractmethod
+    async def wait(self) -> TerminalCompletion:
+        """Read the original child outcome after output and pending I/O finish."""
+
+    @abstractmethod
+    async def close(self) -> None:
+        """Retire this attachment and its accepted I/O."""
+
+    @abstractmethod
+    def update_size(self, width: int, height: int) -> None:
+        """Resize the original terminal and its ANSI projection."""
+
+    def attach(self, terminal):
+        terminal.set_state(self.state)
+        terminal.set_write_to_stdin(self.write_stdin)
+        self.subscribe(terminal)
+        terminal.present_execution(ansi.WholeTerminal())
+
+    def detach(self, terminal):
+        self.unsubscribe(terminal)
+
+    def project(self, damage: ansi.TerminalDamage):
+        for terminal in self.subscribers:
+            if terminal.is_attached:
+                terminal.present_execution(damage)
+
+    def _record_output(self, data: bytes) -> None:
+        """Retain output chunks under the configured byte ceiling."""
+        self._output.append(data)
+        self._output_bytes_count += len(data)
+        self._bytes_read += len(data)
+        if self._output_byte_limit is None:
+            return
+        while self._output_bytes_count > self._output_byte_limit and self._output:
+            oldest_bytes = self._output[0]
+            oldest_bytes_count = len(oldest_bytes)
+            if self._output_bytes_count - oldest_bytes_count < self._output_byte_limit:
+                break
+            self._output.popleft()
+            self._output_bytes_count -= oldest_bytes_count
+
+    def get_output(self) -> tuple[str, bool]:
+        """Decode retained bytes without splitting the leading UTF-8 code point."""
+        output_bytes = b"".join(self._output)
+        truncated = self._bytes_read > len(output_bytes)
+        if self._output_byte_limit is not None and len(output_bytes) > self._output_byte_limit:
+            truncated = True
+            output_bytes = output_bytes[len(output_bytes) - self._output_byte_limit :]
+            for offset, byte_value in enumerate(output_bytes):
+                if (byte_value & 0b11000000) != 0b10000000:
+                    if offset:
+                        output_bytes = output_bytes[offset:]
+                    break
+            else:
+                output_bytes = b""
+        return output_bytes.decode("utf-8", "replace"), truncated
+
+
+class TerminalExecution(TerminalOutput):
     """One ANSI/output owner and one acquired operation, independent of views."""
 
     def __init__(
@@ -406,14 +400,8 @@ class TerminalExecution:
         state: ansi.TerminalState | None = None,
     ):
         self._command = command
-        self._output_byte_limit = output_byte_limit
-        self._output: deque[bytes] = deque()
-        self._bytes_read = 0
-        self._output_bytes_count = 0
         self.operation: TerminalOperation = NewTerminalOperation()
-        # An existing ANSI resource retains prefixes and sequential command output.
-        self.state = ansi.TerminalState(self.write_stdin, width=width, height=height) if state is None else state
-        self._view = lambda: None
+        self.init_terminal_output(output_byte_limit, width=width, height=height, state=state)
 
     @property
     def command(self):
@@ -424,26 +412,13 @@ class TerminalExecution:
         output, truncated = self.get_output()
         return ToolState(output, truncated, self.operation.outcome())
 
-    def attach(self, terminal):
-        self._view = ref(terminal)
-        terminal.set_state(self.state)
-        terminal.set_write_to_stdin(self.write_stdin)
-        self.project(ansi.WholeTerminal())
-
-    def detach(self, terminal=None):
-        if terminal is None or self._view() is terminal:
-            self._view = lambda: None
-
-    def project(self, damage: ansi.TerminalDamage):
-        if (terminal := self._view()) is not None and terminal.is_attached:
-            terminal.present_execution(damage)
-
     def update_size(self, width: int, height: int):
         self.state.update_size(width, height)
         self.operation.resize(width, height)
+        self.project(ansi.WholeTerminal())
 
     async def close(self):
-        self.detach()
+        self.close_subscriptions()
         # Active acquisition already revokes another start. Only a never-started
         # operation needs retirement; retain the SAME active task while joining.
         self.operation = self.operation.retire()
@@ -456,25 +431,26 @@ class TerminalExecution:
         self.state.show_cursor = True
         await asyncio.shield(operation.ready)
 
+    async def wait(self) -> TerminalCompletion:
+        return await self.operation.wait()
+
     async def run(self, ready: asyncio.Future[PtyProcess]):
         try:
             async with AsyncExitStack() as cleanup:
                 command = self.command
                 acquired = await PtyProcess.acquire(
                     command.shell_command,
-                    env=os.environ | command.env,
+                    env=command.environment(),
                     cwd=command.cwd,
                     width=self.state.width,
                     height=self.state.height,
                     cleanup=cleanup,
                 )
                 ready.set_result(acquired)
-                decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
                 while True:
                     data = await shell_read(acquired.reader, 128 * 1024)
                     self._record_output(data)  # Preserve partial UTF-8 bytes too.
-                    if decoded := decoder.decode(data, final=not data):
-                        self.project(await self.state.write(decoded))
+                    self.project(await self.state.write_bytes(data, final=not data))
                     if not data:
                         break
                 return TerminalCompletion.capture(await acquired.child.wait())
@@ -490,61 +466,3 @@ class TerminalExecution:
     async def write_stdin(self, text: str | bytes, hide_echo: bool = False):
         data = text.encode("utf-8", "ignore") if isinstance(text, str) else text
         return await self.operation.write(data)
-
-    def _record_output(self, data: bytes) -> None:
-        """Keep a record of the bytes left.
-
-        Store at most the limit set in self._output_byte_limit (if set).
-
-        """
-
-        self._output.append(data)
-        self._output_bytes_count += len(data)
-        self._bytes_read += len(data)
-
-        if self._output_byte_limit is None:
-            return
-
-        while self._output_bytes_count > self._output_byte_limit and self._output:
-            oldest_bytes = self._output[0]
-            oldest_bytes_count = len(oldest_bytes)
-            if self._output_bytes_count - oldest_bytes_count < self._output_byte_limit:
-                break
-            self._output.popleft()
-            self._output_bytes_count -= oldest_bytes_count
-
-    def get_output(self) -> tuple[str, bool]:
-        """Get the output.
-
-        Returns:
-            A tuple of the output and a bool to indicate if the output was truncated.
-        """
-        output_bytes = b"".join(self._output)
-
-        def is_continuation(byte_value: int) -> bool:
-            """Check if the given byte is a utf-8 continuation byte.
-
-            Args:
-                byte_value: Ordinal of the byte.
-
-            Returns:
-                `True` if the byte is a continuation, or `False` if it is the start of a character.
-            """
-            return (byte_value & 0b11000000) == 0b10000000
-
-        truncated = self._bytes_read > len(output_bytes)
-        if self._output_byte_limit is not None and len(output_bytes) > self._output_byte_limit:
-            truncated = True
-            output_bytes = output_bytes[len(output_bytes) - self._output_byte_limit :]
-            # Must start on a utf-8 boundary
-            # Discard initial bytes that aren't a utf-8 continuation byte.
-            for offset, byte_value in enumerate(output_bytes):
-                if not is_continuation(byte_value):
-                    if offset:
-                        output_bytes = output_bytes[offset:]
-                    break
-            else:
-                output_bytes = b""  # No complete leading code point fits the bound.
-
-        output = output_bytes.decode("utf-8", "replace")
-        return output, truncated

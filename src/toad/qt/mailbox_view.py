@@ -22,6 +22,7 @@ from agent_comms.messaging.revision_views import RegistrationsView
 from agent_comms.presentation import NoRevision, ReadState
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import ThreadIncarnation
+from agent_comms.registry.agent_settings_wire import SettingsScopeContext
 from PySide6.QtCore import Qt
 
 from toad.client.session_disposition import UnopenedSessionDisposition
@@ -53,7 +54,9 @@ class QtMailboxView(QtThreadView, BoundSources):
     """
 
 
-    def __init__(self, app, project: Checkout, thread_incarnation: ThreadIncarnation, root: str) -> None:
+    def __init__(self, app, project: Checkout, thread_incarnation: ThreadIncarnation, root: str,
+                 *, settings_context: SettingsScopeContext = SettingsScopeContext.global_only()) -> None:
+        self.settings_parent_context = settings_context
         super().__init__()
         # The app first: changing the window flags hides the widget, and the hide answers
         # through `QtHistoryNotifications.hideEvent`, which reads it.
@@ -142,9 +145,10 @@ class QtMailboxView(QtThreadView, BoundSources):
 
         The status rows bound at construction read `NoTranscript`; with the identity
         known, the status thread and Core's configuration answer are read for it."""
-        self._identity = ThreadIdentity(owner, root)
-        self.refresh_thread_status()
-        self.present_thread_status()
+        with self.rebind_configuration():
+            self._identity = ThreadIdentity(owner, root)
+            self.refresh_thread_status()
+            self.present_thread_status()
 
     # ---- ThreadNavigation.bind hooks ----
 
@@ -167,7 +171,7 @@ class QtMailboxView(QtThreadView, BoundSources):
         so the same `shown` transition used by later tab selections owns the
         initial publication too.
         """
-        if self.app.workspace_sessions.selected is self:
+        if self.app.workspace_sessions.owns(self):
             self.shown(self.app)
 
     # ---- SessionScope lifecycle ----

@@ -1,4 +1,5 @@
 import asyncio
+import errno
 from contextlib import suppress
 from time import monotonic
 
@@ -23,7 +24,9 @@ async def shell_read(
     """
     try:
         data = await reader.read(buffer_size)
-    except OSError:
+    except OSError as error:
+        if error.errno != errno.EIO:
+            raise
         data = b""
     if data and buffer_period is not None:
         buffer_time = monotonic() + max_buffer_duration
@@ -36,7 +39,7 @@ async def shell_read(
                         else:
                             break
                     except OSError as error:
-                        print(repr(error))
-
+                        if error.errno != errno.EIO:
+                            raise
                         break
     return data

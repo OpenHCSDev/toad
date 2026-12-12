@@ -24,6 +24,8 @@ from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.widgets.fitted_text import ElidedLine, WrappedText
 from ui_theme.scheme import BackgroundColour, RuleColour, SecondaryColour
 
+from toad.client.commands import ConversationCommands, OpensStatus
+from toad.client.composer_host import ComposerHost
 from toad.client.line_blocks import FailureRole
 from toad.client.prompt_stack import (
     DeliveryDetailsPage,
@@ -114,8 +116,10 @@ class QtSettingVisibility(SettingVisible, SettingsReading):
         self.apply_setting_visibility()
 
 
-class QtStatusLine(QtSettingVisibility, ElidedLine, setting="ui.status_line", metaclass=PyQtWidgetMeta):
+class QtStatusLine(OpensStatus, QtSettingVisibility, ElidedLine, setting="ui.status_line", metaclass=PyQtWidgetMeta):
     """The info bar's status, right-aligned in the secondary ink, as Textual's `StatusLine`."""
+
+    configuration_scope: ComposerHost
 
     def show_setting(self, visible: bool) -> None:
         super().show_setting(visible)
@@ -125,13 +129,17 @@ class QtStatusLine(QtSettingVisibility, ElidedLine, setting="ui.status_line", me
     def has_setting_content(self) -> bool:
         return bool(self.text().strip())
 
-    def __init__(self, scope, renderer: QtLineRenderer, info_bar: QtInfoBar) -> None:
+    def __init__(self, scope: ComposerHost, renderer: QtLineRenderer, info_bar: QtInfoBar) -> None:
         super().__init__()
         self.configuration_scope = scope
         self._info_bar = info_bar
         self.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         renderer.themed(self, lambda: self.setStyleSheet(f"color: {renderer.theme(SecondaryColour)}"))
+
+    @property
+    def status_owner(self) -> ConversationCommands:
+        return self.configuration_scope
 
     def present_status(self, status) -> None:
         text = str(status)
@@ -140,9 +148,8 @@ class QtStatusLine(QtSettingVisibility, ElidedLine, setting="ui.status_line", me
         self.apply_setting_visibility()
 
     def mousePressEvent(self, event) -> None:  # noqa: N802
-        """The status names the thread's model; a click opens its picker, as Textual's info
-        bar does."""
-        self.configuration_scope.open_status()
+        """Activate the shared status action."""
+        self.activate()
         event.accept()
 
 
@@ -184,7 +191,7 @@ class QtInfoBar(QtSettingVisibility, QWidget, setting="ui.info_bar", metaclass=P
     def has_setting_content(self) -> bool:
         return not self.row_layout.isEmpty()
 
-    def __init__(self, scope, renderer: QtLineRenderer, parent: QWidget) -> None:
+    def __init__(self, scope: ComposerHost, renderer: QtLineRenderer, parent: QWidget) -> None:
         # Parented at construction: a parentless widget shown is a top-level window with its
         # own EGL surface, which deadlocks Android's accessibility bridge (SIGABRT "Failed
         # to acquire deadlock protector … eglSurface()").

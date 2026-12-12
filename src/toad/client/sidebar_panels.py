@@ -18,24 +18,16 @@ whether a panel is open, so the two frontends can never disagree about its state
 from __future__ import annotations
 
 from abc import abstractmethod
-from dataclasses import dataclass
 from typing import ClassVar
 
 from metaclass_registry import AbstractHooksMeta
+from toad.client.panel_spec import PanelSpec
 from ui_theme.scheme import ForegroundColour, SidebarToneColour, ThemeColour
 
 from toad.client.lazy_pages import LazyPages
-from toad.client.menu_entry import MenuRowDisplay
+from toad.client.menu_entry import MenuEntry, MenuRowDisplay
 from toad.client.session_tracker import SidebarState
 from toad.thread_actions import ThreadAction
-
-
-@dataclass(frozen=True)
-class PanelSpec:
-    title: str
-    flex: bool = False
-    collapsed: bool = False
-    id: str | None = None
 
 
 class SettingsPanelMeta:
@@ -46,7 +38,14 @@ class SettingsPanelMeta:
     panel_identity: ClassVar[object] = "settings"
 
 
-class PanelMenuModel[Entry](LazyPages[Entry, object]):
+class PanelEntries[Entry]:
+    """The declared panel behind a frontend's entry."""
+
+    @abstractmethod
+    def entry_panel(self, entry: Entry) -> PanelSpec: ...
+
+
+class PanelMenuModel[Entry, Page](PanelEntries[Entry], LazyPages[Entry, Page]):
     """A sidebar whose panels are shown one at a time, picked from a list: Textual's
     `PanelMenu` and Qt's `QtPanelMenu` both inherit this. The entries come from the viewed
     object in its order; the pick opens on the entry the sidebar's `SidebarState` last
@@ -62,6 +61,10 @@ class PanelMenuModel[Entry](LazyPages[Entry, object]):
     @abstractmethod
     def entry_identity(self, entry: Entry) -> object:
         """What names this entry across lazy realizations of its panel."""
+
+    def configuration_entry(self, panel: PanelSpec) -> Entry:
+        """Find the existing destination declared for the viewed object's forms."""
+        return next(entry for entry in self.entries if self.entry_panel(entry).id == panel.id)
 
     def initial_entry(self) -> Entry:
         remembered = self.navigation.panel_identity
@@ -95,15 +98,11 @@ class SidebarPanelCollapse(metaclass=AbstractHooksMeta):
         self.panel_state.set_panel_collapsed(self.panel_title, collapsed)
 
 
-class SidebarPanelColumn[Entry](metaclass=AbstractHooksMeta):
+class SidebarPanelColumn[Entry](PanelEntries[Entry], metaclass=AbstractHooksMeta):
     """A sidebar's scrolling column of collapsible panels: Textual's `SidebarViewport` and
     Qt's `QtSidebarPanels` both inherit this. Each entry becomes one collapsible framing its
     panel, opened as the sidebar's `SidebarState` last left it (else as the panel declares);
     an open flex panel takes the column's spare room."""
-
-    @abstractmethod
-    def entry_panel(self, entry: Entry) -> PanelSpec:
-        """The panel spec an entry declares."""
 
     @abstractmethod
     def panel_frame(self, entry: Entry, collapsed: bool):
@@ -122,9 +121,10 @@ class SidebarPanelColumn[Entry](metaclass=AbstractHooksMeta):
 
 
 class ActionPropertiesPanel:
-    """One backend configuration operation as a settings-pane entry: Textual's
-    `ActionProperties` and Qt's `QtActionProperties` both inherit this. The operation's
-    declaration names the entry, and Apply submits through the original guarded writer."""
+    """One Core configuration form embedded in Comms on both frontends.
+
+    Its original declaration supplies the editor; Apply uses the original guarded writer.
+    """
 
     context: object
     definition: object
@@ -136,12 +136,32 @@ class ActionPropertiesPanel:
     async def handle_submission(self, arguments) -> None:
         await ThreadAction.submit(self.context, self.definition, arguments)
 
+    async def refresh_configuration(self, context, definition, fields) -> None:
+        """A clean form follows its declaration; a draft keeps its captured writer."""
+        if await self.refresh_draft(definition, context.title, fields, context.observed.core):
+            self.context = context
+
+    def dismiss_control(self) -> None:
+        super().dismiss_control()
+        self.request_configuration_refresh()
+
+    def preparation_completed(self) -> None:
+        super().preparation_completed()
+        self.request_configuration_refresh()
+
+    @abstractmethod
+    def request_configuration_refresh(self) -> None:
+        """The native pane reads Core again after discarding this draft."""
+
 
 class ViewActionsPanel(MenuRowDisplay):
     """The viewed object's right-click options as a settings-pane entry: Textual's
     `ViewActions` and Qt's `QtViewActions` both inherit this and render the exact
-    `MenuEntry` list `ViewSettingsOwner.view_menu_entries` reads from the declared
-    menu owners."""
+    menu the workspace also supplies to the viewed tab."""
 
     panel_spec: ClassVar[PanelSpec] = PanelSpec(title="Actions", flex=True, id="view-actions")
     panel_identity: ClassVar[object] = "view-actions"
+
+    async def menu_entries_for(self, view) -> tuple[MenuEntry, ...]:
+        """Bind the settings-bar entry to the same viewed tab as its context menu."""
+        return await view.app.workspace_sessions.menu_entries(view.configuration_mode)

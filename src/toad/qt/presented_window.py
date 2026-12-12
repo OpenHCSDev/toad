@@ -17,6 +17,7 @@ line of its content showing, and the team window drew part of itself off screen.
 from __future__ import annotations
 
 from abc import abstractmethod
+from typing import TypeGuard
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt
 from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QLabel, QLayout, QToolButton, QWidget
@@ -38,7 +39,7 @@ class QtWindowPresentation(WindowPresentation):
 
     @classmethod
     def present(cls, window: PresentedWindow, host: QWidget) -> None:
-        """Lay `window` out for this width class before it is shown."""
+        """Apply this width class's flags, header and geometry."""
         window.layout().setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
         window.setMinimumSize(0, 0)
         flags = cls.window_flags()
@@ -156,10 +157,14 @@ class PresentedWindow:
             self._page_header = header
         return self._page_header
 
+    def _present_on_host(self, host: QWidget) -> None:
+        """Apply the host's current width class, on show and while it changes."""
+        self._presentation = QtWindowPresentation.for_width(window_width(host))
+        self._presentation.present(self, host)
+
     def setVisible(self, visible: bool) -> None:  # noqa: N802 (Qt override)
         if visible and not self.isVisible():
             host = self.presentation_host()
-            presentation = QtWindowPresentation.for_width(window_width(host))
             if self._presentation_host is not host:
                 host.installEventFilter(self)
                 self._presentation_host = host
@@ -167,8 +172,7 @@ class PresentedWindow:
                 # this window lists in it, inside this window (`QtMenuChoice`).
                 host_menu = QtMenu.of(host)
                 QtMenu(self, host_menu.renderer, host_menu.clock)
-            self._presentation = presentation
-            presentation.present(self, host)
+            self._present_on_host(host)
         super().setVisible(visible)
 
     def position_on_show(self) -> None:
@@ -180,7 +184,7 @@ class PresentedWindow:
         """Optional `(input_widget, results_list)` pair whose Up/Down/Escape keys navigate the list."""
         return None
 
-    def _follows_host_geometry(self, watched: QObject, event: QEvent) -> bool:
+    def _follows_host_geometry(self, watched: QObject, event: QEvent) -> TypeGuard[QWidget]:
         if watched is not self._presentation_host or not self.isVisible():
             return False
         return event.type() in (QEvent.Type.Resize, QEvent.Type.Move)
@@ -189,7 +193,9 @@ class PresentedWindow:
         """The app window resized or turned while this window shows: place it again.
         Dialogs exposing `filter_list_controls()` also route Up/Down/Escape from their input."""
         if self._presentation is not None and self._follows_host_geometry(watched, event):
-            self._presentation.place(self, watched)
+            self._present_on_host(watched)
+            # Changing Qt's window flags hides it; keep the existing dialog and draft open.
+            super().setVisible(True)
         controls = self.filter_list_controls()
         if controls is not None and watched is controls[0] and event.type() == QEvent.Type.KeyPress:
             results = controls[1]

@@ -8,9 +8,9 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from agent_comms.execution.owner_protocol import IncompatibleOwner
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.registry.thread_presentation import SessionDisconnected
 
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.core.events import AgentFail
 
 

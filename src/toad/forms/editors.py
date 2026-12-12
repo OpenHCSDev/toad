@@ -82,7 +82,6 @@ class ValueEditor(FieldEditing, Widget):
 
     def display_feedback(self, text: str) -> None:
         self.feedback = text
-        self.paint()
 
     def clear_feedback(self) -> None:
         self.feedback = ""
@@ -133,6 +132,7 @@ class LineEditor(LineFieldEditing, ValueEditor, FormInput):
             "value": self.current_text(),
             "placeholder": self.placeholder_text(),
             "type": self.accepts,
+            "valid_empty": self.previewing,
             "validators": [Function(self.acceptable)],
         }
 
@@ -148,8 +148,10 @@ class LineEditor(LineFieldEditing, ValueEditor, FormInput):
         self.commit(self.value)
 
     def paint(self) -> None:
+        self.valid_empty = self.previewing
         self.placeholder = self.placeholder_text()
         self.value = self.current_text()
+        self.validate(self.value)
 
 
 class IntEditor(LineEditor, shows=(int,)):

@@ -5,12 +5,14 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from PySide6.QtGui import QTextDocument
+from agent_comms.messaging.surface_provider import CommsSurfaceProvider
+from PySide6.QtGui import QTextCharFormat, QTextCursor, QTextDocument
 from pyqt_reactive.widgets.virtual_rows import HtmlRow, RowFormatting
 from toad.client.line_blocks import BlockPreparation, Divider
 from toad.markdown_links import LinkContext
 from toad.patch import DiffSettings
 from toad.qt.lines import QtLineRenderer
+from toad.qt.surface_document import QtSurfaceDocument
 from toad.render_backend import RenderTask
 from ui_theme.scheme import ColourScheme
 
@@ -49,6 +51,9 @@ class QtRowPreparation(BlockPreparation):
     """How many trailing status blocks sit at the end of `self.blocks`; splitting them lets a
     notification answer update the 1-line footer inline without re-rendering Markdown body HTML."""
 
+    surfaces: tuple[CommsSurfaceProvider, ...] = ()
+    """References remain structured through the worker; only the UI opens readers."""
+
     def render(self, renderer: QtLineRenderer | None = None) -> RenderedRow:
         base = renderer if renderer is not None else _cached_worker_renderer(self.scheme, self.links, self.diff)
         bound = base.at_width(self.width)
@@ -70,7 +75,7 @@ class QtRowPreparation(BlockPreparation):
             if 0 < self.trailing <= len(per_block)
             else full_html
         )
-        return RenderedRow(full_html, leading, tuple(pinned_out), prefix_html)
+        return RenderedRow(full_html, leading, tuple(pinned_out), prefix_html).with_surfaces(self.surfaces)
 
 
 @dataclass(frozen=True)
@@ -85,6 +90,30 @@ class RenderedRow(HtmlRow):
     """Each header the row pins, and its rich text."""
     prefix_html: str = ""
     """Everything in `html` before the trailing status blocks, reused across status updates."""
+
+    def with_surfaces(self, providers: tuple[CommsSurfaceProvider, ...]) -> RenderedRow:
+        if not providers:
+            return self
+        return RenderedSurfaceRow(self.html, self.leading, self.pinned, self.prefix_html, providers=providers)
+
+
+@dataclass(frozen=True, kw_only=True)
+class RenderedSurfaceRow(RenderedRow):
+    """Native attachments precede the footer that notification updates patch in place."""
+
+    providers: tuple[CommsSurfaceProvider, ...]
+
+    def fill(self, document: QtSurfaceDocument) -> None:
+        document.setHtml(self.prefix_html)
+        for provider in self.providers:
+            document.append_provider(provider)
+        trailing_html = self.html[len(self.prefix_html):]
+        if trailing_html:
+            cursor = QTextCursor(document)
+            cursor.movePosition(QTextCursor.MoveOperation.End)
+            cursor.insertBlock()
+            cursor.setCharFormat(QTextCharFormat())
+            cursor.insertHtml(trailing_html)
 
 
 @dataclass(frozen=True)

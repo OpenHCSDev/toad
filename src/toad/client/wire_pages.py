@@ -443,7 +443,8 @@ class WirePageBuffer(SavedHistory):
     def command_context(self, view):
         loader = self.loader
         return TargetContext.in_conversation(view.app, loader.root, loader.conversation, loader.me,
-                                             loader.project, view.mode)
+                                             loader.project, view.mode,
+                                             settings_context=view.command_navigation().settings_context)
 
     def begin_submission(
         self, view, owner: SubmissionOwner, submission: SubmittedText

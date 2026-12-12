@@ -1,8 +1,10 @@
 """ACP terminal requests address operational executions, never mounted widgets."""
 from abc import abstractmethod
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.execution.child_process import join_retirement
 import asyncio
+
+from metaclass_registry.declared_family import DeclaredFamily
+
 
 class TerminalSessionRetired(RuntimeError):
     pass
@@ -65,10 +67,6 @@ class TerminalController:
     def owns_projection(self, terminal_id, execution):
         return self.state.owns_projection(self.executions, terminal_id, execution)
 
-    def detach(self) -> None:
-        for execution in self.executions.values():
-            execution.detach()
-
     def require(self, terminal_id: str) -> TerminalExecution:
         return self.executions[terminal_id]
 
@@ -97,7 +95,8 @@ class TerminalController:
 
     async def close(self) -> None:
         self.state = RetiredTerminalControllerState()
-        self.detach()
+        for execution in self.executions.values():
+            execution.close_subscriptions()
         await join_retirement(asyncio.create_task(self._close()))
 
     async def _close(self):

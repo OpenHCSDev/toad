@@ -4,6 +4,7 @@ from typing import Literal
 
 from agent_comms.messaging.historical_wire import AllHistoricalSenders, NamedHistoricalSender
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.agent_settings_wire import SettingsScopeContext
 from metaclass_registry.mro_dispatch import handles
 from formbridge.key_declarations import TextEntryMode
 from textual import on
@@ -109,11 +110,13 @@ class CommsScreen(
         identity: SessionIdentity,
         conversation: ConversationKind,
         wire_root: str,
+        settings_context: SettingsScopeContext = SettingsScopeContext.global_only(),
     ) -> None:
+        self.settings_parent_context = settings_context
         super().__init__()
         self.project_path = project_path
         self._identity = identity
-        self.conversation = conversation
+        self.conversation: ConversationKind = conversation
         self.wire_root = wire_root
         self._content_ready = asyncio.Event()
         self._content_error: BaseException | None = None
@@ -130,7 +133,7 @@ class CommsScreen(
         return NoSessionOrigin(self.id or "conversation tab")
 
     def make_thread_sidebar(self):
-        return ConversationThreadSidebar(self, self.conversation.sidebar_threads())
+        return ConversationThreadSidebar(self)
 
     def compose(self) -> ComposeResult:
         content = (

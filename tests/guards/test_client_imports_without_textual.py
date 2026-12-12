@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-import toad.client
+import toad.client as client
 
 PROBE = r'''
 import importlib
@@ -37,7 +37,7 @@ print("\n".join(failures))
 
 
 def test_every_client_module_imports_without_textual() -> None:
-    source_root = str(Path(toad.client.__file__).parents[2])
+    source_root = str(Path(client.__file__).parents[2])
     result = subprocess.run(
         [sys.executable, "-c", PROBE], capture_output=True, text=True, timeout=120,
         env={"PYTHONPATH": source_root, "PATH": "/usr/bin:/bin"},

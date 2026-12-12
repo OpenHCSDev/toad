@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from math import ceil, floor
 from time import monotonic
 
@@ -43,6 +44,7 @@ from toad.qt.row_worker import (
     QtRowPreparation,
     RenderedRow,
 )
+from toad.qt.surface_document import QtSurfaceDocument
 from toad.qt.tap_highlight import TapHighlight
 from toad.qt.virtual_scroll import RowDocumentStore
 from toad.render_backend import Renderer
@@ -208,9 +210,12 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         the row, of each leading block the pin measures on its own (the header blocks and the
         one after them) and of the header the row pins."""
         trailing = 0 if fragment.shown.collapsed else len(fragment.trailing(fragment.shown))
-        return self.block_preparation(fragment.line_blocks, font, width,
-                                      headed=fragment.header_blocks + 1, pinned=fragment.pinned_dividers,
-                                      trailing=trailing)
+        return replace(
+            self.block_preparation(fragment.line_blocks, font, width,
+                                   headed=fragment.header_blocks + 1, pinned=fragment.pinned_dividers,
+                                   trailing=trailing),
+            surfaces=fragment.surfaces,
+        )
 
     def block_preparation(self, blocks, font: QFont, width: int, *, headed: int = 0,
                           pinned: tuple[Divider, ...] = (), trailing: int = 0) -> QtRowPreparation:
@@ -226,8 +231,18 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
             trailing=trailing,
         )
 
-    def _on_document_discarded(self, document: QTextDocument) -> None:
+    def _on_document_discarded(self, document: QtSurfaceDocument) -> None:
+        super()._on_document_discarded(document)
         self.pictures.drop_document(document)
+
+    def _on_document_changed(
+        self, document: QtSurfaceDocument, rect: QRectF, geometry_changed: bool,
+    ) -> None:
+        first = max(0, floor(rect.top() / self.TILE))
+        if geometry_changed:
+            self.pictures.drop_document_tiles_from(document, first)
+        else:
+            self.pictures.drop_document_tiles(document, first, ceil(rect.bottom() / self.TILE))
 
     def has_prepared_look(self, key) -> bool:
         return self.last_shown.get(self.row_identity(key)) in self._prepared
@@ -270,7 +285,10 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
     block elements suppress Qt's default 12-18 px top margin so text begins directly under
     its header divider."""
 
-    def new_document(self, font: QFont, width: int) -> QTextDocument:
+    def empty_document(self) -> QtSurfaceDocument:
+        return self.view.surface_document(self.renderer)
+
+    def new_document(self, font: QFont, width: int) -> QtSurfaceDocument:
         document = super().new_document(font, width)
         document.setDefaultStyleSheet(self.PREFORMATTED_SHEET)
         return document
@@ -491,7 +509,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
             per_block[:headed],
             tuple((header, header.inline_html(inline_renderer)) for header in pinned),
             prefix_html,
-        )
+        ).with_surfaces(fragment.surfaces)
         self._row_prepared(key, rendered)
         return key in self._prepared
 
@@ -524,12 +542,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
                 return False
             trailing_parts.append(block_html)
         trailing_html = "".join(trailing_parts)
-        new_rendered = RenderedRow(
-            old_rendered.prefix_html + trailing_html,
-            old_rendered.leading,
-            old_rendered.pinned,
-            old_rendered.prefix_html,
-        )
+        new_rendered = replace(old_rendered, html=old_rendered.prefix_html + trailing_html)
         self._pending.discard(new_key)
         self._prepared.pop(old_key, None)
         self._prepared[new_key] = new_rendered
@@ -562,7 +575,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         return True
 
     def _rekey_status_document(
-        self, document: QTextDocument, new_key, width: int, trailing_html: str, trailing_count: int,
+        self, document: QtSurfaceDocument, new_key, width: int, trailing_html: str, trailing_count: int,
     ) -> None:
         """Patch a single-line trailing `Summary` block in place on `document` (~0.15 ms) so
         scrolling onto the row never re-runs full `QTextDocument.setHtml` inside `paintEvent`,
@@ -575,7 +588,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
             cursor.movePosition(QTextCursor.MoveOperation.EndOfBlock, QTextCursor.MoveMode.KeepAnchor)
             cursor.removeSelectedText()
             cursor.insertHtml(trailing_html)
-            self._documents[(new_key, width)] = document
+            self.store_document(new_key, width, document)
             self.pictures.drop_document_tiles_from(document, max(0, block_top // self.TILE))
             return
         self._on_document_discarded(document)

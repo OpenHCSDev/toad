@@ -20,9 +20,9 @@ from urllib.request import urlopen
 
 from agent_comms.installer.native_build_inputs import Executable
 from agent_comms.installer.runtime_preparation import RuntimePreparation
-from agent_comms.nominal.declared_family import DeclaredFamily
 from metaclass_registry import AutoRegisterMeta, RegistryFamily
 
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.client.platform import AndroidPlatform, LinuxPlatform, MacPlatform, Platform, host
 
 

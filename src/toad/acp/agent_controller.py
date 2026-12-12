@@ -104,7 +104,6 @@ class AgentController(OperationalTerminalOwner):
             self.surface.close()
             self.surface = DetachedSurfaceBinding()
             self.agent.permissions.detach(target)
-            self.terminals.detach()
 
     async def restore(self, binding: SurfaceBinding) -> None:
 

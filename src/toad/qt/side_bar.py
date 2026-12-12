@@ -53,7 +53,7 @@ from toad.sidebar_layout import (
     SidebarToggleFace,
 )
 from toad.qt.tap_flash import QtTextButton
-from toad.sidebar_placement import SidebarPlacement
+from toad.sidebar_placement import HeightSidebarEdge, SidebarPlacement, WidthSidebarEdge
 
 def cells_to_pixels(region: Region, cells: Size, pixels: QRect) -> QRect:
     """``region`` (in a ``cells``-sized grid) as a rectangle of ``pixels``: each cell edge maps
@@ -467,9 +467,8 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
     def lay_out(self) -> None:
         self._laid_out()
 
-    def fold(self, collapsed: bool) -> None:
-        if self._layout.set_collapsed(self._identity, collapsed):
-            self.lay_out()
+    def store_collapsed(self, value: bool) -> None:
+        self._layout.set_collapsed(self._identity, value)
 
     def show_controls(self, shown: bool) -> None:
         self.controls.setVisible(shown)
@@ -478,12 +477,12 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
 
     def present(self, *, force: bool = False) -> None:
         """Draw the strip, the slider and the placement actions from the one layout."""
-        folded = self.collapsed
+        folded = self.shown_collapsed
         placement = self.placement
         side = placement.side
         heading = self._heading()
         alone = self.holds_alone
-        controls_wanted = self.controls_wanted
+        controls_wanted = self.controls_wanted and self.resizable
         state = (folded, placement, heading, alone, controls_wanted)
         if not force and state == self._presented_state:
             return
@@ -512,7 +511,7 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
         if self.geometry() != rect:
             self.setGeometry(rect)
         self._cells = cells
-        effective_folded = self.collapsed if folded is None else folded
+        effective_folded = self.shown_collapsed if folded is None else folded
         local = QRect(0, 0, rect.width(), rect.height())
         parts = self.surface_parts(cells, folded=effective_folded)
         toggle_rect = cells_to_pixels(parts.toggle, cells, local)
@@ -533,7 +532,7 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
         the wall: the bar's edge moves, and its rows are fitted to the new width once, when the
         hold ends, as the conversation's are."""
         held = self.content_stack.geometry()
-        if not self._layout.holding or held.isEmpty() or self.collapsed:
+        if not self._layout.holding or held.isEmpty() or self.shown_collapsed:
             return content
         side = self.placement.side
         if side.coordinate(Offset(1, 0)) != 0:
@@ -625,23 +624,28 @@ class QtWorkspaceChrome(StoredSidebarLayout, SidebarChromeArrangement[QtSideBar]
         return tuple(
             bar for bar in self.sidebars
             if self._available(bar.placement_identity)
-            and bar.placement.side.shown_with_keyboard(self._keyboard_open, bar.collapsed)
+            and bar.placement.side.shown_with_keyboard(self._keyboard_open, bar.shown_collapsed)
         )
 
     def cells(self) -> Size:
-        """This widget's size in the window font's character cells: a cell is the font's
-        average character across and one line down, so a row of text fits as many
-        characters as a terminal row of that many cells does."""
+        """The sidebar grid in native font units, with equally thick row and column grips.
+
+        A column grip spans several character cells; a row grip spans one line. Give that
+        line the same room instead of squeezing a folded horizontal label against its
+        edges. Both open and folded panes use this grid, including during their slide.
+        """
         metrics = self.fontMetrics()
-        return Size(max(1, self.width() // max(1, metrics.averageCharWidth())),
-                    max(1, self.height() // max(1, metrics.lineSpacing())))
+        column = max(1, metrics.averageCharWidth())
+        row = max(metrics.lineSpacing(),
+                  column * WidthSidebarEdge.collapsed_extent // HeightSidebarEdge.collapsed_extent)
+        return Size(max(1, self.width() // column), max(1, self.height() // row))
 
     def arrange(self, *, animate: bool = True) -> None:
         cells = self.cells()
         pixels = self.rect()
         arranged = self.arrange_chrome(cells)
         pages = cells_to_pixels(arranged.content, cells, pixels)
-        collapsed = {bar.placement_identity: bar.collapsed for bar in self.sidebars if bar in arranged.bars}
+        collapsed = {bar.placement_identity: bar.shown_collapsed for bar in self.sidebars if bar in arranged.bars}
         hold_pages = False
         order = {identity: index for index, identity in enumerate(self._layout.ordered())}
         ordered_bars = tuple(sorted(self.sidebars, key=lambda bar: order[bar.placement_identity]))
@@ -649,7 +653,7 @@ class QtWorkspaceChrome(StoredSidebarLayout, SidebarChromeArrangement[QtSideBar]
             cells,
             pixels,
             pages,
-            tuple((bar.placement_identity, arranged.bars.get(bar), bar.collapsed) for bar in ordered_bars),
+            tuple((bar.placement_identity, arranged.bars.get(bar), bar.shown_collapsed) for bar in ordered_bars),
             bool(self.slides),
         )
         if arrange_state == self._last_arrange_state and not self.slides and self.pages.geometry() == pages:
@@ -666,10 +670,10 @@ class QtWorkspaceChrome(StoredSidebarLayout, SidebarChromeArrangement[QtSideBar]
             leading = self._layout.splits_before(bar.placement_identity, collapsed)
             trailing = (
                 self._layout.splits_after(bar.placement_identity, collapsed)
-                and (bar.collapsed or not self._layout.next_in_band_folded(bar.placement_identity, collapsed))
+                and (bar.shown_collapsed or not self._layout.next_in_band_folded(bar.placement_identity, collapsed))
             )
             bar.toggle.set_band_splitters(leading, trailing)
-            now = PlacedSidebar(region, bar.collapsed)
+            now = PlacedSidebar(region, bar.shown_collapsed)
             slide = self.slides.get(bar)
             if slide is not None and slide.target == now:
                 slide.pages = pages

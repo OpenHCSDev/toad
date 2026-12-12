@@ -86,7 +86,7 @@ class ClearModelSearchAction(WidgetAction):
         context.search_input.clear()
 
 
-class ModelCount(MutedText, OneRow, SidePadding, Static):
+class ModelCount(MutedText, AutoHeight, SidePadding, Static):
 
     """Its look is its bases."""
 
@@ -127,8 +127,7 @@ class ModelOptionRows(RowPresenter):
             (model.name, "bold"),
             (" · recent" if entry.is_recent else "", "dim"),
         )
-        if model.value != model.name:
-            label += Content.styled(f" · {model.value}", "dim")
+        label += Content.styled(entry.identity_detail, "dim")
         if entry.will_fork:
             label += Content.styled(" · ↪ forks", "$text-warning")
         self.options.append(Option(label, id=model.value))
@@ -182,7 +181,7 @@ class ModelSelection(
         return self.is_attached
 
     def compose_content(self) -> ComposeResult:
-        yield ModelSearchInput(placeholder=f"Search {self.choice_name} or providers…", compact=True)
+        yield ModelSearchInput(compact=True)
         yield ModelCount("", markup=False)
         options = ModelOptionList()
         options.can_focus = False
@@ -234,6 +233,8 @@ class ModelSelection(
             self.option_list.set_options(presenter.options)
             self.option_list.highlighted = highlighted_index
         self.query_one(ModelCount).update(summary)
+        self.search_input.placeholder = self.search_placeholder
+        self.query_one(ConnectProvider).disabled = not self.can_connect_provider
 
     @on(Input.Changed)
     def on_search_changed(self, event: Input.Changed):

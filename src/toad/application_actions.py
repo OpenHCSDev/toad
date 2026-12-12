@@ -34,7 +34,7 @@ from toad.sidebar_placement import LeftSidebarEdge, RightSidebarEdge, SidebarEdg
 # `toad.client.application_actions` so Qt's hamburger menu sees them too.
 # Their `apply()` bodies dispatch through polymorphic ClientApplication capabilities
 # (`open_bus_switcher`, `edit_settings`, `open_team_board`, `open_keymap_browser`);
-# Textual's ToadApp (this app.py) overrides each with its push_screen behaviour.
+# The Textual app overrides each with its push_screen behaviour.
 # Members below remain Textual-only because they target the Textual footer / vim
 # mode / url driver.
 

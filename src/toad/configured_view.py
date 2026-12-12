@@ -12,7 +12,7 @@ from textual.widgets import Input, OptionList, Select, Static
 from textual.widgets.select import NoBlankChoiceSelect
 from toad.client.session_settings import SessionSettingsPanel
 from toad.client.settings_panel import SettingsPanel, SettingsSection as DeclaredSettingsSection
-from toad.core.events import ConfigurationChanged
+from toad.core.events import ConfigurationChanged, CoordinationObserved
 from toad.core_event_carrier import CoreEventReceiver
 from toad.forms.form_view import ValueView
 from toad.forms.object_configuration import (
@@ -29,7 +29,7 @@ from toad.client.sidebar_panels import ActionPropertiesPanel, ViewActionsPanel
 from toad.settings_scope import ViewSettingsScope
 from toad.client.command_draft import FinishesForm
 from toad.widgets.acting_button import DismissButton
-from toad.widgets.comms_command_dialog import CommandForm
+from toad.widgets.comms_command_dialog import InlineCommandForm
 from toad.widgets.comms_menu import ActionMenu, ContextMenuItem
 from toad.widgets.model_switcher import SessionForm
 from toad.widgets.side_bar import (
@@ -82,15 +82,18 @@ class AgentProperties(SessionSettingsPanel, CoreEventReceiver, FormSidebarPanel)
         await self.recompose()
 
 
-class ActionProperties(ActionPropertiesPanel, CommandForm, SidebarPanelWidget):
+class ActionProperties(ActionPropertiesPanel, InlineCommandForm, SidebarPanelWidget):
     """The original backend operation form, using its original target writer."""
 
     def __init__(self, context, definition, fields):
         self.context = context
         super().__init__(definition, context.title, fields, context.observed.core)
 
+    def request_configuration_refresh(self) -> None:
+        self.post_message(self.ConfigurationRefreshRequested())
 
-class ViewActions(ViewActionsPanel, FillHeight, SidebarPanelWidget):
+
+class ViewActions(ViewActionsPanel, CoreEventReceiver, FillHeight, SidebarPanelWidget):
     """The viewed object's right-click options inside the view settings bar, rendering the
     exact `MenuEntry` list from `ViewSettingsOwner.view_menu_entries`."""
 
@@ -103,11 +106,20 @@ class ViewActions(ViewActionsPanel, FillHeight, SidebarPanelWidget):
         yield self._options
 
     @on(events.Mount)
+    def follow_actions(self) -> None:
+        self.observe_core(self.app.coordination_access.events)
+        self.load_actions()
+
+    @handles(CoordinationObserved)
     def load_actions(self) -> None:
         self.run_worker(self._refresh(), group="view-actions", exclusive=True)
 
+    def sidebar_visibility_changed(self) -> None:
+        if self.is_mounted:
+            self.load_actions()
+
     async def _refresh(self) -> None:
-        entries = await self.view.view_menu_entries()
+        entries = await self.menu_entries_for(self.view)
         if not self.is_mounted:
             return
         self._options.clear_options()
@@ -156,6 +168,10 @@ class SettingsSection(SideBarCollapsible):
             self.collapsed = False if (visible and force_expanded) else saved_collapsed
         finally:
             self._filtering = False
+
+
+class ConfiguredRuleSources(Static):
+    """The read-only configured-file preview inside Core's settings, not an editable form."""
 
 
 class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
@@ -212,6 +228,24 @@ class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
     def settings_panel_alive(self) -> bool:
         return self.is_mounted
 
+    def configuration_rebound(self) -> None:
+        if self.is_mounted:
+            super().configuration_rebound()
+        else:
+            # Sidebar entries exist before their pages are first mounted.
+            self.refresh_settings_binding()
+            self.show_page()
+            self.set_settings_enabled(True)
+
+    def set_settings_enabled(self, enabled: bool) -> None:
+        self.disabled = not enabled
+
+    async def unmount_settings_sections(self) -> None:
+        await self._sections.remove_children()
+
+    async def mount_settings_sections(self) -> None:
+        await self._sections.mount(*(widget for widget, _section, _index, _forms in self._section_entries))
+
     def schedule_settings_persist(self, coro) -> None:
         self.run_worker(coro, group="settings-save", exclusive=False)
 
@@ -252,7 +286,9 @@ class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
             for group in self.agent_groups()
         ]
         self._forms.extend(forms)
-        return tuple(forms), forms
+        sources = ConfiguredRuleSources(self.rule_sources_text, markup=False)
+        sources.display = self.rule_sources_match(self.filter_term)
+        return (*forms, sources), forms
 
     def sections_drawn(self) -> None:
         entries = []
@@ -266,14 +302,14 @@ class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
             )
             entries.append((widget, section, index, section_forms))
         self._section_entries = entries
-        if self._sections.is_mounted:
-            self._sections.mount_all(widget for widget, _section, _index, _forms in entries)
 
     def apply_section_filter(self, term: str) -> None:
         for widget, section, index, section_forms in self._section_entries:
             title_matched = bool(term) and term in section.title.lower()
             form_term = "" if title_matched else term
-            matched = not term or title_matched
+            matched = self.section_matches(section, form_term)
+            for sources in widget.query(ConfiguredRuleSources):
+                sources.display = self.rule_sources_match(form_term)
             for form in section_forms:
                 form.filter(form_term)
                 if term and any(part.display for part in form.parts):

@@ -28,6 +28,7 @@ from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.threads import NativeThread
 
 from support.roots import installed_wire
+from toad.app import ToadApp
 from toad.launch_binding import AgentAttached
 
 PROVIDER = "selected-offline"
@@ -230,7 +231,6 @@ async def attached_app(workspace, comms, thread: str, *, size: tuple[int, int] =
     """Start Toad on declared thread `thread` through Core's ACP server; yields (ui, agent) once
     the session has settled. Stops the agent and every owner on the wire afterwards."""
     from toad.agent import AgentBase
-    from toad.app import ToadApp
 
     agent = None
     started = partial(application or ToadApp, agent_session_id=AcpSessionId(thread))

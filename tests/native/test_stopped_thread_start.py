@@ -35,7 +35,8 @@ async def test_start_attaches_stopped_saved_tab_and_receives_dm(workspace, nativ
                 await ui.until_shows('SAVED_BEFORE_START')
                 assert not comms.registry.require('stopped').process_alive
                 ctx = TargetContext(app, comms, CommandTarget.named('stopped'),
-                                    workspace.viewer, workspace.project, mode=tab)
+                                    workspace.viewer, workspace.project, mode=tab,
+                                    settings_context=view.command_navigation().settings_context)
                 definition = next(action for action in ctx.available_actions()
                                   if action.declaration is StartCliCommand)
                 ThreadAction.collect(ctx, definition)

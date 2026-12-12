@@ -6,7 +6,7 @@ identity — heading, panel id, collapsed and flex defaults — so Qt's `ThreadS
 can iterate the same family without pulling Textual in.
 """
 from abc import abstractmethod
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
 from textual.widget import Widget
 from toad.thread_sidebar_declarations import (
     ChangesSidebarPanel,

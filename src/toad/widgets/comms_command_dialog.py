@@ -32,15 +32,17 @@ from textual.css.scalar import Scalar
 from textual.events import Mount, Unmount
 from textual.screen import Screen
 from textual.widgets import Button, Static
+from textual.widget import Widget
 
 from textual.worker import Worker, WorkerFailed
 from toad.forms.editors import MultilineEditor, ValueEditor
 from toad.forms.form_view import InlineFormView
 from toad.native_style import (
-    AutoWidth,
+    AutoHeight,
     DockedBottom,
     EllipsisOverflow,
     FillHeight,
+    FillWidth,
     SideMargin,
 )
 from toad.screens.modal import (
@@ -55,6 +57,8 @@ from toad.widgets.acting_button import ConfirmButton, Confirms, DismissButton
 from toad.widgets.checkbox import Checkbox
 from toad.widgets.model_selection import ModelSelection
 from toad.worker_group import WorkerGroup
+from toad.terminal_execution import TerminalOutput
+from toad.widgets.provider_login import ProviderLoginScreen
 
 
 
@@ -107,15 +111,7 @@ class CatalogFieldSelection(CatalogChoiceSelection, ModalModelSelection):
 
     @work(exclusive=True)
     async def connect_provider(self):
-        command = self.editor.query_ancestor(CommandForm)
-        with self.app.suspend():
-            result = await asyncio.to_thread(run_login)
-        if result == 0 and self.is_attached:
-            await command.refresh_catalogs(command.arguments())
-            self.configuration_changed()
-        elif self.is_attached:
-            self.app.notify(f'Provider login exited with status {result}',
-                            title='Provider login', severity='warning', markup=False)
+        await self.connect_catalog_provider()
         if self.is_attached:
             self.search_input.focus()
 
@@ -187,6 +183,10 @@ class CommandFormScroll(FillHeight, VerticalScroll):
     """The form scrolls within the space left above its fixed command footer."""
 
 
+class InlineCommandFormScroll(AutoHeight, CommandFormScroll):
+    """An embedded form takes its content height inside the existing panel."""
+
+
 class CommandTitle(ThreeRowMaxHeight, EllipsisOverflow, Static):
     pass
 
@@ -198,10 +198,14 @@ class CommandButtons(DockedBottom, Horizontal):
         self.styles.align_horizontal = "center"
 
 
-class CommandButton(AutoWidth, SideMargin, Button):
+class InlineCommandButtons(AutoHeight, Vertical):
+    """An embedded form's actions stack within the available sidebar width."""
+
+
+class CommandButton(FillWidth, SideMargin, Button):
     def apply_native_layout(self) -> None:
         super().apply_native_layout()
-        self.styles.min_width = 12
+        self.styles.min_width = 0
 
 
 class ApplyCommandButton(ConfirmButton, CommandButton):
@@ -226,19 +230,34 @@ class CommandPreparation(WorkerGroup):
 
 class CommandForm(CommandFormCore, Confirms, DismissibleControl, Vertical, actions=(ApplyCommandAction,)):
     """One backend operation, embedded in a panel or presented as a dialog."""
+
+    scroll_type = CommandFormScroll
+    buttons_type: type[Widget] = CommandButtons
+
     def __init__(self, definition: TargetAction, target: str, fields: tuple[TargetField, ...],
                  core: CoreAccess):
         super().__init__()
         self.init_draft(definition, target, fields, core)
         self.form: InlineFormView = InlineFormView.whole(self.state)
 
+    @property
+    def provider_host(self):
+        return self.app.coordination_access.connection
+
+    async def run_provider_login(self) -> int:
+        with self.app.suspend():
+            return run_login()
+
+    async def present_provider_login(self, execution: TerminalOutput) -> int:
+        return await ProviderLoginScreen(self.app.project_dir.path, execution).run(self.app)
+
     def compose(self) -> ComposeResult:
         yield CommandTitle(f"{self.definition.label} — {self.target}", markup=False)
-        with CommandFormScroll():
+        with self.scroll_type():
             yield CommandConfirmation('', markup=False)
             yield self.form
             yield CommandConfirmed('I confirm this operation')
-        with CommandButtons():
+        with self.buttons_type():
             yield ApplyCommandButton('Apply', variant='primary')
             yield CancelCommandButton('Cancel')
 
@@ -259,23 +278,30 @@ class CommandForm(CommandFormCore, Confirms, DismissibleControl, Vertical, actio
     def on_unmount(self):
         self.close_draft()
 
+    async def replace_draft_form(self) -> None:
+        self.workers.cancel_group(self, CommandPreparation.group)
+        self.workers.cancel_group(self, 'command-confirmation')
+        self.form = InlineFormView.whole(self.state)
+        await self.recompose()
+
     @on(Worker.StateChanged)
     async def preparation_changed(self, event: Worker.StateChanged) -> None:
         if (event.worker.node is self and event.worker.group == CommandPreparation.group
-                and event.worker.is_finished and self.is_attached):
+                and event.worker.is_finished and not event.worker.is_cancelled
+                and self.draft_alive()):
             try:
                 await event.worker.wait()
             except WorkerFailed as error:
                 self.preparation_failed(error.error)
             else:
-                self.update_confirmation()
+                self.preparation_completed()
 
     def repaint_choice(self, name):
         editor = self.form.values[name].editor
         editor.call_after_refresh(editor.paint_value)
 
     def draft_alive(self) -> bool:
-        return self.is_attached
+        return self.is_attached and self.form.is_attached
 
     async def draft_run_thread(self, work):
         return await self.app.preparation.run_thread(work)
@@ -309,6 +335,13 @@ class CommandForm(CommandFormCore, Confirms, DismissibleControl, Vertical, actio
 
     def draft_failed(self, error: BaseException) -> None:
         self.app.show_error(error, self.definition.label)
+
+
+class InlineCommandForm(AutoHeight, CommandForm):
+    """The same command, draft and writer fitted inside another panel."""
+
+    scroll_type = InlineCommandFormScroll
+    buttons_type = InlineCommandButtons
 
 
 class CommandDialog(CommandForm, ShadedScreen, DismissibleScreen[dict[str, str | None]]):

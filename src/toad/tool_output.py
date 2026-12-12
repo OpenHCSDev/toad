@@ -18,9 +18,9 @@ from pathlib import PurePath
 from agent_comms.execution.tool_results import SENT_MESSAGE_MIME, ToolDiff, ToolText
 from agent_comms.execution.transcript_sources import AssignedTranscriptSource
 from agent_comms.messaging.sent_message import PublishedSentMessage
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.transcript.transcript_events import SentTranscript, ToolEndTranscript
+from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 from rich.text import Text
 

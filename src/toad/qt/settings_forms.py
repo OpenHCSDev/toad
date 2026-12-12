@@ -12,6 +12,7 @@ import asyncio
 from functools import partial
 
 from agent_comms.registry.agent_settings_wire import AgentSettingsScope
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
     QApplication,
@@ -147,6 +148,10 @@ class QtSessionProperties(SessionSettingsPanel, QtScrolledPage, metaclass=PyQtWi
         self.deleteLater()
 
 
+class QtConfiguredRuleSources(QLabel):
+    """The read-only configured-file preview inside Core's settings, not an editable form."""
+
+
 class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMeta):
     """The Settings page in Qt: this object's scope header, then each section of that
     object's scope following the active theme without scope border chrome. The whole page
@@ -236,6 +241,9 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
 
     def settings_panel_alive(self) -> bool:
         return self._alive
+
+    def set_settings_enabled(self, enabled: bool) -> None:
+        self.setEnabled(enabled)
 
     def schedule_settings_persist(self, coro) -> None:
         self._start_task(coro)
@@ -371,6 +379,14 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
             group_box.addResetAllTitleWidget(reset_all)
             group_box.content_layout.addWidget(form)
             layout.addWidget(group_box)
+        sources = QtConfiguredRuleSources(self.rule_sources_text, layout.parentWidget())
+        sources.setTextFormat(Qt.TextFormat.PlainText)
+        sources.setWordWrap(True)
+        sources.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.TextSelectableByKeyboard
+        )
+        sources.setVisible(self.rule_sources_match(self.filter_term))
+        layout.addWidget(sources)
 
     def _filter_qt_form(self, form: ParameterFormManager, term: str) -> bool:
         matched = False
@@ -400,6 +416,8 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
                 self._filter_qt_form(form, "")
             for group_box, _group, _form in agent_boxes:
                 group_box.setVisible(True)
+            for sources in frame.findChildren(QtConfiguredRuleSources):
+                sources.setVisible(True)
             frame.present()
             return
 
@@ -411,6 +429,8 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
             self.build_section(entry)
         title_matched = term in declared.title.lower()
         form_term = "" if title_matched else term
+        for sources in frame.findChildren(QtConfiguredRuleSources):
+            sources.setVisible(self.rule_sources_match(form_term))
         agent_form_ids = {id(form) for _box, _group, form in agent_boxes}
         for form in section_forms:
             if id(form) not in agent_form_ids:
@@ -443,6 +463,7 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
 
     def release_page(self) -> None:
         self._alive = False
+        self.release_settings_binding()
         self.stop_editing()
         self.finish()
         for task in tuple(self._tasks):

@@ -70,12 +70,15 @@ class RankedModel:
     will_fork: bool = False
 
     @property
+    def identity_detail(self) -> str:
+        return f" · {self.choice.value}" if self.choice.value not in self.choice.name else ""
+
+    @property
     def plain_label(self) -> str:
         prefix = "✓ " if self.is_current else "  "
         recent = " · recent" if self.is_recent else ""
-        detail = f" · {self.choice.value}" if self.choice.value not in self.choice.name else ""
         fork_tag = " · ↪ forks" if self.will_fork else ""
-        return f"{prefix}{self.choice.name}{recent}{detail}{fork_tag}"
+        return f"{prefix}{self.choice.name}{recent}{self.identity_detail}{fork_tag}"
 
 
 class RowPresenter(ABC):
@@ -112,11 +115,26 @@ class HeadingRow(PickerRow):
         presenter.heading_row(self.text)
 
 
-class ModelSelectionCore:
+class ModelChoiceNames:
+    """The default names shown by model-choice lists."""
+
+    @property
+    def choice_name(self) -> str:
+        return "models"
+
+
+class ModelSelectionCore(ModelChoiceNames):
     """Search, recents ranking and provider-connection contract for model pickers."""
 
-    choice_name: str = "models"
     history_scope: str = ""
+
+    @property
+    def search_placeholder(self) -> str:
+        return f"Search {self.choice_name} or providers…"
+
+    @property
+    def can_connect_provider(self) -> bool:
+        return True
 
     def init_model_selection(self) -> None:
         self.recent_ids: list[str] = []
@@ -271,6 +289,10 @@ class CatalogModelField:
 
     empty_catalog_label: str = "Choose / connect a provider…"
 
+    @property
+    def command_draft(self):
+        return self.field.metadata(PreparedChoices).owner
+
     def catalog_parameter(self):
         return self.field.metadata(PreparedChoices).parameter
 
@@ -298,6 +320,11 @@ class CatalogChoiceSelection(ModelSelectionCore):
     """A model selection bound to a `CatalogModelField` editor."""
 
     editor: CatalogModelField
+
+    async def connect_catalog_provider(self) -> None:
+        await self.editor.command_draft.connect_provider()
+        if self.selection_active:
+            self.filter_models(KeepsHighlight())
 
     @property
     def choices(self) -> tuple[ModelChoice, ...]:

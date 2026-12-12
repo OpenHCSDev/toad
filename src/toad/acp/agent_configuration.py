@@ -12,8 +12,8 @@ from acp.schema import (
     SessionConfigSelectOption,
 )
 from agent_comms.execution.acp_failure import RequestFailure
-from agent_comms.nominal.declared_family import DeclaredFamily
 from formbridge.forms.declared_fields import DeclaredMetadata
+from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 from objectstate import ObjectState
 from python_introspect import FieldLabel

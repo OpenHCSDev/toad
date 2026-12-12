@@ -56,6 +56,7 @@ class TextualHistorySessionEntry(TextualSessionEntry, HistorySessionEntry, shows
             identity=self.viewer_identity,
             conversation=key.conversation,
             wire_root=key.root,
+            settings_context=self.initial_settings_context,
         )
 
 

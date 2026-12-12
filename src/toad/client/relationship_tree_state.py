@@ -19,7 +19,7 @@ from agent_comms.registry.relationship_store import (
 from agent_comms.registry.relationships import (
     RelationshipEntry,
     ShadowingRelationshipGroup,
-    ThreadCommsSnapshot,
+    CommsRelationshipSnapshot,
 )
 from agent_comms.registry.thread_views import ThreadView
 
@@ -93,7 +93,7 @@ class RelationshipPanel(PanelSource):
 
     _states: dict
     _snapshots: dict
-    _snapshot: ThreadCommsSnapshot | None
+    _snapshot: CommsRelationshipSnapshot | None
     _snapshot_identity: object
     _revision: object
 
@@ -104,7 +104,7 @@ class RelationshipPanel(PanelSource):
         self._snapshot_identity = None
         self._revision = None
 
-    def cached_relationship_snapshot(self, identity) -> ThreadCommsSnapshot | None:
+    def cached_relationship_snapshot(self, identity) -> CommsRelationshipSnapshot | None:
         cached = self._snapshots.get(identity)
         if cached is None:
             return None
@@ -114,7 +114,7 @@ class RelationshipPanel(PanelSource):
         return snapshot
 
     def record_relationship_snapshot(
-        self, identity, revision: object, snapshot: ThreadCommsSnapshot
+        self, identity, revision: object, snapshot: CommsRelationshipSnapshot
     ) -> None:
         self._snapshot_identity = identity
         self._revision = revision
@@ -128,11 +128,11 @@ class RelationshipPanel(PanelSource):
         self._snapshot_identity = None
         self._revision = None
 
-    def reapply_unchanged_snapshot(self, snapshot: ThreadCommsSnapshot) -> None:
+    def reapply_unchanged_snapshot(self, snapshot: CommsRelationshipSnapshot) -> None:
         """Frontend hook when wire revision matches the cached snapshot."""
 
     async def apply_relationship_snapshot(
-        self, snapshot: ThreadCommsSnapshot, *, still_current: Callable[[], bool]
+        self, snapshot: CommsRelationshipSnapshot, *, still_current: Callable[[], bool]
     ) -> None:
         raise NotImplementedError
 
@@ -155,7 +155,7 @@ class RelationshipPanel(PanelSource):
             if self._snapshot is not None:
                 self.reapply_unchanged_snapshot(self._snapshot)
             return
-        snapshot = await preparation.run_thread(service.relationships, identity.thread_name())
+        snapshot = await preparation.run_thread(service.relationships, identity.relationship_name())
         if not still_current():
             return
         self.record_relationship_snapshot(identity, revision, snapshot)
@@ -163,7 +163,7 @@ class RelationshipPanel(PanelSource):
 
     @property
     def view_state(self) -> RelationshipTreeState:
-        return self._states.setdefault(self.thread_identity, RelationshipTreeState())
+        return self._states.setdefault(self.source_identity, RelationshipTreeState())
 
     @staticmethod
     def context_line(snapshot) -> str:
@@ -178,23 +178,23 @@ class RelationshipPanel(PanelSource):
     DEFAULT_SHADOW_BUTTON_LABEL: ClassVar[str] = "Shadow ▾"
 
     @staticmethod
-    def shadowed_targets(snapshot: ThreadCommsSnapshot) -> frozenset[str]:
+    def shadowed_targets(snapshot: CommsRelationshipSnapshot) -> frozenset[str]:
         group = snapshot.groups_by_type.get(ShadowingRelationshipGroup)
         return frozenset(group.entries) if group is not None else frozenset()
 
     @classmethod
-    def shadow_button_label(cls, snapshot: ThreadCommsSnapshot) -> str:
+    def shadow_button_label(cls, snapshot: CommsRelationshipSnapshot) -> str:
         count = len(cls.shadowed_targets(snapshot))
         return f"Shadowing {count} ▾" if count else cls.DEFAULT_SHADOW_BUTTON_LABEL
 
     @staticmethod
-    def _can_shadow_entry(snapshot: ThreadCommsSnapshot, entry: RelationshipEntry) -> bool:
+    def _can_shadow_entry(snapshot: CommsRelationshipSnapshot, entry: RelationshipEntry) -> bool:
         return entry.target != snapshot.owner and entry.present(ShadowEligibility())
 
     @classmethod
     def _shadow_toggle(
         cls,
-        snapshot: ThreadCommsSnapshot,
+        snapshot: CommsRelationshipSnapshot,
         entry: RelationshipEntry,
     ) -> ShadowToggleOption:
         if entry.target in cls.shadowed_targets(snapshot):
@@ -204,6 +204,9 @@ class RelationshipPanel(PanelSource):
         return NO_SHADOW_TOGGLE
 
     def relationship_extra_entries(self, line) -> tuple[MenuEntry, ...]:
+        return self.source_identity.relationship_extra_entries(self, line)
+
+    def thread_relationship_extra_entries(self, line) -> tuple[MenuEntry, ...]:
         snapshot = self._snapshot
         entry = line.entry
         if snapshot is None or entry is None:
@@ -213,7 +216,7 @@ class RelationshipPanel(PanelSource):
     @classmethod
     def shadow_picker_entries(
         cls,
-        snapshot: ThreadCommsSnapshot,
+        snapshot: CommsRelationshipSnapshot,
         candidates: tuple[str, ...],
         on_toggle: Callable[[str, bool], object],
     ) -> tuple[MenuEntry, ...]:
@@ -274,7 +277,7 @@ class RelationshipPanel(PanelSource):
         raise NotImplementedError
 
     def open_relationship_target(self, access, target) -> None:
-        if not self.thread_identity.belongs_to_wire(access.observation.observed().root):
+        if not self.source_identity.belongs_to_wire(access.observation.observed().root):
             self.notify_comms_warning(self.wrong_bus_warning)
             return
         self.select_relationship_target(target)
@@ -290,16 +293,19 @@ class RelationshipPanel(PanelSource):
     ) -> None:
         """Open the relationship as it stands now: the list read again, and a relationship
         that changed since it was drawn is not opened."""
-        if not entry.available or (identity := self.thread_identity.bound_owner()) is None:
+        if not entry.available or (identity := self.source_identity.bound_owner()) is None:
             return
-        is_current = (lambda: True) if still_current is None else still_current
+        is_current = (
+            (lambda: identity == self.source_identity.bound_owner())
+            if still_current is None else still_current
+        )
         if not is_current():
             return
         service = await self.observed_source(access, preparation, identity.root_path)
         if service is None or not is_current():
             return
         snapshot = await preparation.run_thread(
-            service.relationships, identity.thread_name()
+            service.relationships, identity.relationship_name()
         )
         if not is_current():
             return

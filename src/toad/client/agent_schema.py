@@ -2,8 +2,8 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Annotated, Literal
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, TextRepresentation, WireName
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.client.platform import Platform
 
 

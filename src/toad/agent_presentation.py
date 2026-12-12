@@ -9,7 +9,7 @@ from agent_comms.execution.acp_extension import (
     PendingQueueProjection,
     QueueScope,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.private_native_cursor import CursorStatus, HiddenCursorStatus
 from toad.conversation_turn import TurnBinding, LocalTurnBinding, ManagedTurnBinding
 from toad.acp.queue_attachment import QueueActionRefused

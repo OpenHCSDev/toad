@@ -3,7 +3,7 @@ runs it (`QtCoordinationStatus`, as Textual's `CoordinationStatus`), message-cat
 and relationship rows rendered by the shared `ConversationRows` / `ThreadLine` / `ChannelEntry`
 / `SidebarSection` tree family rather than a parallel hand-rolled `QTreeWidget`.
 
-Reads the same `ThreadCommsSnapshot` that Textual's `ThreadCommsSidebar` reads (via
+Reads the same `CommsRelationshipSnapshot` that Textual's `ThreadCommsSidebar` reads (via
 `toad.client.thread_comms_source.RelationshipReads.relationships`), and writes the sort
 order through the same `RelationshipReads.set_relationship_order`. Per-session UI state
 (group-expansion, selected row) survives tab switches via the toolkit-neutral
@@ -31,7 +31,7 @@ from agent_comms.messaging.display_order import ThreadSort
 from agent_comms.registry.relationships import (
     RelationshipEntry,
     RelationshipGroup,
-    ThreadCommsSnapshot,
+    CommsRelationshipSnapshot,
 )
 from agent_comms.ui_model.message_category import MessageCategory
 from agent_comms.ui_model.sidebar import ThreadRowModel
@@ -168,7 +168,7 @@ class QtRelationshipItem(OpensCollapsed, RelationshipLine, ConversationRow):
         self.entry = entry
         self.available = entry.available
         super().__init__(entry_target(entry))
-        self.key = entry.target
+        self.key = entry.identity
 
     def activate(self, window: ClientApplication) -> None:
         del window
@@ -267,12 +267,12 @@ class QtRelationshipTree(RowFittedTree):
         self._last_fit_key = None
         self.fit_rows()
 
-    def present_snapshot(self, snapshot: ThreadCommsSnapshot, search: SidebarFilter) -> None:
+    def present_snapshot(self, snapshot: CommsRelationshipSnapshot, search: SidebarFilter) -> None:
         self.redraw(lambda top: self._draw_groups(snapshot, search, top))
         self._last_fit_key = None
         self.fit_rows()
 
-    def _draw_groups(self, snapshot: ThreadCommsSnapshot, search: SidebarFilter, top: KeptLines) -> None:
+    def _draw_groups(self, snapshot: CommsRelationshipSnapshot, search: SidebarFilter, top: KeptLines) -> None:
         window = self.window
         shown = window.sidebar.model_state.current_model()
         counts = window.settings.sidebar.unread_counts
@@ -381,6 +381,7 @@ class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QScrollArea,
         context_row.addWidget(self._shadow_button, 0)
         column.addLayout(context_row)
         self.sort = QtRelationshipSort(self)
+        column.addWidget(self.sort)
         self._checks_holder = QWidget(self._body)
         self._checks_holder.setObjectName("toad-thread-comms-checks")
         self._checks_grid = QGridLayout(self._checks_holder)
@@ -445,22 +446,25 @@ class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QScrollArea,
         self._relayout_checks()
         self._tree.fit_rows()
 
-    def sidebar_controls(self) -> tuple[QWidget, ...]:
-        return (self.sort,)
-
     def bind(self, view) -> None:
         """Follow ``view``: the head reads its thread again, then apply any cached snapshot
         for this thread immediately so reopening the right sidebar never flashes 'No thread'
         before the async refresh settles."""
-        self.head.identity_changed(view.thread_identity)
+        self.head.identity_changed(view.sidebar_thread_identity)
+        self.head.setVisible(view.sidebar_relationship_identity.show_thread_controls)
+        self._shadow_button.setVisible(view.sidebar_relationship_identity.show_thread_controls)
         super().bind(view)
-        identity = self.thread_identity
+        identity = self.source_identity
         cached = self.cached_relationship_snapshot(identity)
         if cached is not None:
             self._apply(cached)
         elif identity != self._snapshot_identity and self._snapshot is None:
             # Avoid flashing stale "No thread" text during the open slide while loading a real thread.
             self._context.setText("Loading relationships…")
+
+    @property
+    def source_identity(self):
+        return self._view.sidebar_relationship_identity
 
     @property
     def _categories(self) -> CategorySelection:
@@ -480,7 +484,7 @@ class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QScrollArea,
         self._sync_checks()
 
     def _reapply_search(self) -> None:
-        if self._snapshot is not None and self._snapshot_identity == self.thread_identity:
+        if self._snapshot is not None and self._snapshot_identity == self.source_identity:
             self._apply(self._snapshot)
         else:
             self.present()
@@ -496,14 +500,14 @@ class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QScrollArea,
             self._app.coordination_access,
             self._app.preparation,
             identity,
-            still_current=lambda: identity == self.thread_identity,
+            still_current=lambda: identity == self.source_identity,
         )
 
-    def reapply_unchanged_snapshot(self, snapshot: ThreadCommsSnapshot) -> None:
+    def reapply_unchanged_snapshot(self, snapshot: CommsRelationshipSnapshot) -> None:
         self._tree.present_snapshot(snapshot, self._search)
 
     async def apply_relationship_snapshot(
-        self, snapshot: ThreadCommsSnapshot, *, still_current
+        self, snapshot: CommsRelationshipSnapshot, *, still_current
     ) -> None:
         self._apply(snapshot)
 
@@ -514,7 +518,7 @@ class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QScrollArea,
         self._shadow_button.setEnabled(False)
         self._tree.clear_snapshot()
 
-    def _apply(self, snapshot: ThreadCommsSnapshot) -> None:
+    def _apply(self, snapshot: CommsRelationshipSnapshot) -> None:
         self._snapshot = snapshot
         self._context.setText(self.context_line(snapshot))
         self._context.setToolTip(self.context_tooltip(snapshot))

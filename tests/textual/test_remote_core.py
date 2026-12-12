@@ -228,7 +228,8 @@ async def test_a_remote_core_lists_a_target_menu_and_keeps_its_root_spelling(
             captured = app.coordination_access.selected(observed.root)
             assert captured == CurrentObservation(observed)
             context = TargetContext(app, observed, CommandTarget.named("remote-peer"),
-                                    workspace.viewer, Checkout(workspace.project))
+                                    workspace.viewer, Checkout(workspace.project),
+                                    settings_context=app.workspace_sessions.navigation_owner().navigation_context.settings_context)
             actions = await asyncio.to_thread(context.available_actions)
             assert actions
             # A completed thread action reconnects through the same capture.
@@ -270,7 +271,8 @@ async def test_a_remote_target_menu_and_reconnect_read_registry_slices_not_the_w
 
             monkeypatch.setattr(RemoteObserving, "registry", counted)
             context = TargetContext(app, observed, CommandTarget.named("remote-peer"),
-                                    workspace.viewer, Checkout(workspace.project))
+                                    workspace.viewer, Checkout(workspace.project),
+                                    settings_context=app.workspace_sessions.navigation_owner().navigation_context.settings_context)
             assert await asyncio.to_thread(context.available_actions)
             await app.session_navigation.reconnect(captured, ("remote-peer",))
             assert whole == []

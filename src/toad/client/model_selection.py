@@ -28,11 +28,14 @@ from typing import ClassVar
 from agent_comms.execution.acp_extension import CoordinationChangedUpdate
 from agent_comms.installer.model_listing import CatalogChoice, CatalogModel, CliModels, ModelOption
 from agent_comms.nominal.field_codec import FieldCodec
+from agent_comms.registry.thread_connection import ThreadConnection
 from agent_comms.registry.threads import ModelChoice as CoreModelChoice
+from agent_comms.transport.request import CoreAccess
 from agent_comms.transport.tools.model_tools import (
     CommsModelCatalogTool,
     CommsModelTool,
     ModelChanged,
+    ModelCatalog,
     NamedSubject,
 )
 from agent_comms.transport.tools.sidebar import CommsThreadConfigurationTool
@@ -43,6 +46,7 @@ from toad.client.model_picker_core import (
     HeadingRow,
     KeepsHighlight,
     ModelChoice,
+    ModelChoiceNames,
     ModelRow,
     ModelSelectionCore,
     PickerRow,
@@ -52,20 +56,21 @@ from toad.client.model_picker_core import (
 
 
 @dataclass(frozen=True)
-class ThreadModelState:
+class ThreadModelState(ModelCatalog):
     """Core's model catalogue and configuration for one thread: each installed CLI and the
     models it lists, which pick it marks current, and which picks it badges as forking."""
 
-    instances: tuple[CliModels, ...]
     configuration: CoordinationChangedUpdate
 
     @classmethod
-    def read(cls, core, thread: str, *, refresh: bool = False) -> ThreadModelState:
+    def read(cls, core: CoreAccess, thread: str, *, refresh: bool = False) -> ThreadModelState:
         """Both reads Core answers for any thread, native or CLI inbox (blocking: call it off
         the frontend's loop). Core answers at once, each CLI as far as it has answered;
         ``refresh`` asks every CLI again."""
+        catalog = core.call(CommsModelCatalogTool(thread=thread, refresh=refresh))
         return cls(
-            core.call(CommsModelCatalogTool(thread=thread, refresh=refresh)).instances,
+            catalog.instances,
+            catalog.connection,
             core.call(CommsThreadConfigurationTool(thread=thread)),
         )
 
@@ -116,6 +121,7 @@ class ThreadModelPick:
     pick (`CommsModelTool`), each option setting the request field of its role."""
 
     model: CatalogModel
+    connection: ThreadConnection
     options: tuple[tuple[ModelOption, str], ...] = ()
 
     @property
@@ -125,11 +131,11 @@ class ThreadModelPick:
     def request(self, thread: str) -> CommsModelTool:
         chosen = {plan.name: FieldCodec.decode(plan.annotation, value)
                   for option, value in self.options for plan in option.plans_in(CommsModelTool)}
-        return CommsModelTool(thread=NamedSubject(thread),
+        return CommsModelTool(thread=NamedSubject(thread), owner=self.connection.owner,
                               model=FieldCodec.decode(CoreModelChoice, self.model.value), **chosen)
 
 
-class PickStep(ABC):
+class PickStep(ModelChoiceNames, ABC):
     """What a thread's picker lists now: the catalogue's models, or one option's values."""
 
     @abstractmethod
@@ -178,11 +184,13 @@ class PickingModel(PickStep):
             rows.append(ModelRow(entry))
         rows.extend(HeadingRow(f"{cli.name} · {note}") for cli in state.instances
                     for note in cli.listing.notes())
+        if state.connection.model_pick_notice():
+            rows.append(HeadingRow(state.connection.summary()))
         return rows
 
     def select(self, selection: ThreadModelSelection, value: str) -> None:
         model = selection.model_state.model(value)
-        PickingOption(ThreadModelPick(model), model.options).advance(selection)
+        PickingOption(ThreadModelPick(model, selection.model_state.connection), model.options).advance(selection)
 
 
 @dataclass(frozen=True)
@@ -191,6 +199,7 @@ class PickingOption(PickStep):
 
     pick: ThreadModelPick
     remaining: tuple[ModelOption, ...]
+    choice_name = "values"
 
     @property
     def option(self) -> ModelOption:
@@ -215,13 +224,16 @@ class PickingOption(PickStep):
                 *(ModelRow(entry) for entry in ranked)]
 
     def select(self, selection: ThreadModelSelection, value: str) -> None:
-        PickingOption(ThreadModelPick(self.pick.model, (*self.pick.options, (self.option, value))),
+        PickingOption(ThreadModelPick(self.pick.model, self.pick.connection,
+                                      (*self.pick.options, (self.option, value))),
                       self.remaining[1:]).advance(selection)
 
 
 class PickingSignIn(PickStep):
     """Connect a provider: each installed CLI, by the program that signs in to the provider
     its picks run on. The program runs where Core runs."""
+
+    choice_name = "programs"
 
     def choices(self, state: ThreadModelState) -> tuple[ModelChoice, ...]:
         return tuple(CatalogChoice(name=cli.name, value=cli.name, description=shlex.join(cli.login))
@@ -246,8 +258,14 @@ class ThreadModelSelection(ModelSelectionCore):
     # The thread tab that opened this picker: it reads Core, signs in and applies the pick.
     picking: ThreadModelPicking
 
+    @property
+    def choice_name(self) -> str:
+        return self.step.choice_name
+
     def catalogue_changed(self, state: ThreadModelState) -> None:
         """Core's catalogue as read again: each CLI that answered since fills in."""
+        if state.connection.owner != self.model_state.connection.owner:
+            raise asyncio.CancelledError("The model picker's connection was replaced")
         self.model_state = state
         if self.selection_active:
             self.filter_models(KeepsHighlight())
@@ -256,6 +274,10 @@ class ThreadModelSelection(ModelSelectionCore):
         self.step = step
         self.restart_search()
         self.filter_models(ResetsHighlight())
+
+    @property
+    def can_connect_provider(self) -> bool:
+        return bool(self.model_state.instances)
 
     def connect_provider(self) -> None:
         self.show_step(PickingSignIn())
@@ -272,6 +294,8 @@ class ThreadModelSelection(ModelSelectionCore):
         return self.step.forks(self.model_state, model_id)
 
     def empty_summary(self) -> str:
+        if notice := self.model_state.connection.model_pick_notice():
+            return notice
         if not self.choices and self.model_state.pending:
             return f"Loading {self.choice_name}…"
         return super().empty_summary()
@@ -366,7 +390,12 @@ class ThreadModelPicking(ThreadConversationCommands):
         return await child.wait()
 
     async def apply_thread_model_choice(self, pick: ThreadModelPick) -> ModelChanged:
-        request = pick.request(self.thread_identity.thread_name())
+        thread = self.thread_identity.thread_name()
+        state = await self.catalogue(thread)
+        if state.connection.owner != pick.connection.owner:
+            raise asyncio.CancelledError("The model picker's connection was replaced")
+        state.connection.require_model_pick()
+        request = pick.request(thread)
         result = await self.app.preparation.run_thread(
             lambda: self.app.coordination_access.open_current().core.call(request))
         self.run_worker(

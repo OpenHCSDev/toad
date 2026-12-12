@@ -5,8 +5,8 @@ from abc import abstractmethod
 from dataclasses import dataclass
 
 from agent_comms.messaging.routing import MessageRoute, NoMessageRoute
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.ui_model.message_category import MessageCategory
+from metaclass_registry.declared_family import DeclaredFamily
 
 
 class ResponseDelivery(DeclaredFamily, affix="Response"):

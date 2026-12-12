@@ -1,10 +1,12 @@
 import asyncio
-from collections.abc import Iterable
+from collections.abc import Awaitable, Callable, Iterable
+from typing import ClassVar
 
 from metaclass_registry.mro_dispatch import handles
 from rich.style import Style as RichStyle
 from textual import containers, events, getters, widgets
 from textual._activation import PrimaryActivation
+from textual._callback import invoke
 from textual.app import ComposeResult, RenderResult
 from textual.view import (
     AUTO,
@@ -120,12 +122,15 @@ class SessionLabel(
     def select_session(self) -> None:
         self.app.select_session(self.mode_name)
 
-    def open_tab_menu(self, event: events.Click) -> None:
-        # The shared tab menu (`SessionNavigation.tab_menu`): Qt's tab offers the same
-        # entries on a right-click or a held finger.
+    async def open_tab_menu(self, event: events.Click) -> None:
+        """Offer the viewed object's shared actions at the original press."""
         event.stop()
-        ActionMenu.offer(self.screen, Region.from_offset(event.screen_offset, (0, 0)),
-                         self.content.plain, self.menu_entries())
+        screen = self.screen
+        region = Region.from_offset(event.screen_offset, (0, 0))
+        title = self.content.plain
+        entries = await self.menu_entries()
+        if self.is_attached:
+            ActionMenu.offer(screen, region, title, entries)
 
     def close_tab(self, event: events.Click) -> None:
         event.stop()
@@ -138,16 +143,18 @@ class SessionLabel(
         # navigation and queues its serialized transition.
         self.select_session()
 
-    _click_handlers: ClassVar[dict[int, Callable[[SessionLabel, events.Click], None]]] = {
+    _click_handlers: ClassVar[
+        dict[int, Callable[[SessionLabel, events.Click], None | Awaitable[None]]]
+    ] = {
         1: activate_tab,
         2: close_tab,
         3: open_tab_menu,
     }
 
     @on(events.Click)
-    def on_click(self, event: events.Click) -> None:
+    async def on_click(self, event: events.Click) -> None:
         if handler := self._click_handlers.get(event.button):
-            handler(self, event)
+            await invoke(handler, self, event)
 
 
 class SessionTabClose(KeepsFocusOnClick, WidgetView, ActivationKeys, widgets.Static, can_focus=True):

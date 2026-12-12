@@ -9,12 +9,12 @@ from typing import TYPE_CHECKING, Callable, ClassVar, cast
 
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.read_basis import DisplayCut, NoDisplaySelection
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.ui_model.message_category import (
     AgentActivityBoundary,
     MessageCategory,
     OtherCategory,
 )
+from metaclass_registry.declared_family import DeclaredFamily
 from textual import on
 from textual.app import App
 from textual.events import Mount

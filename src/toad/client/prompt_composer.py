@@ -14,8 +14,8 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from agent_comms.messaging.message_files import FileUpload
-from agent_comms.nominal.declared_family import DeclaredFamily
 from metaclass_registry import AbstractHooksMeta
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.widget_contracts import SubmitsContract
 from ui_theme.scheme import (
     ForegroundColour,

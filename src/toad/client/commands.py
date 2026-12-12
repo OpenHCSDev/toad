@@ -20,6 +20,7 @@ from agent_comms.messaging.channel_targets import (
 )
 from agent_comms.planning.goal_actions import GoalAction
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.agent_settings_wire import SettingsScopeContext
 from metaclass_registry import AbstractHooksMeta
 
 from toad.client.connection import Observing
@@ -76,6 +77,7 @@ class SharedTargetContext(CommandContext):
     mode: str | None = None
     channel: ChannelSelection = field(default_factory=NoChannel)
     targets: tuple[CommandTarget, ...] = ()
+    settings_context: SettingsScopeContext = field(kw_only=True)
 
     @property
     def selection(self) -> tuple[CommandTarget, ...]:
@@ -162,6 +164,17 @@ class ConversationCommands(FlashHost, metaclass=AbstractHooksMeta):
 
     @abstractmethod
     def update_slash_commands(self) -> None: ...
+
+
+class OpensStatus:
+    """Activate the status row's conversation, independently of its settings scope."""
+
+    @property
+    @abstractmethod
+    def status_owner(self) -> ConversationCommands: ...
+
+    def activate(self) -> None:
+        self.status_owner.open_status()
 
 
 class ThreadConversationCommands(ConversationCommands):

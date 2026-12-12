@@ -3,8 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from weakref import WeakSet, WeakValueDictionary
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 from formbridge.publications import PublicationStream, Subscription
+from metaclass_registry.declared_family import DeclaredFamily
 
 
 class CoreEvent(DeclaredFamily, affix="Event"):

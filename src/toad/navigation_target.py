@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import ClassVar
 
@@ -11,17 +11,19 @@ from agent_comms.messaging.channel_targets import ChannelSelection, CommandTarge
 from agent_comms.messaging.channel_targets import ChannelTarget as CoreChannelTarget
 from agent_comms.messaging.channel_targets import ThreadTarget as CoreThreadTarget
 from agent_comms.messaging.display_references import ThreadNames
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.registry.agent_settings_wire import (
     AgentOnlySettingsScope,
     AgentSettingsScope,
     ChannelSettingsScope,
     GlobalSettingsScope,
+    SettingsScopeContext,
     ThreadSettingsScope,
 )
 from agent_comms.registry.thread_identity import ThreadIncarnation
 
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.client.connection import Observing
+from toad.client.sidebar_thread_identity import SidebarThreadIdentity
 from toad.client.referenced_core import LIVE_REGISTRY_READ, PrefetchedRegistryRead, RegistryRead
 from toad.constants import ALL_COMMS_TARGET, WELCOME
 from toad.client.conversation import (
@@ -40,6 +42,7 @@ from toad.navigation_context import (
 from toad.sidebar_contracts import TargetRows
 from toad.target_commands import TargetContext
 from toad.work_preparation import PreparationRuntime
+from toad.thread_identity import NoThreadIdentity, SessionIdentity
 
 
 @dataclass(frozen=True)
@@ -59,13 +62,18 @@ class NavigationTarget(DeclaredFamily, NavigationDestination, affix="Target"):
         raise TypeError("Expected a named channel or thread target")
 
     def menu_context(self, sidebar, *, channel: ChannelSelection, mode_name=None):
+        navigation = sidebar.app.workspace_sessions.navigation_owner().navigation_context
         return TargetContext(sidebar.app, sidebar.model_state.observed, CommandTarget.named(self.name),
-                             sidebar.app.workspace_sessions.navigation_owner().navigation_context.actor,
-                             sidebar.app.project_dir, mode_name, channel)
+                             navigation.actor, sidebar.app.project_dir, mode_name, channel,
+                             settings_context=navigation.settings_context)
 
     def configuration_contexts(self, view):
         """A destination without a configurable subject supplies no command context."""
         return ()
+
+    def settings_context(self, view) -> SettingsScopeContext:
+        """A destination without channel ancestry reads the global root."""
+        return SettingsScopeContext.global_only()
 
     def settings_target(self, view) -> tuple[AgentSettingsScope, str]:
         """The settings scope for this destination (Global by default)."""
@@ -118,11 +126,11 @@ class ConfigurationTarget:
 
     def configuration_contexts(self, view):
         targets = self.configuration_subjects(view)
+        navigation = view.navigation_context
         return tuple(TargetContext(view.app,
                                    view.app.coordination_access.observing(view.coordination_root),
-                                   subject, view.navigation_context.actor,
-                                   view.navigation_context.project_path,
-                                   view.navigation_context.owner_mode)
+                                   subject, navigation.actor, navigation.project_path, navigation.owner_mode,
+                                   settings_context=navigation.settings_context)
                      for subject in targets)
 
 
@@ -130,6 +138,9 @@ class ThreadScopedSettings:
     """Thread and DM destinations resolve Core agent settings at their thread scope."""
 
     name: str
+
+    def settings_context(self, view) -> SettingsScopeContext:
+        return view.settings_parent_context
 
     def settings_target(self, view) -> tuple[AgentSettingsScope, str]:
         checkout = view.view_project()
@@ -143,7 +154,7 @@ class ThreadScopedSettings:
             if project
             else AgentOnlySettingsScope(self.name)
         )
-        return (scope, "")
+        return (scope, view.configuration_context.selected.context_channel)
 
 
 class ThreadTarget(ThreadScopedSettings, ConfigurationTarget, NavigationTarget):
@@ -154,6 +165,7 @@ class ThreadTarget(ThreadScopedSettings, ConfigurationTarget, NavigationTarget):
     async def open(self, context: NavigationContext) -> str:
         return await context.app.thread_navigation.open(
             owner_mode=context.owner_mode, project_path=context.project_path, target=self,
+            settings_context=context.settings_context,
         )
 
     async def incarnation_in(
@@ -224,6 +236,7 @@ class HistoryRouted(HistoryTarget, declared_name=None):
     async def open(self, context: NavigationContext) -> str:
         return await context.app.session_navigation.history(
             project_path=context.project_path, route=self,
+            settings_context=context.settings_context,
         )
 
 
@@ -231,9 +244,10 @@ class ChannelLike:
     """Shared channel-row capability; consumers never enumerate row kinds."""
 
     def menu_context(self, sidebar, **kwargs):
+        navigation = sidebar.app.workspace_sessions.navigation_owner().navigation_context
         return TargetContext(sidebar.app, sidebar.model_state.observed, CommandTarget.named(self.name),
-                              sidebar.app.workspace_sessions.navigation_owner().navigation_context.actor,
-                              sidebar.app.project_dir)
+                              navigation.actor, sidebar.app.project_dir,
+                              settings_context=navigation.settings_context)
 
 
 @dataclass(frozen=True)
@@ -249,9 +263,15 @@ class FeedTarget(ChannelLike, HistoryRouted):
 class ChannelTarget(ChannelLike, HistoryRouted):
     history_kind = ChannelConversation
 
+    def catalog_context(self, view) -> SettingsScopeContext:
+        observed = view.app.coordination_access.observing(view.coordination_root)
+        return observed.sidebar.observation.require_snapshot().scope_context
+
+    def settings_context(self, view) -> SettingsScopeContext:
+        return self.catalog_context(view).for_channel(self.name)
+
     def settings_target(self, view) -> tuple[AgentSettingsScope, str]:
-        del view
-        return (ChannelSettingsScope(self.name), "")
+        return (view.configuration_context.selected, "")
 
 
 class DirectTarget(ThreadScopedSettings, HistoryRouted):
@@ -265,6 +285,9 @@ class PersonalTarget(ChannelTarget):
     """A thread's own channel."""
 
     history_kind = PersonalConversation
+
+    def settings_context(self, view) -> SettingsScopeContext:
+        return replace(self.catalog_context(view), selected=ChannelSettingsScope(self.name))
 
 
 def channel_target(name: str) -> NavigationTarget:
@@ -295,7 +318,8 @@ class ThreadViewNavigation:
     @property
     def navigation_context(self) -> NavigationContext:
         return NavigationContext(self.app, self.navigation_mode, self.project_path,
-                                 self.thread_identity.thread_name())
+                                 self.thread_identity.thread_name(),
+                                 settings_context=self.navigation_target.settings_context(self))
 
 
 class ConversationViewNavigation:
@@ -310,6 +334,20 @@ class ConversationViewNavigation:
         return HistoryTarget.for_conversation(self.conversation, names)
 
     @property
+    def sidebar_thread_identity(self) -> SessionIdentity:
+        """Describe the conversation's declared peer, independently of its history reader."""
+        references = self.app.coordination_access.observation.observed().sidebar.observation.thread_names()
+        return next((references.thread(thread).read(SidebarThreadIdentity(self.coordination_root))
+                     for thread in self.conversation.sidebar_threads()), NoThreadIdentity())
+
+    @property
+    def sidebar_relationship_identity(self):
+        return self.conversation.relationship_identity(
+            self.coordination_root, self.sidebar_thread_identity,
+        )
+
+    @property
     def navigation_context(self) -> NavigationContext:
         return NavigationContext(self.app, WELCOME, self.project_path,
-                                 self.thread_identity.thread_name())
+                                 self.thread_identity.thread_name(),
+                                 settings_context=self.navigation_target.settings_context(self))

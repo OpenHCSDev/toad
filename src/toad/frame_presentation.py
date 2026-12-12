@@ -9,7 +9,7 @@ from functools import partial
 from typing import ClassVar
 from weakref import ref
 
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
 from textual._paint_state import PaintState
 from textual.geometry import Region
 from textual.app import ScreenStackError, UnknownModeError

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from asyncio import CancelledError
 from collections.abc import Awaitable, Callable
 from typing import Self
 
@@ -13,12 +14,14 @@ from toad.client.composer_pool import WorkspaceComposerPool
 from toad.client.host import NavigatingHost
 from toad.client.connection import CoordinationAccess, Observing
 from toad.client.db import DB
+from toad.client.menu_entry import MenuEntry
 from toad.navigation_context import NavigationOwner
 from toad.navigation_preparation import NavigationReader, ThreadNavigationRequest
 from toad.client.session_projection import SessionCollection, SessionProjection
 from toad.client.session_scope import NoSessionOrigin, SessionOrigin, SessionScope
 from toad.client.session_tracker import SessionTracker
 from toad.client.tab_identity import SessionTabIdentity, TabIdentity, TabNotDrawnHere
+from toad.core.link_context_changed import CoreEventStream
 
 
 class HostedThreadOrigin(ABC):
@@ -60,6 +63,14 @@ class WorkspaceViews(metaclass=AbstractHooksMeta):
     def require(self, identity: str) -> SessionScope:
         return self.views[identity]
 
+    async def menu_entries(self, identity: str) -> tuple[MenuEntry, ...]:
+        """The viewed subject's actions and its current tab navigation, for every frontend."""
+        view = self.require(identity)
+        entries = await view.view_menu_entries()
+        if self.views.get(identity) is not view:
+            raise CancelledError("The viewed tab retired while its menu was being read")
+        return (*entries, *self.app.session_navigation.tab_menu(identity))
+
     def origin(self, identity: str) -> SessionOrigin:
         """The original source, or its explicit unavailable member once closed."""
         if self.has_origin(identity):
@@ -72,6 +83,11 @@ class WorkspaceViews(metaclass=AbstractHooksMeta):
 
     def resident_origin(self, identity: str) -> SessionOrigin:
         return NoSessionOrigin(identity)
+
+    @abstractmethod
+    def owns(self, view: object) -> bool:
+        """Whether this exact view currently owns the workspace presentation."""
+        ...
 
     @abstractmethod
     def navigation_owner(self) -> NavigationOwner: ...
@@ -156,6 +172,12 @@ class SessionNavigator(SessionCollection[Observing]):
     """The session factory's context supplies its application and current membership."""
 
     app: NavigationHost
+    events: CoreEventStream
 
     @abstractmethod
     def get(self, mode: str | None) -> SessionProjection[Self, Observing] | None: ...
+
+    @abstractmethod
+    def tab_menu(self, mode_name: str) -> tuple[MenuEntry, ...]:
+        """Navigation actions offered by an open tab, shared by every native backend."""
+        ...

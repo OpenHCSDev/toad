@@ -293,17 +293,6 @@ class ThreadStatusRow(
 class ThreadRow(ThreadStatusRow):
     """A retained wire thread row, with an optional currently open native view."""
 
-    def open_selected(self) -> None:
-        """Select the tab that already shows this thread; open the thread when none does."""
-        app = self.app
-        entries = {entry.mode: entry for entry in app.session_navigation.members}
-        mode = self.navigation_tree.open_views.get(self.target_name, "")
-        if mode in entries and entries[mode].identity in app.session_tracker.sessions:
-            self.navigation_tree.remember_row(self)
-            app.select_session(mode)
-        else:
-            super().open_selected()
-
 
 class NewSessionButton(
     NewSessionControl,

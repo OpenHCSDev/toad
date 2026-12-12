@@ -16,8 +16,8 @@ from agent_comms.execution.acp_extension import (
     SteerPromptRequest,
 )
 from agent_comms.messaging.message_files import FileUpload
-from agent_comms.nominal.declared_family import DeclaredFamily
 
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.agent_binding import AgentConnection
 from toad.acp.queue_attachment import QueueActionRefused
 from toad.acp.status import StopReason, UnreportedStopReason

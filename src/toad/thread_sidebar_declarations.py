@@ -13,10 +13,10 @@ from abc import abstractmethod
 from collections.abc import Iterable
 from typing import ClassVar
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 from metaclass_registry import AbstractHooksMeta
 
-from toad.client.sidebar_panels import PanelSpec
+from metaclass_registry.declared_family import DeclaredFamily
+from toad.client.panel_spec import PanelSpec
 
 
 class ThreadSidebarPanel(DeclaredFamily, affix="SidebarPanel"):
@@ -49,7 +49,11 @@ class DmSidebarPanel(ThreadSidebarPanel, declared_name=None):
     """Panels shown in DM / conversation views as well as session views."""
 
 
-class CommsSidebarPanel(DmSidebarPanel):
+class ChannelSidebarPanel(ThreadSidebarPanel, declared_name=None):
+    """Panels whose subject is a named channel rather than a thread."""
+
+
+class CommsSidebarPanel(DmSidebarPanel, ChannelSidebarPanel):
     """The thread's comms: its head says which bus, which thread and what runs it
     (`toad.client.coordination_panel`), then the thread's relationships."""
 
@@ -143,6 +147,6 @@ class ThreadSidebarContents[Entry](metaclass=AbstractHooksMeta):
         return (
             *self.roster_entries(),
             *self.view_action_entries(view),
-            self.settings_entry(view),
+            *view.view_settings_entries(self),
             *view.session_settings_entries(self),
         )

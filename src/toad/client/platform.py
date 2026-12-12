@@ -9,7 +9,7 @@ import shlex
 from typing import ClassVar, Literal, Mapping
 
 from agent_comms.errors import RelationViolationError
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.client.input_modality import InputModality, KeyboardInput, TouchInput
 
 type OS = Literal["linux", "macos", "windows", "android", "*"]

@@ -24,7 +24,9 @@ install published its runtime there and rolled back.
 import os
 from pathlib import Path
 
-APP = Path(__file__).resolve().parents[2]
+import toad
+
+APP = Path(toad.__file__).resolve().parent.parent
 # The app's own storage that an APK update leaves alone: the folder the app folder sits in.
 KEPT = APP.parent
 

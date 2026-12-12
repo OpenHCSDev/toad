@@ -4,16 +4,16 @@ import asyncio
 from dataclasses import dataclass
 
 import pytest
-from metaclass_registry import DuplicateRegistryKeyError
-
-from toad.ansi._ansi import ANSICommand, TerminalMode, TerminalState
-from toad.ansi._stream_parser import (
+from live_surfaces.terminal.ansi._ansi import ANSICommand, TerminalMode, TerminalState
+from live_surfaces.terminal.ansi._stream_parser import (
     Pattern,
     Read,
     ReadPattern,
     ReadPatterns,
     ReadUntil,
 )
+from metaclass_registry import DuplicateRegistryKeyError
+
 
 
 # These are terminal escape contracts, not saved internal snapshots.

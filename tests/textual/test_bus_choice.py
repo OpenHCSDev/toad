@@ -30,13 +30,11 @@ from agent_comms.transport.tailnet_profiles import (
 from textual.css.scalar import Unit
 from yarl import URL
 
-from toad.app import AbsentBusPickResult, HeldBusPickResult, ToadApp
-from toad.application_outcome import Ended, Succeeded
-from toad.client.application import BusDiscovery, BusSwitch
+from toad.app import ToadApp
+from toad.application_outcome import Succeeded
+from toad.client.application import BusDiscovery
 from toad.client.bus_selection import BusChoice, DiscoveredPeer, HeldBus, LocalBus
-from toad.client.connection import FailedObservation, RemoteCoreConnection
-from toad.client.local_connection import LocalObserving
-from toad.client.db import TabScope
+from toad.client.connection import RemoteCoreConnection
 from toad.screens.bus_choice import BusAddress, BusChoices, BusPanel, BusRows
 from toad.client.application_actions import ApplicationAction
 from support.roots import Roots
@@ -74,51 +72,6 @@ def test_a_profile_names_its_host_and_namespace_in_the_picker(tmp_path):
     assert HeldBus(chosen).label().startswith("box-b.example · ")
     assert LocalBus().label() == "This machine"
     assert BusChoice.offered(0.0)[0] == LocalBus(), "this machine's own bus is always offered first"
-
-
-async def test_picking_a_bus_switches_the_running_app_onto_it(workspace, monkeypatch, tmp_path):
-    """Tristan: "we should factor that shit out properly so we don't reload the whole app for
-    a simple bus change". The same app and the same coordination access observe the chosen
-    Core; the tab roster moves to its location; nothing exits. Choosing this machine again
-    comes back the same way, read by the launch parser from the launch's own arguments."""
-    held = tmp_path / "box-b.json"
-    openable(held).profile.write_new(held)
-    monkeypatch.setattr("sys.argv", ["toad", "--comms-root", str(workspace.launch_root.path)])
-    async with workspace.app(size=(140, 48)) as ui:
-        app, _ = ui.textual
-        access, local = app.coordination_access, app.coordination_access.connection
-        saved = app.tab_order.names
-        assert saved, "the fixture's session is a tab saved under this machine's bus"
-        app.picked_bus(HeldBusPickResult(HeldBus(openable(held))))
-        await app.wait_operations(BusSwitch)
-        assert isinstance(access.observation, FailedObservation), (
-            "the unreachable bus is observed, and refused, in place")
-        assert app.coordination_access is access, "one access; its views stay subscribed"
-        assert access.connection.location == "https://box-b.example/mcp"
-        assert app.tab_order.scopes == (TabScope("https://box-b.example/mcp"),)
-        assert app.tab_order.names == () and not app.session_navigation.members, (
-            "the views of the bus left behind are closed")
-        assert isinstance(app.return_value, Ended), "the app is still running"
-
-        app.picked_bus(HeldBusPickResult(LocalBus()))
-        await app.wait_operations(BusSwitch)
-        assert isinstance(access.observation, LocalObserving), "this machine's bus, observed again"
-        assert access.connection.location == local.location
-        assert access.connection is not local, "read again by the launch parser"
-        assert app.tab_order.scopes == local.tab_scopes()
-        assert app.tab_order.names == saved, "its saved tabs stayed saved and open again"
-        assert isinstance(app.return_value, Ended)
-
-
-async def test_a_dismissed_picker_changes_nothing(workspace):
-    """Through the fixture that owns a running app: the earlier hand-built ToadApp here was
-    the only test that let one close on its own, and it died in application start."""
-    async with workspace.app(size=(140, 48)) as ui:
-        connection = ui.app.coordination_access.connection
-        ui.app.picked_bus(AbsentBusPickResult())
-        await ui.step()
-        # Esc out of the picker leaves this session on its own bus.
-        assert ui.app.coordination_access.connection is connection
 
 
 def test_an_upgrade_reopens_this_launchs_own_arguments(monkeypatch):

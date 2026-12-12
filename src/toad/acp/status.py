@@ -5,12 +5,12 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from agent_comms.execution.acp_tool_action import AcpToolAction
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.transcript.transcript_events import (
     ToolEndTranscript,
     ToolStartTranscript,
     ToolTranscript,
 )
+from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from toad.client.line_blocks import (

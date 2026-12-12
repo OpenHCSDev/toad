@@ -13,13 +13,13 @@ from __future__ import annotations
 
 from abc import abstractmethod
 import asyncio
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
-from agent_comms.nominal.declared_family import DeclaredFamily, ModuleMembers
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QLabel,
@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from metaclass_registry.declared_family import DeclaredFamily, ModuleMembers
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from ui_theme.scheme import FloatHoverToneColour, MutedColour
 
@@ -86,10 +87,17 @@ class QtActionProperties(ActionPropertiesPanel, QtCommandForm):
     """One backend configuration operation as a settings-pane page, as Textual's
     `ActionProperties`: the embedded command form, submitting through the shared writer."""
 
-    def __init__(self, host, context, definition, fields, parent: QWidget | None = None) -> None:
+    reset_requested = Signal()
+
+    def __init__(self, host, context, definition, fields, parent: QWidget | None = None,
+                 *, refresh: Callable[[], None]) -> None:
         self.context = context
         super().__init__(host, definition, context.title, fields, context.observed.core, parent)
         self._drafted = False
+        self.reset_requested.connect(refresh)
+
+    def request_configuration_refresh(self) -> None:
+        self.reset_requested.emit()
 
     def showEvent(self, event) -> None:  # type: ignore[override]
         """The form asks Core for its choices once it is first picked, as Textual's
@@ -113,7 +121,6 @@ class QtViewActions(ViewActionsPanel, QScrollArea, metaclass=PyQtWidgetMeta):
         self.input_modality = platform_input()
         self._view = view
         self._renderer = renderer
-        self._loaded = False
         self._load_task: asyncio.Task | None = None
         self._rows = QWidget(self)
         self._rows.setObjectName("toad-view-actions-rows")
@@ -137,13 +144,16 @@ class QtViewActions(ViewActionsPanel, QScrollArea, metaclass=PyQtWidgetMeta):
 
     def showEvent(self, event) -> None:  # type: ignore[override]
         super().showEvent(event)
-        if not self._loaded:
-            self._loaded = True
-            self._load_task = asyncio.ensure_future(self.refresh_entries())
+        self.refresh()
+
+    def refresh(self) -> None:
+        """Reopening or updating the viewed object reads fresh action defaults."""
+        self.finish()
+        self._load_task = asyncio.ensure_future(self.refresh_entries())
 
     async def refresh_entries(self) -> None:
         try:
-            entries = await self._view.view_menu_entries()
+            entries = await self.menu_entries_for(self._view)
         except CLI_FAILURES as error:
             self._view.app.show_error(error, "View actions")
             return
@@ -236,17 +246,24 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
         for entry in self._roster:
             if entry.built():
                 entry.widget.bind(view)
-        if listed:
-            return
-        self._release_view_entries()
-        entries = self.thread_entries(view)
-        self._view_entries = entries[len(self._roster):]
-        self.menu.show_entries(entries)
-        self._actions_task = asyncio.ensure_future(self._load_actions(view))
+        if not listed:
+            self._release_view_entries()
+            entries = self.thread_entries(view)
+            self._view_entries = entries[len(self._roster):]
+            self.menu.show_entries(entries)
+        else:
+            for actions in self.menu.findChildren(QtViewActions):
+                actions.refresh()
+        self.refresh_actions()
+
+    def refresh_actions(self) -> None:
+        """Read the current declarations after a view update or discarded draft."""
+        if self._actions_task is not None:
+            self._actions_task.cancel()
+        self._actions_task = asyncio.ensure_future(self._load_actions(self._view))
 
     async def _load_actions(self, view) -> None:
-        """The view's backend configuration operations, read off the UI loop and listed after
-        its settings, as Textual's `PanelMenu.load_configuration` lists them."""
+        """Read Core's original configuration forms and embed them in Comms."""
         try:
             declarations = await self.app.preparation.run_thread(view.configuration_actions)
         except CLI_FAILURES as error:
@@ -254,12 +271,22 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
             return
         if view is not self._view:
             return
-        actions = tuple(
-            QtPanelEntry(view.configuration_action_panel(action), partial(QtActionProperties, self.app, context, action, fields),
-                         (), action.declaration)
-            for context, action, fields in declarations)
-        self._view_entries += actions
-        self.menu.add_entries(actions)
+        if not declarations:
+            return
+        panel = view.configuration_action_panel()
+        retained = {form.definition.declaration: form
+                    for form in self.menu.findChildren(QtActionProperties) if form.draft_alive()}
+        additions = []
+        for context, action, fields in declarations:
+            if action.declaration in retained:
+                await retained[action.declaration].refresh_configuration(context, action, fields)
+            else:
+                additions.append(QtPanelEntry(
+                    panel, partial(QtActionProperties, self.app, context, action, fields,
+                                   refresh=self.refresh_actions),
+                    (), action.declaration))
+        self._view_entries += tuple(additions)
+        self.menu.add_configuration_forms(panel, tuple(entry.widget for entry in additions))
 
     def _release_view_entries(self) -> None:
         if self._actions_task is not None:

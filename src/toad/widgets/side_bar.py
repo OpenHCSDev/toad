@@ -4,6 +4,8 @@ from abc import abstractmethod
 from functools import cached_property
 
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
+from metaclass_registry.declared_family import DeclaredFamily
+from toad.client.panel_spec import PanelSpec
 from toad.settings_schema import SETTINGS
 from toad.setting_choices import NavigationCarrier, NavigationControlsRow
 from toad.sidebar_arrangement import SidebarLayout
@@ -44,9 +46,7 @@ from toad.widget_actions import (
 from toad.widgets.comms_menu import ContextMenu
 from toad.core.preference_events import PreferenceChanged
 from toad.client.sidebar_filter import SidebarFilter
-from toad.client.sidebar_panels import PanelSpec
 from dataclasses import dataclass
-from agent_comms.nominal.declared_family import DeclaredFamily
 from typing import ClassVar
 
 from textual import containers, events, on, widgets
@@ -82,7 +82,7 @@ from toad.workspace_frame import WorkspaceHosted
 from toad.tone_paint import TonePaint
 from toad.widgets.selection import HoverSelection, ColourSelection
 from toad.client.session_tracker import SidebarState
-from toad.client.sidebar_panels import PanelMenuModel, SidebarPanelCollapse
+from toad.client.sidebar_panels import ActionPropertiesPanel, PanelMenuModel, SidebarPanelCollapse
 from toad.thread_sidebar_declarations import ThreadSidebarContents
 from toad.sidebar_layout import (
     SidebarExtentTrack,
@@ -161,6 +161,9 @@ class SidebarPanelHost(Widget):
 
 class SidebarPanelWidget(Widget):
     """Every sidebar panel accepts visibility changes; passive panels do nothing."""
+
+    class ConfigurationRefreshRequested(Message):
+        """Read the viewed subject's original configuration declarations again."""
 
     @property
     def panel_identity(self):
@@ -888,7 +891,7 @@ class SideBar(
 
     @cached_property
     def toggle_control(self) -> SideBarToggle:
-        return SideBarToggle(self.collapsed, edge=self.placement.side, heading=self.heading)
+        return SideBarToggle(self.shown_collapsed, edge=self.placement.side, heading=self.heading)
 
     @property
     def heading(self) -> str:
@@ -900,7 +903,7 @@ class SideBar(
     @handles(core_events.SessionSelected, core_events.OpenTabsChanged)
     async def viewed_changed(self, event: core_events.SessionSelected | core_events.OpenTabsChanged) -> None:
         self.present_alone()
-        self.toggle_control.show_heading(self.heading, self.collapsed, self.placement.side)
+        self.toggle_control.show_heading(self.heading, self.shown_collapsed, self.placement.side)
 
     def validate_collapsed(self, collapsed: bool) -> bool:
         """A bar holding the window alone is open whatever its kept fold
@@ -948,7 +951,7 @@ class SideBar(
         self.trap_focus()
         self.observe_core(self.app.events)
         self.mount_collapse()
-        self.watch_collapsed(self.collapsed)
+        self.present()
         self.schedule_hydration()
 
     def schedule_hydration(self) -> None:
@@ -1035,12 +1038,12 @@ class SideBar(
             return False
         placement = self.placement
         directions = self.app.sidebar_layout.directions(self.placement_identity)
-        shown = {bar.placement_identity: bar.collapsed
+        shown = {bar.placement_identity: bar.shown_collapsed
                  for bar in self.app.workspace_chrome.presented_sidebars()}
         layout = self.app.sidebar_layout
         current = PresentedBar(
             presentation=BarPresentation.from_placement(
-                placement, collapsed=self.collapsed, directions=directions,
+                placement, collapsed=self.shown_collapsed, directions=directions,
                 leads_band=layout.splits_after(self.placement_identity, shown),
                 face=layout.toggle_face(self.placement_identity, shown),
             ),
@@ -1054,12 +1057,12 @@ class SideBar(
         if previous.controls_changed(current):
             edge = placement.side
             self.content_stack.styles.padding = self.content_padding()
-            self.toggle_control.set_collapsed(self.collapsed, edge, current.presentation.face)
+            self.toggle_control.set_collapsed(self.shown_collapsed, edge, current.presentation.face)
             # Holding the window alone there is nothing beside the bar to fold it for or to
             # grip: only its content shows.
             alone = self.holds_alone
             self.toggle_control.display = not alone
-            self.layout_controls.display = self.controls_wanted and not alone
+            self.layout_controls.display = self.controls_wanted and self.resizable
             handle = self.resize_handle
             edge.size_handle(handle)
             handle.styles.dock = edge.opposite().dock
@@ -1096,19 +1099,15 @@ class SideBar(
         self.extent_dragged(event.value)
         self.extent_released(event.value, restore)
 
-    def fold(self, collapsed: bool) -> None:
-        if collapsed != self.collapsed:
-            self.toggle(focus=False)
-
     @on(SidebarAction.Pressed)
     def on_sidebar_action(self, event: SidebarAction.Pressed) -> None:
         event.stop()
         self.apply_placement_action(event.action)
 
     def restore_navigation(self) -> bool:
-        changed = self._presented_collapsed != self.collapsed
+        changed = self._presented_collapsed != self.shown_collapsed
         if changed:
-            self.watch_collapsed(self.collapsed)
+            self.present()
         else:
             self.app.workspace_chrome.refresh_layout()
         navigation = self.navigation
@@ -1119,10 +1118,15 @@ class SideBar(
         return changed
 
     def watch_collapsed(self, collapsed: bool) -> None:
+        if self.presentation_visible:
+            self.lay_out()
+
+    def present(self) -> None:
         if not self.presentation_visible:
-            # Keep shared intent current without native work before attachment,
-            # while hidden or during retirement. Activation applies the latest
-            # value inside its render transaction.
+            return
+        self.layout_controls.display = self.controls_wanted and self.resizable
+        collapsed = self.shown_collapsed
+        if self._presented_collapsed == collapsed:
             return
         if not collapsed:
             self.schedule_hydration()
@@ -1134,10 +1138,10 @@ class SideBar(
         for panel in self.panels:
             panel.widget.sidebar_visibility_changed()
         self.invalidate_controls()
-        self.app.workspace_chrome.refresh_layout()
+        self.present_controls()
 
     def render(self) -> str:
-        return self.placement.side.toggle_symbol(self.collapsed) if self.collapsed else ""
+        return self.placement.side.toggle_symbol(self.shown_collapsed) if self.shown_collapsed else ""
 
     @handles(PreferenceChanged)
     async def _settings_changed(self, event: PreferenceChanged) -> None:
@@ -1156,8 +1160,8 @@ class SideBar(
         """A press that reaches the bar itself: no captured control (slider, handle, strip)
         owned it. Only such a press, on a folded bar, opens it when it clicks.
         A 1-second hold reveals the layout controls (slider + placement buttons)."""
-        self._pressed_folded = self.collapsed and event.button == 1
-        if event.button == 1 and not self.collapsed:
+        self._pressed_folded = self.shown_collapsed and event.button == 1
+        if event.button == 1 and not self.shown_collapsed:
             self._hold_timer.stop()
             self._hold_timer = self.set_timer(1.0, self._hold_elapsed)
 
@@ -1179,7 +1183,7 @@ class SideBar(
     @on(Click)
     def on_click(self, event: Click) -> None:
         pressed_folded, self._pressed_folded = self._pressed_folded, False
-        if self.collapsed and event.button == 1 and pressed_folded:
+        if self.shown_collapsed and event.button == 1 and pressed_folded:
             event.stop()
             self.toggle(focus=False)
 
@@ -1193,26 +1197,24 @@ class SideBar(
         self.panels_viewport.focus()
 
     def toggle(self, *, focus: bool = True) -> None:
-        collapsed = not self.collapsed
+        collapsed = not self.shown_collapsed
         return_focus = collapsed and (focus or self.has_focus_within)
         if return_focus and self.presentation_visible:
             # Return input focus before native Hide reconstructs its focus chain.
             self.screen.focus_sidebar_return()
-        self.store_collapsed(collapsed)
+        self.fold(collapsed)
         if collapsed:
             if return_focus:
                 self.post_message(self.Dismiss())
         elif focus:
-            # Panels are already displayed by the synchronous watcher. Queue
-            # native focus now so its highlight can share the opening frame,
-            # rather than waiting for a painted frame to request another one.
+            # The shared arrangement presents the pane before native focus enters it.
             if self.panels_loaded:
-                self.focus_contents()
+                self.call_after_refresh(self.focus_contents)
             else:
                 self.schedule_hydration()
 
     def reveal(self) -> None:
-        self.store_collapsed(False)
+        self.fold(False)
 
     def dismiss_control(self) -> None:
         if SETTINGS.sidebar.hide.bind(self.app.saved_settings.state).value:
@@ -1224,8 +1226,12 @@ class PanelBody(FillHeight, containers.Vertical):
     """The space left below the selected-view menu."""
 
 
-class PanelPage(SidebarPanelHost, PanelBody):
+class PanelPage(SidebarPanelHost, FillHeight, containers.VerticalScroll):
     """The original panel and its controls, retained while another entry is selected."""
+
+    def finish(self) -> None:
+        for widget in self.query(SidebarPanelWidget):
+            widget.finish()
 
     def reveal(self):
         menu = self.query_ancestor(PanelMenu)
@@ -1236,7 +1242,7 @@ class PanelPicker(OneRow, FillWidth, widgets.Select):
     """One compact selector over the entries supplied by the viewed object."""
 
 
-class PanelMenu(PanelMenuModel[SideBar.Panel], FillHeight, containers.Vertical):
+class PanelMenu(CoreEventReceiver, PanelMenuModel[SideBar.Panel, PanelPage], FillHeight, containers.Vertical):
     """Discover once from the owner; mount each original panel only when selected."""
 
     def __init__(self, entries, navigation: SidebarState, scope: ViewSettingsScope):
@@ -1256,8 +1262,18 @@ class PanelMenu(PanelMenuModel[SideBar.Panel], FillHeight, containers.Vertical):
 
     @on(events.Mount)
     async def open_selection(self):
+        self.observe_core(self.app.coordination_access.events)
         await self.show_panel(self.picker.value)
+        self.refresh_configuration()
+
+    @handles(core_events.CoordinationObserved)
+    def refresh_configuration(self) -> None:
         self.run_worker(self.load_configuration(), group="configuration-panels", exclusive=True)
+
+    @on(SidebarPanelWidget.ConfigurationRefreshRequested)
+    def configuration_refresh_requested(self, event) -> None:
+        event.stop()
+        self.refresh_configuration()
 
     @on(events.Unmount)
     def stop_configuration_load(self) -> None:
@@ -1265,6 +1281,7 @@ class PanelMenu(PanelMenuModel[SideBar.Panel], FillHeight, containers.Vertical):
 
     async def release(self) -> None:
         """Stop pending configuration loading and drop panel references before eviction."""
+        self.close_core_events()
         for worker in self.workers.cancel_group(self, "configuration-panels"):
             try:
                 await worker.wait()
@@ -1272,8 +1289,6 @@ class PanelMenu(PanelMenuModel[SideBar.Panel], FillHeight, containers.Vertical):
                 pass
         self.entries = ()
         self.pages.clear()
-        with self.prevent(widgets.Select.Changed):
-            self.picker.set_options((("", None),))
 
     async def load_configuration(self):
         try:
@@ -1283,11 +1298,22 @@ class PanelMenu(PanelMenuModel[SideBar.Panel], FillHeight, containers.Vertical):
             return
         if not self.is_attached:
             return
-        selected = self.picker.value
-        self.entries += tuple(entries)
-        with self.prevent(widgets.Select.Changed):
-            self.picker.set_options((entry.title, entry) for entry in self.entries)
-            self.picker.value = selected
+        if not entries:
+            return
+        destination = self.configuration_entry(self.scope.configuration_action_panel())
+        page = await self.mounted_page(destination)
+        retained = {form.panel_identity: form for form in page.query(ActionPropertiesPanel)}
+        additions = []
+        for entry in entries:
+            form = entry.widget
+            if form.panel_identity in retained:
+                await retained[form.panel_identity].refresh_configuration(
+                    form.context, form.definition, form.definition.editable_fields)
+            else:
+                additions.append(form)
+        if additions:
+            await page.mount(*additions)
+        page.display = self.picker.value is destination
 
     @on(widgets.Select.Changed)
     async def selection_changed(self, event):
@@ -1295,16 +1321,26 @@ class PanelMenu(PanelMenuModel[SideBar.Panel], FillHeight, containers.Vertical):
             event.stop()
             await self.show_panel(event.value)
 
+    async def mounted_page(self, entry) -> PanelPage:
+        new = entry not in self.pages
+        page = self.page(entry)
+        if new:
+            await self.body.mount(page)
+        return page
+
     async def show_panel(self, entry):
         for panel, page in self.pages.items():
             if page.display and panel is not entry:
-                panel.widget.finish()
+                page.finish()
             page.display = panel is entry
             panel.widget.sidebar_visibility_changed()
-        if entry not in self.pages:
-            await self.body.mount(self.page(entry))
+        page = await self.mounted_page(entry)
+        page.display = True
         self.remember_entry(entry)
         entry.widget.sidebar_visibility_changed()
+
+    def entry_panel(self, entry) -> PanelSpec:
+        return entry
 
     def entry_identity(self, entry) -> object:
         return entry.widget.panel_identity
@@ -1316,8 +1352,8 @@ class PanelMenu(PanelMenuModel[SideBar.Panel], FillHeight, containers.Vertical):
         self.picker.value = next(entry for entry in self.entries if entry.widget is widget)
 
     def finish(self):
-        for entry in self.pages:
-            entry.widget.finish()
+        for page in self.pages.values():
+            page.finish()
 
 
 class ThreadSidebar(ThreadSidebarContents[SideBar.Panel], SideBar):

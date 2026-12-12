@@ -19,7 +19,7 @@ from agent_comms.messaging.display_order import ThreadSort
 from agent_comms.registry.relationships import (
     RelationshipEntry,
     RelationshipGroup,
-    ThreadCommsSnapshot,
+    CommsRelationshipSnapshot,
 )
 from agent_comms.ui_model.message_category import MessageCategory
 from agent_comms.ui_model.sidebar import ThreadRowModel
@@ -53,7 +53,7 @@ from toad.native_style import (
     TransparentBackground,
 )
 from toad.navigation_target import NavigationTarget, SelectTarget
-from toad.session_scope import SessionScope
+from toad.session_scope import SessionScope, ThreadIdentityScope
 from toad.sidebar_changes import SidebarChange
 from toad.sidebar_contracts import RelationshipMemberRows
 from toad.sidebar_model_view import SidebarModelView
@@ -287,7 +287,7 @@ class RelationshipRows(RelationshipMemberRows, SidebarGroup[RelationshipRow]):
 
     def keys_for_threads(self, names: frozenset[str]) -> frozenset[str]:
         return frozenset(
-            entry.target for entry in self.model.entries.values() if entry.names_thread_in(names)
+            entry.identity for entry in self.model.entries.values() if entry.names_thread_in(names)
         )
 
     def new_row(self, key: str):
@@ -337,6 +337,10 @@ class ThreadCommsSidebar(
         self._cleared_lifetime = False
 
 
+    @property
+    def source_identity(self):
+        return self.query_ancestor(ThreadIdentityScope).sidebar_relationship_identity
+
     async def relationship_source(self, identity: ThreadIdentity) -> Observing | None:
         return await self.observed_source(self.app.coordination_access, self.app.preparation,
                                           identity.root_path)
@@ -383,7 +387,13 @@ class ThreadCommsSidebar(
         if self._refresh_task is not None:
             self._refresh_task.cancel()
 
+    def _sync_thread_controls(self) -> None:
+        visible = self.source_identity.show_thread_controls
+        self.query_one(CoordinationStatus).display = visible
+        self.query_one(ShadowToggle).display = visible
+
     def identity_changed(self, identity: SessionIdentity) -> None:
+        self._sync_thread_controls()
         self._reset_relationships()
         self.query_one(RelationshipContext).update(Content(), layout=False)
         self.refresh_relationships(force=True)
@@ -400,7 +410,7 @@ class ThreadCommsSidebar(
             group.display = False
 
     def accepts_observation(self) -> bool:
-        identity = self.thread_identity
+        identity = self.source_identity
         return self.panel_visible and self.model_state.serves(identity.root_path)
 
     def sync(self, *, change: SidebarChange, reorder: bool = False) -> None:
@@ -481,8 +491,9 @@ class ThreadCommsSidebar(
         )
 
     async def apply_relationship_snapshot(
-        self, snapshot: ThreadCommsSnapshot, *, still_current
+        self, snapshot: CommsRelationshipSnapshot, *, still_current
     ) -> None:
+        self._sync_thread_controls()
         if self._cleared_lifetime and self.groups:
             # Owner/root replacement is a new source lifetime. Do not
             # adopt same-named native rows from the hidden previous tree.
@@ -525,7 +536,7 @@ class ThreadCommsSidebar(
     def member_keys(self):
         return (
             (
-                entry.target
+                entry.identity
                 for model in self._snapshot.groups
                 for entry in model.entries.values()
             )
@@ -542,7 +553,7 @@ class ThreadCommsSidebar(
         return self.view_state
 
     def selection_for(self, row):
-        return type(row.query_ancestor(RelationshipRows).model), row.entry.target
+        return type(row.query_ancestor(RelationshipRows).model), row.entry.identity
 
     def selection_group_key(self, selection):
         return selection[0]

@@ -19,7 +19,6 @@ from typing import Any, ClassVar
 
 from agent_comms.coordination.errors import Refused
 from agent_comms.errors import GoalRefused
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goal_actions import GoalAction
 from agent_comms.planning.goal_history import RecordedGoalHistory
@@ -29,6 +28,7 @@ from agent_comms.ui_model.goal import GoalDisplay
 from formbridge.operations import OperationKind
 from metaclass_registry import AbstractHooksMeta
 
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.client.host import CommsHost
 from toad.client.pending import ActionRunning, awaited
 

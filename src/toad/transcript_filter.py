@@ -5,8 +5,8 @@ from __future__ import annotations
 from abc import abstractmethod
 from contextlib import ExitStack
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.ui_model.message_category import all_categories
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.client.history_preparation import (
     OLDER_END,
     HistorySourceSnapshot,

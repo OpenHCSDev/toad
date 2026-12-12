@@ -13,7 +13,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import ClassVar
 
-from agent_comms.execution.acp_extension import InputStartedUpdate, QueueItem
+from agent_comms.execution.acp_extension import InputStartedUpdate
+from toad.client.submitting_texts import SubmittingTexts
 
 from formbridge.operations import OperationKind
 from agent_comms.errors import (
@@ -27,10 +28,9 @@ from agent_comms.messaging.message_files import FileUpload
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import CommittedMessageError
 
+from toad.client.application import ClientApplication
 from toad.client.connection import Observing
 from toad.client.input_decision import InputAccepted, InputDecision, InputRefused
-from toad.client.line_blocks import MutedRole, Span
-from toad.client.notification_status import DetailLines
 from toad.client.prompt_composer import PromptComposer
 from toad.core.input_events import UserInputSubmitted
 from toad.widget_contracts import TakesInputContract
@@ -53,7 +53,7 @@ class SubmissionView(TakesInputContract):
     """What a submission asks of the view it was typed in. Each toolkit's conversation view
     answers it; the shared submissions never touch a widget."""
 
-    app: object
+    app: ClientApplication
 
     @staticmethod
     def refusal_notice(description: str) -> str:
@@ -124,29 +124,6 @@ class TypedText(SubmittedText):
 
     source_text: str
     files: tuple[FileUpload, ...]
-
-
-@dataclass(frozen=True)
-class SubmittingTexts:
-    """The view's own requests its destinations have not taken yet, as the composer lists them."""
-
-    texts: tuple[str, ...]
-    preview_limit: ClassVar[int] = 3
-
-    @property
-    def summary(self) -> tuple[str, ...]:
-        texts = tuple(QueueItem.summarize(text) for text in self.texts)
-        return (f"Submitting ({len(texts)}): " + " · ".join(texts[:self.preview_limit]),) if texts else ()
-
-    @property
-    def details(self) -> DetailLines:
-        return tuple((Span(f"Submitting: {QueueItem.summarize(text)}", MutedRole),) for text in self.texts)
-
-    @staticmethod
-    def held_hint(count: int) -> str:
-        """The one-word stand-in for the delivery preview while it is off: how many of the
-        view's messages are still held, and nothing when none is."""
-        return f"⧗ {count} held" if count else ""
 
 
 class UnboundSubmissionStart(SubmissionStart):

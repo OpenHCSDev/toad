@@ -11,7 +11,7 @@ from toad.core.source_events import CurrentWorkingDirectoryChanged
 
 from toad.shell_read import shell_read
 from toad.terminal_environment import TerminalEnvironment
-from toad import ansi
+from live_surfaces.terminal import ansi
 from toad.shell_output import ShellCommandOutput, ShellTerminalOutput
 from toad.shell_source import ShellOperationalSource
 from toad.terminal_execution import Command, PtyProcess, TerminalCompletion

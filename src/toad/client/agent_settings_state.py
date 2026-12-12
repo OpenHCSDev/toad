@@ -14,7 +14,7 @@ import itertools
 from collections.abc import Callable, Mapping
 from functools import cache
 
-from agent_comms.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import Description, FieldCodec
 from agent_comms.registry.agent_settings import (
     AgentSettingsConfig,
     GlobalAgentSettings,
@@ -26,8 +26,9 @@ from agent_comms.registry.agent_settings_wire import (
     AgentSettingsScope,
     ScopedSettingsProjection,
 )
-from objectstate import ObjectState, ObjectStateRegistry, ScopeKey
+from objectstate import ObjectStateRegistry, ScopeKey
 
+from objectstate.scope_state import ScopeState
 from pydantic import JsonValue
 from python_introspect import ParameterInfo
 
@@ -42,7 +43,7 @@ def _concrete_declarations() -> tuple[dict[str, ParameterInfo], dict[str, type]]
     concrete_root = GlobalAgentSettings(
         **{group.name: group.concrete_type() for group in setting_groups()}
     )
-    probe = ObjectState(concrete_root, scope_id="")
+    probe = ScopeState(concrete_root, scope_id="")
     owners: dict[str, type] = {}
     for group in setting_groups():
         owners[group.name] = GlobalAgentSettings
@@ -53,6 +54,8 @@ def _concrete_declarations() -> tuple[dict[str, ParameterInfo], dict[str, type]]
 
 class AgentSettingField(ObjectSettingField):
     """One ``GlobalAgentSettings`` field on a scoped ``AgentScopeState``."""
+
+    state: AgentScopeState
 
     @property
     def declaration(self) -> ParameterInfo:
@@ -65,6 +68,11 @@ class AgentSettingField(ObjectSettingField):
         return owners[self.path.value]
 
     @property
+    def help(self) -> str:
+        description = self.metadata(Description)
+        return description.value if description is not None else super().help
+
+    @property
     def allows_override(self) -> bool:
         return True
 
@@ -74,8 +82,9 @@ class AgentSettingField(ObjectSettingField):
 
     @property
     def source_detail(self) -> str:
-        scope_id, owner = self.state.get_provenance(self.path.value)
-        core_scope = self.state.chain.core_scope_for_registry(scope_id)
+        resolved = self.state.get_resolved_field(self.path.value)
+        owner = resolved.source_type or self.owner_type
+        core_scope = self.state.chain.core_scope_for_registry(resolved.source_scope)
         return f"{owner.__module__}.{owner.__qualname__} · {core_scope}"
 
     def validate(self, value: object) -> None:
@@ -93,40 +102,31 @@ class AgentChainState(WholeState):
     that supplies it. Every scope may hold every agent setting."""
 
     chain: AgentSettingsChain
-    scope_label: str
+    agent_scope: AgentSettingsScope
+
+    @property
+    def scope_label(self) -> str:
+        return self.agent_scope.label
 
     def inherited_label(self, path: str) -> str:
-        scope_id, _owner = self.get_provenance(path)
-        return self.chain.inherited_text(scope_id)
+        return self.chain.inherited_text(self.get_resolved_field(path).source_scope)
 
     def source_text(self, path: str) -> str:
         """Where the value at ``path`` comes from: this scope, or the scope it inherits from."""
         if self.parameters[path] is not None:
-            return f"Override for {self.scope_label}"
+            return self.agent_scope.authored_source_text
         return self.inherited_label(path)
 
 
 class AgentScopeState(AgentChainState):
     """One scope layer in a linked ``Global -> Project -> [Channel] -> Thread`` chain."""
 
-    def __init__(
-        self,
-        *,
-        chain: AgentSettingsChain,
-        agent_scope: AgentSettingsScope,
-        registry_scope: str,
-        parent_state: ObjectState,
-    ) -> None:
+    def __init__(self, *, chain: AgentSettingsChain, agent_scope: AgentSettingsScope, registry_scope: str, parents: tuple[ScopeState, ...]) -> None:
         self.chain = chain
         self.agent_scope = agent_scope
-        self.scope_label = agent_scope.label
         self._hydrating = False
         self._authored_raw: dict[str, object] = {}
-        super().__init__(
-            AgentSettingsConfig(),
-            scope_id=registry_scope,
-            parent_state=parent_state,
-        )
+        super().__init__(AgentSettingsConfig(), scope_id=registry_scope, parents=parents)
         self._authored_raw = {path: self.parameters.get(path) for path in setting_paths()}
         self.on_state_changed(self._state_changed)
 
@@ -162,23 +162,18 @@ class AgentScopeState(AgentChainState):
             return
         plans = setting_paths()
         updates: dict[str, JsonValue] = {}
-        for dotted_path in sorted(paths):
-            if dotted_path not in plans:
-                continue
-            raw_value = self.parameters.get(dotted_path)
-            if raw_value == self._authored_raw.get(dotted_path):
+        # Materialized notifications include indexed leaves, not wire field names.
+        # Compare each declared whole value once per batch; the plans own wire keys.
+        for dotted_path, (_group, plan) in plans.items():
+            raw_value = self.parameters[dotted_path]
+            if raw_value == self._authored_raw[dotted_path]:
                 continue
             self._authored_raw[dotted_path] = raw_value
-            _group, plan = plans[dotted_path]
             updates[dotted_path] = (
                 None if raw_value is None else FieldCodec.encode(raw_value, plan.annotation)
             )
         if updates:
             self.chain.emit_edits(self.agent_scope, updates)
-
-    def close(self) -> None:
-        self.off_state_changed(self._state_changed)
-
 
 class AgentSettingsChain:
     """Linked ``ObjectState`` ancestry hydrated from one Core ``ScopedSettingsProjection``.
@@ -196,43 +191,41 @@ class AgentSettingsChain:
         self._prefix = str(ScopeKey.of("agent_settings", f"chain{next(_CHAIN_IDS)}"))
         self._states: dict[AgentSettingsScope, AgentScopeState] = {}
         self._registry_to_scope: dict[str, AgentSettingsScope] = {}
-        self._registered: list[ObjectState] = []
 
         defaults = builtin_default_values()
-        self.defaults_state = ObjectState(AgentSettingsConfig(), scope_id=self._prefix)
+        self.defaults_state = ScopeState(AgentSettingsConfig(), scope_id=self._prefix)
         for dotted_path, default_value in defaults.items():
             if default_value is not None:
                 self.defaults_state.update_parameter(dotted_path, default_value)
         self.defaults_state.mark_saved()
         ObjectStateRegistry.register(self.defaults_state)
-        self._registered.append(self.defaults_state)
 
-        self.scopes: tuple[AgentSettingsScope, ...] = tuple(
-            AgentSettingsScope.parse(scope_id) for scope_id in projection.ancestry
-        )
-        parent: ObjectState = self.defaults_state
-        segments: list[str] = [self._prefix]
-        for index, scope in enumerate(self.scopes):
-            segments.append(f"layer{index}")
-            registry_scope = ScopeKey.SEPARATOR.join(segments)
+        def state_for(scope_id: str) -> AgentScopeState:
+            scope = AgentSettingsScope.parse(scope_id)
+            if scope in self._states:
+                return self._states[scope]
+            parents = tuple(state_for(parent) for parent in projection.parents[scope_id]) or (self.defaults_state,)
+            registry_scope = ScopeKey.SEPARATOR.join((self._prefix, f"layer{len(self._states)}"))
             state = AgentScopeState(
-                chain=self,
-                agent_scope=scope,
-                registry_scope=registry_scope,
-                parent_state=parent,
+                chain=self, agent_scope=scope, registry_scope=registry_scope, parents=parents,
             )
             ObjectStateRegistry.register(state)
-            self._registered.append(state)
             self._states[scope] = state
             self._registry_to_scope[registry_scope] = scope
-            parent = state
+            return state
 
+        target = state_for(projection.scope)
+        self.scopes: tuple[AgentSettingsScope, ...] = tuple(
+            self._registry_to_scope[state.scope_id]
+            for state in reversed(target.scope_mro) if state is not self.defaults_state
+        )
         self.apply_projection(projection)
 
     def state_for(self, scope: AgentSettingsScope) -> AgentScopeState:
         return self._states[scope]
 
     def apply_projection(self, projection: ScopedSettingsProjection) -> None:
+        self.projection = projection
         for scope in self.scopes:
             state = self._states[scope]
             state.apply_wire_overrides(projection.layers.get(scope.scope_id, {}))
@@ -259,10 +252,8 @@ class AgentSettingsChain:
         self._on_edit(scope, updates)
 
     def close(self) -> None:
-        for state in self._states.values():
+        for state in reversed((self.defaults_state, *self._states.values())):
             state.close()
-        for state in reversed(self._registered):
             ObjectStateRegistry.unregister(state)
-        self._registered.clear()
         self._states.clear()
         self._registry_to_scope.clear()

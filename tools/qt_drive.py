@@ -48,7 +48,7 @@ from PySide6.QtWidgets import QAbstractButton, QAbstractScrollArea, QComboBox, Q
 
 from agent_comms.messaging.channel_targets import ChannelTarget
 from agent_comms.registry.thread_presentation import LiveThreadOwnerBinding
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.ui_model.message_category import MessageCategory
 from objectstate import DottedFieldPath
@@ -155,9 +155,9 @@ class StrayWindows(QObject):
     ALLOWED = (Qt.WindowType.ToolTip, Qt.WindowType.Dialog, Qt.WindowType.Sheet)
     seen: ClassVar[list[str]] = []
 
-    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+    def eventFilter(self, watched: object, event: QEvent) -> bool:
         if (event.type() == QEvent.Type.Show and isinstance(watched, QWidget) and watched.isWindow()
-                and type(watched).__name__ != "QtToadApp" and watched.windowType() not in self.ALLOWED):
+                and not isinstance(watched, QtToadApp) and watched.windowType() not in self.ALLOWED):
             StrayWindows.seen.append(f"{type(watched).__module__}.{type(watched).__qualname__}"
                                      f" ({watched.metaObject().className()})")
         return False

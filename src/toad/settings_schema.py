@@ -8,7 +8,7 @@ from agent_comms.messaging.display_order import CreatedThreadSort, ThreadSort
 from agent_comms.nominal.field_codec import WireName
 from agent_comms.registry.agent_settings_wire import (
     AgentSettingsScope,
-    ChannelSettingsScope,
+    ChannelViewSettingsScope,
     ProjectSettingsScope,
 )
 from annotated_types import Ge, Le, MinLen
@@ -18,6 +18,7 @@ from toad import setting_effects as effects
 from toad.client.message_files import FilePicker, WindowFilePicker
 from toad.client.presentation_budget import PresentationBudget
 from toad.client.prompt_composer import PromptSettingEffects
+from toad.client.view_layout import SurfaceViewFollower
 from toad.hint_labels import HintLabels, NextLetterHintLabels
 from toad.key_modes import KeyMode, Standard
 from toad.keymap import Keymap
@@ -134,7 +135,21 @@ class ViewUiSettings(SettingsDeclaration, scopes=(AgentSettingsScope,)):
 
 
 @dataclass(frozen=True)
+class SurfaceViewSettings(SettingsDeclaration, scopes=(AgentSettingsScope,)):
+    rows: Annotated[
+        int, FieldLabel("Visible rows"), Ge(1), SurfaceViewFollower.surface_preferences_changed,
+    ] = 16
+    """Maximum rows of a live display inside a message. Scroll over it to read the rest;
+    at either edge, scrolling continues through the conversation. Each reader keeps its
+    own position. This changes the view, never the running resource or retained history."""
+
+
+@dataclass(frozen=True)
 class ConversationUiSettings(ViewUiSettings, scopes=(AgentSettingsScope,)):
+    surfaces: Annotated[SurfaceViewSettings, FieldLabel("Live displays")] = field(
+        default_factory=SurfaceViewSettings
+    )
+    """Row bounds for the live displays carried by messages."""
     history_buffer_viewports: Annotated[
         int,
         FieldLabel("History buffer in message-area heights"),
@@ -277,7 +292,7 @@ class NotificationsSettings(SettingsDeclaration):
 
 
 @dataclass(frozen=True)
-class ChannelListSettings(SettingsDeclaration, scopes=(ProjectSettingsScope, ChannelSettingsScope)):
+class ChannelListSettings(SettingsDeclaration, scopes=(ProjectSettingsScope, ChannelViewSettingsScope)):
     """Which threads a channel lists. The channel list's menu sets them for every channel; a
     channel's own menu, or its Settings page, sets them for that channel alone."""
 

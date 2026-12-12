@@ -7,14 +7,14 @@ live in one shared owner with zero frontend duplication.
 
 from __future__ import annotations
 
-import asyncio
+from abc import abstractmethod
 import os
 from pathlib import Path
 import shlex
 
-from toad import ansi
+from live_surfaces.terminal import ansi
 from toad.terminal_environment import TerminalEnvironment
-from toad.terminal_execution import Command, TerminalExecution
+from toad.terminal_execution import Command, TerminalExecution, TerminalOutput
 
 
 class TerminalPanelView:
@@ -22,23 +22,18 @@ class TerminalPanelView:
 
     def init_terminal_view(self, checkout: Path) -> None:
         self._checkout: Path = Path(checkout)
-        self._execution: TerminalExecution | None = None
+        self._execution: TerminalOutput | None = None
         self._state: ansi.TerminalState | None = None
         self._write_stdin = None
-        self._attached: bool = False
-        self._cols: int = 80
-        self._rows: int = 24
-
-    @property
-    def is_attached(self) -> bool:
-        return self._attached
+        self._cols: int = ansi.TerminalState.DEFAULT_WIDTH
+        self._rows: int = ansi.TerminalState.DEFAULT_HEIGHT
 
     @property
     def checkout_path(self) -> Path:
         return self._checkout
 
     @property
-    def execution(self) -> TerminalExecution | None:
+    def execution(self) -> TerminalOutput | None:
         return self._execution
 
     def set_checkout(self, checkout: Path) -> bool:
@@ -54,19 +49,9 @@ class TerminalPanelView:
     def set_write_to_stdin(self, writer) -> None:
         self._write_stdin = writer
 
+    @abstractmethod
     def present_execution(self, damage: ansi.TerminalDamage) -> None:
-        del damage
-        self.present_terminal_text(self.rendered_text())
-
-    def rendered_text(self) -> str:
-        """Flatten scrollback + active ANSI screen lines into plain terminal text."""
-        if self._state is None:
-            return ""
-        lines: list[str] = [line.content.plain for line in self._state.scrollback_buffer.lines]
-        lines.extend(line.content.plain for line in self._state.buffer.lines)
-        while lines and not lines[-1].strip():
-            lines.pop()
-        return "\n".join(lines)
+        """Schedule the native viewport using shared styled rows and document damage."""
 
     def make_shell_command(self) -> Command:
         shell = TerminalEnvironment.login_shell(os.environ)
@@ -81,23 +66,28 @@ class TerminalPanelView:
     async def start_shell(self) -> None:
         if self._execution is not None:
             return
-        self._attached = True
         execution = TerminalExecution(
             self.make_shell_command(),
             width=self._cols,
             height=self._rows,
         )
+        await self.start_terminal(execution)
+        self.present_terminal_header(f"{self._checkout.name} · {Path(execution.command.shell).name}")
+
+    async def start_terminal(self, execution: TerminalOutput) -> None:
+        """Attach an existing original operation without choosing its transport again."""
+        if self._execution is not None:
+            return
         self._execution = execution
         execution.attach(self)
         await execution.start()
-        self.present_terminal_header(f"{self._checkout.name} · {Path(execution.command.shell).name}")
+        self.resize_terminal(self._cols, self._rows)
 
     async def restart_shell(self) -> None:
         await self.close_shell()
         await self.start_shell()
 
     async def close_shell(self) -> None:
-        self._attached = False
         execution, self._execution = self._execution, None
         self._write_stdin = None
         if execution is not None:
@@ -113,13 +103,16 @@ class TerminalPanelView:
         await self.send_input("\x03")
 
     def resize_terminal(self, cols: int, rows: int) -> None:
-        self._cols = max(20, cols)
-        self._rows = max(6, rows)
+        self._cols = max(1, cols)
+        self._rows = max(1, rows)
         if self._execution is not None:
             self._execution.update_size(self._cols, self._rows)
 
+    @staticmethod
+    def header_columns(width: int, control_widths: tuple[int, ...], gap: int) -> int:
+        """Keep all controls in one row only when their measured widths fit."""
+        required = sum(control_widths) + gap * (len(control_widths) - 1)
+        return len(control_widths) if required <= width else 1
+
     def present_terminal_header(self, text: str) -> None:
         """Render the checkout/shell status header in the concrete frontend widget."""
-
-    def present_terminal_text(self, text: str) -> None:
-        """Render updated terminal output in the concrete frontend widget."""

@@ -3,7 +3,8 @@
 from abc import abstractmethod
 from weakref import ref
 
-from agent_comms.nominal.declared_family import DeclaredFamily
+from live_surfaces.subscriptions import SurfaceReaderScope
+from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch
 from toad.core import events as core_events
 from formbridge.publications import Subscription
@@ -75,7 +76,7 @@ class NonPostingSurfaceBinding(SurfaceBinding, declared_name=None):
         return False
 
 
-class ViewSurfaceBinding(SurfaceBinding, MroDispatch):
+class ViewSurfaceBinding(SurfaceReaderScope, SurfaceBinding, MroDispatch):
     """The surface a frontend's view lends its bound agent: it holds the view weakly, so a
     closed view is no target, and the view's subscription to the agent's stream."""
 
@@ -117,7 +118,12 @@ class ViewSurfaceBinding(SurfaceBinding, MroDispatch):
         if (target := self.target) is not None:
             target.submissions.publish_pending()
 
+    def attach_terminal_reader(self, execution, reader) -> None:
+        self.track_surface_reader(execution, reader)
+        execution.attach(reader)
+
     def close(self) -> None:
+        self.release_surface_readers()
         if (target := self.target) is not None:
             target.retire_core(self.subscription)
         else:

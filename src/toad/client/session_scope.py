@@ -14,7 +14,7 @@ from typing import Never
 from agent_comms.errors import RelationViolationError
 from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.agent_settings_wire import AgentSettingsScope, GlobalSettingsScope
+from agent_comms.registry.agent_settings_wire import AgentSettingsScope, GlobalSettingsScope, SettingsScopeContext
 from metaclass_registry import AbstractHooksMeta
 
 from toad.agent_binding import AgentConnection, NoAgentConnection
@@ -56,6 +56,13 @@ class SessionScope:
     COMMANDS, sidebars, keyboard_scopes and _pre_process. Qt adds its
     QWidget and native lifecycle.
     """
+
+    settings_parent_context: SettingsScopeContext = SettingsScopeContext.global_only()
+    """The selected settings ancestry retained before this view's first read."""
+
+    def view_settings_entries(self, contents) -> tuple:
+        """A view without a settings read graph supplies no view-settings editor."""
+        return ()
 
     def session_settings_entries(self, contents) -> tuple:
         """The settings-pane entry for this view's agent session, as ``contents`` (a thread
@@ -115,8 +122,12 @@ class SessionScope:
         return self.thread_identity.wire_root()
 
     @property
-    def sidebar_thread_identity(self) -> object:
+    def sidebar_thread_identity(self) -> SessionIdentity:
         return self.thread_identity
+
+    @property
+    def sidebar_relationship_identity(self):
+        return self.sidebar_thread_identity
 
     def close_configuration(self) -> None:
         """A view without its own settings holds no configuration to close."""
@@ -130,13 +141,12 @@ class SessionScope:
         no subject (the welcome, an opening view) shows the global settings."""
         return (GlobalSettingsScope(), "")
 
-    def settings_scopes(self) -> tuple[AgentSettingsScope, ...]:
-        """This view's scope chain, from Global down to its own scope."""
-        scope, channel = self.settings_target()
-        return scope.ancestry(channel=channel)
+    def select_settings_parent(self, context: SettingsScopeContext) -> None:
+        """Retain the selected ancestry; configured views also replace their read graph."""
+        self.settings_parent_context = context
 
     async def view_menu_entries(self) -> tuple:
-        """A view without a subject or tab offers no right-click menu options."""
+        """A view without a subject supplies no subject actions; the workspace adds navigation."""
         return ()
 
     @property

@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from toad import ansi
+from live_surfaces.terminal import ansi
 
 
 class ShellOutput(ABC):

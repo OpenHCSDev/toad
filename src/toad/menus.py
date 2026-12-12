@@ -7,10 +7,10 @@ from abc import abstractmethod
 from dataclasses import dataclass
 from typing import ClassVar
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 
 from formbridge.key_declarations import KeyDeclarationType, KeyInvocation
 
+from metaclass_registry.declared_family import DeclaredFamily
 from toad.client.line_blocks import LineLink
 from toad.flash_host import FlashHost
 from toad.message_rows import MessageRow
