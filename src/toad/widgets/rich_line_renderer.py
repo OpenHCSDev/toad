@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import io
 from abc import ABC, abstractmethod
-from collections.abc import Hashable, Iterable, Iterator, Mapping
+from bisect import bisect_right
+from collections.abc import Hashable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from itertools import count, zip_longest
@@ -30,6 +31,7 @@ from toad.client.line_blocks import (
     SpanColumns,
     Spans,
     Summary,
+    SurfaceBlock,
 )
 from toad.client.line_painting import LineBlockPainter, LinkPresentation
 from toad.client.rich_text_body import RichTextBody
@@ -253,15 +255,15 @@ class Lines(ABC):
     def content_width(self) -> int:
         return max((sum(segment.cell_length for segment in row) for row in self), default=self.width)
 
-    def strips_at(self, place: Hashable) -> tuple[Strip, ...] | JoinedStrips:
+    def strips_at(self, place: Hashable) -> tuple[Strip, ...] | JoinedStrips | BlockStrips:
         """Link placement decorates this view's paint, never shared preparation."""
         placed = self.__dict__.setdefault("placed_strips", {})
         if place not in placed:
-            width = self.width
-            placed[place] = tuple(
-                Strip(row).extend_cell_length(width) for row in _each_link_apart(self, place)
-            )
+            placed[place] = self.build_strips(place)
         return placed[place]
+
+    def build_strips(self, place: Hashable) -> tuple[Strip, ...] | BlockStrips:
+        return tuple(Strip(row).extend_cell_length(self.width) for row in _each_link_apart(self, place))
 
 
 @dataclass(frozen=True, slots=True)
@@ -296,8 +298,8 @@ class PreparedLines(Lines, LineBlock):
 class JoinedStrips:
     """Integer row positions across two existing strip collections; no slicing."""
 
-    head: tuple[Strip, ...] | JoinedStrips
-    tail: tuple[Strip, ...] | JoinedStrips
+    head: tuple[Strip, ...] | JoinedStrips | BlockStrips
+    tail: tuple[Strip, ...] | JoinedStrips | BlockStrips
 
     def __len__(self) -> int:
         return len(self.head) + len(self.tail)
@@ -305,6 +307,23 @@ class JoinedStrips:
     def __getitem__(self, index: int) -> Strip:
         index = range(len(self))[index]
         return self.head[index] if index < len(self.head) else self.tail[index - len(self.head)]
+
+
+@dataclass(frozen=True)
+class BlockStrips:
+    """Index existing child snapshots without flattening a message on each live update."""
+
+    blocks: Sequence[Lines]
+    place: Hashable
+    offsets: tuple[int, ...]
+
+    def __len__(self) -> int:
+        return self.offsets[-1]
+
+    def __getitem__(self, index: int) -> Strip:
+        index = range(len(self))[index]
+        block = bisect_right(self.offsets, index) - 1
+        return self.blocks[block].strips_at((self.place, block))[index - self.offsets[block]]
 
 
 class PreparedBlock(LineBlock):
@@ -383,6 +402,10 @@ class RichLineRenderer(LineBlockPainter[None]):
         for block in blocks:
             self.project_value(block)
         return tuple(self.output)
+
+    @handles(SurfaceBlock)
+    def live_surface(self, block: SurfaceBlock) -> None:
+        """The owning page binds this slot after worker preparation."""
 
     @handles(Patch)
     def patch(self, patch: Patch) -> None:
