@@ -46,6 +46,7 @@ from toad.client.model_picker_core import (
     HeadingRow,
     KeepsHighlight,
     ModelChoice,
+    ModelChoiceNames,
     ModelRow,
     ModelSelectionCore,
     PickerRow,
@@ -134,7 +135,7 @@ class ThreadModelPick:
                               model=FieldCodec.decode(CoreModelChoice, self.model.value), **chosen)
 
 
-class PickStep(ABC):
+class PickStep(ModelChoiceNames, ABC):
     """What a thread's picker lists now: the catalogue's models, or one option's values."""
 
     @abstractmethod
@@ -198,6 +199,7 @@ class PickingOption(PickStep):
 
     pick: ThreadModelPick
     remaining: tuple[ModelOption, ...]
+    choice_name = "values"
 
     @property
     def option(self) -> ModelOption:
@@ -231,6 +233,8 @@ class PickingSignIn(PickStep):
     """Connect a provider: each installed CLI, by the program that signs in to the provider
     its picks run on. The program runs where Core runs."""
 
+    choice_name = "programs"
+
     def choices(self, state: ThreadModelState) -> tuple[ModelChoice, ...]:
         return tuple(CatalogChoice(name=cli.name, value=cli.name, description=shlex.join(cli.login))
                      for cli in state.instances)
@@ -253,6 +257,10 @@ class ThreadModelSelection(ModelSelectionCore):
     step: PickStep = PickingModel()
     # The thread tab that opened this picker: it reads Core, signs in and applies the pick.
     picking: ThreadModelPicking
+
+    @property
+    def choice_name(self) -> str:
+        return self.step.choice_name
 
     def catalogue_changed(self, state: ThreadModelState) -> None:
         """Core's catalogue as read again: each CLI that answered since fills in."""

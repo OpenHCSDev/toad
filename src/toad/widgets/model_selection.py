@@ -181,7 +181,7 @@ class ModelSelection(
         return self.is_attached
 
     def compose_content(self) -> ComposeResult:
-        yield ModelSearchInput(placeholder=f"Search {self.choice_name} or providers…", compact=True)
+        yield ModelSearchInput(compact=True)
         yield ModelCount("", markup=False)
         options = ModelOptionList()
         options.can_focus = False
@@ -233,6 +233,7 @@ class ModelSelection(
             self.option_list.set_options(presenter.options)
             self.option_list.highlighted = highlighted_index
         self.query_one(ModelCount).update(summary)
+        self.search_input.placeholder = self.search_placeholder
         self.query_one(ConnectProvider).disabled = not self.can_connect_provider
 
     @on(Input.Changed)

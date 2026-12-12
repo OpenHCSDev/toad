@@ -100,7 +100,6 @@ class QtModelSelection(
         self.init_model_selection()
         self._recents_task: UnitTask | None = None
         self.search_input = QLineEdit(self)
-        self.search_input.setPlaceholderText(f"Search {self.choice_name} or providers…")
         self.search_input.setClearButtonEnabled(True)
         self.search_input.textChanged.connect(self._on_search_changed)
         self.search_input.returnPressed.connect(self.submit)
@@ -181,6 +180,7 @@ class QtModelSelection(
         self.option_list.setCurrentRow(highlighted_index if highlighted_index is not None else -1)
         self.option_list.blockSignals(False)
         self.count_label.setText(summary)
+        self.search_input.setPlaceholderText(self.search_placeholder)
         self.connect_button.setEnabled(self.can_connect_provider)
 
     def _on_search_changed(self, _text: str) -> None:

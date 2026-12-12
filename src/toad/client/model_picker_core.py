@@ -115,11 +115,22 @@ class HeadingRow(PickerRow):
         presenter.heading_row(self.text)
 
 
-class ModelSelectionCore:
+class ModelChoiceNames:
+    """The default names shown by model-choice lists."""
+
+    @property
+    def choice_name(self) -> str:
+        return "models"
+
+
+class ModelSelectionCore(ModelChoiceNames):
     """Search, recents ranking and provider-connection contract for model pickers."""
 
-    choice_name: str = "models"
     history_scope: str = ""
+
+    @property
+    def search_placeholder(self) -> str:
+        return f"Search {self.choice_name} or providers…"
 
     @property
     def can_connect_provider(self) -> bool:
