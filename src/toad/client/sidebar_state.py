@@ -8,7 +8,7 @@ and status presentation through abstract toolkit hooks, with zero UI imports.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from agent_comms.messaging.display_references import ReferenceContext
@@ -16,6 +16,7 @@ from agent_comms.ui_model.changes import Changes
 from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel
 
 from toad.client.connection import FailedObservation, Observing
+from toad.client.row_age_refresh import RowAgeRefresh
 from toad.client.sidebar_lines import SidebarStatusLine
 from toad.client.subscribers import SidebarSubscriber
 from toad.sidebar_changes import (
@@ -24,6 +25,7 @@ from toad.sidebar_changes import (
     ChangedThreads,
     SidebarChange,
 )
+from toad.sidebar_rows import RowAge
 
 EMPTY = SidebarModel(lambda callback: None)
 
@@ -193,7 +195,7 @@ class Behind(BoundSidebar):
         return dict(change=AllSidebarRows(), reorder=True)
 
 
-class SidebarStateMachine(SidebarSubscriber[Observing, FailedObservation]):
+class SidebarStateMachine(RowAgeRefresh, SidebarSubscriber[Observing, FailedObservation]):
     """The toolkit-neutral state transitions and change-dispatch of a sidebar view.
 
     A backend mixes this in alongside its toolkit's widget/subscription base; the state's
@@ -250,6 +252,7 @@ class SidebarStateMachine(SidebarSubscriber[Observing, FailedObservation]):
         previous.unsubscribe(self)
 
     def stop_showing(self) -> None:
+        self.stop_row_ages()
         self.coordination_access().leave_sidebar(self)
         self.unsubscribe()
 
@@ -292,9 +295,25 @@ class SidebarStateMachine(SidebarSubscriber[Observing, FailedObservation]):
             )
         )
 
+    def row_ages_visible(self) -> bool:
+        return self.accepts_observation()
+
+    def row_ages(self) -> Iterable[RowAge]:
+        model = self.model_state.current_model()
+        if model is None:
+            return ()
+        return (RowAge.of(stamp) for channel in self.shown_channels(model).values()
+                for stamp in channel.member_since.values())
+
+    def paint_row_ages(self) -> None:
+        model = self.model_state.current_model()
+        if model is not None:
+            self.sync(change=ChangedThreads(frozenset(model.threads.rows)))
+
     def present(self, **changes) -> None:
         """Publish the next state before it applies pending model changes."""
         previous = self.model_state
         self.model_state = previous.current_for(self)
         self.model_state.present(self)
         self.model_state.apply(self, previous.changes(changes))
+        self.schedule_row_ages()

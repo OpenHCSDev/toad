@@ -46,27 +46,41 @@ class ThreadLineText:
 class RowAge(ABC):
     """How long ago a thread's row last moved on its list's sort clock, said before its detail."""
 
+    @staticmethod
+    def of(timestamp: float) -> RowAge:
+        """Zero means this clock has no recorded event, not an event in 1970."""
+        return AGELESS if timestamp == 0 else AgedSince(timestamp)
+
     @abstractmethod
     def before(self, detail: str) -> str: ...
 
+    @abstractmethod
+    def changes_at(self, now: float) -> float:
+        """The next instant at which this age's wording changes."""
+
 
 class Ageless(RowAge):
-    """A row in a list with no sort clock: its detail alone."""
+    """A row with no recorded sort-clock event: its detail alone."""
 
     def before(self, detail: str) -> str:
         return detail
 
+    def changes_at(self, now: float) -> float:
+        return float('inf')
+
 
 @dataclass(frozen=True)
 class AgedSince(RowAge):
-    """A row in a channel: its age on the channel's own sort clock (created, activity or sent),
-    so the age follows the sort the reader picked."""
+    """A row's age on the created, activity or sent clock its reader picked."""
 
     at: float
 
     def before(self, detail: str) -> str:
         age = Elapsed.between(self.at, time.time()).compact()
         return f"{age} · {detail}" if detail else age
+
+    def changes_at(self, now: float) -> float:
+        return Elapsed.between(self.at, now).changes_at()
 
 
 AGELESS = Ageless()

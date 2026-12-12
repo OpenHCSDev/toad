@@ -21,7 +21,6 @@ from agent_comms.messaging.display_order import ThreadSort
 from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel, ThreadRowModel
 from toad.sidebar_rows import (
     AGELESS,
-    AgedSince,
     ChannelLineText,
     ChannelRowFace,
     RowAge,
@@ -185,7 +184,7 @@ class ChannelGroup(ChannelGroupRows, SidebarGroup["ThreadRow"]):
         sidebar = self.sidebar
         channel = self.channel
         view.show(sidebar.model_state.shown.threads.rows[name], pinned=name in channel.pinned_members,
-                  age=AgedSince(channel.member_since[name]))
+                  age=RowAge.of(channel.member_since[name]))
 
     def accepts_members(self) -> bool:
         """Attached groups may outlive the model while their sidebar is hidden."""
