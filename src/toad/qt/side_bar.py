@@ -41,7 +41,7 @@ from ui_theme.effects import SIDEBAR_ENTER, SIDEBAR_EXIT
 from toad.motion import TransitionTarget
 from toad.qt.hints import QtSingleHintTarget
 from toad.qt.lines import QtLineRenderer
-from toad.qt.metrics import drain_layout_items, scaled_px
+from toad.qt.metrics import UiGap, drain_layout_items, scaled_px
 from toad.pointer_gesture import NO_GESTURE, Gesture, GestureControl, PressedGesture
 from toad.sidebar_layout import (
     PlacementControl,
@@ -640,10 +640,11 @@ class QtWorkspaceChrome(StoredSidebarLayout, SidebarChromeArrangement[QtSideBar]
         edges. Both open and folded panes use this grid, including during their slide.
         """
         metrics = self.fontMetrics()
-        column = max(1, metrics.averageCharWidth(), ceil(
-            metrics.lineSpacing() * HeightSidebarEdge.collapsed_extent
-            / WidthSidebarEdge.collapsed_extent,
-        ))
+        grip = max(
+            metrics.averageCharWidth() * WidthSidebarEdge.collapsed_extent,
+            metrics.lineSpacing() * HeightSidebarEdge.collapsed_extent,
+        ) + UiGap.tight
+        column = max(1, ceil(grip / WidthSidebarEdge.collapsed_extent))
         row = column * WidthSidebarEdge.collapsed_extent // HeightSidebarEdge.collapsed_extent
         return Size(max(1, self.width() // column), max(1, self.height() // row))
 
