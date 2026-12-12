@@ -109,8 +109,7 @@ class AgentChainState(WholeState):
         return self.agent_scope.label
 
     def inherited_label(self, path: str) -> str:
-        scope_id, _owner = self.get_provenance(path)
-        return self.chain.inherited_text(scope_id)
+        return self.chain.inherited_text(self.get_resolved_field(path).source_scope)
 
     def source_text(self, path: str) -> str:
         """Where the value at ``path`` comes from: this scope, or the scope it inherits from."""

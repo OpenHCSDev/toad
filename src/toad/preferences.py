@@ -113,8 +113,7 @@ class ScopedSettingsState(SourcedState):
             return "Global setting · applies everywhere"
         if self.edit_state.parameters[path] is not None:
             return f"Override for {self.edit_state.scope.label}"
-        scope_id, _owner = self.get_provenance(path)
-        return f"Inherited from {scope_label(scope_id)}"
+        return f"Inherited from {scope_label(self.get_resolved_field(path).source_scope)}"
 
 
 class ScopeSettings(ScopedSettingsState):
