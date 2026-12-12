@@ -19,6 +19,14 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$APP"
 exec 9>"$APP/.build.lock"
 flock -n 9 || { echo "== waiting for the build already running in $APP"; flock 9; }
+# Buildozer 1.6.0 always runs tools/bin/sdkmanager --list on a fresh app,
+# even with updates disabled. Point it at toolchain.sh's actual command-line
+# tools. Never replace a tools directory supplied by the SDK.
+SDK="$TOOLCHAIN/sdk"
+if [ ! -x "$SDK/tools/bin/sdkmanager" ]; then
+  test -x "$SDK/cmdline-tools/latest/bin/sdkmanager" || { echo "Run tools/android/toolchain.sh $TOOLCHAIN first" >&2; exit 1; }
+  ln -sT cmdline-tools/latest "$SDK/tools" || test -x "$SDK/tools/bin/sdkmanager"
+fi
 # The toolchain's Qt libraries are this checkout's (its commits and patches): built again when
 # they are not, which takes minutes, and one line when they are.
 "$HERE/qt_libs.sh" "$TOOLCHAIN"

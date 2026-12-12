@@ -16,6 +16,8 @@ android.archs = arm64-v8a
 android.allow_backup = True
 android.ndk_path = ${ndk}
 android.sdk_path = ${sdk}
+# toolchain.sh provisions the SDK. Building the app must not update it for every other build.
+android.skip_update = True
 android.api = 35
 android.minapi = 28
 android.ndk_api = 28
