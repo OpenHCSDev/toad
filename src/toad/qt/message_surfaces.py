@@ -7,78 +7,33 @@ from agent_comms.team.team_hud import TeamBoardCut
 from agent_comms.ui_model.surface_providers.run_output import RunOutputProvider
 from agent_comms.ui_model.surface_providers.team_board import TeamBoardProvider
 from agent_comms.ui_model.team_board_surface import TeamBoardCutSurface
-from live_surfaces.viewport import BoundedSurfaceViewport
 from metaclass_registry.mro_dispatch import handles
 from PySide6.QtGui import QFontMetrics
 from rich.style import Style
 from ui_theme.scheme import BackgroundColour
 
-from toad.client.run_output import TerminalOutputReader
-from toad.client.team_board import TeamHudChanged
-from toad.client.view_settings import SettingsReading, ViewSettingsOwner
-from toad.core.events import TeamHudFailed
+from toad.client.message_surfaces import (
+    MessageRunOutputReader,
+    MessageSurfaceReader,
+    MessageTeamBoardReader,
+)
+from toad.client.view_settings import ViewSettingsOwner
 from toad.core.projection import MroProjection
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.lines import QtLineRenderer
 from toad.qt.surface_document import QtSurfaceDocument, QtSurfaceObject
 
 
-class QtInlineSurfaceObject(BoundedSurfaceViewport, SettingsReading, QtSurfaceObject):
-    """Every message reader borrows its own view's configuration and client context."""
-
-    def __init__(self, *args, scope: ViewSettingsOwner) -> None:
-        self.configuration_scope = scope
-        super().__init__(*args)
-
-    @property
-    def app(self):
-        return self.configuration_scope.app
-
-    @property
-    def max_rows(self) -> int:
-        return self.settings.ui.surfaces.rows
+class QtInlineSurfaceObject(MessageSurfaceReader, QtSurfaceObject):
+    """A scoped reader rendered by the native document."""
 
 
-class QtTeamBoardObject(QtCoreObserver, QtInlineSurfaceObject):
-    """One document reader follows the same observation as the separate team page."""
-
-    surface: TeamBoardCutSurface
-
-    def __init__(self, *args, scope: ViewSettingsOwner, provider: TeamBoardProvider) -> None:
-        self.provider = provider
-        super().__init__(*args, scope=scope)
-        self.observe_core(self.coordination.events)
-        self.coordination.show_team(self, True, provider.selection)
-
-    @handles(TeamHudChanged)
-    def present_board(self, event: TeamHudChanged) -> None:
-        selected = event.cut.selected(self.provider.selection)
-        if selected.changed or not self.surface.record.huds:
-            self.surface.replace_record(selected)
-
-    @handles(TeamHudFailed)
-    def board_failed(self, event: TeamHudFailed) -> None:
-        raise event.error
-
-    def retire(self) -> None:
-        self.close_core_events()
-        self.coordination.show_team(self, False, self.provider.selection)
-        super().retire()
+class QtTeamBoardObject(MessageTeamBoardReader, QtCoreObserver, QtInlineSurfaceObject):
+    """Follow the selected board through Qt's native event delivery."""
 
 
-class QtRunOutputObject(TerminalOutputReader, QtInlineSurfaceObject):
-    """A document reader borrows Core's log and the shared terminal interpreter."""
-
-    def __init__(self, *args, scope: ViewSettingsOwner, provider: RunOutputProvider) -> None:
-        super().__init__(*args, scope=scope)
-        self.app.coordination_access.follow_run_output(self, provider.run)
-
-    def output_unreadable(self, error: Exception) -> None:
-        self.app.show_error(error, title="Terminal output unavailable")
-
-    def retire(self) -> None:
-        self.app.coordination_access.leave_run_output(self)
-        super().retire()
+class QtRunOutputObject(MessageRunOutputReader, QtInlineSurfaceObject):
+    """Render the shared output reader in the native document."""
 
 
 class QtMessageDocument(QtSurfaceDocument, MroProjection[QtSurfaceObject]):

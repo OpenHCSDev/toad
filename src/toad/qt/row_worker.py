@@ -51,9 +51,6 @@ class QtRowPreparation(BlockPreparation):
     """How many trailing status blocks sit at the end of `self.blocks`; splitting them lets a
     notification answer update the 1-line footer inline without re-rendering Markdown body HTML."""
 
-    surfaces: tuple[CommsSurfaceProvider, ...] = ()
-    """References remain structured through the worker; only the UI opens readers."""
-
     def render(self, renderer: QtLineRenderer | None = None) -> RenderedRow:
         base = renderer if renderer is not None else _cached_worker_renderer(self.scheme, self.links, self.diff)
         bound = base.at_width(self.width)
@@ -75,7 +72,8 @@ class QtRowPreparation(BlockPreparation):
             if 0 < self.trailing <= len(per_block)
             else full_html
         )
-        return RenderedRow(full_html, leading, tuple(pinned_out), prefix_html).with_surfaces(self.surfaces)
+        providers = tuple(provider for _index, group in self.surface_slots for provider in group)
+        return RenderedRow(full_html, leading, tuple(pinned_out), prefix_html).with_surfaces(providers)
 
 
 @dataclass(frozen=True)

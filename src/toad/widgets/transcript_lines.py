@@ -8,10 +8,10 @@ from __future__ import annotations
 
 import io
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Hashable, Iterator
+from collections.abc import Callable, Hashable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cached_property
-from itertools import chain, count
+from itertools import accumulate, chain, count
 
 from metaclass_registry.mro_dispatch import handles
 from rich.syntax import Syntax
@@ -22,6 +22,7 @@ from toad.client.row_preparation import MeasuresFragments
 from toad.widgets.rich_line_renderer import (
     LINK_STYLE,
     BlockSpan,
+    BlockStrips,
     JoinedStrips,
     Lines,
     LineTheme,
@@ -118,6 +119,17 @@ class BlockLines(Lines):
     def rewrap(self, width: int) -> BlockLines:
         return self if self.width == width else self.preparation.wrap(width, self.renderer)
 
+    @cached_property
+    def block_offsets(self) -> tuple[int, ...]:
+        return tuple(accumulate((0, *(block.height for block in self.prepared_blocks))))
+
+    def build_strips(self, place: Hashable) -> BlockStrips:
+        return BlockStrips(self.prepared_blocks, place, self.block_offsets)
+
+    def update_surface_block(self, binding, block: int) -> bool:
+        """Rows without this live binding need a new measured projection."""
+        return False
+
     def block_span(self, accepts: Callable[[BlockSpan], bool]) -> BlockSpan | None:
         """Find a requested child in one walk of the block-owned measurements."""
         first = 0
@@ -129,7 +141,7 @@ class BlockLines(Lines):
         return None
 
     @cached_property
-    def prepared_blocks(self) -> tuple[PreparedLines, ...]:
+    def prepared_blocks(self) -> Sequence[PreparedLines]:
         draw = self.renderer.at_width(self.width)
         return tuple(block.prepared_rows(self.width, draw) for block in self.preparation.blocks)
 

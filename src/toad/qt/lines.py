@@ -39,6 +39,7 @@ from toad.client.line_blocks import (
     Spans,
     Summary,
     SummaryFit,
+    SurfaceBlock,
 )
 from toad.client.line_painting import LineBlockPainter, LinkPresentation
 from toad.markdown_links import LinkContext, MessageMarkdownParser
@@ -100,6 +101,11 @@ class QtLineRenderer(LineBlockPainter[str]):
         self._bind_palette(scheme, diff)
         for repaint in tuple(self.followers):
             repaint()
+
+    @handles(SurfaceBlock)
+    def live_surface(self, block: SurfaceBlock) -> str:
+        """The document opens this structured slot; workers emit no replacement text."""
+        return ""
 
     @staticmethod
     def apply_sheet(widget: QWidget, sheet: str) -> None:

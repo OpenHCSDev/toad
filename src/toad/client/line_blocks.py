@@ -12,6 +12,7 @@ import re
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from typing import ClassVar, Self
 from urllib.parse import quote, unquote
 
@@ -20,6 +21,7 @@ from rich.cells import cell_len, set_cell_size
 from markdown_it.token import Token
 
 from agent_comms.messaging.display_references import DisplayReference
+from agent_comms.messaging.surface_provider import CommsSurfaceProvider
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.storage.elapsed import Elapsed
 from agent_comms.storage.recorded_time import EventTime, RecordedEventTime, UnrecordedEventTime
@@ -342,6 +344,11 @@ class Span:
 class LineBlock:
     """One visual part of a fragment."""
 
+    @property
+    def surface_providers(self) -> tuple[CommsSurfaceProvider, ...]:
+        """Live readers opened by the viewport, never by a render worker."""
+        return ()
+
     triggers_header_collapse: ClassVar[bool] = False
     """Whether tapping this block toggles the enclosing message's collapse link."""
 
@@ -366,6 +373,17 @@ class LineBlock:
     @property
     def selection_text(self) -> str:
         return ""
+
+
+@dataclass(frozen=True)
+class SurfaceBlock(LineBlock):
+    """A structured live display at its position among the message's blocks."""
+
+    provider: CommsSurfaceProvider
+
+    @property
+    def surface_providers(self) -> tuple[CommsSurfaceProvider, ...]:
+        return (self.provider,)
 
 
 class SharedStandaloneBlock(LineBlock):
@@ -679,6 +697,11 @@ class BlockPreparation:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "retained_bytes", 256 + sum(block.retained_bytes for block in self.blocks))
+
+    @cached_property
+    def surface_slots(self) -> tuple[tuple[int, tuple[CommsSurfaceProvider, ...]], ...]:
+        return tuple((index, providers) for index, block in enumerate(self.blocks)
+                     if (providers := block.surface_providers))
 
 
 class SummaryFit(ABC):

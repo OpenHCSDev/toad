@@ -46,6 +46,7 @@ from toad.client.line_blocks import (
     MutedRole,
     Span,
     Summary,
+    SurfaceBlock,
 )
 from toad.client.notification_status import MessageQueueEntry
 from toad.client.message_file_links import MessageFileLink
@@ -280,7 +281,14 @@ class HistoryFragment(CursorRest):
     @property
     def line_blocks(self) -> tuple[LineBlock, ...]:
         """What this fragment draws as shown now; `shown` is the one stored fact."""
-        return self.blocks(self.shown)
+        blocks = self.blocks(self.shown)
+        providers = self.surfaces
+        if not providers:
+            return blocks
+        trailing = 0 if self.shown.collapsed else len(self.trailing(self.shown))
+        boundary = len(blocks) - trailing
+        return (*blocks[:boundary], *(SurfaceBlock(provider) for provider in providers),
+                *blocks[boundary:])
 
     @cached_property
     def categories(self) -> frozenset[type[MessageCategory]]:
