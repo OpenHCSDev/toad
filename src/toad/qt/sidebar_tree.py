@@ -348,11 +348,12 @@ class WavingItem(QtClockedWave, SidebarItem):
                 tree.viewport().update(rect)
 
     def wave_cells(self) -> tuple[tuple[int, int], ...]:
-        """The band's cells over the line's width in cells, as Textual's row paints it."""
-        tree = self.treeWidget()
-        if tree is None:
+        """Sweep just the fitted title. The gutter, sort pill and empty space carry no ink."""
+        fitted = self._fitted_layout
+        if fitted is None or self.treeWidget() is None:
             return ()
-        return self.band_spans(self.wave_frame(), tree.line_width(self) // tree.char_width())
+        name, prefix, _, _ = fitted
+        return self.band_spans(self.wave_frame(), len(prefix) + len(name))
 
 
 class ConversationRow(WavingItem, TargetLine, OpensExpandedItem):

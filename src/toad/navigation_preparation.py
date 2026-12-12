@@ -32,10 +32,6 @@ class NavigationRequest(ABC, Generic[ResultT]):
     observed: Observing
     settings_context: SettingsScopeContext = field(default_factory=SettingsScopeContext.global_only, kw_only=True)
 
-    async def prepare(self) -> None:
-        """Acquire the complete scope cut before constructing any configured view."""
-        (await self.observed.access.current_sidebar()).require_snapshot()
-
     @abstractmethod
     def read(self) -> ResultT:
         """Resolve authoritative metadata on a reader thread."""
@@ -270,7 +266,7 @@ class NavigationReader:
             return None
         self.invalidate()
         generation = self._generation
-        await request.prepare()
+        await request.observed.prepare_navigation()
         await self._slots.acquire()
         if self._closed or generation != self._generation:
             self._slots.release()

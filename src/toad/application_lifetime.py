@@ -279,9 +279,10 @@ class ApplicationLifetime:
                     return None
                 return await app.preparation.run_thread(lambda: observed.registry_for(*registry_names))
 
-            snapshot, (all_threads, all_channels) = await asyncio.gather(
+            snapshot, (all_threads, all_channels), _ = await asyncio.gather(
                 read_snapshot(),
                 app.preparation.run_thread(collect_targets),
+                observed.prepare_navigation(),
             )
             if all_threads or all_channels:
                 retired = await app.preparation.run_thread(lambda: observed.core.call(CommsRetiredViewsTool(

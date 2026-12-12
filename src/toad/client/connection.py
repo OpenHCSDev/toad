@@ -860,6 +860,10 @@ class Observing(Observation, ReferencedCore, RegistryReferenceSource, Relationsh
     registry_reads: RegistryReads = field(default_factory=RegistryReads, compare=False)
     answering: ClassVar[type[AnsweringReads]]
 
+    async def prepare_navigation(self) -> None:
+        """A new or restored view needs the observed settings before its first read."""
+        (await self.access.current_sidebar()).require_snapshot()
+
     def registry(self) -> RegistrySnapshot:
         return self.registry_reads.snapshot(self)
 
