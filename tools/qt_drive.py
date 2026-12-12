@@ -1716,6 +1716,12 @@ class ShippedScenario(ActsInOpenConversations, ParticipantSteps):
     # applications change outside state; the conversation views they open are opened directly.
     creates = (NewSessionAction, NewThreadAction, QuitAction, OpenCheckoutAction)
 
+    async def open(self, row, label: str) -> None:
+        """Reveal the history: the first visible paint mounts its composer on Android."""
+        await super().open(row, label)
+        self.app.hide_sidebar()
+        await until(lambda: self.page.composer is not None, f"{label}: composer after revealing history")
+
     def __init__(self, app: QtToadApp, out: Path) -> None:
         super().__init__(app, out)
         self.faults: list[str] = []
@@ -1736,6 +1742,8 @@ class ShippedScenario(ActsInOpenConversations, ParticipantSteps):
         self.report(label)
 
     def close_dialogs(self) -> None:
+        if self.app.bus_switcher.isVisible():
+            self.app.bus_switcher.hide_switcher()
         for dialog in self.app.findChildren(QDialog):
             if dialog.isVisible():
                 dialog.close()

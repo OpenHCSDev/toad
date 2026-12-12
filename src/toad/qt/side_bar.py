@@ -395,9 +395,9 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
                  client: ClientApplication, parent: QWidget) -> None:
         super().__init__(parent)
         self.setWindowFlags(Qt.WindowType.Widget)
-        # `#SidebarPane` is the hook the scheme's sidebar-pane style selects.
         self.setObjectName("SidebarPane")
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        # Native background fill lets Qt skip the conversation behind an opaque drawer.
+        self.setAutoFillBackground(True)
         self._layout = layout
         self._identity = identity
         self._heading = heading
@@ -442,8 +442,12 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
         ink = renderer.theme(self.foreground_colour)
         controls_bg = renderer.theme(SidebarHeaderToneColour)
         controls_border = renderer.theme(SidebarSearchBorderToneColour)
+        palette = self.palette()
+        palette.setColor(self.backgroundRole(), QColor(surface))
+        palette.setColor(self.foregroundRole(), QColor(ink))
+        self.setPalette(palette)
         self.setStyleSheet(
-            f"QWidget#SidebarPane, QWidget#sidebar-content-stack {{"
+            f"QWidget#sidebar-content-stack {{"
             f" background-color: {surface}; color: {ink}; }}"
             f"QWidget#SidebarBarControls {{"
             f" background-color: {controls_bg}; color: {ink};"
