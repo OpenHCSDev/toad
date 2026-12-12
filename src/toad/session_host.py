@@ -5,6 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from asyncio import CancelledError
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Self
 
 from formbridge.forms.declared_fields import DeclaredViews
@@ -22,6 +23,7 @@ from toad.client.session_scope import NoSessionOrigin, SessionOrigin, SessionSco
 from toad.client.session_tracker import SessionTracker
 from toad.client.tab_identity import SessionTabIdentity, TabIdentity, TabNotDrawnHere
 from toad.core.link_context_changed import CoreEventStream
+from toad.file_position import FilePosition
 
 
 class HostedThreadOrigin(ABC):
@@ -178,6 +180,16 @@ class SessionNavigator(SessionCollection[Observing]):
 
     @abstractmethod
     def get(self, mode: str | None) -> SessionProjection[Self, Observing] | None: ...
+
+    @abstractmethod
+    async def preview(self, path: Path, *, position: FilePosition | None = None) -> str:
+        """Open a file preview and return its tab identity."""
+        ...
+
+    @abstractmethod
+    def direct_messages(self, target: str | None = None) -> None:
+        """Open direct messages from the current navigating view."""
+        ...
 
     @abstractmethod
     def tab_menu(self, mode_name: str) -> tuple[MenuEntry, ...]:

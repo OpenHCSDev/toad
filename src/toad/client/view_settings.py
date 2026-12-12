@@ -17,8 +17,8 @@ from functools import cached_property
 from weakref import WeakSet
 
 from agent_comms.registry.agent_settings_wire import AgentSettingsScope, SettingsScopeContext
-from objectstate import ObjectState, ObjectStateRegistry
 
+from toad.client.application import ClientApplication
 from toad.client.menu_entry import MenuEntry
 from toad.client.panel_spec import PanelSpec
 from toad.client.session_scope import SessionScope
@@ -63,6 +63,8 @@ class ViewSettingsOwner(SessionScope):
     metaclass. The view names its scope (`settings_target`); its settings are that scope's
     layer, which the app holds. A changed value reaches the view's open widgets through its
     `settings_widgets` (each `Effect` asks for them by capability)."""
+
+    app: ClientApplication
 
     def view_settings_entries(self, contents) -> tuple:
         """Only an owner of a settings read graph supplies its sidebar editor."""
@@ -176,38 +178,3 @@ class ViewSettingsOwner(SessionScope):
 
     async def _prepare_content(self) -> None:
         """Prepare this view's initial content once navigation has bound it."""
-
-
-class ApplicationSettings:
-    """An application's own ToadSettings lifecycle, inherited by ClientApplication and ThemedApp."""
-
-    _saved_settings: object = None
-
-    @property
-    def saved_settings(self):
-        """The settings holder this launch reads and writes, opened lazily on first access."""
-        if self._saved_settings is None:
-            self._saved_settings = self.open_settings()
-            ObjectStateRegistry.register(self._saved_settings.state)
-        return self._saved_settings
-
-    @saved_settings.setter
-    def saved_settings(self, value) -> None:
-        if self._saved_settings is value:
-            return
-        self._saved_settings = value
-        ObjectStateRegistry.register(value.state)
-
-    @abstractmethod
-    def open_settings(self):
-        """Build the initial SavedSettings for this application."""
-
-    @property
-    def settings(self):
-        """The settings in use, to read from; `saved_settings` changes and saves them."""
-        return self.saved_settings.current
-
-    @property
-    def configuration_state(self) -> ObjectState:
-        """The ObjectState backing `settings`; SettingsReader widgets resolve to this."""
-        return self.saved_settings.state

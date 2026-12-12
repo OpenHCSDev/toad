@@ -250,7 +250,7 @@ class ReadyContent(PreparableContent):
         access = app.coordination_access
         identity = screen.thread_identity
         project = screen.project_path
-        source_root = identity.wire_root()
+        source_root = identity.read_root(access)
 
         def acknowledge(cursor) -> None:
             access.observing(source_root).mark_thread_read(identity, project, cursor)
