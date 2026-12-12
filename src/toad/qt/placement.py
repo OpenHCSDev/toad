@@ -39,6 +39,7 @@ from toad.client.session_tracker import SidebarState
 from toad.client.sidebar_filter import SidebarFilter
 from toad.client.sidebar_panels import ActionPropertiesPanel, SettingsPanelMeta, ViewActionsPanel
 from toad.qt.command_form import QtCommandForm
+from toad.qt.core_events import QtCoreObserver
 from toad.qt.menu import QtMenuRow, platform_input
 from toad.qt.metrics import delete_layout_widgets
 from toad.qt.sidebar_panel import QtPanelEntry, QtPanelMenu, QtSidebarShell
@@ -108,7 +109,7 @@ class QtActionProperties(ActionPropertiesPanel, QtCommandForm):
             self.open_draft()
 
 
-class QtViewActions(ViewActionsPanel, QScrollArea, metaclass=PyQtWidgetMeta):
+class QtViewActions(ViewActionsPanel, QtCoreObserver, QScrollArea, metaclass=PyQtWidgetMeta):
     """The viewed object's right-click options inside the view settings bar, reusing
     `QtMenuRow` so every action renders and activates identically to right-click."""
 
@@ -120,6 +121,7 @@ class QtViewActions(ViewActionsPanel, QScrollArea, metaclass=PyQtWidgetMeta):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.input_modality = platform_input()
         self._view = view
+        self.app = view.app
         self._renderer = renderer
         self._load_task: asyncio.Task | None = None
         self._rows = QWidget(self)
@@ -130,6 +132,7 @@ class QtViewActions(ViewActionsPanel, QScrollArea, metaclass=PyQtWidgetMeta):
         self._layout.addStretch(1)
         self.setWidget(self._rows)
         renderer.themed(self, self.paint_colours)
+        self.observe_actions(view)
 
     def paint_colours(self) -> None:
         hover = self._renderer.theme(FloatHoverToneColour)
@@ -144,9 +147,9 @@ class QtViewActions(ViewActionsPanel, QScrollArea, metaclass=PyQtWidgetMeta):
 
     def showEvent(self, event) -> None:  # type: ignore[override]
         super().showEvent(event)
-        self.refresh()
+        self.refresh_actions()
 
-    def refresh(self) -> None:
+    def refresh_actions(self) -> None:
         """Reopening or updating the viewed object reads fresh action defaults."""
         self.finish()
         self._load_task = asyncio.ensure_future(self.refresh_entries())
@@ -178,6 +181,7 @@ class QtViewActions(ViewActionsPanel, QScrollArea, metaclass=PyQtWidgetMeta):
             self._load_task.cancel()
 
     def release_page(self) -> None:
+        self.close_core_events()
         self.finish()
         self.deleteLater()
 
@@ -253,7 +257,7 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
             self.menu.show_entries(entries)
         else:
             for actions in self.menu.findChildren(QtViewActions):
-                actions.refresh()
+                actions.refresh_actions()
         self.refresh_actions()
 
     def refresh_actions(self) -> None:
