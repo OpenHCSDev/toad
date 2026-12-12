@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: toolchain <toolchain@localhost>
+Date: Sat, 12 Dec 2026 10:05:00 +0000
+Subject: [PATCH] QFontEngine: preserve sbix bitmap line metrics
+
+Treat sbix as embedded bitmap data, alongside EBLC, CBLC and bdat. A
+FreeType bitmap face reports its selected strike's pixels-per-em from
+emSquareSize(), not the head table's design units. Applying the hhea/OS2
+font-unit metrics against that value inflates the line; the FreeType
+engine then applies its bitmap scale factor to those wrong metrics.
+
+The captured Android Noto Color Emoji has head unitsPerEm 2048 while
+its selected bitmap face reports 41. At 12px, the overridden ascent is
+139.03125px instead of the native 9.515625px. The same-text conversation
+control grows from 68px to 227px on adding a supported eyes glyph.
+Bypassing the OpenType override restores 68px with the glyph retained.
+
+Preserve the strike metrics for sbix fonts through the existing bitmap
+guard, without changing other fonts or setting a global metrics policy.
+---
+ src/gui/text/qfontengine.cpp | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/src/gui/text/qfontengine.cpp b/src/gui/text/qfontengine.cpp
+--- a/src/gui/text/qfontengine.cpp
++++ b/src/gui/text/qfontengine.cpp
+@@ -426,5 +426,6 @@ void QFontEngine::initializeHeightMetrics() const
+     bool hasEmbeddedBitmaps =
+             !getSfntTable(QFont::Tag("EBLC").value()).isEmpty()
+             || !getSfntTable(QFont::Tag("CBLC").value()).isEmpty()
+-            || !getSfntTable(QFont::Tag("bdat").value()).isEmpty();
++            || !getSfntTable(QFont::Tag("bdat").value()).isEmpty()
++            || !getSfntTable(QFont::Tag("sbix").value()).isEmpty();
+ 
