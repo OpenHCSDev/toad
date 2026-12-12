@@ -33,7 +33,7 @@ class MessageSurfaceReader(BoundedSurfaceViewport, SettingsReading):
         super().__init__(*args)
 
     @property
-    def app(self):
+    def app(self) -> ClientApplication:
         return self.configuration_scope.app
 
     @property
@@ -56,7 +56,7 @@ class MessageRunOutputReader(TerminalOutputReader, MessageSurfaceReader):
         super().retire()
 
 
-class MessageTeamBoardReader(CoreObserverDispatch, CoordinationReading):
+class MessageTeamBoardReader(CoreObserverDispatch, CoordinationReading, MessageSurfaceReader):
     """Follow the selected Core board on the borrowed reader lifetime."""
 
     surface: TeamBoardCutSurface

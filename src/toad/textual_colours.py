@@ -98,7 +98,7 @@ from toad.client.theme_tones import (
     SidebarToggleToneColour,
     TabHoverToneColour,
 )
-from toad.client.view_settings import ApplicationSettings
+from toad.client.application_settings import ApplicationSettings
 from toad.preferences import SavedSettings
 from toad.render_tasks import TextEffectRenderTask
 from toad.widgets.rich_line_renderer import (
