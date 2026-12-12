@@ -1,0 +1,40 @@
+from __future__ import annotations
+
+from abc import abstractmethod
+
+from objectstate import ObjectState, ObjectStateRegistry
+
+
+class ApplicationSettings:
+    """An application's own ToadSettings lifecycle, inherited by ClientApplication and ThemedApp."""
+
+    _saved_settings: object = None
+
+    @property
+    def saved_settings(self):
+        """The settings holder this launch reads and writes, opened lazily on first access."""
+        if self._saved_settings is None:
+            self._saved_settings = self.open_settings()
+            ObjectStateRegistry.register(self._saved_settings.state)
+        return self._saved_settings
+
+    @saved_settings.setter
+    def saved_settings(self, value) -> None:
+        if self._saved_settings is value:
+            return
+        self._saved_settings = value
+        ObjectStateRegistry.register(value.state)
+
+    @abstractmethod
+    def open_settings(self):
+        """Build the initial SavedSettings for this application."""
+
+    @property
+    def settings(self):
+        """The settings in use, to read from; `saved_settings` changes and saves them."""
+        return self.saved_settings.current
+
+    @property
+    def configuration_state(self) -> ObjectState:
+        """The ObjectState backing `settings`; SettingsReader widgets resolve to this."""
+        return self.saved_settings.state
