@@ -21,12 +21,15 @@ from abc import abstractmethod
 from typing import ClassVar
 
 from metaclass_registry import AbstractHooksMeta
+from metaclass_registry.mro_dispatch import handles
 from toad.client.panel_spec import PanelSpec
 from ui_theme.scheme import ForegroundColour, SidebarToneColour, ThemeColour
 
 from toad.client.lazy_pages import LazyPages
 from toad.client.menu_entry import MenuEntry, MenuRowDisplay
 from toad.client.session_tracker import SidebarState
+from toad.client.subscribers import CoreObserverDispatch
+from toad.core.events import CoordinationObserved, OpenTabsChanged
 from toad.thread_actions import ThreadAction
 
 
@@ -154,13 +157,27 @@ class ActionPropertiesPanel:
         """The native pane reads Core again after discarding this draft."""
 
 
-class ViewActionsPanel(MenuRowDisplay):
+class ViewActionsPanel(CoreObserverDispatch, MenuRowDisplay):
     """The viewed object's right-click options as a settings-pane entry: Textual's
     `ViewActions` and Qt's `QtViewActions` both inherit this and render the exact
     menu the workspace also supplies to the viewed tab."""
 
     panel_spec: ClassVar[PanelSpec] = PanelSpec(title="Actions", flex=True, id="view-actions")
     panel_identity: ClassVar[object] = "view-actions"
+
+    def observe_actions(self, view) -> None:
+        """Follow both saved thread changes and local workspace changes."""
+        self.observe_core(view.app.coordination_access.events)
+        self.observe_core(view.app.events)
+
+    @handles(CoordinationObserved, OpenTabsChanged)
+    def actions_changed(self, event: CoordinationObserved | OpenTabsChanged) -> None:
+        self.refresh_actions()
+
+    @abstractmethod
+    def refresh_actions(self) -> None:
+        """Re-read the viewed object's menu inside the native frontend."""
+        raise NotImplementedError
 
     async def menu_entries_for(self, view) -> tuple[MenuEntry, ...]:
         """Bind the settings-bar entry to the same viewed tab as its context menu."""

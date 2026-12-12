@@ -95,16 +95,15 @@ class ViewActions(ViewActionsPanel, CoreEventReceiver, FillHeight, SidebarPanelW
 
     @on(events.Mount)
     def follow_actions(self) -> None:
-        self.observe_core(self.app.coordination_access.events)
-        self.load_actions()
+        self.observe_actions(self.view)
+        self.refresh_actions()
 
-    @handles(CoordinationObserved)
-    def load_actions(self) -> None:
+    def refresh_actions(self) -> None:
         self.run_worker(self._refresh(), group="view-actions", exclusive=True)
 
     def sidebar_visibility_changed(self) -> None:
         if self.is_mounted:
-            self.load_actions()
+            self.refresh_actions()
 
     async def _refresh(self) -> None:
         entries = await self.menu_entries_for(self.view)

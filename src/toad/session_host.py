@@ -65,7 +65,9 @@ class WorkspaceViews(metaclass=AbstractHooksMeta):
 
     async def menu_entries(self, identity: str) -> tuple[MenuEntry, ...]:
         """The viewed subject's actions and its current tab navigation, for every frontend."""
-        view = self.require(identity)
+        view = self.views.get(identity)
+        if view is None:
+            raise CancelledError("The viewed tab retired before its menu was read")
         entries = await view.view_menu_entries()
         if self.views.get(identity) is not view:
             raise CancelledError("The viewed tab retired while its menu was being read")
