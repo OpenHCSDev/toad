@@ -117,7 +117,7 @@ class ObjectSettingField(DeclaredField):
 
     @property
     def overridden(self) -> bool:
-        return self.allows_override and self.edit_state.parameters[self.path.value] is not None
+        return self.allows_override and self.state.edit_state.parameters[self.path.value] is not None
 
     def marked(self, changed: bool) -> bool:
         return self.state.is_field_marked(self.path.value, changed)
