@@ -6,11 +6,13 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from html import escape
 
 from markdown_it import MarkdownIt
 from metaclass_registry.mro_dispatch import handles
-from pygments.lexers import get_lexer_by_name
+from pygments.lexer import Lexer
+from pygments.lexers import find_lexer_class_by_name
 from pygments.token import _TokenType
 from pygments.util import ClassNotFound
 from PySide6.QtWidgets import QWidget
@@ -51,7 +53,16 @@ from toad.patch import (
     PatchCell,
     PatchRowPainter,
     PatchRows,
+    PlainLexer,
 )
+
+
+@lru_cache(maxsize=128)
+def _lexer_class_by_name(language: str) -> type[Lexer | PlainLexer]:
+    try:
+        return find_lexer_class_by_name(language)
+    except ClassNotFound:
+        return PlainLexer
 
 
 class QtLinkMarkup(LinkPresentation[tuple[str, str]]):
@@ -91,6 +102,7 @@ class QtLineRenderer(LineBlockPainter[str]):
         # Toad draws code in the terminal palette through Rich's ANSI syntax theme.
         self.syntax = ANSI_DARK if scheme.dark else ANSI_LIGHT
         self._token_attrs: dict[_TokenType, tuple[str | None, bool, bool, bool]] = {}
+        self._patch_backgrounds: dict[type[LineRole], str] = {}
 
     def follow(self, scheme: ColourScheme, diff: DiffSettings) -> None:
         """Draw under this scheme with these diff settings from now on (`ui.theme`, `diff`).
@@ -152,6 +164,7 @@ class QtLineRenderer(LineBlockPainter[str]):
         view.terminal = self.terminal
         view.syntax = self.syntax
         view._token_attrs = self._token_attrs
+        view._patch_backgrounds = self._patch_backgrounds
         view.width = max(1, width)
         view.summary_fit = summary_fit
         return view
@@ -218,15 +231,16 @@ class QtLineRenderer(LineBlockPainter[str]):
         spans = self.code_spans(code, language)
         return f"<pre>{spans}</pre>" if spans else ""
 
-    def code_spans(self, code: str, language: str) -> str:
-        """Code in its language's colours; "" when the language is unknown."""
-        try:
-            lexer = get_lexer_by_name(language, stripnl=False, ensurenl=False)
-        except ClassNotFound:
-            return ""
+    def code_tokens(self, code: str, lexer: Lexer | PlainLexer) -> str:
+        """Code in its language's colours through a render-local lexer."""
         return self._merged_runs(
             (self._token_style_attrs(token), text) for token, text in lexer.get_tokens(code)
         )
+
+    def code_spans(self, code: str, language: str) -> str:
+        """Code in its language's colours; "" when the language is unknown."""
+        lexer = _lexer_class_by_name(language.lower())(stripnl=False, ensurenl=False)
+        return self.code_tokens(code, lexer)
 
     def colour(self, role: type[LineRole]) -> str:
         return self.theme(role.colour)
@@ -346,13 +360,19 @@ class QtLineRenderer(LineBlockPainter[str]):
         rows = self.diff.view.rows_at(self.width, required)
         return QtPatchPainter(self, block).table(rows)
 
-    def patch_line(self, gutter: str, code: str, role: type[LineRole], language: str) -> str:
+    def _patch_background(self, role: type[LineRole]) -> str:
+        try:
+            return self._patch_backgrounds[role]
+        except KeyError:
+            rgb = role.colour.rgb(self.scheme)
+            background = f"rgba({rgb.red},{rgb.green},{rgb.blue},{role.background_tint:.2f})"
+            self._patch_backgrounds[role] = background
+            return background
+
+    def patch_line(self, gutter: str, code: str, role: type[LineRole], lexer: Lexer | PlainLexer) -> str:
         """One diff row on its role's tint, its code in its language's colours."""
-        colour = self.colour(role).lstrip("#")
-        red, green, blue = (int(colour[index:index + 2], 16) for index in (0, 2, 4))
-        background = f"rgba({red},{green},{blue},{role.background_tint:.2f})"
-        return (f'<span style="background-color:{background}">{self.styled(gutter, role.gutter())}'
-                f'{self.code_spans(code, language) or self.styled(code, role)}</span>\n')
+        return (f'<span style="background-color:{self._patch_background(role)}">{self.styled(gutter, role.gutter())}'
+                f'{self.code_tokens(code, lexer) or self.styled(code, role)}</span>\n')
 
     @handles(RichTextBody)
     def rich_text(self, block: RichTextBody) -> str:
@@ -368,6 +388,7 @@ class QtPatchPainter(PatchRowPainter[str]):
 
     def __init__(self, renderer: QtLineRenderer, patch: Patch) -> None:
         self.renderer, self.patch = renderer, patch
+        self.lexer = patch.lexer_class()(stripnl=False, ensurenl=False)
 
     def table(self, rows: PatchRows) -> str:
         white_space = self.renderer.diff.wrap.css_white_space
@@ -388,7 +409,7 @@ class QtPatchPainter(PatchRowPainter[str]):
     @handles(PatchCell)
     def line(self, cell: PatchCell, prefix: str) -> str:
         gutter = prefix + self.renderer.diff.marks.prefix(cell.role)
-        return self.renderer.patch_line(gutter, cell.selected().expandtabs(4), cell.role, self.patch.language)
+        return self.renderer.patch_line(gutter, cell.selected().expandtabs(4), cell.role, self.lexer)
 
     @handles(NoPatchCell)
     def absent(self, cell: NoPatchCell, prefix: str) -> str:

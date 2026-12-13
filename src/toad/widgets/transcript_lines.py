@@ -40,6 +40,7 @@ from toad.client.line_blocks import (
     BlockPreparation,
     Body,
     LineBlock,
+    LineRole,
     NoBar,
     SpanColumns,
     Spans,
@@ -48,7 +49,7 @@ from toad.client.line_blocks import (
 from toad.markdown_links import LinkContext
 from toad.markdown_preparation import MarkdownStyleConsole
 from toad.message_rows import WireBody
-from toad.patch import Patch
+from toad.patch import Patch, PatchCell, StyledPatchCell
 from toad.render_backend import ReusableRenderTask
 
 
@@ -87,6 +88,12 @@ class JoinedLines(Lines):
 class StyledPatch(Patch, PreparedBlock):
     before_text: dict[int, Text] = field()
     after_text: dict[int, Text] = field()
+
+    def before_cell(self, index: int, role: type[LineRole] = TextRole) -> PatchCell:
+        return StyledPatchCell(index + 1, self.before[index], role, styled=self.before_text[index])
+
+    def after_cell(self, index: int, role: type[LineRole] = TextRole) -> PatchCell:
+        return StyledPatchCell(index + 1, self.after[index], role, styled=self.after_text[index])
 
 
 @dataclass(frozen=True)
