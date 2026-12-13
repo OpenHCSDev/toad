@@ -51,6 +51,16 @@ from toad.setting_declarations import SectionDrawing, SectionPart
 from toad.sourced_state import SourcedState
 
 
+class ConfiguredRuleSourcesPreview:
+    """The read-only configured-file preview inside Core's settings, not an editable form."""
+
+    @abstractmethod
+    def set_preview_visible(self, visible: bool) -> None: ...
+
+    def show_for_filter(self, panel: SettingsPanel, term: str) -> None:
+        self.set_preview_visible(panel.rule_sources_match(term))
+
+
 @dataclass(frozen=True)
 class SettingsSection:
     """One group of the settings tree as the page shows it: its title and its forms."""

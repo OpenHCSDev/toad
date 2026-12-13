@@ -6,7 +6,8 @@ rather than resetting each time.
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from abc import abstractmethod
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import ClassVar
 
@@ -22,6 +23,7 @@ from agent_comms.registry.relationships import (
     CommsRelationshipSnapshot,
 )
 from agent_comms.registry.thread_views import ThreadView
+from agent_comms.ui_model.sidebar import ThreadRowModel
 
 from toad.client.menu_entry import MenuEntry
 from toad.client.panel_source import PanelSource
@@ -41,6 +43,26 @@ class ShadowEligibility(RelationshipEntryPresenter[bool]):
 
     def unavailable(self, entry: UnavailableEntry) -> bool:
         return False
+
+
+class RelationshipEntryModelPresenter[T](RelationshipEntryPresenter[T]):
+    """Resolve a relationship entry's live thread model when the sidebar holds the same incarnation."""
+
+    @abstractmethod
+    def thread_rows(self) -> Mapping[str, ThreadRowModel]: ...
+
+    @abstractmethod
+    def person_with_model(self, entry: PersonEntry, model: ThreadRowModel) -> T: ...
+
+    @abstractmethod
+    def person_without_model(self, entry: PersonEntry, person: ThreadView) -> T: ...
+
+    def person(self, entry: PersonEntry, person: ThreadView) -> T:
+        rows = self.thread_rows()
+        name = person.thread.name
+        if name in rows and rows[name].incarnation == person.thread.incarnation:
+            return self.person_with_model(entry, rows[name])
+        return self.person_without_model(entry, person)
 
 
 @dataclass(frozen=True)

@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from agent_comms.registry.relationship_store import (
     NamedEntry,
     PersonEntry,
-    RelationshipEntryPresenter,
     UnavailableEntry,
 )
 from agent_comms.registry.thread_views import ThreadView
@@ -85,7 +84,11 @@ class RelationshipRowPresentation(WorkerGroup):
     exclusive = True
 
 
-from toad.client.relationship_tree_state import RelationshipPanel, RelationshipTreeState  # noqa: E402
+from toad.client.relationship_tree_state import (  # noqa: E402
+    RelationshipEntryModelPresenter,
+    RelationshipPanel,
+    RelationshipTreeState,
+)
 
 
 class RelationshipSort(RelationshipOrder, SortControl[ThreadSort]):
@@ -134,19 +137,22 @@ class CopyIdentityAction(ViewAction):
 
 
 @dataclass(frozen=True)
-class RowPresentation(RelationshipEntryPresenter[None]):
+class RowPresentation(RelationshipEntryModelPresenter[None]):
     """How one Textual relationship row shows each kind of entry."""
 
     row: RelationshipRow
     changed: bool
     threads: Mapping[str, ThreadRowModel]
 
-    def person(self, entry: PersonEntry, person: ThreadView) -> None:
-        name = person.thread.name
-        if name in self.threads and self.threads[name].incarnation == person.thread.incarnation:
-            RelationshipRowPresentation.cancel_all(self.row)
-            self.row._show_person(entry, self.threads[name])
-        elif self.changed:
+    def thread_rows(self) -> Mapping[str, ThreadRowModel]:
+        return self.threads
+
+    def person_with_model(self, entry: PersonEntry, model: ThreadRowModel) -> None:
+        RelationshipRowPresentation.cancel_all(self.row)
+        self.row._show_person(entry, model)
+
+    def person_without_model(self, entry: PersonEntry, person: ThreadView) -> None:
+        if self.changed:
             RelationshipRowPresentation.run_on(self.row, self.row._present_person(entry, person))
 
     def named(self, entry: NamedEntry) -> None:

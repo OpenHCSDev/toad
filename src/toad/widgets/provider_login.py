@@ -1,7 +1,6 @@
 """Core-hosted login in Textual's existing styled terminal surface."""
 from __future__ import annotations
 
-import asyncio
 from pathlib import Path
 
 from textual import on
@@ -11,7 +10,7 @@ from textual.events import Unmount
 from textual.screen import ModalScreen
 from textual.widgets import Button
 
-from toad.client.provider_login import ProviderLoginTerminalView
+from toad.client.provider_login import ProviderLoginModal, ProviderLoginTerminalView
 from toad.terminal_execution import TerminalOutput
 from toad.widgets.terminal_panel import TerminalPanel
 
@@ -29,8 +28,11 @@ class ProviderLoginTerminal(ProviderLoginTerminalView, TerminalPanel):
         super().__init__(checkout)
         self.init_provider_login(execution)
 
+    def focus_terminal_surface(self) -> None:
+        self.screen_view.focus()
 
-class ProviderLoginScreen(ModalScreen[None]):
+
+class ProviderLoginScreen(ProviderLoginModal, ModalScreen[None]):
     """Keep the original hosted session until completion or explicit dismissal."""
 
     DEFAULT_CSS = """
@@ -48,8 +50,8 @@ class ProviderLoginScreen(ModalScreen[None]):
 
     def __init__(self, checkout: Path, execution: TerminalOutput) -> None:
         super().__init__()
+        self.init_login_modal()
         self.terminal = ProviderLoginTerminal(checkout, execution)
-        self._running: asyncio.Task | None = None
 
     def compose(self) -> ComposeResult:
         with Vertical(id="provider-login-dialog"):
@@ -58,20 +60,16 @@ class ProviderLoginScreen(ModalScreen[None]):
 
     @on(Button.Pressed, "#provider-login-back")
     @on(Unmount)
-    def _dismissed(self) -> None:
-        if self._running is not None:
-            self._running.cancel()
+    def _on_login_dismissed(self) -> None:
+        self._dismissed()
+
+    async def open_login_modal(self) -> None:
+        await self._login_app.push_screen(self)
+
+    def close_login_modal(self) -> None:
+        if self.is_mounted:
+            self.dismiss()
 
     async def run(self, app) -> int:
-        self._running = asyncio.current_task()
-        try:
-            await app.push_screen(self)
-            await self.terminal.start_shell()
-            self.terminal.screen_view.focus()
-            outcome = await self.terminal.execution.wait()
-            return outcome.return_code
-        finally:
-            self._running = None
-            await self.terminal.close_shell()
-            if self.is_mounted:
-                self.dismiss()
+        self._login_app = app
+        return await self.run_login_modal()

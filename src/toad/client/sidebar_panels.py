@@ -41,6 +41,15 @@ class SettingsPanelMeta:
     panel_identity: ClassVar[object] = "settings"
 
 
+class SidebarPanelPage[Entry]:
+    """A retained sidebar panel page owned by a `PanelMenuModel`."""
+
+    panel_entry: Entry
+
+    def init_panel_page(self, entry: Entry) -> None:
+        self.panel_entry = entry
+
+
 class PanelEntries[Entry]:
     """The declared panel behind a frontend's entry."""
 
@@ -48,7 +57,7 @@ class PanelEntries[Entry]:
     def entry_panel(self, entry: Entry) -> PanelSpec: ...
 
 
-class PanelMenuModel[Entry, Page](PanelEntries[Entry], LazyPages[Entry, Page]):
+class PanelMenuModel[Entry, Page: SidebarPanelPage](PanelEntries[Entry], LazyPages[Entry, Page]):
     """A sidebar whose panels are shown one at a time, picked from a list: Textual's
     `PanelMenu` and Qt's `QtPanelMenu` both inherit this. The entries come from the viewed
     object in its order; the pick opens on the entry the sidebar's `SidebarState` last
@@ -58,7 +67,7 @@ class PanelMenuModel[Entry, Page](PanelEntries[Entry], LazyPages[Entry, Page]):
     navigation: SidebarState
 
     @abstractmethod
-    def realize_page(self, entry: Entry):
+    def realize_page(self, entry: Entry) -> Page:
         """Build this entry's page: its header controls over its panel."""
 
     @abstractmethod

@@ -12,7 +12,11 @@ from textual.geometry import Region
 from textual.widget import Widget
 from textual.widgets import Input, OptionList, Static
 from toad.client.session_settings import SessionSettingsPanel
-from toad.client.settings_panel import SettingsPanel, SettingsSection as DeclaredSettingsSection
+from toad.client.settings_panel import (
+    ConfiguredRuleSourcesPreview,
+    SettingsPanel,
+    SettingsSection as DeclaredSettingsSection,
+)
 from toad.core.events import ConfigurationChanged, CoordinationObserved
 from toad.core_event_carrier import CoreEventReceiver
 from toad.forms.form_view import ValueView
@@ -157,8 +161,11 @@ class SettingsSection(SideBarCollapsible):
             self._filtering = False
 
 
-class ConfiguredRuleSources(Static):
+class ConfiguredRuleSources(ConfiguredRuleSourcesPreview, Static):
     """The read-only configured-file preview inside Core's settings, not an editable form."""
+
+    def set_preview_visible(self, visible: bool) -> None:
+        self.display = visible
 
 
 class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
@@ -274,7 +281,7 @@ class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
         ]
         self._forms.extend(forms)
         sources = ConfiguredRuleSources(self.rule_sources_text, markup=False)
-        sources.display = self.rule_sources_match(self.filter_term)
+        sources.show_for_filter(self, self.filter_term)
         return (*forms, sources), forms
 
     def sections_drawn(self) -> None:
@@ -296,7 +303,7 @@ class SettingsProperties(SettingsPanel, FillHeight, SidebarPanelWidget):
             form_term = "" if title_matched else term
             matched = self.section_matches(section, form_term)
             for sources in widget.query(ConfiguredRuleSources):
-                sources.display = self.rule_sources_match(form_term)
+                sources.show_for_filter(self, form_term)
             for form in section_forms:
                 form.filter(form_term)
                 if term and any(part.display for part in form.parts):

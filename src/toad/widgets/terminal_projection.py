@@ -4,26 +4,31 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from live_surfaces.projection import SurfaceRepaint
 from live_surfaces.terminal.ansi import TerminalDamage
 from textual.geometry import Region, Size
+from toad.client.terminal_panel import ClippedViewportRepaint
 
 
 @dataclass(frozen=True)
-class ViewportRepaint(SurfaceRepaint):
+class ViewportRepaint(ClippedViewportRepaint):
     projection: TerminalStateProjection
     scroll_y: int
     height: int
     width: int
 
+    @property
+    def first_row(self) -> int:
+        return self.scroll_y
+
+    @property
+    def visible_row_count(self) -> int:
+        return self.height
+
     def repaint_all(self) -> None:
         self.projection.refresh()
 
-    def repaint_rows(self, start: int, stop: int) -> None:
-        top = max(start, self.scroll_y)
-        bottom = min(stop, self.scroll_y + self.height)
-        if top < bottom:
-            self.projection.refresh(Region(0, top - self.scroll_y, self.width, bottom - top))
+    def repaint_visible(self, offset: int, count: int) -> None:
+        self.projection.refresh(Region(0, offset, self.width, count))
 
 
 class TerminalStateProjection:
