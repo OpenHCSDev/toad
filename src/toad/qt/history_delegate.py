@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 from math import ceil, floor
 from time import monotonic
 
@@ -352,7 +351,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
             if shown in self._prepared:
                 return self.laid_out(shown, font, width, self._prepared[shown])
             return None
-        if self.prepare_inline(fragment, font, width, key=key):
+        if self.ensure_inline_prepared(fragment, font, width, key=key):
             return self.laid_out(key, font, width, self._prepared[key])
         formatting = self.keyed_formatting(key, fragment.row_text, self.row_preparation(fragment, font, width))
         if formatting.final:
@@ -441,7 +440,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
             cell, _line = self._font_metrics(font)
             cols = max(1, int((width - 8) / cell))
             html = header.inline_html(self.renderer.at_width(cols))
-            self._row_prepared(key, RenderedRow(html, (), ()))
+            self._store_standalone_prepared(key, RenderedRow(html, (), ()))
             prepared = self._prepared.get(key)
         if prepared is not None:
             self._prepared.move_to_end(key)
@@ -456,7 +455,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         if key in self._prepared:
             self._prepared.move_to_end(key)
             return self._prepared[key]
-        if self.prepare_inline(fragment, font, width, key=key):
+        if self.ensure_inline_prepared(fragment, font, width, key=key):
             return self._prepared[key]
         formatting = self.keyed_formatting(key, fragment.row_text, self.row_preparation(fragment, font, width))
         if not formatting.final:
@@ -467,11 +466,32 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
 
     @staticmethod
     def row_identity(key):
-        """Which drawn row a preparation key is for, whatever look: the fragment, links, font
-        and width, without how it is shown. A collapsed row and the same row expanded are two
-        rows: neither stands in for the other, whose height it does not fill."""
-        (fragment_key, shown, _revision), *drawn = key
-        return fragment_key, shown.collapsed, *drawn
+        """Which drawn row a preparation key is for, across widths and looks: the fragment,
+        collapsed state, links, and font. Keeping width out of identity lets width changes
+        recompose non-diff rows inline and keeps diff rows showing rich text while resizing."""
+        (fragment_key, shown, _revision), links_revision, family, size, _width = key
+        return fragment_key, shown.collapsed, links_revision, family, size
+
+    def _store_standalone_prepared(self, key, prepared: RenderedRow) -> None:
+        self._pending.discard(key)
+        self._prepared[key] = prepared
+        self._prepared.move_to_end(key)
+        if len(self._prepared) > self.MAX_PREPARED_ROWS:
+            evicted, _ = self._prepared.popitem(last=False)
+            self._drop_key_metrics(evicted)
+
+    def _store_inline_prepared(self, key, rendered: RenderedRow) -> None:
+        """Record an inline-prepared or width-recomposed row directly without invalidating
+        active row sizes or arming a redundant `_viewport_update_timer` mid-layout."""
+        self._store_standalone_prepared(key, rendered)
+        self.last_shown[self.row_identity(key)] = key
+        _shown, *look = key
+        for header, html in rendered.pinned:
+            alone = self.header_shown(header), *look
+            if alone not in self._prepared:
+                self._store_standalone_prepared(alone, RenderedRow(html, (), ()))
+        if len(self.last_shown) > 2 * self.MAX_PREPARED_ROWS:
+            self.last_shown = {row: shown for row, shown in self.last_shown.items() if shown in self._prepared}
 
     def _row_prepared(self, key, prepared: RenderedRow) -> None:
         super()._row_prepared(key, prepared)
@@ -481,12 +501,60 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
             for header, html in prepared.pinned:
                 alone = self.header_shown(header), *look
                 if alone not in self._prepared:
-                    super()._row_prepared(alone, RenderedRow(html, (), ()))
+                    self._store_standalone_prepared(alone, RenderedRow(html, (), ()))
         if len(self.last_shown) > 2 * self.MAX_PREPARED_ROWS:
             self.last_shown = {row: shown for row, shown in self.last_shown.items() if shown in self._prepared}
 
     def is_prepared(self, key) -> bool:
         return key in self._prepared
+
+    def ensure_inline_prepared(
+        self, fragment: HistoryFragment, font: QFont, width: int, *, key=None,
+    ) -> bool:
+        """Satisfy `key` in-process either by width-recomposing an already-prepared row
+        (zero Markdown/Pygments/worker work) or by rendering an all-inline row directly."""
+        return (
+            self.recompose_for_width(fragment, font, width, key=key)
+            or self.prepare_inline(fragment, font, width, key=key)
+        )
+
+    def _can_prepare_inline(self, fragment: HistoryFragment, width: int) -> bool:
+        if self._stopped or width <= 0:
+            return False
+        return fragment.has_blocks
+
+    def recompose_for_width(
+        self, fragment: HistoryFragment, font: QFont, width: int, *, key=None,
+    ) -> bool:
+        """Recompose an already-prepared row at a new `width` in-process by reusing
+        width-independent block HTML (Markdown, code, text) and re-rendering only
+        width-sensitive inline blocks (`Divider`, `Summary`)."""
+        if not self._can_prepare_inline(fragment, width):
+            return False
+        key = self.fragment_key(fragment, font, width) if key is None else key
+        if key in self._prepared:
+            return True
+        prev_key = self.last_shown.get(self.row_identity(key))
+        if prev_key is None or prev_key[:-1] != key[:-1]:
+            return False
+        prev = self._prepared.get(prev_key)
+        if prev is None or not prev.blocks_html:
+            return False
+        blocks = tuple(fragment.line_blocks)
+        if not blocks:
+            return False
+        trailing = 0 if fragment.shown.collapsed else len(fragment.trailing(fragment.shown))
+        recomposed = prev.recompose_for_width(
+            blocks,
+            self.renderer_at_width(font, width),
+            headed=fragment.header_blocks + 1,
+            pinned=fragment.pinned_dividers,
+            trailing=trailing,
+        )
+        if recomposed is None:
+            return False
+        self._store_inline_prepared(key, recomposed)
+        return True
 
     def prepare_inline(
         self, fragment: HistoryFragment, font: QFont, width: int, *, key=None,
@@ -495,7 +563,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         1-line summary or collapsed tool call) immediately using the already-warm
         `self.renderer` so it lays out in one frame (< 1 ms) without a RenderProcessPool
         round-trip."""
-        if self._stopped or width <= 0 or not fragment.has_blocks:
+        if not self._can_prepare_inline(fragment, width):
             return False
         blocks = tuple(fragment.line_blocks)
         if not blocks:
@@ -510,24 +578,17 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
             if block_html is None:
                 return False
             rendered_blocks.append(block_html)
-        headed = fragment.header_blocks + 1
-        pinned = fragment.pinned_dividers
         trailing = 0 if fragment.shown.collapsed else len(fragment.trailing(fragment.shown))
-        per_block = tuple(rendered_blocks)
-        full_html = "".join(per_block)
-        prefix_html = (
-            "".join(per_block[:len(per_block) - trailing])
-            if 0 < trailing <= len(per_block)
-            else full_html
-        )
-        rendered = RenderedRow(
-            full_html,
-            per_block[:headed],
-            tuple((header, header.inline_html(inline_renderer)) for header in pinned),
-            prefix_html,
+        rendered = RenderedRow.from_blocks(
+            blocks,
+            tuple(rendered_blocks),
+            lambda header: header.inline_html(inline_renderer),
+            headed=fragment.header_blocks + 1,
+            pinned=fragment.pinned_dividers,
+            trailing=trailing,
         ).with_surfaces(fragment.surfaces)
-        self._row_prepared(key, rendered)
-        return key in self._prepared
+        self._store_inline_prepared(key, rendered)
+        return True
 
     def prepare_status_update(
         self, fragment: HistoryFragment, previous_shown: Shown, font: QFont, width: int, row: int,
@@ -535,7 +596,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         """Update a height-preserving notification status inline by reusing the cached body HTML
         (`prefix_html`) and rendering only the 1-line clipped `Summary` block — zero worker
         round-trip, zero re-layout, and immediate eviction of superseded `Checking` tiles."""
-        if self._stopped or width <= 0 or not fragment.has_blocks:
+        if not self._can_prepare_inline(fragment, width):
             return False
         old_key = self.drawn_key((fragment.key, previous_shown, fragment.revision), font, width)
         new_key = self.fragment_key(fragment, font, width)
@@ -555,7 +616,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
                 return False
             trailing_parts.append(block_html)
         trailing_html = "".join(trailing_parts)
-        new_rendered = replace(old_rendered, html=old_rendered.prefix_html + trailing_html)
+        new_rendered = old_rendered.with_status_tail(tuple(trailing_parts))
         self._pending.discard(new_key)
         self._prepared.pop(old_key, None)
         self._prepared[new_key] = new_rendered

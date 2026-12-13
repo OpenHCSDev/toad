@@ -130,6 +130,11 @@ class HistoryFragment(CursorRest):
     has_details: ClassVar[bool] = False
 
     @property
+    def header_blocks(self) -> int:
+        """Leading line blocks belonging to this fragment's header; subclasses with headers override."""
+        return 0
+
+    @property
     def message_header(self) -> tuple[Divider, ...]:
         """The header of the message this fragment is part of, drawn by its first part and
         pinned by every one; none for a fragment that is part of no message."""

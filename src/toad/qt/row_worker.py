@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from agent_comms.messaging.surface_provider import CommsSurfaceProvider
 from PySide6.QtGui import QTextCharFormat, QTextCursor, QTextDocument
 from pyqt_reactive.widgets.virtual_rows import HtmlRow, RowFormatting
-from toad.client.line_blocks import BlockPreparation, Divider, PreparedSummaryFit
+from toad.client.line_blocks import BlockPreparation, Divider, LineBlock, PreparedSummaryFit
 from toad.markdown_links import LinkContext
 from toad.patch import DiffSettings
 from toad.qt.lines import QtLineRenderer
@@ -56,25 +56,15 @@ class QtRowPreparation(BlockPreparation):
         base = renderer if renderer is not None else _cached_worker_renderer(self.scheme, self.links, self.diff)
         bound = base.at_width(self.width, summary_fit=self.summary_fit)
         per_block = tuple(bound.project_value(block) for block in self.blocks)
-        leading = per_block[:self.headed]
-        pinned_out: list[tuple[Divider, str]] = []
-        for header in self.pinned:
-            rendered_header: str | None = None
-            for i, block in enumerate(self.blocks):
-                if block == header:
-                    rendered_header = per_block[i]
-                    break
-            if rendered_header is None:
-                rendered_header = bound.project_value(header)
-            pinned_out.append((header, rendered_header))
-        full_html = "".join(per_block)
-        prefix_html = (
-            "".join(per_block[:len(per_block) - self.trailing])
-            if 0 < self.trailing <= len(per_block)
-            else full_html
-        )
         providers = tuple(provider for _index, group in self.surface_slots for provider in group)
-        return RenderedRow(full_html, leading, tuple(pinned_out), prefix_html).with_surfaces(providers)
+        return RenderedRow.from_blocks(
+            self.blocks,
+            per_block,
+            bound.project_value,
+            headed=self.headed,
+            pinned=self.pinned,
+            trailing=self.trailing,
+        ).with_surfaces(providers)
 
 
 @dataclass(frozen=True)
@@ -89,11 +79,95 @@ class RenderedRow(HtmlRow):
     """Each header the row pins, and its rich text."""
     prefix_html: str = ""
     """Everything in `html` before the trailing status blocks, reused across status updates."""
+    blocks_html: tuple[str, ...] = ()
+    """Per-block HTML in block order so width changes recompose only width-sensitive blocks."""
+
+    @classmethod
+    def from_blocks(
+        cls,
+        blocks: tuple[LineBlock, ...],
+        per_block: tuple[str, ...],
+        render_header: Callable[[Divider], str],
+        *,
+        headed: int,
+        pinned: tuple[Divider, ...],
+        trailing: int,
+    ) -> RenderedRow:
+        full_html = "".join(per_block)
+        prefix_html = (
+            "".join(per_block[:len(per_block) - trailing])
+            if 0 < trailing <= len(per_block)
+            else full_html
+        )
+        pinned_out: list[tuple[Divider, str]] = []
+        for header in pinned:
+            rendered_header: str | None = None
+            for i, block in enumerate(blocks):
+                if block == header:
+                    rendered_header = per_block[i]
+                    break
+            if rendered_header is None:
+                rendered_header = render_header(header)
+            pinned_out.append((header, rendered_header))
+        return cls(full_html, per_block[:headed], tuple(pinned_out), prefix_html, per_block)
+
+    def recompose_for_width(
+        self,
+        blocks: tuple[LineBlock, ...],
+        renderer: QtLineRenderer,
+        *,
+        headed: int,
+        pinned: tuple[Divider, ...],
+        trailing: int,
+    ) -> RenderedRow | None:
+        """Rebuild this row at a new layout width by reusing width-independent block HTML
+        and re-rendering only width-sensitive inline blocks (`Divider`, `Summary`). Returns
+        ``None`` if any block requires worker-side width rendering (e.g. `Patch`)."""
+        if len(self.blocks_html) != len(blocks):
+            return None
+        recomposed: list[str] = []
+        for block, existing in zip(blocks, self.blocks_html):
+            updated = block.recompose_for_width(existing, renderer)
+            if updated is None:
+                return None
+            recomposed.append(updated)
+        assembled = RenderedRow.from_blocks(
+            blocks,
+            tuple(recomposed),
+            lambda header: header.inline_html(renderer),
+            headed=headed,
+            pinned=pinned,
+            trailing=trailing,
+        )
+        return self._with_rendered(assembled)
+
+    def _with_rendered(self, assembled: RenderedRow) -> RenderedRow:
+        return assembled
+
+    def with_status_tail(self, trailing_parts: tuple[str, ...]) -> RenderedRow:
+        """Replace the trailing status block HTML in place while preserving surfaces."""
+        trailing_html = "".join(trailing_parts)
+        blocks_html = (
+            (*self.blocks_html[:-len(trailing_parts)], *trailing_parts)
+            if len(self.blocks_html) >= len(trailing_parts)
+            else self.blocks_html
+        )
+        return self._with_rendered(
+            RenderedRow(
+                self.prefix_html + trailing_html,
+                self.leading,
+                self.pinned,
+                self.prefix_html,
+                blocks_html,
+            )
+        )
 
     def with_surfaces(self, providers: tuple[CommsSurfaceProvider, ...]) -> RenderedRow:
         if not providers:
             return self
-        return RenderedSurfaceRow(self.html, self.leading, self.pinned, self.prefix_html, providers=providers)
+        return RenderedSurfaceRow(
+            self.html, self.leading, self.pinned, self.prefix_html, self.blocks_html, providers=providers,
+        )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -101,6 +175,9 @@ class RenderedSurfaceRow(RenderedRow):
     """Native attachments precede the footer that notification updates patch in place."""
 
     providers: tuple[CommsSurfaceProvider, ...]
+
+    def _with_rendered(self, assembled: RenderedRow) -> RenderedRow:
+        return assembled.with_surfaces(self.providers)
 
     def fill(self, document: QtSurfaceDocument) -> None:
         document.setHtml(self.prefix_html)
