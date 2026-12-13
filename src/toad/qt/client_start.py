@@ -4,14 +4,11 @@ desktop, `toad.qt.android` in the APK) paint the first frame, then load this mod
 
 from __future__ import annotations
 
-import argparse
 import asyncio
 import inspect
 from collections import deque
 from collections.abc import Coroutine
-from pathlib import Path
 from time import monotonic
-from typing import TYPE_CHECKING
 
 import qasync
 from agent_comms.projects.checkouts import Checkout
@@ -34,11 +31,6 @@ from toad.qt.menu import QtChoiceBox
 from toad.qt.window import QtToadApp
 from toad.render_processes import RenderProcessPool
 from toad.work_preparation import PreparationRuntime
-
-if TYPE_CHECKING:
-    # Android's start never loads the desktop's local connection.
-    from toad.client.local_connection import ClientLaunch
-
 
 async def open_app(connection: CoreConnection, project: Checkout, scheme: ColourScheme,
                    agent: str = "", opening: LaunchOpening = NoLaunchOpening()) -> QtToadApp:
@@ -200,14 +192,3 @@ class CoalescedQEventLoop(qasync.QEventLoop):
 def run_qt_loop[Result](coro: Coroutine[object, object, Result]) -> Result:
     """Run ``coro`` on `CoalescedQEventLoop` bound to the active `QApplication`."""
     return asyncio.run(coro, loop_factory=lambda: CoalescedQEventLoop(QApplication.instance()))
-
-
-def serve_launch(launch: ClientLaunch, own: list[str], scheme: ColourScheme) -> None:
-    """Serve the Core the desktop entry's ``launch`` selected from its arguments, opening the
-    conversation it named, with the project and ``-a`` agent the rest of ``own`` name, until
-    the application ends."""
-    parser = argparse.ArgumentParser(prog="toad.qt.main")
-    parser.add_argument("project", type=Path, nargs="?", default=Path.home())
-    parser.add_argument("-a", "--agent", default="", help="The agent New Session starts, as Toad's -a.")
-    options = parser.parse_args(own)
-    run_qt_loop(serve(launch.connection, Checkout(options.project), scheme, options.agent, launch.opening)).finish()
