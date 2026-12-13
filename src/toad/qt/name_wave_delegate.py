@@ -36,8 +36,8 @@ class QtWaveBandCache(BandCells):
 
     KEPT = 256
     """How many base bold titles are kept; past it they are cleared."""
-    BANDED_KEPT = 512
-    """How many baked `(base_layout, start, end)` band layouts are kept; past it they are cleared."""
+    BANDED_KEPT = 2048
+    """How many baked `(base_layout, spans)` band layouts are kept via LRU eviction."""
     ROW_IMAGES_KEPT = 1024
     """How many rendered static sidebar row images are kept via LRU bucket eviction."""
     CHROME_IMAGES_KEPT = 64
@@ -48,8 +48,8 @@ class QtWaveBandCache(BandCells):
         self.accent_format = QTextCharFormat()
         self.accent_format.setForeground(accent)
         # Baked bold+accent QTextLayouts keyed by `(id(base), spans)`.
-        self._banded: dict[tuple[int, tuple[tuple[int, int], ...]], tuple[QTextLayout, QTextLayout]] = {}
-        self._inks: dict[tuple[tuple[tuple[int, int], ...], int], tuple[tuple[QTextLayout.FormatRange, ...], ...]] = {}
+        self._banded: OrderedDict[tuple[int, tuple[tuple[int, int], ...]], tuple[QTextLayout, QTextLayout]] = OrderedDict()
+        self._inks: OrderedDict[tuple[tuple[tuple[int, int], ...], int], tuple[tuple[QTextLayout.FormatRange, ...], ...]] = OrderedDict()
 
     def _set_wave_accent(self, accent: QColor) -> None:
         self.accent = accent
@@ -110,23 +110,24 @@ class QtWaveBandCache(BandCells):
                     band = QTextLayout.FormatRange()
                     band.start, band.length, band.format = start, end - start, self.accent_format
                     ranges.append(band)
-            if len(self._inks) >= self.BANDED_KEPT:
-                self._inks.clear()
+            while len(self._inks) >= self.BANDED_KEPT:
+                self._inks.popitem(last=False)
             self._inks[key] = (tuple(ranges),) if ranges else ()
+        else:
+            self._inks.move_to_end(key)
         return self._inks[key]
 
     def baked_band_layout(self, base: QTextLayout, spans: tuple[tuple[int, int], ...]) -> QTextLayout:
         """`base` with the band's `spans` baked into its `FormatRange`s, cached per `(base, spans)`."""
-        inks = self.band_inks(spans, len(base.text()))
-        if not inks:
-            return base
         key = (id(base), spans)
         hit = self._banded.get(key)
         if hit is not None and hit[0] is base:
+            self._banded.move_to_end(key)
             return hit[1]
-        if len(self._banded) >= self.BANDED_KEPT:
-            self._banded.clear()
-        baked = self.clone_layout(base, extra_formats=inks[0])
+        inks = self.band_inks(spans, len(base.text()))
+        baked = self.clone_layout(base, extra_formats=inks[0]) if inks else base
+        while len(self._banded) >= self.BANDED_KEPT:
+            self._banded.popitem(last=False)
         self._banded[key] = (base, baked)
         return baked
 
@@ -258,7 +259,7 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         if width <= 0 or height <= 0:
             return
         gutter = view._cached_disclosure_gutter if disclosure > 0 else 0
-        text_width = max(1, (vp_width - gutter) - self.TEXT_INSET_X * 2) if wraps else None
+        text_width = max(1, vp_width - self.TEXT_INSET_X * 2) if wraps else None
         prepared = (
             row.texts.get((selected, text_width))
             if (running and row.scheme is None and row.leading_marker is None and not row.disclosure)
@@ -292,12 +293,34 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
                 painter.restore()
             else:
                 painter.drawImage(frame.left(), frame.top(), chrome)
-            titled = self._with_spinner(kept_bold[1], spinner)
-            title_layout = self.baked_band_layout(titled.paragraphs[0], span)
-            inner = QRect(frame.left() + gutter, frame.top(), max(1, width - gutter), height)
+            bold_layout = kept_bold[1]
+            if spinner[0] and spinner[0] != spinner[1]:
+                sp_hit = self._spinner_layouts.get((id(bold_layout), spinner[1]))
+                if sp_hit is not None and sp_hit[0] is bold_layout:
+                    titled = sp_hit[1]
+                else:
+                    titled = self._with_spinner(bold_layout, spinner)
+            else:
+                titled = bold_layout
+            title_para = titled.paragraphs[0]
+            if span:
+                band_hit = self._banded.get((id(title_para), span))
+                if band_hit is not None and band_hit[0] is title_para:
+                    title_layout = band_hit[1]
+                else:
+                    title_layout = self.baked_band_layout(title_para, span)
+            else:
+                title_layout = title_para
+            inner = QRect(
+                frame.left() + gutter,
+                frame.top(),
+                max(1, width - gutter - sort_pill_width),
+                height,
+            )
             origin = QPointF(inner.left() + self.TEXT_INSET_X, inner.top() + self.TEXT_INSET_Y)
+            clip = inner.intersected(painter.clipBoundingRect().toAlignedRect()) if painter.hasClipping() else inner
             painter.save()
-            painter.setClipRect(inner, Qt.ClipOperation.IntersectClip)
+            painter.setClipRect(clip)
             title_layout.draw(painter, origin)
             for paragraph in titled.paragraphs[1:]:
                 paragraph.draw(painter, origin)
