@@ -1350,6 +1350,7 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
     def present_panes(self) -> None:
         """Draw both sidebars from the one layout and place them; the thread's sidebar is
         presented only while a conversation is open."""
+        self._layout_pending = False
         self.tabs.sync_strip_width(self.tab_strip.viewport().width())
         self._bind_thread_pane()
         self.present_alone()
@@ -1364,6 +1365,8 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
             QTimer.singleShot(0, self, self._present_pending)
 
     def _present_pending(self) -> None:
+        if not self._layout_pending:
+            return
         self._layout_pending = False
         self.present_panes()
 

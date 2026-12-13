@@ -357,9 +357,10 @@ class QtHistoryWindow(
         width = self._viewport.width()
         if width > 0 and width != self._last_viewport_width:
             self._last_viewport_width = width
-            self._layout_width_measured = 0
-            self.rows.width_changed()
-            self.rows_changed(force_repaint=True)
+            if self._layout_width_measured != width:
+                self._layout_width_measured = 0
+                self.rows.width_changed()
+                self.rows_changed(force_repaint=True)
 
     def floating_covers(self) -> tuple[list[QRect], list[QRect]]:
         """Only this window's two floating overlays (`sticky_header` and `jump_bar`),
