@@ -226,7 +226,7 @@ class PatchPainter(PatchRowPainter[list[Text]]):
         tint = Style(bgcolor=self.theme.style(cell.role).bgcolor)
         prefix += layout.settings.marks.prefix(cell.role)
         gutter_style = self.theme.style(cell.role.gutter())
-        text = cell.code.copy()
+        text = cell.rich_text()
         rows = []
         for index, chunk in enumerate(text.divide(layout.breaks(text.plain))):
             chunk.truncate(layout.code_width, overflow="crop", pad=True)

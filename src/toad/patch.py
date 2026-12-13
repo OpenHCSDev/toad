@@ -1,17 +1,20 @@
 """Reported patch hunks shared by live tools, saved tools and display styles."""
 
+import os
 import re
 from abc import abstractmethod
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from functools import lru_cache
 from itertools import chain, zip_longest
 from typing import Annotated, ClassVar
 
 from agent_comms.nominal.declared_choice import DeclaredChoice, TitledChoice
 from metaclass_registry.mro_dispatch import handles
 from python_introspect import AnnotatedDataclassValidationMixin, FieldLabel
-from pygments.lexers import get_lexer_for_filename
-from pygments.util import ClassNotFound
+from pygments.lexer import Lexer
+from pygments.lexers import find_lexer_class_for_filename
+from pygments.token import _TokenType
 from rich.text import Text
 
 from toad.client.line_blocks import (
@@ -25,6 +28,23 @@ from toad.core.projection import MroProjection
 from toad.setting_declarations import Effect, FamilyChoices, SettingsDeclaration
 
 _HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+
+
+class PlainLexer:
+    """Render-local fallback when a filename or language has no Pygments lexer."""
+
+    aliases: ClassVar[tuple[str, ...]] = ("",)
+
+    def __init__(self, *, stripnl: bool = False, ensurenl: bool = False) -> None:
+        pass
+
+    def get_tokens(self, text: str) -> tuple[tuple[_TokenType, str], ...]:
+        return ()
+
+
+@lru_cache(maxsize=256)
+def _lexer_class_for_filename(name: str) -> type[Lexer | PlainLexer]:
+    return (find_lexer_class_for_filename(name) if name else None) or PlainLexer
 
 
 class PatchSide:
@@ -44,19 +64,31 @@ class PatchSide:
 
 @dataclass(frozen=True)
 class PatchCell(PatchSide):
-    """A numbered line with its displayed code, styled when the patch was."""
+    """A numbered line with its displayed code, built on demand unless already styled."""
 
     number: int
     text: str
-    code: Text
     role: type[LineRole] = TextRole
 
     @property
     def label(self) -> str:
         return str(self.number)
 
+    def rich_text(self) -> Text:
+        return Text(self.text.expandtabs(4))
+
     def selected(self) -> str:
         return self.text
+
+
+@dataclass(frozen=True)
+class StyledPatchCell(PatchCell):
+    """A numbered line carrying pre-highlighted Rich text from a styled patch."""
+
+    styled: Text = field(kw_only=True)
+
+    def rich_text(self) -> Text:
+        return self.styled.copy()
 
 
 class NoPatchCell(PatchSide):
@@ -280,13 +312,11 @@ class Patch(LineBlock):
                 + sum(64 + 4 * len(text) for text in self.after.values())
                 + sum(64 + 64 * len(group) for group in self.groups))
 
-    @property
-    def before_text(self) -> dict[int, Text]:
-        return {number: Text(text.expandtabs(4)) for number, text in self.before.items()}
+    def before_cell(self, index: int, role: type[LineRole] = TextRole) -> PatchCell:
+        return PatchCell(index + 1, self.before[index], role)
 
-    @property
-    def after_text(self) -> dict[int, Text]:
-        return {number: Text(text.expandtabs(4)) for number, text in self.after.items()}
+    def after_cell(self, index: int, role: type[LineRole] = TextRole) -> PatchCell:
+        return PatchCell(index + 1, self.after[index], role)
 
     @property
     def selection_text(self) -> str:
@@ -302,19 +332,15 @@ class Patch(LineBlock):
 
     def row_groups(self, layout: PatchRows) -> Iterator[tuple[tuple[PatchSide, PatchSide], ...]]:
         """Interpret the native diff opcodes in one place, preserving absolute lines."""
-        before_code, after_code = self.before_text, self.after_text
         for group in self.groups:
             rows = []
             for tag, i1, i2, j1, j2 in group:
                 if tag == "equal":
-                    rows.extend((PatchCell(i + 1, self.before[i], before_code[i]),
-                                 PatchCell(j + 1, self.after[j], after_code[j]))
+                    rows.extend((self.before_cell(i), self.after_cell(j))
                                 for i, j in zip(range(i1, i2), range(j1, j2)))
                 else:
-                    before = tuple(PatchCell(i + 1, self.before[i], before_code[i], RemovedCodeRole)
-                                   for i in range(i1, i2))
-                    after = tuple(PatchCell(j + 1, self.after[j], after_code[j], AddedCodeRole)
-                                  for j in range(j1, j2))
+                    before = tuple(self.before_cell(i, RemovedCodeRole) for i in range(i1, i2))
+                    after = tuple(self.after_cell(j, AddedCodeRole) for j in range(j1, j2))
                     rows.extend(layout.changed(before, after))
             yield tuple(rows)
 
@@ -335,14 +361,15 @@ class Patch(LineBlock):
                            for cell in (before.otherwise(after) for before, after in group))
                      for group in self.row_groups(UNIFIED_ROWS))
 
+    def lexer_class(self) -> type[Lexer | PlainLexer]:
+        """The Pygments lexer class for this patch's filename, or `PlainLexer` when unknown."""
+        return _lexer_class_for_filename(os.path.basename(self.after_path or self.before_path))
+
     @property
     def language(self) -> str:
         """The language its file's name declares, as the diff's code is highlighted; "" when
         the name declares none."""
-        try:
-            return get_lexer_for_filename(self.after_path or self.before_path).aliases[0]
-        except ClassNotFound:
-            return ""
+        return self.lexer_class().aliases[0]
 
     @property
     def additions(self) -> int:
