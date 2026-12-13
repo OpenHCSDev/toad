@@ -12,6 +12,7 @@ from live_surfaces.surface import TextSurface
 from live_surfaces.viewport import SurfaceViewport
 from PySide6.QtCore import QMetaObject, QObject, QPointF, QRectF, QSizeF, Signal
 from PySide6.QtGui import (
+    QColor,
     QFontMetrics,
     QPainter,
     QPyTextObject,
@@ -108,6 +109,59 @@ class QtSurfaceDocument(QTextDocument, SurfaceReaderScope[SurfaceRepaint]):
         super().__init__()
         self._surface_objects: list[QtSurfaceObject] = []
         self._row_updates = QMetaObject.Connection()
+        self._accent_bars: tuple[tuple[float, float, QColor], ...] = ()
+        self._accent_bars_key: tuple[float, int] = (-1.0, -1)
+
+    def accent_bars(self) -> tuple[tuple[float, float, QColor], ...]:
+        """Vertical `(top, bottom, colour)` bands for barred blocks encoded via `-qt-user-state`
+        by `QtLineRenderer.barred`, cached per `(textWidth(), revision())` so tile painting
+        never wraps message bodies in a `QTextTable`."""
+        key = (self.textWidth(), self.revision())
+        if key == self._accent_bars_key:
+            return self._accent_bars
+        layout = self.documentLayout()
+        bands: list[tuple[float, float, QColor]] = []
+        active = 0
+        top = 0.0
+        bottom = 0.0
+        block = self.begin()
+        while block.isValid():
+            state = block.userState()
+            if state > 0:
+                rect = layout.blockBoundingRect(block)
+                if active and active != state:
+                    bands.append((top, bottom, QColor(active - 1)))
+                    top, bottom = rect.top(), rect.bottom()
+                    active = state
+                elif not active:
+                    top, bottom = rect.top(), rect.bottom()
+                    active = state
+                else:
+                    bottom = max(bottom, rect.bottom())
+            elif state == 0:
+                if active:
+                    bands.append((top, bottom, QColor(active - 1)))
+                    active = 0
+            elif active:
+                bottom = max(bottom, layout.blockBoundingRect(block).bottom())
+            block = block.next()
+        if active:
+            bands.append((top, bottom, QColor(active - 1)))
+        self._accent_bars = tuple(bands)
+        self._accent_bars_key = key
+        return self._accent_bars
+
+    def paint_accent_bars(self, painter: QPainter, clip: QRectF) -> None:
+        """Paint the 3 px left accent stripes intersecting `clip`."""
+        bars = self.accent_bars()
+        if not bars:
+            return
+        clip_top = clip.top()
+        clip_bottom = clip.bottom()
+        for top, bottom, color in bars:
+            if bottom <= clip_top or top >= clip_bottom:
+                continue
+            painter.fillRect(QRectF(0.0, top, 3.0, bottom - top), color)
 
     def observe_surface_changes(self, callback: Callable[[QRectF, bool], None]) -> None:
         """Re-keying a cached document replaces its notification, not its readers."""

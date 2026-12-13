@@ -108,7 +108,7 @@ class QtDisclosureTree(RowTree, QTreeWidget, metaclass=PyQtWidgetMeta):
     - paints a larger, distinctly toned expand/collapse button on expandable rows;
     - toggles expansion on a press-release inside that button without activating the row."""
 
-    _cached_char_width: tuple[QFont, int] | None = None
+    _cached_char_width: tuple[QFont, int, int] | None = None
     _cached_disclosure_gutter: int = 0
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -130,18 +130,23 @@ class QtDisclosureTree(RowTree, QTreeWidget, metaclass=PyQtWidgetMeta):
             self.setMouseTracking(True)
         self.setItemDelegateForColumn(0, QtDisclosureDelegate(self))
 
-    def char_width(self) -> int:
+    def _font_cell_metrics(self) -> tuple[int, int]:
         font = self.font()
         cached = self._cached_char_width
         if cached is not None and cached[0] == font:
-            return cached[1]
-        width = max(1, self.fontMetrics().averageCharWidth())
-        self._cached_char_width = (QFont(font), width)
-        return width
+            return cached[1], cached[2]
+        metrics = self.fontMetrics()
+        width = max(1, metrics.averageCharWidth())
+        height = metrics.height()
+        self._cached_char_width = (QFont(font), width, height)
+        return width, height
+
+    def char_width(self) -> int:
+        return self._font_cell_metrics()[0]
 
     def disclosure_button_width(self) -> int:
-        cell = self.char_width()
-        return max(self.disclosure_cells * cell, self.fontMetrics().height() + 4)
+        cell, height = self._font_cell_metrics()
+        return max(self.disclosure_cells * cell, height + 4)
 
     def disclosure_gutter(self) -> int:
         if self._cached_disclosure_gutter > 0 and self._cached_char_width is not None and self._cached_char_width[0] == self.font():

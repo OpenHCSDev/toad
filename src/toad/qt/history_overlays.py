@@ -116,17 +116,21 @@ class QtRowUnderTop(QtTopRow):
         push_y = 0
         if pinned_h > 0:
             fragments = window.model_rows.fragments
-            total = len(fragments)
+            heights = window._heights
+            total = min(len(fragments), len(heights))
             source_id = fragment.source_identity
+            window._ensure_offsets()
+            offsets = window._offsets
+            scroll_y = window.verticalScrollBar().value()
             next_row = self.row + 1
             while next_row < total:
-                next_rect = window.row_rect(next_row)
-                if not next_rect.isEmpty():
-                    if next_rect.top() >= pinned_h:
+                if heights[next_row] > 0:
+                    next_top = offsets[next_row] - scroll_y
+                    if next_top >= pinned_h:
                         break
                     next_frag = fragments[next_row]
                     if next_frag.has_blocks and next_frag.source_identity != source_id:
-                        push_y = next_rect.top() - pinned_h
+                        push_y = next_top - pinned_h
                         if pinned_h + push_y <= 0:
                             return PinnedHeader((), self.left, self.width)
                         break
@@ -161,8 +165,8 @@ class QtStickyHeader(HeaderPin, QWidget):
     header route straight to `QScroller` on the viewport; taps are dispatched from
     `QtHistoryWindow._row_tapped` into `handle_tap` (`@sender`/`#target` links, and `▼`/divider collapse), with live text-color inversion on the tapped span."""
 
-    _MAX_LAID_OUT = 32
-    _MAX_PIXMAPS = 16
+    _MAX_LAID_OUT = 128
+    _MAX_PIXMAPS = 48
 
     def __init__(self, window: VirtualRowCanvas) -> None:
         super().__init__(window)
@@ -382,6 +386,7 @@ class QtJumpBar(LatestJumpBar, QPushButton):
         self._bg_color = QColor()
         self._primary_color = QColor()
         self._pill_cache: tuple[tuple, QPixmap] | None = None
+        self._size_hint_cache: dict[tuple[str, str], QSize] = {}
         font = QFont(self.font())
         font.setBold(True)
         self.setFont(font)
@@ -397,9 +402,18 @@ class QtJumpBar(LatestJumpBar, QPushButton):
             self.update()
 
     def sizeHint(self) -> QSize:  # type: ignore[override]
-        metrics = QFontMetrics(self.font())
-        text_size = metrics.size(0, self.text())
-        return QSize(text_size.width() + 24, text_size.height() + 10)
+        font = self.font()
+        text = self.text()
+        key = (font.key(), text)
+        try:
+            return self._size_hint_cache[key]
+        except KeyError:
+            metrics = QFontMetrics(font)
+            text_size = metrics.size(0, text)
+            size = QSize(text_size.width() + 24, text_size.height() + 10)
+            self._size_hint_cache.clear()
+            self._size_hint_cache[key] = size
+            return size
 
     def paintEvent(self, event) -> None:  # type: ignore[override]
         dpr = self.devicePixelRatioF()

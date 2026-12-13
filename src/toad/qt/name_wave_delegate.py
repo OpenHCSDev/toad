@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import OrderedDict
 from dataclasses import dataclass
 from math import ceil
 
@@ -34,6 +35,8 @@ class QtWaveBandCache(BandCells):
     """How many base bold titles are kept; past it they are cleared."""
     BANDED_KEPT = 512
     """How many baked `(base_layout, start, end)` band layouts are kept; past it they are cleared."""
+    ROW_IMAGES_KEPT = 1024
+    """How many rendered sidebar row images are kept via LRU bucket eviction."""
 
     def _init_wave_ink(self, accent: QColor) -> None:
         self.accent = accent
@@ -54,13 +57,27 @@ class QtWaveBandCache(BandCells):
         base: QTextLayout,
         *,
         font: QFont | None = None,
+        text: str | None = None,
         extra_formats: tuple[QTextLayout.FormatRange, ...] = (),
     ) -> QTextLayout:
-        """Clone `base` onto the same line breaks with an optional bold font or extra format."""
-        cloned = QTextLayout(base.text(), base.font() if font is None else font)
+        """Clone `base` onto the same line breaks with an optional bold font, text swap, or extra format."""
+        source_text = base.text() if text is None else text
+        cloned = QTextLayout(source_text, base.font() if font is None else font)
         cloned.setCacheEnabled(True)
         cloned.setTextOption(base.textOption())
         formats = list(base.formats())
+        if text is not None and formats:
+            old_len, new_len = len(base.text()), len(source_text)
+            if old_len != new_len:
+                adjusted = []
+                for fmt in formats:
+                    if fmt.start == 0 and fmt.length == old_len:
+                        updated = QTextLayout.FormatRange()
+                        updated.start, updated.length, updated.format = 0, new_len, fmt.format
+                        adjusted.append(updated)
+                    else:
+                        adjusted.append(fmt)
+                formats = adjusted
         formats.extend(extra_formats)
         cloned.setFormats(formats)
         cloned.beginLayout()
@@ -116,6 +133,7 @@ class RowWave:
 
     running: bool
     spans: tuple[tuple[int, int], ...] = ()
+    spinner: tuple[str, str] = ("", "")
 
     def row_running(self, view: QTreeWidget, index: QModelIndex) -> bool:
         return self.running
@@ -150,16 +168,17 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         # identity: pyqt-reactive hands the same prepared text back until the row's text,
         # font or width changes, and a changed one is another object.
         self.bold: dict[int, tuple[PreparedTextLayout, PreparedTextLayout, int]] = {}
+        self._spinner_layouts: dict[tuple[int, str], tuple[PreparedTextLayout, PreparedTextLayout]] = {}
         self._text_origin = QPointF(self.TEXT_INSET_X, self.TEXT_INSET_Y)
         self._view = self.parent()
         self._viewport = self._view.viewport()
-        self._row_images: dict[
+        self._row_images: OrderedDict[
             int,
             tuple[
                 object,
-                dict[tuple[bool, tuple[tuple[int, int], ...], int, int, int, bool, int, float], tuple[QImage, bool]],
+                dict[tuple, tuple[QImage, bool]],
             ],
-        ] = {}
+        ] = OrderedDict()
         self._row_image_count = 0
         self._active_wave: RowWave = OUTSIDE_COLD_PAINT
         self._hover_highlights = toad_platform.host.input_modality.hover_highlights
@@ -167,10 +186,12 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
     def _set_wave_accent(self, accent: QColor) -> None:
         super()._set_wave_accent(accent)
         self.bold.clear()
+        self._spinner_layouts.clear()
         self._row_images.clear()
         self._row_image_count = 0
 
     def forget_rows(self, *_changed) -> None:
+        self._spinner_layouts.clear()
         self._row_images.clear()
         self._row_image_count = 0
         super().forget_rows(*_changed)
@@ -198,6 +219,7 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         # `option.state` here — PySide6 constructs a Python `QStyle.StateFlag` enum per call.
         running = item is not None and item.wave_active
         span = item.painted_span if running else ()
+        spinner = item.animated_detail_glyph() if (running and item is not None) else ("", "")
         dpr = view._paint_dpr or painter.device().devicePixelRatioF()
         vp_width = view._paint_vp_width or self._viewport.width()
         selected = view._paint_can_select and item is not None and item.isSelected()
@@ -218,6 +240,7 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         variant = (
             running,
             span,
+            spinner[1],
             rect.width(),
             rect.height(),
             selected,
@@ -237,6 +260,7 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         if bucket is not None and bucket[0] is row:
             cached = bucket[1].get(variant)
             if cached is not None:
+                self._row_images.move_to_end(rid)
                 image, cached_wraps = cached
                 draw_x = 0 if cached_wraps else rect.left()
                 if dpr != 1.0:
@@ -254,10 +278,11 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         width, height = frame.width(), frame.height()
         if width <= 0 or height <= 0:
             return
-        if self._row_image_count >= self.BANDED_KEPT:
-            self._row_images.clear()
-            self._row_image_count = 0
-            bucket = None
+        while self._row_image_count >= self.ROW_IMAGES_KEPT and self._row_images:
+            evicted_id, evicted_bucket = self._row_images.popitem(last=False)
+            self._row_image_count -= len(evicted_bucket[1])
+            if evicted_id == rid:
+                bucket = None
         opaque = bg_rgba != 0
         image = QImage(
             max(1, round(width * dpr)),
@@ -285,7 +310,7 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         )
         kept_bold = self.bold.get(id(prepared)) if prepared is not None else None
         if kept_bold is not None and kept_bold[0] is prepared:
-            titled, length = kept_bold[1], kept_bold[2]
+            titled, length = self._with_spinner(kept_bold[1], spinner), kept_bold[2]
             inks = self.band_inks(span, length)
             try:
                 if gutter > 0:
@@ -329,7 +354,7 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
             finally:
                 local_painter.end()
         else:
-            self._active_wave = RowWave(running, span)
+            self._active_wave = RowWave(running, span, spinner)
             try:
                 if gutter > 0:
                     brush = item._painted_tone
@@ -363,6 +388,7 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
             self._row_images[rid] = (row, {variant: (image, wraps)})
         else:
             bucket[1][variant] = (image, wraps)
+            self._row_images.move_to_end(rid)
         self._row_image_count += 1
         if dpr != 1.0:
             painter.save()
@@ -414,6 +440,36 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         # The cold paint shapes the whole row, so the band is clipped only below, as before.
         return self.band_inks(wave.spans, max((end for _start, end in wave.spans), default=0)) if wave.running else ()
 
+    def _with_spinner(
+        self, layout: PreparedTextLayout, spinner: tuple[str, str],
+    ) -> PreparedTextLayout:
+        """Swap only the leading spinner glyph on the cached detail paragraph (`paragraphs[1]`),
+        caching one `PreparedTextLayout` per `(layout, glyph)` so busy channels never mutate
+        model data or re-shape their title on animation ticks."""
+        base_glyph, active_glyph = spinner
+        if not base_glyph or base_glyph == active_glyph:
+            return layout
+        if len(layout.paragraphs) < 2:
+            return layout
+        key = (id(layout), active_glyph)
+        hit = self._spinner_layouts.get(key)
+        if hit is not None and hit[0] is layout:
+            return hit[1]
+        detail = layout.paragraphs[1]
+        detail_text = detail.text()
+        if base_glyph not in detail_text:
+            return layout
+        if len(self._spinner_layouts) >= self.BANDED_KEPT:
+            self._spinner_layouts.clear()
+        cloned_detail = self.clone_layout(detail, text=detail_text.replace(base_glyph, active_glyph, 1))
+        swapped = PreparedTextLayout(
+            (layout.paragraphs[0], cloned_detail, *layout.paragraphs[2:]),
+            layout.size,
+            layout.line_guides,
+        )
+        self._spinner_layouts[key] = (layout, swapped)
+        return swapped
+
     def _prepared_text(self, option, index) -> PreparedTextLayout:
         prepared = super()._prepared_text(option, index)
         if not self._active_wave.row_running(self.parent(), index):
@@ -422,7 +478,7 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         kept = self.bold.get(pid)
         if kept is None or kept[0] is not prepared:
             kept = self.bold_titled(prepared)
-        return kept[1]
+        return self._with_spinner(kept[1], self._active_wave.spinner)
 
     def bold_titled(self, prepared: PreparedTextLayout) -> tuple[PreparedTextLayout, PreparedTextLayout, int]:
         """``prepared``, the same text with its title bold on the lines the title already

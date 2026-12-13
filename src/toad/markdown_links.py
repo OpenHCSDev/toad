@@ -71,19 +71,26 @@ class LinkContext:
         return LinkContext(self.root, self.references.for_source(source))
 
     def matches(self, text: str):
+        if not text:
+            return []
         candidates = []
         # The composer and ACP builder own the @file grammar. Preserve the
         # complete quoted spelling, including spaces, when linking it here.
-        for path, start, end in extract_paths_from_prompt(text):
-            content = Token("text", "", 0, content=text[start:end])
-            candidates.append((start, end, ProjectLink.file_spelling(self.root, path, search=False).inline_tokens(content)))
-        for match in _PATH_PATTERN.finditer(text):
-            link = ProjectLink.from_path(self.root, match.group())
-            tokens = link.inline_tokens(Token("text", "", 0, content=match.group()))
-            candidates.append((match.start(), match.end(), tokens))
-        for match in self.references.find(text):
-            content = Token("text", "", 0, content=text[match.start : match.end])
-            candidates.append((match.start, match.end, OpenReference(match.reference).inline_tokens(content)))
+        if "@" in text:
+            for path, start, end in extract_paths_from_prompt(text):
+                content = Token("text", "", 0, content=text[start:end])
+                candidates.append((start, end, ProjectLink.file_spelling(self.root, path, search=False).inline_tokens(content)))
+        if "." in text or "/" in text:
+            for match in _PATH_PATTERN.finditer(text):
+                link = ProjectLink.from_path(self.root, match.group())
+                tokens = link.inline_tokens(Token("text", "", 0, content=match.group()))
+                candidates.append((match.start(), match.end(), tokens))
+        if self.references.targets and not text.isspace():
+            for match in self.references.find(text):
+                content = Token("text", "", 0, content=text[match.start : match.end])
+                candidates.append((match.start, match.end, OpenReference(match.reference).inline_tokens(content)))
+        if not candidates:
+            return []
         found = []
         for start, end, tokens in candidates:
             if tokens and not any(left < end and start < right for left, right, _ in found):

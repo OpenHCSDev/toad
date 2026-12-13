@@ -101,7 +101,7 @@ class PreparedTranscriptPage:
         batch_cap = wave_size or 2 * view.budget.batch_items
         while take < limit and rows < rows_needed:
             max_take = min(batch_cap, limit - take)
-            est_target = max(1, ceil((rows_needed - rows) * 1.25))
+            est_target = max(1, ceil((rows_needed - rows) * 1.1))
             min_batch = min(4, max_take)
             batch_indices: list[int] = []
             est_rows = 0

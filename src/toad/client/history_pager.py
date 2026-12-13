@@ -738,7 +738,7 @@ class HistoryPager(ResumesSource):
     ) -> bool:
         """Publish one readable range; report whether its edge still needs rows."""
         snapshot = self.source_snapshot()
-        window = snapshot.window
+        window = self.window
         # Only an append beyond the fully drawn, followed end is an arrival.
         # Local range growth, older paging and destination restoration are not.
         followed_end = end.fresh(self)
@@ -769,16 +769,11 @@ class HistoryPager(ResumesSource):
                 if (not await self.source_is_current(snapshot) or not current()
                         or not await source.accept_page(self, edge, staged)):
                     return False
-            # Speculation warms the same scoped runtime entry as the next
-            # foreground request; it does not copy decoded pages into a widget.
-            window.lookahead.demand.prepare_ahead(window.lookahead, self, staged.page, end)
-            # Mount up to `demand.chunk_viewports` per pass (4 stationary, 8 on fast flings)
-            # so rapid phone flicks build deep runway without serial round-trip thrashing.
-            if followed_end:
-                edge_chunk = max(1, missing)
-            else:
-                vp = max(1, window.viewport_rows)
-                edge_chunk = max(vp * 3, min(max(1, missing), vp * demand.chunk_viewports))
+            edge_chunk = (
+                max(1, missing)
+                if followed_end
+                else window.runway(self).edge_chunk_rows(demand, end, window.viewport_rows, missing)
+            )
             await staged.prepare_rows(
                 self, current, target=self, selected=self.selected_categories, end=end,
                 boundary=end.edge_boundary(edge, local, staged),
@@ -802,6 +797,9 @@ class HistoryPager(ResumesSource):
                     self.rows_published()
                     if not local:
                         await self._page_added(staged.page, staged.fragments)
+            # Launch speculative next-page prefetch AFTER the foreground edge has mounted,
+            # so background pre-rendering never saturates the 2-worker pool ahead of visible rows.
+            window.lookahead.demand.prepare_ahead(window.lookahead, self, staged.page, end)
             self.state.delivered(self)
             advanced = end.edge(self.pages)
             if (advanced is edge and edge.prepared.capture_range() == page_range
@@ -822,7 +820,7 @@ class HistoryPager(ResumesSource):
         still shows whole, and drawn in the call that applies it: the window was empty from the
         collapse until they were prepared."""
         snapshot = self.source_snapshot()
-        window = snapshot.window
+        window = self.window
         page = next((page for page in self.pages if head in page.prepared.fragments), None)
         if page is None:
             return show()

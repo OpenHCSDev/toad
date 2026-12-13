@@ -1,6 +1,7 @@
 """Shared reader paging window contract and placement/anchoring mixin."""
 
 from abc import abstractmethod
+import asyncio
 from contextlib import AsyncExitStack, asynccontextmanager, contextmanager
 from dataclasses import replace
 
@@ -43,10 +44,19 @@ class PagingWindow(ReaderWindow):
             self.presentation_budget = replace(self.presentation_budget, buffer_viewports=value)
             self.request_preparation()
 
+    @property
+    @abstractmethod
+    def history_lock(self) -> asyncio.Lock:
+        """Async lock serializing history publication in this window."""
+
     @abstractmethod
     def tree_change(self):
         """An async context holding this window's native rows while a change is made to them:
         Textual's tree lock; Qt's rows, read again from the pages as it ends."""
+
+    @abstractmethod
+    def preserve_history(self):
+        """An async context preserving the reader's position across a history mutation."""
 
     @abstractmethod
     def request_preparation(self) -> None:

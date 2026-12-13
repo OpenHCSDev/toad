@@ -405,7 +405,6 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
             return 0.0
         if decided == 1:
             return 1.0
-        blocks = fragment.line_blocks
         key = self.fragment_key(fragment, font, width)
         cached = self._pin_threshold_cache.get(key)
         if cached is not None:
@@ -413,6 +412,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         prepared = self.prepared_look(key)
         if prepared is None:
             return None
+        blocks = fragment.line_blocks
         top = 0.0
         for index in range(min(decided - 1, len(prepared.leading))):
             block_key = blocks[index].standalone_cache_key(
@@ -431,11 +431,21 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         and prepares the lightweight `Divider` inline on the warm renderer if its cache entry
         is cold (e.g. immediately after resize or theme switch)."""
         key = self.header_key(header, font, width)
-        if key not in self._prepared and width > 0:
+        cache_key = (key, width)
+        document = self._documents.get(cache_key)
+        if document is not None:
+            self._documents.move_to_end(cache_key)
+            return document
+        prepared = self._prepared.get(key)
+        if prepared is None and width > 0:
             cell, _line = self._font_metrics(font)
             cols = max(1, int((width - 8) / cell))
             html = header.inline_html(self.renderer.at_width(cols))
             self._row_prepared(key, RenderedRow(html, (), ()))
+            prepared = self._prepared.get(key)
+        if prepared is not None:
+            self._prepared.move_to_end(key)
+            return self.laid_out(key, font, width, prepared)
         formatting = self.keyed_formatting(key, "", self.block_preparation((header,), font, width))
         return self.laid_out(key, font, width, formatting) if formatting.final else None
 
@@ -616,7 +626,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         self._pin_threshold_cache.clear()
 
     def _paint_tile_document(
-        self, drawing: QPainter, palette: QPalette, document: QTextDocument,
+        self, drawing: QPainter, palette: QPalette, document: QtSurfaceDocument,
         left: int, top: int, width: int, height: int,
     ) -> None:
         """Draw only the `[left, left + width] x [top, top + height]` tile of `document`
@@ -629,11 +639,13 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         context.palette = palette
         context.clip = clip
         document.documentLayout().draw(drawing, context)
+        if left < 3:
+            document.paint_accent_bars(drawing, clip)
         drawing.restore()
 
     def _rasterize_tile(
         self,
-        document: QTextDocument,
+        document: QtSurfaceDocument,
         palette: QPalette,
         left: int,
         top: int,
@@ -726,7 +738,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
     def _paint_document_direct(
         self,
         painter: QPainter,
-        document: QTextDocument,
+        document: QtSurfaceDocument,
         rect: QRect,
         clip_region: DirectPaintClip,
         arrival: ViewportArrivalState,
@@ -756,6 +768,8 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         )
         painter.setClipRect(local_clip)
         highlight.paint_document(painter, document, palette, bg_color, fg_color, local_clip)
+        if local_clip.left() < 3.0:
+            document.paint_accent_bars(painter, local_clip)
         painter.restore()
 
     def _resolve_frame_paint(
