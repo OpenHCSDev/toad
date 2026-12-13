@@ -8,8 +8,7 @@ from __future__ import annotations
 
 import os
 import sys
-
-from PySide6.QtWidgets import QApplication
+from importlib import import_module
 
 from toad.fatal_trace import FatalTrace
 from toad.heap import HEAP
@@ -23,16 +22,12 @@ def main(arguments: list[str] = sys.argv) -> None:
     application = FrameProbe.application(arguments[:1])
     scheme = current_scheme(os.environ)
     QtSplash.shown(application, scheme)
-    # The client loads once the first frame is up: importing it is most of a start. The
-    # desktop reads its launch as Toad's terminal launch does (`ClientLaunch`: a UI
-    # profile reaches Core through its connector, otherwise this machine's bus, under which
-    # agents start); Android's start is always remote and never loads `local_connection`.
+    # Paint before loading the desktop's route selection and client. Android uses the
+    # shared client directly, without importing the desktop's local Core connection.
     with HEAP.loading():
-        from toad.client.local_connection import ClientLaunch
-        from toad.qt.client_start import serve_launch
+        desktop = import_module("toad.qt.desktop_start")
 
-    own = arguments[1:]
-    serve_launch(ClientLaunch.startup(own), own, scheme)
+    desktop.serve_launch(arguments[1:], scheme)
 
 
 if __name__ == "__main__":
