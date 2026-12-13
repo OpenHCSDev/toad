@@ -101,39 +101,39 @@ class ProjectLink(PlainInlineLink):
         spelling, suffix = FilePosition.split(value)
         if suffix is not None:
             # Colons may belong to a real POSIX filename; don't erase that identity.
-            try:
-                return DirectProjectFileLink(cls.linked_file(root, value), original_root=root, position=position)
-            except ProjectLinkProblem:
-                value, position = spelling, position or suffix
-        try:
-            return DirectProjectFileLink(cls.linked_file(root, value), original_root=root, position=position)
-        except ProjectLinkProblem:
-            if search and SearchProjectFileLink.accepts(value):
-                return SearchProjectFileLink(value, original_root=root, position=position)
+            found = cls.cached_file(root, value)
+            if found is not None:
+                return DirectProjectFileLink(found, original_root=root, position=position)
+            value, position = spelling, position or suffix
+        found = cls.cached_file(root, value)
+        if found is not None:
+            return DirectProjectFileLink(found, original_root=root, position=position)
+        if search and SearchProjectFileLink.accepts(value):
+            return SearchProjectFileLink(value, original_root=root, position=position)
         return NO_LINK
 
     LINKED_SECONDS: ClassVar[float] = 10.0
     _linked: ClassVar[dict[tuple[Path, str], tuple[float, Path | None]]] = {}
 
     @classmethod
-    def linked_file(cls, root: Path, value: str) -> Path:
-        """`existing_file` for drawing text as a link: a path spelled in a message is checked
-        once per `LINKED_SECONDS`, not on every row it is drawn in. Formatting a history row
-        resolved each path-like word on disk (a realpath and a stat per word, per row, per
-        width), which a history drawn on the phone's row thread did while the screen waited
-        for the interpreter. Opening a link still checks the file as it is then (`resolve`)."""
+    def cached_file(cls, root: Path, value: str) -> Path | None:
+        """Cached file check for link formatting: a path spelled in a message is resolved
+        on disk at most once per `LINKED_SECONDS` and returns `None` on misses without
+        raising/catching `ProjectLinkProblem` on every dotted identifier."""
         key, now = (root, value), monotonic()
         checked = cls._linked.get(key)
         if checked is None or now - checked[0] > cls.LINKED_SECONDS:
+            candidate = Path(value).expanduser()
+            if not candidate.is_absolute():
+                candidate = root / candidate
             try:
-                found: Path | None = cls.existing_file(root, value)
-            except ProjectLinkProblem:
+                resolved = candidate.resolve()
+                found: Path | None = resolved if resolved.is_file() else None
+            except (OSError, RuntimeError):
                 found = None
             if len(cls._linked) > 4096:
                 cls._linked.clear()
             checked = cls._linked[key] = (now, found)
-        if checked[1] is None:
-            raise ProjectLinkProblem(value, root)
         return checked[1]
 
     @staticmethod
@@ -245,8 +245,7 @@ class SearchProjectFileLink(EncodedProjectLink, ProjectFileLink, declared_name="
 
     @staticmethod
     def accepts(name: str) -> bool:
-        return bool(name and Path(name).name == name and Path(name).suffix
-                    and not name.startswith("."))
+        return bool(name) and name[0] != "." and "/" not in name and "." in name
 
     decode_value = str
 

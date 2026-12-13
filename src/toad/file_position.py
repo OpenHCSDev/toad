@@ -7,6 +7,8 @@ from typing import ClassVar
 @dataclass(frozen=True)
 class FilePosition:
     pattern: ClassVar[str] = r":(?P<line>[1-9]\d*)(?::(?P<column>[1-9]\d*))?"
+    _split_pattern: ClassVar[re.Pattern[str]] = re.compile(r"(?P<path>.*?)" + pattern)
+    _fragment_pattern: ClassVar[re.Pattern[str]] = re.compile(r"L([1-9]\d*)(?:C([1-9]\d*))?")
     line: int
     column: int = 1
 
@@ -16,7 +18,9 @@ class FilePosition:
 
     @classmethod
     def split(cls, value):
-        match = re.fullmatch(r"(?P<path>.*?)" + cls.pattern, value)
+        if ":" not in value:
+            return value, None
+        match = cls._split_pattern.fullmatch(value)
         if not match:
             return value, None
         path, line, column = match.group("path", "line", "column")
@@ -24,7 +28,9 @@ class FilePosition:
 
     @classmethod
     def from_fragment(cls, value):
-        match = re.fullmatch(r"L([1-9]\d*)(?:C([1-9]\d*))?", value)
+        if not value or not value.startswith("L"):
+            return None
+        match = cls._fragment_pattern.fullmatch(value)
         return cls(int(match[1]), int(match[2] or 1)) if match else None
 
     @property

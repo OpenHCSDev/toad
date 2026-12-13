@@ -21,7 +21,7 @@ from toad.client.line_blocks import LineLink, LinkHref, OpenReference
 from toad.file_position import FilePosition
 from toad.project_link import ProjectLink
 from toad.project_path_owner import ProjectPathOwner
-from toad.prompt.extract import extract_paths_from_prompt
+from toad.prompt.extract import RE_MATCH_FILE_PROMPT, extract_paths_from_prompt
 
 # A bare `name.ext` spelling is a path; a number with a unit (`40.1s`, `3.12.0`) or range
 # (`4..5`) never is.
@@ -96,6 +96,41 @@ class LinkContext:
             if tokens and not any(left < end and start < right for left, right, _ in found):
                 found.append((start, end, tokens))
         return sorted(found)
+
+    def exact_match(self, text: str):
+        """Match only when the entire `text` span is one link (`CodeInlineTokenRule`),
+        skipping interior regex scans and `DisplayReferences.find` walks while preserving
+        `matches()` precedence."""
+        if not text:
+            return []
+        length = len(text)
+        has_at = "@" in text
+        prompt_match = RE_MATCH_FILE_PROMPT.fullmatch(text) if text[0] == "@" else None
+        if prompt_match is not None:
+            path = prompt_match.group(1) or prompt_match.group(2)
+            tokens = ProjectLink.file_spelling(self.root, path, search=False).inline_tokens(
+                Token("text", "", 0, content=text)
+            )
+            if tokens:
+                return [(0, length, tokens)]
+        has_path_sep = "." in text or "/" in text
+        if has_path_sep and _PATH_PATTERN.fullmatch(text) is not None:
+            if has_at:
+                for path, _start, _end in extract_paths_from_prompt(text):
+                    if ProjectLink.file_spelling(self.root, path, search=False).inline_tokens(
+                        Token("text", "", 0, content=text)
+                    ):
+                        return []
+            tokens = ProjectLink.from_path(self.root, text).inline_tokens(Token("text", "", 0, content=text))
+            if tokens:
+                return [(0, length, tokens)]
+        if self.references.targets and not text.isspace():
+            reference = self.references.match_whole(text)
+            if reference is not None:
+                if has_path_sep or (has_at and prompt_match is None):
+                    return [(start, end, tokens) for start, end, tokens in self.matches(text) if (start, end) == (0, length)]
+                return [(0, length, OpenReference(reference).inline_tokens(Token("text", "", 0, content=text)))]
+        return []
 
 
 class JoinedLines:
@@ -214,7 +249,7 @@ class CodeInlineTokenRule(TextTokenRule):
 
     @staticmethod
     def matches(text: str, links: LinkContext):
-        return [(start, end, tokens) for start, end, tokens in links.matches(text) if (start, end) == (0, len(text))]
+        return links.exact_match(text)
 
 
 class ProjectTokenRenderer:
