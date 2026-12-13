@@ -96,10 +96,6 @@ from toad.qt.lines import QtLineRenderer
 from toad.reader_actions import ReaderAction
 from toad.view_actions import ShowsLatestJumpBar
 from toad.heap import HEAP
-from toad.qt.transcript_fragments import (
-    QtToolTranscriptFragment,
-    QtWireFragment,
-)
 from ui_theme.scheme import BackgroundColour
 
 
@@ -872,15 +868,6 @@ class QtHistoryWindow(
     TILE_PREWARM_SLICE_INTERVAL_MS: ClassVar[int] = 4
     """Delay between continuation prewarm slices so `start(0)` never turns prewarming into a 0 ms spin."""
 
-    ACTIVE_PREWARM_VIEWPORTS: ClassVar[float] = 2.0
-    """Ahead-of-viewport runway opportunistically refilled after blit-only active-scroll frames."""
-
-    ACTIVE_PREWARM_SLICE_SECONDS: ClassVar[float] = 0.0015
-    """Tight per-frame budget for active-scroll tile prewarming on 120 Hz displays."""
-
-    ACTIVE_PREWARM_MAX_PAINT_MS: ClassVar[float] = 3.5
-    """Skip active-scroll tile prewarming whenever `paintEvent` itself spent >= 3.5 ms."""
-
     def after_paint(self, paint_elapsed_ms: float = 0.0) -> None:
         if self.widget_gone or not self.isVisible():
             return
@@ -933,6 +920,7 @@ class QtHistoryWindow(
         last = min(count - 1, bisect_right(self._offsets, min(total_h - 1, scroll_y + vp_h - 1)) - 1)
         direction = self._last_scroll_direction
         ratio = vp.devicePixelRatioF()
+        self.rows.pictures.adapt_pixel_ratio(ratio)
         bytes_per_logical_px = max(1.0, ceil(vp_w * ratio) * 4.0 * max(1.0, ratio))
         max_prewarm_px = int((self.rows.pictures.limit * 0.35) / bytes_per_logical_px)
         reach = min(int(vp_h * reach_viewports), max(vp_h, max_prewarm_px))
@@ -1295,12 +1283,22 @@ class QtHistoryWindow(
         return self.actively_scrolling or self._settle_timer.isActive()
 
     def when_scroll_idle(self, callback: Callable[[], None]) -> None:
-        """Run `callback` now when idle, or once the active drag/fling settles."""
-        if not self.actively_scrolling:
+        """Run `callback` now when idle, or once the active drag, fling, or wheel scroll settles."""
+        if not self.scroll_in_motion:
             callback()
             return
         if callback not in self._scroll_idle_callbacks:
             self._scroll_idle_callbacks.append(callback)
+
+    def _flush_scroll_idle_callbacks(self) -> None:
+        if self.widget_gone or self.scroll_in_motion:
+            return
+        if not self._scroll_idle_callbacks:
+            return
+        pending = tuple(self._scroll_idle_callbacks)
+        self._scroll_idle_callbacks.clear()
+        for callback in pending:
+            callback()
 
     def _start_idle_tile_prewarm(self) -> None:
         """Arm idle tile+header prewarming once scroll motion stops on a visible window."""
@@ -1340,11 +1338,7 @@ class QtHistoryWindow(
             else:
                 self.request_preparation()
             self.app.set_scroll_animations_paused(self, False)
-            if self._scroll_idle_callbacks and not self.widget_gone:
-                pending = tuple(self._scroll_idle_callbacks)
-                self._scroll_idle_callbacks.clear()
-                for callback in pending:
-                    callback()
+            self._flush_scroll_idle_callbacks()
             self._start_idle_tile_prewarm()
 
     _travel_origin = 0.0
@@ -1485,6 +1479,8 @@ class QtHistoryWindow(
 
     def prepare_viewport(self) -> None:
         self._preparing = False
+        if not self.isVisible():
+            return
         for history in tuple(self.histories):
             history.prepare_viewport()
 
@@ -1507,6 +1503,7 @@ class QtHistoryWindow(
         if not self.actively_scrolling:
             self.app.set_scroll_animations_paused(self, False)
         self._settle()
+        self._flush_scroll_idle_callbacks()
         self._start_idle_tile_prewarm()
 
     def after_source_presented(self, callback, *arguments) -> None:

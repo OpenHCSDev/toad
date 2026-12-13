@@ -124,13 +124,29 @@ class RowPictures(NativePresentation):
     row's pixels are what Qt has finished when its document is drawn."""
 
     def __init__(self, limit: int) -> None:
+        self.base_limit = limit
         self.limit = limit
+        self._pixel_ratio = 1.0
         # By the row's document (a row still being prepared: its fragment key) and the
         # tile of it: (look, document, picture, weight). Holding the document keeps the one the
         # picture was drawn from alive, so its identity cannot pass to a new document.
         self.rows: OrderedDict = OrderedDict()
         self._by_document: dict[int, set[object]] = {}
         self.bytes = 0
+
+    def adapt_pixel_ratio(self, ratio: float) -> None:
+        """Scale the tile byte budget for HiDPI displays (e.g. 2.625x–3x phones where each
+        physical tile is 7–9x larger than at 1x) so scrolling back over recently viewed screens
+        hits cached tiles instead of re-rasterizing synchronously."""
+        if ratio == self._pixel_ratio or ratio <= 0.0:
+            return
+        self._pixel_ratio = ratio
+        scale = min(4.0, max(1.0, ratio * ratio * 0.5))
+        self.limit = max(self.base_limit, round(self.base_limit * scale))
+        while self.bytes > self.limit and len(self.rows) > 1:
+            evicted_key, evicted = self.rows.popitem(last=False)
+            self._unindex_document(evicted[1], evicted_key)
+            self.bytes -= evicted[3]
 
     @property
     def retained_paint_bytes(self) -> int:

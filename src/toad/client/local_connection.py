@@ -180,6 +180,12 @@ class LocalObserving(Observing):
         """In process, the user thread is read, or claimed for this project's checkout."""
         return self.service.messaging.user_identity(project)
 
+    def prewarm_observation(self, project: Checkout) -> None:
+        """Warm both the cached viewer identity and the observation child's served-request
+        discovery off the UI thread so the first cold thread or channel open never pays them."""
+        user = self.user_identity(project)
+        self.registry_for(user.name)
+
     @property
     def core(self) -> CoreAccess:
         return LocalCoreAccess(self.service, self.process)
