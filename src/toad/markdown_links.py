@@ -73,27 +73,40 @@ class LinkContext:
     def matches(self, text: str):
         if not text:
             return []
+        has_at = "@" in text
+        has_path_sep = "." in text or "/" in text
+        has_targets = bool(self.references.targets)
+        if not (has_at or has_path_sep or has_targets):
+            return []
         candidates = []
         # The composer and ACP builder own the @file grammar. Preserve the
         # complete quoted spelling, including spaces, when linking it here.
-        if "@" in text:
+        if has_at:
             for path, start, end in extract_paths_from_prompt(text):
-                content = Token("text", "", 0, content=text[start:end])
-                candidates.append((start, end, ProjectLink.file_spelling(self.root, path, search=False).inline_tokens(content)))
-        if "." in text or "/" in text:
+                tokens = ProjectLink.file_spelling(self.root, path, search=False).inline_tokens(
+                    Token("text", "", 0, content=text[start:end])
+                )
+                if tokens:
+                    candidates.append((start, end, tokens))
+        if has_path_sep:
             for match in _PATH_PATTERN.finditer(text):
-                link = ProjectLink.from_path(self.root, match.group())
-                tokens = link.inline_tokens(Token("text", "", 0, content=match.group()))
-                candidates.append((match.start(), match.end(), tokens))
-        if self.references.targets and not text.isspace():
+                matched = match.group()
+                tokens = ProjectLink.file_spelling(self.root, matched).inline_tokens(
+                    Token("text", "", 0, content=matched)
+                )
+                if tokens:
+                    candidates.append((match.start(), match.end(), tokens))
+        if has_targets and not text.isspace():
             for match in self.references.find(text):
                 content = Token("text", "", 0, content=text[match.start : match.end])
-                candidates.append((match.start, match.end, OpenReference(match.reference).inline_tokens(content)))
-        if not candidates:
-            return []
+                tokens = OpenReference(match.reference).inline_tokens(content)
+                if tokens:
+                    candidates.append((match.start, match.end, tokens))
+        if len(candidates) <= 1:
+            return candidates
         found = []
         for start, end, tokens in candidates:
-            if tokens and not any(left < end and start < right for left, right, _ in found):
+            if not any(left < end and start < right for left, right, _ in found):
                 found.append((start, end, tokens))
         return sorted(found)
 
@@ -121,7 +134,7 @@ class LinkContext:
                         Token("text", "", 0, content=text)
                     ):
                         return []
-            tokens = ProjectLink.from_path(self.root, text).inline_tokens(Token("text", "", 0, content=text))
+            tokens = ProjectLink.file_spelling(self.root, text).inline_tokens(Token("text", "", 0, content=text))
             if tokens:
                 return [(0, length, tokens)]
         if self.references.targets and not text.isspace():
@@ -160,84 +173,105 @@ class _ProjectTokens:
 class ProjectTokenRule(DeclaredFamily, affix="TokenRule"):
     @classmethod
     @abstractmethod
-    def resolve(cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens): ...
+    def resolve(
+        cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens, out: list[Token]
+    ) -> None: ...
 
 
 class InlineTokenRule(ProjectTokenRule):
     @classmethod
-    def resolve(cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens):
+    def resolve(
+        cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens, out: list[Token]
+    ) -> None:
         if token.children:
             token.children = renderer.resolve(token.children, _ProjectTokens(context.links, lines=context.lines))
-        return [token]
+        out.append(token)
 
 
 class BlockquoteOpenTokenRule(ProjectTokenRule):
     @classmethod
-    def resolve(cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens):
+    def resolve(
+        cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens, out: list[Token]
+    ) -> None:
         context.lines.append(QuotedLines)
-        return [token]
+        out.append(token)
 
 
 class BlockquoteCloseTokenRule(ProjectTokenRule):
     @classmethod
-    def resolve(cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens):
+    def resolve(
+        cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens, out: list[Token]
+    ) -> None:
         context.lines.pop()
-        return [token]
+        out.append(token)
 
 
 class SoftbreakTokenRule(ProjectTokenRule):
     @classmethod
-    def resolve(cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens):
-        return [context.lines[-1].softbreak(token)]
+    def resolve(
+        cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens, out: list[Token]
+    ) -> None:
+        out.append(context.lines[-1].softbreak(token))
 
 
 class LinkOpenTokenRule(ProjectTokenRule):
     @classmethod
-    def resolve(cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens):
+    def resolve(
+        cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens, out: list[Token]
+    ) -> None:
         href = str(token.attrGet("href") or "")
         target = ProjectLink.from_href(lambda: context.links.root, href)
         token.attrSet("href", LinkHref.capture(target))
         context.linked += 1
-        return [token]
+        out.append(token)
 
 
 class LinkCloseTokenRule(ProjectTokenRule):
     @classmethod
-    def resolve(cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens):
+    def resolve(
+        cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens, out: list[Token]
+    ) -> None:
         context.linked -= 1
-        return [token]
+        out.append(token)
 
 
 class ImageTokenRule(ProjectTokenRule):
     @classmethod
-    def resolve(cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens):
+    def resolve(
+        cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens, out: list[Token]
+    ) -> None:
         # Images are links to a local preview or an external address, never network fetches.
         href = str(token.attrGet("src") or "")
         content = Token("text", "", 0, content=token.content or Path(href).name or "Image")
         if context.linked:
-            return [content]
-        return LineLink.inline_tokens(ProjectLink.from_href(lambda: context.links.root, href), content)
+            out.append(content)
+            return
+        out.extend(LineLink.inline_tokens(ProjectLink.from_href(lambda: context.links.root, href), content))
 
 
 class TextTokenRule(ProjectTokenRule):
     @classmethod
-    def resolve(cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens):
+    def resolve(
+        cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens, out: list[Token]
+    ) -> None:
         if context.linked:
-            return [token]
-        result, position = [], 0
-        for start, end, tokens in cls.matches(token.content, context.links):
+            out.append(token)
+            return
+        matches = cls.matches(token.content, context.links)
+        if not matches:
+            out.append(token)
+            return
+        position = 0
+        content = token.content
+        for start, end, tokens in matches:
             if start > position:
-                result.append(Token(token.type, token.tag, 0, content=token.content[position:start]))
+                out.append(Token(token.type, token.tag, 0, content=content[position:start]))
             # Retain inline-code formatting on both linked and unlinked pieces.
             tokens[1].type, tokens[1].tag = token.type, token.tag
-            result.extend(tokens)
+            out.extend(tokens)
             position = end
-        if not position:
-            return [token]
-        if position < len(token.content):
-            result.append(Token(token.type, token.tag, 0, content=token.content[position:]))
-        return result
-
+        if position < len(content):
+            out.append(Token(token.type, token.tag, 0, content=content[position:]))
 
     @staticmethod
     def matches(text: str, links: LinkContext):
@@ -258,9 +292,13 @@ class ProjectTokenRenderer:
 
     def resolve(self, tokens: list[Token], context: _ProjectTokens):
         result: list[Token] = []
+        rules = self.rules
         for token in tokens:
-            rule = self.rules.get(token.type)
-            result.extend(rule.resolve(self, token, context) if rule else (token,))
+            rule = rules.get(token.type)
+            if rule is None:
+                result.append(token)
+            else:
+                rule.resolve(self, token, context, result)
         return result
 
 
