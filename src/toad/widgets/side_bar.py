@@ -84,7 +84,12 @@ from toad.workspace_frame import WorkspaceHosted
 from toad.tone_paint import TonePaint
 from toad.widgets.selection import HoverSelection, ColourSelection
 from toad.client.session_tracker import SidebarState
-from toad.client.sidebar_panels import ActionPropertiesPanel, PanelMenuModel, SidebarPanelCollapse
+from toad.client.sidebar_panels import (
+    ActionPropertiesPanel,
+    PanelMenuModel,
+    SidebarPanelCollapse,
+    SidebarPanelPage,
+)
 from toad.thread_sidebar_declarations import ThreadSidebarContents
 from toad.sidebar_layout import (
     SidebarExtentTrack,
@@ -1210,7 +1215,7 @@ class PanelBody(FillHeight, containers.Vertical):
     """The space left below the selected-view menu."""
 
 
-class PanelPage(SidebarPanelHost, FillHeight, containers.VerticalScroll):
+class PanelPage(SidebarPanelPage, SidebarPanelHost, FillHeight, containers.VerticalScroll):
     """The original panel and its controls, retained while another entry is selected."""
 
     def finish(self) -> None:

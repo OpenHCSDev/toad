@@ -12,7 +12,11 @@ from textual.geometry import Region
 from textual.widget import Widget
 from textual.widgets import Input, OptionList, Static
 from toad.client.session_settings import SessionSettingsPanel
-from toad.client.settings_panel import SettingsPanel, SettingsSection as DeclaredSettingsSection
+from toad.client.settings_panel import (
+    ConfiguredRuleSourcesPreview,
+    SettingsPanel,
+    SettingsSection as DeclaredSettingsSection,
+)
 from toad.core.events import ConfigurationChanged, CoordinationObserved
 from toad.core_event_carrier import CoreEventReceiver
 from toad.forms.form_view import ValueView
@@ -157,7 +161,7 @@ class SettingsSection(SideBarCollapsible):
             self._filtering = False
 
 
-class ConfiguredRuleSources(Static):
+class ConfiguredRuleSources(ConfiguredRuleSourcesPreview, Static):
     """The read-only configured-file preview inside Core's settings, not an editable form."""
 
 

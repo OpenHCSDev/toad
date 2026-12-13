@@ -3,32 +3,36 @@
 from dataclasses import dataclass
 from math import ceil
 
-from live_surfaces.projection import SurfaceRepaint
 from live_surfaces.terminal.ansi import TerminalDamage, TerminalState, WholeTerminal
 from PySide6.QtCore import QPointF, QRect, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QTextLayout
 from PySide6.QtWidgets import QAbstractScrollArea
+from toad.client.terminal_panel import ClippedViewportRepaint
 from toad.qt.surface_rows import QtSurfaceRows
 from ui_theme.scheme import BackgroundColour
 
 
 @dataclass(frozen=True)
-class QtViewportRepaint(SurfaceRepaint):
+class QtViewportRepaint(ClippedViewportRepaint):
     view: QtTerminalView
+
+    @property
+    def first_row(self) -> int:
+        return self.view.verticalScrollBar().value()
+
+    @property
+    def visible_row_count(self) -> int:
+        return self.view.visible_rows
 
     def repaint_all(self) -> None:
         self.view.viewport().update()
 
-    def repaint_rows(self, start: int, stop: int) -> None:
+    def repaint_visible(self, offset: int, count: int) -> None:
         view = self.view
-        first = view.verticalScrollBar().value()
-        top = max(start, first)
-        bottom = min(stop, first + view.visible_rows)
-        if top < bottom:
-            view.viewport().update(QRect(
-                0, (top - first) * view.row_height,
-                view.viewport().width(), (bottom - top) * view.row_height,
-            ))
+        view.viewport().update(QRect(
+            0, offset * view.row_height,
+            view.viewport().width(), count * view.row_height,
+        ))
 
 
 class QtTerminalView(QtSurfaceRows, QAbstractScrollArea):

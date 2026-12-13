@@ -44,6 +44,7 @@ from toad.client.sidebar_panels import (
     PanelMenuModel,
     SidebarPanelCollapse,
     SidebarPanelColumn,
+    SidebarPanelPage,
 )
 from toad.qt.action_shortcuts import ActionKeys
 from toad.qt.hints import QtFocusHintSource
@@ -383,7 +384,7 @@ class QtPanelEntry:
             self.widget.release_page()
 
 
-class QtPanelPage(QWidget, metaclass=PyQtWidgetMeta):
+class QtPanelPage(SidebarPanelPage, QWidget, metaclass=PyQtWidgetMeta):
     """A sidebar page owns the column containing its original body and inline forms."""
 
     def __init__(self, parent: QWidget) -> None:

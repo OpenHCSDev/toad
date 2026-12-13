@@ -33,7 +33,11 @@ from pyqt_reactive.widgets.shared.clickable_help_components import GroupBoxWithH
 from ui_theme.scheme import ForegroundColour
 
 from toad.client.session_settings import SessionSettingsPanel
-from toad.client.settings_panel import SettingsPanel, SettingsSection
+from toad.client.settings_panel import (
+    ConfiguredRuleSourcesPreview,
+    SettingsPanel,
+    SettingsSection,
+)
 from toad.client.sidebar_filter import SidebarSearchField
 from toad.core.events import ConfigurationChanged
 from toad.qt.lines import QtLineRenderer
@@ -148,7 +152,7 @@ class QtSessionProperties(SessionSettingsPanel, QtScrolledPage, metaclass=PyQtWi
         self.deleteLater()
 
 
-class QtConfiguredRuleSources(QLabel):
+class QtConfiguredRuleSources(ConfiguredRuleSourcesPreview, QLabel):
     """The read-only configured-file preview inside Core's settings, not an editable form."""
 
 

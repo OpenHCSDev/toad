@@ -12,9 +12,32 @@ import os
 from pathlib import Path
 import shlex
 
+from live_surfaces.projection import SurfaceRepaint
 from live_surfaces.terminal import ansi
 from toad.terminal_environment import TerminalEnvironment
 from toad.terminal_execution import Command, TerminalExecution, TerminalOutput
+
+
+class ClippedViewportRepaint(SurfaceRepaint):
+    """Clamp surface row damage to the visible viewport window once for both frontends."""
+
+    @property
+    @abstractmethod
+    def first_row(self) -> int: ...
+
+    @property
+    @abstractmethod
+    def visible_row_count(self) -> int: ...
+
+    @abstractmethod
+    def repaint_visible(self, offset: int, count: int) -> None: ...
+
+    def repaint_rows(self, start: int, stop: int) -> None:
+        first = self.first_row
+        top = max(start, first)
+        bottom = min(stop, first + self.visible_row_count)
+        if top < bottom:
+            self.repaint_visible(top - first, bottom - top)
 
 
 class TerminalPanelView:

@@ -66,6 +66,41 @@ class ProviderLoginTerminalView(TerminalPanelView):
         self.present_terminal_header(self.title)
 
 
+class ProviderLoginModal:
+    """Retain the login PTY until its original outcome, or close it when dismissed."""
+
+    terminal: ProviderLoginTerminalView
+
+    def init_login_modal(self) -> None:
+        self._running: asyncio.Task[int] | None = None
+
+    def _dismissed(self) -> None:
+        if self._running is not None:
+            self._running.cancel()
+
+    @abstractmethod
+    async def open_login_modal(self) -> None: ...
+
+    @abstractmethod
+    def focus_login_terminal(self) -> None: ...
+
+    @abstractmethod
+    def close_login_modal(self) -> None: ...
+
+    async def run_login_modal(self) -> int:
+        self._running = asyncio.current_task()
+        try:
+            await self.open_login_modal()
+            await self.terminal.start_shell()
+            self.focus_login_terminal()
+            outcome = await self.terminal.execution.wait()
+            return outcome.return_code
+        finally:
+            self._running = None
+            await self.terminal.close_shell()
+            self.close_login_modal()
+
+
 class NativeProviderLoginCommand(Command):
     """Login's stripped environment is complete; never restore the launching thread's state."""
 

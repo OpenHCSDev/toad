@@ -94,6 +94,8 @@ EXPLICIT_PAIRS = {
     "toad.qt.team_board_screen.QtTeamMemberView": "toad.screens.team.TeamFrameView",
     # mention-enabled editing with no delivery (the goal editor's)
     "toad.qt.composer.DraftComposer": "toad.widgets.channel_prompt.DraftPrompt",
+    "toad.qt.provider_login.QtProviderLoginDialog": "toad.widgets.provider_login.ProviderLoginScreen",
+    "toad.qt.thread_comms_panel.QtEntryItem": "toad.widgets.thread_comms.RowPresentation",
 }
 
 # Same name, different concept: not a frontend pair. Each entry says what the sibling really is.
@@ -186,6 +188,16 @@ QT_ONLY = {
     'toad.qt.row_tiles.HeldDirectPaintClip': "held member of DirectPaintClip carrying Qt QRegion",
     'toad.qt.comms_server_browser.CommsServerBrowserWidget': "pyqt_reactive.ZMQServerBrowserWidgetABC live tree widget for desktop CommsZMQServer inspection; Textual has no live ZMQ server browser widget",
     'toad.qt.comms_server_browser.QtCommsServerWindow': "PresentedWindow QDialog hosting CommsServerBrowserWidget; Textual has no ZMQ server browser dialog",
+    'toad.qt.name_wave.ClockedWaveView': "Qt QTimer.singleShot(0, ...) mixin waking AnimationClock.refresh() when a Qt widget's visibility/scroll/layout changes; Textual widgets run on Textual's interval timer without QTimer wakeups",
+    'toad.qt.name_wave.RemainingTabOrder': "Fenwick-tree slot-rank tracker for QTabBar.moveTab reordering inside QtSessionTabBar.show_tabs; Textual has no QTabBar index-move mutations",
+    'toad.qt.name_wave_delegate.RowWave': "Qt QStyledItemDelegate cold-paint carrier holding wave state across super().paint()/sizeHint(); Textual paints NameWave cells directly without an item delegate",
+    'toad.qt.name_wave_delegate.OutsideColdPaint': "RowWave member for Qt delegate calls outside QtNameWaveDelegate.paint where QTreeWidget.itemFromIndex supplies wave_active",
+    'toad.qt.row_worker.RenderedSurfaceRow': "RenderedRow subclass inserting QPyTextObject inline surface slots and trailing QTextCursor.insertHtml into a QtSurfaceDocument; Textual renders cell Strips directly",
+    'toad.qt.surface_document.QtSurfaceDocument': "QTextDocument subclass registering QPyTextObject inline live_surfaces handlers and emitting Qt surface_changed damage signals; Textual has no QTextDocument",
+    'toad.qt.surface_document.QtSurfaceObject': "QPyTextObject handler sizing (intrinsicSize) and painting (drawObject) a borrowed live_surfaces.TextSurface inside a QtSurfaceDocument; Textual renders live_surfaces rows directly as Strips",
+    'toad.qt.surface_rows.QtSurfaceRows': "QTextLayout/QPainter/QTextCharFormat row layout and paint helper for borrowed live_surfaces.TextSurface rows shared by QtSurfaceObject and QtTerminalView; Textual draws Rich Strips into its cell grid",
+    'toad.qt.terminal_view.QtTerminalView': "QAbstractScrollArea widget painting a live TerminalState through QtSurfaceRows with Qt QScrollBar geometry; Textual's terminal widget renders Strips in its terminal cell grid",
+    'toad.qt.theme.WalThemeFollower': "QFileSystemWatcher + QTimer pywal colors.json debounce watcher for Qt apps; Textual watches WalFile through watchdog's FileSystemEventHandler in textual_colours.py",
 }
 
 KNOWN_BARE = frozenset({

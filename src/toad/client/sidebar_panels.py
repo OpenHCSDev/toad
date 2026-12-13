@@ -41,6 +41,10 @@ class SettingsPanelMeta:
     panel_identity: ClassVar[object] = "settings"
 
 
+class SidebarPanelPage:
+    """A retained sidebar panel page owned by a `PanelMenuModel`."""
+
+
 class PanelEntries[Entry]:
     """The declared panel behind a frontend's entry."""
 

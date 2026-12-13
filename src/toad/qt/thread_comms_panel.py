@@ -18,7 +18,6 @@ from dataclasses import dataclass
 from agent_comms.registry.relationship_store import (
     NamedEntry,
     PersonEntry,
-    RelationshipEntryPresenter,
     UnavailableEntry,
 )
 from agent_comms.registry.thread_views import ThreadView
@@ -58,7 +57,10 @@ from toad.client.category_selection import CategorySelection
 from toad.client.coordination_panel import CoordinationStateReport, CoordinationStatusView
 from toad.client.menu_entry import MenuEntry
 from toad.client.relationship_row_menu import entry_target
-from toad.client.relationship_tree_state import RelationshipPanel
+from toad.client.relationship_tree_state import (
+    RelationshipEntryModelPresenter,
+    RelationshipPanel,
+)
 from toad.client.sidebar_filter import SidebarFilter
 from toad.client.sidebar_lines import OpensCollapsed, RelationshipLine
 from toad.client.sort_control import RelationshipOrder, ThreadSortForm
@@ -308,7 +310,7 @@ class QtRelationshipTree(RowFittedTree):
 
 
 @dataclass(frozen=True)
-class QtEntryItem(RelationshipEntryPresenter[QtRelationshipItem]):
+class QtEntryItem(RelationshipEntryModelPresenter[QtRelationshipItem]):
     """The Qt tree item each kind of relationship entry becomes."""
 
     group: type[RelationshipGroup]
@@ -316,16 +318,16 @@ class QtEntryItem(RelationshipEntryPresenter[QtRelationshipItem]):
     pending: Mapping[str, str]
     counts: object
 
-    def person(self, entry: PersonEntry, person: ThreadView) -> QtRelationshipItem:
-        rows = self.shown.threads.rows if self.shown else {}
-        name = person.thread.name
-        if name in rows and rows[name].incarnation == person.thread.incarnation:
-            model = rows[name]
-        else:
-            model = ThreadRowModel.of(person, UnobservedUnread())
+    def thread_rows(self) -> Mapping[str, ThreadRowModel]:
+        return self.shown.threads.rows if self.shown else {}
+
+    def person_with_model(self, entry: PersonEntry, model: ThreadRowModel) -> QtRelationshipItem:
         return QtRelationshipThreadItem.for_entry(
             self.group, entry, model, action_status=self.pending.get(entry.target, ""), counts=self.counts,
         )
+
+    def person_without_model(self, entry: PersonEntry, person: ThreadView) -> QtRelationshipItem:
+        return self.person_with_model(entry, ThreadRowModel.of(person, UnobservedUnread()))
 
     def named(self, entry: NamedEntry) -> QtRelationshipItem:
         channels = self.shown.channels.rows if self.shown else {}
