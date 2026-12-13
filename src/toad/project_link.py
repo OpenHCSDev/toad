@@ -12,10 +12,11 @@ from functools import partial
 from pathlib import Path
 from time import monotonic
 from typing import Annotated, ClassVar
-from agent_comms.nominal.field_codec import PathText
 from urllib.parse import SplitResult, quote, unquote, urlsplit
 
+from agent_comms.nominal.field_codec import PathText
 from markdown_it.token import Token
+
 from toad.client.line_blocks import NO_LINK, LineLink, PlainInlineLink
 from toad.file_position import FilePosition
 from toad.project_path_owner import ProjectPathOwner
@@ -92,11 +93,6 @@ class ProjectLink(PlainInlineLink):
                     else ExternalProjectLink(href))
 
     @classmethod
-    def from_path(cls, root: Path, value: str) -> ProjectLink:
-        """Plain token paths are filesystem spellings, never URI-decoded twice."""
-        return cls.file_spelling(root, value).otherwise(lambda: ExternalProjectLink(value))
-
-    @classmethod
     def file_spelling(cls, root, value, *, position=None, search=True) -> LineLink:
         spelling, suffix = FilePosition.split(value)
         if suffix is not None:
@@ -123,13 +119,13 @@ class ProjectLink(PlainInlineLink):
         key, now = (root, value), monotonic()
         checked = cls._linked.get(key)
         if checked is None or now - checked[0] > cls.LINKED_SECONDS:
-            candidate = Path(value).expanduser()
-            if not candidate.is_absolute():
-                candidate = root / candidate
+            raw = os.path.expanduser(value) if value.startswith("~") else value
+            path_str = raw if os.path.isabs(raw) else os.path.join(str(root), raw)
+            found: Path | None = None
             try:
-                resolved = candidate.resolve()
-                found: Path | None = resolved if resolved.is_file() else None
-            except (OSError, RuntimeError):
+                if os.path.isfile(path_str):
+                    found = Path(path_str).resolve()
+            except (OSError, RuntimeError, ValueError):
                 found = None
             if len(cls._linked) > 4096:
                 cls._linked.clear()
