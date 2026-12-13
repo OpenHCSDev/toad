@@ -384,11 +384,12 @@ class QtPanelEntry:
             self.widget.release_page()
 
 
-class QtPanelPage(SidebarPanelPage, QWidget, metaclass=PyQtWidgetMeta):
+class QtPanelPage(SidebarPanelPage[QtPanelEntry], QWidget, metaclass=PyQtWidgetMeta):
     """A sidebar page owns the column containing its original body and inline forms."""
 
-    def __init__(self, parent: QWidget) -> None:
+    def __init__(self, entry: QtPanelEntry, parent: QWidget) -> None:
         super().__init__(parent)
+        self.init_panel_page(entry)
         self.setWindowFlags(Qt.WindowType.Widget)
         self.column = QVBoxLayout(self)
         self.column.setContentsMargins(0, 0, 0, 0)
@@ -489,7 +490,7 @@ class QtPanelMenu(PanelMenuModel[QtPanelEntry, QtPanelPage], QWidget, metaclass=
             form.show()
 
     def realize_page(self, entry: QtPanelEntry) -> QtPanelPage:
-        page = QtPanelPage(self.stack)
+        page = QtPanelPage(entry, self.stack)
         entry.widget.setParent(page)
         page.column.addWidget(entry.widget, 1)
         entry.widget.show()

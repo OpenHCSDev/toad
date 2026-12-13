@@ -1215,8 +1215,12 @@ class PanelBody(FillHeight, containers.Vertical):
     """The space left below the selected-view menu."""
 
 
-class PanelPage(SidebarPanelPage, SidebarPanelHost, FillHeight, containers.VerticalScroll):
+class PanelPage(SidebarPanelPage[SideBar.Panel], SidebarPanelHost, FillHeight, containers.VerticalScroll):
     """The original panel and its controls, retained while another entry is selected."""
+
+    def __init__(self, entry: SideBar.Panel, *children, id: str | None = None) -> None:
+        super().__init__(*children, id=id)
+        self.init_panel_page(entry)
 
     def finish(self) -> None:
         for widget in self.query(SidebarPanelWidget):
@@ -1224,7 +1228,7 @@ class PanelPage(SidebarPanelPage, SidebarPanelHost, FillHeight, containers.Verti
 
     def reveal(self):
         menu = self.query_ancestor(PanelMenu)
-        menu.picker.value = next(entry for entry, page in menu.pages.items() if page is self)
+        menu.picker.value = self.panel_entry
 
 
 class PanelPicker(OneRow, FillWidth, widgets.Select):
@@ -1333,8 +1337,8 @@ class PanelMenu(CoreEventReceiver, PanelMenuModel[SideBar.Panel, PanelPage], Fil
     def entry_identity(self, entry) -> object:
         return entry.widget.panel_identity
 
-    def realize_page(self, entry):
-        return PanelPage(*entry.page_children(), id=entry.id)
+    def realize_page(self, entry: SideBar.Panel) -> PanelPage:
+        return PanelPage(entry, *entry.page_children(), id=entry.id)
 
     def activate(self, widget):
         self.picker.value = next(entry for entry in self.entries if entry.widget is widget)

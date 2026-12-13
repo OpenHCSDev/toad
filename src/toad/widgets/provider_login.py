@@ -28,6 +28,9 @@ class ProviderLoginTerminal(ProviderLoginTerminalView, TerminalPanel):
         super().__init__(checkout)
         self.init_provider_login(execution)
 
+    def focus_terminal_surface(self) -> None:
+        self.screen_view.focus()
+
 
 class ProviderLoginScreen(ProviderLoginModal, ModalScreen[None]):
     """Keep the original hosted session until completion or explicit dismissal."""
@@ -62,9 +65,6 @@ class ProviderLoginScreen(ProviderLoginModal, ModalScreen[None]):
 
     async def open_login_modal(self) -> None:
         await self._login_app.push_screen(self)
-
-    def focus_login_terminal(self) -> None:
-        self.terminal.screen_view.focus()
 
     def close_login_modal(self) -> None:
         if self.is_mounted:

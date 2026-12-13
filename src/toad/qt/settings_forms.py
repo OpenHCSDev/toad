@@ -155,6 +155,9 @@ class QtSessionProperties(SessionSettingsPanel, QtScrolledPage, metaclass=PyQtWi
 class QtConfiguredRuleSources(ConfiguredRuleSourcesPreview, QLabel):
     """The read-only configured-file preview inside Core's settings, not an editable form."""
 
+    def set_preview_visible(self, visible: bool) -> None:
+        self.setVisible(visible)
+
 
 class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMeta):
     """The Settings page in Qt: this object's scope header, then each section of that
@@ -389,7 +392,7 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
         sources.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.TextSelectableByKeyboard
         )
-        sources.setVisible(self.rule_sources_match(self.filter_term))
+        sources.show_for_filter(self, self.filter_term)
         layout.addWidget(sources)
 
     def _filter_qt_form(self, form: ParameterFormManager, term: str) -> bool:
@@ -421,7 +424,7 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
             for group_box, _group, _form in agent_boxes:
                 group_box.setVisible(True)
             for sources in frame.findChildren(QtConfiguredRuleSources):
-                sources.setVisible(True)
+                sources.set_preview_visible(True)
             frame.present()
             return
 
@@ -434,7 +437,7 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
         title_matched = term in declared.title.lower()
         form_term = "" if title_matched else term
         for sources in frame.findChildren(QtConfiguredRuleSources):
-            sources.setVisible(self.rule_sources_match(form_term))
+            sources.show_for_filter(self, form_term)
         agent_form_ids = {id(form) for _box, _group, form in agent_boxes}
         for form in section_forms:
             if id(form) not in agent_form_ids:

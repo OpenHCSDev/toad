@@ -24,6 +24,9 @@ class QtProviderLoginTerminal(ProviderLoginTerminalView, QtTerminalPanel):
     def present_terminal_header(self, text: str) -> None:
         self.header_label.setText(self.title)
 
+    def focus_terminal_surface(self) -> None:
+        self.screen_view.setFocus()
+
 
 class QtProviderLoginDialog(ProviderLoginModal, PresentedWindow, QDialog, metaclass=PyQtWidgetMeta):
     """Retain the login PTY until its original outcome, or close it when dismissed."""
@@ -40,9 +43,6 @@ class QtProviderLoginDialog(ProviderLoginModal, PresentedWindow, QDialog, metacl
 
     async def open_login_modal(self) -> None:
         self.open()
-
-    def focus_login_terminal(self) -> None:
-        self.terminal.screen_view.setFocus()
 
     def close_login_modal(self) -> None:
         self.close()
