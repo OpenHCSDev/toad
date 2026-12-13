@@ -200,7 +200,7 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
         # view changes; the roster panels follow every view.
         self._view_entries: tuple[QtPanelEntry, ...] = ()
         self._actions_task: asyncio.Task | None = None
-        self._pending_bind: tuple[object, object] | None = None
+        self._roster_dirty = False
         self._actions_dirty = False
         self.menu = QtPanelMenu(SidebarState())
         super().__init__(self._search, self.menu, app.action_keys, parent)
@@ -233,44 +233,50 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
 
     def showEvent(self, event) -> None:  # type: ignore[override]
         super().showEvent(event)
-        if self._pending_bind is not None:
-            view, _revision = self._pending_bind
-            self._pending_bind = None
-            self.bind(view)
-        elif self._actions_dirty:
+        if self._roster_dirty:
+            self._roster_dirty = False
+            self._sync_built_panels(self._view)
+        if self._actions_dirty:
             self.refresh_actions()
 
+    def _sync_built_panels(self, view) -> None:
+        for entry in self._roster:
+            if entry.built():
+                entry.widget.bind(view)
+        for actions in self.menu.findChildren(QtViewActions):
+            actions.refresh_actions()
+
     def _already_bound(self, view, revision) -> bool:
-        if self._pending_bind is not None:
+        if self._roster_dirty and self.isVisible():
+            return False
+        if not self.menu.entries:
             return False
         return view is self._view and revision is self._shown_revision
 
     def bind(self, view) -> None:
         """Follow the view the tab now shows: a conversation, or the welcome, whose
-        `NoConversationView` answers absent members. Only already-realized panels bind here;
-        unrealized panels bind when first shown (`_build_sidebar_panel`). When this sidebar is
-        folded/hidden (e.g. phone layout), binding and action loading defer until `showEvent`."""
+        `NoConversationView` answers absent members. Keeps `menu.entries` populated lazily
+        (`QtPanelMenu.show_entries` skips realizing widgets while hidden) and defers rebinding
+        already-built panels plus `refresh_actions` until `showEvent` when folded/hidden."""
         revision = self.app.coordination_access.revision
         if self._already_bound(view, revision):
             return
-        if not self.isVisible():
-            if view is not self._view:
-                self._release_view_entries()
-                self._view, self._shown_revision = view, None
-            self._pending_bind = (view, revision)
-            return
-        self._pending_bind = None
         listed = view is self._view and bool(self.menu.entries)
         self._view, self._shown_revision = view, revision
-        for entry in self._roster:
-            if entry.built():
-                entry.widget.bind(view)
         if not listed:
             self._release_view_entries()
             entries = self.thread_entries(view)
             self._view_entries = entries[len(self._roster):]
             self.menu.show_entries(entries)
-        else:
+        if not self.isVisible():
+            self._roster_dirty = True
+            self.refresh_actions()
+            return
+        self._roster_dirty = False
+        for entry in self._roster:
+            if entry.built():
+                entry.widget.bind(view)
+        if listed:
             for actions in self.menu.findChildren(QtViewActions):
                 actions.refresh_actions()
         self.refresh_actions()
