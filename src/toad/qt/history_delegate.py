@@ -77,6 +77,8 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         self._backing_format_cache: tuple[int, int, QImage.Format] | None = None
         self._pin_threshold_cache: dict[object, float] = {}
         self._frame_paint: tuple[QWidget | None, QFont, float, QImage.Format, str, QColor, QColor, int] | None = None
+        self._frame_painter: QPainter | None = None
+        self._frame_unscaled = False
         self._frame_source_mode = False
         self._frame_dirty: tuple[DirectPaintClip, QRect | None, QRegion | None] = (
             ABSENT_DIRECT_PAINT_CLIP, None, None,
@@ -813,6 +815,9 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         device = self.view.backing_device()
         palette = device.palette() if device is not None else QPalette()
         painter.save()
+        if self._frame_unscaled and self._frame_paint is not None:
+            ratio = self._frame_paint[2]
+            painter.scale(ratio, ratio)
         if self._frame_source_mode:
             painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
         if arrival.active:
@@ -863,16 +868,32 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         animating: bool = False,
         dirty: DirectPaintClip = ABSENT_DIRECT_PAINT_CLIP,
     ) -> None:
-        self._frame_paint = self._resolve_frame_paint(painter, viewport_rect.width())
+        frame = self._resolve_frame_paint(painter, viewport_rect.width())
+        self._frame_paint = frame
+        self._frame_painter = painter
         self._frame_tile_misses = 0
+        ratio = frame[2]
+        self.pictures.adapt_pixel_ratio(ratio)
         # Keep `CompositionMode_Source` as the frame fast path even when an arrival animation is
         # running; only the arriving row itself temporarily switches to `SourceOver` + opacity.
         self._frame_source_mode = True
         dirty_rect, multi = dirty.frame_cache()
         self._frame_dirty = (dirty, dirty_rect, multi)
         painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+        if ratio != 1.0:
+            # Cancel Qt's logical->physical device scale once per frame so every steady-state
+            # row blits 1:1 physical tiles with zero per-row `painter.save/scale/restore`.
+            painter.save()
+            painter.scale(1.0 / ratio, 1.0 / ratio)
+            self._frame_unscaled = True
+        else:
+            self._frame_unscaled = False
 
     def end_paint(self) -> None:
+        if self._frame_unscaled and self._frame_painter is not None:
+            self._frame_painter.restore()
+        self._frame_unscaled = False
+        self._frame_painter = None
         self._frame_paint = None
         self._frame_source_mode = False
         self._frame_dirty = (ABSENT_DIRECT_PAINT_CLIP, None, None)
@@ -895,7 +916,15 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
             frame = self._frame_paint
             bg_color = frame[5] if frame is not None else self.background_qcolor()
             clear_rect = rect if clip_to_slot else rect.united(paint_rect)
-            painter.fillRect(clear_rect, bg_color)
+            if self._frame_unscaled and frame is not None:
+                ratio = frame[2]
+                px_l = floor(clear_rect.left() * ratio)
+                px_t = floor(clear_rect.top() * ratio)
+                px_r = ceil((clear_rect.right() + 1) * ratio)
+                px_b = ceil((clear_rect.bottom() + 1) * ratio)
+                painter.fillRect(QRect(px_l, px_t, max(0, px_r - px_l), max(0, px_b - px_t)), bg_color)
+            else:
+                painter.fillRect(clear_rect, bg_color)
         row_clip = clip_region.intersected_rect(rect) if clip_to_slot else clip_region
         highlight = self.view.tap_highlight
         if highlight.on_row(fragment):
@@ -954,17 +983,26 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
             if document is not None
             else (id(self), self.preparation_key_for(fragment, font, width))
         )
-        needs_state = arrival.active or clip_to_shown or not self._frame_source_mode or ratio != 1.0
+        already_unscaled = self._frame_unscaled and painter is self._frame_painter
+        needs_scale = ratio != 1.0 and not already_unscaled
+        needs_state = arrival.active or clip_to_shown or not self._frame_source_mode or needs_scale
         if needs_state:
             painter.save()
             if clip_to_shown:
-                painter.setClipRect(shown)
+                if already_unscaled:
+                    px_l = floor(shown.left() * ratio)
+                    px_t = floor(shown.top() * ratio)
+                    px_r = ceil((shown.right() + 1) * ratio)
+                    px_b = ceil((shown.bottom() + 1) * ratio)
+                    painter.setClipRect(QRect(px_l, px_t, max(0, px_r - px_l), max(0, px_b - px_t)))
+                else:
+                    painter.setClipRect(shown)
             if arrival.active:
                 painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
                 painter.setOpacity(arrival.opacity)
             elif not self._frame_source_mode:
                 painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
-            if ratio != 1.0:
+            if needs_scale:
                 # Cancel Qt's logical->physical device scale so cached 1:1 physical tiles blit via
                 # Qt's TxTranslate memcpy fast path instead of fractional-DPR bilinear resampling.
                 painter.scale(1.0 / ratio, 1.0 / ratio)
@@ -972,10 +1010,19 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         tile_h = self.TILE
         tile_w = self.TILE_X
         pictures_kept = self.pictures.kept
-        y_start = (shown.top() - rect_top) // tile_h
-        y_end = (shown.bottom() - rect_top) // tile_h
-        x_start = (shown.left() - rect_left) // tile_w
-        x_end = (shown.right() - rect_left) // tile_w
+        shown_left = shown.left()
+        shown_top = shown.top()
+        shown_right = shown.right()
+        shown_bottom = shown.bottom()
+        if ratio != 1.0:
+            clip_px_l = floor(shown_left * ratio)
+            clip_px_t = floor(shown_top * ratio)
+            clip_px_r = ceil((shown_right + 1) * ratio)
+            clip_px_b = ceil((shown_bottom + 1) * ratio)
+        y_start = (shown_top - rect_top) // tile_h
+        y_end = (shown_bottom - rect_top) // tile_h
+        x_start = (shown_left - rect_left) // tile_w
+        x_end = (shown_right - rect_left) // tile_w
         for tile_y in range(y_start, y_end + 1):
             top = tile_y * tile_h
             height = min(tile_h, rect_h - top)
@@ -1010,9 +1057,30 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
                     px_y = floor(draw_y * ratio + 0.5)
                     px_w = max(1, floor((draw_x + width) * ratio + 0.5) - px_x)
                     px_h = max(1, floor((draw_y + height) * ratio + 0.5) - px_y)
-                    painter.drawImage(px_x, px_y, picture, 0, 0, px_w, px_h)
+                    vis_l = px_x if px_x >= clip_px_l else clip_px_l
+                    vis_t = px_y if px_y >= clip_px_t else clip_px_t
+                    px_r = px_x + px_w
+                    px_b = px_y + px_h
+                    vis_r = px_r if px_r <= clip_px_r else clip_px_r
+                    vis_b = px_b if px_b <= clip_px_b else clip_px_b
+                    if vis_r > vis_l and vis_b > vis_t:
+                        painter.drawImage(
+                            vis_l, vis_t, picture,
+                            vis_l - px_x, vis_t - px_y, vis_r - vis_l, vis_b - vis_t,
+                        )
                 else:
-                    painter.drawImage(draw_x, draw_y, picture)
+                    vis_l = draw_x if draw_x >= shown_left else shown_left
+                    vis_t = draw_y if draw_y >= shown_top else shown_top
+                    end_x = draw_x + width - 1
+                    end_y = draw_y + height - 1
+                    vis_r = end_x if end_x <= shown_right else shown_right
+                    vis_b = end_y if end_y <= shown_bottom else shown_bottom
+                    if vis_r >= vis_l and vis_b >= vis_t:
+                        painter.drawImage(
+                            vis_l, vis_t, picture,
+                            vis_l - draw_x, vis_t - draw_y,
+                            vis_r - vis_l + 1, vis_b - vis_t + 1,
+                        )
         if needs_state:
             painter.restore()
         return True

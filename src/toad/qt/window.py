@@ -20,6 +20,7 @@ from pathlib import Path
 from weakref import WeakSet
 
 from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.presentation import NoRevision, ReadState
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.transport.request import CoreAccess
@@ -88,11 +89,12 @@ from toad.client.application_actions import ApplicationAction, MenuActionRun
 from toad.client.bus_connect import BusConnectDecision
 from toad.client.bus_selection import BusChoice, BusListing, TailnetAnswer
 from toad.submission_queue import NoQueueSource, QueueSource
-from toad.client.connection import CoreConnection
-from toad.client.host import BusOnAnotherRuntime
+from toad.client.connection import CoreConnection, Observing
+from toad.client.host import BusOnAnotherRuntime, OperationKind
 from toad.client.conversation import ConversationKind
 from toad.client.conversation_capabilities import ConversationSource
 from toad.client.history import WireView
+from toad.client.history_state import TRANSIENT_SOURCE_ERRORS
 from toad.client.history_entry import HistorySessionEntry
 from toad.application_lifetime import ApplicationStart
 from toad.application_outcome import ApplicationOutcome, Closed, QtSucceeded
@@ -163,9 +165,25 @@ from toad.work_preparation import PreparationRuntime
 class ObservedSource(ConversationSource):
     """The observed Core's reads, in the project this window views."""
 
+    observed: Observing
     core: CoreAccess
     root: Path
     project: Checkout
+
+    def references(self):
+        return self.observed.references()
+
+    def listed_channel(self, name: str):
+        return self.observed.listed_channel(name)
+
+    def registry(self):
+        return self.observed.registry()
+
+    def canonical_viewer(self, name: str) -> str:
+        return self.observed.canonical_viewer(name)
+
+    def viewer_incarnation(self, name: str) -> ThreadIncarnation:
+        return self.observed.viewer_incarnation(name)
 
 
 @dataclass(frozen=True)
@@ -250,6 +268,10 @@ class BusLabel(WelcomeLocation, ElidedLine):
         return app.coordination_access.connection.location
 
 
+class ObservationPrewarm(OperationKind):
+    """Warm viewer identity and local read child after startup."""
+
+
 class ConversationView(WireView, QtConversation, ConversationViewNavigation, SessionScope,
                        NavigationOwner, metaclass=PyQtWidgetMeta):
     """One conversation tab, Textual's `CommsChatView`: a `QtConversation` whose history is
@@ -267,6 +289,7 @@ class ConversationView(WireView, QtConversation, ConversationViewNavigation, Ses
         self.app, self.entry = app, entry
         self.settings_parent_context = entry.initial_settings_context
         self.content_ready = asyncio.Event()
+        self._deferred_stores_revision: ReadState = NoRevision()
         label = entry.unobserved_tab().label()
         self._setup_conversation(app)
         self.message_history = QtWireHistory(self.messages, self, app)
@@ -339,7 +362,22 @@ class ConversationView(WireView, QtConversation, ConversationViewNavigation, Ses
         self.message_history.page_source.schedule_refresh(self)
 
     def stores_observed(self, revision) -> None:
-        if self.is_current_session and self.needs_wire_refresh(revision):
+        if not self.is_current_session:
+            return
+        if self.messages.scroll_in_motion:
+            self._deferred_stores_revision = revision
+            self.messages.when_scroll_idle(self._flush_deferred_stores)
+            return
+        if self.message_history.undrawn and self.message_history.reading:
+            return
+        if self.needs_wire_refresh(revision):
+            self.reload()
+
+    def _flush_deferred_stores(self) -> None:
+        revision, self._deferred_stores_revision = self._deferred_stores_revision, NoRevision()
+        if not self.is_attached or not self.is_current_session:
+            return
+        if self.needs_wire_refresh(revision):
             self.reload()
 
     def source_read(self) -> None:
@@ -355,7 +393,8 @@ class ConversationView(WireView, QtConversation, ConversationViewNavigation, Ses
 
     async def thread_label_read(self) -> None:
         # The label reads Core's thread references: off the GUI loop, as compose access is.
-        # Read on the loop it held a tab's opening for 104 ms on the desktop (frame probe).
+        # `ObservedSource.references()` returns the live sidebar observation's cached map
+        # when already observed, avoiding a redundant `CommsReferenceNamesTool` RPC.
         # Resolve `app.source()` inside `run_thread` so a disconnected FailedObservation
         # raises inside the worker where `_refresh_thread_config` catches transient errors.
         references = await self.app.preparation.run_thread(lambda: self.app.source().references())
@@ -529,6 +568,7 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
     and forward through the visit history, and the tabs."""
 
     session_entries = QtSessionEntry
+    workspace_sessions: QtWorkspaceViews
     outcome: ApplicationOutcome = Closed()
     """What follows the window once it closes: nothing, unless the bus moved to another runtime."""
 
@@ -575,6 +615,7 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
         self._animation_interval: float | None = None
         self._animations_paused = False
         self._scroll_pause_holders: WeakSet[object] = WeakSet()
+        self._deferred_external_transcript = False
         self._focused_editor: QWidget | None = None
         self._global_settings_window: QtGlobalSettingsWindow | None = None
         self._layout_pending = False
@@ -983,6 +1024,9 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
         self._bind_thread_pane()
 
     def external_transcript_changed(self, event: ExternalTranscriptChanged, subscription: object) -> None:
+        if self._scroll_pause_holders:
+            self._deferred_external_transcript = True
+            return
         self.workspace_sessions.external_transcript_changed()
 
     def history_changed(self, *event: object) -> None:
@@ -992,7 +1036,7 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
 
     def source(self) -> ObservedSource:
         observed = self.coordination_access.observation.observed()
-        return ObservedSource(observed.core, observed.root, self.project_dir)
+        return ObservedSource(observed, observed.core, observed.root, self.project_dir)
 
     # Tabs: SessionNavigation owns the open entries, TabOrder their order, the saved roster
     # and the visit history; the bar draws the shared tab projection.
@@ -1023,14 +1067,21 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
 
     def set_scroll_animations_paused(self, holder: object, paused: bool) -> None:
         """Pause background name-wave/tab ticks while a history viewport is actively
-        dragging or flinging, resuming immediately when motion settles."""
+        dragging or flinging, retiring any in-flight switch toast so it cannot freeze
+        translucent over scrolled rows and flushing deferred transcript updates on settle."""
         was_paused = bool(self._scroll_pause_holders)
         if paused:
             self._scroll_pause_holders.add(holder)
         else:
             self._scroll_pause_holders.discard(holder)
-        if bool(self._scroll_pause_holders) != was_paused:
+        is_paused = bool(self._scroll_pause_holders)
+        if is_paused != was_paused:
             self._apply_animation_timer()
+            if is_paused:
+                self.switch_toast.retire()
+            elif self._deferred_external_transcript:
+                self._deferred_external_transcript = False
+                self.workspace_sessions.external_transcript_changed()
 
     def _tick_animation(self) -> None:
         self.animation_clock.tick()
@@ -1409,6 +1460,15 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
         await self.application.start()
         if self.selected_mode == WELCOME and not self.found_buses:
             self.discover_buses()
+        self.run_operation(ObservationPrewarm, self._prewarm_observation)
+
+    async def _prewarm_observation(self) -> None:
+        try:
+            await self.preparation.run_thread(
+                self.coordination_access.observation.prewarm_observation, self.project_dir,
+            )
+        except TRANSIENT_SOURCE_ERRORS:
+            return
 
     @property
     def app_focus(self) -> bool:

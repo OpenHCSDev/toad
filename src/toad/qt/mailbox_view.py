@@ -96,7 +96,11 @@ class QtMailboxView(QtThreadView, BoundSources):
 
     def present_thread_status(self) -> None:
         """A CLI thread shows Core's configuration answer, coalesced single-flight and
-        re-read only when the thread scope or `RegistrationsView` actually changed."""
+        re-read only when the thread scope or `RegistrationsView` actually changed.
+        Waits until the first transcript publication mounts activity so configuration
+        metadata never sits ahead of the initial transcript page read."""
+        if not self._activity_mounted:
+            return
         scope = self.thread_scope
         revision = self.app.coordination_access.revision
         if (
@@ -143,12 +147,15 @@ class QtMailboxView(QtThreadView, BoundSources):
         mirrors `MainScreen.bind_thread` at `screens/main.py:386`, builds the
         `ThreadIdentity(owner, root)` that `thread_identity` then returns.
 
-        The status rows bound at construction read `NoTranscript`; with the identity
-        known, the status thread and Core's configuration answer are read for it."""
+        Skips duplicate rebinding when the view already holds the same identity."""
+        identity = ThreadIdentity(owner, root)
+        if identity == self._identity:
+            return
         with self.rebind_configuration():
-            self._identity = ThreadIdentity(owner, root)
-            self.refresh_thread_status()
-            self.present_thread_status()
+            self._identity = identity
+            if self._activity_mounted:
+                self.refresh_thread_status()
+                self.present_thread_status()
 
     # ---- ThreadNavigation.bind hooks ----
 

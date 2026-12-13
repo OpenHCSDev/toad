@@ -109,7 +109,7 @@ from agent_comms.ui_model.observation import (
 )
 from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel, SidebarObservation
 from agent_comms.ui_model.status import OpenThreadStatus
-from metaclass_registry.mro_dispatch import MroDispatch, handles
+from metaclass_registry.mro_dispatch import handles
 
 from toad.client.agent_processes import AgentProcesses, NoAgentProcesses
 from toad.client.provider_login import ProviderLoginHost, ProviderLoginPresentation
@@ -554,6 +554,9 @@ class Observation(ABC):
     def record_observed_root(self, access: CoordinationAccess) -> None:
         """Record the active bus root when an `Observing` attaches."""
 
+    def prewarm_observation(self, project: Checkout) -> None:
+        """Warm viewer identity and read child off the UI thread; no-op when unobserved."""
+
     def attach(self, access, previous):
         previous.subscriptions.close()
         if not self.is_current():
@@ -915,6 +918,10 @@ class Observing(Observation, ReferencedCore, RegistryReferenceSource, Relationsh
         thread = self._resolve_user_identity(project)
         self._user_thread_cache.append(thread)
         return thread
+
+    def prewarm_observation(self, project: Checkout) -> None:
+        """Cache the viewing user identity off the UI thread before the first channel open."""
+        self.user_identity(project)
 
     @abstractmethod
     def _resolve_user_identity(self, project: Checkout) -> Thread:

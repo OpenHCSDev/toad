@@ -200,6 +200,7 @@ class QtAcpSessionView(
 
     def activate_selected_thread(self) -> None:
         """Attach this ACP member's launch the first time its inherited lifecycle selects it."""
+        self._ensure_activity_mounted()
         if not self._attached:
             self._attached = True
             self.launch.attach_to(self, self)

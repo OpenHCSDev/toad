@@ -161,6 +161,7 @@ class QtThreadView(
         rows of `_setup_prompt_stack` for `incarnation` (None for a view with no managed
         thread, which has no goal bar). Call from the subclass `__init__` after
         `super().__init__()` and after assigning `self.app`."""
+        self._activity_mounted = False
         self._setup_transcript(app)
         # Keep `identity_line` as a hidden model label (tabs and the sidebar toggle bar
         # already show the DM/thread name, so rendering a top header row wastes phone height).
@@ -211,8 +212,19 @@ class QtThreadView(
             return
         self.transcript.bind(self)
         self.attach_history(self.message_history)
+
+    def _ensure_activity_mounted(self) -> None:
+        """Mount secondary thread-strip observers (`BranchObservation`, `QtGoalBar`,
+        mailbox status) once the first transcript publication has landed (or immediately
+        when an ACP agent activates), so status/branch RPCs never sit ahead of the first
+        transcript page in Core's read queue."""
+        if self._activity_mounted or not self.is_attached:
+            return
+        self._activity_mounted = True
         for row in self.activity:
             row.mount()
+        self.refresh_thread_status()
+        self.present_thread_status()
 
     def activate_selected_thread(self) -> None:
         """Activate state specific to a selected thread kind.
@@ -252,7 +264,6 @@ class QtThreadView(
         for row in (self.feedback, *self.activity):
             layout.addWidget(row)
         layout.addLayout(self._composer_slot)
-        self.refresh_thread_status()
         self.reserve_composer(self._composer_slot, lambda: self.composer_class()(self, app.renderer),
                               partial(self._composer_mounted, app), kind=self.composer_class())
 
@@ -313,6 +324,7 @@ class QtThreadView(
 
     def show_draft(self, draft, identity) -> None:
         self.messages.show_draft(DRAFT_FRAGMENTS.project_value(draft, identity, QT_FRAGMENT_CLASSES))
+        self._ensure_activity_mounted()
 
     def clear_draft(self) -> None:
         self.messages.show_draft(())
