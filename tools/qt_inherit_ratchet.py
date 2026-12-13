@@ -189,6 +189,7 @@ QT_ONLY = {
     'toad.qt.comms_server_browser.CommsServerBrowserWidget': "pyqt_reactive.ZMQServerBrowserWidgetABC live tree widget for desktop CommsZMQServer inspection; Textual has no live ZMQ server browser widget",
     'toad.qt.comms_server_browser.QtCommsServerWindow': "PresentedWindow QDialog hosting CommsServerBrowserWidget; Textual has no ZMQ server browser dialog",
     'toad.qt.name_wave.ClockedWaveView': "Qt QTimer.singleShot(0, ...) mixin waking AnimationClock.refresh() when a Qt widget's visibility/scroll/layout changes; Textual widgets run on Textual's interval timer without QTimer wakeups",
+    'toad.qt.name_wave.MarqueeTarget': "Qt QRect pixel geometry cache for QtSessionTabBar marquee hit-testing and repaint rects; shared marquee animation state lives in toad.client.name_wave.TitleMarquee",
     'toad.qt.name_wave.RemainingTabOrder': "Fenwick-tree slot-rank tracker for QTabBar.moveTab reordering inside QtSessionTabBar.show_tabs; Textual has no QTabBar index-move mutations",
     'toad.qt.name_wave_delegate.RowWave': "Qt QStyledItemDelegate cold-paint carrier holding wave state across super().paint()/sizeHint(); Textual paints NameWave cells directly without an item delegate",
     'toad.qt.name_wave_delegate.OutsideColdPaint': "RowWave member for Qt delegate calls outside QtNameWaveDelegate.paint where QTreeWidget.itemFromIndex supplies wave_active",

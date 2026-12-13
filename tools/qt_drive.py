@@ -97,11 +97,12 @@ from toad.sidebar_placement import (
 )
 from toad.client.wire_pages import ChannelDestination, WirePageBuffer
 from toad.qt.command_form import QtCommandDialog
+from toad.qt.placement import QtActionProperties
 from toad.qt.keymap_screen import QtKeymapScreen
 from toad.command_catalog import CommandCatalog
 from toad.qt.model_selection import QtModelChoiceDialog
 from toad.qt.opening_view import QtOpeningSessionView
-from toad.thread_sidebar_declarations import ThreadSidebarPanel
+from toad.thread_sidebar_declarations import CommsSidebarPanel, ThreadSidebarPanel
 from toad.client.bus_submission import ConversationSubmission
 from toad.setting_choices import CenterColumnAlignment, HiddenScrollbar, TransientScrollbar
 from toad.message_rows import IrcMessageStyle, MarkdownMessageStyle, Divider
@@ -1304,7 +1305,7 @@ class UnadoptedPanelsScenario(Scenario):
         await asyncio.sleep(1.0)
         panes = [pane for pane in app.findChildren(ThreadSettingsPane) if pane.isVisibleTo(app)]
         def bodies(pane):
-            return (pane._comms_panel, pane._plan_panel, pane._context_panel, pane._project_panel)
+            return tuple(entry.widget for entry in pane._roster if entry.built())
         stray = {str(index): [type(body).__name__ for body in bodies(pane)
                               if body.parent() is pane and body.isVisibleTo(app)]
                  for index, pane in enumerate(panes)}
@@ -2171,7 +2172,7 @@ class ModelScenario(Scenario):
         return [dialog for dialog in self.app.findChildren(QtModelChoiceDialog) if dialog.isVisible()]
 
     def panel(self) -> QtCoordinationStatus:
-        return self.app.thread_pane._comms_panel.head
+        return self.app.thread_pane._roster_by_type[CommsSidebarPanel].widget.head
 
     async def model_step(self, thread: str, step: str, status: str, current: str, panel: str) -> None:
         await self.open_named(thread)
@@ -2232,7 +2233,7 @@ class CommsHeadScenario(Scenario):
         reports = [entry.spec.title for entry in pane._roster
                    if isinstance(entry.widget, CoordinationStatusView)]
         assert reports == [], f"panels drawing the coordination report on their own: {reports}"
-        comms = pane._comms_panel
+        comms = pane._roster_by_type[CommsSidebarPanel].widget
         pane.menu.picker.setCurrentIndex(
             next(index for index, entry in enumerate(pane.menu.entries) if entry.widget is comms))
         configuration = await app.preparation.run_thread(
@@ -2463,11 +2464,12 @@ class PlacementScenario(Scenario):
         app.thread_side.toggle_pane()
         await self.settle()
         before = len(set(comms_view.visible_categories))
-        app.thread_pane._comms_panel._checks[category].click()
+        comms_panel = app.thread_pane._roster_by_type[CommsSidebarPanel].widget
+        comms_panel._checks[category].click()
         await self.settle()
         comms_after = set(comms_view.visible_categories)
         self.report("6-comms-settings", toggled=category.label, where=self.where(app.thread_side),
-                    categories=[control.text() for control in app.thread_pane._comms_panel._checks.values()],
+                    categories=[control.text() for control in comms_panel._checks.values()],
                     before_shown=before, after_shown=len(comms_after),
                     category_shown=(category in comms_after), too_wide=self.too_wide())
         # A DM: its own bar heading and its own, independent view settings. The
@@ -2479,7 +2481,7 @@ class PlacementScenario(Scenario):
         dm_view = app.workspace_sessions.selected
         self.report("7-dm-open", thread_heading=app.thread_side.toggle.text().replace("\n", ""),
                     dm_shown=len(set(dm_view.visible_categories)))
-        app.thread_pane._comms_panel._checks[category].click()
+        comms_panel._checks[category].click()
         await self.settle()
         self.report("8-dm-settings", toggled=category.label,
                     dm_category_shown=(category in dm_view.visible_categories),
@@ -2563,7 +2565,8 @@ class SlideScenario(Scenario):
         PaneSlide.apply_amount = timed
 
         seen: dict[str, str] = {}
-        await self.drag(pane.handle, pane.handle.rect().center(), self.wall(pane, pane.handle, pane.width() + 20),
+        # Qt hides `pane.handle` (`QtSideBar.present`); the toggle strip is the live drag grip.
+        await self.drag(pane.toggle, pane.toggle.rect().center(), self.wall(pane, pane.toggle, pane.width() + 20),
                         midway=lambda: seen.setdefault("mid", self.state(pane)))
         print("  mid-drag:", seen["mid"], flush=True)
         await self.landed()
@@ -2582,17 +2585,26 @@ class SlideScenario(Scenario):
         reach = (app.chrome.width() if horizontal else app.chrome.height()) * 30 // 100
         await self.drag(pane.toggle, pane.toggle.rect().center(), self.wall(pane, pane.toggle, -reach))
         await self.landed()
-        assert not pane.collapsed, self.state(pane)
+        assert not pane.collapsed and pane.placement.extent_percent == before, self.state(pane)
+        assert not pane.resizable and not pane.controls.isVisible(), self.state(pane)
         self.report("4-strip-dragged-open", pane=self.state(pane))
-        dragged = pane.placement.extent_percent
-        self.click(pane.handle)
+        # Narrow drawers intentionally hide resize controls (`DrawerSidebarPresentation`); widen
+        # to desktop so the extent slider is shown and dragging it to 0 folds while keeping extent.
+        app.resize(1280, 915)
         await asyncio.sleep(0.2)
+        await self.landed()
+        dragged = pane.placement.extent_percent
+        pane.toggle_controls()
+        await asyncio.sleep(0.2)
+        assert pane.controls.isVisible(), self.state(pane)
         slider = pane.slider
         far = QPoint(slider.width() - 2 if slider.reversed else 1, slider.height() // 2)
         await self.drag(slider, slider.rect().center(), far)
         await self.landed()
         assert pane.collapsed and pane.placement.extent_percent == dragged, self.state(pane)
         self.report("5-slider-to-0", pane=self.state(pane))
+        app.resize(self.width, 915)
+        await asyncio.sleep(0.2)
         PaneSlide.apply_amount = moving
         print("  opening slide frame gaps ms:", [round(gap * 1000, 1) for gap in gaps],
               "max", round(max(gaps, default=0) * 1000, 1), flush=True)
@@ -2750,9 +2762,8 @@ class ChromeScenario(Scenario):
         await self.expand("#comms")
         self.report("1-welcome", **self.geometry())
         comms = await self.channel_row("#comms")
-        home = app.workspace_sessions.home
         app.open_row(comms)
-        await until(lambda: self.page is not home and self.page.content_ready.is_set(), "#comms")
+        await until(lambda: isinstance(self.page, ConversationView) and self.page.content_ready.is_set(), "#comms")
         await asyncio.sleep(1.5)
         self.report("2-channel", **self.geometry())
         # The tab's own message-style override redraws its messages at once, as the TUI's.
@@ -2786,17 +2797,21 @@ class ChromeScenario(Scenario):
         picker.setCurrentIndex(entries.index("Comms"))
         await asyncio.sleep(1.5)
         self.report("5-comms-page", shown=picker.currentText())
-        settings = len(ThreadSidebarPanel.members_with(ThreadSidebarPanel))
-        picker.setCurrentIndex(settings)
+        picker.setCurrentIndex(entries.index("Settings"))
         await asyncio.sleep(0.5)
         self.report("6-settings-page", shown=picker.currentText())
-        # The view's configuration operations load after its settings, as Textual's picker
-        # adds them: the last entry is the thread's next-turn model form, an embedded page.
+        # Core's configuration forms embed directly beneath Comms without adding picker entries
+        # (`QtPanelMenu.add_configuration_forms`).
         if native:
-            await until(lambda: picker.count() > len(entries), "configuration actions", tenths=150)
-            picker.setCurrentIndex(picker.count() - 1)
+            await until(
+                lambda: bool(app.thread_pane.menu.findChildren(QtActionProperties)),
+                "configuration actions",
+                tenths=150,
+            )
+            picker.setCurrentIndex(entries.index("Comms"))
             await asyncio.sleep(1.0)
-            self.report("7-action-page", entries=picker.count(), shown=picker.currentText())
+            forms = app.thread_pane.menu.findChildren(QtActionProperties)
+            self.report("7-action-page", entries=picker.count(), forms=len(forms), shown=picker.currentText())
         else:
             self.report("7-action-page", skipped="the bus lists no thread with a running native owner "
                         "(each is an external CLI's, bus-held, or its owner is not running), so none "
@@ -4621,7 +4636,7 @@ class HoldScenario(Scenario):
         await asyncio.sleep(1.0)
         picker = app.thread_pane.menu.picker
         picker.setCurrentIndex([picker.itemText(index) for index in range(picker.count())].index("Comms"))
-        panel: QtThreadCommsPanel = app.thread_pane._comms_panel
+        panel: QtThreadCommsPanel = app.thread_pane._roster_by_type[CommsSidebarPanel].widget
         comms = panel._tree
 
         def entry_rows():
@@ -4706,7 +4721,7 @@ class MenuParityScenario(HoldScenario):
         await asyncio.sleep(1.0)
         picker = app.thread_pane.menu.picker
         picker.setCurrentIndex([picker.itemText(index) for index in range(picker.count())].index("Comms"))
-        panel: QtThreadCommsPanel = app.thread_pane._comms_panel
+        panel: QtThreadCommsPanel = app.thread_pane._roster_by_type[CommsSidebarPanel].widget
         comms = panel._tree
 
         def relationship_items() -> list[QtRelationshipItem]:

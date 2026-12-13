@@ -117,6 +117,9 @@ class ThreadSidebarPanelBody:
     def present(self) -> None:
         """Refresh this panel's visible contents when the sidebar presents."""
 
+    def retire(self) -> None:
+        """Stop live animations or timers owned by this panel before window teardown."""
+
 
 class ThreadSidebarContents[Entry](metaclass=AbstractHooksMeta):
     """What the thread sidebar lists, in order: the roster's panels, the viewed object's

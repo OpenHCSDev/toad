@@ -1433,10 +1433,11 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
 
     async def close_native_views(self) -> None:
         self.switch_toast.retire()
-        self.sidebar.retire_all()
         self.input_attention.close()
         await self.session_navigation.close_views()
         await self.close_neovim()
+        self.sidebar.retire_all()
+        self.thread_pane.retire_all()
 
     def workspace_takes_keys(self) -> bool:
         """No text field holds the keyboard, or the composer's modal editor is in command entry

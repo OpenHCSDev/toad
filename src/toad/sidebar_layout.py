@@ -262,14 +262,14 @@ class SidebarSurface(SidebarControlsOwner, metaclass=AbstractHooksMeta):
     def extent_dragged(self, percent: int) -> None:
         """A grip or the extent slider is held at ``percent``. Below the fold threshold the
         pane keeps its smallest extent (it folds when released there); from it upward the
-        pane opens if folded and takes the extent. One rule for every grip on every frontend.
-        A hold only lays the bars out: nothing reaches the settings until it ends."""
-        if not self.resizable:
-            return
+        pane opens if folded and takes the extent when resizable. One rule for every grip
+        on every frontend. A hold only lays the bars out: nothing reaches the settings until
+        it ends."""
         if percent >= SidebarLayout.fold_percent:
             if self.shown_collapsed:
                 self.fold(False)
-            if self.sidebar_layout.hold(self.placement_identity, percent):
+                return
+            if self.resizable and self.sidebar_layout.hold(self.placement_identity, percent):
                 self.lay_out()
 
     def extent_released(self, percent: int, restore: int) -> None:
@@ -277,9 +277,13 @@ class SidebarSurface(SidebarControlsOwner, metaclass=AbstractHooksMeta):
         conversation takes its new room. Released below the fold threshold the pane folds
         instead, and keeps ``restore``, what it had before this hold, so a click on the strip
         reopens it there."""
-        if not self.resizable:
-            return
         layout = self.sidebar_layout
+        if not self.resizable:
+            layout.drop_held()
+            if percent < SidebarLayout.fold_percent and not self.shown_collapsed:
+                self.fold(True)
+                self.client.keep_settings()
+            return
         if percent >= SidebarLayout.fold_percent:
             if layout.keep_held():
                 self.arranged()
