@@ -80,7 +80,7 @@ class SidebarModelState(ABC):
     def apply(self, view: SidebarStateMachine, changes) -> None:
         pass
 
-    def current_for(self, view: SidebarStateMachine) -> SidebarModelState:
+    def current_for(self, view: SidebarStateMachine, *, has_changes: bool = False) -> SidebarModelState:
         return self
 
     def shows_rows(self, view: SidebarStateMachine) -> bool:
@@ -147,10 +147,13 @@ class BoundSidebar(SidebarModelState):
         self.observed.sidebar.channels.unsubscribe(view.channels_changed)
         self.observed.sidebar.threads.unsubscribe(view.threads_changed)
 
-    def current_for(self, view: SidebarStateMachine) -> SidebarModelState:
+    def current_for(self, view: SidebarStateMachine, *, has_changes: bool = False) -> SidebarModelState:
         if not view.accepts_observation():
-            return Behind(self.observed)
+            return self.hidden_state(has_changes=has_changes)
         return self.present_current()
+
+    def hidden_state(self, *, has_changes: bool) -> BoundSidebar:
+        return Behind(self.observed)
 
     def present(self, view: SidebarStateMachine) -> None:
         observation = self.observed.sidebar.observation
@@ -160,11 +163,17 @@ class BoundSidebar(SidebarModelState):
             view.hide_status()
         view.coordination_access().update_sidebar_interest()
 
-    def present_current(self):
-        return self
+    def present_current(self) -> Current:
+        return Current(self.observed)
 
 
 class Current(BoundSidebar):
+    def present_current(self) -> Current:
+        return self
+
+    def hidden_state(self, *, has_changes: bool) -> BoundSidebar:
+        return Behind(self.observed) if has_changes else HiddenCurrent(self.observed)
+
     def current_model(self) -> SidebarModel:
         return self.observed.sidebar
 
@@ -187,10 +196,15 @@ class Current(BoundSidebar):
         return self.observed.sidebar
 
 
-class Behind(BoundSidebar):
-    def present_current(self):
-        return Current(self.observed)
+class HiddenCurrent(BoundSidebar):
+    """Bound and already up to date with the model while hidden; reopening without
+    intervening model changes restores `Current` without forcing a full tree rebuild."""
 
+    def hidden_state(self, *, has_changes: bool) -> BoundSidebar:
+        return Behind(self.observed) if has_changes else self
+
+
+class Behind(BoundSidebar):
     def changes(self, changes):
         return dict(change=AllSidebarRows(), reorder=True)
 
@@ -313,7 +327,7 @@ class SidebarStateMachine(RowAgeRefresh, SidebarSubscriber[Observing, FailedObse
     def present(self, **changes) -> None:
         """Publish the next state before it applies pending model changes."""
         previous = self.model_state
-        self.model_state = previous.current_for(self)
+        self.model_state = previous.current_for(self, has_changes=bool(changes))
         self.model_state.present(self)
         self.model_state.apply(self, previous.changes(changes))
         self.schedule_row_ages()

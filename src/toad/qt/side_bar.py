@@ -564,10 +564,10 @@ class PaneSlide(TransitionTarget):
         horizontal = bar.placement.side.coordinate(Offset(1, 0)) != 0
         self.away = QPoint(travel.x(), 0) if horizontal else QPoint(0, travel.y())
         # During a closing slide `bar.collapsed` is already True: lay out in the opened
-        # arrangement (`folded=False`) so the sidebar's real content slides smoothly out
-        # instead of stretching the narrow toggle strip across the full opened pane width.
-        bar.content_stack.setVisible(True)
+        # arrangement (`folded=False`) BEFORE revealing `content_stack` so `showEvent` sees
+        # the opened geometry on its first pass instead of laying out at the folded rect.
         bar.place(self.opened, opened.region, folded=False)
+        bar.content_stack.setVisible(True)
         self.apply_amount(0.0 if opening else 1.0)
         self.start_transition(chrome.clock, SIDEBAR_ENTER if opening else SIDEBAR_EXIT)
 

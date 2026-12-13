@@ -294,6 +294,11 @@ class ReaderPosition(ABC):
         """Source-addressed positions can be rebuilt without retaining native identity."""
         return ()
 
+    def anchor_row(self, row_of: Callable[[FragmentKey], int]) -> int:
+        """Row index of the fragment anchoring this reader position, or `-1` when not
+        anchored to a specific fragment."""
+        return -1
+
     def bodies(self, window: ReaderWindow) -> tuple[object, ...]:
         """The widgets layout must place to find this position."""
         return ()
@@ -472,8 +477,17 @@ class RowPosition(OffsetPosition):
         return self.y
 
 
+class KeyedPosition(OffsetPosition):
+    """An offset position anchored to a specific source fragment key."""
+
+    key: FragmentKey
+
+    def anchor_row(self, row_of: Callable[[FragmentKey], int]) -> int:
+        return row_of(self.key)
+
+
 @dataclass(frozen=True)
-class FragmentPosition(OffsetPosition):
+class FragmentPosition(KeyedPosition):
     """A message of a line-drawn history.
 
     The source child and fraction within it survive changes to sibling blocks.
@@ -569,7 +583,7 @@ class BlockPosition(NativeReaderHolder, OffsetPosition):
 
 
 @dataclass(frozen=True)
-class ArrivalPosition(NativeReaderHolder, OffsetPosition):
+class ArrivalPosition(NativeReaderHolder, KeyedPosition):
     """A message that just arrived at the followed end, on the page that draws it.
 
     One that fits in the window follows the tail as before. One taller than
@@ -695,6 +709,9 @@ class ParkedPosition(HeldReaderDestination, ReaderPosition):
 
     def required_presentations(self, presentation) -> tuple[object, ...]:
         return self.position.required_presentations(presentation)
+
+    def anchor_row(self, row_of: Callable[[FragmentKey], int]) -> int:
+        return self.position.anchor_row(row_of)
 
     async def prepare(self, history, current, target, selected, rows_needed, limit: int):
         return await self.position.prepare(history, current, target, selected, rows_needed, limit)

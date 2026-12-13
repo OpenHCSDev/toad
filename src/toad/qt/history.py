@@ -1167,6 +1167,19 @@ class QtHistoryWindow(
         measured from its last row, the rows that grew in front of the reader were estimates."""
         return self.follows_tail
 
+    def reader_row(self) -> int:
+        """Resolve the scrolled-up reader's anchored fragment row in O(1) even when width
+        reflow just reset `_heights` to `-1` (where `row_at_y()` would fall back to `count - 1`)."""
+        count = len(self.model_rows.fragments)
+        if count == 0:
+            return 0
+        if self.reads_end:
+            return count - 1
+        row = self.reader_position.anchor_row(self.model_rows.row_of)
+        if row >= 0:
+            return row
+        return super().reader_row()
+
     @property
     def at_tail_end(self) -> bool:
         """Qt's pixel scroll bar keeps END_SLACK around the bottom (`VirtualRowView.at_end`)."""

@@ -133,7 +133,7 @@ class PreparedTranscriptPage:
                 fragment = self.fragments[index]
                 take += 1
                 start, stop = min(start, index), max(stop, index + 1)
-                rows += (target.fragment_height(fragment)
+                rows += (target.selection_height(fragment)
                          if fragment.shown_in(selected) else 0)
                 if rows >= rows_needed:
                     break

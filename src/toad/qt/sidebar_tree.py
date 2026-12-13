@@ -348,13 +348,13 @@ class WavingItem(QtClockedWave, SidebarItem):
         tree = self._live_tree()
         if tree is None:
             return False
-        return tree._shown_on_screen and self in tree._visible_row_set()
+        return tree._shown_on_screen and self in tree._visible_row_rects()
 
     def repaint_wave(self) -> None:
         tree = self._live_tree()
         if tree is not None:
-            rect = tree.visualItemRect(self)
-            if not rect.isEmpty():
+            rect = tree._visible_row_rects().get(self)
+            if rect is not None and not rect.isEmpty():
                 tree.viewport().update(rect)
 
     def wave_cells(self) -> tuple[tuple[int, int], ...]:
@@ -736,7 +736,7 @@ class ConversationRows(ClockedWaveView, LineMenuTree, QtDisclosureTree, QtContex
         self._pressed_sort = QPersistentModelIndex()
         self._sort_active_item: QTreeWidgetItem | None = None
         self._shown_on_screen = False
-        self._visible_rows_cache: set[QTreeWidgetItem] | None = None
+        self._visible_rows_cache: dict[QTreeWidgetItem, QRect] | None = None
         window.renderer.themed(self, self.paint_colours)
         self.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         # Row backgrounds come polymorphically from each item's shared `row_tones`
@@ -951,14 +951,14 @@ class ConversationRows(ClockedWaveView, LineMenuTree, QtDisclosureTree, QtContex
         self._visible_rows_cache = None
         super().waves_moved()
 
-    def _visible_row_set(self) -> set[QTreeWidgetItem]:
-        """Cached set of items intersecting the viewport; recomputed once per scroll, resize,
-        or structural change in O(visible rows) instead of calling `visualItemRect` on every
-        waving item at 120 Hz."""
+    def _visible_row_rects(self) -> dict[QTreeWidgetItem, QRect]:
+        """Cached map of visible items to their viewport rects; recomputed once per scroll,
+        resize, or structural change in O(visible rows) so both `wave_visible()` and
+        `repaint_wave()` skip per-item C++ `visualItemRect` calls on every wave tick."""
         cached = self._visible_rows_cache
         if cached is not None:
             return cached
-        visible: set[QTreeWidgetItem] = set()
+        visible: dict[QTreeWidgetItem, QRect] = {}
         if self._shown_on_screen:
             vp_rect = self.viewport().rect()
             item = self.itemAt(0, 0)
@@ -967,7 +967,7 @@ class ConversationRows(ClockedWaveView, LineMenuTree, QtDisclosureTree, QtContex
                 if rect.top() > vp_rect.bottom():
                     break
                 if not rect.isEmpty() and rect.intersects(vp_rect):
-                    visible.add(item)
+                    visible[item] = rect
                 item = self.itemBelow(item)
         self._visible_rows_cache = visible
         return visible

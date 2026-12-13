@@ -99,7 +99,7 @@ class KeptDestination(NewDestination):
         self.view.prepared.page = self.prepared.page
 
 
-class HistoryPager(ResumesSource):
+class HistoryPager(ResumesSource, MeasuresFragments):
     """One history's pages of one source, within a reader window.
 
     The frontend's history answers the hooks below with its widgets: which window holds
@@ -115,6 +115,7 @@ class HistoryPager(ResumesSource):
     filter: FilterState
     budget: PresentationBudget
     page_view_type: type[DrawnPage]
+    _read_ahead_key: tuple[object, ...] | None
 
     # What the frontend's history answers
 
@@ -197,18 +198,26 @@ class HistoryPager(ResumesSource):
         self.run_worker(work, group="transcript-read-ahead", exclusive=True, exit_on_error=False)
 
     def start_read_ahead(self, page: TranscriptPage, end: PageEnd, *, depth: int = 1) -> None:
-        """Warm the adjacent transport page, pre-render its entry fragments on the render
-        workers, and when moving fast (`depth > 1`) pipeline the page beyond it too —
-        skipping duplicate restarts when the same page/edge/depth is already in flight."""
+        """Warm imminent unmounted fragments of the current edge page first, then the adjacent
+        transport page and its entry fragments (and when moving fast, `depth > 1`, the page
+        beyond it too) — skipping duplicate restarts when the same edge/depth is already in flight."""
         source = self.page_source
-        if not source.has_more(end, page):
+        local_boundary = (
+            end.edge((edge.start, edge.stop))
+            if self.pages and end.can_extend(edge := end.edge(self.pages).prepared)
+            else None
+        )
+        has_next = source.has_more(end, page)
+        if local_boundary is None and not has_next:
             return
-        request = end.adjacent(page)
-        key = (source.scope, end, request.cursor, depth)
+        next_cursor = end.adjacent(page).cursor if has_next else None
+        key = (source.scope, end, local_boundary, next_cursor, depth)
         if self._read_ahead_key == key:
             return
         self._read_ahead_key = key
-        self.read_ahead(partial(self._prefetch_ahead, self.source_snapshot(), source, page, end, depth, key))
+        self.read_ahead(partial(
+            self._prefetch_ahead, self.source_snapshot(), source, page, end, depth, key,
+        ))
 
     async def _prefetch_ahead(
         self,
@@ -220,10 +229,31 @@ class HistoryPager(ResumesSource):
         key: tuple[object, ...],
     ) -> None:
         try:
-            next_page = await source.prepare_next_page(page, end)
-            if next_page is None or not snapshot.current(self) or self.page_source is not source:
-                return
             current = lambda: snapshot.current(self) and self.page_source is source
+            local_budget = 2 * self.budget.batch_items
+            local_remaining = 0
+            if self.pages and self.measurable:
+                edge = end.edge(self.pages).prepared
+                if end.can_extend(edge):
+                    boundary = end.edge((edge.start, edge.stop))
+                    local_remaining = end.edge((edge.start, len(edge.fragments) - edge.stop))
+                    local_sample = tuple(
+                        edge.fragments[index]
+                        for index in islice(end.indices(edge, boundary), local_budget)
+                    )
+                    if local_sample:
+                        await self.prepare_fragments(
+                            local_sample, current, target=self, selected=self.selected_categories,
+                        )
+                        if not current():
+                            return
+            if not source.has_more(end, page):
+                return
+            if local_remaining > local_budget and depth <= 1:
+                return
+            next_page = await source.prepare_next_page(page, end)
+            if next_page is None or not current():
+                return
             tasks: list[Awaitable[object]] = []
             if next_page.fragments and self.measurable:
                 entry = end.boundary(next_page)
@@ -497,9 +527,13 @@ class HistoryPager(ResumesSource):
                     self._publish_arrivals(arrivals, continuing=continuing)
                 self.rows_published()
                 await self.remove_children(retired)
-            if self.pages and source.has_older(self.pages[0].prepared.page):
-                # Warm the first older transport page and pre-render its nearest fragments
-                # immediately after open so the first upward flick never stalls cold.
+            if self.pages and (
+                OLDER_END.can_extend(self.pages[0].prepared)
+                or source.has_older(self.pages[0].prepared.page)
+            ):
+                # Warm remaining unmounted fragments on the first page (and the adjacent
+                # transport page when near the edge) right after open so the first upward
+                # flick never stalls cold.
                 self.start_read_ahead(self.pages[0].prepared.page, OLDER_END, depth=1)
             return True
 

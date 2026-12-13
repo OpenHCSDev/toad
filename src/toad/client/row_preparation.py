@@ -120,6 +120,13 @@ class MeasuresFragments(HoldsRows):
         viewports before publishing. Zero means unknown (use the full wave cap)."""
         return 0
 
+    def selection_height(self, fragment: HistoryFragment) -> int:
+        """Row height counted while `prepare_rows` budgets a staged page's range. Frontends
+        whose exact height is already computed off-thread (Textual) return `fragment_height`;
+        frontends whose exact layout runs on the UI thread (Qt) override to return cached or
+        estimated height without running synchronous `QTextDocument` layout before mount."""
+        return self.fragment_height(fragment)
+
     @property
     @abstractmethod
     def measurable(self) -> bool:
