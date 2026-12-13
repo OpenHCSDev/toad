@@ -9,6 +9,7 @@ while it runs. Nothing here keeps a period, a phase or a timer of its own.
 from __future__ import annotations
 
 from collections import OrderedDict, defaultdict, deque
+from dataclasses import dataclass
 from math import ceil
 
 import shiboken6
@@ -297,6 +298,18 @@ class RemainingTabOrder:
         return rank
 
 
+@dataclass(frozen=True, slots=True)
+class MarqueeTarget:
+    """One overflowing title's geometry, identity and measured width."""
+
+    key: object
+    rect: QRect
+    full_width: float
+
+    def overlaps(self, left: int, right: int) -> bool:
+        return self.rect.right() >= left and self.rect.left() <= right
+
+
 class QtSessionTabBar(ClockedWaveView, QtWaveBandCache, QtContextMenuHintSource, TearOffTabBar, metaclass=PyQtWidgetMeta):
     """The workspace's tab bar: compact tabs sized to their title up to a width cap so at least
     three tabs fit across Android's tab strip, with overflowing titles scrolling like a banner
@@ -356,8 +369,8 @@ class QtSessionTabBar(ClockedWaveView, QtWaveBandCache, QtContextMenuHintSource,
         self.growing: dict[str, TabGrowth] = {}
         self.marquee = QtTabMarquee(self)
         self.wipe = QtTabWipe(self)
-        self._marquee_targets: list[tuple[object, QRect, float]] = []
-        self._marquee_active_keys: set[object] = set()
+        self._marquee_targets: list[MarqueeTarget] = []
+        self._marquee_visible: dict[tuple[int, int], tuple[MarqueeTarget, ...]] = {}
         self._marquee_dirty = True
         self.currentChanged.connect(self._on_current_tab_changed)
         self.destroyed.connect(lambda *_: (self.marquee.stop_marquee(), self.wipe.stop_wipe()))
@@ -740,8 +753,8 @@ class QtSessionTabBar(ClockedWaveView, QtWaveBandCache, QtContextMenuHintSource,
         bold = (index == self.currentIndex()) or (wave is not None and wave.name_bold())
         return self.title_line(text, bold=bold).lineAt(0).naturalTextWidth() > rect.width() + 0.5
 
-    def _rebuild_marquee_targets(self) -> list[tuple[object, QRect, float]]:
-        targets: list[tuple[object, QRect, float]] = []
+    def _rebuild_marquee_targets(self) -> list[MarqueeTarget]:
+        targets: list[MarqueeTarget] = []
         active_keys: set[object] = set()
         current_index = self.currentIndex()
         waves = self.waves
@@ -753,10 +766,13 @@ class QtSessionTabBar(ClockedWaveView, QtWaveBandCache, QtContextMenuHintSource,
             full_w = self.title_line(text, bold=bold).lineAt(0).naturalTextWidth()
             if full_w > rect.width() + 0.5:
                 key = index if mode is None else mode
-                targets.append((key, rect, full_w))
+                targets.append(MarqueeTarget(key, rect, full_w))
                 active_keys.add(key)
         self._marquee_targets = targets
-        self._marquee_active_keys = active_keys
+        self._marquee_visible.clear()
+        scrolls = self.marquee.scrolls
+        for stale in scrolls.keys() - active_keys:
+            del scrolls[stale]
         self._marquee_dirty = False
         return targets
 
@@ -767,6 +783,17 @@ class QtSessionTabBar(ClockedWaveView, QtWaveBandCache, QtContextMenuHintSource,
         targets = self._rebuild_marquee_targets()
         self.marquee.follow_overflow(bool(targets))
 
+    def _visible_marquee_targets(self) -> tuple[MarqueeTarget, ...]:
+        """Project overflow titles once per viewport or target snapshot change."""
+        bounds = self._visible_x_range()
+        if bounds not in self._marquee_visible:
+            self._marquee_visible.clear()
+            left, right = bounds
+            self._marquee_visible[bounds] = tuple(
+                target for target in self._marquee_targets if target.overlaps(left, right)
+            )
+        return self._marquee_visible[bounds]
+
     def _repaint_marquee_tabs(self, scrolls: dict[object, TitleScroll]) -> None:
         targets = self._rebuild_marquee_targets() if self._marquee_dirty else self._marquee_targets
         if not targets:
@@ -775,16 +802,11 @@ class QtSessionTabBar(ClockedWaveView, QtWaveBandCache, QtContextMenuHintSource,
             return
         elapsed = self.marquee.marquee_elapsed()
         effect = self.marquee.marquee_effect
-        vis_left, vis_right = self._visible_x_range()
-        active_keys = self._marquee_active_keys
-        if len(scrolls) > len(active_keys):
-            for stale in [k for k in scrolls if k not in active_keys]:
-                scrolls.pop(stale, None)
-        for key, rect, full_w in targets:
-            if rect.right() < vis_left or rect.left() > vis_right:
-                continue
-            if scrolls.setdefault(key, TitleScroll(elapsed)).advance(effect, elapsed, full_w):
-                self.update(rect)  # the title moves; its tab and close button do not
+        for target in self._visible_marquee_targets():
+            if target.key not in scrolls:
+                scrolls[target.key] = TitleScroll(elapsed)
+            if scrolls[target.key].advance(effect, elapsed, target.full_width):
+                self.update(target.rect)  # the title moves; its tab and close button do not
 
     def wave_span(self, wave: QtTabWave) -> tuple[tuple[int, int], ...]:
         """The band's cells over the title of the tab ``wave`` runs in, padding included."""
