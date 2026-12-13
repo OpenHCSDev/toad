@@ -8,7 +8,7 @@ while it runs. Nothing here keeps a period, a phase or a timer of its own.
 
 from __future__ import annotations
 
-from collections import OrderedDict
+from collections import OrderedDict, defaultdict, deque
 from math import ceil
 
 import shiboken6
@@ -263,6 +263,40 @@ class QtTabWipe(WidgetAnimation, TabWipe):
             self.index = -1
 
 
+class RemainingTabOrder:
+    """Remaining original tab ranks, with logarithmic removal and no Qt lookups.
+
+    Prefix counts track the original slots still present. Fixing a tab at the
+    front leaves all other original tabs in their original relative order.
+    Queues preserve the first remaining match even if modes repeat.
+    """
+
+    def __init__(self, modes: tuple[str, ...]) -> None:
+        self._positions: defaultdict[str, deque[int]] = defaultdict(deque)
+        for index, mode in enumerate(modes):
+            self._positions[mode].append(index)
+        self._counts = [0, *(index & -index for index in range(1, len(modes) + 1))]
+
+    def __contains__(self, mode: str) -> bool:
+        return mode in self._positions
+
+    def pop_rank(self, mode: str) -> int:
+        positions = self._positions[mode]
+        slot = positions.popleft()
+        if not positions:
+            del self._positions[mode]
+        rank = 0
+        index = slot
+        while index:
+            rank += self._counts[index]
+            index -= index & -index
+        index = slot + 1
+        while index < len(self._counts):
+            self._counts[index] -= 1
+            index += index & -index
+        return rank
+
+
 class QtSessionTabBar(ClockedWaveView, QtWaveBandCache, QtContextMenuHintSource, TearOffTabBar, metaclass=PyQtWidgetMeta):
     """The workspace's tab bar: compact tabs sized to their title up to a width cap so at least
     three tabs fit across Android's tab strip, with overflowing titles scrolling like a banner
@@ -481,15 +515,13 @@ class QtSessionTabBar(ClockedWaveView, QtWaveBandCache, QtContextMenuHintSource,
             for index in range(self.count() - 1, -1, -1):
                 if self.tabData(index) not in modes:
                     self.removeTab(index)
+            remaining = RemainingTabOrder(tuple(mode for _, mode in current if mode in modes))
             for target_index, (title, mode) in enumerate(entries):
-                existing_index = next(
-                    (i for i in range(target_index, self.count()) if self.tabData(i) == mode),
-                    None,
-                )
-                if existing_index is None:
+                if mode not in remaining:
                     index = self.insertTab(target_index, title)
                     self.setTabData(index, mode)
                 else:
+                    existing_index = target_index + remaining.pop_rank(mode)
                     if existing_index != target_index:
                         self.moveTab(existing_index, target_index)
                     if self.tabText(target_index) != title:
@@ -647,7 +679,10 @@ class QtSessionTabBar(ClockedWaveView, QtWaveBandCache, QtContextMenuHintSource,
         for mode in set(self.waves) - {tab.mode_name for tab in tabs}:
             self.waves.pop(mode).stop_wave()
         for tab in tabs:
-            self.waves.setdefault(tab.mode_name, QtTabWave(self, tab.mode_name)).follow_activity(tab.busy)
+            mode = tab.mode_name
+            if mode not in self.waves:
+                self.waves[mode] = QtTabWave(self, mode)
+            self.waves[mode].follow_activity(tab.busy)
 
     def _mode_to_index(self) -> dict[str, int]:
         if self._mode_index is None:
