@@ -118,6 +118,9 @@ class HistoryFragment(CursorRest):
     # already skips the None case, so the row-painted call path works on any
     # subclass without a per-caller isinstance guard.
     evidence: MessagePage | None = field(default=None, kw_only=True)
+    _pinned_dividers_cache: dict[Shown, tuple[Divider, ...]] = field(
+        default_factory=dict, init=False, repr=False, compare=False,
+    )
 
     @property
     def surfaces(self) -> tuple[CommsSurfaceProvider, ...]:
@@ -218,7 +221,14 @@ class HistoryFragment(CursorRest):
     def pinned_dividers(self) -> tuple[Divider, ...]:
         """The header a top row in this fragment pins, with the same disclosure and links as the
         in-flow one: none for a fragment that is part of no message."""
-        return self.disclosed_header(self.shown)
+        shown = self.shown
+        try:
+            return self._pinned_dividers_cache[shown]
+        except KeyError:
+            dividers = self.disclosed_header(shown)
+            self._pinned_dividers_cache.clear()
+            self._pinned_dividers_cache[shown] = dividers
+            return dividers
 
     @property
     def details_link(self) -> FragmentDetails:

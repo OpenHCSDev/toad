@@ -681,14 +681,17 @@ class RowDocumentStore(ABC):
         self.ensure_row_sizes(font, width, count)
         started = time.monotonic()
         updates: list[tuple[int, int, int]] = []
-        while waiting and time.monotonic() - started < self.MEASURE_SLICE_SECONDS:
-            row = waiting.pop(0)
+        index = 0
+        total = len(waiting)
+        while index < total and time.monotonic() - started < self.MEASURE_SLICE_SECONDS:
+            row = waiting[index]
+            index += 1
             if self.kept_size(row, measured=True) is None:
                 h, ext, est = self.measure_row(row, fragments[row], font, width, allow_estimate=False)
                 if not est:
                     updates.append((row, h, ext))
-        for row in waiting:
-            self._unmeasured.add(row)
+        if index < total:
+            self._unmeasured.update(waiting[index:])
         if updates:
             self.view.apply_measured_rows(updates)
         if self._unmeasured and not self._scroll_paused:
@@ -829,7 +832,9 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
         self._offsets: list[int] = [0]
         self._dirty_offset_from = 0
         self._dirty_heights: set[int] = set()
+        self._unmeasured_rows: set[int] = set()
         self._max_extent = 0
+        self._max_extent_dirty = False
         self._layout_width_measured = 0
         self._layout_font_key = ""
         self._layout_pending = False
@@ -918,15 +923,22 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
                     self._geometry_revision += 1
                 if row < self._dirty_offset_from:
                     self._dirty_offset_from = row
+            if height >= 0:
+                self._unmeasured_rows.discard(row)
+            old_extent = self._extents[row]
             self._extents[row] = extent
             self._estimated[row] = estimated
             if extent > self._max_extent:
                 self._max_extent = extent
+            elif old_extent >= self._max_extent and extent < old_extent:
+                self._max_extent_dirty = True
 
     def _rows_spliced(self, head: int, removed: int, added: int, changed: int) -> None:
         self.rows.splice_row_sizes(head, removed, added, changed)
         if removed > changed:
             del_start, del_end = head + changed, head + removed
+            if any(ext >= self._max_extent for ext in self._extents[del_start:del_end]):
+                self._max_extent_dirty = True
             del self._heights[del_start:del_end]
             del self._extents[del_start:del_end]
             del self._estimated[del_start:del_end]
@@ -937,16 +949,26 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
             self._extents[ins_at:ins_at] = [0] * n
             self._estimated[ins_at:ins_at] = [False] * n
         for row in range(head, head + changed):
+            if self._extents[row] >= self._max_extent:
+                self._max_extent_dirty = True
             self._heights[row] = -1
             self._extents[row] = 0
             self._estimated[row] = False
+        delta = added - removed
         if self._dirty_heights:
-            delta = added - removed
             self._dirty_heights = {
                 r if r < head else r + delta
                 for r in self._dirty_heights
                 if r < head or r >= head + removed
             }
+        if self._unmeasured_rows:
+            self._unmeasured_rows = {
+                r if r < head else r + delta
+                for r in self._unmeasured_rows
+                if r < head or r >= head + removed
+            }
+        if added > 0:
+            self._unmeasured_rows.update(range(head, head + added))
         if head < self._dirty_offset_from:
             self._dirty_offset_from = head
         self._geometry_revision += 1
@@ -1146,9 +1168,11 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
             self._extents.clear()
             self._estimated.clear()
             self._dirty_heights.clear()
+            self._unmeasured_rows.clear()
             self._offsets = [0]
             self._dirty_offset_from = 1
             self._max_extent = 0
+            self._max_extent_dirty = False
             self._sync_scrollbars()
             self._layouts += 1
             return
@@ -1164,8 +1188,10 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
             self._extents = [0] * count
             self._estimated = [False] * count
             self._dirty_heights.clear()
+            self._unmeasured_rows = set(range(count))
             self._dirty_offset_from = 0
             self._max_extent = width
+            self._max_extent_dirty = False
             self._layout_width_measured = width
             self._layout_font_key = font_key
             self._geometry_revision += 1
@@ -1174,8 +1200,11 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
             self._dirty_heights = set()
             for row in dirty:
                 if 0 <= row < count:
+                    if self._extents[row] >= self._max_extent:
+                        self._max_extent_dirty = True
                     self._heights[row] = -1
                     self._estimated[row] = False
+                    self._unmeasured_rows.add(row)
                     if row < self._dirty_offset_from:
                         self._dirty_offset_from = row
         self.rows.ensure_row_sizes(font, width, count)
@@ -1218,17 +1247,25 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
                         h, ext, est = self.rows.measure_row(row, frag, font, width, allow_estimate=False)
                         self._set_row_geometry(row, h, ext, est)
                 covered += max(0, self._heights[row])
-        # Estimate any remaining unmeasured rows away from the reader (measured between frames).
-        self._estimating = True
-        try:
-            for row in range(count):
-                if self._heights[row] < 0:
-                    h, ext, est = self.rows.measure_row(row, fragments[row], font, width, allow_estimate=True)
-                    self._set_row_geometry(row, h, ext, est)
-        finally:
-            self._estimating = False
+        # Estimate only newly unmeasured rows away from the reader (measured between frames),
+        # avoiding an O(N) full scan over already-measured rows on every layout pass.
+        if self._unmeasured_rows:
+            self._estimating = True
+            try:
+                for row in tuple(self._unmeasured_rows):
+                    if 0 <= row < count and self._heights[row] < 0:
+                        h, ext, est = self.rows.measure_row(row, fragments[row], font, width, allow_estimate=True)
+                        self._set_row_geometry(row, h, ext, est)
+                    else:
+                        self._unmeasured_rows.discard(row)
+            finally:
+                self._estimating = False
         self._ensure_offsets()
-        self._max_extent = max(width, max(self._extents, default=width))
+        if self._max_extent_dirty:
+            self._max_extent = max(width, max(self._extents, default=width))
+            self._max_extent_dirty = False
+        elif width > self._max_extent:
+            self._max_extent = width
         self._sync_scrollbars()
         self._layouts += 1
 

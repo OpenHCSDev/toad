@@ -269,12 +269,15 @@ class QtLineRenderer(LineBlockPainter[str]):
         return "".join(self.project_value(block) for block in blocks)
 
     def barred(self, text: str, bar: type[LineRole]) -> str:
-        """Content behind its accent bar, as Textual's `_body_rows` prefixes each row."""
+        """Content behind its accent bar, laid out as flat blocks (`margin-left:11px`) instead
+        of a `<table>` so `QTextDocumentLayout` keeps single-pass layout and O(1) per-tile
+        `context.clip` block skipping; `QtSurfaceDocument.paint_accent_bars` draws the 3 px
+        left stripe from the `-qt-user-state` RGB marker."""
         if not bar.bar_mark:
-            return text
-        return (f'<table width="100%" cellspacing="0" cellpadding="0"><tr>'
-                f'<td width="3" style="background-color:{self.colour(bar)}"></td>'
-                f'<td style="padding-left:8px">{text}</td></tr></table>')
+            return f'<div style="-qt-user-state:0">{text}</div>'
+        rgb = bar.colour.rgb(self.scheme)
+        bar_state = 1 + ((rgb.red << 16) | (rgb.green << 8) | rgb.blue)
+        return f'<div style="margin-left:11px; -qt-user-state:{bar_state}">{text}</div>'
 
     @handles(Divider)
     def divider(self, block: Divider) -> str:
@@ -285,11 +288,12 @@ class QtLineRenderer(LineBlockPainter[str]):
         groups = [row for group in DIVIDER_TIME.project_value(block.timestamp, block.spans, room, block.age)
                   for row in room.wrapped(group)]
         colour = self.colour(block.role)
-        rule = f'<td valign="middle"><hr style="background-color:{colour};color:{colour}"/></td>'
+        left_rule = f'<td valign="middle" style="-qt-user-state:0"><hr style="background-color:{colour};color:{colour}"/></td>'
+        right_rule = f'<td valign="middle"><hr style="background-color:{colour};color:{colour}"/></td>'
         return "".join(
             f'<table width="100%" cellspacing="0" cellpadding="0"><tr>'
-            f'{rule}<td width="1" align="center" valign="middle" style="white-space:pre">'
-            f'&nbsp;<b>{self.title(group, block)}</b>&nbsp;</td>{rule}</tr></table>'
+            f'{left_rule}<td width="1" align="center" valign="middle" style="white-space:pre">'
+            f'&nbsp;<b>{self.title(group, block)}</b>&nbsp;</td>{right_rule}</tr></table>'
             for group in groups
         )
 
@@ -298,12 +302,12 @@ class QtLineRenderer(LineBlockPainter[str]):
 
     @handles(Gap)
     def gap(self, block: Gap) -> str:
-        return "<p>&nbsp;</p>"
+        return '<p style="-qt-user-state:0">&nbsp;</p>'
 
     @handles(Summary)
     def summary(self, block: Summary) -> str:
         """One row: the kept spans' room is reserved and the rest elides at the row's end."""
-        return ('<p style="white-space:pre">'
+        return ('<p style="white-space:pre; -qt-user-state:0">'
                 + "".join(self.span(span, span.role) for span in self.summary_fit.fit(block, self.width))
                 + "</p>")
 
@@ -323,11 +327,11 @@ class QtLineRenderer(LineBlockPainter[str]):
             "".join(self.span(unbroken(span), span.role) for span in cell)
             for cell in block.cells
         )
-        return f'<p style="margin-left:{block.indent}ch">{cells}</p>'
+        return f'<p style="margin-left:{block.indent}ch; -qt-user-state:0">{cells}</p>'
 
     @handles(Spans)
     def spans(self, block: Spans) -> str:
-        return ('<p style="white-space:pre-wrap">'
+        return ('<p style="white-space:pre-wrap; -qt-user-state:0">'
                 + "".join(self.span(span, span.role) for span in block.spans) + "</p>")
 
     @handles(WireBody)
@@ -397,7 +401,7 @@ class QtPatchPainter(PatchRowPainter[str]):
             "".join(self.row(rows, before, after) for before, after in group)
             for group in self.patch.row_groups(rows))
         title = self.renderer.styled(self.patch.title, MutedRole)
-        return (f'<p style="white-space:{white_space}">{title}</p>'
+        return (f'<p style="white-space:{white_space}; -qt-user-state:0">{title}</p>'
                 f'<table cellspacing="0" cellpadding="0" style="white-space:{white_space}">{body}</table>')
 
     def paired(self, left: str, right: str) -> str:

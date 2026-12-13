@@ -18,6 +18,12 @@ class OffScreenRunway:
     def read_rows(self, preparation: DirectionalPreparation, history, end: PageEnd) -> int:
         return 0
 
+    def edge_chunk_rows(
+        self, demand: PreparationDemand, end: PageEnd, viewport_rows: int, missing: int,
+    ) -> int:
+        """Rows to mount in one edge extension pass when the history is off screen."""
+        return max(1, missing)
+
     def prepare_source(self, preparation: DirectionalPreparation, history) -> None:
         """An off-screen history requests no source page."""
 
@@ -34,6 +40,17 @@ class Runway(OffScreenRunway):
         # predicts rows beyond that already-visible need.
         missing = min(preparation.window.unfilled_rows, -end.rows_toward(self))
         return max(0, missing, preparation.demand.read_rows(preparation, history, end, self))
+
+    def edge_chunk_rows(
+        self, demand: PreparationDemand, end: PageEnd, viewport_rows: int, missing: int,
+    ) -> int:
+        """When the reader is starving (< 1 viewport of runway toward `end`), mount a fast
+        1.5-viewport wave first so older rows appear immediately; off-screen runway refills
+        mount `demand.chunk_viewports` (2 stationary, 3 moving) per pass."""
+        vp = max(1, viewport_rows)
+        if end.rows_toward(self) < vp:
+            return max(1, min(max(1, missing), ceil(vp * 1.5)))
+        return max(vp * 2, min(max(1, missing), vp * demand.chunk_viewports))
 
     def prepare_source(self, preparation: DirectionalPreparation, history) -> None:
         if history.follows_source_tail and NEWER_END.visible_more(history):
@@ -55,7 +72,7 @@ class PreparationDemand(ABC):
     """
 
     prefetch_pages: ClassVar[int] = 1
-    chunk_viewports: ClassVar[int] = 4
+    chunk_viewports: ClassVar[int] = 2
 
     @abstractmethod
     def rows(self, horizon: float) -> float: ...
@@ -104,7 +121,7 @@ class MovingPreparation(PreparationDemand):
     """
 
     prefetch_pages: ClassVar[int] = 2
-    chunk_viewports: ClassVar[int] = 8
+    chunk_viewports: ClassVar[int] = 3
 
     travel: float
     seconds: float

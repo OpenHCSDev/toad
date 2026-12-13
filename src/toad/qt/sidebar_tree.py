@@ -169,6 +169,11 @@ class SidebarItem(DetailedLine, PaintedRowTone, QTreeWidgetItem):
     def open_sort_menu(self, anchor: QRect) -> None:
         """Open this line's trailing sort menu at ``anchor`` when it owns one."""
 
+    def animated_detail_glyph(self) -> tuple[str, str]:
+        """`(base_glyph, active_glyph)` when an animation tick swaps a leading spinner glyph
+        in the detail line without mutating model data; empty when the detail line is static."""
+        return ("", "")
+
     def toggle_disclosure(self) -> None:
         """Toggle this item's expanded state when its disclosure button is pressed."""
         self.setExpanded(not self.isExpanded())
@@ -447,18 +452,28 @@ class ChannelEntry(ChannelRowFace, ConversationRow):
         return line
 
     line_text = ChannelLineText("", "", UnpaintedChannel(""), "")
+    _spinner_glyph: tuple[str, str] = ("", "")
 
     def show_channel_text(self, text: ChannelLineText) -> None:
         self.line_text = text
-        self.draw(text.badge, text.label, text.summary_at(self.wave_phase()), text.tooltip)
+        self._spinner_glyph = ("", "")
+        self.draw(text.badge, text.label, text.summary_at(0.0), text.tooltip)
         self.show_busy(text.busy)
 
     def repaint_wave(self) -> None:
-        """The spinner under the name turns with the wave: the line's second row is redrawn
-        at the wave's phase before the row repaints."""
+        """Advance the spinner glyph on the channel's detail line without calling `draw()` /
+        `fit()` / `setData(LAYOUT_ROLE)` so `QtNameWaveDelegate` serves every wave + spinner
+        frame from its cached row images instead of re-shaping `QTextLayout`s at 60–120 Hz."""
         text = self.line_text
-        self.draw(text.badge, text.label, text.summary_at(self.wave_phase()), text.tooltip)
+        base = text.summary_at(0.0)
+        current = text.summary_at(self.wave_phase())
+        self._spinner_glyph = (
+            (base[:1], current[:1]) if (base and current and base[1:] == current[1:]) else ("", "")
+        )
         super().repaint_wave()
+
+    def animated_detail_glyph(self) -> tuple[str, str]:
+        return self._spinner_glyph
 
 
 class ChannelLine(HeaderLine, ChannelEntry):

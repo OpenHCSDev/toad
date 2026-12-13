@@ -12,7 +12,7 @@ import re
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from functools import cached_property
+from functools import cached_property, lru_cache
 from typing import ClassVar, Self
 from urllib.parse import quote, unquote
 
@@ -234,7 +234,7 @@ class LineLink(DeclaredFamily, affix="Link"):
     @property
     def encoded_href(self) -> str:
         """Encode only for a dependency's string-only action boundary."""
-        return self.href_scheme + quote(json.dumps(FieldCodec.encode(self)), safe="")
+        return _encoded_link_href(self)
 
     def inline_tokens(self, content):
         return (Token("link_open", "a", 1, attrs={"href": LinkHref.capture(self)}),
@@ -245,6 +245,11 @@ class LineLink(DeclaredFamily, affix="Link"):
         if not href.startswith(cls.href_scheme):
             raise ValueError("Expected a resolved Markdown action")
         return FieldCodec.decode(cls, json.loads(unquote(href.removeprefix(cls.href_scheme))))
+
+
+@lru_cache(maxsize=2048)
+def _encoded_link_href(link: LineLink) -> str:
+    return link.href_scheme + quote(json.dumps(FieldCodec.encode(link)), safe="")
 
 
 class PlainInlineLink(LineLink, declared_name=None):

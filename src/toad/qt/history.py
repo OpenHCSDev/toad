@@ -194,6 +194,8 @@ class QtHistoryWindow(
         self._visible_cache: tuple[tuple[int, int, int], tuple[HistoryFragment, ...]] | None = None
         self._last_scroll_at: float = 0.0
         self.actively_scrolling = False
+        self._tree_change_depth: int = 0
+        self._scroll_idle_callbacks: list[Callable[[], None]] = []
         self.tap_highlight: TapHighlight = NO_TAP_HIGHLIGHT
         # Mark the history window opaque with the theme's background colour so repainting
         # floating overlays (`QtJumpBar`, `QtStickyHeader`) or the viewport stops here instead
@@ -206,7 +208,7 @@ class QtHistoryWindow(
         self.draft: tuple[HistoryFragment, ...] = ()  # after the pages, as Textual's `CliDraft`
         self.live_blocks: list[QtLiveBlock] = []  # after the draft, as Textual's live blocks
         self.histories: WeakSet = WeakSet()
-        self.history_lock = asyncio.Lock()
+        self._history_lock = asyncio.Lock()
         self.presentation_budget = PresentationBudget(
             buffer_viewports=scope.app.saved_settings.current.ui.history_buffer_viewports,
         )
@@ -827,11 +829,15 @@ class QtHistoryWindow(
     @asynccontextmanager
     async def tree_change(self):
         """Qt's rows are read again from the pages once the change to them is made; a window
-        torn down meanwhile has none to read."""
+        torn down meanwhile has none to read. Nested `range_changed()` notifications inside an
+        active `tree_change()` (such as extend + trim during `_extend_and_trim`) coalesce into
+        one `show_pages()` pass when the outermost `tree_change()` exits."""
+        self._tree_change_depth += 1
         try:
             yield
         finally:
-            if self.is_attached:
+            self._tree_change_depth -= 1
+            if self._tree_change_depth == 0 and self.is_attached:
                 self.show_pages()
 
     def show_rows(self) -> None:
@@ -864,16 +870,9 @@ class QtHistoryWindow(
         if self.widget_gone or not self.isVisible():
             return
         if self.actively_scrolling:
-            # On a fast cache-hit blit frame (< 1.5 ms), spend leftover 120 Hz headroom
-            # rasterizing at most one already-laid-out ahead-tile (`allow_layout=False`) so
-            # fast flings stay warm without ever calling `QTextDocument.setHtml` inside paint.
-            if self.rows._frame_tile_misses == 0 and paint_elapsed_ms < self.ACTIVE_PREWARM_MAX_PAINT_MS:
-                self._prewarm_tiles(
-                    self.ACTIVE_PREWARM_VIEWPORTS,
-                    self.ACTIVE_PREWARM_SLICE_SECONDS,
-                    allow_layout=False,
-                    max_tiles=1,
-                )
+            # Never rasterize off-screen tiles synchronously inside `paintEvent` during
+            # active drags or flings: one complex tile blows the 8.3 ms / 16.6 ms mobile
+            # frame budget (measured up to 11.4 ms desktop ~= 114 ms Pixel 8a).
             return
         self._last_paint_at = monotonic()
         if not self._tile_prewarm_timer.isActive():
@@ -974,7 +973,7 @@ class QtHistoryWindow(
             self._painted_geometry_revision = self._geometry_revision
             if start_prewarm and not self.actively_scrolling and not self._tile_prewarm_timer.isActive():
                 self._last_paint_at = 0.0
-                self._tile_prewarm_timer.start(self.TILE_PREWARM_IDLE_MS)
+                self._tile_prewarm_timer.start(0)
         elif force_repaint or spliced or was_clean:
             self.viewport().update()
 
@@ -1058,7 +1057,12 @@ class QtHistoryWindow(
         Live blocks stay until `BoundView` retires the ones saved history actually covers."""
         if self.history.pages:
             self.history.note_sent_references(self.history.pages[-1].shown_fragments)
-        self.show_pages()
+        if self._tree_change_depth == 0:
+            self.show_pages()
+
+    @property
+    def history_lock(self) -> asyncio.Lock:
+        return self._history_lock
 
     def _apply_opaque_background(self) -> None:
         """Keep `QPalette.Window` and `QPalette.Base` opaque on the window and viewport so
@@ -1246,6 +1250,14 @@ class QtHistoryWindow(
         not: what that view shows asks at once."""
         return self.actively_scrolling
 
+    def when_scroll_idle(self, callback: Callable[[], None]) -> None:
+        """Run `callback` now when idle, or once the active drag/fling settles."""
+        if not self.actively_scrolling:
+            callback()
+            return
+        if callback not in self._scroll_idle_callbacks:
+            self._scroll_idle_callbacks.append(callback)
+
     def _on_scroller_state(self, state) -> None:
         """A finger taking the rows stops a head reveal; a press that stops a fling is
         remembered, so its release is not read as a tap on a row. Notification checks and
@@ -1273,6 +1285,11 @@ class QtHistoryWindow(
                 self._settle()
             else:
                 self.request_preparation()
+            if self._scroll_idle_callbacks and not self.widget_gone:
+                pending = tuple(self._scroll_idle_callbacks)
+                self._scroll_idle_callbacks.clear()
+                for callback in pending:
+                    callback()
             if not self.widget_gone and self.isVisible() and not self._tile_prewarm_timer.isActive():
                 self._last_paint_at = 0.0
                 self._tile_prewarm_timer.start(self.TILE_PREWARM_IDLE_MS)

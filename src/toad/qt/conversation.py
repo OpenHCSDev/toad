@@ -262,13 +262,20 @@ class QtConversation(
             QTimer.singleShot(0, self.mount_composer)
         return super().eventFilter(watched, event)
 
+    def _messages_actively_scrolling(self) -> bool:
+        return shiboken6.isValid(self.messages) and self.messages.actively_scrolling
+
     def mount_composer(self, focus: bool = False) -> None:
         """Attach the reserved composer (reusing the workspace pool's live widget when one
         already exists for this kind, else building it once), then replay any updates queued
-        meanwhile. Touching the placeholder mounts it at once with focus."""
-        reserved, self._composer_reserved = self._composer_reserved, None
-        if reserved is None or not shiboken6.isValid(self):
+        meanwhile. Touching the placeholder mounts it at once with focus; passive post-paint
+        mounting waits until an active scroll gesture settles."""
+        if self._composer_reserved is None or not shiboken6.isValid(self):
             return
+        if not focus and self._messages_actively_scrolling():
+            self.messages.when_scroll_idle(self.mount_composer)
+            return
+        reserved, self._composer_reserved = self._composer_reserved, None
         layout, placeholder, build, mounted, kind = reserved
         self.messages.viewport().removeEventFilter(self)
         pool = self.workspace_composer_pool()
