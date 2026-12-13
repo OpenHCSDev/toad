@@ -39,7 +39,9 @@ class QtWaveBandCache(BandCells):
     BANDED_KEPT = 512
     """How many baked `(base_layout, start, end)` band layouts are kept; past it they are cleared."""
     ROW_IMAGES_KEPT = 1024
-    """How many rendered sidebar row images are kept via LRU bucket eviction."""
+    """How many rendered static sidebar row images are kept via LRU bucket eviction."""
+    CHROME_IMAGES_KEPT = 64
+    """How many shared static row-chrome backgrounds are kept for waving rows."""
 
     def _init_wave_ink(self, accent: QColor) -> None:
         self.accent = accent
@@ -183,6 +185,7 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
             ],
         ] = OrderedDict()
         self._row_image_count = 0
+        self._chrome_images: OrderedDict[tuple, QImage] = OrderedDict()
         self._active_wave: RowWave = OUTSIDE_COLD_PAINT
         self._hover_highlights = toad_platform.host.input_modality.hover_highlights
 
@@ -192,11 +195,13 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         self._spinner_layouts.clear()
         self._row_images.clear()
         self._row_image_count = 0
+        self._chrome_images.clear()
 
     def forget_rows(self, *_changed) -> None:
         self._spinner_layouts.clear()
         self._row_images.clear()
         self._row_image_count = 0
+        self._chrome_images.clear()
         super().forget_rows(*_changed)
 
     def _rows_forgotten(self, rows) -> None:
@@ -243,41 +248,8 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         disclosure = item._disclosure_state if item is not None else 0
         disc_hover = disclosure > 0 and view._disclosure_active_item is item
         sort_pill = item._sort_pill_text if item is not None else ""
+        sort_pill_width = item._sort_pill_width if sort_pill and item is not None else 0
         sort_hover = bool(sort_pill) and view._sort_active_item is item
-        variant = (
-            running,
-            span,
-            spinner[1],
-            rect.width(),
-            rect.height(),
-            selected,
-            has_focus,
-            is_active,
-            hovered,
-            wraps,
-            vp_width,
-            dpr,
-            bg_rgba,
-            disclosure,
-            disc_hover,
-            sort_pill,
-            sort_hover,
-        )
-        bucket = self._row_images.get(rid)
-        if bucket is not None and bucket[0] is row:
-            cached = bucket[1].get(variant)
-            if cached is not None:
-                self._row_images.move_to_end(rid)
-                image, cached_wraps = cached
-                draw_x = 0 if cached_wraps else rect.left()
-                if dpr != 1.0:
-                    painter.save()
-                    painter.scale(1.0 / dpr, 1.0 / dpr)
-                    painter.drawImage(round(draw_x * dpr), round(rect.top() * dpr), image)
-                    painter.restore()
-                else:
-                    painter.drawImage(draw_x, rect.top(), image)
-                return
         frame = QRect(rect)
         if wraps:
             frame.setLeft(0)
@@ -285,11 +257,95 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         width, height = frame.width(), frame.height()
         if width <= 0 or height <= 0:
             return
-        while self._row_image_count >= self.ROW_IMAGES_KEPT and self._row_images:
-            evicted_id, evicted_bucket = self._row_images.popitem(last=False)
-            self._row_image_count -= len(evicted_bucket[1])
-            if evicted_id == rid:
-                bucket = None
+        gutter = view._cached_disclosure_gutter if disclosure > 0 else 0
+        text_width = max(1, (vp_width - gutter) - self.TEXT_INSET_X * 2) if wraps else None
+        prepared = (
+            row.texts.get((selected, text_width))
+            if (running and row.scheme is None and row.leading_marker is None and not row.disclosure)
+            else None
+        )
+        kept_bold = self.bold.get(id(prepared)) if prepared is not None else None
+        if kept_bold is not None and kept_bold[0] is prepared:
+            # Fast path for waving rows: blit one shared static chrome image (background +
+            # QSS item chrome + disclosure + sort pill) and draw the pre-baked bold text
+            # directly onto `painter`. Zero per-frame QImage allocations, zero CE_ItemViewItem
+            # calls, and zero eviction of idle rows from `_row_images`.
+            chrome_key = (
+                width, height, selected, has_focus, is_active, hovered, dpr,
+                bg_rgba, disclosure, disc_hover, sort_pill, sort_pill_width, sort_hover, gutter,
+            )
+            chrome = self._chrome_images.get(chrome_key)
+            if chrome is not None:
+                self._chrome_images.move_to_end(chrome_key)
+            else:
+                chrome = self._build_row_chrome(
+                    option, index, view, item, width, height, dpr,
+                    bg_rgba, gutter, disclosure, disc_hover, sort_pill, sort_hover,
+                )
+                while len(self._chrome_images) >= self.CHROME_IMAGES_KEPT:
+                    self._chrome_images.popitem(last=False)
+                self._chrome_images[chrome_key] = chrome
+            if dpr != 1.0:
+                painter.save()
+                painter.scale(1.0 / dpr, 1.0 / dpr)
+                painter.drawImage(round(frame.left() * dpr), round(frame.top() * dpr), chrome)
+                painter.restore()
+            else:
+                painter.drawImage(frame.left(), frame.top(), chrome)
+            titled = self._with_spinner(kept_bold[1], spinner)
+            title_layout = self.baked_band_layout(titled.paragraphs[0], span)
+            inner = QRect(frame.left() + gutter, frame.top(), max(1, width - gutter), height)
+            origin = QPointF(inner.left() + self.TEXT_INSET_X, inner.top() + self.TEXT_INSET_Y)
+            painter.save()
+            painter.setClipRect(inner, Qt.ClipOperation.IntersectClip)
+            title_layout.draw(painter, origin)
+            for paragraph in titled.paragraphs[1:]:
+                paragraph.draw(painter, origin)
+            for guide in titled.line_guides:
+                guide.paint(painter, origin)
+            painter.restore()
+            return
+        if not running:
+            variant = (
+                rect.width(),
+                rect.height(),
+                selected,
+                has_focus,
+                is_active,
+                hovered,
+                wraps,
+                vp_width,
+                dpr,
+                bg_rgba,
+                disclosure,
+                disc_hover,
+                sort_pill,
+                sort_hover,
+            )
+            bucket = self._row_images.get(rid)
+            if bucket is not None and bucket[0] is row:
+                cached = bucket[1].get(variant)
+                if cached is not None:
+                    self._row_images.move_to_end(rid)
+                    image, cached_wraps = cached
+                    draw_x = 0 if cached_wraps else rect.left()
+                    if dpr != 1.0:
+                        painter.save()
+                        painter.scale(1.0 / dpr, 1.0 / dpr)
+                        painter.drawImage(round(draw_x * dpr), round(rect.top() * dpr), image)
+                        painter.restore()
+                    else:
+                        painter.drawImage(draw_x, rect.top(), image)
+                    return
+        else:
+            variant = None
+            bucket = None
+        if not running:
+            while self._row_image_count >= self.ROW_IMAGES_KEPT and self._row_images:
+                evicted_id, evicted_bucket = self._row_images.popitem(last=False)
+                self._row_image_count -= len(evicted_bucket[1])
+                if evicted_id == rid:
+                    bucket = None
         opaque = bg_rgba != 0
         image = QImage(
             max(1, round(width * dpr)),
@@ -305,98 +361,43 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         local_painter = QPainter(image)
         if dpr != 1.0:
             local_painter.scale(dpr, dpr)
-        # Fast path for already-prepared plain sidebar rows whose only change is the moving wave
-        # accent band: paint native item chrome and draw the already-shaped bold PreparedTextLayout
-        # with `inks` (zero re-layout, zero super().paint/initStyleOption/enum overhead).
-        gutter = view._cached_disclosure_gutter if disclosure > 0 else 0
-        text_width = max(1, (vp_width - gutter) - self.TEXT_INSET_X * 2) if wraps else None
-        prepared = (
-            row.texts.get((selected, text_width))
-            if (running and row.scheme is None and row.leading_marker is None and not row.disclosure)
-            else None
-        )
-        kept_bold = self.bold.get(id(prepared)) if prepared is not None else None
-        if kept_bold is not None and kept_bold[0] is prepared:
-            titled, length = self._with_spinner(kept_bold[1], spinner), kept_bold[2]
-            inks = self.band_inks(span, length)
-            try:
-                if gutter > 0:
-                    brush = item._painted_tone
-                    if brush is not None:
-                        local_painter.fillRect(0, 0, width, height, brush)
-                    local_painter.save()
-                    local_painter.translate(gutter, 0)
-                    inner = QRect(0, 0, max(1, width - gutter), height)
-                    self.initStyleOption(local_option, index)
-                    local_option.rect = inner
-                    local_option.text = ""
-                    view.style().drawControl(
-                        QStyle.ControlElement.CE_ItemViewItem, local_option, local_painter, view
-                    )
-                    local_painter.setClipRect(inner)
-                    titled.paint(local_painter, self._text_origin, inks)
-                    local_painter.restore()
-                    view.paint_disclosure_button(
-                        local_painter,
-                        view.disclosure_button_rect(QRect(0, 0, width, height)),
-                        expanded=(disclosure == 2),
-                        hovered=disc_hover,
-                    )
-                else:
-                    self.initStyleOption(local_option, index)
-                    local_option.rect = QRect(0, 0, width, height)
-                    local_option.text = ""
-                    view.style().drawControl(
-                        QStyle.ControlElement.CE_ItemViewItem, local_option, local_painter, view
-                    )
-                    local_painter.setClipRect(local_option.rect)
-                    titled.paint(local_painter, self._text_origin, inks)
-                if sort_pill:
-                    view.paint_sort_pill(
-                        local_painter,
-                        view.sort_pill_rect(item, QRect(0, 0, width, height)),
-                        sort_pill,
-                        hovered=sort_hover,
-                    )
-            finally:
-                local_painter.end()
-        else:
-            self._active_wave = RowWave(running, span, spinner)
-            try:
-                if gutter > 0:
-                    brush = item._painted_tone
-                    if brush is not None:
-                        local_painter.fillRect(0, 0, width, height, brush)
-                    local_painter.save()
-                    local_painter.translate(gutter, 0)
-                    local_painter.setClipRect(0, 0, max(1, width - gutter), height)
-                    local_option.rect = QRect(0, 0, max(1, width - gutter), height)
-                    super().paint(local_painter, local_option, index)
-                    local_painter.restore()
-                    view.paint_disclosure_button(
-                        local_painter,
-                        view.disclosure_button_rect(QRect(0, 0, width, height)),
-                        expanded=(disclosure == 2),
-                        hovered=disc_hover,
-                    )
-                else:
-                    super().paint(local_painter, local_option, index)
-                if sort_pill:
-                    view.paint_sort_pill(
-                        local_painter,
-                        view.sort_pill_rect(item, QRect(0, 0, width, height)),
-                        sort_pill,
-                        hovered=sort_hover,
-                    )
-            finally:
-                self._active_wave = OUTSIDE_COLD_PAINT
-                local_painter.end()
-        if bucket is None or bucket[0] is not row:
-            self._row_images[rid] = (row, {variant: (image, wraps)})
-        else:
-            bucket[1][variant] = (image, wraps)
-            self._row_images.move_to_end(rid)
-        self._row_image_count += 1
+        self._active_wave = RowWave(running, span, spinner)
+        try:
+            if gutter > 0:
+                brush = item._painted_tone
+                if brush is not None:
+                    local_painter.fillRect(0, 0, width, height, brush)
+                local_painter.save()
+                local_painter.translate(gutter, 0)
+                local_painter.setClipRect(0, 0, max(1, width - gutter), height)
+                local_option.rect = QRect(0, 0, max(1, width - gutter), height)
+                super().paint(local_painter, local_option, index)
+                local_painter.restore()
+                view.paint_disclosure_button(
+                    local_painter,
+                    view.disclosure_button_rect(QRect(0, 0, width, height)),
+                    expanded=(disclosure == 2),
+                    hovered=disc_hover,
+                )
+            else:
+                super().paint(local_painter, local_option, index)
+            if sort_pill:
+                view.paint_sort_pill(
+                    local_painter,
+                    view.sort_pill_rect(item, QRect(0, 0, width, height)),
+                    sort_pill,
+                    hovered=sort_hover,
+                )
+        finally:
+            self._active_wave = OUTSIDE_COLD_PAINT
+            local_painter.end()
+        if not running and variant is not None:
+            if bucket is None or bucket[0] is not row:
+                self._row_images[rid] = (row, {variant: (image, wraps)})
+            else:
+                bucket[1][variant] = (image, wraps)
+                self._row_images.move_to_end(rid)
+            self._row_image_count += 1
         if dpr != 1.0:
             painter.save()
             painter.scale(1.0 / dpr, 1.0 / dpr)
@@ -404,6 +405,77 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
             painter.restore()
         else:
             painter.drawImage(frame.left(), frame.top(), image)
+
+    def _build_row_chrome(
+        self,
+        option: QStyleOptionViewItem,
+        index: QModelIndex,
+        view,
+        item,
+        width: int,
+        height: int,
+        dpr: float,
+        bg_rgba: int,
+        gutter: int,
+        disclosure: int,
+        disc_hover: bool,
+        sort_pill: str,
+        sort_hover: bool,
+    ) -> QImage:
+        """Render the static background, QSS item chrome, disclosure chevron, and sort pill
+        once per visual state so waving rows never re-run `CE_ItemViewItem` on animation ticks."""
+        opaque = bg_rgba != 0
+        image = QImage(
+            max(1, round(width * dpr)),
+            max(1, round(height * dpr)),
+            QImage.Format.Format_RGB32 if opaque else QImage.Format.Format_ARGB32_Premultiplied,
+        )
+        if opaque:
+            image.fill(QColor.fromRgba(bg_rgba))
+        else:
+            image.fill(Qt.GlobalColor.transparent)
+        local_option = QStyleOptionViewItem(option)
+        local_painter = QPainter(image)
+        if dpr != 1.0:
+            local_painter.scale(dpr, dpr)
+        try:
+            if gutter > 0:
+                brush = item._painted_tone
+                if brush is not None:
+                    local_painter.fillRect(0, 0, width, height, brush)
+                local_painter.save()
+                local_painter.translate(gutter, 0)
+                inner = QRect(0, 0, max(1, width - gutter), height)
+                self.initStyleOption(local_option, index)
+                local_option.rect = inner
+                local_option.text = ""
+                view.style().drawControl(
+                    QStyle.ControlElement.CE_ItemViewItem, local_option, local_painter, view
+                )
+                local_painter.restore()
+                view.paint_disclosure_button(
+                    local_painter,
+                    view.disclosure_button_rect(QRect(0, 0, width, height)),
+                    expanded=(disclosure == 2),
+                    hovered=disc_hover,
+                )
+            else:
+                self.initStyleOption(local_option, index)
+                local_option.rect = QRect(0, 0, width, height)
+                local_option.text = ""
+                view.style().drawControl(
+                    QStyle.ControlElement.CE_ItemViewItem, local_option, local_painter, view
+                )
+            if sort_pill:
+                view.paint_sort_pill(
+                    local_painter,
+                    view.sort_pill_rect(item, QRect(0, 0, width, height)),
+                    sort_pill,
+                    hovered=sort_hover,
+                )
+        finally:
+            local_painter.end()
+        return image
 
     def _laid_out_text(
         self, option: QStyleOptionViewItem, index: QModelIndex, selected: bool, width: int | None

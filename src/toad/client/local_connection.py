@@ -176,7 +176,7 @@ class LocalObserving(Observing):
     def opened_selection(self) -> RouteSelection:
         return self.selection
 
-    def user_identity(self, project: Checkout) -> Thread:
+    def _resolve_user_identity(self, project: Checkout) -> Thread:
         """In process, the user thread is read, or claimed for this project's checkout."""
         return self.service.messaging.user_identity(project)
 

@@ -817,7 +817,7 @@ class DraftComposer(InputBox, MentionEditor, DismissibleContract, QWidget, metac
     @property
     def settings(self):
         """The settings of the place this composer sits in: a view's override, else the app's."""
-        return self.host.configuration_state.fields
+        return self.host.read_configuration_state.fields
 
     def place_input_box(self) -> None:
         """The input box setting's room, in cells, as Textual's `PromptContainer` and

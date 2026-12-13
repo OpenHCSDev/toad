@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import ClassVar, Never
 from functools import partial
 from pathlib import Path
+from weakref import WeakSet
 
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.projects.checkouts import Checkout
@@ -275,7 +276,7 @@ class ConversationView(WireView, QtConversation, ConversationViewNavigation, Ses
         # a tab during a disconnect never crashes `__init__` and reconnects seamlessly.
         wire = WireSource(
             Path(entry.key.root), self.conversation, entry.project, entry.viewer,
-            self.configuration_state.fields.ui.message_style(),
+            self.read_configuration_state.fields.ui.message_style(),
             access=app.coordination_access, fragments=QtWireFragment)
         self.queue_source = wire
         self.message_history.initialize_source(wire)
@@ -573,6 +574,7 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
         self._animation_timer.timeout.connect(self._tick_animation)
         self._animation_interval: float | None = None
         self._animations_paused = False
+        self._scroll_pause_holders: WeakSet[object] = WeakSet()
         self._focused_editor: QWidget | None = None
         self._global_settings_window: QtGlobalSettingsWindow | None = None
         self._layout_pending = False
@@ -995,11 +997,15 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
     # Tabs: SessionNavigation owns the open entries, TabOrder their order, the saved roster
     # and the visit history; the bar draws the shared tab projection.
 
+    @property
+    def _animations_halted(self) -> bool:
+        return self._animations_paused or bool(self._scroll_pause_holders)
+
     def _apply_animation_timer(self) -> None:
         if not shiboken6.isValid(self._animation_timer):
             return
         interval = self._animation_interval
-        if interval is None or self._animations_paused:
+        if interval is None or self._animations_halted:
             self._animation_timer.stop()
         else:
             self._animation_timer.start(max(1, int(interval * 1000)))
@@ -1014,6 +1020,17 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
             return
         self._animations_paused = paused
         self._apply_animation_timer()
+
+    def set_scroll_animations_paused(self, holder: object, paused: bool) -> None:
+        """Pause background name-wave/tab ticks while a history viewport is actively
+        dragging or flinging, resuming immediately when motion settles."""
+        was_paused = bool(self._scroll_pause_holders)
+        if paused:
+            self._scroll_pause_holders.add(holder)
+        else:
+            self._scroll_pause_holders.discard(holder)
+        if bool(self._scroll_pause_holders) != was_paused:
+            self._apply_animation_timer()
 
     def _tick_animation(self) -> None:
         self.animation_clock.tick()

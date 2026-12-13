@@ -40,3 +40,8 @@ class ApplicationSettings:
     def configuration_state(self) -> ObjectState:
         """The ObjectState backing `settings`; SettingsReader widgets resolve to this."""
         return self.saved_settings.state
+
+    @property
+    def read_configuration_state(self) -> ObjectState:
+        """Read-only configuration state for this application; identical to `configuration_state`."""
+        return self.configuration_state

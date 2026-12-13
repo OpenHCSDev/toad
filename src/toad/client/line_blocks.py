@@ -367,6 +367,9 @@ class LineBlock:
         width-independent; width-sensitive subclasses override."""
         return existing_html
 
+    can_render_inline: ClassVar[bool] = False
+    """Whether this block renders directly on the warm in-process renderer without a worker round-trip."""
+
     @property
     def retained_bytes(self) -> int:
         """Record plus Unicode payload; not a census of shared theme objects."""
@@ -409,6 +412,8 @@ class SharedStandaloneBlock(LineBlock):
 
 class InlineLineBlock(LineBlock):
     """Lightweight non-Markdown block rendered directly on a warm in-process renderer."""
+
+    can_render_inline = True
 
     def inline_html(self, renderer) -> str:
         return renderer.html((self,))

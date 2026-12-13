@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QWidget
 
 from toad.client.view_layout import Column, LayoutFollower
 from toad.qt.overlay_scrollbar import OverlayScrollBar
+from toad.sourced_state import SourcedState
 
 
 def capability_widgets(root: QWidget, widget_type: type) -> list:
@@ -23,6 +24,7 @@ def capability_widgets(root: QWidget, widget_type: type) -> list:
 class QtViewSettings(LayoutFollower, Column):
     """The view's settings scope as an `Effect` sees it, and its column layout."""
 
+    read_configuration_state: SourcedState
     _applied_layout_key: tuple | None = None
 
     def settings_widgets(self, widget_type):
@@ -32,7 +34,7 @@ class QtViewSettings(LayoutFollower, Column):
         """The conversation takes the column's width (all of it with the column off), set
         where the column alignment puts it; the transcript's scrollbar takes the setting's
         cells beside the text, and draws its `overlay` cells over the text while it moves."""
-        ui = self.configuration_state.fields.ui
+        ui = self.read_configuration_state.fields.ui
         cell = self.fontMetrics().averageCharWidth()
         width = self.width()
         cells = self.column_cells(ui)

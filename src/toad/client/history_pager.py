@@ -12,6 +12,7 @@ from collections import deque
 from collections.abc import Awaitable, Callable
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from functools import partial
 from itertools import islice
 from typing import ClassVar
@@ -99,6 +100,30 @@ class KeptDestination(NewDestination):
         self.view.prepared.page = self.prepared.page
 
 
+@dataclass(frozen=True, slots=True)
+class ReadAheadRequest:
+    """One in-flight read-ahead request on an edge page and adjacent transport page."""
+
+    scope: object
+    end: PageEnd
+    local_boundary: int | None
+    next_cursor: object
+    depth: int
+
+    def covers(self, other: ReadAheadRequest, local_budget: int) -> bool:
+        """Whether this in-flight request already covers `other`'s scope, end, depth, and
+        imminent local window so starting `other` would cancel and duplicate worker batches."""
+        if self.scope != other.scope or self.end is not other.end:
+            return False
+        if self.depth < other.depth:
+            return False
+        if other.local_boundary is None:
+            return self.next_cursor == other.next_cursor
+        if self.local_boundary is None:
+            return False
+        return abs(other.local_boundary - self.local_boundary) < max(1, local_budget // 2)
+
+
 class HistoryPager(ResumesSource, MeasuresFragments):
     """One history's pages of one source, within a reader window.
 
@@ -115,7 +140,7 @@ class HistoryPager(ResumesSource, MeasuresFragments):
     filter: FilterState
     budget: PresentationBudget
     page_view_type: type[DrawnPage]
-    _read_ahead_key: tuple[object, ...] | None
+    _read_ahead_key: ReadAheadRequest | None
 
     # What the frontend's history answers
 
@@ -200,7 +225,8 @@ class HistoryPager(ResumesSource, MeasuresFragments):
     def start_read_ahead(self, page: TranscriptPage, end: PageEnd, *, depth: int = 1) -> None:
         """Warm imminent unmounted fragments of the current edge page first, then the adjacent
         transport page and its entry fragments (and when moving fast, `depth > 1`, the page
-        beyond it too) — skipping duplicate restarts when the same edge/depth is already in flight."""
+        beyond it too) — skipping duplicate restarts when an in-flight prefetch already covers
+        the same scope/end or imminent local window."""
         source = self.page_source
         local_boundary = (
             end.edge((edge.start, edge.stop))
@@ -211,12 +237,14 @@ class HistoryPager(ResumesSource, MeasuresFragments):
         if local_boundary is None and not has_next:
             return
         next_cursor = end.adjacent(page).cursor if has_next else None
-        key = (source.scope, end, local_boundary, next_cursor, depth)
-        if self._read_ahead_key == key:
+        local_budget = self.budget.batch_items
+        request = ReadAheadRequest(source.scope, end, local_boundary, next_cursor, depth)
+        active = self._read_ahead_key
+        if active is not None and active.covers(request, local_budget):
             return
-        self._read_ahead_key = key
+        self._read_ahead_key = request
         self.read_ahead(partial(
-            self._prefetch_ahead, self.source_snapshot(), source, page, end, depth, key,
+            self._prefetch_ahead, self.source_snapshot(), source, page, end, depth, request,
         ))
 
     async def _prefetch_ahead(
@@ -226,11 +254,11 @@ class HistoryPager(ResumesSource, MeasuresFragments):
         page: TranscriptPage,
         end: PageEnd,
         depth: int,
-        key: tuple[object, ...],
+        key: ReadAheadRequest,
     ) -> None:
         try:
             current = lambda: snapshot.current(self) and self.page_source is source
-            local_budget = 2 * self.budget.batch_items
+            local_budget = self.budget.batch_items
             local_remaining = 0
             if self.pages and self.measurable:
                 edge = end.edge(self.pages).prepared
@@ -293,7 +321,7 @@ class HistoryPager(ResumesSource, MeasuresFragments):
         self.page_source = page_source
         self._source_observation = ResourceRelease()
         self.latest: LatestViewportState = NoLatestRequest()
-        self._read_ahead_key: tuple[object, ...] | None = None
+        self._read_ahead_key: ReadAheadRequest | None = None
         super().__init__(*args, **kwargs)
 
     @property

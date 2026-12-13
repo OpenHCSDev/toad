@@ -345,10 +345,13 @@ class WavingItem(QtClockedWave, SidebarItem):
         return tree if shiboken6.isValid(tree) else None
 
     def wave_visible(self) -> bool:
-        tree = self._live_tree()
-        if tree is None:
+        tree = self._tree
+        if tree is not None and not tree._shown_on_screen:
             return False
-        return tree._shown_on_screen and self in tree._visible_row_rects()
+        tree = self._live_tree()
+        if tree is None or not tree._shown_on_screen:
+            return False
+        return self in tree._visible_row_rects()
 
     def repaint_wave(self) -> None:
         tree = self._live_tree()

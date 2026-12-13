@@ -18,6 +18,7 @@ class DraftComposerHost(TakesInputContract):
 
     app: ClientApplication
     configuration_state: ObjectState
+    read_configuration_state: ObjectState
 
     @abstractmethod
     def leave_composer(self) -> None:

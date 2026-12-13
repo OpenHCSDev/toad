@@ -163,6 +163,8 @@ class QtHistoryWindow(
 
     history: QtConversationHistory
     rows: HistoryRowDelegate
+    sticky_header: QtStickyHeader
+    jump_bar: QtJumpBar
     _cached_font_line_spacing: tuple[QFont, int] | None = None
     _font_revision: int = 0
     _last_paint_at: float = 0.0
@@ -882,7 +884,7 @@ class QtHistoryWindow(
     def after_paint(self, paint_elapsed_ms: float = 0.0) -> None:
         if self.widget_gone or not self.isVisible():
             return
-        if self.actively_scrolling:
+        if self.scroll_in_motion:
             # Never rasterize off-screen tiles synchronously inside `paintEvent` during
             # active drags or flings: one complex tile blows the 8.3 ms / 16.6 ms mobile
             # frame budget (measured up to 11.4 ms desktop ~= 114 ms Pixel 8a).
@@ -895,7 +897,7 @@ class QtHistoryWindow(
         """Rasterize off-screen `QImage` tiles in the current scroll direction within a tight
         2 ms budget so newly scrolled-in rows blit directly from `RowPictures` instead of
         running `QTextDocumentLayout::draw` synchronously inside `paintEvent`."""
-        if self.widget_gone or self.actively_scrolling or not self.isVisible():
+        if self.widget_gone or self.scroll_in_motion or not self.isVisible():
             return
         remaining_ms = round(self.TILE_PREWARM_IDLE_MS - (monotonic() - self._last_paint_at) * 1000)
         if remaining_ms > 4:
@@ -940,6 +942,8 @@ class QtHistoryWindow(
         img_format = widget_backing_format(self)
         bg_hex, bg_color, _fg = self.rows._theme_colours()
         palette = self.palette()
+        header_width = self.rows.layout_width(vp_w)
+        sticky = self.sticky_header
         deadline = monotonic() + slice_seconds
         covered = 0
         for row in rows:
@@ -948,8 +952,13 @@ class QtHistoryWindow(
             h = self._heights[row]
             if h <= 0:
                 continue
+            fragment = fragments[row]
+            if allow_layout and (dividers := fragment.pinned_dividers):
+                sticky.pinned_height(dividers, header_width)
+                if monotonic() >= deadline:
+                    return False
             finished = self.rows.prewarm_row_tiles(
-                fragments[row], font, vp_w, h, ratio, img_format, bg_hex, bg_color, palette,
+                fragment, font, vp_w, h, ratio, img_format, bg_hex, bg_color, palette,
                 from_bottom=from_bottom, deadline=deadline, allow_layout=allow_layout, max_tiles=max_tiles,
             )
             if not finished:
@@ -1113,6 +1122,7 @@ class QtHistoryWindow(
         super().hideEvent(event)
         self.actively_scrolling = False
         self._settle_timer.stop()
+        self.app.set_scroll_animations_paused(self, False)
         self._tile_prewarm_timer.stop()
         self.rows._measure_timer.stop()
 
@@ -1280,9 +1290,9 @@ class QtHistoryWindow(
 
     @property
     def scroll_in_motion(self) -> bool:
-        """Whether a finger is moving the rows. A message arriving and nudging the view is
-        not: what that view shows asks at once."""
-        return self.actively_scrolling
+        """Whether a finger, wheel, or scrollbar is actively moving the rows. A message
+        arriving and nudging the view is not: what that view shows asks at once."""
+        return self.actively_scrolling or self._settle_timer.isActive()
 
     def when_scroll_idle(self, callback: Callable[[], None]) -> None:
         """Run `callback` now when idle, or once the active drag/fling settles."""
@@ -1291,6 +1301,15 @@ class QtHistoryWindow(
             return
         if callback not in self._scroll_idle_callbacks:
             self._scroll_idle_callbacks.append(callback)
+
+    def _start_idle_tile_prewarm(self) -> None:
+        """Arm idle tile+header prewarming once scroll motion stops on a visible window."""
+        if self.widget_gone or self.scroll_in_motion:
+            return
+        if not self.isVisible() or self._tile_prewarm_timer.isActive():
+            return
+        self._last_paint_at = 0.0
+        self._tile_prewarm_timer.start(self.TILE_PREWARM_IDLE_MS)
 
     def _on_scroller_state(self, state) -> None:
         """A finger taking the rows stops a head reveal; a press that stops a fling is
@@ -1302,6 +1321,7 @@ class QtHistoryWindow(
         self.rows.set_scroll_paused(scrolling)
         if scrolling and not was_scrolling:
             self._tile_prewarm_timer.stop()
+            self.app.set_scroll_animations_paused(self, True)
             HEAP.reader_moved()
         elif was_scrolling and not scrolling:
             HEAP.reader_still()
@@ -1319,14 +1339,13 @@ class QtHistoryWindow(
                 self._settle()
             else:
                 self.request_preparation()
+            self.app.set_scroll_animations_paused(self, False)
             if self._scroll_idle_callbacks and not self.widget_gone:
                 pending = tuple(self._scroll_idle_callbacks)
                 self._scroll_idle_callbacks.clear()
                 for callback in pending:
                     callback()
-            if not self.widget_gone and self.isVisible() and not self._tile_prewarm_timer.isActive():
-                self._last_paint_at = 0.0
-                self._tile_prewarm_timer.start(self.TILE_PREWARM_IDLE_MS)
+            self._start_idle_tile_prewarm()
 
     _travel_origin = 0.0
     """How far layout has moved the reader since the finger now scrolling them came down.
@@ -1474,6 +1493,8 @@ class QtHistoryWindow(
         mutating Qt's C++ timer heap on every scroll frame (~187 restarts in 5s)."""
         self._last_scroll_at = monotonic()
         if not self._settle_timer.isActive():
+            self._tile_prewarm_timer.stop()
+            self.app.set_scroll_animations_paused(self, True)
             self._settle_timer.start(int(self.lookahead.idle_seconds * 1000))
 
     def _on_settle_timer(self) -> None:
@@ -1483,7 +1504,10 @@ class QtHistoryWindow(
         if remaining_ms > 15:
             self._settle_timer.start(remaining_ms)
             return
+        if not self.actively_scrolling:
+            self.app.set_scroll_animations_paused(self, False)
         self._settle()
+        self._start_idle_tile_prewarm()
 
     def after_source_presented(self, callback, *arguments) -> None:
         QTimer.singleShot(0, partial(callback, *arguments))

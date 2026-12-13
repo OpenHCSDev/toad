@@ -146,16 +146,20 @@ class DB:
     async def _transaction[T](self, operation: Callable[[sqlite3.Connection], T]) -> T:
         return await asyncio.to_thread(self.transaction, operation)
 
-    async def tab_roster(self, scopes: tuple[TabScope, ...], identities: tuple[TabIdentity, ...]) -> None:
-        """Replace these scopes' tabs and only theirs, writing them under the first: another
-        Core's Toad keeps its own."""
+    def tab_roster_sync(self, scopes: tuple[TabScope, ...], identities: tuple[TabIdentity, ...]) -> None:
+        """Replace these scopes' tabs synchronously (used before platform suspension)."""
         def write(db: sqlite3.Connection) -> None:
             for scope in scopes:
                 OpenTabRow.delete(db, scope=scope)
             for position, identity in enumerate(identities):
                 OpenTabRow(identity, position, scopes[0]).upsert(db)
 
-        await self._transaction(write)
+        self.transaction(write)
+
+    async def tab_roster(self, scopes: tuple[TabScope, ...], identities: tuple[TabIdentity, ...]) -> None:
+        """Replace these scopes' tabs and only theirs, writing them under the first: another
+        Core's Toad keeps its own."""
+        await asyncio.to_thread(self.tab_roster_sync, scopes, identities)
 
     async def tab_list(self, scopes: tuple[TabScope, ...]) -> list[OpenTabRow]:
         def read(db: sqlite3.Connection) -> list[OpenTabRow]:

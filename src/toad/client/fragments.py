@@ -147,14 +147,21 @@ class HistoryFragment(CursorRest):
 
     def disclosed_header(self, shown: Shown) -> tuple[Divider, ...]:
         """The message's header as a tappable disclosure across its marker and whatever of it
-        links nowhere else: sender and target links stay theirs."""
+        links nowhere else: sender and target links stay theirs. Cached per `shown` so both
+        `pinned_dividers` and `leading_for` share the same `Divider` object identities."""
+        cached = self._pinned_dividers_cache.get(shown)
+        if cached is not None:
+            return cached
         marker = "▶ " if shown.collapsed else "▼ "
-        return tuple(
+        dividers = tuple(
             replace(header.worded_at(shown.read_at), rule_link=self.collapse_link, spans=(
                 Span(marker, header.role, self.collapse_link),
                 *(replace(span, link=self.collapse_link) if span.link == NO_LINK else span
                   for span in header.spans)))
             for header in self.message_header)
+        self._pinned_dividers_cache.clear()
+        self._pinned_dividers_cache[shown] = dividers
+        return dividers
 
     @property
     def age_changes_at(self) -> float:
@@ -226,14 +233,7 @@ class HistoryFragment(CursorRest):
     def pinned_dividers(self) -> tuple[Divider, ...]:
         """The header a top row in this fragment pins, with the same disclosure and links as the
         in-flow one: none for a fragment that is part of no message."""
-        shown = self.shown
-        try:
-            return self._pinned_dividers_cache[shown]
-        except KeyError:
-            dividers = self.disclosed_header(shown)
-            self._pinned_dividers_cache.clear()
-            self._pinned_dividers_cache[shown] = dividers
-            return dividers
+        return self.disclosed_header(self.shown)
 
     @property
     def details_link(self) -> FragmentDetails:

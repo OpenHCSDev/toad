@@ -18,6 +18,13 @@ from objectstate import LazyDefaultPlaceholderService
 from objectstate.scope_state import ScopeState
 
 
+class ScopeLayerListener:
+    """A view reading settings without a materialized scope graph hears when a new saved scope opens."""
+
+    def scope_layer_opened(self, opened_scope: object) -> None:
+        """React to a newly opened saved scope layer."""
+
+
 class SourcedState(ScopeState, ABC):
     """A settings state that says where each of its values comes from: a scope's settings over
     the scopes above it, or a scope of Core's agent settings over its ancestors."""

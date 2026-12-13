@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Self, cast
 from uuid import uuid4
+from weakref import WeakSet
 
 from agent_comms.messaging.display_order import ThreadSort
 from agent_comms.nominal.field_codec import FieldCodec
@@ -42,7 +43,7 @@ from formbridge.forms.declared_fields import DeclaredField, FieldPath
 from toad.core.link_context_changed import CoreEventStream
 from toad.core.preference_events import PreferenceChanged
 from toad.setting_declarations import Effect
-from toad.sourced_state import SourcedState
+from toad.sourced_state import ScopeLayerListener, SourcedState
 
 
 # ObjectState refuses to hold any object until a process-wide root type is
@@ -181,10 +182,13 @@ class ScopeSettings(ScopedSettingsState):
         values = {path: FieldCodec.encode(value, self.field(path).annotation)
                   for path, value in self.get_current_values().items()
                   if path in self.editable_paths and value is not None}
-        text = json.dumps(FieldCodec.encode(ScopeSettingsDocument(self.scope.scope_id, values)),
-                          indent=2, allow_nan=False)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        atomic.write(str(self.path), text)
+        if not values:
+            self.path.unlink(missing_ok=True)
+        else:
+            text = json.dumps(FieldCodec.encode(ScopeSettingsDocument(self.scope.scope_id, values)),
+                              indent=2, allow_nan=False)
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            atomic.write(str(self.path), text)
         self.mark_saved()
 
     def close(self) -> None:
@@ -237,6 +241,7 @@ class SavedSettings(ExternalStore):
         self.events = CoreEventStream(self)
         self.save_lock = asyncio.Lock()
         self.open_edits: list[Callable[[], None]] = []
+        self._scope_listeners: WeakSet[ScopeLayerListener] = WeakSet()
         self.state.on_resolved_changed(self.changed)
 
     # The values.
@@ -259,15 +264,23 @@ class SavedSettings(ExternalStore):
     @cached_property
     def opened_scopes(self) -> dict[AgentSettingsScope, ScopeSettings]:
         """Each project, channel and thread layer opened, by scope. Every scope whose
-        settings are saved opens with the settings: a listing may need its values before any
-        view of it does (a channel's own filters)."""
+        settings carry saved overrides opens with the settings: a listing may need its values
+        before any view of it does (a channel's own filters). Empty scope files are skipped."""
         opened: dict[AgentSettingsScope, ScopeSettings] = {}
         self.opened_scopes = opened
         directory = self.path().parent / "scopes"
         for path in sorted(directory.glob("*.json")):
             document = FieldCodec.decode(ScopeSettingsDocument, FieldCodec.parse(path.read_text("utf-8")))
+            if not document.values:
+                continue
             self.scope_settings(AgentSettingsScope.parse(document.scope).ancestry())
         return opened
+
+    def add_scope_listener(self, listener: ScopeLayerListener) -> None:
+        self._scope_listeners.add(listener)
+
+    def remove_scope_listener(self, listener: ScopeLayerListener) -> None:
+        self._scope_listeners.discard(listener)
 
     def prepare_scope_settings(self) -> None:
         """Set up, once, what every scope's settings are built from: its lazy settings class,
@@ -280,11 +293,48 @@ class SavedSettings(ExternalStore):
         """The layer of the last scope in a chain from Global down, each layer above it opened
         first."""
         state: SourcedState = self.state
+        created: list[AgentSettingsScope] = []
         for scope in scopes[1:]:
             if (layer := self.opened_scopes.get(scope)) is None:
                 layer = self.opened_scopes[scope] = ScopeSettings(scope, (state,), self)
+                created.append(scope)
             state = layer
+        if created and self._scope_listeners:
+            for scope in created:
+                for listener in tuple(self._scope_listeners):
+                    listener.scope_layer_opened(scope)
         return state
+
+    def read_scope_state(
+        self,
+        scope: AgentSettingsScope,
+        context: SettingsScopeContext,
+    ) -> tuple[SourcedState | None, frozenset[AgentSettingsScope]]:
+        """Resolve a read-only `SourcedState` for ``scope`` in ``context`` without allocating
+        new `ScopeSettings` or `ScopedSettingsContext` `ObjectState` graphs when zero or one
+        non-global scope in the parent graph carries overrides. Returns ``(None, graph)`` when
+        two or more opened scopes must merge."""
+        global_root = scope.ancestry()[0]
+        opened = self.opened_scopes
+        seen: set[AgentSettingsScope] = set()
+        stack = [scope]
+        active: list[AgentSettingsScope] = []
+        while stack:
+            current = stack.pop()
+            if current == global_root or current in seen:
+                continue
+            seen.add(current)
+            if current in opened:
+                active.append(current)
+            for parent in current.parent_scopes(context):
+                if parent != global_root and parent not in seen:
+                    stack.append(parent)
+        graph = frozenset(seen)
+        if not active:
+            return self.state, graph
+        if len(active) == 1:
+            return opened[active[0]], graph
+        return None, graph
 
     def scope_contexts(
         self,
