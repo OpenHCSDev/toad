@@ -515,8 +515,8 @@ class RowDocumentStore(ABC):
         self._documents.clear()
 
     def width_changed(self) -> None:
-        self.release_documents()
-        self._metrics.clear()
+        """Invalidate active row-size vectors for a width or font change while keeping
+        width-keyed `_documents` and `_metrics` LRUs warm across sidebar open/close toggles."""
         self.forget_row_sizes()
 
     def forget_row_sizes(self) -> None:
@@ -700,7 +700,9 @@ class RowDocumentStore(ABC):
     def forget_rows(self) -> None:
         self._prepared.clear()
         self._pending.clear()
-        self.width_changed()
+        self.release_documents()
+        self._metrics.clear()
+        self.forget_row_sizes()
 
     def cleanup(self) -> None:
         if self._stopped:
@@ -1462,12 +1464,14 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
         """Hook invoked after `paintEvent` finishes; subclasses may warm off-screen tiles."""
 
     def resizeEvent(self, event) -> None:  # type: ignore[override]
-        width_changed = event.size().width() != event.oldSize().width()
+        width_changed = self.isVisible() and event.size().width() != event.oldSize().width()
         if width_changed:
             self.rows.width_changed()
             self._layout_width_measured = 0
             self._layout_pending = True
         super().resizeEvent(event)
+        if not self.isVisible():
+            return
         if self._layout_pending:
             self.do_layout()
             if width_changed:

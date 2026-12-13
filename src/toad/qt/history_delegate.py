@@ -618,10 +618,9 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
     of allocating multi-megabyte full-width slabs."""
 
     def release_documents(self) -> None:
-        """Pictures are drawn from documents and hold them: they go with them (Android
-        suspending the app, a new width)."""
+        """Drop this delegate's laid-out documents (and their tiles in the shared
+        `RowPictures` via `_on_document_discarded`) without wiping other open tabs' tiles."""
         super().release_documents()
-        self.pictures.clear()
         self._backing_format_cache = None
         self._pin_threshold_cache.clear()
 
