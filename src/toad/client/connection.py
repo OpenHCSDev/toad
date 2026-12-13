@@ -858,6 +858,9 @@ class Observing(Observation, ReferencedCore, RegistryReferenceSource, Relationsh
     sidebar: SidebarModel
     process: ObservationProcess = field(compare=False)
     registry_reads: RegistryReads = field(default_factory=RegistryReads, compare=False)
+    _user_thread_cache: list[Thread] = field(
+        default_factory=list, kw_only=True, repr=False, compare=False,
+    )
     answering: ClassVar[type[AnsweringReads]]
 
     async def prepare_navigation(self) -> None:
@@ -905,9 +908,27 @@ class Observing(Observation, ReferencedCore, RegistryReferenceSource, Relationsh
         """The preserved identities attached history sources keep, for every sender or one."""
         return self.core.call(CommsHistoricalThreadsTool(senders=senders)).threads
 
-    @abstractmethod
     def user_identity(self, project: Checkout) -> Thread:
-        """The one human sender this UI speaks as."""
+        """The one human sender this UI speaks as, cached for this observation."""
+        if self._user_thread_cache:
+            return self._user_thread_cache[0]
+        thread = self._resolve_user_identity(project)
+        self._user_thread_cache.append(thread)
+        return thread
+
+    @abstractmethod
+    def _resolve_user_identity(self, project: Checkout) -> Thread:
+        """Resolve or claim the one human sender this UI speaks as."""
+
+    def canonical_viewer(self, name: str) -> str:
+        if self._user_thread_cache and self._user_thread_cache[0].name == name:
+            return name
+        return super().canonical_viewer(name)
+
+    def viewer_incarnation(self, name: str) -> ThreadIncarnation:
+        if self._user_thread_cache and self._user_thread_cache[0].name == name:
+            return self._user_thread_cache[0].incarnation
+        return super().viewer_incarnation(name)
 
     def session_thread(self, project: Path, preferred: str) -> ProjectThreadSelection:
         """The thread an unbound session at ``project`` names; Core's host resolves the path."""
@@ -1085,9 +1106,6 @@ class RemoteObserving(Observing):
     retained sidebar, and compared without it the new observation equalled the old one, so
     `adopt` kept the old and its connection's read workers closed under it."""
     served_root: Path = field(kw_only=True)
-    _user_thread_cache: list[Thread] = field(
-        default_factory=list, kw_only=True, repr=False, compare=False,
-    )
 
     @property
     def root(self) -> Path:
@@ -1106,24 +1124,10 @@ class RemoteObserving(Observing):
             return connection.resume_observe(access, self.served_root)
         return connection.observe(access)
 
-    def user_identity(self, project: Checkout) -> Thread:
+    def _resolve_user_identity(self, project: Checkout) -> Thread:
         """Across the connector the user thread is Core's; this machine's checkout claims nothing."""
-        if self._user_thread_cache:
-            return self._user_thread_cache[0]
-        thread = self.registry_for().user_thread().require(RuntimeError(
+        return self.registry_for().user_thread().require(RuntimeError(
             f"{self.connection.location} has no user thread; open a UI on Core's machine first"))
-        self._user_thread_cache.append(thread)
-        return thread
-
-    def canonical_viewer(self, name: str) -> str:
-        if self._user_thread_cache and self._user_thread_cache[0].name == name:
-            return name
-        return super().canonical_viewer(name)
-
-    def viewer_incarnation(self, name: str) -> ThreadIncarnation:
-        if self._user_thread_cache and self._user_thread_cache[0].name == name:
-            return self._user_thread_cache[0].incarnation
-        return super().viewer_incarnation(name)
 
     def opened_selection(self) -> UnselectedRoute:
         return UnselectedRoute()

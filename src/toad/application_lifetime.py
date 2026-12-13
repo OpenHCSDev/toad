@@ -369,18 +369,20 @@ class ApplicationLifetime:
         app.schedule_ui(partial(app.run_operation, ApplicationExit, self.save_and_exit))
 
     async def save_and_exit(self) -> None:
+        await self.app.tab_order.flush()
         await self.app.saved_settings.save_before_exit(self.app.end_application)
 
     def backgrounded(self) -> None:
         """The platform may end the app from here without asking (Android kills a
         backgrounded app after onStop, or when it is swiped from recents): the settings in
-        use reach their file now, before this returns. The tabs need nothing here: their
-        roster is written as each one opens, moves and closes."""
+        use and any queued tab roster reach disk now, before this returns."""
         self.app.saved_settings.save_sync()
+        self.app.tab_order.flush_sync()
 
     async def ended(self) -> None:
         """However the app ends (a quit, a closed last window, the platform ending it), the
-        settings in use are in their file before the client closes."""
+        settings and tab roster are on disk before the client closes."""
+        await self.app.tab_order.flush()
         await self.app.saved_settings.save()
 
 

@@ -200,6 +200,8 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
         # view changes; the roster panels follow every view.
         self._view_entries: tuple[QtPanelEntry, ...] = ()
         self._actions_task: asyncio.Task | None = None
+        self._pending_bind: tuple[object, object] | None = None
+        self._actions_dirty = False
         self.menu = QtPanelMenu(SidebarState())
         super().__init__(self._search, self.menu, app.action_keys, parent)
 
@@ -229,14 +231,35 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
         if entry.built():
             entry.widget.show_project(path)
 
+    def showEvent(self, event) -> None:  # type: ignore[override]
+        super().showEvent(event)
+        if self._pending_bind is not None:
+            view, _revision = self._pending_bind
+            self._pending_bind = None
+            self.bind(view)
+        elif self._actions_dirty:
+            self.refresh_actions()
+
+    def _already_bound(self, view, revision) -> bool:
+        if self._pending_bind is not None:
+            return False
+        return view is self._view and revision is self._shown_revision
+
     def bind(self, view) -> None:
         """Follow the view the tab now shows: a conversation, or the welcome, whose
         `NoConversationView` answers absent members. Only already-realized panels bind here;
-        unrealized panels bind when first shown (`_build_sidebar_panel`). The window binds on every
-        layout pass and observation update, so we skip when neither view nor revision changed."""
+        unrealized panels bind when first shown (`_build_sidebar_panel`). When this sidebar is
+        folded/hidden (e.g. phone layout), binding and action loading defer until `showEvent`."""
         revision = self.app.coordination_access.revision
-        if view is self._view and revision is self._shown_revision:
+        if self._already_bound(view, revision):
             return
+        if not self.isVisible():
+            if view is not self._view:
+                self._release_view_entries()
+                self._view, self._shown_revision = view, None
+            self._pending_bind = (view, revision)
+            return
+        self._pending_bind = None
         listed = view is self._view and bool(self.menu.entries)
         self._view, self._shown_revision = view, revision
         for entry in self._roster:
@@ -256,6 +279,11 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
         """Read the current declarations after a view update or discarded draft."""
         if self._actions_task is not None:
             self._actions_task.cancel()
+            self._actions_task = None
+        if not self.isVisible():
+            self._actions_dirty = True
+            return
+        self._actions_dirty = False
         self._actions_task = asyncio.ensure_future(self._load_actions(self._view))
 
     async def _load_actions(self, view) -> None:

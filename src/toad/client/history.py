@@ -42,6 +42,7 @@ from toad.client.history_state import (
 )
 from toad.client.prepared_pages import ReplaceablePageSource
 from toad.client.source_resumption import ResumesSource
+from toad.sourced_state import SourcedState
 
 
 class ReadMarkedHistory(ReadMarking, ResumesSource):
@@ -135,7 +136,7 @@ class ReadMarkedHistory(ReadMarking, ResumesSource):
         (`ConversationUiSettings.message_style`), so a layout after a toggle compares the
         setting with the one last followed, never with the drawn style, or it would undo
         the toggle."""
-        style = self.view.configuration_state.fields.ui.message_style
+        style = self.view.read_configuration_state.fields.ui.message_style
         if self.can_draw_on_screen and style is not self._followed_style:
             self._followed_style = style
             if self.page_source.style_differs(style):
@@ -250,6 +251,7 @@ class WireView(ConversationActivity, ComposerPoolHost):
 
     conversation: ConversationKind
     message_history: ReadMarkedHistory
+    read_configuration_state: SourcedState
 
     @property
     def composer_placeholder(self) -> str:

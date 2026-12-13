@@ -24,7 +24,7 @@ from toad.client.panel_spec import PanelSpec
 from toad.client.session_scope import SessionScope
 from toad.command_catalog import CommandCatalog
 from toad.setting_declarations import Effect
-from toad.sourced_state import SourcedState
+from toad.sourced_state import ScopeLayerListener, SourcedState
 from toad.thread_sidebar_declarations import CommsSidebarPanel
 
 
@@ -37,7 +37,7 @@ class SettingsReading:
 
     @property
     def configuration_state(self):
-        return self.configuration_scope.configuration_state
+        return self.configuration_scope.read_configuration_state
 
     @property
     def settings(self):
@@ -56,7 +56,7 @@ class ConfigurationEditor:
         """Rebuild from the view's new graph after its identity or parent changes."""
 
 
-class ViewSettingsOwner(SessionScope):
+class ViewSettingsOwner(SessionScope, ScopeLayerListener):
     """A file, thread or channel reads its scope's settings and follows their changes.
 
     A plain parent, as `SessionScope` is: ABCMeta would conflict with each toolkit's widget
@@ -65,6 +65,8 @@ class ViewSettingsOwner(SessionScope):
     `settings_widgets` (each `Effect` asks for them by capability)."""
 
     app: ClientApplication
+    _read_state: SourcedState | None = None
+    _read_scope_graph: frozenset[AgentSettingsScope] = frozenset()
 
     def view_settings_entries(self, contents) -> tuple:
         """Only an owner of a settings read graph supplies its sidebar editor."""
@@ -95,20 +97,62 @@ class ViewSettingsOwner(SessionScope):
     @cached_property
     def configuration_state(self) -> SourcedState:
         """This view reads its native graph; field edits target its saved author."""
+        self._detach_read_state()
         scope, _channel = self.settings_target()
         state = self.configuration_states[scope]
         state.on_resolved_changed(self.apply_settings_changes)
         return state
 
+    @property
+    def read_configuration_state(self) -> SourcedState:
+        """Resolved settings for read-only viewing without allocating empty `ScopeSettings` or
+        `ScopedSettingsContext` graphs when zero or one scope in this view's ancestry carries
+        overrides. Materializes `configuration_state` when two or more scopes merge or an editor
+        opens."""
+        if "configuration_state" in vars(self):
+            return self.configuration_state
+        if self._read_state is not None:
+            return self._read_state
+        scope, _channel = self.settings_target()
+        shared, graph = self.app.saved_settings.read_scope_state(scope, self.configuration_context)
+        if shared is None:
+            return self.configuration_state
+        self._read_state = shared
+        self._read_scope_graph = graph
+        if shared is not self.app.saved_settings.state:
+            shared.on_resolved_changed(self.apply_settings_changes)
+        self.app.saved_settings.add_scope_listener(self)
+        return shared
+
+    def _detach_read_state(self) -> None:
+        state = self._read_state
+        if state is None:
+            return
+        self._read_state = None
+        self._read_scope_graph = frozenset()
+        if state is not self.app.saved_settings.state:
+            state.off_resolved_changed(self.apply_settings_changes)
+        self.app.saved_settings.remove_scope_listener(self)
+
+    def scope_layer_opened(self, opened_scope: object) -> None:
+        """A saved scope layer opened in `SavedSettings`: if it sits in this view's parent graph,
+        refresh our read binding and apply any newly inherited overrides."""
+        if "configuration_state" in vars(self) or self._read_state is None:
+            return
+        if opened_scope not in self._read_scope_graph:
+            return
+        self._detach_read_state()
+        self.apply_settings_changes(set(self.read_configuration_state.parameters))
+
     def select_settings_parent(self, context: SettingsScopeContext) -> None:
         """An already-open view follows its newly selected parent without editing authors."""
         if self.settings_parent_context == context:
             return
-        reading = "configuration_state" in vars(self)
+        reading = "configuration_state" in vars(self) or self._read_state is not None
         with self.rebind_configuration():
             self.settings_parent_context = context
         if reading:
-            self.apply_settings_changes(set(self.configuration_state.parameters))
+            self.apply_settings_changes(set(self.read_configuration_state.parameters))
 
     @cached_property
     def configuration_editors(self) -> WeakSet[ConfigurationEditor]:
@@ -128,12 +172,15 @@ class ViewSettingsOwner(SessionScope):
 
     def apply_settings_changes(self, paths: set[str]) -> None:
         """Changes this view's scope resolved: each view-wide effect repaints this view."""
-        state = self.configuration_state
+        scope, _channel = self.settings_target()
+        state = self.read_configuration_state
         applied: set[object] = set()
         for path in sorted(paths):
-            if not state.admits(path):
-                continue  # The global settings already applied it app-wide.
+            if path not in state.parameters:
+                continue
             field = state.field(path)
+            if not field.owner_type.admits_field(field.path.field_name, scope):
+                continue  # The global settings already applied it app-wide.
             if (effect := field.metadata(Effect)) is not None and (key := effect.batch_key(field)) not in applied:
                 applied.add(key)
                 effect.apply_in_view(self, field)
@@ -166,6 +213,7 @@ class ViewSettingsOwner(SessionScope):
 
     def close_configuration(self) -> None:
         """Release this view's read graph, keeping shared saved authors alive."""
+        self._detach_read_state()
         if "configuration_state" in vars(self):
             self.configuration_state.off_resolved_changed(self.apply_settings_changes)
             del self.configuration_state

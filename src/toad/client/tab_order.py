@@ -11,6 +11,7 @@ from toad.core.events import TabHistoryChanged
 from toad.client.db import DB, TabScope
 from toad.client.tab_identity import TabIdentity
 from toad.core.link_context_changed import CoreEventStream
+from toad.no_worker import UnitTask
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,6 +55,8 @@ class TabOrder:
         self._scopes = scopes
         self._open: list[TabIdentity] = []
         self._write_lock = asyncio.Lock()
+        self._pending_roster: tuple[tuple[TabScope, ...], tuple[TabIdentity, ...]] | None = None
+        self._persist_task: UnitTask | None = None
         self._visits: list[TabIdentity] = []
         self._cursor = -1
         self._focus = focus
@@ -61,20 +64,50 @@ class TabOrder:
 
     async def load(self) -> tuple[TabIdentity, ...]:
         """The roster the connected Core saved; visits of any earlier roster are dropped."""
+        await self.flush()
         async with self._write_lock:
             self._open = [row.identity for row in await self._db.tab_list(self.scopes)]
             self._visits, self._cursor = [], -1
             self.events.publish(TabHistoryChanged())
             return self.names
 
+    def _schedule_persist(self, scopes: tuple[TabScope, ...], names: tuple[TabIdentity, ...]) -> None:
+        """Coalesce SQLite roster writes off the tab-open critical path while serializing them."""
+        self._pending_roster = (scopes, names)
+        if self._persist_task is None or self._persist_task.done():
+            self._persist_task = asyncio.create_task(self._drain_persist(), name="tab-order-persist")
+
+    async def _drain_persist(self) -> None:
+        while self._pending_roster is not None:
+            scopes, names = self._pending_roster
+            self._pending_roster = None
+            async with self._write_lock:
+                await join_retirement(asyncio.create_task(self._db.tab_roster(scopes, names)))
+
+    async def flush(self) -> None:
+        """Wait for any queued roster persistence to reach SQLite."""
+        while self._persist_task is not None:
+            task = self._persist_task
+            await join_retirement(task)
+            if self._persist_task is task and self._pending_roster is None:
+                self._persist_task = None
+                return
+
+    def flush_sync(self) -> None:
+        """Persist any pending roster synchronously before platform suspension (`onStop`)."""
+        pending = self._pending_roster
+        if pending is None:
+            return
+        self._pending_roster = None
+        scopes, names = pending
+        self._db.tab_roster_sync(scopes, names)
+
     @asynccontextmanager
     async def editing(self):
-        async with self._write_lock:
-            before = self.names
-            yield
-            if self.names != before:
-                # A cancelled caller must join its SQLite writer before releasing the lock.
-                await join_retirement(asyncio.create_task(self._db.tab_roster(self.scopes, self.names)))
+        before = self.names
+        yield
+        if self.names != before:
+            self._schedule_persist(self.scopes, self.names)
 
     def __contains__(self, mode: TabIdentity | None) -> bool:
         return mode in self._open

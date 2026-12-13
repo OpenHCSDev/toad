@@ -566,7 +566,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         if not self._can_prepare_inline(fragment, width):
             return False
         blocks = tuple(fragment.line_blocks)
-        if not blocks:
+        if not blocks or not all(block.can_render_inline for block in blocks):
             return False
         key = self.fragment_key(fragment, font, width) if key is None else key
         if key in self._prepared:
