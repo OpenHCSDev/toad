@@ -102,9 +102,11 @@ class TabOrder:
     async def open_many(self, modes: Collection[TabIdentity]) -> None:
         """Append any missing identities in one roster write instead of N serial SQLite commits."""
         async with self.editing():
+            opened = set(self._open)
             for mode in modes:
-                if mode not in self:
+                if mode not in opened:
                     self._open.append(mode)
+                    opened.add(mode)
 
     def project[T](self, values: Mapping[TabIdentity, T]) -> tuple[T, ...]:
         return tuple(values[mode] for mode in self.names if mode in values)
@@ -126,17 +128,17 @@ class TabOrder:
         opened = self.names
         if not opened:
             return self.home
-        candidates = [
-            mode
-            for mode in opened
-            if mode != current and (eligible is None or mode in eligible)
-        ]
+        eligible_modes = frozenset(opened if eligible is None else eligible)
+        candidates = dict.fromkeys(
+            mode for mode in opened if mode != current and mode in eligible_modes
+        )
+        current_is_open = current in self
         preceding = (
-            opened[: opened.index(current)] if current in self else opened
+            opened[: opened.index(current)] if current_is_open else opened
         )
         return next(
             (mode for mode in reversed(preceding) if mode in candidates),
-            candidates[0] if candidates else current if current in self else opened[-1],
+            next(iter(candidates), current if current_is_open else opened[-1]),
         ).mode_name
 
     def history_target(self, direction: int) -> tuple[int, TabIdentity] | None:
@@ -195,11 +197,13 @@ class TabOrder:
 
     async def close(self, modes: Collection[TabIdentity]) -> None:
         async with self.editing():
-            self._open[:] = (identity for identity in self._open if identity not in modes)
+            closed = frozenset(modes)
+            self._open[:] = (identity for identity in self._open if identity not in closed)
+        opened = frozenset(self._open)
         retained: list[TabIdentity] = []
         cursor = -1
         for index, mode in enumerate(self._visits):
-            if mode in self:
+            if mode in opened:
                 if not retained or retained[-1] != mode:
                     retained.append(mode)
                 if index <= self._cursor:
