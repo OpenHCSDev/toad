@@ -362,6 +362,11 @@ class LineBlock:
         round-trip; non-inline blocks return ``None``."""
         return None
 
+    def recompose_for_width(self, existing_html: str, renderer) -> str | None:
+        """Reuse already-rendered HTML at a new layout width when this block's HTML is
+        width-independent; width-sensitive subclasses override."""
+        return existing_html
+
     @property
     def retained_bytes(self) -> int:
         """Record plus Unicode payload; not a census of shared theme objects."""
@@ -407,6 +412,13 @@ class InlineLineBlock(LineBlock):
 
     def inline_html(self, renderer) -> str:
         return renderer.html((self,))
+
+
+class WidthSensitiveInlineBlock(InlineLineBlock):
+    """Inline block whose HTML depends on layout width and recomposes in-process."""
+
+    def recompose_for_width(self, existing_html: str, renderer) -> str:
+        return self.inline_html(renderer)
 
 
 class HeaderAge(ABC):
@@ -464,7 +476,7 @@ AGE_AT = AgeAt()
 
 
 @dataclass(frozen=True)
-class Divider(InlineLineBlock, SharedStandaloneBlock):
+class Divider(WidthSensitiveInlineBlock, SharedStandaloneBlock):
     """A rule carrying a title: who speaks, or who sent a message to whom.
 
     Title text without a link is drawn in the rule's role; a linked span keeps
@@ -559,7 +571,7 @@ class SpanColumns(LineBlock):
 
 
 @dataclass(frozen=True)
-class Summary(InlineLineBlock, SpanText):
+class Summary(WidthSensitiveInlineBlock, SpanText):
     """One clipped row, followed by spans whose space is reserved first."""
 
     kept: tuple[Span, ...] = ()

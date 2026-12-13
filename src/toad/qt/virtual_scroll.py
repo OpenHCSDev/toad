@@ -1463,6 +1463,11 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
     def after_paint(self, paint_elapsed_ms: float = 0.0) -> None:
         """Hook invoked after `paintEvent` finishes; subclasses may warm off-screen tiles."""
 
+    def _layout_for_resize(self) -> None:
+        """Perform the synchronous layout pass for a visible `resizeEvent`; subclasses that
+        anchor reader scroll position (`QtHistoryWindow`) override to preserve it."""
+        self.do_layout()
+
     def resizeEvent(self, event) -> None:  # type: ignore[override]
         width_changed = self.isVisible() and event.size().width() != event.oldSize().width()
         if width_changed:
@@ -1473,7 +1478,7 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
         if not self.isVisible():
             return
         if self._layout_pending:
-            self.do_layout()
+            self._layout_for_resize()
             if width_changed:
                 self.viewport().update()
         else:

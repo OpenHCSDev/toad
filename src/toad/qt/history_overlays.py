@@ -181,7 +181,7 @@ class QtStickyHeader(HeaderPin, QWidget):
         self._content_drawn: tuple = ()
         self._full_height: int = 0
         self._push_y: int = 0
-        self.laid_out: OrderedDict[Divider, QTextDocument] = OrderedDict()
+        self.laid_out: OrderedDict[tuple[Divider, int], QTextDocument] = OrderedDict()
         self.layout_context: tuple = ()
         self._height_cache: dict[tuple, tuple[tuple[Divider, ...], int]] = {}
         self._backing_format_cache: tuple[int, QImage.Format] | None = None
@@ -192,7 +192,7 @@ class QtStickyHeader(HeaderPin, QWidget):
         self, headers: tuple[Divider, ...], width: int
     ) -> tuple[tuple, tuple[QTextDocument, ...] | None]:
         window = self.history_window
-        context = (width, window.rows._font_spec(window.font()), window.rows.links_revision, id(window.rows.renderer))
+        context = (window.rows._font_spec(window.font()), window.rows.links_revision, id(window.rows.renderer))
         if context != self.layout_context:
             self.laid_out.clear()
             self._height_cache.clear()
@@ -203,14 +203,15 @@ class QtStickyHeader(HeaderPin, QWidget):
             self.layout_context = context
         documents: list[QTextDocument] = []
         for header in headers:
-            document = self.laid_out.get(header)
+            doc_key = (header, width)
+            document = self.laid_out.get(doc_key)
             if document is not None:
-                self.laid_out.move_to_end(header)
+                self.laid_out.move_to_end(doc_key)
             else:
                 document = window.rows.header_document(header, window.font(), width)
                 if document is None:
                     return context, None
-                self.laid_out[header] = document
+                self.laid_out[doc_key] = document
                 while len(self.laid_out) > self._MAX_LAID_OUT:
                     self.laid_out.popitem(last=False)
             documents.append(document)
@@ -258,8 +259,8 @@ class QtStickyHeader(HeaderPin, QWidget):
         if fast_key == self._fast_drawn:
             return
         if fast_content_key != self._fast_content_drawn:
-            context = (width, window.rows._font_spec(window.font()), window.rows.links_revision, id(window.rows.renderer))
-            content_drawn = (headers, x, context)
+            context = (window.rows._font_spec(window.font()), window.rows.links_revision, id(window.rows.renderer))
+            content_drawn = (headers, x, width, context)
             drawn = (content_drawn, push_y)
             if drawn == self.drawn:
                 self._fast_headers = headers

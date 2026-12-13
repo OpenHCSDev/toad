@@ -677,7 +677,7 @@ class QtHistoryWindow(
         font, width = self.font(), self.viewport_width()
         rows = self.rows
         key = rows.fragment_key(fragment, font, width)
-        return () if rows.is_prepared(key) or rows.prepare_inline(fragment, font, width, key=key) else (
+        return () if rows.is_prepared(key) or rows.ensure_inline_prepared(fragment, font, width, key=key) else (
             (key, rows.row_preparation(fragment, font, width)),
         )
 
@@ -699,7 +699,7 @@ class QtHistoryWindow(
                 needs_layout = True
             elif width > 0:
                 key = rows.fragment_key(fragment, font, width)
-                if rows.is_prepared(key) or rows.prepare_inline(fragment, font, width, key=key):
+                if rows.is_prepared(key) or rows.ensure_inline_prepared(fragment, font, width, key=key):
                     needs_layout = True
                 else:
                     # Off screen no paint asks for the new look, which would then show
@@ -1116,6 +1116,15 @@ class QtHistoryWindow(
         self._tile_prewarm_timer.stop()
         self.rows._measure_timer.stop()
 
+    def _layout_for_resize(self) -> None:
+        """Reflow a visible width resize through `request_reader_layout()` so scrolled-up
+        readers keep their anchored message, scrollbar clamping cannot fire a fake `scrolled()`,
+        and the sticky header repins at the new width in one pass."""
+        self._last_viewport_width = self._viewport.width()
+        self._viewport_resize_pending = False
+        self._viewport_resize_timer.stop()
+        self.request_reader_layout()
+
     def resizeEvent(self, event) -> None:  # type: ignore[override]
         """A window that follows the latest message stays on it when its height changes: the
         composer replacing its placeholder (the first of a kind is built at a height the
@@ -1329,15 +1338,16 @@ class QtHistoryWindow(
         if kind == self._EV_RESIZE:
             self._floating_covers_cache = None
             width = self._viewport.width()
-            if width > 0 and width != self._last_viewport_width:
-                if self._last_viewport_width == 0:
-                    self._last_viewport_width = width
-                elif not self._viewport_resize_pending:
-                    self._viewport_resize_pending = True
-                    self._viewport_resize_timer.start()
+            if not self._layout_pending:
+                if width > 0 and width != self._last_viewport_width:
+                    if self._last_viewport_width == 0:
+                        self._last_viewport_width = width
+                    elif not self._viewport_resize_pending:
+                        self._viewport_resize_pending = True
+                        self._viewport_resize_timer.start()
+                self.repin_header()
             if self.jump_bar.isVisible():
                 self._place_jump_bar()
-            self.repin_header()
             overlay = self._overlay_scrollbar
             if overlay is not None and overlay.thickness:
                 overlay.place()

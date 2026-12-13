@@ -305,6 +305,10 @@ class Patch(LineBlock):
     after: dict[int, str]
     groups: list[list[tuple[str, int, int, int, int]]]
 
+    def recompose_for_width(self, existing_html: str, renderer) -> None:
+        """Side-by-side vs stacked diff layout depends on viewport width and stays on the worker."""
+        return None
+
     @property
     def retained_bytes(self) -> int:
         return (128 + 4 * (len(self.before_path) + len(self.after_path))
