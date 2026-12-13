@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import asyncio
 from abc import abstractmethod
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, nullcontext
 from functools import cached_property, partial
 from typing import ClassVar, Self
@@ -25,6 +25,7 @@ from pyqt_reactive.widgets.shared.list_item_delegate import (
 from pyqt_reactive.widgets.shared.styled_text_layout import Segment, StyledTextLayout
 from PySide6.QtCore import (
     QEvent,
+    QModelIndex,
     QObject,
     QPersistentModelIndex,
     QPoint,
@@ -665,6 +666,8 @@ class ConversationRows(ClockedWaveView, LineMenuTree, QtDisclosureTree, QtContex
     step off: pyqt-reactive's preview delegate paints each row's unread badge and label with
     its summary under it in muted text; a tap activates the line."""
 
+    _tone_batch_depth = 0
+
     def _visible_row_items(self) -> list[tuple[QTreeWidgetItem, QRect]]:
         if not self.isVisible() or not self.isEnabled():
             return []
@@ -704,6 +707,9 @@ class ConversationRows(ClockedWaveView, LineMenuTree, QtDisclosureTree, QtContex
 
     def __init__(self, window: ClientApplication, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self._dirty_data_parents: set[QTreeWidgetItem] = set()
+        self._dirty_tone_parents: dict[int, tuple[QTreeWidgetItem, int]] = {}
+        self._restoring_expansion = 0
         self.window = window
         # One column: a line's text spans the row, as Textual's rows do. Channel lines paint
         # their trailing sort pill directly in `QtNameWaveDelegate` with zero child widgets.
@@ -729,9 +735,6 @@ class ConversationRows(ClockedWaveView, LineMenuTree, QtDisclosureTree, QtContex
         # and thread rows stuck highlighted green until another row was tapped.
         self.setSelectionMode(QTreeWidget.SelectionMode.NoSelection)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._tone_batch_depth = 0
-        self._restoring_expansion = 0
-        self._dirty_tone_parents: dict[int, tuple[QTreeWidgetItem, int]] = {}
         self._paint_vp_width = 0
         self._paint_dpr = 0.0
         self._paint_active = True
@@ -968,23 +971,52 @@ class ConversationRows(ClockedWaveView, LineMenuTree, QtDisclosureTree, QtContex
             brush = self._tone_brushes[tone] = QBrush(QColor(self.window.renderer.theme(tone)))
         return brush
 
+    def dataChanged(  # noqa: N802 - Qt virtual method name
+        self, top_left: QModelIndex, bottom_right: QModelIndex, roles: Sequence[int] = (),
+    ) -> None:
+        """Keep model notifications intact; defer this view's geometry work within a row batch."""
+        if self._tone_batch_depth and top_left.isValid() and bottom_right.isValid():
+            parent_index = top_left.parent()
+            parent = self.itemFromIndex(parent_index) if parent_index.isValid() else self.invisibleRootItem()
+            self._dirty_data_parents.add(parent)
+            return
+        super().dataChanged(top_left, bottom_right, roles)
+
     @contextmanager
     def batching_row_tones(self) -> Iterator[None]:
-        """Coalesce per-insert/remove row-tone repaints across a bulk tree update or reorder
-        so painting N rows costs O(N) instead of O(N^2) and skips unchanged brushes."""
+        """Coalesce row-tone painting and native data-change layout across a tree update.
+
+        Structural model signals still reach Qt immediately. Tooltip, text and tone writes
+        reach other model subscribers normally; this view handles their final row ranges
+        once per affected parent, after the outermost batch has finished painting tones.
+        """
         self._tone_batch_depth += 1
         try:
             yield
         finally:
-            self._tone_batch_depth -= 1
-            if self._tone_batch_depth == 0:
-                if self._dirty_tone_parents:
-                    dirty = tuple(self._dirty_tone_parents.values())
+            try:
+                if self._tone_batch_depth == 1 and self._dirty_tone_parents:
+                    dirty_tones = tuple(self._dirty_tone_parents.values())
                     self._dirty_tone_parents.clear()
-                    for parent, start in dirty:
+                    for parent, start in dirty_tones:
                         if shiboken6.isValid(parent) and parent.treeWidget() is self:
                             self._paint_children_tones(parent, start)
                     self.waves_moved()
+            finally:
+                self._tone_batch_depth -= 1
+                if self._tone_batch_depth == 0:
+                    dirty_parents = tuple(self._dirty_data_parents)
+                    self._dirty_data_parents.clear()
+                    model = self.model()
+                    for parent in dirty_parents:
+                        if (shiboken6.isValid(parent) and parent.treeWidget() is self
+                                and parent.childCount()):
+                            parent_index = self.indexFromItem(parent)
+                            super().dataChanged(
+                                model.index(0, 0, parent_index),
+                                model.index(parent.childCount() - 1, self.columnCount() - 1, parent_index),
+                                (),
+                            )
 
     def _sync_item_disclosure(self, item: SidebarItem) -> None:
         state = (2 if item.isExpanded() else 1) if item.childCount() > 0 else 0
