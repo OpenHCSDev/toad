@@ -23,7 +23,6 @@ from toad.client.prepared_page import PreparedTranscriptPage
 from toad.client.prepared_pages import ClosedHistory
 from toad.client.presentation_budget import PresentationBudget
 from toad.client.reader_position import FragmentLocation, ReaderPage
-from toad.client.row_preparation import MeasuresFragments
 from toad.core.link_context_changed import CoreEventStream
 from toad.no_worker import NoTask
 from toad.qt.float_layer import QtFloatLayer
@@ -96,7 +95,7 @@ class SourceTask(asyncio.Task):
 
 
 class QtConversationHistory(DrawsBusMessages, SourceNotifications, ReadMarkedHistory, ConversationPager,
-                            MeasuresFragments, NativePager):
+                            NativePager):
     """A wire conversation's pages, read marks and message statuses in a Qt window: the
     shared pager, read marking and notifications, answering their hooks with the window's
     rows and the Qt event loop."""
@@ -190,6 +189,11 @@ class QtConversationHistory(DrawsBusMessages, SourceNotifications, ReadMarkedHis
 
     def estimated_fragment_height(self, fragment: HistoryFragment) -> int:
         return self.window.estimated_fragment_height(fragment)
+
+    def selection_height(self, fragment: HistoryFragment) -> int:
+        """Budget staged Qt page slices from cached/estimated height so lazy-loading never
+        blocks the UI thread with synchronous `QTextDocument.setHtml` layout before mount."""
+        return self.estimated_fragment_height(fragment)
 
     @property
     def measurable(self) -> bool:
