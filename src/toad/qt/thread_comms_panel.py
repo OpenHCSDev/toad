@@ -37,18 +37,17 @@ from agent_comms.ui_model.sidebar import ThreadRowModel
 from agent_comms.ui_model.unread import UnobservedUnread
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QBoxLayout,
     QCheckBox,
-    QFrame,
     QGridLayout,
-    QHBoxLayout,
     QLabel,
-    QScrollArea,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from toad.qt.disclosure_tree import _scrollbar_qss
+from toad.qt.scrolled_page import QtScrolledPage
 from toad.qt.sidebar_panels import RowFittedTree
 from ui_theme.scheme import ForegroundColour, MutedColour
 
@@ -111,6 +110,7 @@ class QtCoordinationStatus(CoordinationStatusView, QWidget, metaclass=PyQtWidget
         layout.setSpacing(0)
         self._label = QLabel("", self)
         self._label.setWordWrap(True)
+        self._label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self._label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         self._label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         layout.addWidget(self._label)
@@ -338,7 +338,7 @@ class QtEntryItem(RelationshipEntryModelPresenter[QtRelationshipItem]):
     def unavailable(self, entry: UnavailableEntry) -> QtRelationshipItem:
         return QtRelationshipTargetItem(self.group, entry)
 
-class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QScrollArea, metaclass=PyQtWidgetMeta):
+class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QtScrolledPage, metaclass=PyQtWidgetMeta):
     panel_type = CommsSidebarPanel
 
     """Renders a thread's relationship rows inside one scrolling panel (matching Textual's
@@ -348,42 +348,40 @@ class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QScrollArea,
 
     def __init__(self, app, search: SidebarFilter, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowFlags(Qt.WindowType.Widget)
         self.setObjectName("toad-thread-comms-panel")
-        self.setWidgetResizable(True)
-        self.setFrameShape(QFrame.Shape.NoFrame)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._app = app
         self._search = search
         search.subscribe(lambda _text: self._reapply_search())
         self.init_relationship_panel()
         self._check_columns = 0
 
-        self._body = QWidget(self)
+        self._body = self.widget()
         self._body.setObjectName("toad-thread-comms-body")
-        column = QVBoxLayout(self._body)
+        column = self.column
         column.setContentsMargins(UiGap.frame, UiGap.normal, UiGap.frame, UiGap.normal)
         column.setSpacing(UiGap.normal)
         self.head = QtCoordinationStatus(app, self._body)
         column.addWidget(self.head)
-        context_row = QHBoxLayout()
-        context_row.setContentsMargins(0, 0, 0, 0)
-        context_row.setSpacing(UiGap.normal)
+        self._context_row = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+        self._context_row.setContentsMargins(0, 0, 0, 0)
+        self._context_row.setSpacing(UiGap.normal)
         self._context = QLabel("", self._body)
         self._context.setObjectName("toad-thread-comms-context")
         self._context.setWordWrap(True)
+        self._context.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self._context.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        context_row.addWidget(self._context, 1)
+        self._context_row.addWidget(self._context, 1)
         self._shadow_button = QtTextButton(self._body)
         self._shadow_button.setObjectName("toad-thread-shadow-toggle")
         self._shadow_button.setText(self.DEFAULT_SHADOW_BUTTON_LABEL)
+        self._shadow_button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self._shadow_button.setToolTip(
             "Toggle event-driven backseat shadow watches for this thread"
         )
         self._shadow_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._shadow_button.clicked.connect(self._open_shadow_picker)
-        context_row.addWidget(self._shadow_button, 0)
-        column.addLayout(context_row)
+        self._context_row.addWidget(self._shadow_button, 0)
+        column.addLayout(self._context_row)
         self.sort = QtRelationshipSort(self)
         column.addWidget(self.sort)
         self._checks_holder = QWidget(self._body)
@@ -402,7 +400,6 @@ class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QScrollArea,
         self._tree = QtRelationshipTree(self, app, self._body)
         column.addWidget(self._tree)
         column.addStretch(1)
-        self.setWidget(self._body)
         app.renderer.themed(self, self.paint_colours)
 
     def paint_colours(self) -> None:
@@ -425,11 +422,20 @@ class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QScrollArea,
         self._tree.fit_rows()
 
     def _relayout_checks(self, *, force: bool = False) -> None:
+        avail = max(0, self.viewport().width() - 2 * UiGap.frame)
+        stacked = avail < self._shadow_button.sizeHint().width() + 140
+        direction = QBoxLayout.Direction.TopToBottom if stacked else QBoxLayout.Direction.LeftToRight
+        if self._context_row.direction() != direction:
+            self._context_row.setDirection(direction)
+            self._context_row.setStretch(0, 0 if stacked else 1)
+            self._context_row.setAlignment(
+                self._shadow_button,
+                Qt.AlignmentFlag.AlignLeft if stacked else Qt.AlignmentFlag.AlignVCenter,
+            )
         checks = tuple(self._checks.values())
         if not checks:
             return
         max_w = max(check.sizeHint().width() for check in checks)
-        avail = max(0, self.viewport().width() - 2 * UiGap.frame)
         columns = 2 if avail >= 2 * max_w + UiGap.frame else 1
         if not force and columns == self._check_columns:
             return
@@ -457,6 +463,13 @@ class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QScrollArea,
 
     def row_ages_visible(self) -> bool:
         return self.isVisible()
+
+    def retire(self) -> None:
+        super().retire()
+        if self.head._read is not None and not self.head._read.done():
+            self.head._read.cancel()
+        self.stop_row_ages()
+        self._tree.retire_all()
 
     def bind(self, view) -> None:
         """Follow ``view``: the head reads its thread again, then apply any cached snapshot

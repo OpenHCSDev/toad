@@ -19,12 +19,9 @@ from pathlib import Path
 
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
-    QFrame,
     QLabel,
-    QScrollArea,
-    QVBoxLayout,
     QWidget,
 )
 from metaclass_registry.declared_family import DeclaredFamily, ModuleMembers
@@ -42,6 +39,7 @@ from toad.qt.command_form import QtCommandForm
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.menu import QtMenuRow, platform_input
 from toad.qt.metrics import delete_layout_widgets
+from toad.qt.scrolled_page import QtScrolledPage
 from toad.qt.sidebar_panel import QtPanelEntry, QtPanelMenu, QtSidebarShell
 from toad.thread_identity import SessionIdentity
 from toad.thread_sidebar_declarations import (
@@ -109,28 +107,22 @@ class QtActionProperties(ActionPropertiesPanel, QtCommandForm):
             self.open_draft()
 
 
-class QtViewActions(ViewActionsPanel, QtCoreObserver, QScrollArea, metaclass=PyQtWidgetMeta):
+class QtViewActions(ViewActionsPanel, QtCoreObserver, QtScrolledPage, metaclass=PyQtWidgetMeta):
     """The viewed object's right-click options inside the view settings bar, reusing
     `QtMenuRow` so every action renders and activates identically to right-click."""
 
     def __init__(self, view, renderer, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowFlags(Qt.WindowType.Widget)
-        self.setWidgetResizable(True)
-        self.setFrameShape(QFrame.Shape.NoFrame)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.input_modality = platform_input()
         self._view = view
         self.app = view.app
         self._renderer = renderer
         self._load_task: asyncio.Task | None = None
-        self._rows = QWidget(self)
+        self._rows = self.widget()
         self._rows.setObjectName("toad-view-actions-rows")
-        self._layout = QVBoxLayout(self._rows)
-        self._layout.setContentsMargins(0, 0, 0, 0)
+        self._layout = self.column
         self._layout.setSpacing(0)
         self._layout.addStretch(1)
-        self.setWidget(self._rows)
         renderer.themed(self, self.paint_colours)
         self.observe_actions(view)
 
@@ -332,3 +324,10 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
         for entry in self._roster:
             if entry.built():
                 entry.widget.present()
+
+    def retire_all(self) -> None:
+        if self._actions_task is not None:
+            self._actions_task.cancel()
+        for entry in self._roster:
+            if entry.built():
+                entry.widget.retire()

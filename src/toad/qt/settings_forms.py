@@ -181,6 +181,7 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
         self.column.setSpacing(6)
         self.scope_header = QLabel(self.widget())
         self.scope_header.setObjectName("toad-settings-scope-header")
+        self.scope_header.setWordWrap(True)
         self.column.addWidget(self.scope_header)
         self.search = QLineEdit(self.widget())
         self.search.setObjectName("toad-settings-search")

@@ -106,6 +106,7 @@ class SidebarItem(DetailedLine, PaintedRowTone, QTreeWidgetItem):
     _disclosure_state: int = 0
     _sort_pill_text: str = ""
     _sort_pill_width: int = 0
+    _spinner_glyph: tuple[str, str] = ("", "")
     row_tones: ClassVar[tuple[type[ThemeColour], type[ThemeColour]]] = (
         SidebarToneColour,
         AlternateRowToneColour,
@@ -168,11 +169,6 @@ class SidebarItem(DetailedLine, PaintedRowTone, QTreeWidgetItem):
 
     def open_sort_menu(self, anchor: QRect) -> None:
         """Open this line's trailing sort menu at ``anchor`` when it owns one."""
-
-    def animated_detail_glyph(self) -> tuple[str, str]:
-        """`(base_glyph, active_glyph)` when an animation tick swaps a leading spinner glyph
-        in the detail line without mutating model data; empty when the detail line is static."""
-        return ("", "")
 
     def toggle_disclosure(self) -> None:
         """Toggle this item's expanded state when its disclosure button is pressed."""
@@ -337,17 +333,25 @@ class WavingItem(QtClockedWave, SidebarItem):
     def wave_clock(self):
         return self.treeWidget().window.animation_clock
 
-    def wave_visible(self) -> bool:
+    def _live_tree(self) -> ConversationRows | None:
+        if not shiboken6.isValid(self):
+            return None
         tree = self._tree
         if tree is None:
             tree = self.treeWidget()
             if tree is None:
-                return False
+                return None
             self._tree = tree
+        return tree if shiboken6.isValid(tree) else None
+
+    def wave_visible(self) -> bool:
+        tree = self._live_tree()
+        if tree is None:
+            return False
         return tree._shown_on_screen and self in tree._visible_row_set()
 
     def repaint_wave(self) -> None:
-        tree = self.treeWidget()
+        tree = self._live_tree()
         if tree is not None:
             rect = tree.visualItemRect(self)
             if not rect.isEmpty():
@@ -356,7 +360,7 @@ class WavingItem(QtClockedWave, SidebarItem):
     def wave_cells(self) -> tuple[tuple[int, int], ...]:
         """Sweep just the fitted title. The gutter, sort pill and empty space carry no ink."""
         fitted = self._fitted_layout
-        if fitted is None or self.treeWidget() is None:
+        if fitted is None or self._live_tree() is None:
             return ()
         name, prefix, _, _ = fitted
         return self.band_spans(self.wave_frame(), len(prefix) + len(name))
@@ -452,7 +456,6 @@ class ChannelEntry(ChannelRowFace, ConversationRow):
         return line
 
     line_text = ChannelLineText("", "", UnpaintedChannel(""), "")
-    _spinner_glyph: tuple[str, str] = ("", "")
 
     def show_channel_text(self, text: ChannelLineText) -> None:
         self.line_text = text
@@ -471,9 +474,6 @@ class ChannelEntry(ChannelRowFace, ConversationRow):
             (base[:1], current[:1]) if (base and current and base[1:] == current[1:]) else ("", "")
         )
         super().repaint_wave()
-
-    def animated_detail_glyph(self) -> tuple[str, str]:
-        return self._spinner_glyph
 
 
 class ChannelLine(HeaderLine, ChannelEntry):

@@ -4,7 +4,10 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from math import ceil
 
-from pyqt_reactive.widgets.shared.list_item_delegate import MultilinePreviewItemDelegate
+from pyqt_reactive.widgets.shared.list_item_delegate import (
+    MultilinePreviewItemDelegate,
+    PreviewWrapMode,
+)
 from pyqt_reactive.widgets.shared.list_item_text_rendering import PreparedTextLayout
 from PySide6.QtCore import QModelIndex, QPointF, QRect, QSize, Qt
 from PySide6.QtGui import (
@@ -219,7 +222,7 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         # `option.state` here — PySide6 constructs a Python `QStyle.StateFlag` enum per call.
         running = item is not None and item.wave_active
         span = item.painted_span if running else ()
-        spinner = item.animated_detail_glyph() if (running and item is not None) else ("", "")
+        spinner = item._spinner_glyph if running else ("", "")
         dpr = view._paint_dpr or painter.device().devicePixelRatioF()
         vp_width = view._paint_vp_width or self._viewport.width()
         selected = view._paint_can_select and item is not None and item.isSelected()
@@ -231,7 +234,11 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
             and rect.contains(self._viewport.mapFromGlobal(QCursor.pos()))
         )
         rid = id(row)
-        wraps = row.wrap_mode.wrapped if row.wrap_mode is not None else view.wordWrap()
+        wraps = (
+            view.wordWrap()
+            if row.wrap_mode is None
+            else row.wrap_mode is PreviewWrapMode.WRAPPED
+        )
         bg_rgba = item._painted_rgba if item is not None else 0
         disclosure = item._disclosure_state if item is not None else 0
         disc_hover = disclosure > 0 and view._disclosure_active_item is item

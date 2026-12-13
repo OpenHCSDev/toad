@@ -63,3 +63,8 @@ class RefreshingSessionPanel(PanelSource, SessionPanel):
             await super()._refresh(**kwargs)
         finally:
             self._refresh_task = None
+
+    def retire(self) -> None:
+        if self._refresh_task is not None and not self._refresh_task.done():
+            self._refresh_task.cancel()
+        super().retire()
