@@ -162,6 +162,7 @@ class QtHistoryWindow(
     block_menu_requested = Signal(object, QPoint, name="blockMenuRequested")
 
     history: QtConversationHistory
+    rows: HistoryRowDelegate
     _cached_font_line_spacing: tuple[QFont, int] | None = None
     _font_revision: int = 0
     _last_paint_at: float = 0.0
@@ -675,7 +676,9 @@ class QtHistoryWindow(
         font, width = self.font(), self.viewport_width()
         rows = self.rows
         key = rows.fragment_key(fragment, font, width)
-        return () if rows.is_prepared(key) else ((key, rows.row_preparation(fragment, font, width)),)
+        return () if rows.is_prepared(key) or rows.prepare_inline(fragment, font, width, key=key) else (
+            (key, rows.row_preparation(fragment, font, width)),
+        )
 
     def header_pin_threshold(self, fragment: HistoryFragment, width: int) -> float | None:
         if self.widget_gone:
@@ -734,6 +737,12 @@ class QtHistoryWindow(
     def estimated_fragment_height(self, fragment: HistoryFragment) -> int:
         if self.widget_gone:
             return 0
+        if not self._layout_pending:
+            row = self.model_rows.row_of(fragment.key)
+            if 0 <= row < len(self._heights) and self.model_rows.fragments[row] is fragment:
+                height = self._heights[row]
+                if height >= 0:
+                    return height
         return self.rows.estimated_fragment_height(fragment, self.font(), self.viewport_width())
 
     def visible_fragments(self) -> tuple[HistoryFragment, ...]:
@@ -857,6 +866,9 @@ class QtHistoryWindow(
     TILE_PREWARM_IDLE_MS: ClassVar[int] = 16
     """Minimum quiet interval after paint before background tile prewarming starts."""
 
+    TILE_PREWARM_SLICE_INTERVAL_MS: ClassVar[int] = 4
+    """Delay between continuation prewarm slices so `start(0)` never turns prewarming into a 0 ms spin."""
+
     ACTIVE_PREWARM_VIEWPORTS: ClassVar[float] = 2.0
     """Ahead-of-viewport runway opportunistically refilled after blit-only active-scroll frames."""
 
@@ -888,9 +900,8 @@ class QtHistoryWindow(
         if remaining_ms > 4:
             self._tile_prewarm_timer.start(remaining_ms)
             return
-        if not self._prewarm_tiles(self.TILE_PREWARM_VIEWPORTS, self.TILE_PREWARM_SLICE_SECONDS):
-            if not self._tile_prewarm_timer.isActive():
-                self._tile_prewarm_timer.start()
+        if not self._prewarm_tiles(self.TILE_PREWARM_VIEWPORTS, self.TILE_PREWARM_SLICE_SECONDS) and not self._tile_prewarm_timer.isActive():
+            self._tile_prewarm_timer.start(self.TILE_PREWARM_SLICE_INTERVAL_MS)
 
     def _prewarm_tiles(
         self,

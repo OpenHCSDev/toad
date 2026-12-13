@@ -176,12 +176,14 @@ class QtStickyHeader(HeaderPin, QWidget):
         self.documents: tuple[QTextDocument, ...] = ()
         self.drawn: tuple = ()
         self._fast_drawn: tuple = ()
+        self._fast_content_drawn: tuple = ()
+        self._fast_headers: tuple[Divider, ...] = ()
         self._content_drawn: tuple = ()
         self._full_height: int = 0
         self._push_y: int = 0
         self.laid_out: OrderedDict[Divider, QTextDocument] = OrderedDict()
         self.layout_context: tuple = ()
-        self._height_cache: dict[tuple, int] = {}
+        self._height_cache: dict[tuple, tuple[tuple[Divider, ...], int]] = {}
         self._backing_format_cache: tuple[int, QImage.Format] | None = None
         self._pixmap_cache: OrderedDict[tuple, QImage] = OrderedDict()
         self.hide()
@@ -195,6 +197,9 @@ class QtStickyHeader(HeaderPin, QWidget):
             self.laid_out.clear()
             self._height_cache.clear()
             self._pixmap_cache.clear()
+            self._fast_drawn = ()
+            self._fast_content_drawn = ()
+            self._fast_headers = ()
             self.layout_context = context
         documents: list[QTextDocument] = []
         for header in headers:
@@ -212,22 +217,27 @@ class QtStickyHeader(HeaderPin, QWidget):
         return context, tuple(documents)
 
     def pinned_height(self, headers: tuple[Divider, ...], width: int) -> int:
-        """Full pixel height of `headers` at `width`, cached per header/font/theme so
-        scroll-frame push-up math is a single dict lookup."""
+        """Full pixel height of `headers` at `width`, cached by `Divider` object identity
+        (retaining strong references while cached) so scroll-frame push-up math skips
+        recursive dataclass hashing."""
         window = self.history_window
         cache_key = (
-            headers, width, window._font_revision, window.rows.links_revision, id(window.rows.renderer),
+            tuple(id(header) for header in headers),
+            width,
+            window._font_revision,
+            window.rows.links_revision,
+            id(window.rows.renderer),
         )
         cached = self._height_cache.get(cache_key)
         if cached is not None:
-            return cached
+            return cached[1]
         _context, documents = self._resolve_documents(headers, width)
         if not documents:
             return 0
         total = sum(int(document.size().height()) for document in documents)
         if len(self._height_cache) > self._MAX_LAID_OUT:
             self._height_cache.clear()
-        self._height_cache[cache_key] = total
+        self._height_cache[cache_key] = (headers, total)
         return total
 
     def draw_pinned(self, headers: tuple[Divider, ...], x: int, width: int, push_y: int = 0) -> None:
@@ -236,25 +246,37 @@ class QtStickyHeader(HeaderPin, QWidget):
         in `laid_out` and `_pixmap_cache` so scrolling and push-up transitions across message
         boundaries run at zero re-layout and zero re-rasterization cost."""
         window = self.history_window
-        fast_key = (
-            headers, x, width, push_y,
-            window._font_revision, window.rows.links_revision, id(window.rows.renderer),
+        fast_content_key = (
+            tuple(id(header) for header in headers),
+            x,
+            width,
+            window._font_revision,
+            window.rows.links_revision,
+            id(window.rows.renderer),
         )
+        fast_key = (fast_content_key, push_y)
         if fast_key == self._fast_drawn:
             return
-        context = (width, window.rows._font_spec(window.font()), window.rows.links_revision, id(window.rows.renderer))
-        content_drawn = (headers, x, context)
-        drawn = (content_drawn, push_y)
-        if drawn == self.drawn:
-            self._fast_drawn = fast_key
-            return
-        if content_drawn != self._content_drawn:
-            _ctx, documents = self._resolve_documents(headers, width)
-            if documents is None:
+        if fast_content_key != self._fast_content_drawn:
+            context = (width, window.rows._font_spec(window.font()), window.rows.links_revision, id(window.rows.renderer))
+            content_drawn = (headers, x, context)
+            drawn = (content_drawn, push_y)
+            if drawn == self.drawn:
+                self._fast_headers = headers
+                self._fast_content_drawn = fast_content_key
+                self._fast_drawn = fast_key
                 return
-            self._content_drawn = content_drawn
-            self.documents = documents
-            self._full_height = sum(int(document.size().height()) for document in documents)
+            if content_drawn != self._content_drawn:
+                _ctx, documents = self._resolve_documents(headers, width)
+                if documents is None:
+                    return
+                self._content_drawn = content_drawn
+                self.documents = documents
+                self._full_height = sum(int(document.size().height()) for document in documents)
+            self._fast_headers = headers
+            self._fast_content_drawn = fast_content_key
+        else:
+            drawn = (self._content_drawn, push_y)
         visible_height = max(0, self._full_height + push_y)
         if visible_height <= 0:
             self.drawn = drawn

@@ -58,8 +58,9 @@ class QtPage(ReaderPage):
 
     @property
     def line_count(self) -> int:
-        """The pixels this page's rows take in the window."""
-        return sum(self.history.fragment_height(fragment) for fragment in self.shown_fragments)
+        """The pixels this page's rows take in the window, using measured/cached heights
+        without running synchronous `QTextDocument.setHtml` layout on the UI thread."""
+        return sum(self.history.estimated_fragment_height(fragment) for fragment in self.shown_fragments)
 
     def range_changed(self) -> None:
         self._shown = None
