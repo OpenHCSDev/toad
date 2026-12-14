@@ -26,6 +26,7 @@ a hash check would read and hash every source at every start.
 """
 import json
 import os
+import platform
 import shutil
 import sys
 import zipfile
@@ -38,7 +39,7 @@ import py_compile
 
 import certifi
 import PySide6
-from app_folder import excluded_files, excluded_folders, stale
+from app_folder import BUILD_CACHE, excluded_files, excluded_folders, stale
 from recipe_built import SPEC, import_names, python_optimize
 from ui_theme.wal import WalFile
 
@@ -110,6 +111,7 @@ if any(module.startswith(("Quick", "Qml")) for module in qt_modules):
     jars.append("Qt6AndroidQuick.jar")
 (app / "buildozer.spec").write_text(Template(SPEC.read_text()).substitute(
     app=app,
+    build_dir=app / BUILD_CACHE.pattern / platform.python_version(),
     sdk=sdk,
     ndk=max((sdk / "ndk").iterdir()),
     recipes=HERE / "recipes",
