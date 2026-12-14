@@ -86,10 +86,8 @@ class ScratchBus:
         return (root / cls.marker).is_file()
 
     def seed(self) -> None:
-        # A private root, as an installed bus is: a UI grant is scoped to its namespace.
-        run(self.runtime / "bin" / "python", "-c",
-            "import sys; from pathlib import Path; from agent_comms.registry.registry_store import RegistryStore; "
-            "RegistryStore.at(Path(sys.argv[1])).prepare_native_root()", self.root,
+        # A remote UI can only read the user that the local Core already knows.
+        run(self.runtime / "bin" / "python", HERE / "seed_bus.py", self.root, self.work,
             env=os.environ | {"HOME": str(self.home)})
         (self.root / self.marker).write_text("made by tools/android/shipped_run.ScratchBus\n")
         cli = self.runtime / "bin" / "agent-comms"
