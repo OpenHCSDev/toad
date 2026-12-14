@@ -135,6 +135,7 @@ class ChannelSortChoice(ChannelMemberOrder, SortChoice[ThreadSort]):
 class ChannelGroup(ChannelGroupRows, SidebarGroup["ThreadRow"]):
     """A view of one channel row of the sidebar model and the thread rows it lists."""
     trailing_segments = (ChannelUnreadSegment(), CHANNEL_SORT)
+    sidebar: ChannelTree
 
     def header_navigation_rows(self) -> tuple:
         return (self.row,)
@@ -142,14 +143,11 @@ class ChannelGroup(ChannelGroupRows, SidebarGroup["ThreadRow"]):
     def header_rows_for_target(self, target: str) -> tuple:
         return (self.row,) if self.row.target_name == target else ()
 
-    def __init__(self, row: ChannelHeaderRow, *, expanded: bool):
+    def __init__(self, sidebar: ChannelTree, row: ChannelHeaderRow, *, expanded: bool):
+        self.sidebar = sidebar
         self.channel: ChannelRowModel = UnpaintedChannel(row.target_name)
         self.sort_choice = ChannelSortChoice(row)
         super().__init__(row, expanded=expanded)
-
-    @property
-    def sidebar(self) -> ChannelTree:
-        return self.query_ancestor(ChannelTree)
 
     @property
     def unread_counts(self):
@@ -182,9 +180,10 @@ class ChannelGroup(ChannelGroupRows, SidebarGroup["ThreadRow"]):
     def show_member(self, name: str, view: ThreadRow) -> None:
         """Paint one member row from its current model row."""
         sidebar = self.sidebar
+        shown = sidebar.model_state.shown
         channel = self.channel
-        view.show(sidebar.model_state.shown.threads.rows[name], pinned=name in channel.pinned_members,
-                  age=RowAge.of(channel.member_since[name]))
+        view.show(shown.threads.rows[name], pinned=name in channel.pinned_members,
+                  age=RowAge.of(sidebar.member_sort_time(shown, channel.name, name)))
 
     def accepts_members(self) -> bool:
         """Attached groups may outlive the model while their sidebar is hidden."""
@@ -361,6 +360,9 @@ class ChannelTree(
         """Rows drawn before the channel groups."""
         return ()
 
+    def channel_thread_sort(self, name: str):
+        return self.app.channel_thread_sort(name)
+
     def keeps_group(self, group: ChannelGroup, matching_keys: Collection) -> bool:
         return self.keeps_channel(group.row.target_name, matching_keys)
 
@@ -428,7 +430,7 @@ class ChannelTree(
                 if key not in rows or key in self.groups or not self.is_attached:
                     continue  # Removed or mounted while the previous group mounted.
                 row = self.header_row(channel_target(key), key)
-                group = self.groups[key] = ChannelGroup(row, expanded=self.sidebar_state.is_expanded(
+                group = self.groups[key] = ChannelGroup(self, row, expanded=self.sidebar_state.is_expanded(
                     key, row.opens_expanded()))
                 group.present(rows[key])  # Its members sync once it is mounted.
                 await self.mount(group)

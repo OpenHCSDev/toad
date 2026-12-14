@@ -12,14 +12,28 @@ from collections.abc import (
     Mapping,
 )
 from dataclasses import dataclass
+from typing import Protocol
 
-from agent_comms.ui_model.sidebar import ChannelRowModel
+from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel
 
 from toad.sidebar_contracts import GroupedSidebar, RelationshipMemberRows
 
 
+class ChannelTimeRecorder(Protocol):
+    """Sidebar state machine recording reconciled per-channel member sort-clock times."""
+
+    def shown_channels(self, model: SidebarModel) -> Mapping[str, ChannelRowModel]: ...
+    def record_channel_member_times(
+        self, model: SidebarModel, channels: Mapping[str, ChannelRowModel]
+    ) -> None: ...
+
+
 class SidebarChange(ABC):
     """The changed model rows choose which native rows need work."""
+
+    def record_member_times(self, sidebar: ChannelTimeRecorder, model: SidebarModel) -> None:
+        """Record resolved channel sort-clock snapshots for channels reconciled by this change."""
+        sidebar.record_channel_member_times(model, sidebar.shown_channels(model))
 
     def sync_sidebar(
         self,
@@ -78,6 +92,12 @@ class PartialSidebarChange(SidebarChange):
 class ChangedChannels(PartialSidebarChange):
     names: frozenset[str]
 
+    def record_member_times(self, sidebar: ChannelTimeRecorder, model: SidebarModel) -> None:
+        shown = sidebar.shown_channels(model)
+        sidebar.record_channel_member_times(
+            model, {name: shown[name] for name in self.names if name in shown}
+        )
+
     def apply_comms(self, sidebar: GroupedSidebar, rows: Mapping[str, ChannelRowModel]) -> None:
         with sidebar.reconcile_members():
             for name in self.names:
@@ -92,6 +112,9 @@ class ChangedChannels(PartialSidebarChange):
 @dataclass(frozen=True)
 class ChangedThreads(PartialSidebarChange):
     names: frozenset[str]
+
+    def record_member_times(self, sidebar: ChannelTimeRecorder, model: SidebarModel) -> None:
+        """Thread-only repaints keep channel sort-clock snapshots for the next channel check."""
 
     def apply_comms(self, sidebar: GroupedSidebar, rows: Mapping[str, ChannelRowModel]) -> None:
         for group in sidebar.groups.values():

@@ -17,18 +17,18 @@ from abc import abstractmethod
 from collections.abc import Callable
 from functools import partial
 
-from PySide6.QtCore import QRect, Qt
+from PySide6.QtCore import QEvent, QRect, Qt
 from PySide6.QtWidgets import QWidget
 from agent_comms.messaging.display_order import ChannelSort, DisplayOrder, ThreadSort
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 
-from toad.client import platform as toad_platform
 from toad.client.application import ClientApplication
 from toad.client.line_blocks import MutedRole
 from toad.client.menu_entry import MenuEntry
 from toad.client.sort_control import ChannelListOrder, ChannelMemberOrder, ChannelSortForm, SortControlBase, ThreadSortForm
 
 from toad.qt.menu import QtMenu
+from toad.qt.metrics import UiGap
 from toad.qt.tap_flash import QtTextButton
 
 
@@ -86,12 +86,17 @@ class QtSortButton[Order: DisplayOrder](QtSortMenu[Order], QtTextButton, metacla
         self.setAutoRaise(True)
         # The label already ends in the shared "▾".
         self.setStyleSheet("QToolButton { padding: 0px; border: none; }")
-        # One text line tall on desktop; full touch target height on touch screens.
-        self.setMinimumHeight(
-            max(self.fontMetrics().lineSpacing(), toad_platform.host.input_modality.row_height)
-        )
+        self._sync_compact_height()
         self.clicked.connect(self._on_clicked)
         self.sort_changed()
+
+    def _sync_compact_height(self) -> None:
+        self.setMinimumHeight(self.fontMetrics().lineSpacing() + 2 * UiGap.normal)
+
+    def changeEvent(self, event: QEvent) -> None:  # type: ignore[override]
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.FontChange:
+            self._sync_compact_height()
 
     def _on_clicked(self, _checked: bool = False) -> None:
         self.open_choices()

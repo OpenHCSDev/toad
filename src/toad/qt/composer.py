@@ -953,42 +953,84 @@ class DraftComposer(InputBox, MentionEditor, DismissibleContract, QWidget, metac
         label.hide()
         return label
 
+    def _non_editor_height(self, footer_room: int) -> int:
+        """Vertical pixels inside this composer outside `self.editor` itself."""
+        frame_row_m = self.frame_row.contentsMargins()
+        frame_m = self.frame_layout.contentsMargins()
+        overhead = (
+            frame_row_m.top() + frame_row_m.bottom()
+            + frame_m.top() + frame_m.bottom()
+            + self.settings.ui.input.box.qt_border_pixels
+            + footer_room
+        )
+        layout = self.layout()
+        if layout is not None:
+            layout_m = layout.contentsMargins()
+            overhead += layout_m.top() + layout_m.bottom()
+            for index in range(layout.count()):
+                widget = layout.itemAt(index).widget()
+                if widget is not None and not widget.isHidden():
+                    overhead += widget.sizeHint().height()
+        for index in range(self.frame_layout.count()):
+            widget = self.frame_layout.itemAt(index).widget()
+            if widget is not None and not widget.isHidden():
+                overhead += widget.sizeHint().height() + self.frame_layout.spacing()
+        return overhead
+
     def fit_height(self) -> None:
         """Fit full-width text and apply the shared trailing-group placement."""
         typed = self.editor.visual_line_count()
         line_spacing = self.editor.line_height()
         doc_margin = self.editor.document_margin()
-        lines = self.visible_editor_lines(
-            typed, self.visible_viewport_height(), line_spacing, 2 * doc_margin
-        )
-        scrollable = typed > lines
-        controls = self.button_row.sizeHint()
         frame_width = self.editor.frameWidth()
+        window_h = self.visible_viewport_height()
+        view_h = self.host.composer_viewport_height(window_h)
+        lines = self.visible_editor_lines(typed, view_h, line_spacing, 2 * doc_margin)
+        controls = self.button_row.sizeHint()
+        reserved_footer = UiGap.tight + controls.height()
+        max_editor_h = self.host.composer_max_height(window_h) - self._non_editor_height(reserved_footer)
+        editor_overhead = 2 * (doc_margin + frame_width) + 1
+        max_fitting_lines = max(1, (max_editor_h - editor_overhead) // max(1, line_spacing))
+        lines = min(lines, max_fitting_lines)
+        scrollable = typed > lines
         available = max(0, self.editor.width() - 2 * (doc_margin + frame_width))
         tail = self.trailing_controls(
             available, controls.width(), self.editor.last_line_width, typed, lines, UiGap.tight
         )
-        row_top = self.editor.height_for(tail.row) - doc_margin - frame_width - 1
         text_height = self.editor.height_for(lines)
-        target_h = max(text_height, row_top + controls.height() + doc_margin + frame_width + 1)
-        footer_room = target_h - text_height if scrollable else 0
-        state = (lines, scrollable, target_h, footer_room)
+        below_text = scrollable or tail.row >= lines
+        if below_text:
+            footer_room = reserved_footer
+            editor_h = text_height
+        else:
+            footer_room = 0
+            row_top = self.editor.height_for(tail.row) - doc_margin - frame_width - 1
+            editor_h = max(text_height, row_top + controls.height() + doc_margin + frame_width + 1)
+        state = (lines, scrollable, editor_h, footer_room)
         if state != self._last_fit_state:
             self._last_fit_state = state
             self.editor.setVerticalScrollBarPolicy(
                 Qt.ScrollBarPolicy.ScrollBarAsNeeded if scrollable else Qt.ScrollBarPolicy.ScrollBarAlwaysOff
             )
-            self.editor.setViewportMargins(0, 0, 0, footer_room)
-            self.editor.setFixedHeight(target_h)
+            self.editor.setViewportMargins(0, 0, 0, 0)
+            self.editor_row.setContentsMargins(0, 0, 0, footer_room)
+            self.editor.setFixedHeight(editor_h)
         self.frame_layout.activate()
+        button_y = (
+            self.editor.y() + text_height + UiGap.tight
+            if below_text
+            else self.editor.y() + self.editor.height_for(tail.row) - doc_margin - frame_width - 1
+        )
         self.button_box.setGeometry(
             self.editor.x() + doc_margin + frame_width + tail.left,
-            self.editor.y() + row_top,
+            button_y,
             controls.width(),
             controls.height(),
         )
         self.button_box.raise_()
-        if not scrollable:
+        if scrollable:
+            self.editor.ensureCursorVisible()
+        else:
             bar = self.editor.verticalScrollBar()
             if bar.value() != 0:
                 bar.setValue(0)

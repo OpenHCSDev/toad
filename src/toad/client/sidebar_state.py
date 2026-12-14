@@ -10,6 +10,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
 
 from agent_comms.messaging.display_references import ReferenceContext
 from agent_comms.ui_model.changes import Changes
@@ -220,6 +221,7 @@ class SidebarStateMachine(RowAgeRefresh, SidebarSubscriber[Observing, FailedObse
 
     model_state: SidebarModelState = Detached()
     """The current observation state. Textual overrides this as a `reactive`."""
+    _presented_member_times: Mapping[str, Mapping[str, float]] = MappingProxyType({})
 
     @abstractmethod
     def accepts_observation(self) -> bool:
@@ -263,6 +265,7 @@ class SidebarStateMachine(RowAgeRefresh, SidebarSubscriber[Observing, FailedObse
     def unsubscribe(self) -> None:
         previous = self.model_state
         self.model_state = Detached()
+        self._presented_member_times = MappingProxyType({})
         previous.unsubscribe(self)
 
     def stop_showing(self) -> None:
@@ -312,12 +315,31 @@ class SidebarStateMachine(RowAgeRefresh, SidebarSubscriber[Observing, FailedObse
     def row_ages_visible(self) -> bool:
         return self.accepts_observation()
 
+    def channel_member_times(self, model: SidebarModel, channel: ChannelRowModel) -> Mapping[str, float]:
+        return channel.member_since
+
+    def _channels_with_changed_member_times(self, model: SidebarModel) -> frozenset[str]:
+        previous = self._presented_member_times
+        return frozenset(
+            name
+            for name, channel in self.shown_channels(model).items()
+            if previous.get(name) != self.channel_member_times(model, channel)
+        )
+
+    def record_channel_member_times(
+        self, model: SidebarModel, channels: Mapping[str, ChannelRowModel]
+    ) -> None:
+        updated = dict(self._presented_member_times)
+        for name, channel in channels.items():
+            updated[name] = self.channel_member_times(model, channel)
+        self._presented_member_times = updated
+
     def row_ages(self) -> Iterable[RowAge]:
         model = self.model_state.current_model()
         if model is None:
             return ()
         return (RowAge.of(stamp) for channel in self.shown_channels(model).values()
-                for stamp in channel.member_since.values())
+                for stamp in self.channel_member_times(model, channel).values())
 
     def paint_row_ages(self) -> None:
         model = self.model_state.current_model()
@@ -327,7 +349,21 @@ class SidebarStateMachine(RowAgeRefresh, SidebarSubscriber[Observing, FailedObse
     def present(self, **changes) -> None:
         """Publish the next state before it applies pending model changes."""
         previous = self.model_state
+        if not changes:
+            retained = previous.retained_model()
+            if retained is not None:
+                moved = self._channels_with_changed_member_times(retained)
+                if moved:
+                    changes = {"change": ChangedChannels(moved)}
         self.model_state = previous.current_for(self, has_changes=bool(changes))
         self.model_state.present(self)
-        self.model_state.apply(self, previous.changes(changes))
+        applied = previous.changes(changes)
+        self.model_state.apply(self, applied)
+        shown = self.model_state.current_model()
+        if shown is not None:
+            change = applied.get("change")
+            if change is None:
+                self.record_channel_member_times(shown, self.shown_channels(shown))
+            else:
+                change.record_member_times(self, shown)
         self.schedule_row_ages()

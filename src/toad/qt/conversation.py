@@ -219,6 +219,43 @@ class QtConversation(
         if self.composer is not None:
             self.composer._schedule_fit_height()
 
+    def resizeEvent(self, event) -> None:  # type: ignore[override]
+        super().resizeEvent(event)
+        if event.oldSize().height() != event.size().height():
+            self.viewport_geometry_changed()
+
+    def composer_viewport_height(self, window_height: int) -> int:
+        """Actual visible page height above any bottom-docked sidebar and keyboard."""
+        if self.isVisible() and self.height() > 0:
+            return min(window_height, self.height())
+        return window_height
+
+    def composer_max_height(self, window_height: int) -> int:
+        """Keep the composer and its action buttons inside the conversation page above any
+        bottom-docked sidebar and keyboard, leaving a visible history sliver above it."""
+        page_h = self.composer_viewport_height(window_height)
+        layout = self.layout()
+        if layout is None:
+            return page_h
+        margins = layout.contentsMargins()
+        spacing = max(0, layout.spacing())
+        other_height = margins.top() + margins.bottom()
+        visible_siblings = 0
+        for index in range(layout.count()):
+            widget = layout.itemAt(index).widget()
+            if widget is None or widget.isHidden():
+                continue
+            if widget is self.composer or widget is self.messages:
+                continue
+            other_height += min(
+                widget.maximumHeight(),
+                max(widget.minimumHeight(), widget.sizeHint().height()),
+            )
+            visible_siblings += 1
+        other_height += spacing * (visible_siblings + 1)
+        min_history = min(2 * self.fontMetrics().lineSpacing(), page_h // 4)
+        return max(1, page_h - other_height - min_history)
+
     def toast_viewport(self) -> QWidget:
         return self.messages.viewport()
 
