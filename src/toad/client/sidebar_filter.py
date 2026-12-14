@@ -21,6 +21,7 @@ from abc import abstractmethod
 from collections.abc import Callable, Collection, Iterable
 from typing import ClassVar
 
+from agent_comms.messaging.display_order import ThreadSort
 from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel
 from metaclass_registry import AbstractHooksMeta
 from ui_theme.scheme import ForegroundColour, PrimaryColour, SidebarToneColour, ThemeColour
@@ -102,6 +103,10 @@ class SearchedChannels:
 
     filter: SidebarFilter
 
+    def channel_thread_sort(self, name: str) -> type[ThreadSort]:
+        """The resolved member sort order for channel ``name``."""
+        raise NotImplementedError
+
     def keeps_channel(self, name: str, matching_members: Collection[str]) -> bool:
         return self.filter.matches(name) or bool(matching_members)
 
@@ -125,6 +130,36 @@ class SearchedChannels:
                       sent.get(member, 0)),
         ))
         return tuple(members)
+
+    def member_sort_time(self, model: SidebarModel, channel_name: str, member: str) -> float:
+        """The member's timestamp on ``channel_name``'s resolved ``thread_sort`` clock."""
+        snapshot = model.observation.require_snapshot()
+        thread = snapshot.threads[member]
+        return float(
+            self.channel_thread_sort(channel_name).timestamp(
+                thread.thread.created_at,
+                thread.activity.timestamp,
+                snapshot.last_sent.get(member, 0.0),
+            )
+        )
+
+    def channel_member_times(self, model: SidebarModel, channel: ChannelRowModel) -> dict[str, float]:
+        """Each listed member's timestamp on ``channel``'s resolved ``thread_sort`` clock."""
+        snapshot = model.observation.require_snapshot()
+        threads = snapshot.threads
+        order = self.channel_thread_sort(channel.name)
+        sent = snapshot.last_sent
+        return {
+            member: float(
+                order.timestamp(
+                    threads[member].thread.created_at,
+                    threads[member].activity.timestamp,
+                    sent.get(member, 0.0),
+                )
+            )
+            for member in channel.members
+            if member in threads
+        }
 
 
 class SidebarSearchField(metaclass=AbstractHooksMeta):

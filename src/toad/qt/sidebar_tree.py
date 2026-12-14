@@ -427,19 +427,19 @@ class ThreadLine(ThreadRowFace, ConversationRow):
     rows. It opens as a `KnownThreadTarget`, carrying the birth, as Textual's ThreadRow does."""
 
     @classmethod
-    def of(cls, name: str, thread, channel: ChannelRowModel, *, action_status: str,
+    def of(cls, name: str, thread, channel: ChannelRowModel, *, since: float, action_status: str,
            counts: type[UnreadCount]) -> ThreadLine:
         line = cls(KnownThreadTarget(name, thread.incarnation))
-        line.present_member(thread, channel, action_status=action_status, counts=counts)
+        line.present_member(thread, channel, since=since, action_status=action_status, counts=counts)
         return line
 
-    def present_member(self, thread, channel: ChannelRowModel, *, action_status: str,
+    def present_member(self, thread, channel: ChannelRowModel, *, since: float, action_status: str,
                        counts: type[UnreadCount]) -> None:
         """The line as a member of `channel`: its pin there, and its age on the channel's
         own sort clock, so the time shown is the time the list is ordered by."""
         name = self.target_name
         self.present_thread(thread, pinned=name in channel.pinned_members, action_status=action_status,
-                            counts=counts, age=RowAge.of(channel.member_since[name]))
+                            counts=counts, age=RowAge.of(since))
 
     def show_thread_text(self, text: ThreadLineText) -> None:
         self.draw(text.badge, text.pin + text.name, text.detail, text.tooltip)
@@ -1223,7 +1223,9 @@ class QtChannelGroup(ChannelGroupRows, TreeItemRows[str]):
     tree rebuild — only the affected header + member thread rows touch Qt.
     """
 
-    def __init__(self, sidebar: Sidebar, name: str, row: ConversationRow) -> None:
+    sidebar: ChannelTreeSidebar
+
+    def __init__(self, sidebar: ChannelTreeSidebar, name: str, row: ConversationRow) -> None:
         self.sidebar = sidebar
         self.name = name
         self.row = row
@@ -1272,6 +1274,7 @@ class QtChannelGroup(ChannelGroupRows, TreeItemRows[str]):
         if thread is None or channel is None:
             return
         row.present_member(thread, channel,
+                           since=self.sidebar.member_sort_time(shown, self.name, key),
                            action_status=self.sidebar.window.thread_actions.pending.get(key, ""),
                            counts=self.sidebar.window.settings.sidebar.unread_counts)
 
@@ -1318,6 +1321,11 @@ class DrawsChannels(SearchedChannels):
     """A tree that draws channels, each over the members its search leaves: the sidebar's, a
     channel's bar, and the thread's own channel in a thread's bar."""
 
+    window: ClientApplication
+
+    def channel_thread_sort(self, name: str) -> type[ThreadSort]:
+        return self.window.channel_thread_sort(name)
+
     @cached_property
     def filter(self) -> SidebarFilter:
         search = SidebarFilter()
@@ -1352,6 +1360,7 @@ class DrawsChannels(SearchedChannels):
                 for member in members:
                     group.keep(ThreadLine.of(
                         member, model.threads.rows[member], channel,
+                        since=self.member_sort_time(model, name, member),
                         action_status=pending.get(member, ""), counts=counts))
 
 

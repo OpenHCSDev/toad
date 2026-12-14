@@ -3,9 +3,29 @@
 from abc import abstractmethod
 from collections.abc import Iterable, Mapping
 from contextlib import AbstractContextManager
+from types import MappingProxyType
+from typing import Protocol
 
-from agent_comms.ui_model.sidebar import ChannelRowModel
+from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel
 from metaclass_registry import AbstractHooksMeta
+
+
+class SidebarModelHolder(Protocol):
+    """Observed sidebar model state read by a channel group."""
+
+    @property
+    def shown(self) -> SidebarModel: ...
+    def current_model(self) -> SidebarModel | None: ...
+
+
+class ChannelSidebar(Protocol):
+    """Sidebar owner exposing model state and resolved per-channel member sort times."""
+
+    model_state: SidebarModelHolder
+
+    def channel_member_times(
+        self, model: SidebarModel, channel: ChannelRowModel
+    ) -> Mapping[str, float]: ...
 
 
 class TargetRows[Row](metaclass=AbstractHooksMeta):
@@ -32,7 +52,9 @@ class ChannelGroupRows(MemberRows[str]):
     `channel` is the model row the group last presented: an `UnpaintedChannel` until the
     first, in both frontends (Qt's group held `None` there and asked whether it had one)."""
 
+    sidebar: ChannelSidebar
     channel: ChannelRowModel
+    _shown_member_times: Mapping[str, float] = MappingProxyType({})
 
     def present(self, channel: ChannelRowModel) -> frozenset[str]:
         """Paint the header and return the members the channel draws differently now: their
@@ -44,9 +66,15 @@ class ChannelGroupRows(MemberRows[str]):
         self.row.present_channel(channel, counts=self.unread_counts)
         self.sort_choice.update_order(channel.order)
         self.header_presented(previous, channel)
-        since = previous.member_since
+        shown = self.sidebar.model_state.current_model()
+        times = (
+            self.sidebar.channel_member_times(shown, channel)
+            if shown is not None
+            else channel.member_since
+        )
+        previous_times, self._shown_member_times = self._shown_member_times, times
         return (previous.pinned_members ^ channel.pinned_members) | {
-            name for name, at in channel.member_times if since.get(name) != at}
+            name for name, at in times.items() if previous_times.get(name) != at}
 
     @property
     @abstractmethod

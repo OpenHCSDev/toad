@@ -24,6 +24,14 @@ class DraftComposerHost(TakesInputContract):
     def leave_composer(self) -> None:
         """Escape left the editor (Standard, or idle Neovim Normal); the draft stays."""
 
+    def composer_viewport_height(self, window_height: int) -> int:
+        """Visible height of the region hosting this composer."""
+        return window_height
+
+    def composer_max_height(self, window_height: int) -> int:
+        """Maximum total height this composer may occupy inside its host."""
+        return window_height
+
 
 class ComposerHost(ConversationCommands, DraftComposerHost, ViewSettingsOwner):
     """What a composer asks of the conversation view it sits in: the commands it offers

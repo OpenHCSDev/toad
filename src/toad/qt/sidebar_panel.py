@@ -246,8 +246,7 @@ class QtSidebarShell(QWidget):
         self._search_bar.setObjectName("SidebarSearchBar")
         self._search_bar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.search_input = QtSidebarSearch(search, self._search_bar)
-        # Fill the touch-height control row instead of centering a short desktop field.
-        self.search_input.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self.search_input.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.search_input.answer_keys(keys)
         search_row = QHBoxLayout(self._search_bar)
         self._search_row = search_row
@@ -256,7 +255,7 @@ class QtSidebarShell(QWidget):
         search_row.addWidget(self.search_input, 1)
         for control in header_controls:
             control.setParent(self._search_bar)
-            search_row.addWidget(control)
+            search_row.addWidget(control, 0, Qt.AlignmentFlag.AlignVCenter)
         self.body = body
         body.setParent(self)
         layout = QVBoxLayout(self)
