@@ -69,11 +69,17 @@ class ThreadIdentityChanged(CoalescingEvent):
 
 
 @dataclass(frozen=True)
-class Update(CoreEvent):
-    """The original stream owns grouping; its native block is not wire data."""
+class TypedTextEvent:
+    """Event payload carrying a type tag and text content."""
 
     type: str
     text: str
+
+
+@dataclass(frozen=True)
+class Update(TypedTextEvent, CoreEvent):
+    """The original stream owns grouping; its native block is not wire data."""
+
     stream: OutputStream
 
 
@@ -233,18 +239,13 @@ class ExternalTranscriptChanged(CoalescingEvent):
 
 
 @dataclass(frozen=True)
-class Thinking(CoreEvent):
-    type: str
-    text: str
+class Thinking(TypedTextEvent, CoreEvent):
     stream: ThoughtStream = field(default_factory=ThoughtStream)
 
 
 @dataclass(frozen=True)
-class UserMessage(CoreEvent):
+class UserMessage(TypedTextEvent, CoreEvent):
     """An accepted external user chunk; history keeps its original authority."""
-
-    type: str
-    text: str
 
 
 @dataclass(frozen=True)
