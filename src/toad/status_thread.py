@@ -32,6 +32,10 @@ class ActivityView:
     def working(self) -> bool:
         raise NotImplementedError
 
+    @property
+    def can_stop(self) -> bool:
+        return False
+
     def stop_request(self) -> CancelRuntimeRequest:
         raise ValueError("No working thread is displayed.")
 
@@ -197,6 +201,10 @@ class ObservedActivity(CoreObserver, ActivityView):
     def working(self) -> bool:
         return self.row.status.is_working()
 
+    @property
+    def can_stop(self) -> bool:
+        return self.working and self.row.presentation.can_stop
+
     def stop_request(self) -> CancelRuntimeRequest:
         return CancelRuntimeRequest(thread=self.row.name, observed_at=self.row.presentation.observed_at)
 
@@ -213,6 +221,11 @@ class ThreadStatusOwner(StatusOwner):
     def _observed_working(self) -> bool:
         """Observed work cannot settle an independently owned ACP request."""
         return self.thread_activity.working
+
+    @property
+    def _observed_cancellable(self) -> bool:
+        """True only when the observed thread is working and exposes a stoppable turn."""
+        return self.thread_activity.can_stop
 
     status_thread: Callable[[], StatusThread]
     """The thread status this view reads: a transcript view's scope opens it

@@ -184,8 +184,8 @@ class PickingModel(PickStep):
             rows.append(ModelRow(entry))
         rows.extend(HeadingRow(f"{cli.name} · {note}") for cli in state.instances
                     for note in cli.listing.notes())
-        if state.connection.model_pick_notice():
-            rows.append(HeadingRow(state.connection.summary()))
+        if notice := state.connection.model_pick_notice():
+            rows.append(HeadingRow(notice))
         return rows
 
     def select(self, selection: ThreadModelSelection, value: str) -> None:
@@ -206,9 +206,12 @@ class PickingOption(PickStep):
         return self.remaining[0]
 
     def advance(self, selection: ThreadModelSelection) -> None:
-        """Ask for the next option, or make the pick once none is left."""
+        """Ask for the next option, confirm if switching backends will fork, else apply the pick."""
         if not self.remaining:
-            selection.choose_pick(self.pick)
+            if selection.model_state.forks(self.pick.value):
+                selection.show_step(ConfirmingFork(self.pick))
+            else:
+                selection.choose_pick(self.pick)
             return
         selection.show_step(self)
 
@@ -227,6 +230,46 @@ class PickingOption(PickStep):
         PickingOption(ThreadModelPick(self.pick.model, self.pick.connection,
                                       (*self.pick.options, (self.option, value))),
                       self.remaining[1:]).advance(selection)
+
+
+@dataclass(frozen=True)
+class ConfirmingFork(PickStep):
+    """OK / Cancel confirmation before a cross-backend model switch forks the thread."""
+
+    pick: ThreadModelPick
+    choice_name = "actions"
+
+    def choices(self, state: ThreadModelState) -> tuple[ModelChoice, ...]:
+        del state
+        return (
+            CatalogChoice(
+                name="OK — Fork thread",
+                value="ok",
+                description=f"Create a forked thread using {self.pick.model.name}",
+            ),
+            CatalogChoice(
+                name="Cancel",
+                value="cancel",
+                description="Return to model list without forking",
+            ),
+        )
+
+    def current(self, state: ThreadModelState) -> str:
+        del state
+        return ""
+
+    def rows(self, state: ThreadModelState, ranked: list[RankedModel]) -> list[PickerRow]:
+        del state
+        return [
+            HeadingRow(f"Fork thread to {self.pick.model.name}?"),
+            *(ModelRow(entry) for entry in ranked),
+        ]
+
+    def select(self, selection: ThreadModelSelection, value: str) -> None:
+        if value == "ok":
+            selection.choose_pick(self.pick)
+        else:
+            selection.show_step(PickingModel())
 
 
 class PickingSignIn(PickStep):
@@ -394,7 +437,6 @@ class ThreadModelPicking(ThreadConversationCommands):
         state = await self.catalogue(thread)
         if state.connection.owner != pick.connection.owner:
             raise asyncio.CancelledError("The model picker's connection was replaced")
-        state.connection.require_model_pick()
         request = pick.request(thread)
         result = await self.app.preparation.run_thread(
             lambda: self.app.coordination_access.open_current().core.call(request))
