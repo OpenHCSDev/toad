@@ -164,17 +164,20 @@ class ConversationKind(MessageDestination, DeclaredFamily, affix="Conversation")
 
 
 @dataclass(frozen=True)
-class CommsViewKey:
-    """A conversation on one bus: its tab is the owner's view of it, whichever tab opened it."""
+class ConversationAddress:
+    """Address pairing a bus root with a conversation kind."""
 
     root: str
     conversation: ConversationKind
 
 
 @dataclass(frozen=True)
-class ChannelViewAddress(BoundBusIdentity):
-    root: str
-    conversation: ConversationKind
+class CommsViewKey(ConversationAddress):
+    """A conversation on one bus: its tab is the owner's view of it, whichever tab opened it."""
+
+
+@dataclass(frozen=True)
+class ChannelViewAddress(ConversationAddress, BoundBusIdentity):
     show_thread_controls: ClassVar[bool] = False
 
     def relationship_name(self) -> str:

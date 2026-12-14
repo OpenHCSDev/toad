@@ -130,12 +130,18 @@ class DialogField(DeclaredFamily, affix="DialogField"):
 
 
 @dataclass(frozen=True, kw_only=True)
-class SingleSelectDialogField(DialogField):
-    """Pick one option from a declared list (optionally allowing custom 'Other' text)."""
+class SelectDialogField:
+    """Dialog field presenting selectable options with optional free-text entry."""
 
     options: tuple[DialogOption, ...]
-    default: str | None = None
     allow_other: bool = False
+
+
+@dataclass(frozen=True, kw_only=True)
+class SingleSelectDialogField(SelectDialogField, DialogField):
+    """Pick one option from a declared list (optionally allowing custom 'Other' text)."""
+
+    default: str | None = None
 
     @property
     def is_quick_choice(self) -> bool:
@@ -158,14 +164,12 @@ class SingleSelectDialogField(DialogField):
 
 
 @dataclass(frozen=True, kw_only=True)
-class MultiSelectDialogField(DialogField):
+class MultiSelectDialogField(SelectDialogField, DialogField):
     """Pick zero or more options from a declared list."""
 
-    options: tuple[DialogOption, ...]
     default: tuple[str, ...] = ()
     min_items: int | None = None
     max_items: int | None = None
-    allow_other: bool = False
 
     def coerce(self, value: object) -> list[str]:
         if value is None:
