@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
+from agent_comms.transport.runtime_requests import CancelRuntimeRequest
 from agent_comms.ui_model.status import ThreadStatusModel
 
 from toad.client.branch_source import BranchSource, NoBranchSource, ThreadBranchSource
@@ -30,6 +31,9 @@ class ActivityView:
     @property
     def working(self) -> bool:
         raise NotImplementedError
+
+    def stop_request(self) -> CancelRuntimeRequest:
+        raise ValueError("No working thread is displayed.")
 
     def sync(self) -> None:
         """The conversation's `working()` answer may have changed: draw it. A view that does
@@ -192,6 +196,9 @@ class ObservedActivity(CoreObserver, ActivityView):
     @property
     def working(self) -> bool:
         return self.row.status.is_working()
+
+    def stop_request(self) -> CancelRuntimeRequest:
+        return CancelRuntimeRequest(thread=self.row.name, observed_at=self.row.presentation.observed_at)
 
 
 class ThreadStatusOwner(StatusOwner):

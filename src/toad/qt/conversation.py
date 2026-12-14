@@ -410,7 +410,8 @@ class QtConversation(
             return
         target = self.cancel_target
         if target is not None and self._observed_working:
-            self.run_worker(partial(self._cancel_bus_turn, target), group="cancel")
+            request = self.thread_activity.stop_request()
+            self.run_worker(partial(self._cancel_bus_turn, target, request), group="cancel")
 
     async def cancel_bound_turn(self, agent) -> None:
         """Cancel the locally attached ACP agent's active turn (`AgentBase.cancel_turn`)."""
@@ -421,13 +422,13 @@ class QtConversation(
         else:
             self.flash_error("Agent declined to cancel. Please wait.")
 
-    async def _cancel_bus_turn(self, target: ThreadIncarnation) -> None:
+    async def _cancel_bus_turn(self, target: ThreadIncarnation, request: CancelRuntimeRequest) -> None:
         """Send `CancelRuntimeRequest` through Core's owner-request tool off the UI thread."""
         self.feedback.flash(f"Stopping {target.name}…")
         try:
             await self.app.preparation.run_thread(
                 self.app.coordination_access.open_current().core.call,
-                CommsOwnerRequestTool(owner=target, request=CancelRuntimeRequest(thread=target.name)),
+                CommsOwnerRequestTool(owner=target, request=request),
             )
         except (OSError, ValueError, RuntimeError, ReportedError) as error:
             self.flash_error(f"Could not stop {target.name}: {error}")
