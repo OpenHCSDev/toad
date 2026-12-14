@@ -24,6 +24,8 @@ class Entry:
     folder: bool = False
 
 
+BUILD_CACHE = Entry(".buildozer", "buildozer: its build cache", ships=False, folder=True)
+
 ENTRIES = (
     Entry("main.py", "assemble.py: the APK's entry point (tools/android/main.py)", ships=True),
     Entry("profile.json", "assemble.py: the UI profile the phone holds first", ships=True),
@@ -36,7 +38,7 @@ ENTRIES = (
     Entry("closure.json", "check.sh: closure.py's package list", ships=False),
     Entry(".build.lock", "build.sh: one build at a time", ships=False),
     Entry("build.log", "build.sh: buildozer's log", ships=False),
-    Entry(".buildozer", "buildozer: its build cache", ships=False, folder=True),
+    BUILD_CACHE,
     Entry("bin", "buildozer: its default output folder", ships=False, folder=True),
     Entry("toadcomms-*.apk", "buildozer: the built APK (buildozer.spec's bin_dir is this folder)", ships=False),
 )
