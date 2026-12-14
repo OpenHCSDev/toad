@@ -1507,7 +1507,6 @@ class Composer(PromptSettingEffects, DraftComposer, PromptComposer, metaclass=Py
             self.editor.setTextCursor(cursor)
         finally:
             self.editor.blockSignals(False)
-        self.hold(draft.read_only_reason)
         if draft.failure_text:
             self.show_failure(draft.failure_text)
         else:

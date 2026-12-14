@@ -40,7 +40,7 @@ from toad.qt.history_adapter import QtHistoryNotifications
 from toad.qt.metrics import UiGap
 from toad.client.agent_bound import ObservedAgentBinding
 from toad.client.category_selection import CategorySelection
-from toad.client.composer_pool import ComposerDraft, ComposerPoolHost
+from toad.client.composer_pool import ComposerDraft
 from toad.client.conversation_session_binding import ConversationThreadReadMixin
 from toad.client.history_rows_view import AsyncioPublications
 from toad.client.line_blocks import LineLink
@@ -121,7 +121,6 @@ class ComposerPlaceholder(QWidget):
 
 
 class QtConversation(
-    ComposerPoolHost,
     ConversationCommsHandlers,
     AgentTurnEvents,
     QtViewSettings,

@@ -14,9 +14,8 @@ from textual.worker import Worker
 
 from toad.app_node import ToadNode
 from toad.client.bus_submission import ConversationSubmission, SubmissionView
-from toad.client.composer_pool import ComposerDraft, ComposerPoolHost
+from toad.client.composer_pool import ComposerDraft
 from toad.client.prompt_composer import ComposerStatus
-from toad.client.submission import ComposeAccess
 from toad.native_style import StartsHidden
 from toad.widgets.flash import Flash
 from toad.widgets.prompt import Prompt
@@ -28,7 +27,7 @@ class ComposerPark(StartsHidden):
     tab never unmounts or destroys a reusable composer subtree."""
 
 
-class DeliveryFailureView(ComposerPoolHost, ComposerStatus, SubmissionView, ToadNode, Widget):
+class DeliveryFailureView(ComposerStatus, SubmissionView, ToadNode, Widget):
     """The composed input, status and delivery behavior shared by conversations.
 
     Sending never holds compose: a send waits in the view's submissions, shown above the
@@ -62,22 +61,6 @@ class DeliveryFailureView(ComposerPoolHost, ComposerStatus, SubmissionView, Toad
     def can_refresh_composer(self) -> bool:
         return self.is_attached
 
-    def apply_compose_access(self, prompt: Prompt, access: ComposeAccess) -> None:
-        reason = access.block_reason
-        prompt.offer_files(access.takes_files)
-        area = prompt.prompt_text_area
-        area.disabled = bool(reason)
-        area.tooltip = reason or None
-        if not area.disabled and self.screen.focused is None:
-            self.screen.set_focus(area)
-
-    @property
-    def submission_composer(self):
-        """The prompt a returned draft goes back into. A send whose outcome is unknown comes
-        back too: the owner sees whether it landed in this view, rather than waiting on an
-        answer it cannot get."""
-        return self.active_composer
-
     def restore_composer_draft(self, text: str) -> None:
         self.on_composer("draft", lambda prompt: prompt.restore_draft(text))
 
@@ -89,6 +72,3 @@ class DeliveryFailureView(ComposerPoolHost, ComposerStatus, SubmissionView, Toad
 
     def run_submission(self, send: Callable[[], Awaitable[None]]) -> Worker[None]:
         return self.run_worker(send, group=ConversationSubmission.group)
-
-    def submissions_changed(self) -> None:
-        self.on_composer("queue", lambda prompt: prompt.sync_queue())

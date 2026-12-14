@@ -20,7 +20,7 @@ from textual.containers import Vertical
 from textual.screen import Screen
 
 from toad.client.bus_submission import BusSubmissions, SubmissionView
-from toad.client.composer_pool import ComposerPoolHost, WorkspaceComposerPool
+from toad.client.composer_pool import WorkspaceComposerPool
 from toad.client.input_attention import InputAttention
 from toad.core.link_context_changed import CoreEventStream
 from toad.key_modes import KeyMode, VimNormal
@@ -31,7 +31,7 @@ from toad.textual_colours import ThemedApp
 from toad.widgets.prompt import MessagePrompt, Prompt
 
 
-class _VimTab(ComposerPoolHost, SubmissionView, ProjectPathOwner, Vertical):
+class _VimTab(SubmissionView, ProjectPathOwner, Vertical):
     """Minimal mounted host mirroring `DeliveryFailureView` + `CommsChatView` pooling."""
 
     composer_placeholder = "Message #comms"
@@ -68,21 +68,11 @@ class _VimTab(ComposerPoolHost, SubmissionView, ProjectPathOwner, Vertical):
     def run_submission(self, send):
         return asyncio.create_task(send())
 
-    def submissions_changed(self) -> None:
-        pass
-
     def draws_user_message(self) -> bool:
         return True
 
     def record_input(self, text: str) -> None:
         pass
-
-    def apply_compose_access(self, composer, access) -> None:
-        pass
-
-    @property
-    def submission_composer(self):
-        return self.active_composer
 
     def queue_controls_changed(self) -> None:
         pass

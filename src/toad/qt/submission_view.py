@@ -7,24 +7,11 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 
 from toad.client.bus_submission import ConversationSubmission, SubmissionView
-from toad.client.submission import ComposeAccess
 
 
 class QtSubmissionView(SubmissionView):
-    @property
-    def submission_composer(self):
-        return self.composer
-
     def show_send_failure(self, text: str) -> None:
         self.composer.show_failure(text)
-
-    composer_block: str = ""
-
-    def apply_compose_access(self, composer, access: ComposeAccess) -> None:
-        """Hold the composer with the destination's read-only reason, or release it, and offer
-        files where the bus takes them."""
-        composer.hold(access.block_reason)
-        composer.offer_files(access.takes_files)
 
     def draws_user_message(self, reference) -> bool:
         return self.message_history.draws(reference)
@@ -34,7 +21,3 @@ class QtSubmissionView(SubmissionView):
 
     def run_submission(self, send: Callable[[], Awaitable[None]]) -> None:
         self.app.run_operation(ConversationSubmission, send)
-
-    def submissions_changed(self) -> None:
-        if self.composer is not None:
-            self.composer.sync_queue()
