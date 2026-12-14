@@ -397,9 +397,9 @@ class QtConversation(
 
     @property
     def can_cancel_turn(self) -> bool:
-        """True when a local ACP turn is cancellable or this view's managed thread is working."""
+        """True when a local ACP turn is cancellable or this view's managed thread exposes a stoppable turn."""
         return self.agent_binding.cancel_allowed(self.turns.owner) or (
-            self._observed_working and self.cancel_target is not None
+            self._observed_cancellable and self.cancel_target is not None
         )
 
     def cancel_active_turn(self) -> None:
