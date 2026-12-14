@@ -779,15 +779,22 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
         editor.post_message(editor.Changed(editor).set_sender(editor))
         editor.update_suggestion()
 
+    def hold(self, reason: str) -> None:
+        """A read-only view holds compose and says why; an empty reason opens it."""
+        area = self.prompt_text_area
+        area.disabled = bool(reason)
+        area.tooltip = reason or None
+        if area.disabled or not self.is_attached:
+            return
+        if self.screen.focused is None:
+            self.screen.set_focus(area)
+
     def rebind_toolkit_conversation(self, host: ComposerPoolHost, draft: ComposerDraft) -> None:
         self.submissions = host.submissions
         self._bind_conversation_reactives(host)
         self.slash_commands = list(draft.commands)
         self.shell_mode = draft.shell_mode
         draft.editor_state.restore_into(self, host, draft.text)
-        editor = self.prompt_text_area
-        editor.disabled = bool(draft.read_only_reason)
-        editor.tooltip = draft.read_only_reason or None
         self.sync_configuration()
         self.sync_session()
 

@@ -29,6 +29,7 @@ from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import CommittedMessageError
 
 from toad.client.application import ClientApplication
+from toad.client.composer_pool import ComposerPoolHost
 from toad.client.connection import Observing
 from toad.client.input_decision import InputAccepted, InputDecision, InputRefused
 from toad.client.prompt_composer import PromptComposer
@@ -49,7 +50,7 @@ class ConversationSubmission(OperationKind):
     superseded. Textual runs it as the view's worker group, Qt as the app's operation."""
 
 
-class SubmissionView(TakesInputContract):
+class SubmissionView(ComposerPoolHost, TakesInputContract):
     """What a submission asks of the view it was typed in. Each toolkit's conversation view
     answers it; the shared submissions never touch a widget."""
 
@@ -63,32 +64,28 @@ class SubmissionView(TakesInputContract):
     def unknown_notice(description: str) -> str:
         return f"Send outcome unknown: {description}. Check this conversation before resending."
 
-    @property
-    @abstractmethod
-    def submission_composer(self) -> PromptComposer:
-        """The composer a returned draft goes back into."""
-
     @abstractmethod
     def show_send_failure(self, text: str) -> None:
         """Say why a send came back, where this view says what went wrong."""
 
     def delivery_refused(self, description: str, draft: SubmittedText) -> None:
         """Nothing left this machine, or Core refused it: the draft comes back with why."""
-        self.submission_composer.restore(draft)
+        self.on_composer("draft", lambda composer: composer.restore(draft))
         self.show_send_failure(self.refusal_notice(description))
 
     def delivery_unknown(self, description: str, draft: SubmittedText) -> None:
         """The request may have reached Core; the draft comes back with a warning."""
-        self.submission_composer.restore(draft)
+        self.on_composer("draft", lambda composer: composer.restore(draft))
         self.show_send_failure(self.unknown_notice(description))
 
     def can_refresh_composer(self) -> bool:
         """Whether this view is attached and ready to draw compose access."""
         return True
 
-    @abstractmethod
-    def apply_compose_access(self, composer, access: ComposeAccess) -> None:
+    def apply_compose_access(self, composer: PromptComposer, access: ComposeAccess) -> None:
         """Apply Core's compose access (read-only hold and file attachments) onto `composer`."""
+        composer.hold(access.block_reason)
+        composer.offer_files(access.takes_files)
 
     async def refresh_composer(self, access: ComposeAccess) -> None:
         """Draw compose from the caller's Core answer: held or open, and whether it offers
@@ -110,9 +107,9 @@ class SubmissionView(TakesInputContract):
         """Run one request's send as the view's background work; its failure reaches the
         native failure owner."""
 
-    @abstractmethod
     def submissions_changed(self) -> None:
         """The pending sends changed: the composer redraws what is submitting."""
+        self.on_composer("queue", lambda composer: composer.sync_queue())
 
     def take_input(self, event: UserInputSubmitted) -> None:
         self.run_worker(self.submissions.received(event), group="submit", exclusive=False)

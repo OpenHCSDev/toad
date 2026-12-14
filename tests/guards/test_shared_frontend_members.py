@@ -470,9 +470,23 @@ def test_composer_pool_is_shared_by_both_frontends():
             QtConversation,
             ConversationView,
         )
+    from toad.client.bus_submission import SubmissionView
+    for member in ("apply_compose_access", "submissions_changed"):
+        _owned_by(
+            SubmissionView,
+            member,
+            DeliveryFailureView,
+            Conversation,
+            CommsChatView,
+            QtConversation,
+            ConversationView,
+        )
+    assert issubclass(SubmissionView, ComposerPoolHost)
     assert issubclass(PromptComposer, RebindableComposer)
     assert issubclass(Prompt, RebindableComposer)
     assert issubclass(Composer, RebindableComposer)
+    assert Prompt.hold is not RebindableComposer.hold
+    assert Composer.hold is not RebindableComposer.hold
     # A fresh tab checking out a pooled message composer keeps MessagePromptComposer's
     # open default (`takes_files=True`) until Core's ComposeAccess answers otherwise.
     assert ComposerDraft().takes_files is MessagePromptComposer.takes_files
