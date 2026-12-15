@@ -339,10 +339,10 @@ class QtThreadModelChoiceDialog(ThreadModelChoiceView, QtModelChoiceDialog):
         self.accept()
 
 class QtCatalogField(
-    QPushButton,
     CatalogModelField,
     ControlConstruction,
     QtValueEditor,
+    QPushButton,
     metaclass=PyQtWidgetMeta,
     shows=(ModelConfigOption,),
 ):
