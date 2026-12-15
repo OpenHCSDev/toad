@@ -103,8 +103,9 @@ class TerminalPanel(TerminalPanelView, SidebarPanelWidget, Vertical):
         if self.is_mounted:
             self.query_one("#terminal-header", Static).update(text)
 
-    def present_execution(self, damage: TerminalDamage) -> None:
-        self.screen_view.set_state(self._state)
+    def bind_screen_input(self) -> None:
         self.screen_view.set_write_to_stdin(self.send_input)
-        if self.is_mounted:
-            self.screen_view.project_state(damage)
+
+    @property
+    def can_project_screen(self) -> bool:
+        return self.is_mounted

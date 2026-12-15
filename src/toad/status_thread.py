@@ -23,10 +23,10 @@ class ActivityView:
     A plain parent: the mounted view brings its toolkit's metaclass."""
 
     def bind(self, thread: StatusThread) -> None:
-        raise NotImplementedError
+        pass
 
     def show(self, row: ThreadStatusModel) -> None:
-        raise NotImplementedError
+        pass
 
     @property
     def working(self) -> bool:
@@ -55,12 +55,6 @@ class ActivityView:
 @dataclass(frozen=True)
 class NoActivityView(ActivityView):
     """No status row, widget lifetime, subscription or paint work."""
-
-    def bind(self, thread: StatusThread) -> None:
-        pass
-
-    def show(self, row: ThreadStatusModel) -> None:
-        pass
 
     @property
     def working(self) -> bool:

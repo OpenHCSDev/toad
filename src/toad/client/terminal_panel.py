@@ -11,6 +11,7 @@ from abc import abstractmethod
 import os
 from pathlib import Path
 import shlex
+from typing import Any
 
 from live_surfaces.projection import SurfaceRepaint
 from live_surfaces.terminal import ansi
@@ -43,6 +44,8 @@ class ClippedViewportRepaint(SurfaceRepaint):
 class TerminalPanelView:
     """Shared PTY session controller for a checkout's embedded terminal panel."""
 
+    screen_view: Any
+
     def init_terminal_view(self, checkout: Path) -> None:
         self._checkout: Path = Path(checkout)
         self._execution: TerminalOutput | None = None
@@ -72,9 +75,19 @@ class TerminalPanelView:
     def set_write_to_stdin(self, writer) -> None:
         self._write_stdin = writer
 
-    @abstractmethod
+    def bind_screen_input(self) -> None:
+        pass
+
+    @property
+    def can_project_screen(self) -> bool:
+        return True
+
     def present_execution(self, damage: ansi.TerminalDamage) -> None:
         """Schedule the native viewport using shared styled rows and document damage."""
+        self.screen_view.set_state(self._state)
+        self.bind_screen_input()
+        if self.can_project_screen:
+            self.screen_view.project_state(damage)
 
     def make_shell_command(self) -> Command:
         shell = TerminalEnvironment.login_shell(os.environ)
