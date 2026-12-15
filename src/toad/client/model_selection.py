@@ -31,6 +31,7 @@ from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_connection import ThreadConnection
 from agent_comms.registry.threads import ModelChoice as CoreModelChoice
 from agent_comms.transport.request import CoreAccess
+from agent_comms.transport.tools.settings_tools import CommsSetAgentSettingsTool
 from agent_comms.transport.tools.model_tools import (
     CommsModelCatalogTool,
     CommsModelTool,
@@ -304,7 +305,28 @@ class PickingAccount(PickStep):
     def choices(self, state: ThreadModelState) -> tuple[ModelChoice, ...]:
         del state
         items: list[ModelChoice] = []
-        for account in self._accounts():
+        accounts = self._accounts()
+        if self.cli.account_setting_path:
+            for account in accounts:
+                label = self.cli.account_label(account)
+                if account == self.cli.active_account:
+                    items.append(CatalogChoice(
+                        name=f"✓ Active: {label}",
+                        value=f"use:{account}",
+                        description=f"Currently active {self.cli.name} account",
+                    ))
+                else:
+                    items.append(CatalogChoice(
+                        name=f"Use account: {label}",
+                        value=f"use:{account}",
+                        description=f"Switch {self.cli.name} to {label}",
+                    ))
+        items.append(CatalogChoice(
+            name="+ Add new account…",
+            value=_ADD_ACCOUNT_VALUE,
+            description=f"Create and sign into a new isolated {self.cli.name} account",
+        ))
+        for account in accounts:
             label = self.cli.account_label(account)
             items.append(CatalogChoice(
                 name=f"Sign in: {label}",
@@ -316,11 +338,6 @@ class PickingAccount(PickStep):
                 value=f"logout:{account}",
                 description=f"Clear credentials for {self.cli.name} account {label}",
             ))
-        items.append(CatalogChoice(
-            name="+ Add new account…",
-            value=_ADD_ACCOUNT_VALUE,
-            description=f"Create and sign into a new isolated {self.cli.name} account",
-        ))
         return tuple(items)
 
     def rows(self, state: ThreadModelState, ranked: list[RankedModel]) -> list[PickerRow]:
@@ -334,7 +351,8 @@ class PickingAccount(PickStep):
         else:
             action, _, raw_account = value.partition(":")
             account = ProviderAccount(raw_account)
-        selection.show_step(PickingModel())
+        if action != "use":
+            selection.show_step(PickingModel())
         selection.picking.sign_in_from(selection, self.cli, account=account, action=action)
 
 
@@ -478,14 +496,28 @@ class ThreadModelPicking(ThreadConversationCommands, ProviderLoginPresentation):
         account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
         action: str = "login",
     ) -> None:
-        """Run ``cli``'s auth through Core's unified provider login, then refresh models."""
+        """Run ``cli``'s auth or active-account switch through Core, then refresh models."""
+        thread = self.thread_identity.thread_name()
+        if action == "use":
+            if not cli.account_setting_path:
+                return
+            command = CommsSetAgentSettingsTool(
+                scope="",
+                values={cli.account_setting_path: str(account)},
+            )
+            await self.app.preparation.run_thread(
+                lambda: self.app.coordination_access.open_current().core.call(command),
+            )
+            updated = await self.catalogue(thread)
+            picker.catalogue_changed(updated)
+            picker.show_step(PickingAccount(updated.instance(cli.name)))
+            return
         provider = cli.provider or cli.name.lower()
         code = await self.app.coordination_access.connection.connect_provider(
             self, provider=provider, account=account, action=action,
         )
         if code:
             self.flash_error(f"{cli.name} {action} ({account}) ended with status {code}")
-        thread = self.thread_identity.thread_name()
         picker.catalogue_changed(await self.catalogue(thread, refresh=True))
         await self.follow_catalogue(thread, picker)
 
