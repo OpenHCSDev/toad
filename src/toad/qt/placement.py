@@ -42,6 +42,7 @@ from toad.qt.metrics import delete_layout_widgets
 from toad.qt.qt_types import QtShownOnce
 from toad.qt.scrolled_page import QtScrolledPage
 from toad.qt.sidebar_panel import QtPanelEntry, QtPanelMenu, QtSidebarShell
+from toad.settings_schema import ContextMenuSettings
 from toad.thread_identity import SessionIdentity
 from toad.thread_sidebar_declarations import (
     ProjectSidebarPanel,
@@ -113,6 +114,7 @@ class QtViewActions(ViewActionsPanel, QtCoreObserver, QtScrolledPage, metaclass=
         self.input_modality = platform_input()
         self._view = view
         self.app = view.app
+        self.menu_settings: ContextMenuSettings = view.app.settings.ui.context_menu
         self._renderer = renderer
         self._load_task: asyncio.Task | None = None
         self._rows = self.widget()
@@ -156,7 +158,9 @@ class QtViewActions(ViewActionsPanel, QtCoreObserver, QtScrolledPage, metaclass=
             empty.setObjectName("toad-view-actions-empty")
             self._layout.addWidget(empty)
         else:
-            QtMenuRow.add_rows(self._layout, entries, self, self._chose, self._rows)
+            QtMenuRow.add_rows(
+                self._layout, entries, self, self._chose, self._rows, settings=self.menu_settings,
+            )
         self._layout.addStretch(1)
 
     def _chose(self, entry: MenuEntry) -> None:

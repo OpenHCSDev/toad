@@ -28,6 +28,11 @@ def wheel_scroll_rows(app, field: DeclaredField) -> None:
 
 
 @Effect
+def context_menu(app, field: DeclaredField) -> None:
+    app.follow_context_menu()
+
+
+@Effect
 def history_buffer_viewports(app, field: DeclaredField) -> None:
     for window in Effect.open_widgets(app, PagingWindow):
         window.apply_buffer_viewports()

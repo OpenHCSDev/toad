@@ -15,6 +15,7 @@ from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.theming import ColorScheme, StatusColorRole
 from pyqt_reactive.widgets.status_line import NoticeLine
 from ui_theme.clock import AnimationClock
+from ui_theme.scheme import RuleColour
 
 from toad.client.pending import PendingWork, ShowsPending
 from toad.client.theme_tones import FloatSurfaceTones
@@ -65,17 +66,17 @@ class QtNoticeCard(QFrame):
     """One notice floating over the page, in its severity's colour, put away after the
     host's notice seconds or by a tap, as a Textual toast is."""
 
-    def __init__(self, scheme: ColorScheme, background_hex: str, text: str, role: StatusColorRole, seconds: float,
-                 parent: QWidget) -> None:
+    def __init__(self, scheme: ColorScheme, background_hex: str, border_rgba: str, text: str,
+                 role: StatusColorRole, seconds: float, parent: QWidget) -> None:
         super().__init__(parent)
         self.setWindowFlags(Qt.WindowType.Widget)
         self.text = text
         self.setObjectName("notice")
         self.setStyleSheet(
-            f"#notice {{ background: {background_hex};"
-            f" border-left: 4px solid {role.color_hex(scheme)}; border-radius: 4px; }}")
+            f"#notice {{ background: {background_hex}; border: 1px solid {border_rgba};"
+            f" border-left: 3px solid {role.color_hex(scheme)}; border-radius: 4px; }}")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(UiGap.tight, UiGap.tight, UiGap.tight, UiGap.tight)
+        layout.setContentsMargins(UiGap.frame, UiGap.normal, UiGap.frame, UiGap.normal)
         line = NoticeLine(scheme)
         line.setParent(self)
         line.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
@@ -118,7 +119,7 @@ class QtFloatLayer(ShowsPending, QWidget, metaclass=PyQtWidgetMeta):
         self.renderer = renderer
         self.notices = QVBoxLayout()
         self.notices.setSpacing(UiGap.tight)
-        layout = vbox(self, margins=(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog), spacing=UiGap.tight)
+        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.tight)
         layout.addLayout(self.notices)
         self.pending = QtPendingIndicator(renderer, clock, self)
         self.pending.setAutoFillBackground(True)
@@ -131,7 +132,8 @@ class QtFloatLayer(ShowsPending, QWidget, metaclass=PyQtWidgetMeta):
         until it goes."""
         self.scheme = scheme
         float_bg = self.renderer.theme(FloatSurfaceTones.background_tone)
-        self.pending.setStyleSheet(f"background: {float_bg}; border-radius: 4px;")
+        border_rgba = self.renderer.theme_rgba(RuleColour, 115)
+        self.pending.setStyleSheet(f"background: {float_bg}; border: 1px solid {border_rgba}; border-radius: 4px;")
 
     def _notice_cards(self) -> list[QtNoticeCard]:
         """Direct child notice cards in insertion order, without touching ``QLayout.itemAt``
@@ -145,7 +147,8 @@ class QtFloatLayer(ShowsPending, QWidget, metaclass=PyQtWidgetMeta):
             stale.setParent(None)
             stale.deleteLater()
         float_bg = self.renderer.theme(FloatSurfaceTones.background_tone)
-        card = QtNoticeCard(self.scheme, float_bg, text, role, seconds, self)
+        border_rgba = self.renderer.theme_rgba(RuleColour, 115)
+        card = QtNoticeCard(self.scheme, float_bg, border_rgba, text, role, seconds, self)
         card.destroyed.connect(self.follow_content)
         self.notices.addWidget(card)
         card.show()

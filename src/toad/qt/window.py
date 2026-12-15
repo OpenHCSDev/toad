@@ -152,7 +152,7 @@ from toad.markdown_links import LinkContext
 from toad.qt.float_layer import QtFloatLayer
 from toad.qt.lines import QtLineRenderer
 from toad.qt.goal import QtGoalBar
-from toad.qt.placement import ThreadSettingsPane
+from toad.qt.placement import QtViewActions, ThreadSettingsPane
 from toad.qt.side_bar import QtSideBar, QtWorkspaceChrome
 from toad.qt.interactive_dialog import QtInteractiveDialog
 from toad.qt.question import QtQuestion
@@ -1473,6 +1473,13 @@ class QtToadApp(
 
     def follow_wheel_scroll_rows(self) -> None:
         QApplication.setWheelScrollLines(self.settings.ui.wheel_scroll_rows)
+
+    def follow_context_menu(self) -> None:
+        cfg = self.settings.ui.context_menu
+        FingerPress.install(QApplication.instance()).set_hold_interval(cfg.hold_ms)
+        self.menu_panel.menu_settings = cfg
+        for actions in capability_widgets(self, QtViewActions):
+            actions.menu_settings = cfg
 
     def follow_key_mode(self) -> None:
         for editor in capability_widgets(self, ComposerEditor):

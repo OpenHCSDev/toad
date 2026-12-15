@@ -3,22 +3,14 @@
 from __future__ import annotations
 
 import asyncio
-from PySide6.QtCore import QEvent, QObject, Qt
+from functools import partial
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDialog,
     QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
     QWidget,
-)
-from ui_theme.scheme import (
-    AccentColour,
-    BackgroundColour,
-    FloatToneColour,
-    ForegroundColour,
-    MutedColour,
-    RuleColour,
 )
 
 from toad.client.command_palette import (
@@ -45,10 +37,10 @@ class QtCommandPaletteDialog(PresentedWindow, CommandPaletteView):
         self.setWindowTitle("Command palette")
         self.resize(560, 440)
 
-        layout = vbox(self, margins=(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog), spacing=UiGap.tight)
+        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
 
         self.search_input = QLineEdit(self)
-        self.search_input.setObjectName("toad-palette-search")
+        self.search_input.setObjectName("toad-filter-input")
         self.search_input.setPlaceholderText("Type a command, @thread, or #channel…")
         self.search_input.setClearButtonEnabled(True)
         self.search_input.textChanged.connect(self._refilter)
@@ -57,33 +49,17 @@ class QtCommandPaletteDialog(PresentedWindow, CommandPaletteView):
         layout.addWidget(self.search_input)
 
         self.results = QListWidget(self)
-        self.results.setObjectName("toad-palette-list")
+        self.results.setObjectName("toad-filter-list")
         self.results.itemActivated.connect(lambda _item: self._activate_current())
         layout.addWidget(self.results, 1)
 
         self.hint_label = QLabel("↑↓ navigate · Enter run · Esc close", self)
-        self.hint_label.setObjectName("toad-palette-hint")
+        self.hint_label.setObjectName("toad-filter-footer")
         layout.addWidget(self.hint_label)
 
-        app.renderer.themed(self, self._paint_theme)
+        app.renderer.themed(self, partial(self.paint_filter_list_theme, app.renderer))
         self._refilter("")
         self.search_input.setFocus()
-
-    def _paint_theme(self) -> None:
-        r = self._app.renderer
-        fg = r.theme(ForegroundColour)
-        muted = r.theme(MutedColour)
-        bg = r.theme(BackgroundColour)
-        surface = r.theme(FloatToneColour)
-        rule = r.theme(RuleColour)
-        accent = r.theme(AccentColour)
-        self.setStyleSheet(
-            f"QDialog {{ background: {surface}; color: {fg}; }}"
-            f"#toad-palette-search, #toad-palette-list {{ background: {bg}; color: {fg};"
-            f" border: 1px solid {rule}; border-radius: 4px; padding: 4px; }}"
-            f"#toad-palette-search:focus {{ border-color: {accent}; }}"
-            f"#toad-palette-hint {{ color: {muted}; }}"
-        )
 
     def _refilter(self, query: str) -> None:
         self.results.clear()

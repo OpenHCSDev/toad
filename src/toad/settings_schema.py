@@ -192,6 +192,46 @@ class ConversationUiSettings(ViewUiSettings, scopes=(AgentSettingsScope,)):
 
 
 @dataclass(frozen=True)
+class ContextMenuSettings(SettingsDeclaration):
+    hold_ms: Annotated[
+        int,
+        FieldLabel("Press-and-hold time (ms)"),
+        Ge(100),
+        Le(1500),
+        effects.context_menu,
+        WireName("hold-ms"),
+    ] = 300
+    """How long to hold a finger still before opening a right-click context menu (ms)."""
+
+    separators: Annotated[
+        bool,
+        FieldLabel("Show row separators"),
+        effects.context_menu,
+    ] = True
+    """Draw a slim 1px horizontal divider between context-menu options."""
+
+    touch_row_height: Annotated[
+        int,
+        FieldLabel("Touch row height (px)"),
+        Ge(24),
+        Le(64),
+        effects.context_menu,
+        WireName("touch-row-height"),
+    ] = 34
+    """Minimum height of each context-menu option on touch screens (in device-independent pixels)."""
+
+    row_padding: Annotated[
+        int,
+        FieldLabel("Option vertical padding (px)"),
+        Ge(0),
+        Le(12),
+        effects.context_menu,
+        WireName("row-padding"),
+    ] = 1
+    """Vertical padding above and below each context-menu option label."""
+
+
+@dataclass(frozen=True)
 class UiSettings(ConversationUiSettings):
     navigation_bar: Annotated[
         type[NavigationBarPosition], FieldLabel("Navigation bar"),
@@ -213,6 +253,11 @@ class UiSettings(ConversationUiSettings):
         WireName("wheel-scroll-rows"),
     ] = 1
     """Vertical rows per wheel event in transcripts and sidebars. Increase for faster travel."""
+
+    context_menu: Annotated[
+        ContextMenuSettings, FieldLabel("Context menu"), WireName("context-menu"),
+    ] = field(default_factory=ContextMenuSettings)
+    """Press-and-hold timing and visual density of right-click / pop-up menus."""
 
     theme: Annotated[str, SchemeName(), effects.theme] = "wal"
     """wal follows pywal's palette in true colour. ANSI themes inherit your terminal palette."""

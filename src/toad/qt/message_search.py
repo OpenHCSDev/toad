@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+from functools import partial
 
 from agent_comms.messaging.message_search_wire import MessageSearchHit
-from PySide6.QtCore import QEvent, QObject, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -15,14 +15,6 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QPushButton,
     QWidget,
-)
-from ui_theme.scheme import (
-    AccentColour,
-    BackgroundColour,
-    FloatToneColour,
-    ForegroundColour,
-    MutedColour,
-    RuleColour,
 )
 
 from toad.client.message_search import MessageSearchView
@@ -45,12 +37,12 @@ class QtMessageSearchDialog(PresentedWindow, MessageSearchView):
         self.setWindowTitle("Search messages")
         self.resize(620, 460)
 
-        layout = vbox(self, margins=(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog), spacing=UiGap.tight)
+        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
 
         top = QHBoxLayout()
-        top.setSpacing(UiGap.tight)
+        top.setSpacing(UiGap.normal)
         self.query_input = QLineEdit(self)
-        self.query_input.setObjectName("toad-search-input")
+        self.query_input.setObjectName("toad-filter-input")
         self.query_input.setPlaceholderText(self.SEARCH_PLACEHOLDER)
         self.query_input.setClearButtonEnabled(True)
         self.query_input.returnPressed.connect(self._run_search)
@@ -62,34 +54,16 @@ class QtMessageSearchDialog(PresentedWindow, MessageSearchView):
         layout.addLayout(top)
 
         self.results = QListWidget(self)
-        self.results.setObjectName("toad-search-results")
+        self.results.setObjectName("toad-filter-list")
         self.results.itemActivated.connect(lambda _item: self._open_selected())
         layout.addWidget(self.results, 1)
 
         self.status_label = QLabel(self.SEARCH_IDLE_STATUS, self)
-        self.status_label.setObjectName("toad-search-status")
+        self.status_label.setObjectName("toad-filter-footer")
         layout.addWidget(self.status_label)
 
-        app.renderer.themed(self, self._paint_theme)
+        app.renderer.themed(self, partial(self.paint_filter_list_theme, app.renderer))
         self.query_input.setFocus()
-
-    def _paint_theme(self) -> None:
-        r = self._app.renderer
-        fg = r.theme(ForegroundColour)
-        muted = r.theme(MutedColour)
-        bg = r.theme(BackgroundColour)
-        surface = r.theme(FloatToneColour)
-        rule = r.theme(RuleColour)
-        accent = r.theme(AccentColour)
-        self.setStyleSheet(
-            f"QDialog {{ background: {surface}; color: {fg}; }}"
-            f"#toad-search-input, #toad-search-results {{ background: {bg}; color: {fg};"
-            f" border: 1px solid {rule}; border-radius: 4px; padding: 4px; }}"
-            f"#toad-search-input:focus {{ border-color: {accent}; }}"
-            f"#toad-search-status {{ color: {muted}; }}"
-            f"QPushButton {{ background: {surface}; color: {fg}; border: 1px solid {rule};"
-            f" border-radius: 4px; padding: 4px 10px; }}"
-        )
 
     def _run_search(self) -> None:
         task = asyncio.ensure_future(
