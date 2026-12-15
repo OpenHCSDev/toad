@@ -528,6 +528,9 @@ class Observation(ABC):
         return PendingReferences(root)
     def thread_owner_binding(self, root: str, name: str):
         return None
+
+    def known_thread_name(self, root: str, incarnation: ThreadIncarnation) -> str:
+        return incarnation.name
     async def current_references(self, access: CoordinationAccess, root: str):
         return access.reference_context(root)
 
@@ -904,6 +907,13 @@ class Observing(Observation, ReferencedCore, RegistryReferenceSource, Relationsh
 
     def thread_owner_binding(self, root: str, name: str):
         return self.sidebar.observation.thread_owner_binding(name) if self.observes(root) else None
+
+    def known_thread_name(self, root: str, incarnation: ThreadIncarnation) -> str:
+        return (
+            self.sidebar.observation.thread_names().known_thread_name(incarnation)
+            if self.observes(root)
+            else incarnation.name
+        )
 
     def queue_observing(self) -> Observing:
         if not self.is_current():

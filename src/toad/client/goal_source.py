@@ -70,20 +70,25 @@ class CommsGoalSource(
     def answer_held(self) -> Awaitable[GoalSnapshotReply]:
         return self.read_owner_goal()
 
+    def _current_owner(self) -> ThreadIncarnation:
+        current_name = self.app.coordination_access.observation.known_thread_name(self.root, self.owner)
+        return self.owner if current_name == self.owner.name else self.owner.renamed(current_name)
+
     async def owner_binding(self) -> ThreadOwnerBinding:
         """Who answers this goal's thread: read directly from the live sidebar observation when
         already present, avoiding a redundant `CommsThreadPresentationTool` RPC on thread open."""
+        owner = self._current_owner()
         observed = self.app.coordination_access.observation.thread_owner_binding(
-            self.root, self.owner.name
+            self.root, owner.name
         )
         if observed is not None:
             return observed
-        read = await self.app.coordination_access.transcripts.thread_presentation(self.root, self.owner.name)
+        read = await self.app.coordination_access.transcripts.thread_presentation(self.root, owner.name)
         return read.raised().answering_binding()
 
     async def read_owner_goal(self) -> GoalSnapshotReply:
         return await self.app.coordination_access.transcripts.read(
-            ReadOwnerOperation(self.root, self.owner, operation=OwnerGoalRead()))
+            ReadOwnerOperation(self.root, self._current_owner(), operation=OwnerGoalRead()))
 
     def matches_agent(self, agent) -> bool:
         return agent is self
@@ -95,21 +100,23 @@ class CommsGoalSource(
     async def _request(self, request: RuntimeRequest) -> JsonValue:
         """One owner request off the UI thread; Core reaches the owner the binding names."""
         observed = self.app.coordination_access.observation.observed()
-        return await self.app.preparation.run_thread(observed.owner_request, self.owner, request)
+        return await self.app.preparation.run_thread(observed.owner_request, self._current_owner(), request)
 
     # The goal writes and history every goal source answers (GoalSource)
 
     async def update_goal(self, action: type[GoalAction], text: str = "") -> GoalDeclaration:
-        return await action.submit_control(self, self.owner, text)
+        return await action.submit_control(self, self._current_owner(), text)
 
     async def edit_goal(self, goal: Goal, text: str) -> Goal:
+        owner = self._current_owner()
         reply = await self._request(EditGoalRuntimeRequest(
-            thread=self.owner.name, captured=CapturedOwner(self.owner),
+            thread=owner.name, captured=CapturedOwner(owner),
             goal_id=goal.id, expected_revision=goal.revision, text=text))
         return FieldCodec.decode(GoalSnapshotReply, reply).goal.require()
 
     async def get_goal_history(self, goal_id: GoalId) -> RecordedGoalHistory:
-        reply = await self._request(GoalHistoryRuntimeRequest(thread=self.owner.name, goal_id=OneGoal(goal_id)))
+        owner = self._current_owner()
+        reply = await self._request(GoalHistoryRuntimeRequest(thread=owner.name, goal_id=OneGoal(goal_id)))
         return FieldCodec.decode(RecordedGoalHistory, reply)
 
     # The captured-authority controls GoalAction.submit_control drives (GoalControlSource)
