@@ -2,6 +2,10 @@
 import inspect
 from typing import get_args
 from acp import schema
+from toad.acp.sdk_boundary import (
+    AcceptedSessionUpdateValidation,
+    ValidateSessionUpdateTask,
+)
 from toad.acp.status import StopReason, ToolCallStatus
 from toad.client.agent_schema import AgentDefinition
 from agent_comms.nominal.field_codec import FieldCodec
@@ -16,7 +20,6 @@ def test_external_vocabulary_has_one_behavior_family():
 def test_notification_boundary_retains_the_sdk_notification():
     # The SDK-validated notification itself travels on; the raw record rides only for rejection.
     from acp.schema import SessionNotification
-    from toad.acp.sdk_boundary import AcceptedSessionUpdateValidation, ValidateSessionUpdateTask
     for owner in (ValidateSessionUpdateTask, AcceptedSessionUpdateValidation):
         assert inspect.get_annotations(owner, eval_str=True)['notification'] is SessionNotification, owner
 

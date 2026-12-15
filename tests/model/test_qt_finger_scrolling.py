@@ -6,10 +6,15 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QListWidget, QScrollArea, QScroller, QScrollerProperties, QWidget
 
-from toad.qt.finger_scrolling import FingerScrolling, MouseAndWheel, TouchAsMouse
+from toad.qt.finger_scrolling import (
+    FingerScrollGesture,
+    FingerScrolling,
+    MouseAndWheel,
+    TouchAsMouse,
+)
 
 
-class Grabbed:
+class Grabbed(FingerScrollGesture):
     def __init__(self) -> None:
         self.viewports = []
 

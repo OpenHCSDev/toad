@@ -13,9 +13,13 @@ from agent_comms.execution.session_updates import encode_updates
 from agent_comms.execution.acp_failure import BackendDeliveryFailure
 from support.agents import deliver
 
+from toad.client.bus_submission import BusSubmissionExecution
+from toad.client.connection import Observing
 from toad.command_catalog import CommandCatalog
 from toad.conversation_submission import ImmediateInputSubmission
 from toad.core.input_events import UserInputSubmitted
+from toad.widgets.comms_chat import CommsChatView
+from toad.widgets.prompt_controls import DeliveryControls
 
 
 async def test_a_failure_reported_by_the_remote_side_never_overwrites_the_draft(workspace):
@@ -101,7 +105,6 @@ async def test_a_prompt_the_agent_cannot_be_reached_for_is_restored_to_the_compo
 
 
 async def test_a_successful_wire_send_keeps_a_different_unsent_draft(workspace):
-    from toad.widgets.comms_chat import CommsChatView
 
     workspace.thread("peer")
     async with workspace.app(size=(110, 32)) as ui:
@@ -123,9 +126,6 @@ async def test_wire_sends_queue_in_order_while_compose_stays_open(workspace):
     keeps typing and sending while Core is slow, and the messages land in the order typed."""
     import threading
 
-    from toad.client.connection import Observing
-    from toad.widgets.comms_chat import CommsChatView
-    from toad.widgets.prompt_controls import DeliveryControls
 
     workspace.thread("peer")
     gate = threading.Event()
@@ -164,8 +164,6 @@ async def test_wire_sends_queue_in_order_while_compose_stays_open(workspace):
 async def test_a_sent_message_scrolled_past_by_a_long_reply_still_retires_from_the_queue(workspace):
     """Drawn means in the history's drawn rows, not inside the viewport: a long reply
     landing in the same read pushes the sent message off screen, and its queue entry retires."""
-    from toad.client.bus_submission import BusSubmissionExecution
-    from toad.widgets.comms_chat import CommsChatView
 
     comms = workspace.comms
     workspace.thread("peer")
@@ -195,8 +193,6 @@ async def test_a_send_whose_reply_cannot_be_read_returns_the_draft(workspace):
     from agent_comms.nominal.field_codec import UnsupportedFieldType
     from textual.worker import WorkerFailed
 
-    from toad.client.connection import Observing
-    from toad.widgets.comms_chat import CommsChatView
 
     workspace.thread("peer")
     async with workspace.app(size=(110, 32)) as ui:

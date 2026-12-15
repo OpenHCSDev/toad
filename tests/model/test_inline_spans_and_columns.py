@@ -12,9 +12,19 @@ from PySide6.QtGui import QBrush, QColor, QTextDocument
 from PySide6.QtWidgets import QApplication, QTreeWidget, QTreeWidgetItem, QWidget
 from toad.client.fragments import WireMessage
 from toad.client.history_state import LatestReplacementViewportRequest
+from toad.client.line_blocks import (
+    CodeRole,
+    MutedRole,
+    NameRole,
+    OpenTarget,
+    Span,
+    SpanColumns,
+    TextRole,
+)
 from toad.client.wire_pages import ObservedViewportRequest, RestyledViewportRequest
+from toad.inline_spans import inline_spans
 from toad.key_modes import Standard, VimInsert
-from toad.markdown_links import LinkContext
+from toad.markdown_links import _PATH_PATTERN, LinkContext, ReferenceContext
 from toad.patch import DiffSettings
 from toad.qt.history import QtHistoryWindow
 from toad.qt.history_delegate import HistoryRowDelegate
@@ -37,9 +47,6 @@ def test_inline_spans_isolates_unmatched_backticks_and_rejects_dotdot_ranges() -
     (which collapses newlines and eats spaces), and numeric ranges like `row[4..5]` must not
     match `_PATH_PATTERN` as clickable files."""
     from agent_comms.messaging.display_references import ProjectReferences
-    from toad.client.line_blocks import CodeRole, TextRole
-    from toad.inline_spans import inline_spans
-    from toad.markdown_links import _PATH_PATTERN
 
     context = LinkContext(Path("."), ProjectReferences())
     body = (
@@ -70,8 +77,6 @@ def test_span_columns_wraps_only_between_whole_receipt_cells(monkeypatch) -> Non
     _app = QApplication.instance() or QApplication([])
     import inspect
     from PySide6.QtGui import QTextDocument
-    from toad.client.line_blocks import MutedRole, NameRole, OpenTarget, Span, SpanColumns
-    from toad.markdown_links import ReferenceContext
 
     scheme = current_scheme(os.environ)
     concrete = [c for c in ReferenceContext.__subclasses__() if not inspect.isabstract(c)][0]

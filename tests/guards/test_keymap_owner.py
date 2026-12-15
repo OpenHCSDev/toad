@@ -19,6 +19,8 @@ from textual.screen import ModalScreen
 from textual.widgets._hints import HintHost
 
 from toad.app import ToadApp
+from toad.client.application_actions import ApplicationAction, YieldingKey
+from toad.widget_actions import DeclaredWidgetActions
 
 ROOT = Path(__file__).resolve().parents[2] / 'src/toad'
 OWNER = ROOT / 'widget_actions.py'
@@ -29,7 +31,7 @@ CONTRACT_HANDLERS = {ROOT / 'widgets/conversation.py', ROOT / 'widgets/terminal.
 
 class KeymapMeasure:
     """One way of writing a key outside the Action family."""
-    members: ClassVar[list[type['KeymapMeasure']]] = []
+    members: ClassVar[list[type[KeymapMeasure]]] = []
     exempt: ClassVar[frozenset[Path]] = frozenset({OWNER})
 
     def __init_subclass__(cls, **kwargs):
@@ -209,8 +211,6 @@ def keys(binding: Binding) -> list[str]:
 
 
 def test_no_app_key_is_claimed_twice_without_a_declaration():
-    from toad.client.application_actions import ApplicationAction, YieldingKey
-    from toad.widget_actions import DeclaredWidgetActions
     app = {key: action for action in ApplicationAction.members_with(ApplicationAction)
            if not issubclass(action, YieldingKey) for binding in DeclaredWidgetActions.key_bindings(action) for key in keys(binding)}
     conflicts = [(key, app[key].__name__, f'{owner.__module__}.{owner.__qualname__}', str(binding.action))

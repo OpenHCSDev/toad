@@ -5,7 +5,12 @@ I don't see the queue and I don't see the message on the screen"."""
 
 from types import MethodType
 
+from toad.client.bus_submission import BusSubmissionExecution
+from toad.core.input_events import UserInputSubmitted
 from toad.prompt_actions import SubmitAction
+from toad.widgets.comms_chat import CommsChatView
+from toad.widgets.conversation import Window
+from toad.widgets.prompt import QueueSummary
 
 
 def region_text(lines: list[str], region) -> str:
@@ -13,9 +18,6 @@ def region_text(lines: list[str], region) -> str:
 
 
 async def test_every_frame_shows_a_sent_message_in_the_preview_or_the_history(workspace):
-    from toad.widgets.comms_chat import CommsChatView
-    from toad.widgets.conversation import Window
-    from toad.widgets.prompt import QueueSummary
 
     workspace.thread("peer")
     async with workspace.app(size=(110, 32)) as ui:
@@ -62,9 +64,6 @@ async def test_a_sent_message_scrolled_past_by_a_long_reply_leaves_the_preview(w
     the same read pushes it off the top, and it still leaves the preview."""
     from unittest.mock import patch
 
-    from toad.client.bus_submission import BusSubmissionExecution
-    from toad.core.input_events import UserInputSubmitted
-    from toad.widgets.comms_chat import CommsChatView
 
     comms = workspace.comms
     workspace.thread("peer")

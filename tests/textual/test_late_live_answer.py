@@ -25,8 +25,12 @@ from support.agents import deliver
 from support.coordination import carrying
 from support.journals import assistant_entry, write_journal
 
+from toad.acp.status import ToolCallStatus
 from toad.core.events import CommsUpdated, Update
+from toad.tool_output import ToolOutput
 from toad.transcript_publication import CommitPublication
+from toad.widgets.outgoing_message import OutgoingMessage
+from toad.widgets.tool_call import ToolCall
 
 TOKEN = "LATE_LIVE_ANSWER"
 
@@ -165,10 +169,6 @@ async def test_an_advancing_commit_retires_the_outgoing_body_and_its_tool_report
     from agent_comms.messaging.sent_message import PublishedSentMessage
     from agent_comms.transcript.transcript_events import SentTranscript
 
-    from toad.acp.status import ToolCallStatus
-    from toad.tool_output import ToolOutput
-    from toad.widgets.outgoing_message import OutgoingMessage
-    from toad.widgets.tool_call import ToolCall
 
     source = workspace.thread("source")
     workspace.thread("peer")

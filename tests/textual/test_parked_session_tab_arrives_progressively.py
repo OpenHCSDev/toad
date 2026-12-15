@@ -11,6 +11,7 @@ import json
 from dataclasses import replace
 
 from support.journals import assistant_entry, write_journal
+from toad.core.events import ExternalTranscriptChanged
 
 
 def loaded(conversation) -> int:
@@ -30,7 +31,6 @@ async def test_a_parked_session_tab_reads_the_change_while_parked(workspace):
     read it rather than wait for its return, where the missed range arrives in one burst."""
     from agent_comms.execution.session_file import RegistrySessionLocation
 
-    from toad.core.events import ExternalTranscriptChanged
 
     saved = workspace.thread('parked-session')
     journal = write_journal(workspace.project / 'parked-session.jsonl',

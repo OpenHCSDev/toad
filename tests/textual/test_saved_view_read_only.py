@@ -3,12 +3,12 @@
 from agent_comms.messaging.channels import ActivityView, AnyOfMatch, ViewPredicate
 from agent_comms.registry.catalog_document import CatalogDocument, ChannelPreferences
 from support.textual_steps import channel_roster
+from toad.core import input_events
+from toad.widgets.comms_chat import CommsChatView
+from toad.widgets.comms_sidebar import ChannelGroup
 
 
 async def test_saved_view_shows_union_history_keeps_its_pin_and_refuses_to_send(workspace):
-    from toad.core import input_events
-    from toad.widgets.comms_chat import CommsChatView
-    from toad.widgets.comms_sidebar import ChannelGroup
 
     workspace.thread(workspace.project.name, running=True)
     workspace.thread("api-agent", "api", running=True)

@@ -1,5 +1,8 @@
 """A name wave repaints its line only when its band reaches other cells, in each frontend."""
 
+from toad.qt.name_wave import QtSessionTabBar, QtTabWave
+from toad.qt.name_wave_delegate import QtNameWaveDelegate
+from toad.qt.widget_animation import AnimationClock
 from toad.widgets.selection import ViewLabel
 
 
@@ -35,7 +38,6 @@ class RecordedTabBar:
     """What a tab title's wave asks of its bar: the band's cells, and to paint its tab."""
 
     def __init__(self, spans: list[tuple[int, int]]) -> None:
-        from toad.qt.widget_animation import AnimationClock
 
         self.clock = AnimationClock(lambda interval: None)
         self.spans = iter(spans)
@@ -54,7 +56,6 @@ class RecordedTabBar:
 def test_qt_tab_title_wave_paints_its_own_tab_when_the_band_reaches_other_cells() -> None:
     """The same shared step as every waving line (`NameWave.wave_frame_drawn`): the tab
     title painted the whole tab bar on each frame of the clock."""
-    from toad.qt.name_wave import QtTabWave
 
     bar = RecordedTabBar([(0, 2), (0, 2), (1, 3)])
     wave = QtTabWave(bar, "claude-a")
@@ -76,7 +77,6 @@ def test_qt_name_wave_delegate_caches_band_inks_and_queries_row_once_per_paint()
     from pyqt_reactive.widgets.shared.list_item_delegate import LAYOUT_ROLE
     from pyqt_reactive.widgets.shared.styled_text_layout import Segment, StyledTextLayout
 
-    from toad.qt.name_wave_delegate import QtNameWaveDelegate
 
     app = QApplication.instance() or QApplication([])
     tree = QTreeWidget()
@@ -158,8 +158,6 @@ def test_qt_name_wave_delegate_caches_band_inks_and_queries_row_once_per_paint()
     p3.end()
     assert len(delegate._row_images[id(kept_item_row)][1]) == before_variants + 1
 
-    from toad.qt.name_wave import QtSessionTabBar
-    from toad.qt.widget_animation import AnimationClock
 
     bar = QtSessionTabBar(AnimationClock(lambda _dt: None), accent, QColor("#eeeeee"))
     try:

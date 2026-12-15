@@ -32,7 +32,30 @@ from pyqt_reactive.forms.parameter_form_manager import ParameterFormManager
 from pyqt_reactive.widgets.shared.clickable_help_components import GroupBoxWithHelp
 
 from toad.client.agent_settings_state import AgentSettingsChain
+from toad.client.application_actions import (
+    ApplicationAction,
+    ApplicationMenuBranch,
+    ChannelsAction,
+    CycleTabAction,
+    DirectMessagesAction,
+    MoveTabAction,
+    NewSessionAction,
+    NewThreadAction,
+    OpenBusAction,
+    QuitAction,
+    VisitedTabAction,
+    ZoomInAction,
+    ZoomOutAction,
+)
+from toad.client.input_modality import KeyboardInput
+from toad.client.menu_entry import MenuEntry, MenuRowDisplay
 from toad.client.settings_panel import SettingsPanel
+from toad.client.sort_control import (
+    ChannelListOrder,
+    ChannelMemberOrder,
+    ChannelSortForm,
+    ThreadSortForm,
+)
 from toad.forms.editors import (
     ChoicesEditor,
     EnumEditor,
@@ -50,11 +73,14 @@ from toad.navigation_target import (
 from toad.markdown_links import LinkContext
 from toad.preferences import SavedSettings
 from toad.qt.lines import QtLineRenderer
-from toad.qt.menu import QtMenu
+from toad.qt.menu import QtMenu, QtMenuRow
 from toad.qt.settings_forms import QtSettingsProperties, sourced_form
 from toad.qt.sidebar_panel import QtSidebarPanelFrame
 from toad.qt.theme import current_scheme
 from toad.settings_schema import ToadSettings
+from toad.thread_identity import LocalThreadIdentity, NoThreadIdentity
+
+_NEW_THREAD_NAVIGATE_QUIT_ROSTER: tuple[str, ...] = ('New thread', 'Navigate', 'Quit')
 
 # Base MRO lattice groups + each installed CLI's model group on the agent-settings root.
 LATTICE_BASE_GROUPS = ["cli_models", "reasoning", "service_tier"]
@@ -341,7 +367,6 @@ def test_navigation_target_settings_scopes_and_labels() -> None:
         ThreadSettingsScope("agent-comms", "comms-a"),
         "",
     )
-    from toad.thread_identity import LocalThreadIdentity, NoThreadIdentity
     assert NoThreadIdentity().navigation_target(ThreadTarget, NoTarget) == NoTarget()
     assert LocalThreadIdentity("toad-qt").navigation_target(ThreadTarget, NoTarget) == ThreadTarget("toad-qt")
     assert GlobalSettingsScope().label == "Global"
@@ -359,9 +384,6 @@ def test_channel_sort_menu_uses_visual_inherited_cue_and_inline_reset_button(
         LastActivityThreadSort,
         NameChannelSort,
     )
-    from toad.client.menu_entry import MenuRowDisplay
-    from toad.client.sort_control import ChannelListOrder, ChannelMemberOrder, ChannelSortForm, ThreadSortForm
-    from toad.qt.menu import QtMenuRow
 
     monkeypatch.setattr(SavedSettings, "path", classmethod(lambda cls: tmp_path / "toad.json"))
     saved = SavedSettings()
@@ -498,22 +520,6 @@ def test_qt_settings_panel_respects_app_theme_color_scheme(
 
 
 def test_application_menu_tree_nests_branches_and_omits_duplicate_new_session() -> None:
-    from toad.client.application_actions import (
-        ApplicationAction,
-        ApplicationMenuBranch,
-        ChannelsAction,
-        CycleTabAction,
-        DirectMessagesAction,
-        MoveTabAction,
-        NewSessionAction,
-        NewThreadAction,
-        OpenBusAction,
-        QuitAction,
-        VisitedTabAction,
-        ZoomInAction,
-        ZoomOutAction,
-    )
-    from toad.client.input_modality import KeyboardInput
 
     app = SimpleNamespace(
         settings=SimpleNamespace(ui=SimpleNamespace(message_font_scale=100, footer=True)),
@@ -558,8 +564,6 @@ def test_qt_menu_nested_submenu_drilldown_and_compact_rows(qt_app: QApplication)
     from PySide6.QtCore import QEvent, QRect, Qt
     from PySide6.QtGui import QKeyEvent
     from PySide6.QtWidgets import QLabel, QWidget
-    from toad.client.menu_entry import MenuEntry
-    from toad.qt.menu import QtMenu, QtMenuRow
 
     class DummyRenderer:
         def themed(self, _widget, callback) -> None:
@@ -587,7 +591,7 @@ def test_qt_menu_nested_submenu_drilldown_and_compact_rows(qt_app: QApplication)
     )
     menu.show_entries(entries, QRect(10, 10, 24, 24))
     top_rows = menu.findChildren(QtMenuRow)
-    assert [row.label.text() for row in top_rows] == ["New thread", "Navigate", "Quit"]
+    assert [row.label.text() for row in top_rows] == list(_NEW_THREAD_NAVIGATE_QUIT_ROSTER)
     assert top_rows[0].toolTip() == "Start a thread."
     arrow = top_rows[1].findChild(QLabel, "toad-menu-submenu-arrow")
     assert arrow is not None and arrow.text() == "▸"
@@ -602,7 +606,7 @@ def test_qt_menu_nested_submenu_drilldown_and_compact_rows(qt_app: QApplication)
 
     # Escape pops back to the parent menu rather than dismissing the whole menu.
     menu.eventFilter(menu, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier))
-    assert [row.label.text() for row in menu.findChildren(QtMenuRow)] == ["New thread", "Navigate", "Quit"]
+    assert [row.label.text() for row in menu.findChildren(QtMenuRow)] == list(_NEW_THREAD_NAVIGATE_QUIT_ROSTER)
     assert menu.height() >= 60, f"popped parent menu collapsed to {menu.height()}px"
 
     # Drill in again and activate a leaf -> executes callback and hides menu.

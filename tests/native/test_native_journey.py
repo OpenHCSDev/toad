@@ -26,6 +26,8 @@ from support.native_steps import channel_message_feedback, direct_reply_feedback
 from support.textual_steps import request_target_command
 
 from toad.agent import AgentBase
+from toad.clipboard_image import save_clipboard_png
+from toad.navigation_preparation import ThreadNavigationRequest
 from toad.widgets.agent_response import AgentResponse
 from toad.widgets.comms_sidebar import CommsSidebar, ThreadRow
 from toad.widgets.prompt import QueueSummary
@@ -69,7 +71,6 @@ async def finish_both_turns(native):
 
 
 async def test_owner_is_attached_and_navigable(workspace, native_package):
-    from toad.navigation_preparation import ThreadNavigationRequest
 
     async with native_session(workspace) as native:
         owner = native.comms.registry.require("beta")
@@ -190,7 +191,6 @@ async def test_input_queued_while_the_tab_is_hidden_is_shown_on_return(workspace
 
 
 async def test_fork_opens_saved_history_and_answers_a_fresh_direct_message(workspace, native_package):
-    from toad.clipboard_image import save_clipboard_png
 
     image = save_clipboard_png(base64.b64decode(
         "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg=="

@@ -31,6 +31,7 @@ from toad import paths
 from toad.fatal_trace import FatalTrace
 from toad.heap import HEAP
 from toad.qt.android_app import KEPT
+from toad.qt.android_bus import serve_held
 from toad.qt.application_state import settled_states
 from toad.qt.frame_probe import FrameProbe
 from toad.qt.splash import QtSplash
@@ -122,7 +123,7 @@ def load_client():
     same call, so what they bundle and check is what runs. Answers the function that
     serves the held bus."""
     with HEAP.loading():
-        from toad.qt.android_bus import serve_held
+        pass
 
     return serve_held
 

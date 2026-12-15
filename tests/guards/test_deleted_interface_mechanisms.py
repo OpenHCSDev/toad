@@ -2,6 +2,11 @@
 import ast
 from pathlib import Path
 
+from toad.client.history_pager import DrawsBusMessages, HistoryPager
+from toad.qt.history_adapter import QtConversationHistory
+from toad.widgets.transcript_history import LineHistory, TranscriptHistory
+from toad.widgets.wire_history import WireHistory
+
 ROOT = Path(__file__).resolve().parents[2] / 'src/toad'
 
 
@@ -25,10 +30,6 @@ def test_nominal_block_interaction_caller_closure():
 
 def test_channel_messages_are_drawn_by_the_line_history_alone():
     """The channel view has no paging, preparation or row widgets of its own."""
-    from toad.client.history_pager import HistoryPager
-    from toad.qt.history_adapter import QtConversationHistory
-    from toad.widgets.transcript_history import LineHistory, TranscriptHistory
-    from toad.widgets.wire_history import WireHistory
 
     # A channel is a line history, and not a saved transcript: it covers no live blocks.
     assert issubclass(WireHistory, LineHistory) and not issubclass(WireHistory, TranscriptHistory)
@@ -43,7 +44,6 @@ def test_channel_messages_are_drawn_by_the_line_history_alone():
     # Whether a view draws a reader's own sent message (so its submission settles and its
     # receipt follows) is the shared DrawsBusMessages owner's answer, for every frontend's
     # history: none keeps a `draws` of its own.
-    from toad.client.history_pager import DrawsBusMessages
     for history in (LineHistory, WireHistory, TranscriptHistory, QtConversationHistory):
         assert issubclass(history, DrawsBusMessages) and 'draws' not in vars(history), history
 

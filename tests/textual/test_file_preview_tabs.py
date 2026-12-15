@@ -2,6 +2,7 @@
 
 import pytest
 from formbridge.key_declarations import TextEntryMode
+from toad.navigation_context import NavigationUnavailable
 from toad.widgets.line_markdown import LineMarkdown
 from toad.session_actions import ReturnToViewAction
 from toad.session_navigation import DirectMessagesOpen
@@ -164,7 +165,6 @@ async def test_a_selected_preview_navigates_nowhere_and_direct_messages_say_so(w
     """A preview does not navigate: the channels hide, the owner refuses, and a DM request is
     told it is unavailable here instead of opening through the conversation behind it."""
     from support.applications import record_notifications
-    from toad.navigation_context import NavigationUnavailable
 
     path = write_plan(workspace)
     async with workspace.app(size=(110, 35)) as ui:

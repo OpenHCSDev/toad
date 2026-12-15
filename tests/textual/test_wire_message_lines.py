@@ -14,7 +14,11 @@ from toad.client.line_blocks import Divider, OpenTarget, Span, UserRole
 from toad.link_click import OpenLineLink
 from toad.markdown_links import LinkContext
 from toad.message_rows import IrcMessageStyle, MarkdownMessageStyle
-from toad.client.notification_status import CheckedNotifications
+from toad.client.notification_status import (
+    CheckedNotifications,
+    UnavailableNotifications,
+    UncheckedNotifications,
+)
 from toad.textual_colours import ThemedApp
 from toad.widgets.rich_line_renderer import RichLineRenderer
 from toad.widgets.transcript_lines import (
@@ -130,10 +134,6 @@ def test_every_notification_answer_keeps_a_narrow_message_at_one_height():
     """Status arrives after layout, only for messages in view: its answer may
     change the receipt's text but never the message's height, or the rows
     below jump while the reader scrolls."""
-    from toad.client.notification_status import (
-        UnavailableNotifications,
-        UncheckedNotifications,
-    )
 
     statuses = (UncheckedNotifications(), CheckedNotifications.from_notifications(()),
                 UnavailableNotifications("could not reach Core " * 8))

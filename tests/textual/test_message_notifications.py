@@ -24,8 +24,9 @@ from agent_comms.ui_model.observation import (
     UnreadableHistory,
 )
 
-from toad.client.notification_status import CheckedNotifications
+from toad.client.notification_status import CheckedNotifications, UncheckedNotifications
 from toad.widgets.channels_sidebar import ChannelsSidebar
+from toad.widgets.comms_chat import CommsChatView
 from toad.widgets.side_bar import SideBar, SideBarToggle
 
 PEERS = 44
@@ -59,7 +60,6 @@ class Notifications:
 
 
 async def open_comms_channel(workspace):
-    from toad.widgets.comms_chat import CommsChatView
 
     workspace.thread("peer", "comms", running=True)
     for n in range(30):
@@ -249,7 +249,6 @@ async def test_a_reread_or_resubscribed_message_starts_from_its_known_answer(wor
     from agent_comms.messaging.notification_reads import LiveNotificationRead
     from agent_comms.ui_model.observation import ReadNotifications
 
-    from toad.client.notification_status import UncheckedNotifications
 
     CommsChatView = await open_comms_channel(workspace)
     notifications = Notifications()

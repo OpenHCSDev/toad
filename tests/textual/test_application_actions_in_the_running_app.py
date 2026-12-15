@@ -18,9 +18,12 @@ from toad.screens.keymap import KeymapScreen
 from toad.screens.settings import SettingsScreen
 from toad.settings_schema import SETTINGS
 from toad.widgets.comms_command_dialog import (
+    ApplyCommandButton,
     CatalogField,
     CatalogFieldSelection,
+    CommandDialog,
     CommandFormScroll,
+    CommandPreparation,
 )
 from toad.widgets.comms_sidebar import CommsSidebar, NewSessionButton
 from toad.widgets.footer import ToadFooter
@@ -110,7 +113,6 @@ async def test_the_palette_runs_a_newly_declared_action_and_a_footer_toggle_is_s
 
 
 async def test_new_session_button_opens_creation_and_tab_close_keeps_the_original_draft(workspace):
-    from toad.widgets.comms_command_dialog import CommandDialog
 
     async with running_session(workspace) as (ui, app, config, path):
         source = app.selected_session
@@ -151,7 +153,6 @@ async def test_command_form_opens_before_preparation_and_first_mouse_confirm_sub
     from agent_comms.cli_verbs.new import NewThreadCliCommand
     from agent_comms.projects.checkouts import Checkout
     from agent_comms.transport.request import CoreAccess
-    from toad.widgets.comms_command_dialog import ApplyCommandButton, CommandDialog, CommandPreparation
 
     entered, released = Event(), Event()
 

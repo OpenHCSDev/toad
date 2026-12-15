@@ -30,7 +30,7 @@ class PeerSession(ABC):
     """Which session a step acts under."""
 
     @classmethod
-    def decode(cls, raw: dict) -> "PeerSession":
+    def decode(cls, raw: dict) -> PeerSession:
         """The JSON boundary: a step that names a session acts under it."""
         return NamedSession(TypeAdapter(str).validate_python(raw["session"])) if "session" in raw else OwnSession()
 
@@ -61,7 +61,7 @@ class PeerStep(ABC):
     """A step names its member by the one key it carries; its fields are decoded once, here."""
 
     key: ClassVar[str]
-    members: ClassVar[dict[str, type["PeerStep"]]] = {}
+    members: ClassVar[dict[str, type[PeerStep]]] = {}
     session: PeerSession = OwnSession()
 
     def __init_subclass__(cls, *, key: str | None = None, **kwargs) -> None:
@@ -71,7 +71,7 @@ class PeerStep(ABC):
             PeerStep.members[key] = cls
 
     @classmethod
-    def decode(cls, raw: dict) -> "PeerStep":
+    def decode(cls, raw: dict) -> PeerStep:
         """The JSON boundary: the step's one known key selects its member, which decodes the rest."""
         (key,) = raw.keys() & cls.members.keys()
         return replace(cls.members[key].from_raw(raw[key], raw), session=PeerSession.decode(raw))

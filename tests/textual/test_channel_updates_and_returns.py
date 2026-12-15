@@ -1,7 +1,9 @@
 """A real shared observer updates a shown channel and leaves its parked view alone."""
 
+from toad.widgets.comms_chat import CommsChatView, session_thread_name
+
+
 async def test_live_update_paints_parked_channel_reads_nothing_and_return_shows_the_update(workspace):
-    from toad.widgets.comms_chat import CommsChatView, session_thread_name
 
     comms = workspace.comms
     for name in ("sender", "reader", session_thread_name(workspace.project)):
@@ -42,7 +44,6 @@ async def test_every_message_sent_while_parked_paints_on_return(workspace):
     parked update above passes; this sends a run while the channel is parked and
     requires every one of them to be painted when the reader comes back.
     """
-    from toad.widgets.comms_chat import CommsChatView, session_thread_name
 
     comms = workspace.comms
     for name in ("sender", "reader", session_thread_name(workspace.project)):

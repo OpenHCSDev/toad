@@ -28,7 +28,9 @@ from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.threads import NativeThread
 
 from support.roots import installed_wire
+from toad.agent import AgentBase
 from toad.app import ToadApp
+from toad.client.agent_schema import AgentDefinition
 from toad.launch_binding import AgentAttached
 
 PROVIDER = "selected-offline"
@@ -200,7 +202,6 @@ def configure_provider(base_url: str, *, settings: dict | None = None,
 
 def comms_agent():
     """The agent definition for Core's own ACP server (``python -m agent_comms.execution.acp``)."""
-    from toad.client.agent_schema import AgentDefinition
 
     return AgentDefinition.decode({
         "name": "Native fixture", "identity": "native-fixture", "short_name": "native", "protocol": "acp",
@@ -230,7 +231,6 @@ async def attached_app(workspace, comms, thread: str, *, size: tuple[int, int] =
                        application: type | None = None, attached: bool = True, project: Path | None = None):
     """Start Toad on declared thread `thread` through Core's ACP server; yields (ui, agent) once
     the session has settled. Stops the agent and every owner on the wire afterwards."""
-    from toad.agent import AgentBase
 
     agent = None
     started = partial(application or ToadApp, agent_session_id=AcpSessionId(thread))

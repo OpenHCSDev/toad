@@ -3,9 +3,10 @@
 import ast
 from pathlib import Path
 
+import toad
+
 
 def test_deleted_rendering_owners_and_category_groupings_are_absent():
-    import toad
 
     root = Path(toad.__file__).parent
     retired = {

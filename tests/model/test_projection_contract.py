@@ -6,6 +6,7 @@ import pytest
 from metaclass_registry.mro_dispatch import handles
 
 from toad.core.projection import MroProjection
+from toad.owner_preparation import ExistingOwnerPlan
 
 
 @dataclass(frozen=True)
@@ -71,7 +72,6 @@ def test_projection_without_a_declared_handler_fails_loud() -> None:
 
 def test_unavailable_owner_projection_does_not_supply_a_load_plan():
     from agent_comms.registry.thread_presentation import UnavailableThreadOwnerBinding
-    from toad.owner_preparation import ExistingOwnerPlan
 
     plan = ExistingOwnerPlan.from_binding(UnavailableThreadOwnerBinding())
     assert not plan.available
@@ -87,7 +87,6 @@ def test_live_owner_projection_retains_the_exact_load_binding():
     RecordedThreadIncarnation,
 )
     from agent_comms.registry.thread_presentation import LiveThreadOwnerBinding
-    from toad.owner_preparation import ExistingOwnerPlan
 
     binding = LiveThreadOwnerBinding(
         OwnerIdentity(RecordedThreadIncarnation("projection-owner", 123.0), 2),

@@ -8,13 +8,13 @@ import psutil
 
 from support.native import attached_app, start_private_native_wire, without_provider
 from support.textual_steps import reveal_project_tree
+from toad.format_path import format_path
 from toad.widgets.project_directory_tree import ProjectDirectoryTree
 from agent_comms.registry.threads import NativeThread
 
 
 async def project_applied(ui, project) -> None:
     """Wait for the whole project change (shell directory, saved session, title), which ends with the title."""
-    from toad.format_path import format_path
 
     app, _pilot = ui.textual
     await ui.until(lambda: format_path(project) in app.screen.title, why="the title to name the new project")

@@ -12,6 +12,8 @@ from toad.client.reader_travel import (
     DirectionalPreparation,
     Runway,
 )
+from toad.client.wire_pages import WireSource
+from toad.transcript_filter import NoFilter
 
 
 @dataclass
@@ -56,7 +58,6 @@ def test_settling_removes_velocity_without_revoking_the_runway():
 
 
 def test_default_budget_keeps_generous_upward_runway_and_fast_fling_lookahead():
-    from toad.client.wire_pages import WireSource
 
     budget = PresentationBudget()
     assert budget.buffer_viewports >= 5
@@ -75,7 +76,6 @@ def test_default_budget_keeps_generous_upward_runway_and_fast_fling_lookahead():
 
 
 def test_stationary_runway_deficit_requests_the_next_source_page():
-    from toad.transcript_filter import NoFilter
 
     lookahead = preparation(above=12, below=60)
     requested = []

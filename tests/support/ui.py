@@ -24,22 +24,28 @@ from textual.geometry import Offset
 
 from support.agents import AppAgents, command, peer
 from toad import paths
+from toad.app import ToadApp
+from toad.client.line_blocks import Divider, LineLink
+from toad.client.tab_identity.kinds import AcpTab
+from toad.launch_binding import AgentAttached
 from toad.navigation_context import NavigationContext
+from toad.navigation_target import DirectTarget, channel_target
+from toad.screens.main import MainScreen
 from toad.session_actions import ReturnToViewAction
+from toad.widgets.comms_menu import ContextMenu
+from toad.widgets.conversation import Conversation
+from toad.widgets.prompt import Prompt
+from toad.widgets.session_tabs import SessionLabel, SessionsTabs
 from toad.widgets.side_bar import BackTabButton, ForwardTabButton
 
 if TYPE_CHECKING:
     from textual.pilot import Pilot
 
-    from toad.app import ToadApp
-    from toad.client.line_blocks import Divider, LineLink
-    from toad.client.tab_identity.kinds import AcpTab
 
 
 async def saved_tab(app: ToadApp) -> AcpTab:
     """A test-made native session is saved the way launch saves one, with the app's agent;
     a session with no agent saves an inert peer that handles initialize and stays alive."""
-    from toad.launch_binding import AgentAttached
 
     binding = app.agent_binding
     agent = (binding.agent if isinstance(binding, AgentAttached)
@@ -59,7 +65,7 @@ class ErrorExpectation(ABC):
     """Whether an error the app saves right now is the test's failure."""
 
     @abstractmethod
-    def unexpected(self, ui: "TextualUi") -> ReportedError | None: ...
+    def unexpected(self, ui: TextualUi) -> ReportedError | None: ...
 
 
 @dataclass(frozen=True)
@@ -68,7 +74,7 @@ class RefusesErrors(ErrorExpectation):
 
     acknowledged: frozenset[Path] = frozenset()
 
-    def unexpected(self, ui: "TextualUi") -> ReportedError | None:
+    def unexpected(self, ui: TextualUi) -> ReportedError | None:
         for path in ui.reported_errors():
             if path not in self.acknowledged:
                 return ReportedError(f"the app reported {path.name}:\n{path.read_text()}")
@@ -78,7 +84,7 @@ class RefusesErrors(ErrorExpectation):
 class ExpectsErrors(ErrorExpectation):
     """Inside `reporting_error()`: the test shows an error on purpose and waits for it."""
 
-    def unexpected(self, ui: "TextualUi") -> ReportedError | None:
+    def unexpected(self, ui: TextualUi) -> ReportedError | None:
         return None
 
 
@@ -307,7 +313,6 @@ class TextualUi(AppAgents, Ui):
 
     async def menu(self, why: str) -> dict:
         """The open context menu's actions and their labels, once it shows."""
-        from toad.widgets.comms_menu import ContextMenu
 
         await self.until(lambda: isinstance(self.app.screen, ContextMenu) and self.app.screen.options.option_count > 0,
                          why=why)
@@ -341,7 +346,6 @@ class TextualUi(AppAgents, Ui):
         await self.pilot.press("enter")
 
     def tabs(self) -> tuple[Tab, ...]:
-        from toad.widgets.session_tabs import SessionLabel, SessionsTabs
 
         return tuple(
             Tab(label.id, label.render().plain)
@@ -359,7 +363,6 @@ class TextualUi(AppAgents, Ui):
     @property
     def conversation(self):
         """The selected session's conversation widget."""
-        from toad.widgets.conversation import Conversation
 
         return self.app.selected_session.query_one(Conversation)
 
@@ -375,7 +378,6 @@ class TextualUi(AppAgents, Ui):
 
     @property
     def _prompt(self):
-        from toad.widgets.prompt import Prompt
 
         return self.app.selected_session.query_one(Prompt)
 
@@ -450,7 +452,6 @@ class TextualUi(AppAgents, Ui):
         await self.step()
 
     async def new_session(self) -> str:
-        from toad.screens.main import MainScreen
 
         app = self.app
         details = await app.session_navigation.new(
@@ -462,7 +463,6 @@ class TextualUi(AppAgents, Ui):
     async def open_channel(
         self, target: str, *, actor: str, owner: str | None = None
     ) -> str:
-        from toad.navigation_target import channel_target
 
         context = NavigationContext(
             self.app, owner or self.selected_tab, self.app.project_dir, actor
@@ -474,7 +474,6 @@ class TextualUi(AppAgents, Ui):
     async def open_direct(
         self, thread: str, *, actor: str, owner: str | None = None
     ) -> str:
-        from toad.navigation_target import DirectTarget
 
         context = NavigationContext(
             self.app, owner or self.selected_tab, self.app.project_dir, actor

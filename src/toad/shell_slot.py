@@ -3,18 +3,19 @@
 from __future__ import annotations
 
 import asyncio
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from toad.core.link_context_changed import CoreEventStream
+from toad.neovim_hosting import NeovimEngine
 from toad.shell import Shell
 from toad.surface_binding import SurfaceBinding
 
 type ShellSurface = Callable[[CoreEventStream], SurfaceBinding]
 
 
-class ShellSlot(ABC):
+class ShellSlot(NeovimEngine):
     """A view's shell: none started yet, or one it holds."""
 
     @abstractmethod
@@ -34,9 +35,6 @@ class ShellSlot(ABC):
 
     @abstractmethod
     async def detach(self) -> None: ...
-
-    @abstractmethod
-    async def close(self) -> None: ...
 
 
 class NoShell(ShellSlot):

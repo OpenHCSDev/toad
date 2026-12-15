@@ -43,8 +43,7 @@ class PermissionRequest(DeclaredFamily, affix="PermissionRequest"):
                 self.future.set_result(answer)
 
     def cancel(self):
-        if self.pending:
-            self.future.set_result(None)
+        self.cancel()
 
     def current_on(self, binding, surface):
         """The original controller and surface own this attachment."""

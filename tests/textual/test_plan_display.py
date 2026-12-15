@@ -13,7 +13,7 @@ from toad.agent import AgentBase
 
 from support.agents import peer
 from support.textual_steps import painted_text, viewport_text
-from toad.plan import PlanStatus
+from toad.plan import CompletedPlanStatus, PlanStatus
 from toad.screens.main import MainScreen
 from toad.widgets.note import Note
 from toad.widgets.plan import Plan
@@ -29,7 +29,6 @@ ONE_COMPLETED = {"entries": [ALL_COMPLETED["entries"][0]]}
 
 def all_complete(plan: Plan) -> bool:
     """Every entry of a non-empty plan is complete; the plan's entries own this."""
-    from toad.plan import CompletedPlanStatus
     return bool(plan.entries) and all(entry.status is CompletedPlanStatus for entry in plan.entries)
 
 

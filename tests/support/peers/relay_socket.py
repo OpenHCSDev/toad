@@ -41,7 +41,7 @@ class RelaySocket:
         return project / PORT_FILE
 
     @classmethod
-    def published(cls, project: Path) -> "RelaySocket":
+    def published(cls, project: Path) -> RelaySocket:
         return cls(int(cls.port_file(project).read_text()))
 
     async def step(self, raw: dict[str, Any]) -> Any:

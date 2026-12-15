@@ -1,6 +1,9 @@
 """A tab that missed a run of messages should have them when the reader returns."""
 
 
+from toad.widgets.comms_chat import CommsChatView, session_thread_name
+
+
 def loaded(chat) -> tuple[int, int]:
     history = chat.message_history
     return len(history.pages), sum(len(page.prepared.fragments) for page in history.pages)
@@ -8,7 +11,6 @@ def loaded(chat) -> tuple[int, int]:
 
 async def test_control_a_visible_channel_loads_the_messages(workspace):
     """Control: the same send/look sequence with the tab left visible."""
-    from toad.widgets.comms_chat import CommsChatView, session_thread_name
 
     comms = workspace.comms
     for name in ("sender", "reader", session_thread_name(workspace.project)):
@@ -28,7 +30,6 @@ async def test_control_a_visible_channel_loads_the_messages(workspace):
 
 
 async def test_a_parked_tab_loads_the_backlog_while_it_is_parked(workspace):
-    from toad.widgets.comms_chat import CommsChatView, session_thread_name
 
     comms = workspace.comms
     for name in ("sender", "reader", session_thread_name(workspace.project)):
