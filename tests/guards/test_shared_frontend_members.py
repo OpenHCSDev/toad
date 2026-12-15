@@ -6,6 +6,135 @@ Each pair here was reported by NominalRefactorAdvisor's `sibling_override` detec
 
 from __future__ import annotations
 
+from toad.agent_surface import AttachedSurfaceBinding
+from toad.arrivals import (
+    AnimatesArrivals,
+    ArrivalTransition,
+    HeadReveal,
+    ViewportArrival,
+    ViewportArrivalState,
+)
+from toad.client.bus_selection import BusListing
+from toad.client.bus_submission import SubmissionView
+from toad.client.changes_panel import ChangesPanelView
+from toad.client.composer_pool import (
+    ComposerDraft,
+    ComposerPoolHost,
+    RebindableComposer,
+    WorkspaceComposerPool,
+)
+from toad.client.context_intent import ContextInspectionReader
+from toad.client.fragments import GrowsInPlace
+from toad.client.history import ReadMarkedHistory
+from toad.client.line_blocks import Divider, IncomingRole, OutgoingRole, Span
+from toad.client.mention_completion import MentionEditor
+from toad.client.message_files import MessagePromptComposer
+from toad.client.project_view import ProjectView
+from toad.client.prompt_composer import PromptComposer
+from toad.client.prompt_stack import EditingModeBadge
+from toad.client.reader_position import FragmentLocation, TailPosition, UnloadedFragment
+from toad.client.relationship_tree_state import RelationshipPanel
+from toad.client.session_scope import NoSessionOrigin, SessionScope
+from toad.client.session_sources import BoundSources, SourcedConversation
+from toad.client.settings_panel import SettingsPanel
+from toad.client.sort_control import ChannelFilterToggles
+from toad.client.terminal_panel import TerminalPanelView
+from toad.client.theme_tones import (
+    ChannelAlternateRowToneColour,
+    ChannelRowToneColour,
+    FloatSurfaceTones,
+    ScrollbarTones,
+    SidebarToggleToneColour,
+    TabHoverToneColour,
+    WorkspaceTabTones,
+)
+from toad.client.view_settings import SettingsReading, ViewSettingsOwner
+from toad.configured_view import SettingsProperties
+from toad.core.context_inspection import ReadingOwnerInspection
+from toad.delivery_failure_view import DeliveryFailureView
+from toad.flash_host import FlashNotice
+from toad.history_jump import FollowsTail
+from toad.launch_binding import AgentConversation
+from toad.markdown_links import LinkContext
+from toad.message_rows import ThreadSpeaker
+from toad.patch import DiffSettings
+from toad.qt.acp_tab import QtAcpSessionView
+from toad.qt.agent_surface import QtLiveToolFragment, QtSurfaceBinding
+from toad.qt.bus_switcher import QtBusSwitcher
+from toad.qt.changes_panel import QtChangesPanel
+from toad.qt.channel_sort import QtChannelListSort, QtChannelSortControl
+from toad.qt.composer import Composer
+from toad.qt.composer_strip import ThreadStrip
+from toad.qt.context_panel import QtContextExplorer
+from toad.qt.conversation import QtConversation
+from toad.qt.history import QtHistoryWindow
+from toad.qt.history_adapter import QtConversationHistory
+from toad.qt.history_overlays import QtRowLocation
+from toad.qt.lines import QtLineRenderer
+from toad.qt.live_turn import QtLiveFragment
+from toad.qt.mailbox_view import QtMailboxView
+from toad.qt.name_wave import QtClockedWave, QtTabWave
+from toad.qt.opening_view import QtOpeningSessionView
+from toad.qt.page import Page
+from toad.qt.plan_panel import QtPlan
+from toad.qt.project_panel import QtProjectPanel
+from toad.qt.prompt_stack import (
+    QtEditingModeBadge,
+    QtFlash,
+    QtInfoBar,
+    QtSettingVisibility,
+    QtStatusLine,
+)
+from toad.qt.queue_ui import QtOpensQueue, QtQueueHint, QtQueueSummary
+from toad.qt.settings_forms import QtSettingsProperties
+from toad.qt.side_bar import QtSideBar, QtSidebarResizeHandle, QtSideBarToggle
+from toad.qt.sidebar_panels import QtSidebarBuses
+from toad.qt.sidebar_tree import ChannelEntry, ConversationRow, ThreadLine
+from toad.qt.terminal_panel import QtTerminalPanel
+from toad.qt.thread_comms_panel import QtThreadCommsPanel
+from toad.qt.thread_view import QtThreadView
+from toad.qt.window import ConversationView, QtWorkspaceViews
+from toad.screens.bus_choice import ListsBuses
+from toad.screens.session_view import SessionView
+from toad.session_host import WorkspaceViews
+from toad.settings_scope import SettingsReader
+from toad.sidebar_layout import SidebarFoldGrip, SidebarResizeGrip, SidebarSurface
+from toad.sidebar_rows import ChannelRowFace, ThreadRowFace
+from toad.status_thread import ObservedActivity
+from toad.surface_binding import SurfaceBinding, ViewSurfaceBinding
+from toad.thread_identity import NoThreadIdentity, ThreadIdentity
+from toad.thread_sidebar_declarations import (
+    ChangesSidebarPanel,
+    CommsSidebarPanel,
+    DmSidebarPanel,
+    TerminalSidebarPanel,
+    ThreadSidebarPanel,
+)
+from toad.widgets.changes_panel import ChangesPanel
+from toad.widgets.channel_prompt import ChannelPrompt
+from toad.widgets.comms_chat import CommsChatView
+from toad.widgets.comms_sidebar import (
+    ChannelHeaderRow,
+    ChannelSortChoice,
+    ThreadStatusRow,
+)
+from toad.widgets.context_explorer import ContextExplorer
+from toad.widgets.conversation import Conversation
+from toad.widgets.flash import Flash
+from toad.widgets.fragment_states import FragmentSpan
+from toad.widgets.history_anchor import HistoryWindow
+from toad.widgets.observed_thread_activity import ObservedThreadActivity
+from toad.widgets.prompt import Prompt
+from toad.widgets.prompt_controls import EditingModeLabel
+from toad.widgets.session_sort import ChannelListSort
+from toad.widgets.session_thread_panels import SessionPanel
+from toad.widgets.side_bar import SideBar, SidebarResizeHandle, SideBarToggle
+from toad.widgets.terminal_panel import TerminalPanel
+from toad.widgets.thread_comms import ThreadCommsSidebar
+from toad.widgets.wire_history import WireHistory
+from toad.workspace_chrome import WorkspaceHeader
+from toad.workspace_sessions import WorkspaceSessions
+
 
 def _owned_by(owner: type, member: str, *leaves: type) -> None:
     for leaf in leaves:
@@ -14,9 +143,6 @@ def _owned_by(owner: type, member: str, *leaves: type) -> None:
 
 
 def test_a_sidebar_grip_is_the_gesture_control_on_both_frontends():
-    from toad.qt.side_bar import QtSidebarResizeHandle, QtSideBarToggle
-    from toad.sidebar_layout import SidebarFoldGrip, SidebarResizeGrip
-    from toad.widgets.side_bar import SidebarResizeHandle, SideBarToggle
 
     for member in ("drag_to", "dragged", "clicked"):
         _owned_by(SidebarResizeGrip, member, SidebarResizeHandle, SideBarToggle, QtSidebarResizeHandle, QtSideBarToggle)
@@ -26,9 +152,6 @@ def test_a_sidebar_grip_is_the_gesture_control_on_both_frontends():
 
 
 def test_a_location_with_nothing_to_show_says_so_once():
-    from toad.client.reader_position import FragmentLocation, UnloadedFragment
-    from toad.qt.history_overlays import QtRowLocation
-    from toad.widgets.fragment_states import FragmentSpan
 
     for member in ("tooltip", "selected_by", "bodies"):
         _owned_by(FragmentLocation, member, UnloadedFragment, QtRowLocation)
@@ -37,18 +160,6 @@ def test_a_location_with_nothing_to_show_says_so_once():
 
 
 def test_hoisted_frontend_owners_for_mentions_sidebars_context_and_agent_turns():
-    from toad.client.context_intent import ContextInspectionReader
-    from toad.client.mention_completion import MentionEditor
-    from toad.launch_binding import AgentConversation
-    from toad.qt.acp_tab import QtAcpSessionView
-    from toad.qt.composer import Composer
-    from toad.qt.context_panel import QtContextExplorer
-    from toad.qt.side_bar import QtSideBar
-    from toad.sidebar_layout import SidebarSurface
-    from toad.widgets.channel_prompt import ChannelPrompt
-    from toad.widgets.context_explorer import ContextExplorer
-    from toad.widgets.conversation import Conversation
-    from toad.widgets.side_bar import SideBar
 
     _owned_by(MentionEditor, "set_mention_candidates", Composer, ChannelPrompt)
     _owned_by(SidebarSurface, "toggle_controls", QtSideBar, SideBar)
@@ -60,10 +171,6 @@ def test_hoisted_frontend_owners_for_mentions_sidebars_context_and_agent_turns()
     for member in ("agent_turn_over", "submission_request_failed"):
         _owned_by(AgentConversation, member, QtAcpSessionView, Conversation)
 
-    from toad.client.sort_control import ChannelFilterToggles
-    from toad.qt.channel_sort import QtChannelListSort, QtChannelSortControl
-    from toad.widgets.comms_sidebar import ChannelSortChoice
-    from toad.widgets.session_sort import ChannelListSort
 
     for member in ("settings_menu_items", "_toggle_field", "_reset_field"):
         _owned_by(ChannelFilterToggles, member, QtChannelListSort, QtChannelSortControl,
@@ -81,7 +188,6 @@ def test_hoisted_frontend_owners_for_mentions_sidebars_context_and_agent_turns()
         def held(self):
             return type("_Holding", (), {"inspection": _FakeInspection()})()
 
-    from toad.core.context_inspection import ReadingOwnerInspection
 
     class _FakeIdentity:
         def bound_owner(self):
@@ -117,20 +223,6 @@ def test_hoisted_frontend_owners_for_mentions_sidebars_context_and_agent_turns()
 
 
 def test_settings_agentless_presentation_and_source_refresh_are_the_shared_owners():
-    from toad.client.history import ReadMarkedHistory
-    from toad.client.settings_panel import SettingsPanel
-    from toad.client.view_settings import SettingsReading, ViewSettingsOwner
-    from toad.configured_view import SettingsProperties
-    from toad.launch_binding import AgentConversation
-    from toad.qt.acp_tab import QtAcpSessionView
-    from toad.qt.conversation import QtConversation
-    from toad.qt.history_adapter import QtConversationHistory
-    from toad.qt.history import QtHistoryWindow
-    from toad.qt.prompt_stack import QtInfoBar, QtSettingVisibility, QtStatusLine
-    from toad.qt.settings_forms import QtSettingsProperties
-    from toad.settings_scope import SettingsReader
-    from toad.widgets.conversation import Conversation
-    from toad.widgets.wire_history import WireHistory
 
     _owned_by(ViewSettingsOwner, "configuration_state", QtConversation)
     _owned_by(AgentConversation, "present_without_agent", Conversation, QtAcpSessionView)
@@ -151,8 +243,6 @@ def test_settings_agentless_presentation_and_source_refresh_are_the_shared_owner
     # view among its ancestors, a Qt widget is handed it.
     for reader in (SettingsReader, QtStatusLine, QtInfoBar, QtHistoryWindow):
         _owned_by(SettingsReading, "configuration_state", reader)
-    from toad.history_jump import FollowsTail
-    from toad.widgets.history_anchor import HistoryWindow
     for member in ("rejoin_reached_tail", "record_reader_scroll"):
         _owned_by(FollowsTail, member, HistoryWindow, QtHistoryWindow)
     for row in (QtStatusLine, QtInfoBar):
@@ -161,20 +251,6 @@ def test_settings_agentless_presentation_and_source_refresh_are_the_shared_owner
 
 
 def test_flash_coordination_held_rows_and_live_revision_are_the_shared_owners():
-    from toad.client.bus_selection import BusListing
-    from toad.client.fragments import GrowsInPlace
-    from toad.flash_host import FlashNotice
-    from toad.qt.agent_surface import QtLiveToolFragment
-    from toad.qt.bus_switcher import QtBusSwitcher
-    from toad.qt.sidebar_panels import QtSidebarBuses
-    from toad.message_rows import ThreadSpeaker
-    from toad.qt.live_turn import QtLiveFragment
-    from toad.qt.composer_strip import ThreadStrip
-    from toad.qt.prompt_stack import QtFlash
-    from toad.screens.bus_choice import ListsBuses
-    from toad.status_thread import ObservedActivity
-    from toad.widgets.flash import Flash
-    from toad.widgets.observed_thread_activity import ObservedThreadActivity
 
     _owned_by(FlashNotice, "settings", Flash, QtFlash)
     _owned_by(ObservedActivity, "coordination", ObservedThreadActivity, ThreadStrip)
@@ -185,9 +261,6 @@ def test_flash_coordination_held_rows_and_live_revision_are_the_shared_owners():
 
 
 def test_the_surface_a_view_lends_its_agent_holds_the_view_weakly_on_both_frontends():
-    from toad.agent_surface import AttachedSurfaceBinding
-    from toad.qt.agent_surface import QtSurfaceBinding
-    from toad.surface_binding import ViewSurfaceBinding
 
     for member in ("target", "sync_queue", "close", "owns_publication", "present_tool", "present_permission"):
         _owned_by(ViewSurfaceBinding, member, AttachedSurfaceBinding, QtSurfaceBinding)
@@ -224,14 +297,6 @@ def test_the_surface_a_view_lends_its_agent_holds_the_view_weakly_on_both_fronte
 
 
 def test_a_view_with_nothing_to_wait_for_or_retire_inherits_that_and_its_origin():
-    from toad.client.session_sources import SourcedConversation
-    from toad.client.session_scope import NoSessionOrigin, SessionScope
-    from toad.qt.acp_tab import QtAcpSessionView
-    from toad.qt.mailbox_view import QtMailboxView
-    from toad.qt.opening_view import QtOpeningSessionView
-    from toad.qt.page import Page
-    from toad.qt.window import ConversationView
-    from toad.screens.session_view import SessionView
 
     _owned_by(SessionScope, "wait_content_ready", QtMailboxView, QtOpeningSessionView, SessionView)
     _owned_by(SessionScope, "retire_presentation", QtMailboxView, QtOpeningSessionView)
@@ -249,10 +314,6 @@ def test_a_view_with_nothing_to_wait_for_or_retire_inherits_that_and_its_origin(
 def test_the_qt_agent_tab_is_a_session_scope_as_the_mailbox_view_is():
     """Navigation asks every view it opens to take a load plan, wait for its content and
     retire its presentation; the Qt agent tab answered none of them."""
-    from toad.client.session_scope import SessionScope
-    from toad.client.session_sources import BoundSources
-    from toad.qt.acp_tab import QtAcpSessionView
-    from toad.qt.mailbox_view import QtMailboxView
 
     for view in (QtAcpSessionView, QtMailboxView):
         assert issubclass(view, BoundSources)
@@ -262,16 +323,6 @@ def test_the_qt_agent_tab_is_a_session_scope_as_the_mailbox_view_is():
 
 
 def test_the_qt_thread_views_share_their_column_scope_wave_and_queue_rows():
-    from toad.client.project_view import ProjectView
-    from toad.qt.acp_tab import QtAcpSessionView
-    from toad.qt.agent_surface import QtSurfaceBinding
-    from toad.qt.mailbox_view import QtMailboxView
-    from toad.qt.name_wave import QtClockedWave, QtTabWave
-    from toad.qt.project_panel import QtProjectPanel
-    from toad.qt.queue_ui import QtOpensQueue, QtQueueHint, QtQueueSummary
-    from toad.qt.thread_view import QtThreadView
-    from toad.qt.sidebar_tree import ConversationRow
-    from toad.surface_binding import SurfaceBinding
 
     for member in (
         "_lay_out_thread", "transcript_scope", "shown", "identity_line", "thread_activity", "goal_bar"
@@ -286,24 +337,6 @@ def test_the_qt_thread_views_share_their_column_scope_wave_and_queue_rows():
 
 
 def test_thread_sidebar_panel_family_owns_both_frontends_panels():
-    from toad.client.changes_panel import ChangesPanelView
-    from toad.client.terminal_panel import TerminalPanelView
-    from toad.qt.changes_panel import QtChangesPanel
-    from toad.qt.context_panel import QtContextExplorer
-    from toad.qt.plan_panel import QtPlan
-    from toad.qt.project_panel import QtProjectPanel
-    from toad.qt.terminal_panel import QtTerminalPanel
-    from toad.qt.thread_comms_panel import QtThreadCommsPanel
-    from toad.thread_sidebar_declarations import (
-        ChangesSidebarPanel,
-        CommsSidebarPanel,
-        DmSidebarPanel,
-        TerminalSidebarPanel,
-        ThreadSidebarPanel,
-    )
-    from toad.widgets.changes_panel import ChangesPanel
-    from toad.widgets.session_thread_panels import SessionPanel
-    from toad.widgets.terminal_panel import TerminalPanel
 
     declared = tuple(ThreadSidebarPanel.members_with(ThreadSidebarPanel))
     assert tuple(ThreadSidebarPanel.members_with(DmSidebarPanel)) == (
@@ -331,16 +364,6 @@ def test_animates_arrivals_is_shared_by_both_history_windows():
     from contextlib import nullcontext
     from dataclasses import dataclass
     from ui_theme.clock import AnimationClock
-    from toad.arrivals import (
-        AnimatesArrivals,
-        ArrivalTransition,
-        HeadReveal,
-        ViewportArrival,
-        ViewportArrivalState,
-    )
-    from toad.client.reader_position import TailPosition
-    from toad.qt.history import QtHistoryWindow
-    from toad.widgets.history_anchor import HistoryWindow
 
     for member in (
         "arrive_fragments",
@@ -441,23 +464,6 @@ def test_composer_pool_is_shared_by_both_frontends():
     """Both frontends inherit one semantic composer reuse pool (`WorkspaceComposerPool` on
     `WorkspaceViews`, `RebindableComposer` on `PromptComposer`, `ComposerPoolHost` on
     `DeliveryFailureView` and `QtConversation`)."""
-    from toad.client.composer_pool import (
-        ComposerDraft,
-        ComposerPoolHost,
-        RebindableComposer,
-        WorkspaceComposerPool,
-    )
-    from toad.client.message_files import MessagePromptComposer
-    from toad.client.prompt_composer import PromptComposer
-    from toad.delivery_failure_view import DeliveryFailureView
-    from toad.qt.composer import Composer
-    from toad.qt.conversation import QtConversation
-    from toad.qt.window import ConversationView, QtWorkspaceViews
-    from toad.session_host import WorkspaceViews
-    from toad.widgets.comms_chat import CommsChatView
-    from toad.widgets.conversation import Conversation
-    from toad.widgets.prompt import Prompt
-    from toad.workspace_sessions import WorkspaceSessions
 
     _owned_by(WorkspaceViews, "composer_pool", WorkspaceSessions, QtWorkspaceViews)
     for member in ("on_composer", "flush_composer_applies", "clear_composer_applies", "workspace_composer_pool"):
@@ -470,7 +476,6 @@ def test_composer_pool_is_shared_by_both_frontends():
             QtConversation,
             ConversationView,
         )
-    from toad.client.bus_submission import SubmissionView
     for member in ("apply_compose_access", "submissions_changed"):
         _owned_by(
             SubmissionView,
@@ -576,26 +581,6 @@ def test_gui_and_tui_share_theme_tones_and_resolve_identical_colours() -> None:
     from ui_theme.colour import Rgb, TerminalPalette
     from ui_theme.scheme import scheme_of_palette
 
-    from toad.client.line_blocks import Divider, IncomingRole, OutgoingRole, Span
-    from toad.client.prompt_stack import EditingModeBadge
-    from toad.client.theme_tones import (
-        ChannelAlternateRowToneColour,
-        ChannelRowToneColour,
-        FloatSurfaceTones,
-        ScrollbarTones,
-        SidebarToggleToneColour,
-        TabHoverToneColour,
-        WorkspaceTabTones,
-    )
-    from toad.markdown_links import LinkContext
-    from toad.patch import DiffSettings
-    from toad.qt.lines import QtLineRenderer
-    from toad.qt.prompt_stack import QtEditingModeBadge
-    from toad.qt.sidebar_tree import ChannelEntry, ThreadLine
-    from toad.sidebar_rows import ChannelRowFace, ThreadRowFace
-    from toad.widgets.comms_sidebar import ChannelHeaderRow, ThreadStatusRow
-    from toad.widgets.prompt_controls import EditingModeLabel
-    from toad.workspace_chrome import WorkspaceHeader
 
     # 1. Shared row-tone ownership across Textual and Qt sidebar rows.
     _owned_by(ChannelRowFace, "row_tones", ChannelHeaderRow, ChannelEntry)
@@ -662,10 +647,6 @@ def test_relationship_panel_owns_open_current_and_target_on_both_frontends():
     from pathlib import Path
     from agent_comms.registry.relationship_store import NamedEntry
     from agent_comms.registry.thread_identity import RecordedThreadIncarnation
-    from toad.client.relationship_tree_state import RelationshipPanel
-    from toad.qt.thread_comms_panel import QtThreadCommsPanel
-    from toad.thread_identity import NoThreadIdentity, ThreadIdentity
-    from toad.widgets.thread_comms import ThreadCommsSidebar
 
     for member in ("open_current_relationship", "open_relationship_target"):
         _owned_by(RelationshipPanel, member, QtThreadCommsPanel, ThreadCommsSidebar)

@@ -8,7 +8,12 @@ import gc
 import pytest
 
 from toad import heap as heap_module
+from toad.client.application import ClientApplication
+from toad.client.reader_travel import DirectionalPreparation
+from toad.client.view_binding_protocols import BoundViewHost
 from toad.heap import CollectedByPython, CollectedWhenStill, CollectionWaiting, Heap
+from toad.qt.thread_view import QtThreadView
+from toad.widgets.conversation import Conversation
 
 
 @pytest.fixture
@@ -66,12 +71,7 @@ def test_both_frontends_and_the_shared_reader_tell_the_one_heap():
     """Qt's thread view did not until 2026-11-22: its heap was never frozen after startup."""
     import inspect
 
-    from toad.client.application import ClientApplication
-    from toad.client.reader_travel import DirectionalPreparation
-    from toad.qt.thread_view import QtThreadView
-    from toad.widgets.conversation import Conversation
 
-    from toad.client.view_binding_protocols import BoundViewHost
 
     # One sequence, the shared host's: neither frontend's view can leave the step out.
     for view in (QtThreadView, Conversation):

@@ -9,6 +9,7 @@ import sys
 import psutil
 from agent_comms.execution.child_process import AttachedChild
 from agent_comms.execution.launch_root import LaunchRoot
+from toad.acp.shell_command import ShellCommand
 
 
 def live_members(group: int) -> list[int]:
@@ -23,7 +24,6 @@ def live_members(group: int) -> list[int]:
 
 
 async def test_stopping_an_agent_ends_its_process_group(app_agents, tmp_path):
-    from toad.acp.shell_command import ShellCommand
 
     program = ("import subprocess,sys,time; "
                "child=subprocess.Popen([sys.executable,'-c','import time;time.sleep(60)']); "

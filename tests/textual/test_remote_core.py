@@ -33,10 +33,16 @@ from agent_comms.transport.connector_store import (
 )
 from agent_comms.transport.held_ui_profiles import HeldUiProfiles, OpenableProfile
 from aiohttp import web
+from toad.client.conversation import ChannelConversation
+from toad.target_commands import TargetContext
 from yarl import URL
 
 from toad.client.bus_selection import held_profile_path, hold_ui_profile
-from toad.client.connection import RemoteCoreConnection, RemoteObserving
+from toad.client.connection import (
+    CurrentObservation,
+    RemoteCoreConnection,
+    RemoteObserving,
+)
 from toad.render_processes import RenderProcessPool, capture_submitted
 from toad.widgets.comms_sidebar import CommsSidebar
 from toad.widgets.transcript_lines import TranscriptLinesBatchRenderTask
@@ -211,8 +217,6 @@ async def test_a_remote_core_lists_a_target_menu_and_keeps_its_root_spelling(
         workspace, tmp_path, monkeypatch):
     """The menu captures its source through the connector's observation, not a local route
     selection; and Core's served root is compared as Core spells it, never resolved here."""
-    from toad.client.connection import CurrentObservation
-    from toad.target_commands import TargetContext
 
     workspace.thread("remote-peer", "team")
     with remote_core(workspace, tmp_path, monkeypatch) as connection:
@@ -246,8 +250,6 @@ async def test_a_remote_target_menu_and_reconnect_read_registry_slices_not_the_w
     """Over the connector the whole registry is megabytes; a menu render and a reconnect name
     their targets, so they read those rows. A full read here once kept 3-7 whole-registry
     transfers in flight and froze a remote Toad."""
-    from toad.client.connection import CurrentObservation
-    from toad.target_commands import TargetContext
 
     workspace.thread("remote-peer", "team")
     with remote_core(workspace, tmp_path, monkeypatch) as connection:
@@ -282,7 +284,6 @@ async def test_opening_a_remote_channel_reads_its_declaration_not_the_whole_regi
         workspace, tmp_path, monkeypatch):
     """A channel opening once resolved every member through the whole registry, about 6 s over
     the Funnel, and kept only the channel's name and the viewer's."""
-    from toad.client.conversation import ChannelConversation
 
     workspace.thread("remote-peer", "team")
     with remote_core(workspace, tmp_path, monkeypatch) as connection:

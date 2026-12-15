@@ -3,6 +3,9 @@ import ast
 from collections import defaultdict
 from pathlib import Path
 
+from toad.prompt_actions import AttachFileAction
+from toad.screens.comms import MessageStyleAction
+
 ROOT=Path(__file__).resolve().parents[2]/'src/toad'
 
 
@@ -41,8 +44,6 @@ def test_application_action_caller_deletion():
 
 def test_message_style_and_attach_file_do_not_share_a_key():
     from formbridge.key_declarations import TextEntryMode
-    from toad.prompt_actions import AttachFileAction
-    from toad.screens.comms import MessageStyleAction
     style_keys = set(MessageStyleAction.keys.get(TextEntryMode, ()))
     attach_keys = set(AttachFileAction.keys.get(TextEntryMode, ()))
     assert style_keys and attach_keys, "both actions must declare TextEntryMode keys"

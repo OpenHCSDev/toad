@@ -26,6 +26,8 @@ from toad.client.interactive_dialog import (
 from toad.qt.interactive_dialog import QtInteractiveDialog
 from toad.widgets.interactive_dialog import PromptDialog
 
+_TUI_DESKTOP_QT_ANDROID_ROSTER: tuple[str, ...] = ('TUI', 'Desktop Qt', 'Android')
+
 
 def _sample_elicitation_schema() -> schema.ElicitationSchema:
     return schema.ElicitationSchema(
@@ -103,7 +105,7 @@ def test_dialog_spec_parses_acp_elicitation_questions_and_ask() -> None:
                 "id": "platforms",
                 "question": "Which platforms?",
                 "is_multi_select": True,
-                "options": ["TUI", "Desktop Qt", "Android"],
+                "options": list(_TUI_DESKTOP_QT_ANDROID_ROSTER),
             },
         ],
     })
@@ -112,7 +114,7 @@ def test_dialog_spec_parses_acp_elicitation_questions_and_ask() -> None:
     assert isinstance(parsed.fields[0], SingleSelectDialogField)
     assert isinstance(parsed.fields[1], MultiSelectDialogField)
     assert parsed.fields[0].allow_other is True
-    assert [opt.value for opt in parsed.fields[1].options] == ["TUI", "Desktop Qt", "Android"]
+    assert [opt.value for opt in parsed.fields[1].options] == list(_TUI_DESKTOP_QT_ANDROID_ROSTER)
 
     # Existing Ask lifts into quick single-choice dialog
     ask = Ask("Allow write?", [Answer("Allow once", "allow_once", "allow_once"), Answer("Reject", "reject", "reject_once")])

@@ -3,14 +3,14 @@
 from agent_comms.messaging.read_basis import ChannelConversation
 from formbridge.key_declarations import TextEntryMode
 from support.painted_app import PaintedApp
+from toad.message_rows import IrcMessageStyle, MarkdownMessageStyle
 from toad.screens.comms import MessageStyleAction
+from toad.widgets.comms_chat import CommsChatView
 
 STYLE_KEY = MessageStyleAction.keys[TextEntryMode][0]
 
 
 async def test_partial_viewport_marks_only_painted_text_and_scrolling_marks_the_remaining_messages(workspace):
-    from toad.widgets.comms_chat import CommsChatView
-    from toad.message_rows import IrcMessageStyle, MarkdownMessageStyle
 
     workspace.thread("peer", "team", running=True)
     comms = workspace.comms

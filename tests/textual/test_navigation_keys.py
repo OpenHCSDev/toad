@@ -1,6 +1,7 @@
 """Workspace navigation keys operate original tabs; editors retain typed capitals."""
 
 from toad.settings_schema import SETTINGS
+from toad.sidebar_placement import LeftSidebarEdge
 from toad.widgets.side_bar import ThreadSidebar
 from toad.widgets.channels_sidebar import ChannelsSidebar
 from toad.key_modes import VimInsert
@@ -157,7 +158,6 @@ async def test_sidebar_keys_follow_actual_edges_after_a_pointer_move(workspace):
         field.value = ''
 
         # Use the existing spatial control to move the right bar to the left.
-        from toad.sidebar_placement import LeftSidebarEdge
 
         button = thread.query_one('#sidebar-left', SidebarAction)
         assert await pilot.click(button)

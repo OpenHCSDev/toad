@@ -4,12 +4,18 @@ Each takes the ``TextualUi``. App-layer tests do not use these.
 """
 
 from __future__ import annotations
+from toad.acp.status import ToolCallStatus
 from toad.client.history_state import LiveTranscript, ProvisionalTranscript
 from toad.client.message_file_links import NO_PAGE_FILES
+from toad.navigation_target import NavigationTarget
+from toad.thread_actions import ThreadAction
 from toad.transcript_preparation import LoadedTranscriptPages, SavedTranscript, TranscriptPageRenderTask
+from toad.widgets.comms_sidebar import ChannelGroup, CommsSidebar
 from toad.widgets.project_directory_tree import ProjectDirectoryTree
 from toad.widgets.project_panel import ProjectPanel
+from toad.widgets.session_details import SessionDetails
 from toad.widgets.side_bar import PanelMenu, ThreadSidebar
+from toad.widgets.tool_content import ToolContent
 from toad.widgets.transcript_fragments import TEXTUAL_FRAGMENT_CLASSES
 from toad.widgets.transcript_history import TranscriptHistory
 from toad.render_backend import RenderPreparation
@@ -47,7 +53,6 @@ async def reveal_project_tree(ui):
 
 async def channel_roster(ui, *targets: str):
     """Wait until the channels sidebar lists `targets`, and return the sidebar."""
-    from toad.widgets.comms_sidebar import ChannelGroup, CommsSidebar
 
     def listed():
         sidebar = ui.app.screen.query_one(CommsSidebar)
@@ -60,7 +65,6 @@ async def channel_roster(ui, *targets: str):
 
 async def reveal_session_details(ui, target=None):
     """Expand the session details panel, optionally scrolling `target` into view."""
-    from toad.widgets.session_details import SessionDetails
 
     details = ui.app.screen.query_one(SessionDetails)
     if details.collapsed:
@@ -107,9 +111,6 @@ def text_rows_of(chat, message) -> range | None:
 def request_target_command(app, command, subject) -> None:
     """Invoke a target command (as the sidebar menu would) on `subject`."""
     from agent_comms.messaging.channel_targets import NoChannel
-    from toad.navigation_target import NavigationTarget
-    from toad.thread_actions import ThreadAction
-    from toad.widgets.comms_sidebar import CommsSidebar
 
     context = NavigationTarget.named(subject).menu_context(
         app.screen.query_one(CommsSidebar), channel=NoChannel())
@@ -121,14 +122,12 @@ def request_target_command(app, command, subject) -> None:
 def tool_status(fields: dict):
     """The ToolCallStatus for an ACP tool call written with the protocol's field names."""
     from acp.schema import ToolCall
-    from toad.acp.status import ToolCallStatus
 
     return ToolCallStatus.from_acp(ToolCall.model_validate(fields))
 
 
 async def wait_for_tool_diff(ui, tool):
     """Wait for the shared tool rows to be prepared and drawn."""
-    from toad.widgets.tool_content import ToolContent
 
     content = tool.query_one(ToolContent)
     # Replaced blocks keep their old rows until the render of the new ones lands, so wait for it.

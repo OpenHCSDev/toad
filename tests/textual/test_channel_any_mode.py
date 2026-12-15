@@ -4,6 +4,7 @@ from agent_comms.cli_verbs.channel_activity import ChannelActivityCliCommand
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.ui_model.unread import ExactUnread
 from support.textual_steps import channel_roster
+from toad.widgets.comms_sidebar import ChannelGroup, CommsSidebar
 
 
 ACTION = f"/{ChannelActivityCliCommand.declared_name}"
@@ -14,7 +15,6 @@ def bodies(comms):
 
 
 async def open_menu(ui, sidebar, channel):
-    from toad.widgets.comms_sidebar import ChannelGroup
 
     _, pilot = ui.textual
     group = next(row for row in sidebar.query(ChannelGroup) if row.row.target_name == channel)
@@ -23,7 +23,6 @@ async def open_menu(ui, sidebar, channel):
 
 
 async def test_channel_menu_toggles_member_activity_and_keeps_unpainted_traffic_unread(workspace):
-    from toad.widgets.comms_sidebar import CommsSidebar
 
     workspace.thread("alice", "team")
     workspace.thread("bob", "other")

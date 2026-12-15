@@ -9,6 +9,8 @@ from toad.client.input_decision import InputAccepted
 from toad.client.session_sources import BoundSources
 from toad.client.session_sources import MailboxSources, SessionSources
 from toad.navigation_preparation import ExternalThreadNavigation, ThreadConversationPreparation
+from toad.qt.mailbox_view import QtMailboxView
+from toad.screens.main import MainScreen
 
 
 class HeldSession:
@@ -60,8 +62,6 @@ def test_a_view_gives_its_sources_the_native_threads_load_plan():
 
 
 def test_both_frontends_views_answer_the_bind_hooks_from_the_shared_parent():
-    from toad.qt.mailbox_view import QtMailboxView
-    from toad.screens.main import MainScreen
 
     for view in (MainScreen, QtMailboxView):
         for hook in ("apply_external_mailbox_sources", "apply_native_load_plan"):

@@ -11,6 +11,7 @@ import pytest
 
 from toad.application_lifetime import ApplicationLifetime
 from toad.client.connection import CoordinationAccess
+from toad.client.lost_failures import LostFailures
 from toad.client.tab_identity import TabNotDrawnHere, TabTargetGone
 from toad.session_navigation import Detached, SessionNavigation
 
@@ -88,7 +89,6 @@ async def test_restored_tabs_prepares_entries_concurrently_in_saved_order() -> N
 async def test_restored_tabs_undrawn_tab_does_not_trigger_lost_failures_while_siblings_wait() -> None:
     """A PreviewTab raising TabNotDrawnHere inside gather must not report a LostFailures
     `Task-* failed` while slower sibling tabs are still preparing."""
-    from toad.client.lost_failures import LostFailures
 
     loop = asyncio.get_running_loop()
     lost: list[tuple[object, str]] = []

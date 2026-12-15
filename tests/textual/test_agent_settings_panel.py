@@ -6,13 +6,13 @@ from agent_comms.registry.agent_settings_wire import (
     ChannelSettingsScope,
     ThreadSettingsScope,
 )
+from toad.configured_view import SettingsProperties
+from toad.forms.object_configuration import ObjectValueView
+from toad.widgets.side_bar import PanelMenu
 
 
 async def test_typed_settings_reach_core_on_leaving_the_page(workspace):
     from textual.widgets import Collapsible
-    from toad.configured_view import SettingsProperties
-    from toad.forms.object_configuration import ObjectValueView
-    from toad.widgets.side_bar import PanelMenu
 
     workspace.comms.channels.create_tag('settings')
     peer = workspace.thread('settings-peer')

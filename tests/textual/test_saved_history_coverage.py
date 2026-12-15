@@ -11,6 +11,7 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from support import journals
 
+from toad.transcript_preparation import TranscriptPageRenderTask
 from toad.widgets.transcript_fragments import TEXTUAL_FRAGMENT_CLASSES
 from toad.client.message_file_links import NO_PAGE_FILES
 from toad.screens.main import MainScreen
@@ -81,7 +82,6 @@ async def test_a_live_message_does_not_count_as_saved_history_coverage(workspace
 
 
 async def test_read_receipts_reuse_original_prepared_suppliers(workspace):
-    from toad.transcript_preparation import TranscriptPageRenderTask
 
     async with workspace.app(size=(110, 35)) as ui:
         page, _, _ = await saved_history(workspace, ui)

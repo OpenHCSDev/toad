@@ -11,30 +11,44 @@ from PySide6.QtGui import QBrush, QColor, QGuiApplication, QImage, QKeyEvent, QP
 from PySide6.QtWidgets import QApplication, QPlainTextEdit, QStyleOptionViewItem, QTreeWidget, QTreeWidgetItem, QWidget
 from pyqt_reactive.widgets.shared.list_item_delegate import LAYOUT_ROLE
 from pyqt_reactive.widgets.shared.styled_text_layout import Segment, StyledTextLayout
+from toad.client.application_actions import KeymapAction, SettingsAction
+from toad.client.hints import ContextHint, PrimaryHint
 from toad.client.input_modality import KeyboardInput, TouchInput
 from toad.client.message_files import MessagePromptComposer
 from toad.client.prompt_composer import PromptComposer
 from toad.client.sidebar_filter import SidebarFilter, SidebarSearchField
-from toad.client.theme_tones import InputPlaceholderToneColour, ScrollbarTones, SidebarToggleToneColour
+from toad.client.theme_tones import (
+    FloatToneColour,
+    InputPlaceholderToneColour,
+    ScrollbarTones,
+    SidebarToggleToneColour,
+)
+from toad.hint_labels import FullKeyHintLabels, NextLetterHintLabels
 from toad.key_modes import Standard, VimInsert, VimNormal
+from toad.keymap import KeyInvocationId, Keymap
 from toad.markdown_links import LinkContext
 from toad.message_rows import IrcMessageStyle, MarkdownMessageStyle
 from toad.neovim_hosting import HostsNeovim
 from toad.patch import DiffSettings
 from toad.prompt_actions import PasteClipboardAction
-from toad.qt.action_shortcuts import _qt_sequences
+from toad.qt.action_shortcuts import ActionKeys, _qt_sequences
 from toad.qt.composer import Composer, ComposerEditor, QtMessageComposer
 from toad.qt.disclosure_tree import _scrollbar_qss
+from toad.qt.hints import QtHintOverlay
 from toad.qt.history_delegate import HistoryRowDelegate
+from toad.qt.keymap_screen import QtKeymapScreen
 from toad.qt.lines import QtLineRenderer
 from toad.client.name_wave import PaintedRowTone
 from toad.qt.name_wave import QtSessionTabBar
 from toad.qt.prompt_stack import QtEditingModeBadge
 from toad.qt.side_bar import QtSideBar, QtSideBarToggle
 from toad.qt.sidebar_panel import QtSidebarSearch
+from toad.qt.tap_flash import QtPushButton
+from toad.qt.theme import offered_schemes
 from toad.sidebar_layout import SidebarSurface, SidebarToggleFace
 from toad.sidebar_placement import ChannelsSidebarPlacement
 from toad.terminal_origin import TerminalOrigin
+from toad.widget_actions import OpenContextHintsAction, OpenHintsAction
 from ui_theme.catalog import SCHEMES
 from ui_theme.scheme import BlockCursorBackgroundColour, BlockCursorForegroundColour, PrimaryColour
 
@@ -225,16 +239,6 @@ def test_qt_vimium_hints_polymorphic_dispatch_and_themed_keymap_screen() -> None
     `QtHintTarget`, `QtHintOverlay`) dispatch primary/context hints polymorphically across Qt
     controls, and `QtKeymapScreen` receives real `ActionKeys.focused_invocations()` + theme QSS."""
     from PySide6.QtWidgets import QVBoxLayout
-    from toad.client.application_actions import KeymapAction, SettingsAction
-    from toad.client.hints import ContextHint, PrimaryHint
-    from toad.widget_actions import OpenContextHintsAction, OpenHintsAction
-    from toad.hint_labels import FullKeyHintLabels, NextLetterHintLabels
-    from toad.keymap import KeyInvocationId, Keymap
-    from toad.client.theme_tones import FloatToneColour
-    from toad.qt.action_shortcuts import ActionKeys
-    from toad.qt.hints import QtHintOverlay
-    from toad.qt.keymap_screen import QtKeymapScreen
-    from toad.qt.tap_flash import QtPushButton
     from ui_theme.scheme import BackgroundColour
 
     app = _app()
@@ -313,7 +317,6 @@ def test_qt_vimium_hints_polymorphic_dispatch_and_themed_keymap_screen() -> None
     assert dialog.table.rowCount() >= 2
     dialog.close()
 
-    from toad.qt.theme import offered_schemes
     for scheme_obj in offered_schemes(os.environ).values():
         scheme_renderer = QtLineRenderer(scheme_obj, LinkContext(None, ()), DiffSettings())
         host.renderer = scheme_renderer

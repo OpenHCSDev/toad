@@ -2,11 +2,17 @@
 
 import pytest
 
-from toad.sidebar_placement import HeightSidebarEdge, SidebarEdge, WidthSidebarEdge
-from toad.widgets.side_bar import SideBar
+from toad.sidebar_placement import (
+    HeightSidebarEdge,
+    SidebarEdge,
+    TopSidebarEdge,
+    WidthSidebarEdge,
+)
+from toad.widgets.side_bar import PanelPicker, SideBar
 
 from test_sidebar_layout_policy import side_by_side
 from toad.widgets.sidebar_chrome import SidebarAction
+from toad.widgets.sidebar_viewport import SidebarViewport, ViewportHeader
 
 
 @pytest.mark.parametrize("side", SidebarEdge.members_with(SidebarEdge))
@@ -80,9 +86,6 @@ async def test_panel_headers_follow_their_bar_through_band_swaps(workspace):
     """a-toad's installed run: after a swap in a split top band, each panel header kept the
     other bar's width, stranding its Sort control. Every swap re-measures each header to
     its own scrollport, however the first arrangement after the resize was timed."""
-    from toad.sidebar_placement import TopSidebarEdge
-    from toad.widgets.side_bar import PanelPicker
-    from toad.widgets.sidebar_viewport import SidebarViewport, ViewportHeader
 
     def header_rows(bar):
         """The bar's header rows: ViewportHeader for stacked panels, PanelPicker for the menu."""

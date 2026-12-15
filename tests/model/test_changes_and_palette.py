@@ -19,6 +19,29 @@ from agent_comms.transport.tools.checkout_tools import (
     CommsCheckoutActionTool,
     CommsCheckoutChangesTool,
 )
+from toad.application_actions import ApplicationCommands
+from toad.client.application_actions import (
+    ApplicationAction,
+    ApplicationMenuBranch,
+    CommandPaletteAction,
+    OpenInEditorAction,
+    OpenInFilesAction,
+    OpenInTerminalAction,
+)
+from toad.client.changes_panel import ChangesPanelView
+from toad.client.command_palette import CommandPaletteState, CommandPaletteView
+from toad.client.message_search import MessageSearchView
+from toad.client.model_selection import ThreadModelChoiceView
+from toad.client.terminal_panel import TerminalPanelView
+from toad.qt.changes_panel import QtChangesPanel
+from toad.qt.command_palette import QtCommandPaletteDialog
+from toad.qt.message_search import QtMessageSearchDialog
+from toad.qt.model_selection import QtThreadModelChoiceDialog
+from toad.qt.terminal_panel import QtTerminalPanel
+from toad.screens.message_search import MessageSearchScreen
+from toad.widgets.changes_panel import ChangesPanel
+from toad.widgets.comms_command_dialog import ThreadModelChoiceDialog
+from toad.widgets.terminal_panel import TerminalPanel
 
 
 @pytest.fixture(scope="module")
@@ -52,9 +75,6 @@ class _ImmediatePrep:
 def test_qt_changes_panel_reads_diffs_switches_scope_and_commits_via_core(
     qt_app: QApplication, tmp_path: Path
 ) -> None:
-    from toad.client.changes_panel import ChangesPanelView
-    from toad.qt.changes_panel import QtChangesPanel
-    from toad.widgets.changes_panel import ChangesPanel
 
     assert issubclass(QtChangesPanel, ChangesPanelView)
     assert issubclass(ChangesPanel, ChangesPanelView)
@@ -123,20 +143,6 @@ def test_qt_changes_panel_reads_diffs_switches_scope_and_commits_via_core(
 def test_shared_command_palette_and_open_in_menu_and_model_choice_ancestor(
     qt_app: QApplication,
 ) -> None:
-    from toad.application_actions import ApplicationCommands
-    from toad.client.application_actions import (
-        ApplicationAction,
-        ApplicationMenuBranch,
-        CommandPaletteAction,
-        OpenInEditorAction,
-        OpenInFilesAction,
-        OpenInTerminalAction,
-    )
-    from toad.client.command_palette import CommandPaletteState, CommandPaletteView
-    from toad.client.model_selection import ThreadModelChoiceView
-    from toad.qt.command_palette import QtCommandPaletteDialog
-    from toad.qt.model_selection import QtThreadModelChoiceDialog
-    from toad.widgets.comms_command_dialog import ThreadModelChoiceDialog
 
     # Shared ancestors enforced across Qt and Textual (no parallel copies)
     assert issubclass(QtCommandPaletteDialog, CommandPaletteView)
@@ -196,12 +202,6 @@ def test_shared_message_search_and_terminal_panel_owners(
 ) -> None:
     from agent_comms.messaging.message_search_wire import MessageSearchHit, MessageSearchResult
     from agent_comms.transport.tools.sidebar import CommsSearchMessagesTool
-    from toad.client.message_search import MessageSearchView
-    from toad.client.terminal_panel import TerminalPanelView
-    from toad.qt.message_search import QtMessageSearchDialog
-    from toad.qt.terminal_panel import QtTerminalPanel
-    from toad.screens.message_search import MessageSearchScreen
-    from toad.widgets.terminal_panel import TerminalPanel
 
     assert issubclass(QtMessageSearchDialog, MessageSearchView)
     assert issubclass(MessageSearchScreen, MessageSearchView)

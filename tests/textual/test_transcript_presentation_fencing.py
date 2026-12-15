@@ -10,6 +10,11 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from support.journals import assistant_entry, write_journal
 
+from toad.client.history_state import PreparedReplacementViewportRequest
+from toad.client.prepared_pages import ClosedHistory
+from toad.client.reader_position import LatestPosition
+from toad.settings_schema import SETTINGS
+from toad.transcript_preparation import TranscriptPageRenderTask
 from toad.widgets.transcript_fragments import TEXTUAL_FRAGMENT_CLASSES
 from toad.client.message_file_links import NO_PAGE_FILES
 from toad.transcript_publication import (
@@ -326,7 +331,6 @@ async def test_rewritten_saved_file_replaces_paint_even_when_its_cursor_grew(wor
 async def test_prune_pressure_counts_live_blocks_not_saved_history(workspace, pressure):
     from dataclasses import replace
 
-    from toad.settings_schema import SETTINGS
 
     thread = workspace.thread("pressure-source")
     journal = write_journal(thread.project_path / "pressure.jsonl",
@@ -377,10 +381,6 @@ async def test_closing_the_transcript_mid_application_paints_nothing(workspace):
 async def test_a_closed_history_accepts_a_prepared_replacement_without_a_storage_read(workspace, empty):
     from dataclasses import replace
 
-    from toad.transcript_preparation import TranscriptPageRenderTask
-    from toad.client.prepared_pages import ClosedHistory
-    from toad.client.history_state import PreparedReplacementViewportRequest
-    from toad.client.reader_position import LatestPosition
 
     old = write_journal(workspace.project / "old.jsonl", assistant_entry("OLD_RETAINED_ROWS", id="old"))
     thread = workspace.thread("source")

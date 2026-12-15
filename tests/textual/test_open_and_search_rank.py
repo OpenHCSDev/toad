@@ -5,6 +5,7 @@ from functools import partial
 
 from toad.app import ToadApp
 from toad.launch_opening import LaunchOpening, OpensTarget
+from toad.widgets.comms_sidebar import CommsSidebar
 
 
 def test_open_is_read_from_the_launch_and_removed():
@@ -23,7 +24,6 @@ async def test_launch_opens_the_named_channel(workspace):
 
 
 async def test_search_lists_the_exact_name_first(workspace):
-    from toad.widgets.comms_sidebar import CommsSidebar
 
     for name in ("claude-a", "claude-ab12", "claude-ac34"):  # newest first: claude-a lists last
         workspace.thread(name, "lab", running=True)

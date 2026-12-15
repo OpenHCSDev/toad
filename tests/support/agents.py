@@ -5,19 +5,17 @@ from __future__ import annotations
 import shlex
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, NoAcpSessionId
 from agent_comms.projects.checkouts import Checkout
 
+from toad.acp.agent import Agent
 from toad.app import ToadApp
+from toad.client.agent_schema import AgentDefinition
+from toad.client.local_connection import LocalCoreConnection
 from toad.core.link_context_changed import CoreEvent
 from toad.launch_binding import NoAgent
-
-if TYPE_CHECKING:
-    from toad.acp.agent import Agent
-    from toad.client.agent_schema import AgentDefinition
 
 PEERS = Path(__file__).with_name("peers")
 
@@ -31,7 +29,6 @@ class RecordedEvents(list[CoreEvent]):
 
 def peer(script: str, *, name: str = "Test peer", identity: str = "test-peer"):
     """An agent definition that runs one of the scripted ACP peers in ``support/peers``."""
-    from toad.client.agent_schema import AgentDefinition
 
     return AgentDefinition.decode({
         "name": name, "identity": identity, "short_name": identity, "protocol": "acp",
@@ -41,7 +38,6 @@ def peer(script: str, *, name: str = "Test peer", identity: str = "test-peer"):
 
 def command(*argv: str, name: str = "Test command", identity: str = "test-command"):
     """An agent definition whose process is an arbitrary command (one that exits, hangs, ...)."""
-    from toad.client.agent_schema import AgentDefinition
 
     return AgentDefinition.decode({
         "name": name, "identity": identity, "short_name": identity, "protocol": "acp",
@@ -58,7 +54,6 @@ class AppAgents:
     @classmethod
     def unrun(cls, project: Path, launch_root: LaunchRoot) -> AppAgents:
         """For a test with no app running: agents of an app built on ``project`` and never run."""
-        from toad.client.local_connection import LocalCoreConnection
 
         return cls(ToadApp(agent_binding=NoAgent(), project_dir=Checkout(project),
                            connection=LocalCoreConnection.from_launch(launch_root)))
@@ -72,8 +67,6 @@ class AppAgents:
 
     def detached_agent(self, session_id: str | None = None, *, identity: str = "test-agent") -> Agent:
         """A Toad agent object with no process behind it; the test delivers its updates by hand."""
-        from toad.acp.agent import Agent
-        from toad.client.agent_schema import AgentDefinition
 
         return self.agent(Agent, AgentDefinition(identity, identity, {"*": "true"}), session_id)
 

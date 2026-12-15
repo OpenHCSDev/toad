@@ -13,10 +13,13 @@ from textual import events
 
 from toad.app import ToadApp
 from toad.client.presentation_budget import PresentationBudget
+from toad.client.tab_identity.kinds import MailboxTab
+from toad.screens.main import MainScreen
 from toad.widgets.agent_response import AgentResponse
 from toad.widgets.agent_thought import AgentThought
 from toad.widgets.conversation import Conversation
 from toad.client.history_preparation import OLDER_END
+from toad.widgets.transcript_history import TranscriptHistory
 
 THOUGHTS = ("Preparing branch notice tests", "Parametrizing rename routing tests",
             "Checking ThreadIncarnation lookup", "Checking self-delivery behavior",
@@ -71,9 +74,6 @@ async def test_wheel_up_through_saved_history_never_moves_forward(workspace, siz
     from agent_comms.projects.checkouts import Checkout
     from agent_comms.registry.threads import NativeThread
 
-    from toad.screens.main import MainScreen
-    from toad.client.tab_identity.kinds import MailboxTab
-    from toad.widgets.transcript_history import TranscriptHistory
 
     fixture = Path(__file__).parents[1] / "fixtures" / "laptop_scroll_shape.jsonl.gz"
     journal = workspace.project / "laptop-history.jsonl"
@@ -117,9 +117,6 @@ async def test_wrapped_header_pins_once_its_first_row_leaves_and_matches_the_flo
     from agent_comms.projects.checkouts import Checkout
     from agent_comms.registry.threads import NativeThread
 
-    from toad.screens.main import MainScreen
-    from toad.client.tab_identity.kinds import MailboxTab
-    from toad.widgets.transcript_history import TranscriptHistory
 
     fixture = Path(__file__).parents[1] / "fixtures" / "laptop_scroll_shape.jsonl.gz"
     journal = workspace.project / "laptop-history.jsonl"
@@ -217,9 +214,6 @@ async def test_rows_without_styling_never_move_the_reader_at_phone_width(workspa
     from agent_comms.projects.checkouts import Checkout
     from agent_comms.registry.threads import NativeThread
 
-    from toad.screens.main import MainScreen
-    from toad.client.tab_identity.kinds import MailboxTab
-    from toad.widgets.transcript_history import TranscriptHistory
 
     fixture = Path(__file__).parents[1] / "fixtures" / "laptop_scroll_shape.jsonl.gz"
     journal = workspace.project / "laptop-history.jsonl"

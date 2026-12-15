@@ -1,6 +1,7 @@
 """Textual-facing: the prompt's popups (slash commands, file search, model picker), its cursor and selection
 in wrapped text, and the channel composer's mention list are Textual widgets that paint and take focus."""
 from formbridge.key_declarations import TextEntryMode
+from toad.widgets.model_switcher import FinishSessionSettings, SessionModelEditor
 from toad.widgets.path_search import FuzzyPane, SwitchPathPickerAction, TreePane
 
 from toad.launch_binding import AgentAttached
@@ -193,7 +194,6 @@ async def test_file_search_inserts_a_path_and_follows_picker_focus_resize_and_ca
 
 
 async def test_model_picker_selects_through_the_agent_and_keeps_the_draft(workspace):
-    from toad.widgets.model_switcher import FinishSessionSettings, SessionModelEditor
 
     async with workspace.app(size=(130, 44), binding=AgentAttached(completion_peer())) as ui:
         _app, pilot = ui.textual

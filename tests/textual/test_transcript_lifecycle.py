@@ -14,6 +14,7 @@ from textual.worker import DeadlockError, get_current_worker
 from toad.core.source_events import TranscriptCoverage
 from toad.paths import get_errors
 from toad.client.history_state import DetachedTranscript, LiveTranscript, ProvisionalTranscript
+from toad.widgets.comms_chat import CommsChatView
 
 
 async def test_source_state_follows_mount_commit_worker_retirement_and_removal(workspace):
@@ -99,7 +100,6 @@ async def test_source_state_follows_mount_commit_worker_retirement_and_removal(w
 
 
 async def test_unexpected_source_failure_is_shown_once_and_retires_the_history(workspace):
-    from toad.widgets.comms_chat import CommsChatView
 
     workspace.thread("peer", "one")
     workspace.comms.messaging.send("peer", "#one", "Visible before the failed read")

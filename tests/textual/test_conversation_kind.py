@@ -29,6 +29,7 @@ from toad.navigation_target import ChannelTarget as ChannelRoute
 from toad.navigation_target import DirectTarget, FeedTarget, HistoryTarget
 from toad.client.referenced_core import ReferencedCore
 from toad.client.conversation import CommsViewKey
+from toad.screens.historical_sessions import HistoricalSessions
 from toad.status_thread import NoStatusThread
 from toad.widgets.wire_history import WireFragment
 
@@ -158,7 +159,6 @@ def test_recreated_name_cannot_resolve_the_retired_dm(copied_conversations):
 
 
 def test_history_picker_and_channel_status_use_the_same_declared_value(copied_conversations):
-    from toad.screens.historical_sessions import HistoricalSessions
 
     comms, viewer = copied_conversations
     references = comms.views.viewer_snapshot(Checkout(comms.root.parent)).references
