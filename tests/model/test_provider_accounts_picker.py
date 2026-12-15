@@ -207,3 +207,33 @@ def test_provider_login_terminal_view_reconstructs_wrapped_oauth_url() -> None:
 
     asyncio.run(_feed())
     assert view.latest_url() == long_url
+
+
+def test_picking_account_uses_account_labels_and_hides_unauthenticated() -> None:
+    from agent_comms.execution.provider_account import AccountLabel
+
+    cli = CliModels(
+        name="Antigravity",
+        listing=ListedModels(models=()),
+        login=("agy", "acp", "--login"),
+        provider="antigravity",
+        accounts=(DEFAULT_PROVIDER_ACCOUNT,),
+        account_labels=(AccountLabel(DEFAULT_PROVIDER_ACCOUNT, "tristan@example.com"),),
+    )
+    step = PickingAccount(cli)
+    names = [choice.name for choice in step.choices(None)]  # type: ignore[arg-type]
+    assert "Sign in: tristan@example.com" in names
+    assert "Sign out: tristan@example.com" in names
+    assert "Sign in: default" not in names
+
+    empty_cli = CliModels(
+        name="Antigravity",
+        listing=ListedModels(models=()),
+        login=("agy", "acp", "--login"),
+        provider="antigravity",
+        accounts=(),
+    )
+    empty_step = PickingAccount(empty_cli)
+    empty_names = [choice.name for choice in empty_step.choices(None)]  # type: ignore[arg-type]
+    assert empty_names == ["+ Add new account…"]
+    assert empty_step._next_account_name("") == DEFAULT_PROVIDER_ACCOUNT
