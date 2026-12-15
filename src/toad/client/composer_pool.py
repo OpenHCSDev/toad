@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Any
 
 
@@ -95,19 +96,22 @@ class RebindableComposer:
         self.after_rebind_conversation()
 
 
+type ComposerApply = Callable[[Any], None]
+
+
+class ComposerEdit:
+    """A distinct queue position for one edit, even when two edits use the same callback."""
+
+
 class ComposerPoolHost:
     """Shared mixin for conversation views whose composer may be deferred or lent to another
     active tab (`QtConversation` on Qt; `DeliveryFailureView` / `Conversation` on Textual)."""
 
     composer_placeholder: str = ""
 
-    @property
-    def _pending_composer_applies(self) -> dict[str, Callable[[Any], None]]:
-        existing = self.__dict__.get("_composer_applies")
-        if existing is None:
-            existing = {}
-            self.__dict__["_composer_applies"] = existing
-        return existing
+    @cached_property
+    def _pending_composer_applies(self) -> dict[str | ComposerEdit, ComposerApply]:
+        return {}
 
     @property
     def active_composer(self) -> Any | None:
@@ -123,7 +127,18 @@ class ComposerPoolHost:
         views = self.workspace_views()
         return None if views is None else views.composer_pool
 
-    def on_composer(self, kind: str, apply: Callable[[Any], None]) -> None:
+    def submissions_changed(self) -> None:
+        """The pending sends changed: the composer redraws what is submitting."""
+        self.on_composer("queue", lambda composer: composer.sync_queue())
+
+    def restore_composer_draft(self, text: str) -> None:
+        self.edit_composer(lambda composer: composer.restore_draft(text))
+
+    def edit_composer(self, apply: ComposerApply) -> None:
+        """Every edit needs its own place in arrival order, even while another tab has the editor."""
+        self.on_composer(ComposerEdit(), apply)
+
+    def on_composer(self, kind: str | ComposerEdit, apply: ComposerApply) -> None:
         """Tell the composer something: now while this view holds it, else when it attaches,
         keeping only the latest of each `kind` (label, status, mentions, commands, queue)."""
         composer = self.active_composer
@@ -134,19 +149,14 @@ class ComposerPoolHost:
 
     def flush_composer_applies(self, composer: Any) -> None:
         """Replay every queued `on_composer` update onto `composer` once attached."""
-        applies = self.__dict__.get("_composer_applies")
-        if not applies:
-            return
-        queued = dict(applies)
-        applies.clear()
-        for apply in queued.values():
+        queued = tuple(self._pending_composer_applies.values())
+        self.clear_composer_applies()
+        for apply in queued:
             apply(composer)
 
     def clear_composer_applies(self) -> None:
         """Discard queued updates when the view closes."""
-        applies = self.__dict__.get("_composer_applies")
-        if applies is not None:
-            applies.clear()
+        self._pending_composer_applies.clear()
 
     def release_pooled_composer(self, composer: RebindableComposer) -> ComposerDraft:
         """Detach `composer` from this view without destroying it and return its saved draft."""
@@ -198,14 +208,9 @@ class WorkspaceComposerPool:
         previous holder (capturing that holder's `ComposerDraft`), rebind it to `host`
         with `host`'s saved draft, and return `(composer, True)` without rebuilding.
         """
-        composer = self._composers.get(kind)
-        if composer is not None and not composer.pool_alive():
-            self._composers.pop(kind, None)
-            self._holders.pop(kind, None)
-            composer = None
-
-        if composer is not None:
-            previous = self._holders.get(kind)
+        if self.has(kind):
+            composer = self._composers[kind]
+            previous = self.current_holder(kind)
             if previous is host:
                 return composer, True
             if previous is not None:
@@ -217,9 +222,7 @@ class WorkspaceComposerPool:
             return composer, True
 
         composer = build()
-        self._composers[kind] = composer
-        self._holders[kind] = host
-        self.misses += 1
+        self.register(kind, host, composer)
         return composer, False
 
     def release(self, host: ComposerPoolHost, *, keep_draft: bool = False) -> None:

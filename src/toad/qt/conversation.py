@@ -263,7 +263,7 @@ class QtConversation(
 
     def reserve_composer(self, layout: QBoxLayout, build: Callable[[], Composer],
                          mounted: Callable[[Composer], None], *,
-                         kind: type[Composer] | None = None) -> None:
+                         kind: type[Composer]) -> None:
         """The composer's place in `layout`, held by a placeholder as tall as this kind's
         composer last was. The first tab of a kind builds its composer just after the history
         first paints (keeping `QPlainTextEdit` out of Android's first-frame EGL setup); every
@@ -282,7 +282,7 @@ class QtConversation(
             return
         _, _, _, _, kind = self._composer_reserved
         pool = self.workspace_composer_pool()
-        if kind is not None and pool is not None and pool.has(kind):
+        if pool is not None and pool.has(kind):
             self.mount_composer()
 
     def estimated_composer_height(self) -> int:
@@ -292,10 +292,10 @@ class QtConversation(
         return (line + 24) + (line + UiGap.tight)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # type: ignore[override]
-        if (event.type() == QEvent.Type.Paint and self._composer_reserved is not None
-                and watched is self.messages.viewport()):
-            watched.removeEventFilter(self)
-            QTimer.singleShot(0, self.mount_composer)
+        if event.type() == QEvent.Type.Paint and self._composer_reserved is not None:
+            if watched is self.messages.viewport():
+                watched.removeEventFilter(self)
+                QTimer.singleShot(0, self.mount_composer)
         return super().eventFilter(watched, event)
 
     def _messages_actively_scrolling(self) -> bool:
@@ -316,7 +316,7 @@ class QtConversation(
         self.messages.viewport().removeEventFilter(self)
         pool = self.workspace_composer_pool()
         try:
-            if kind is not None and pool is not None:
+            if pool is not None:
                 composer, reused = pool.acquire(kind, self, build)
             else:
                 composer, reused = build(), False
@@ -347,17 +347,15 @@ class QtConversation(
         composer.editor.clearFocus()
         draft = composer.capture_composer_draft()
         spec = self._composer_slot_spec
-        if spec is not None and shiboken6.isValid(self) and shiboken6.isValid(composer):
-            layout, build, mounted, kind = spec
-            placeholder = ComposerPlaceholder(
-                self, self.composer_heights.get(type(self), self.estimated_composer_height()))
+        if shiboken6.isValid(composer):
             composer.hide()
-            layout.replaceWidget(composer, placeholder)
-            composer.setParent(self.app)
-            self._composer_reserved = (layout, placeholder, build, mounted, kind)
-            self.messages.viewport().installEventFilter(self)
-        elif shiboken6.isValid(composer):
-            composer.hide()
+            if spec is not None and shiboken6.isValid(self):
+                layout, build, mounted, kind = spec
+                placeholder = ComposerPlaceholder(
+                    self, self.composer_heights.get(type(self), self.estimated_composer_height()))
+                layout.replaceWidget(composer, placeholder)
+                self._composer_reserved = (layout, placeholder, build, mounted, kind)
+                self.messages.viewport().installEventFilter(self)
             composer.setParent(self.app)
         self.composer = None
         return draft
@@ -547,12 +545,8 @@ class QtConversation(
             QtUserInputBlock(self.messages, started.text, claim=StartedInputClaim(started))
         )
 
-    def restore_composer_draft(self, text: str) -> None:
-        self.on_composer("draft", lambda composer: composer.restore_draft(text))
-
     def coordination_synced(self) -> None:
         self.sync_status()
-        self.on_composer("queue", lambda composer: composer.sync_queue())
 
     async def present_turn_cancelled(self, feedback: str) -> None:
         await self.present_help_note(f"## Turn cancelled\n\n{feedback}")
@@ -676,11 +670,6 @@ class QtConversation(
 
     def block_prompt_text(self) -> str:
         return self.block_clipboard_text()
-
-    def append_to_prompt(self, text: str) -> None:
-        """Into the composer where its cursor is; a composer not built yet takes it at its
-        mount (`on_composer`)."""
-        self.on_composer("block text", partial(self.type_in_composer, text))
 
     @staticmethod
     def type_in_composer(text: str, composer: Composer) -> None:

@@ -1045,11 +1045,10 @@ class Conversation(
 
     @on(Terminal.LongRunning)
     def on_terminal_long_running(self, event: Terminal.LongRunning) -> None:
-        if (
-            not event.terminal.is_finalized
-            and not event.terminal.has_focus
-            and not event.terminal.state.buffer.is_blank
-        ):
+        terminal = event.terminal
+        if not terminal.allow_focus() or terminal.has_focus:
+            return
+        if not terminal.state.buffer.is_blank:
             self.feedback.flash("Press [b]ctrl+f[/b] to focus command", style="default")
 
     @on(Terminal.AlternateScreenChanged)
@@ -1127,6 +1126,10 @@ class Conversation(
         message.stop()
         self.provider_login()
 
+    @property
+    def has_turn_work(self) -> bool:
+        return self.turn_busy or bool(self.submissions.queued_inputs)
+
     @work(group="provider-login", exclusive=True)
     async def provider_login(self) -> None:
         agent = self.agent_binding
@@ -1165,11 +1168,7 @@ class Conversation(
                 )
                 if code != 0:
                     return
-                while (
-                    self.turns.owner.busy
-                    or self.submissions.queue_projection.items
-                    or agent.presentation.prompt_in_flight
-                ):
+                while self.has_turn_work or agent.presentation.prompt_in_flight:
                     await asyncio.sleep(0.1)
                 self.prompt.disabled = True
                 async def prepare_login():
@@ -1307,12 +1306,8 @@ class Conversation(
         await self.post(UserInput(started.text, claim=StartedInputClaim(started),
                                   headers=(self.thread_identity.speaker().input(time()),)))
 
-    def restore_composer_draft(self, text: str) -> None:
-        self.prompt.restore_draft(text)
-
     def coordination_synced(self) -> None:
-        self.prompt.sync_session()
-        self.prompt.sync_queue()
+        self.on_composer("session", lambda prompt: prompt.sync_session())
 
     async def present_turn_cancelled(self, feedback: str) -> None:
         await self.post(StopReasonNote(f"## Turn cancelled\n\n{feedback}"))
@@ -1330,11 +1325,8 @@ class Conversation(
 
     @handles(core_events.Plan)
     async def on_acp_plan(self, event: core_events.Plan) -> None:
-        if (
-            self._active_plan is not None
-            and self.contents.children
-            and self.contents.children[-1] is self._active_plan
-        ):
+        last = next(reversed(self.contents.children), None)
+        if self._active_plan is last and self._active_plan is not None:
             self._active_plan.entries = event.entries
         else:
             plan = ConversationPlan(event.entries)
@@ -1533,20 +1525,20 @@ class Conversation(
             dismiss_history=self.delivery_observation.dismiss_history,
         )
         # A modal remains a view of the same backend snapshot, including later starts.
-        details.delivery = self.input_delivery
+        def update_delivery(state) -> None:
+            details.delivery = state
+
+        def update_overview(value: str) -> None:
+            details.overview_text = value
+
+        update_delivery(self.input_delivery)
         shown = tuple(self.query(OperationalSessionDetails))
         for session_details in shown:
-            details.overview_text = session_details.overview_text
+            update_overview(session_details.overview_text)
         self.app.push_screen(details)
-        details.watch(
-            self, "input_delivery", lambda state: setattr(details, "delivery", state)
-        )
+        details.watch(self, "input_delivery", update_delivery)
         for session_details in shown:
-            details.watch(
-                session_details,
-                "overview_text",
-                lambda value: setattr(details, "overview_text", value),
-            )
+            details.watch(session_details, "overview_text", update_overview)
 
     @handles(input_events.GoalControlActivated)
     async def on_goal_control(self, event: input_events.GoalControlActivated, message: CoreEventMessage) -> None:
@@ -1808,8 +1800,8 @@ class Conversation(
     def block_prompt_text(self) -> str:
         return self.navigation.cursor.get_prompt_text()
 
-    def append_to_prompt(self, text: str) -> None:
-        self.prompt.append(text)
+    def type_in_composer(self, text: str, prompt: Prompt) -> None:
+        prompt.append(text)
         self.focus_prompt()
 
     def maximize_block(self) -> None:
@@ -1850,12 +1842,9 @@ class Conversation(
     ) -> None:
         # A later prompt, tab or source event may already have moved the cursor
         # off this block.
-        if (
-            self.is_attached
-            and not self.is_leaving
-            and self.is_current_session
-            and self.navigation.cursor is cursor
-        ):
+        if not self.is_attached or self.is_leaving:
+            return
+        if self.is_current_session and self.navigation.cursor is cursor:
             show(cursor)
             self.cursor.refresh()
             self.refresh_bindings()

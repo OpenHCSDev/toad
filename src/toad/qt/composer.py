@@ -1052,8 +1052,6 @@ class DraftComposer(InputBox, MentionEditor, DismissibleContract, QWidget, metac
         )
         return max(1, min(self._viewport_window.contentsRect().height(), viewport.height() - covered))
 
-    _fit_height_pending: bool = False
-
     @Slot()
     def _schedule_fit_height(self) -> None:
         """Defer editor resize off QAndroidInputContext::runOnQtThread() and top-level resize.
@@ -1065,13 +1063,17 @@ class DraftComposer(InputBox, MentionEditor, DismissibleContract, QWidget, metac
         coalesced zero-delay tick on `self` lets the IME hook unwind first and skips
         destroyed composers.
         """
-        if not self._fit_height_pending:
-            self._fit_height_pending = True
+        if not self._fit_height_timer.isActive():
             self._fit_height_timer.start()
 
     def _run_scheduled_fit_height(self) -> None:
-        self._fit_height_pending = False
-        self.fit_height()
+        # A parked editor can outlive its last tab. Never measure that old host.
+        if self.isVisible():
+            self.fit_height()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._schedule_fit_height()
 
     def moveEvent(self, event) -> None:  # type: ignore[override]
         super().moveEvent(event)

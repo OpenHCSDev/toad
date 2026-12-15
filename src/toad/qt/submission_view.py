@@ -10,9 +10,6 @@ from toad.client.bus_submission import ConversationSubmission, SubmissionView
 
 
 class QtSubmissionView(SubmissionView):
-    def show_send_failure(self, text: str) -> None:
-        self.composer.show_failure(text)
-
     def draws_user_message(self, reference) -> bool:
         return self.message_history.draws(reference)
 

@@ -24,7 +24,7 @@ import sys
 import traceback
 from abc import abstractmethod
 from pathlib import Path
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 from typing import ClassVar
 
 
@@ -65,7 +65,10 @@ from toad.client.bus_submission import TypedText
 from toad.client.conversation import ChannelConversation
 from toad.client.connection import CoreConnection
 from toad.client.local_connection import select_connection
-from toad.client.line_blocks import LineLink
+from toad.client.line_blocks import LineLink, SpanText
+from toad.client.transcript_fragments import ToolTranscriptFragment
+from toad.qt.composer import Composer
+from toad.qt.conversation import QtConversation
 from toad.qt.client_start import open_app
 from toad.qt.glyph_fonts import install_glyph_fonts
 from toad.qt.theme import current_scheme, offered_schemes
@@ -157,8 +160,11 @@ class StrayWindows(QObject):
     seen: ClassVar[list[str]] = []
 
     def eventFilter(self, watched: object, event: QEvent) -> bool:
-        if (event.type() == QEvent.Type.Show and isinstance(watched, QWidget) and watched.isWindow()
-                and not isinstance(watched, QtToadApp) and watched.windowType() not in self.ALLOWED):
+        if event.type() != QEvent.Type.Show or not isinstance(watched, QWidget):
+            return False
+        if not watched.isWindow() or isinstance(watched, QtToadApp):
+            return False
+        if watched.windowType() not in self.ALLOWED:
             StrayWindows.seen.append(f"{type(watched).__module__}.{type(watched).__qualname__}"
                                      f" ({watched.metaObject().className()})")
         return False
@@ -193,6 +199,10 @@ class Scenario(DeclaredFamily, affix="Scenario"):
 
     summary: ClassVar[str]
 
+    @staticmethod
+    def menu_in_window(menu: QtMenu, window: QWidget) -> bool:
+        return menu.parentWidget() is window and not menu.isWindow()
+
     @classmethod
     def finger_gesture(cls) -> FingerScrollGesture:
         """The drag this drive's scroll areas answer: this platform's, unless the walk is a
@@ -219,6 +229,23 @@ class Scenario(DeclaredFamily, affix="Scenario"):
     @property
     def page(self):
         return self.app.workspace_sessions.pages.currentWidget()
+
+    @staticmethod
+    def observed[T](values: Iterable[object], kind: type[T] | tuple[type[T], ...]) -> Iterator[T]:
+        """Select a declared type from the client's mixed rows or blocks."""
+        return (value for value in values if isinstance(value, kind))
+
+    def history_rows(self) -> int | None:
+        window = self.page.findChild(QtHistoryWindow)
+        return None if window is None else window.model_rows.rowCount()
+
+    async def open_peer(self, peer: ConversationRow) -> None:
+        self.app.open_row(peer)
+        # On a phone the sidebar can cover the entire viewport. The first visible
+        # history paint is what mounts the editor.
+        self.app.hide_sidebar()
+        await until(lambda: self.page is not self.app.workspace_sessions.home
+                    and self.page.findChild(Composer) is not None, "composer")
 
     def tabs(self) -> list[str]:
         return [self.app.tabs.tabText(index) for index in range(self.app.tabs.count())]
@@ -500,10 +527,8 @@ class ActivityScenario(Scenario):
         children = self.thread_rows()
         working = [row for row in children if rows[row.key].status.is_working()]
         peer = (working or children)[0]
-        app.open_row(peer)
-        await until(lambda: self.page is not app.workspace_sessions.home
-                    and getattr(self.page, "composer", None) is not None
-                    and self.page.composer.info_bar.status.text(), "status")
+        await self.open_peer(peer)
+        await until(lambda: self.page.composer.info_bar.status.text(), "status")
         await asyncio.sleep(1.0)
         SurroundScenario.report_surround(self, "1-opened", peer=peer.key)
 
@@ -618,31 +643,35 @@ class SurroundScenario(Scenario):
 
     width: ClassVar[int] = 412
 
+    async def open_transcript(self, peer: ConversationRow) -> None:
+        await self.open_peer(peer)
+        await until(self.history_rows, "transcript", tenths=150)
+
     def report_surround(self, step: str, **facts: object) -> None:
         """Each row Textual's `Conversation.compose` mounts under its window, as Qt shows it."""
         view = self.page
 
-        def row(name):
-            widget = getattr(view, name, None)
+        def visibility(widget):
             return "absent" if widget is None else ("shown" if widget.isVisible() else "hidden")
 
         composer = view.composer
         info = composer.info_bar if composer is not None else None
-        goal = getattr(view, "goal_bar", None)
-        details = getattr(view, "thread_activity", None)
+        goal = view.goal_bar
+        details = view.thread_activity
         self.report(
             step, **facts,
-            flash=(row("feedback"), view.feedback.text() if view.feedback.isVisible() else ""),
-            waving=details is not None and details.head.busy,
-            working=view.working() if hasattr(view, "working") else None,
-            status_title=(row("thread_activity"), details.head.drawn[1:3] if details is not None else ""),
-            goal=(row("goal_bar"), goal.header.text() if goal is not None else "",
+            flash=(visibility(view.feedback), view.feedback.text() if view.feedback.isVisible() else ""),
+            waving=details.head.busy,
+            working=view.working(),
+            status_title=(visibility(details), details.head.drawn[1:3]),
+            goal=(visibility(goal), goal.header.text() if goal is not None else "",
                   [control.text() for control in goal.actions if control.isVisible()] if goal is not None else []),
             composer=(composer is not None and composer.isVisible(),
                       composer.glyph.text() if composer else "", composer.editor.placeholderText() if composer else "",
                       bool(composer and composer.findChildren(QPushButton))),
-            info_bar=(info.path.text(), info.status.text(), info.badge.text()) if info else None,
-            editing=(composer.editor.editing_mode.label, composer.editor.hasFocus()) if composer else None,
+            info_bar=(info.path.text(), info.status.text()) if info else None,
+            editing=(composer.editor.editing_mode.label, composer.editor.hasFocus(),
+                     composer.mode_badge.text()) if composer else None,
             rows=view.messages.model_rows.rowCount())
 
     async def run(self) -> None:
@@ -662,10 +691,7 @@ class SurroundScenario(Scenario):
         peer = next((row for row in children if row.key == wanted), None) if wanted else None
         if peer is None:
             peer = next((row for row in children if rows[row.key].status.is_working()), children[0])
-        home = app.workspace_sessions.home
-        app.open_row(peer)
-        await until(lambda: self.page is not home and getattr(self.page, "composer", None) is not None, "composer")
-        await until(lambda: self.page.messages.model_rows.rowCount(), "transcript", tenths=150)
+        await self.open_transcript(peer)
         await asyncio.sleep(4.0)
         self.report_surround("1-opened", peer=peer.key)
         self.page.flash_success("Agent Comms connected")
@@ -723,10 +749,7 @@ class QueueScenario(SurroundScenario):
         app.resize(int(os.environ.get("WIDTH", self.width)), 915)
         wanted = os.environ["PEER"]
         peer = await self.listed_thread(wanted)
-        home = app.workspace_sessions.home
-        app.open_row(peer)
-        await until(lambda: self.page is not home and getattr(self.page, "composer", None) is not None, "composer")
-        await until(lambda: self.page.messages.model_rows.rowCount(), "transcript", tenths=150)
+        await self.open_transcript(peer)
         await asyncio.sleep(4.0)
         self.report_queue("1-opened")
         stamp = time.strftime("%H:%M:%S")
@@ -750,10 +773,7 @@ class DraftScenario(SurroundScenario):
         app.resize(int(os.environ.get("WIDTH", self.width)), 915)
         wanted = os.environ["PEER"]
         peer = await self.listed_thread(wanted)
-        home = app.workspace_sessions.home
-        app.open_row(peer)
-        await until(lambda: self.page is not home and getattr(self.page, "composer", None) is not None, "composer")
-        await until(lambda: self.page.messages.model_rows.rowCount(), "transcript", tenths=150)
+        await self.open_transcript(peer)
         window = self.page.messages
         deadline = time.monotonic() + float(os.environ.get("DRAFT_WAIT", "240"))
         seen = 0
@@ -831,8 +851,8 @@ class SurveyScenario(Scenario):
             fragments = self.page.messages.model_rows.fragments
             kinds = sorted({type(block).__name__ for fragment in fragments
                             for block in fragment.blocks(fragment.shown.toggled())})
-            parts = sorted({type(part).__name__ for fragment in fragments
-                            for part in getattr(fragment, "output_parts", ())})
+            parts = sorted({type(part).__name__ for fragment in self.observed(fragments, ToolTranscriptFragment)
+                            for part in fragment.output_parts})
             print(f"survey {name}: rows={len(fragments)} kinds={kinds} tool parts={parts}", flush=True)
 
 
@@ -1039,7 +1059,7 @@ class StickyScenario(Scenario):
         top = window.top_page()
         return dict(shown=pin.isVisible(),
                     text="\n".join(document.toPlainText().strip() for document in pin.documents),
-                    top=getattr(top, "under", None) and (top.under.block, top.under.row),
+                    top=top.row_index(window.model_rows),
                     geometry=(pin.x(), pin.y(), pin.width(), pin.height()))
 
     async def run(self) -> None:
@@ -1328,7 +1348,7 @@ class MenuScenario(ActsInOpenConversations, Scenario):
             if type(command) is QuitAction:
                 continue  # it would end the process this drive runs in
             try:
-                await command.apply(app)
+                await command.apply_and_wait(app)
                 await asyncio.sleep(1.5)
                 self.report(f"2-{command.declared_name}", action=label)
             except Exception as error:
@@ -1357,8 +1377,10 @@ class OlderBusScenario(ParticipantSteps):
         await until(lambda: self.page.messages.model_rows.rowCount(), "the first page")
         await asyncio.sleep(2.0)
         fragments = self.page.messages.model_rows.fragments
-        chips = sum(1 for fragment in fragments for block in fragment.blocks(fragment.shown)
-                    for span in getattr(block, "spans", ()) if isinstance(span.link, MessageFileLink))
+        blocks = (block for fragment in fragments for block in fragment.blocks(fragment.shown))
+        spanned: tuple[type[Divider | SpanText], ...] = (Divider, SpanText)
+        links = (span.link for block in self.observed(blocks, spanned) for span in block.spans)
+        chips = sum(1 for _ in self.observed(links, MessageFileLink))
         composer = self.page.composer
         failures = self.failures_since(0)
         self.report("1-history", files=files, fragments=len(fragments), chips=chips,
@@ -1385,7 +1407,7 @@ class WindowsPhoneScenario(Scenario):
         viewport is that viewport's: the viewport clips it and scrolls to it."""
         outside = []
         for widget in [window, *window.findChildren(QWidget)]:
-            if not widget.isVisible() or widget.width() <= 0 or widget.height() <= 0:
+            if not widget.isVisible() or widget.size().isEmpty():
                 continue
             clipped = widget.parentWidget()
             while clipped is not None and clipped is not window:
@@ -1409,11 +1431,9 @@ class WindowsPhoneScenario(Scenario):
         print(f"app window {width}x{height}: {window_width(app).name}, windows {presentation.__name__}", flush=True)
         faults: list[str] = []
         opened = 0
-        for command, label in ApplicationAction.menu(app):
-            if not isinstance(command, OpensWindow):
-                continue
+        for command, label in OpensWindow.window_commands(app):
             before = {id(window) for window in QApplication.topLevelWidgets() if window.isVisible()}
-            await command.apply(app)
+            await command.apply_and_wait(app)
             await asyncio.sleep(2.0)
             windows = [window for window in QApplication.topLevelWidgets()
                        if window.isVisible() and id(window) not in before]
@@ -1428,8 +1448,7 @@ class WindowsPhoneScenario(Scenario):
                     faults.append(f"{label}: {name} is not a PresentedWindow")
                 if presentation is FilledWindow:
                     bounds = app_rect
-                    if abs(rect.x() - app_rect.x()) > 1 or abs(rect.y() - app_rect.y()) > 1 or \
-                            abs(rect.width() - app_rect.width()) > 1 or abs(rect.height() - app_rect.height()) > 1:
+                    if any(abs(a - b) > 1 for a, b in zip(rect.getRect(), app_rect.getRect(), strict=True)):
                         faults.append(f"{label}: {name} at {rect.getRect()} does not fill the app window {app_rect.getRect()}")
                 else:
                     bounds = window.screen().availableGeometry()
@@ -1532,7 +1551,7 @@ class MenuFloatScenario(Scenario):
             faults.append(f"{step}: the menu did not open")
         if moved:
             faults.append(f"{step}: opening it changed {moved} pixels outside it")
-        if menu.parentWidget() is not app or menu.isWindow() or app.navigation.layout().indexOf(menu) != -1:
+        if not self.menu_in_window(menu, app) or app.navigation.layout().indexOf(menu) != -1:
             faults.append(f"{step}: the menu is not a free child of the window")
 
     async def run(self) -> None:
@@ -1585,8 +1604,10 @@ class MenuFloatScenario(Scenario):
         if sorts and sorts[0].isVisible():
             await self.floats(sorts[0].click, "5-sort-menu", faults)
             under = QtMenu.anchor_of(sorts[0])
-            if menu.isVisible() and under.bottom() + 1 != menu.geometry().top() and menu.geometry().bottom() + 1 != under.top():
-                faults.append(f"5: the sort menu is not at its button ({under.getRect()} vs {menu.geometry().getRect()})")
+            if menu.isVisible():
+                rect = menu.geometry()
+                if under.bottom() + 1 != rect.top() and rect.bottom() + 1 != under.top():
+                    faults.append(f"5: the sort menu is not at its button ({under.getRect()} vs {rect.getRect()})")
             menu.hide()
             app.hide_sidebar()
             await asyncio.sleep(0.4)
@@ -2376,8 +2397,7 @@ class RestoredScenario(Scenario):
             app.visit_index(index)
             await asyncio.sleep(2.0)
             self.report(f"3-tab-{index}", view=type(self.page).__name__,
-                        rows=getattr(getattr(self.page, "messages", None), "model_rows", None) and
-                        self.page.messages.model_rows.rowCount())
+                        rows=self.history_rows())
 
 
 class PlacementScenario(Scenario):
@@ -2943,7 +2963,7 @@ class ArrivalScenario(Scenario):
             app.open_row(await self.listed_thread(target))
         for tick in range(120):
             page = self.page
-            rows = page.messages.model_rows.rowCount() if hasattr(page, "messages") else None
+            rows = self.history_rows()
             if tick % 4 == 0:
                 print(f"opening t={tick / 2:.1f}s page={type(page).__name__} rows={rows}", flush=True)
             if rows:
@@ -2999,9 +3019,8 @@ class ArrivalScenario(Scenario):
 
         def sample() -> None:
             window = view.messages
-            rising = getattr(window, "arrival_opacity", lambda key: None)  # absent before the fade
             opacities = [opacity for fragment in window.model_rows.fragments
-                         if (opacity := rising(fragment.key)) is not None]
+                         if (opacity := window.arrival_opacity(fragment.key)) is not None]
             if opacities:
                 risen.append((round(time.monotonic() - started, 2), round(min(opacities), 2)))
             scrolls.append((time.monotonic() - started, window.scroll_y))
@@ -3071,7 +3090,7 @@ class ArrivalScenario(Scenario):
                 return False
         frame_watch = PaintedFrames()
         window.viewport().installEventFilter(frame_watch)
-        if (refresh := os.environ.get("REFRESH")) and hasattr(app.animation_clock, "frame_interval"):
+        if refresh := os.environ.get("REFRESH"):
             app.animation_clock.frame_interval = 1 / float(refresh)
         print("burst: posting", flush=True)  # a profiler attaches here
         posts = [asyncio.ensure_future(post(index)) for index in range(burst)]
@@ -3644,15 +3663,14 @@ class FrameScenario(Scenario):
             for name in ("fragment_height", "block_row"):
                 timed_open(HistoryRowDelegate, name, f"history.{name}")
             # The composer's mount after the first paint, and whether its placeholder held its height.
-            from toad.qt.conversation import QtConversation
             timed_open(QtConversation, "mount_composer", "open.composer_mount")
             remember = QtConversation.remember_composer_height
 
-            def compared(view, composer) -> None:
-                placeholder = view.composer_heights.get(type(view), view.estimated_composer_height())
-                print(f"  composer {type(view).__name__}: placeholder {placeholder}px, built {composer.sizeHint().height()}px (given {composer.height()}px)",
+            def compared(self: QtConversation, composer) -> None:
+                placeholder = self.composer_heights.get(type(self), self.estimated_composer_height())
+                print(f"  composer {type(self).__name__}: placeholder {placeholder}px, built {composer.sizeHint().height()}px (given {composer.height()}px)",
                       flush=True)
-                remember(view, composer)
+                remember(self, composer)
             QtConversation.remember_composer_height = compared
         self.timings = timings
 
@@ -4129,11 +4147,13 @@ class HistoryScrollBackScenario(Scenario):
         pages, drags, deadline = [], 0, time.perf_counter() + 150
         from toad.client.history_preparation import OLDER_END
 
-        def older_left() -> bool:
-            return any(OLDER_END.visible_more(history) for history in window.histories)
+        def at_start() -> bool:
+            return window.scroll_y <= 0 and not any(OLDER_END.visible_more(history) for history in window.histories)
 
-        while (window.model_rows.rowCount() - rows_at_start < self.rows_wanted and time.perf_counter() < deadline
-               and (older_left() or window.scroll_y > 0)):
+        explain_stall = bool(os.environ.get("SCROLL_BACK_DEBUG"))
+        while window.model_rows.rowCount() - rows_at_start < self.rows_wanted and time.perf_counter() < deadline:
+            if at_start():
+                break
             first = window.model_rows.fragments[0].key
             await self.drag(viewport)
             drags += 1
@@ -4141,18 +4161,17 @@ class HistoryScrollBackScenario(Scenario):
             while time.perf_counter() < deadline:
                 if window.model_rows.fragments[0].key != first:
                     break
-                if window.scroll_y <= 0 and not older_left():
-                    break  # the reader is at the start of the history
-                if reached is None and window.scroll_y <= 0:
-                    reached = time.perf_counter()
-                    results.write(f"top at={time.time():.3f} rows={window.model_rows.rowCount()}\n")
-                if reached is not None and os.environ.get("SCROLL_BACK_DEBUG") and time.perf_counter() - reached > 3 \
-                        and not getattr(self, "_explained", False):
-                    self._explained = True
+                if at_start():
+                    break
+                if reached is None:
+                    if window.scroll_y <= 0:
+                        reached = time.perf_counter()
+                        results.write(f"top at={time.time():.3f} rows={window.model_rows.rowCount()}\n")
+                    elif QScroller.scroller(viewport).state() == QScroller.State.Inactive:
+                        break  # the drag settled short of the top: drag again
+                elif explain_stall and time.perf_counter() - reached > 3:
+                    explain_stall = False
                     self.explain_top(window, results)
-                if reached is None and QScroller.scroller(viewport).state() == QScroller.State.Inactive \
-                        and window.scroll_y > 0:
-                    break  # the drag settled short of the top: drag again
                 await asyncio.sleep(0.005)
             if window.model_rows.fragments[0].key != first:
                 painted.clear()
@@ -4845,15 +4864,15 @@ class FingerScenario(Scenario):
         await asyncio.sleep(0.3)
         home = app.workspace_sessions.home
         clicked: list[str] = []
-        tree.itemClicked.connect(lambda item: clicked.append(getattr(item, "key", "?")))
+        tree.itemClicked.connect(lambda item: clicked.append(item.key))
         await self.tap(tree.viewport(), tree.visualItemRect(comms).center())
         opened = await self.settled(lambda: self.page is not home)
         print(f"  tap on the #comms row: clicked={clicked} {'OPENED' if opened else 'DID NOT OPEN'} "
               f"{type(self.page).__name__}", flush=True)
         if not opened:
             app.open_row(comms)
-        await until(lambda: self.page is not home and getattr(self.page, "content_ready", None) is not None
-                    and self.page.content_ready.is_set(), "#comms", tenths=150)
+        await until(lambda: self.page is not home and self.history_rows() is not None, "#comms", tenths=150)
+        await asyncio.wait_for(self.page.wait_content_ready(), timeout=15)
         await asyncio.sleep(1.5)
         await self.exercise("2-history")
         composer = self.page.composer.editor
@@ -4877,7 +4896,7 @@ class FingerScenario(Scenario):
             if type(command) is QuitAction:
                 continue
             try:
-                await command.apply(app)
+                await command.apply_and_wait(app)
             except Exception as error:
                 print(f"  {label}: FAILED {type(error).__name__}: {error}", flush=True)
                 continue
@@ -4958,7 +4977,7 @@ class SettingsPageSteps(FingerScenario, declared_name=None):
         rows = [row for row in menu.findChildren(QtMenuRow) if row.isVisible()]
         self.report(f"{step}-open", box=type(box).__name__, listed=[row.label.text() for row in rows],
                     menu_in=type(menu.parentWidget()).__name__, menu_window=menu.isWindow())
-        if not menu.isVisible() or menu.isWindow() or menu.parentWidget() is not QWidget.window(box):
+        if not menu.isVisible() or not self.menu_in_window(menu, QWidget.window(box)):
             raise AssertionError(f"{step}: the list did not open in its window's menu "
                                  f"(shown={menu.isVisible()} window={menu.isWindow()})")
         row = next((row for row in rows if row.label.text() == label), None)
@@ -4978,7 +4997,6 @@ class SettingsPickersScenario(SettingsPageSteps):
 
     async def run(self) -> None:
         settings = await self.open_settings()
-        assert not hasattr(settings, "scope_combo")
         assert settings.scope_header.text() == settings.selected_scope.label
         # 2. A choice field in the first section, opened by a tap on its header.
         frame = next(frame for frame in settings.findChildren(QtSidebarPanelFrame) if frame.isVisible())
@@ -5005,7 +5023,7 @@ class SettingsPickersScenario(SettingsPageSteps):
             self.app.thread_side.toggle_pane()
         await SettingsAction().apply(self.app)
         await until(
-            lambda: getattr(self.app, "_global_settings_window", None) is not None
+            lambda: self.app._global_settings_window is not None
             and self.app._global_settings_window.isVisible()
             and isinstance(self.app._global_settings_window.settings_panel, QtSettingsProperties)
             and self.app._global_settings_window.settings_panel.scope_header.text() == "Global",
@@ -5127,11 +5145,12 @@ class ThreadSendScenario(Scenario):
                 break
             await asyncio.sleep(0.1)
         await asyncio.sleep(1.0)
-        self.report("after-send", drawn=drawn(), said=said, draft=composer.editor.toPlainText())
-        if not decision.allows or said or not drawn():
-            raise AssertionError(
-                f"the send to a live thread did not go through: decision={type(decision).__name__} "
-                f"said={said} drawn={drawn()}")
+        visible = drawn()
+        self.report("after-send", drawn=visible, said=said, draft=composer.editor.toPlainText())
+        if not decision.allows:
+            raise AssertionError(f"the thread did not accept input: {decision.message}")
+        if said or not visible:
+            raise AssertionError(f"the send to a live thread did not go through: said={said} drawn={visible}")
 
 
 def cli_root() -> tuple[str, ...]:

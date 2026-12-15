@@ -18,6 +18,7 @@ from agent_comms.messaging.revision_views import RegistrationsView
 from agent_comms.presentation import WireRevision
 from agent_comms.presentation import NoRevision, ReadState
 from metaclass_registry.mro_dispatch import handles
+from objectstate.object_state import FieldProxy
 
 from toad.client.composer_pool import ComposerPoolHost
 from toad.client.conversation import ConversationKind
@@ -42,7 +43,6 @@ from toad.client.history_state import (
 )
 from toad.client.prepared_pages import ReplaceablePageSource
 from toad.client.source_resumption import ResumesSource
-from toad.sourced_state import SourcedState
 
 
 class ReadMarkedHistory(ReadMarking, ResumesSource):
@@ -128,6 +128,11 @@ class ReadMarkedHistory(ReadMarking, ResumesSource):
             self.mark_visible()
             self.follow_message_style()
 
+    @property
+    def configured_message_style(self):
+        """Wire and thread histories follow the settings of their own view."""
+        return self.view.settings.ui.message_style
+
     def follow_message_style(self) -> None:
         """Draw the messages in the style the view's settings now name (its override, else
         the app's) when that setting changes, once the history can draw: a change made while
@@ -136,7 +141,7 @@ class ReadMarkedHistory(ReadMarking, ResumesSource):
         (`ConversationUiSettings.message_style`), so a layout after a toggle compares the
         setting with the one last followed, never with the drawn style, or it would undo
         the toggle."""
-        style = self.view.read_configuration_state.fields.ui.message_style
+        style = self.configured_message_style
         if self.can_draw_on_screen and style is not self._followed_style:
             self._followed_style = style
             if self.page_source.style_differs(style):
@@ -251,7 +256,7 @@ class WireView(ConversationActivity, ComposerPoolHost):
 
     conversation: ConversationKind
     message_history: ReadMarkedHistory
-    read_configuration_state: SourcedState
+    settings: FieldProxy
 
     @property
     def composer_placeholder(self) -> str:
