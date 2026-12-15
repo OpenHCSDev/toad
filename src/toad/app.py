@@ -74,7 +74,7 @@ from toad.client.application_actions import ApplicationAction
 from toad.widget_actions import DeclaredWidgetActions
 from toad.widgets import tool_call  # noqa: F401 - register widget classes
 from toad.widgets.comms_transfer import Transfers
-from toad.work_preparation import PreparationRuntime
+from toad.work_preparation import BoundedSlotRunner, PreparationRuntime
 from toad.workspace_chrome import WorkspaceChrome
 from toad.workspace_sessions import (
     WorkspaceHost,
@@ -126,8 +126,7 @@ class ToadApp(DeclaredWidgetActions, WorkspaceSessionShutdown, WorkspaceHost, Cl
             connection: Core transport selected by the launch owner.
         """
         self.preparation = PreparationRuntime(TextualRenderProcessPool(connection.helper_start))
-        self.background_render_slots = asyncio.Semaphore(1)
-        self._background_render_tasks: set[asyncio.Task[object]] = set()
+        self._background_render = BoundedSlotRunner(1)
         self.initialize_client(agent_binding, connection, agent_session_id, opening)
         self.clipboard_transport = Clipboard.for_platform()
         self.input_attention = TerminalAttention(self)
@@ -191,7 +190,7 @@ class ToadApp(DeclaredWidgetActions, WorkspaceSessionShutdown, WorkspaceHost, Cl
         # View release can fail. The application still owns its observation
         # pipe and process pools; an Unmount event may never follow that error.
         async with AsyncResourceRelease() as release:
-            release.push_async_callback(self.close_background_render_tasks)
+            release.push_async_callback(self._background_render.aclose)
             release.callback(self.input_attention.close)
             release.callback(self.colours.stop)
             release.push_async_callback(self.close_client)
@@ -205,30 +204,11 @@ class ToadApp(DeclaredWidgetActions, WorkspaceSessionShutdown, WorkspaceHost, Cl
         """Textual closes its screens and widgets, which release their views."""
         await super()._close_all()
 
-    async def close_background_render_tasks(self) -> None:
-        """Join accepted render work even when an earlier release failed."""
-        if self._background_render_tasks:
-            await asyncio.gather(*tuple(self._background_render_tasks), return_exceptions=True)
-
     async def prepare_background(self, task: RenderTask[RenderResultT]) -> RenderResultT:
         """Keep the background work slot occupied until the renderer really finishes."""
-        await self.background_render_slots.acquire()
-        try:
-            pending = asyncio.create_task(self.render_processes.submit(task), name="background-render-preparation")
-        except BaseException:
-            self.background_render_slots.release()
-            raise
-        tracked = cast(asyncio.Task[object], pending)
-        self._background_render_tasks.add(tracked)
-        tracked.add_done_callback(self._background_render_finished)
-        await asyncio.wait((pending,))
-        return pending.result()
-
-    def _background_render_finished(self, task: asyncio.Task[object]) -> None:
-        self._background_render_tasks.discard(task)
-        if not task.cancelled():
-            task.exception()
-        self.background_render_slots.release()
+        return await self._background_render.run(
+            lambda: self.render_processes.submit(task), name="background-render-preparation"
+        )
 
 
     def settings_widgets(self, widget_type):

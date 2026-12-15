@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from abc import ABC, abstractmethod
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from contextvars import Context
 from copy import deepcopy
 from dataclasses import dataclass, replace
@@ -313,6 +313,53 @@ class ThreadScheduler:
         return await asyncio.to_thread(function, *args)
 
 
+
+class BoundedSlotRunner:
+    """Bounded concurrency slot owner that holds each slot until its task truly finishes."""
+
+    def __init__(self, limit: int) -> None:
+        self._slots = asyncio.Semaphore(limit)
+        self.pending: set[asyncio.Task[object]] = set()
+
+    async def run[Value](
+        self,
+        coro_factory: Callable[[], Coroutine[object, object, Value]],
+        *,
+        name: str,
+        context: Context | None = None,
+        wait: Callable[[asyncio.Task[Value]], Awaitable[object]] | None = None,
+        before_spawn: Callable[[], None] | None = None,
+    ) -> Value:
+        await self._slots.acquire()
+        try:
+            if before_spawn is not None:
+                before_spawn()
+            task = asyncio.create_task(coro_factory(), name=name, context=context)
+        except BaseException:
+            self._slots.release()
+            raise
+        tracked = cast(asyncio.Task[object], task)
+        self.pending.add(tracked)
+        tracked.add_done_callback(self._finished, context=context)
+        if wait is None:
+            await asyncio.wait((task,))
+        else:
+            await wait(task)
+        if before_spawn is not None:
+            before_spawn()
+        return task.result()
+
+    def _finished(self, task: asyncio.Task[object]) -> None:
+        self.pending.discard(task)
+        if not task.cancelled():
+            task.exception()
+        self._slots.release()
+
+    async def aclose(self) -> None:
+        if self.pending:
+            await asyncio.gather(*tuple(self.pending), return_exceptions=True)
+
+
 class PreparationRuntime(ThreadScheduler):
     """Application-owned cache and in-flight work shared across every consumer.
 
@@ -332,8 +379,7 @@ class PreparationRuntime(ThreadScheduler):
         self._ready: OrderedDict[WorkKey, tuple[PreparedValue, int]] = OrderedDict()
         self._pending: dict[WorkKey, asyncio.Task[PreparedValue]] = {}
         self._admitted = dict.fromkeys(WorkLane, 0)
-        self._threads = asyncio.Semaphore(8)
-        self._thread_tasks: set[asyncio.Task] = set()
+        self._thread_runner = BoundedSlotRunner(8)
         self._changed = asyncio.Event()
         self._closed = False
         self._shutdown: UnitTask | None = None
@@ -343,26 +389,18 @@ class PreparationRuntime(ThreadScheduler):
     async def run_thread[*Args, Value](
         self, function: Callable[[*Args], Value], *args: *Args
     ) -> Value:
-        if self._closed:
-            raise asyncio.CancelledError
-        await self._threads.acquire()
-        if self._closed:
-            self._threads.release()
-            raise asyncio.CancelledError
-        context = self.renderer.execution_context()
-        task = asyncio.create_task(asyncio.to_thread(function, *args), name="preparation-thread",
-                                   context=context)
-        self._thread_tasks.add(task)
+        def ensure_open() -> None:
+            if self._closed:
+                raise asyncio.CancelledError
 
-        def finished(completed):
-            self._thread_tasks.discard(completed)
-            if not completed.cancelled():
-                completed.exception()
-            self._threads.release()
-
-        task.add_done_callback(finished, context=context)
-        await self.renderer.wait_for_work(task)
-        return task.result()
+        ensure_open()
+        return await self._thread_runner.run(
+            lambda: asyncio.to_thread(function, *args),
+            name="preparation-thread",
+            context=self.renderer.execution_context(),
+            wait=self.renderer.wait_for_work,
+            before_spawn=ensure_open,
+        )
 
     def discard_scope(self, scope: PreparationScope) -> None:
         scope.close()
@@ -460,8 +498,7 @@ class PreparationRuntime(ThreadScheduler):
     async def _close(self) -> None:
         if self._pending:
             await asyncio.gather(*tuple(self._pending.values()), return_exceptions=True)
-        if self._thread_tasks:
-            await asyncio.gather(*tuple(self._thread_tasks), return_exceptions=True)
+        await self._thread_runner.aclose()
         self._ready.clear()
         self.retained_bytes = 0
         await self.renderer.aclose()

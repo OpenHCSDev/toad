@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+from toad.work_preparation import BoundedSlotRunner
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field, replace
-from typing import Generic, TypeVar, cast
+from typing import Generic, TypeVar
 
 from agent_comms.coordination.errors import Refused
 from agent_comms.registry.registry_document import RegistrySnapshot
@@ -245,16 +246,19 @@ class ThreadOpening:
             navigator.finished(self)
 
 
+class _SupersededNavigation(Exception):
+    pass
+
+
 class NavigationReader:
-    """Latest intent wins; at most two real metadata reads run concurrently.
+    """Run the latest navigation metadata request with bounded concurrency.
 
     A cancelled UI waiter cannot free the work slot of a thread still
     waiting on a filesystem/core lock. Superseded queued requests never read.
     """
 
     def __init__(self) -> None:
-        self._slots = asyncio.Semaphore(2)
-        self._pending: set[asyncio.Task[object]] = set()
+        self._runner = BoundedSlotRunner(2)
         self._generation = 0
         self._closed = False
 
@@ -267,33 +271,21 @@ class NavigationReader:
         self.invalidate()
         generation = self._generation
         await request.observed.prepare_navigation()
-        await self._slots.acquire()
-        if self._closed or generation != self._generation:
-            self._slots.release()
-            return None
-        try:
-            pending = asyncio.create_task(
-                asyncio.to_thread(request.read), name="navigation-read"
-            )
-        except BaseException:
-            self._slots.release()
-            raise
-        tracked = cast(asyncio.Task[object], pending)
-        self._pending.add(tracked)
-        tracked.add_done_callback(self._finished)
-        await asyncio.wait((pending,))
-        if self._closed or generation != self._generation:
-            return None
-        return pending.result()
 
-    def _finished(self, task: asyncio.Task[object]) -> None:
-        self._pending.discard(task)
-        if not task.cancelled():
-            task.exception()
-        self._slots.release()
+        def ensure_current() -> None:
+            if self._closed or generation != self._generation:
+                raise _SupersededNavigation
+
+        try:
+            return await self._runner.run(
+                lambda: asyncio.to_thread(request.read),
+                name="navigation-read",
+                before_spawn=ensure_current,
+            )
+        except _SupersededNavigation:
+            return None
 
     async def aclose(self) -> None:
         self._closed = True
         self.invalidate()
-        if self._pending:
-            await asyncio.gather(*tuple(self._pending), return_exceptions=True)
+        await self._runner.aclose()
