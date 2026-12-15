@@ -199,7 +199,7 @@ class QtCommandForm(QtProviderLoginPresentation, CommandFormCore, QWidget, Dismi
         self.form.editor(DottedFieldPath(name)).paint()
 
 
-class QtCommandWindow(PresentedWindow, QDialog, DismissibleContract, metaclass=PyQtWidgetMeta):
+class QtCommandWindow(PresentedWindow, DismissibleContract, metaclass=PyQtWidgetMeta):
     """The window a command dialog's form is presented in, over the window it started on;
     dismissing it (Escape, Back, Cancel) closes the dialog unanswered, as Textual's
     `CommandDialog` screen dismisses."""

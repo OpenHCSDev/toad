@@ -142,6 +142,12 @@ class QtTextButton(TapFlashControl, QToolButton):
             parts.append("text-align: left")
         renderer.apply_sheet(self, f"QToolButton {{ {'; '.join(parts)}; }}")
 
+    def set_shown(self, shown: bool) -> None:
+        self.setVisible(shown)
+
+    def set_label(self, label: str) -> None:
+        self.setText(label)
+
 
 class QtPushButton(TapFlashControl, QPushButton):
     """Clickable `QPushButton` inheriting the shared 160 ms text-inversion tap flash."""

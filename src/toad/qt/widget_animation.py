@@ -18,6 +18,7 @@ from pathlib import Path
 import shiboken6
 from PySide6 import QtCore
 from PySide6.QtWidgets import QWidget
+from toad.motion import TransitionTarget
 from ui_theme.clock import AnimationClock
 
 from toad.client import platform as toad_platform
@@ -109,3 +110,7 @@ class WidgetAnimation:
     @property
     def animation_visible(self) -> bool:
         return self.widget_alive and self.widget.isVisible()
+
+
+class WidgetTransition(WidgetAnimation, TransitionTarget):
+    """Composes TransitionTarget, WidgetAnimation."""

@@ -261,7 +261,7 @@ class QtThreadModelSelection(ThreadModelSelection, QtModelSelection):
     def choose_pick(self, pick: ThreadModelPick) -> None:
         self._on_picked(pick)
 
-class QtModelChoiceDialog(PresentedWindow, QDialog, DismissibleContract, metaclass=PyQtWidgetMeta):
+class QtModelChoiceDialog(PresentedWindow, DismissibleContract, metaclass=PyQtWidgetMeta):
     """Modal `PresentedWindow` hosting a `QtModelSelection` without a nested event loop."""
 
     dismiss_control = QDialog.reject

@@ -136,7 +136,7 @@ class CommsServerBrowserWidget(ZMQServerBrowserWidgetABC):
         return None
 
 
-class QtCommsServerWindow(PresentedWindow, QDialog):
+class QtCommsServerWindow(PresentedWindow):
     """Modal window hosting ``CommsServerBrowserWidget`` inside ``QtToadApp``."""
 
     def __init__(

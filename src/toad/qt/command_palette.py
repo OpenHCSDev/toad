@@ -31,7 +31,7 @@ from toad.qt.presented_window import PresentedWindow
 from toad.qt.qt_types import as_qwidget, vbox
 
 
-class QtCommandPaletteDialog(PresentedWindow, CommandPaletteView, QDialog):
+class QtCommandPaletteDialog(PresentedWindow, CommandPaletteView):
     """Searchable fuzzy command palette (actions + quick thread/channel jumps) for Qt."""
 
     _ITEM_ROLE = Qt.ItemDataRole.UserRole

@@ -20,7 +20,7 @@ from toad.qt.tap_flash import QtPushButton
 from toad.qt.qt_types import vbox
 
 
-class QtGlobalSettingsWindow(PresentedWindow, QDialog, metaclass=PyQtWidgetMeta):
+class QtGlobalSettingsWindow(PresentedWindow, metaclass=PyQtWidgetMeta):
     """App-level Global Settings dialog bound to ``GlobalSettingsScope()``."""
 
     def __init__(self, app) -> None:

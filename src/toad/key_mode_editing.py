@@ -16,7 +16,7 @@ class KeyModeEditing(EditingMode):
     @classmethod
     def of(cls, mode: type[KeyMode]) -> type[KeyModeEditing]:
         """The engine running `mode`: the one editing class declared on that saved mode."""
-        engine, = (engine for engine in cls.declared_engines() if mode in engine.__bases__)
+        engine, = (engine for engine in cls.declared_engines() if issubclass(engine, mode))
         return engine
 
     @classmethod

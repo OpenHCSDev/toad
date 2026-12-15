@@ -77,12 +77,6 @@ class QtGoalControl(QtTextButton, GoalInteractionControl, metaclass=PyQtWidgetMe
         self.setMinimumHeight(36)
         self.clicked.connect(partial(bar.press, interaction))
 
-    def set_shown(self, shown: bool) -> None:
-        self.setVisible(shown)
-
-    def set_label(self, label: str) -> None:
-        self.setText(label)
-
     def set_enabled(self, enabled: bool) -> None:
         self.setEnabled(enabled)
 
@@ -309,7 +303,7 @@ class QtGoalBar(QtCoreObserver, GoalBarOwner, QWidget, metaclass=PyQtWidgetMeta)
         self.standby.setText(text)
 
 
-class QtGoalHistory(PresentedWindow, QDialog, DismissibleContract):
+class QtGoalHistory(PresentedWindow, DismissibleContract):
     """The goal's revisions and failed attempts, listed as the TUI's GoalDetails lists them."""
 
     dismiss_control = QDialog.reject
@@ -340,7 +334,7 @@ class QtGoalHistory(PresentedWindow, QDialog, DismissibleContract):
         layout.addWidget(buttons)
 
 
-class QtGoalEdit(QtCoreObserver, GoalEditorMentions, SettingsReading, DraftComposerHost, PresentedWindow, QDialog,
+class QtGoalEdit(QtCoreObserver, GoalEditorMentions, SettingsReading, DraftComposerHost, PresentedWindow,
                  DismissibleContract, SubmitsContract, metaclass=PyQtWidgetMeta):
     """The goal's objective in a draft composer that offers the sidebar's threads after an @,
     as Textual's `GoalEdit` does; Save (or Enter in the editor) writes it through the session's

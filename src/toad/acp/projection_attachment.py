@@ -64,7 +64,14 @@ class Trust(ABC):
 
     quarantined: ClassVar[bool] = True
     doubtful: ClassVar[bool] = False
-    evidence_lost: ClassVar[bool] = False
+
+    @classmethod
+    def dispatch_bind(cls, owner: ProjectionAttachment, session_id: AcpSessionId, value: CursorEnvelope | QueueChangedUpdate | None) -> None:
+        owner._bind_live(session_id, value)
+
+    @classmethod
+    def dispatch_callback(cls, owner: ProjectionAttachment, value: CursorEnvelope | QueueChangedUpdate | None, session_id: AcpSessionId) -> None:
+        owner._callback_live(value, session_id)
 
     @classmethod
     def quarantine(cls) -> type[Trust]:
@@ -106,7 +113,13 @@ class EvidenceLost(Uncertain):
     """A discarded generation floor that no later result can prove superseded; only a fresh
     Agent recovers."""
 
-    evidence_lost = True
+    @classmethod
+    def dispatch_bind(cls, owner: ProjectionAttachment, session_id: AcpSessionId, value: CursorEnvelope | QueueChangedUpdate | None) -> None:
+        pass
+
+    @classmethod
+    def dispatch_callback(cls, owner: ProjectionAttachment, value: CursorEnvelope | QueueChangedUpdate | None, session_id: AcpSessionId) -> None:
+        pass
 
     @classmethod
     def doubt(cls) -> type[Trust]:
@@ -185,15 +198,17 @@ class ProjectionAttachment:
     ) -> None:
         if token != self._token:
             return
-        if self.trust.evidence_lost:
-            return
+        self.trust.dispatch_bind(self, session_id, value)
+
+    def _bind_live(
+        self,
+        session_id: AcpSessionId,
+        value: CursorEnvelope | QueueChangedUpdate | None,
+    ) -> None:
         self._pending = False
         self._session_id = session_id
         envelope = value
-        if (
-            envelope is None
-            or not envelope.scope.matches_session(session_id)
-        ):
+        if envelope is None or not envelope.scope.matches_session(session_id):
             self.trust = self.trust.doubt()
             return
         scope = envelope.scope
@@ -203,10 +218,7 @@ class ProjectionAttachment:
         matching = []
         for receiving_session, buffered in self._buffer:
             other = buffered.scope
-            if (
-                receiving_session != session_id
-                or scope.relation(other).foreign
-            ):
+            if receiving_session != session_id or scope.relation(other).foreign:
                 continue
             if scope.relation(other).ambiguous:
                 self.trust = self.trust.doubt()
@@ -215,23 +227,10 @@ class ProjectionAttachment:
             elif scope.relation(other).current:
                 matching.append(buffered)
         floor = self.floor
-        if self.trust.doubtful or (
-            floor is not None
-            and scope.relation(floor).newer
-        ):
+        if self.trust.doubtful or (floor is not None and scope.relation(floor).newer):
             self.trust = self.trust.quarantine()
             return
-        if (
-            self.current is not None
-            and self.current.scope.relation(scope).current
-            and (
-                envelope.revision < self.current.revision
-                or (
-                    envelope.revision == self.current.revision
-                    and envelope.digest != self.current.digest
-                )
-            )
-        ):
+        if self._conflicts_with_current(scope, envelope):
             self.trust = self.trust.doubt()
             return
         self.current = envelope
@@ -242,13 +241,25 @@ class ProjectionAttachment:
         for buffered in sorted(matching, key=lambda item: item.revision):
             self._apply(buffered)
 
+    def _conflicts_with_current(
+        self, scope: CursorScope | QueueScope, envelope: CursorEnvelope | QueueChangedUpdate
+    ) -> bool:
+        if self.current is None or not self.current.scope.relation(scope).current:
+            return False
+        return envelope.revision < self.current.revision or (
+            envelope.revision == self.current.revision and envelope.digest != self.current.digest
+        )
+
     def callback(
         self, value: CursorEnvelope | QueueChangedUpdate | None, session_id: AcpSessionId
     ) -> None:
         if not self._session_id.accepts(session_id):
             return
-        if self.trust.evidence_lost:
-            return
+        self.trust.dispatch_callback(self, value, session_id)
+
+    def _callback_live(
+        self, value: CursorEnvelope | QueueChangedUpdate | None, session_id: AcpSessionId
+    ) -> None:
         if self.trust.quarantined and not self._pending:
             return
         envelope = value
@@ -264,11 +275,9 @@ class ProjectionAttachment:
             other = envelope.scope
             if self.current is not None:
                 incumbent = self.current.scope
-                if (
-                    incumbent.relation(other).same_incarnation
-                ):
+                if incumbent.relation(other).same_incarnation:
                     self._observe_floor(other)
-            key = other.logical_key, other.owner_created_at
+            key = (other.logical_key, other.owner_created_at)
             previous = self._prebind_floors.get(key)
             if previous is not None:
                 if previous.relation(other).newer:
@@ -276,9 +285,6 @@ class ProjectionAttachment:
             elif len(self._prebind_floors) < self.MAX_PREBIND:
                 self._prebind_floors[key] = other
             else:
-                # A distinct identity would lose a generation floor. Unlike update
-                # overflow, no later result on this attachment can prove it
-                # superseded the discarded observation. Require a fresh Agent.
                 self.trust = EvidenceLost
                 return
             if len(self._buffer) == self.MAX_PREBIND:
@@ -286,7 +292,7 @@ class ProjectionAttachment:
                 return
             self._buffer.append((session_id, envelope))
             return
-        scope, other = self.current.scope, envelope.scope
+        scope, other = (self.current.scope, envelope.scope)
         if scope.relation(other).foreign:
             return
         if scope.relation(other).ambiguous:

@@ -20,7 +20,7 @@ from abc import abstractmethod
 from typing import TypeGuard
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt
-from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QLabel, QLayout, QToolButton, QWidget
+from PySide6.QtWidgets import QBoxLayout, QDialog, QHBoxLayout, QLabel, QLayout, QToolButton, QWidget
 
 from toad.qt.menu import QtMenu
 from toad.qt.metrics import UiGap
@@ -114,10 +114,10 @@ class FloatingWindow(QtWindowPresentation, BesideApp):
         window.setGeometry(placed)
 
 
-class PresentedWindow:
-    """A window opened over the app window. Listed before the window's Qt dialog class, so its
-    `setVisible` presents the window each time it is shown, and its header's ← and Android's
-    back key close it as the dialog's own Close does."""
+class PresentedWindow(QDialog):
+    """A dialog window opened over the app window. Its `setVisible` presents the window each
+    time it is shown, and its header's ← and Android's back key close it as the dialog's own
+    Close does."""
 
     _page_header: QWidget | None = None
     _presentation: type[QtWindowPresentation] | None = None

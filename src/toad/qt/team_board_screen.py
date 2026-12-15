@@ -55,7 +55,7 @@ from toad.qt.presented_window import PresentedWindow
 from toad.qt.qt_types import vbox, wrapped_label
 
 
-class QtTeamBoardScreen(PresentedWindow, QtCoreObserver, QDialog):
+class QtTeamBoardScreen(PresentedWindow, QtCoreObserver):
     """Modal team board dialog.
 
     `team_name` restricts the view to a single teammate (empty = show all),

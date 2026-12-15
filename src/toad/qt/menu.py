@@ -53,11 +53,10 @@ from toad.client import platform as toad_platform
 from toad.client.block_menu import BlockMenu
 from toad.client.input_modality import InputModality
 from toad.client.menu_entry import MenuEntry, MenuRowDisplay
-from toad.motion import TransitionTarget
 from toad.qt.hints import QtSingleHintTarget
 from toad.qt.lines import QtLineRenderer
 from toad.qt.metrics import UiGap, delete_layout_widgets
-from toad.qt.widget_animation import WidgetAnimation
+from toad.qt.widget_animation import WidgetTransition
 from toad.qt.qt_types import hbox
 
 
@@ -157,7 +156,7 @@ class QtMenuRow(QtSingleHintTarget, QWidget, metaclass=PyQtWidgetMeta):
         self._chosen(MenuEntry(label=inline.label, run=inline.run))
 
 
-class MenuReveal(WidgetAnimation, TransitionTarget):
+class MenuReveal(WidgetTransition):
     """Unfold `QtMenu` from its anchor edge on the shared `AnimationClock` (`POPUP_ENTER`)."""
 
     MIN_FRACTION = 0.25

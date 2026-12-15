@@ -25,8 +25,8 @@ from toad.conversation_submission import ConversationSubmissions
 from toad.qt.lines import QtLineRenderer
 from toad.widget_contracts import ActivatesContract
 from toad.qt.metrics import UiGap
-from toad.motion import ROW_REVEAL, TransitionTarget
-from toad.qt.widget_animation import WidgetAnimation
+from toad.motion import ROW_REVEAL
+from toad.qt.widget_animation import WidgetTransition
 from toad.qt.presented_window import PresentedWindow
 from toad.qt.tap_flash import TapFlashControl
 from toad.qt.qt_types import hbox, vbox, wrapped_label
@@ -82,7 +82,7 @@ class RowRest:
 ROW_REST = RowRest()
 
 
-class RowReveal(RowRest, WidgetAnimation, TransitionTarget):
+class RowReveal(RowRest, WidgetTransition):
     """One row under the composer opening or closing its height on the app's clock
     (`ROW_REVEAL`), so the history above it moves smoothly rather than by the row's height in
     one frame. It runs from the height the row has now: a summary that empties and fills again
@@ -225,7 +225,7 @@ class QtDeliveryControls(QueueDeliveryControls, QWidget, metaclass=PyQtWidgetMet
         self.hide()
 
 
-class QtQueueInspection(PresentedWindow, QueueInspectionOwner, QDialog, metaclass=PyQtWidgetMeta):
+class QtQueueInspection(PresentedWindow, QueueInspectionOwner, metaclass=PyQtWidgetMeta):
     """Textual's ``QueueInspection`` as a dialog; `QueueInspectionOwner` owns the reading,
     the actions and how they settle."""
 
