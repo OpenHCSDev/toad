@@ -73,9 +73,6 @@ class QtOpeningSessionView(NonTranscriptPage, SessionScope, QWidget):
     # these as no-ops lets `session_navigation.close_views` / `.detach_all` tear the
     # opening view down cleanly without having to guard every call site.
 
-    def close_core_events(self) -> None:
-        """Opening view has no Core subscriptions; nothing to close."""
-
     def belongs_to_wire(self, root) -> bool:
         """Opening view is wire-agnostic until it's replaced by the bound view."""
         return False
