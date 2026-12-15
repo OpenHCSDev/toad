@@ -503,12 +503,6 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtFocusHintSource):
         if not self._syncing_from_engine:
             self._move_qt_cursor(selection.end)
 
-    def neovim_record_cursor_width(self) -> None:
-        pass
-
-    def neovim_project_edit(self, result: RangedEditResult) -> None:
-        pass
-
     def neovim_finish_changes(self) -> None:
         text = self._engine_document.text
         self._syncing_from_engine = True

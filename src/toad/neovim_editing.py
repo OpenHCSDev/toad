@@ -113,10 +113,10 @@ class NeovimEditorSurface:
         self.paint_selection(selection)  # type: ignore[attr-defined]
 
     def neovim_record_cursor_width(self) -> None:
-        self.record_cursor_width()  # type: ignore[attr-defined]
+        """Record the cursor cell width when the host surface tracks cursor geometry."""
 
     def neovim_project_edit(self, result: RangedEditResult) -> None:
-        self.project_engine_edit(result)  # type: ignore[attr-defined]
+        """Project an engine edit onto the host surface when incremental projection applies."""
 
     def neovim_finish_changes(self) -> None:
         self.finish_engine_changes()  # type: ignore[attr-defined]

@@ -179,8 +179,8 @@ class SessionScope:
         first waits here."""
 
     def close_core_events(self) -> None:
-        """End the view's Core subscriptions before its tab entry is forgotten."""
-        raise NotImplementedError
+        """End the view's Core subscriptions before its tab entry is forgotten. A view with
+        no Core subscriptions has nothing to close."""
 
     async def retire_presentation(self) -> None:
         """Let go of what the view drew before the tab it returns to is shown. A view that
