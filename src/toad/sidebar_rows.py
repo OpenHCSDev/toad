@@ -120,19 +120,6 @@ class ChannelLineText:
     channel: ChannelRowModel
     tooltip: str
 
-    @property
-    def summary(self) -> str:
-        return self.channel.summary()
-
-    def summary_at(self, phase: float) -> str:
-        """The line under the label with its spinner turned `phase` of the way round."""
-        return self.channel.summary(phase)
-
-    @property
-    def busy(self) -> bool:
-        """Someone in the channel is in turn: the line waves, and its spinner turns with it."""
-        return self.channel.active
-
 
 class ChannelRowFace:
     """A channel's line in a sidebar list."""

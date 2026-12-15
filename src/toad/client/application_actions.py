@@ -291,14 +291,7 @@ class ViewMenu(MenuBranch):
     branch_title = "View"
 
 
-class OpensWindow:
-    """An application action whose `apply` opens a window over the app: Settings, the team
-    board, the keymap, a transfer, the bus switcher. Each frontend presents every such window
-    through its one presentation owner (Qt's `PresentedWindow`), so the windows a reader can
-    open are this family's members, read wherever all of them must be checked."""
-
-
-class BusMenu(OpensWindow, MenuBranch):
+class BusMenu(MenuBranch):
     branch_title = "Bus"
 
 
@@ -551,7 +544,7 @@ class CommsServersAction(BusMenu, ApplicationAction, declared_name="comms_server
         await app.open_comms_servers()
 
 
-class TransferMenuAction(OpensWindow, ApplicationAction, MenuBranch):
+class TransferMenuAction(ApplicationAction, MenuBranch):
     """Export wire history or import a thread through Core."""
 
     def __init__(self, kind: type[Transfer]) -> None:
@@ -579,7 +572,7 @@ class TransferMenuAction(OpensWindow, ApplicationAction, MenuBranch):
     branch_title = "Import / Export"
 
 
-class CommandPaletteAction(InApplicationMenu, OmittedFromPalette, OpensWindow, ApplicationAction, declared_name="open_command_palette"):
+class CommandPaletteAction(InApplicationMenu, OmittedFromPalette, ApplicationAction, declared_name="open_command_palette"):
     """Search and run any command or jump to a thread or channel."""
 
     title = "Command palette"
@@ -589,7 +582,7 @@ class CommandPaletteAction(InApplicationMenu, OmittedFromPalette, OpensWindow, A
         await app.open_command_palette()
 
 
-class SearchMessagesAction(NavigateMenu, OpensWindow, ApplicationAction):
+class SearchMessagesAction(NavigateMenu, ApplicationAction):
     """Search full-text history across channels and direct messages."""
 
     title = "Search messages"
@@ -682,7 +675,7 @@ class OpenInFilesAction(OpenCheckoutAction):
         return [exe, str(target)], None, f"Opened {target} in file manager"
 
 
-class SettingsAction(InApplicationMenu, OpensWindow, ApplicationAction):
+class SettingsAction(InApplicationMenu, ApplicationAction):
     """Edit persistent application preferences."""
 
     keys = {TextEntryMode: ("ctrl+comma",)}
@@ -691,7 +684,7 @@ class SettingsAction(InApplicationMenu, OpensWindow, ApplicationAction):
         await app.edit_settings()
 
 
-class KeymapAction(InApplicationMenu, OpensWindow, ApplicationAction):
+class KeymapAction(InApplicationMenu, ApplicationAction):
     """Browse keyboard shortcuts and change their keys for each editing mode."""
 
     keys = {TextEntryMode: ("f1",)}

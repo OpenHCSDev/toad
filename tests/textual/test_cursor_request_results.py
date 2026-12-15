@@ -77,7 +77,7 @@ async def test_late_answer_to_a_replaced_session_request_cannot_change_session_o
         else:
             await agent.stop()
             await ui.step()
-        sequence = agent._private_cursor_sequence
+        sequence = agent._private_cursor.sequence
         current_session = agent.session_id
         status = view.native_history_status
         first.result.set_result(response("old-session"))
@@ -87,7 +87,7 @@ async def test_late_answer_to_a_replaced_session_request_cannot_change_session_o
         assert "retired session" in refused.value.data["details"]
         await ui.step()
         assert agent.session_id == current_session
-        assert agent._private_cursor_sequence == sequence
+        assert agent._private_cursor.sequence == sequence
         assert view.native_history_status == status
         if successor == "new":
             assert agent._private_cursor.current.scope.session_id == "new-session"

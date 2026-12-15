@@ -77,13 +77,12 @@ class Agent(SessionAgent):
         self.controller = AgentController(self, transcripts)
         self.tools = SessionToolCalls(self)
         self.definition = agent
-        self.session_id = session_id
+        self.controller.bind_session(session_id)
         self.updates = SessionNotificationOwner(self)
         self.files = FileClientRequestOwner(self)
         self.session = AgentSession(self, session_pk, app_events)
         self.done_event = asyncio.Event()
         self._private_cursor = CursorAttachment()
-        self._private_cursor_sequence = 0
         self.queue_attachment = QueueAttachment()
         log_filename: str = paths.generate_datetime_filename(f"{agent.name}", ".txt")
         if (log_path := AgentLog.selected()) is not None:
@@ -163,8 +162,8 @@ class Agent(SessionAgent):
             self.events.publish(core_events.CommsUpdated(QueuePresentation(starts), self.session_id))
 
     def _post_private_cursor(self) -> None:
-        self._private_cursor_sequence += 1
-        self.events.publish(core_events.CommsUpdated(CursorPresentation(self._private_cursor.status), self.session_id, self._private_cursor_sequence))
+        sequence = self._private_cursor.advance()
+        self.events.publish(core_events.CommsUpdated(CursorPresentation(self._private_cursor.status), self.session_id, sequence))
 
     def _invalidate_attachment_views(self) -> None:
         self._private_cursor.invalidate()

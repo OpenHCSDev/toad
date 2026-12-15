@@ -208,10 +208,10 @@ class ChannelHeaderRow(ChannelRowFace, DetailedRow, GroupHeaderLine, ListedRow):
         if previous.label != text.label:
             self.set_label(text.label)
         self.tooltip = text.tooltip
-        self.follow_activity(text.busy)
+        self.follow_activity(text.channel.active)
 
     def detail(self) -> str:
-        return self.line_text.summary_at(self.wave_phase())
+        return self.line_text.channel.summary(self.wave_phase())
 
     def repaint_wave(self) -> None:
         """The spinner under the name turns with the wave, so the whole header renders again."""

@@ -310,6 +310,14 @@ class ProjectionAttachment:
 class CursorAttachment(ProjectionAttachment):
     """Cursor attachment lifecycle projected as named presentation states."""
 
+    def __init__(self) -> None:
+        super().__init__()
+        self.sequence = 0
+
+    def advance(self) -> int:
+        self.sequence += 1
+        return self.sequence
+
     @property
     def status(self) -> type[CursorStatus]:
         return self.state.project(

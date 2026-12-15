@@ -24,7 +24,7 @@ async def test_diff_is_prepared_while_hidden_and_shown_when_revealed(workspace):
         await body.mount(tool)
         await ui.step()
         assert tool.expanded and len(tool.query(ToolContent)) == 1
-        await ui.until(lambda: not app._background_render_tasks, seconds=15, why="the render worker to finish")
+        await ui.until(lambda: not app._background_render.pending, seconds=15, why="the render worker to finish")
         await app.pop_screen()
         await ui.step()
         first = await wait_for_tool_diff(ui, tool)
@@ -84,4 +84,4 @@ async def test_remounting_an_auto_expanded_tool_while_hidden_registers_its_outpu
         assert ui.shows("fresh = 3")
         await auto.remove()
         await ui.step()
-        assert not app._background_render_tasks
+        assert not app._background_render.pending

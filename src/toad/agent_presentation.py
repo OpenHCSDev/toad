@@ -145,4 +145,4 @@ class ACPAgentPresentation(AgentPresentation):
     @property
     def attachments(self):
         agent = self.agent
-        return AgentAttachmentView(agent._private_cursor.status, agent._private_cursor_sequence)
+        return AgentAttachmentView(agent._private_cursor.status, agent._private_cursor.sequence)

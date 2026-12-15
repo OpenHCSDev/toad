@@ -463,16 +463,16 @@ class ChannelEntry(ChannelRowFace, ConversationRow):
     def show_channel_text(self, text: ChannelLineText) -> None:
         self.line_text = text
         self._spinner_glyph = ("", "")
-        self.draw(text.badge, text.label, text.summary_at(0.0), text.tooltip)
-        self.show_busy(text.busy)
+        self.draw(text.badge, text.label, text.channel.summary(0.0), text.tooltip)
+        self.show_busy(text.channel.active)
 
     def repaint_wave(self) -> None:
         """Advance the spinner glyph on the channel's detail line without calling `draw()` /
         `fit()` / `setData(LAYOUT_ROLE)` so `QtNameWaveDelegate` serves every wave + spinner
         frame from its cached row images instead of re-shaping `QTextLayout`s at 60–120 Hz."""
         text = self.line_text
-        base = text.summary_at(0.0)
-        current = text.summary_at(self.wave_phase())
+        base = text.channel.summary(0.0)
+        current = text.channel.summary(self.wave_phase())
         self._spinner_glyph = (
             (base[:1], current[:1]) if (base and current and base[1:] == current[1:]) else ("", "")
         )
