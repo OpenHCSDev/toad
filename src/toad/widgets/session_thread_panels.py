@@ -23,7 +23,7 @@ from toad.widgets.sidebar_panel import SidebarPanelWidget
 from toad.widgets.terminal_panel import TerminalPanel
 from toad.widgets.context_explorer import ContextExplorer
 from toad.widgets.plan import Plan
-from toad.widgets.project_panel import ProjectPanel, RestorableProjectPanel
+from toad.widgets.project_panel import ProjectPanel
 from toad.widgets.project_tree_intent import NO_TREE_INTENT, TreeIntent
 from toad.widgets.side_bar import SideBar
 from toad.thread_identity import SessionIdentity
@@ -105,7 +105,7 @@ class ProjectSessionPanel(SessionPanel[ProjectPanel]):
         self.intent: TreeIntent = NO_TREE_INTENT
 
     def make_widget(self, screen) -> ProjectPanel:
-        screen._project_panel = RestorableProjectPanel(screen.project_path.path, intent=self.intent)
+        screen._project_panel = ProjectPanel(screen.project_path.path, intent=self.intent)
         return screen._project_panel
 
     def capture(self, widget: ProjectPanel) -> None:

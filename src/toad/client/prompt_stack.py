@@ -66,11 +66,6 @@ class ReadsBusy:
         return self._read_busy()
 
 
-class ObservedSweep(ReadsBusy, SweepEffect):
-    """The activity sweep drawn from an existing activity owner. The ribbon and its cadence are
-    the shared `ACTIVITY_SWEEP`."""
-
-
 class SessionStatusTitle(MroProjection[type[LineRole]]):
     """The collapsed session-status line: what the observed thread is doing, with saved
     history and delivery joined after it, inked by the status's type; disclosed, it offers

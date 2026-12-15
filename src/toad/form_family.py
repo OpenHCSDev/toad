@@ -23,7 +23,7 @@ from objectstate import ObjectState
 from python_introspect import resolve_annotated
 from ui_theme.scheme import PrimaryColour, ThemeColour
 
-from toad.client.form_flash import FormFlashSurface
+from toad.forms.flash_surface import TextualFlashSurface
 
 
 # The editors.
@@ -239,7 +239,7 @@ class FieldForm(FollowingForm):
     """Every shown field of an ObjectState, on one form or split into its declared pages."""
 
     field_family: ClassVar[type[FieldViews]]
-    flash_surface: FormFlashSurface
+    flash_surface: TextualFlashSurface
 
     def values_changed(self, paths: set[str]) -> None:
         changed = paths & self.values.keys()

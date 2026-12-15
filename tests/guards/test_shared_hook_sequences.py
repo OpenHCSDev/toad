@@ -719,7 +719,7 @@ def test_surface_settings_goal_workspace_and_history_sequences_live_on_their_sha
     from toad.transcript_source_preparation import TranscriptSourcePreparation
     from toad.widgets.transcript_history import LineHistory
     from toad.widgets.wire_history import WireHistory
-    from toad.wire_conversation_view import WireConversationView
+    from toad.widgets.comms_chat import CommsChatView
     from toad.workspace_sessions import WorkspaceSessions
 
     for owner, name, leaves in (
@@ -736,7 +736,7 @@ def test_surface_settings_goal_workspace_and_history_sequences_live_on_their_sha
         (HistoryPager, "followed_here", (TranscriptSourcePreparation, QtConversationHistory)),
         (HistoryPager, "read_ahead", (LineHistory, QtConversationHistory)),
         (ReadMarkedHistory, "mark_visible_after_paint", (WireHistory, QtConversationHistory)),
-        (WireView, "shows", (WireConversationView, ConversationView)),
+        (WireView, "shows", (CommsChatView, ConversationView)),
     ):
         for leaf in leaves:
             assert getattr(leaf, name) is getattr(owner, name), (leaf.__name__, name)

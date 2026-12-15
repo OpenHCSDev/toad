@@ -46,7 +46,7 @@ from toad.widgets.flash import Flash
 from toad.widgets.prompt import MessagePrompt, Prompt
 from toad.widgets.session_details import ConversationSessionDetails
 from toad.widgets.wire_history import HistoryLoading, WireFragment, WireHistory
-from toad.wire_conversation_view import WireConversationView
+from toad.client.history import WireView
 from toad.client.pending import HistoryPage
 
 
@@ -60,8 +60,17 @@ def session_thread_name(project_path) -> str:
 
 
 
-class CommsChatView(WireConversationView):
+class CommsChatView(WireView, Conversation):  # type: ignore[override]
     """A wire-backed conversation using Toad's normal transcript primitives."""
+
+    @property
+    def mode(self) -> str:
+        scope_id = self.query_ancestor(SessionScope).id  # type: ignore[attr-defined]
+        assert scope_id is not None
+        return scope_id
+
+    def wire_view_open(self) -> bool:
+        return self.is_attached
 
     queue_source: QueueSource = NoQueueSource()
 

@@ -114,69 +114,6 @@ class HintDismissed(HintStep):
         overlay.dismiss_hints()
 
 
-class HintSessionState(HintKeyAssignment):
-    """Toolkit-neutral progressive hint matcher over reading-order sorted targets."""
-
-    entries: tuple[HintEntry, ...] = ()
-    prefix: str = ""
-    label_style: type[HintLabelStyle] = NextLetterHints
-
-    def begin_session(
-        self,
-        targets: Iterable[HintTarget],
-        label_style: type[HintLabelStyle] = NextLetterHints,
-    ) -> tuple[HintEntry, ...]:
-        ordered = sorted(
-            (target for target in targets if target.available()),
-            key=lambda target: (target.y, target.x),
-        )
-        width = self.label_width(len(ordered)) if ordered else 1
-        self.entries = tuple(
-            HintEntry(self.label(index, width), target)
-            for index, target in enumerate(ordered)
-        )
-        self.prefix = ""
-        self.label_style = label_style
-        return self.entries
-
-    def clear_session(self) -> None:
-        self.entries = ()
-        self.prefix = ""
-
-    def visible_entries(self) -> tuple[tuple[HintEntry, str, int], ...]:
-        """Each matching live entry paired with `(shown_text, typed_prefix_count)`."""
-        result: list[tuple[HintEntry, str, int]] = []
-        for entry in self.entries:
-            if entry.key.startswith(self.prefix) and entry.target.available():
-                shown, typed = self.label_style.shown(entry.key, self.prefix)
-                result.append((entry, shown, typed))
-        return tuple(result)
-
-    def feed_character(self, character: str) -> HintStep:
-        """Advance the prefix by one typed character and return the next polymorphic step."""
-        ch = character.lower()
-        if ch not in self.alphabet:
-            return HintDismissed()
-        self.prefix += ch
-        remaining = [
-            entry
-            for entry in self.entries
-            if entry.key.startswith(self.prefix) and entry.target.available()
-        ]
-        if not remaining:
-            return HintDismissed()
-        if len(remaining) == 1 and remaining[0].key == self.prefix:
-            return HintMatched(remaining[0].target)
-        return HintNarrowed()
-
-    def backspace(self) -> HintStep:
-        """Step back one character in the typed prefix, or dismiss if already empty."""
-        if not self.prefix:
-            return HintDismissed()
-        self.prefix = self.prefix[:-1]
-        return HintNarrowed()
-
-
 class HintHostSurface:
     """Shared host contract for screens/windows that can display Vimium UI hints."""
 

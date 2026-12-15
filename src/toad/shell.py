@@ -6,18 +6,24 @@ import os
 from contextlib import AsyncExitStack
 import logging
 from agent_comms.execution.child_process import ControllingTerminalCommand
-from toad.surface_binding import SurfaceBinding
+from toad.core.link_context_changed import CoreEventStream
+from toad.surface_binding import DetachedSurfaceBinding, SurfaceBinding
 from toad.core.source_events import CurrentWorkingDirectoryChanged
 
 from toad.shell_read import shell_read
 from toad.terminal_environment import TerminalEnvironment
 from live_surfaces.terminal import ansi
-from toad.shell_output import ShellCommandOutput, ShellTerminalOutput
-from toad.shell_source import ShellOperationalSource
-from toad.terminal_execution import Command, PtyProcess, TerminalCompletion
+from toad.shell_output import ShellCommandOutput, ShellOutput, ShellTerminalOutput
+from toad.terminal_execution import (
+    Command,
+    NewTerminalOperation,
+    PtyProcess,
+    TerminalCompletion,
+    TerminalOperation,
+)
 
 
-class Shell(ShellOperationalSource):
+class Shell:
     """Own one retained shell process and its original terminal output."""
 
     def __init__(
@@ -29,7 +35,13 @@ class Shell(ShellOperationalSource):
         start="",
         hide_start: bool = True,
     ) -> None:
-        super().__init__(terminal_size)
+        self.events = CoreEventStream(self)
+        self.surface: SurfaceBinding = DetachedSurfaceBinding()
+        self.outputs: list[ShellOutput] = []
+        self.output: ShellTerminalOutput | None = None
+        self._presentation_lock = asyncio.Lock()
+        self._terminal_size = terminal_size
+        self.operation: TerminalOperation = NewTerminalOperation()
         self.working_directory = working_directory
 
         self.new_log: bool = False
@@ -43,6 +55,56 @@ class Shell(ShellOperationalSource):
         self._hide_output = hide_start
         self._pending_directory: str | None = None
         """Hide all output."""
+
+    @property
+    def is_finished(self) -> bool:
+        return self.operation.outcome().finished
+
+    async def wait_for_ready(self) -> None:
+        await self.operation.process()
+
+    def focus_output(self) -> None:
+        if self.output is not None:
+            self.output.focus()
+
+    async def attach(self, binding: SurfaceBinding) -> None:
+        async with self._presentation_lock:
+            self.surface.close()
+            for output in self.outputs:
+                output.detach()
+            self.surface = binding
+            binding.prepare_shell(self)
+            for output in self.outputs:
+                await binding.present_shell(output)
+
+    async def detach(self) -> None:
+        async with self._presentation_lock:
+            self.surface.close()
+            self.surface = DetachedSurfaceBinding()
+            for output in self.outputs:
+                output.detach()
+
+    async def _present(self, output: ShellOutput) -> None:
+        async with self._presentation_lock:
+            await self.surface.present_shell(output)
+
+    async def close(self) -> None:
+        """Closing a logical session ends its owned PTY; UI retirement does not."""
+        await self.detach()
+        self.operation = self.operation.retire()
+        await self.operation.close()
+        self.outputs.clear()
+        self.output = None
+
+    async def run(self, ready):
+        try:
+            return await self._run_pty(ready)
+        except BaseException as error:
+            if not ready.done():
+                ready.set_exception(error)
+            if isinstance(error, Exception):
+                self.surface.shell_failed(error)
+            raise
 
     @property
     def pending_directory(self) -> str | None:

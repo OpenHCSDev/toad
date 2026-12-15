@@ -13,7 +13,7 @@ from textual.widgets import Tree
 from textual.worker import WorkerCancelled
 
 from toad.textual_colours import ThemedApp
-from toad.widgets.project_panel import RestorableProjectPanel
+from toad.widgets.project_panel import ProjectPanel
 from toad.widgets.project_tree_intent import ProjectTreeIntent
 from toad.widgets.session_thread_panels import ProjectSessionPanel
 from toad.widgets.side_bar import PanelPage
@@ -32,7 +32,7 @@ async def test_retirement_during_restore_keeps_the_project_reader(tmp_path: Path
 
     retired = asyncio.Event()
     captured = []
-    panel = RestorableProjectPanel(project, intent=owner.intent)
+    panel = ProjectPanel(project, intent=owner.intent)
 
     page = PanelPage(panel)
 
@@ -68,7 +68,7 @@ async def test_retirement_during_restore_keeps_the_project_reader(tmp_path: Path
             pass
         assert app.mount_worker.is_finished
 
-        restored = RestorableProjectPanel(project, intent=owner.intent)
+        restored = ProjectPanel(project, intent=owner.intent)
         await page.mount(restored)
         await restored._mount_tree().wait()
         tree = restored.directory_tree

@@ -5,7 +5,9 @@ import signal
 import sys
 from abc import ABC
 from dataclasses import dataclass
-from functools import cached_property
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from functools import cached_property, partial
 from inspect import isabstract
 from pathlib import Path
 from time import monotonic
@@ -39,7 +41,9 @@ from toad.application_actions import ApplicationCommands
 from toad.application_outcome import ApplicationOutcome, Ended, Succeeded
 from toad.client.bus_selection import BusChoice, PickerRow, TailnetAnswer
 from toad.clipboard import Clipboard
-from toad.client.connection import CoreConnection
+from toad.client.connection import CoreConnection, Observing
+from toad.comms_host import CommsHost
+from toad.client.transfers import CancellableExportProgress, CapturedSource, Transfer, TransferHost
 from toad.client.local_connection import select_connection
 from toad.core import events as core_events
 from toad.core import input_events
@@ -62,6 +66,7 @@ from toad.client.resource_release import AsyncResourceRelease
 from toad.screens import comms, main  # noqa: F401 - register widget classes
 from toad.screens.message_search import MessageSearchScreen
 from toad.screens.workspace import WorkspaceScreen
+from toad.session_navigation import SessionNavigation
 from toad.session_entry import TextualSessionEntry
 from toad.session_scope import SessionScope
 from toad.client.tab_identity import TabIdentity
@@ -73,14 +78,10 @@ from toad.widgets.side_bar import SideBar, SideBarCollapsible
 from toad.client.application_actions import ApplicationAction
 from toad.widget_actions import DeclaredWidgetActions
 from toad.widgets import tool_call  # noqa: F401 - register widget classes
-from toad.widgets.comms_transfer import Transfers
+from toad.widgets.comms_transfer import TransferDialog, WireExportProgressView
 from toad.work_preparation import BoundedSlotRunner, PreparationRuntime
 from toad.workspace_chrome import WorkspaceChrome
-from toad.workspace_sessions import (
-    WorkspaceHost,
-    WorkspaceSessions,
-    WorkspaceSessionShutdown,
-)
+from toad.workspace_sessions import WorkspaceHost, WorkspaceSessions
 
 RenderResultT = TypeVar("RenderResultT")
 
@@ -91,7 +92,7 @@ class ToadLoadingIndicator(TransparentBackground, LoadingIndicator):
     """Loading shows over the widget it replaces without a tinted backdrop."""
 
 
-class ToadApp(DeclaredWidgetActions, WorkspaceSessionShutdown, WorkspaceHost, ClientApplication, Transfers, actions=(ApplicationAction,), inherit_bindings=False):
+class ToadApp(DeclaredWidgetActions, WorkspaceHost, ClientApplication, TransferHost, actions=(ApplicationAction,), inherit_bindings=False):
     """The top level app."""
 
     COMMANDS = {ApplicationCommands}
@@ -109,6 +110,30 @@ class ToadApp(DeclaredWidgetActions, WorkspaceSessionShutdown, WorkspaceHost, Cl
     ]
 
     PAUSE_GC_ON_SCROLL = True
+
+
+    def show_transfer_dialog(self, kind: type[Transfer], selected: CapturedSource) -> None:
+        self.push_screen(TransferDialog.for_kind(kind)(selected),
+                         callback=partial(self.transfer_submitted, selected))
+
+    def start_transfer_task(self, request: Transfer, selected: CapturedSource) -> None:
+        self.run_worker(request.execute(self, selected),
+                        group=f"transfer-{id(type(request))}", exclusive=True)
+
+    @asynccontextmanager
+    async def export_progress(self) -> AsyncIterator[CancellableExportProgress]:
+        progress = WireExportProgressView()
+        try:
+            await self.mount(progress)
+            yield progress
+        finally:
+            progress.cancel()
+            await progress.remove()
+
+    @boundary_decoder
+    def transfer_submitted(self, selected: CapturedSource, request: Transfer | None) -> None:
+        if request is not None:
+            self.start_transfer_task(request, selected)
 
     def __init__(
         self,
@@ -202,6 +227,7 @@ class ToadApp(DeclaredWidgetActions, WorkspaceSessionShutdown, WorkspaceHost, Cl
 
     async def close_native_views(self) -> None:
         """Textual closes its screens and widgets, which release their views."""
+        await self.workspace_sessions.aclose()
         await super()._close_all()
 
     async def prepare_background(self, task: RenderTask[RenderResultT]) -> RenderResultT:

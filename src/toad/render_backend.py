@@ -39,13 +39,15 @@ def capture_submitted(submission: bytes) -> PreparedValue:
     task: RenderTask = pickle.loads(submission)
     return task.capture_result()
 
-class RenderExecution(ABC, Generic[ResultT]):
+class RenderTask(PreparationStorage[ResultT], DeclaredFamily, affix="RenderTask"):
+    """A nominal operation with an exact input and result contract."""
+
     _matches_result: ClassVar[Callable[[object], bool]]
 
     def __init_subclass__(cls, **kwargs) -> None:
         for base in get_original_bases(cls):
             origin = get_origin(base)
-            if origin is None or not issubclass(origin, RenderExecution):
+            if origin is None or RenderTask not in origin.mro():
                 continue
             result_type, = get_args(base)
             if isinstance(result_type, TypeVar):
@@ -77,10 +79,6 @@ class RenderExecution(ABC, Generic[ResultT]):
         if not type(self)._matches_result(result):
             raise TypeError(f"{type(self).__name__} returned an invalid renderer result")
         return cast(ResultT, result)
-
-
-class RenderTask(RenderExecution[ResultT], PreparationStorage[ResultT], DeclaredFamily, affix="RenderTask"):
-    """A nominal operation with an exact input and result contract."""
 
     def preparation_digest(self, work: RenderPreparation[ResultT]) -> bytes:
         """The content key of this task's inputs: the pickled task the child receives.
@@ -117,10 +115,15 @@ class ReusableRenderTask(SerializedStorage[ResultT], ContentAddressedRenderTask[
     """Content-addressed work whose independent deliveries decode serialized data."""
 
 
-class RendererWork(PreparationWork[ResultT]):
+@dataclass(frozen=True)
+class RenderPreparation(PreparationWork[ResultT]):
     lane = WorkLane.RENDER
 
     task: RenderTask[ResultT]
+    scope: PreparationScope = UNSCOPED
+
+    async def identity(self, runtime: PreparationRuntime) -> WorkKey:
+        return await self.task.preparation_identity(self, runtime)
 
     async def execute(
         self, runtime: PreparationRuntime, key: WorkKey,
@@ -142,15 +145,6 @@ class RendererWork(PreparationWork[ResultT]):
         most tasks also the bytes their cache key hashes. Pickling holds the interpreter
         lock, so pickling the same task twice made painting wait twice."""
         return pickle.dumps(self.task, protocol=5)
-
-
-@dataclass(frozen=True)
-class RenderPreparation(RendererWork[ResultT]):
-    task: RenderTask[ResultT]
-    scope: PreparationScope = UNSCOPED
-
-    async def identity(self, runtime: PreparationRuntime) -> WorkKey:
-        return await self.task.preparation_identity(self, runtime)
 
 
 class Renderer(WorkRenderer):

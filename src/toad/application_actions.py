@@ -21,7 +21,7 @@ from toad.client.application_actions import (
     ViewMenu,
     YieldingKey,
 )
-from toad.widgets.comms_transfer import Transfer, Transfers
+from toad.widgets.comms_transfer import Transfer
 from toad.client.command_palette import (
     CommandPaletteState,
     CommandPaletteView,

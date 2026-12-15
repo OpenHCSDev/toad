@@ -274,19 +274,6 @@ class ScopedWork(PreparationWork[ResultT]):
         return self.work_key
 
 
-class ThreadWork(PreparationStorage[ResultT], PreparationWork[ResultT]):
-    lane = WorkLane.MODEL
-
-    @abstractmethod
-    def prepare(self) -> ResultT:
-        """Prepare captured data on a worker thread."""
-
-    async def execute(
-        self, runtime: PreparationRuntime, key: WorkKey,
-    ) -> PreparedResult[ResultT]:
-        return await runtime.run_thread(lambda: self.finish_result(key, self.prepare()))
-
-
 class WorkRenderer(ABC):
     """The renderer boundary PreparationRuntime submits work through and shuts down."""
 

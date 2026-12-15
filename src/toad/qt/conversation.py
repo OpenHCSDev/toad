@@ -14,7 +14,8 @@ from __future__ import annotations
 from abc import abstractmethod
 import asyncio
 import inspect
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
+from typing import cast
 
 from functools import partial
 
@@ -42,7 +43,8 @@ from toad.client.agent_bound import ObservedAgentBinding
 from toad.client.category_selection import CategorySelection
 from toad.client.composer_pool import ComposerDraft
 from toad.client.conversation_session_binding import ConversationThreadReadMixin
-from toad.client.history_rows_view import AsyncioPublications
+from functools import cached_property, partial
+from toad.publication_work import TaskPublicationWork
 from toad.client.line_blocks import LineLink
 from toad.client.observed_field import ObservedField
 from toad.client.prompt_composer import ComposerStatus
@@ -64,7 +66,10 @@ from toad.qt.page import Page
 from toad.qt.goal import QtGoalBar
 from toad.qt.prompt_stack import QtFlash
 from toad.qt.submission_view import QtSubmissionView
-from toad.qt.view_settings import QtViewSettings
+from toad.client.view_layout import Column, LayoutFollower
+from toad.qt.overlay_scrollbar import OverlayScrollBar
+from toad.qt.view_settings import capability_widgets
+from toad.sourced_state import SourcedState
 from toad.status_thread import StatusThread, WorkingStatusOwner
 from toad.transcript_publication import TranscriptPresentation
 from toad.turn_presentation import TurnPresentation
@@ -123,7 +128,8 @@ class ComposerPlaceholder(QWidget):
 class QtConversation(
     ConversationCommsHandlers,
     AgentTurnEvents,
-    QtViewSettings,
+    LayoutFollower,
+    Column,
     CategorySelection,
     WorkingStatusOwner,
     ComposerStatus,
@@ -133,7 +139,6 @@ class QtConversation(
     TranscriptView,
     QtCoreObserver,
     MroDispatch,
-    AsyncioPublications,
     SourcedConversation,
     QtSubmissionView,
     Page,
@@ -154,6 +159,122 @@ class QtConversation(
 
     model_history_scope = ""
     """No agent of its own chose a model here; a view with one (`QtAcpSessionView`) names it."""
+
+    read_configuration_state: SourcedState
+    _applied_layout_key: tuple | None = None
+
+    @property
+    def settings(self):
+        return self.read_configuration_state.fields
+
+    def settings_widgets(self, widget_type):
+        return capability_widgets(self, widget_type)
+
+    def apply_layout_preferences(self, *, force: bool = False) -> None:
+        """The conversation takes the column's width (all of it with the column off), set
+        where the column alignment puts it; the transcript's scrollbar takes the setting's
+        cells beside the text, and draws its `overlay` cells over the text while it moves."""
+        ui = self.settings.ui
+        cell = self.fontMetrics().averageCharWidth()
+        width = self.width()
+        cells = self.column_cells(ui)
+        native_width = self.scrollbar_cells(ui) * cell
+        overlay_width = ui.scrollbar.overlay * cell
+        layout_key = (width, cell, cells, ui.column_alignment, native_width, overlay_width)
+        if not force and self._applied_layout_key == layout_key:
+            return
+        self._applied_layout_key = layout_key
+        column = width if cells is None else min(width, cells * cell)
+        left = self.column_offset(ui.column_alignment, width - column)
+        margins = self.layout().contentsMargins()
+        target_margins = (left, margins.top(), width - column - left, margins.bottom())
+        if (margins.left(), margins.top(), margins.right(), margins.bottom()) != target_margins:
+            self.layout().setContentsMargins(*target_margins)
+        bar = self.messages.verticalScrollBar()
+        if native_width > 0:
+            if self.messages.verticalScrollBarPolicy() != Qt.ScrollBarPolicy.ScrollBarAlwaysOn:
+                self.messages.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
+            if bar.width() != native_width or bar.minimumWidth() != native_width:
+                bar.setFixedWidth(native_width)
+        else:
+            if self.messages.verticalScrollBarPolicy() != Qt.ScrollBarPolicy.ScrollBarAlwaysOff:
+                self.messages.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.messages._overlay_scrollbar = OverlayScrollBar.follow(  # type: ignore[assignment]
+            self.messages, self.messages.animation_clock, self.messages.rows.app_renderer,
+            overlay_width, watch_geometry=False)
+
+    def showEvent(self, event) -> None:  # type: ignore[override]
+        super().showEvent(event)
+        width = self.width()
+        cell = self.fontMetrics().averageCharWidth()
+        applied = self._applied_layout_key
+        if applied is None or applied[:2] != (width, cell):
+            self.apply_layout_preferences()
+            self.messages.apply_buffer_viewports()
+
+    @cached_property
+    def _publications(self) -> set[TaskPublicationWork]:
+        return set()
+
+    def on_native_pump(self) -> bool:
+        return False
+
+    async def native_applied(self) -> bool:
+        applied = asyncio.get_running_loop().create_future()
+        def _resolve() -> None:
+            if not applied.done():
+                applied.set_result(None)
+        if not self.call_later(_resolve):
+            return False
+        await applied
+        return self.is_attached
+
+    def start_publication(self, task: Callable[[], Awaitable[object]], *, exclusive: bool) -> TaskPublicationWork:
+        if exclusive:
+            for running in tuple(self._publications):
+                if running.exclusive:
+                    running.cancel()
+        work = TaskPublicationWork(asyncio.ensure_future(task()), exclusive)
+        self._publications.add(work)
+        work.task.add_done_callback(lambda _task: self._publications.discard(work))
+        return work
+
+    def cancel_publications(self) -> tuple[TaskPublicationWork, ...]:
+        running = tuple(self._publications)
+        for work in running:
+            work.cancel()
+        return running
+
+    def current_publication(self) -> object:
+        return asyncio.current_task()
+
+    def join_completion(self, completion: object) -> None:
+        task = asyncio.ensure_future(cast(Awaitable[object], completion))
+        task.add_done_callback(self._completion_done)
+
+    def _completion_done(self, task: asyncio.Task) -> None:
+        if task.cancelled() or not self.is_attached:
+            return
+        if (error := task.exception()) is not None:
+            self.app.show_error(cast(Exception, error), "Transcript coverage failed")
+
+    @cached_property
+    def _workers(self) -> dict[str, asyncio.Task]:
+        return {}
+
+    def run_worker(self, work: Callable[[], Awaitable[object]], *, group: str, exclusive: bool = False) -> asyncio.Task:
+        if exclusive and (running := self._workers.get(group)) is not None:
+            running.cancel()
+        task = asyncio.ensure_future(work())
+        self._workers[group] = task
+        task.add_done_callback(partial(self.worker_finished, group))
+        return task
+
+    def worker_finished(self, group: str, task: asyncio.Task) -> None:
+        if self._workers.get(group) is task:
+            del self._workers[group]
+        if not task.cancelled() and (error := task.exception()) is not None:
+            self.app.show_error(cast(Exception, error), f"{group.capitalize()} failed")
 
     def workspace_navigation_owner(self, views):
         """A conversation tab navigates as its view (`ConversationView` and `QtThreadView`
@@ -220,6 +341,8 @@ class QtConversation(
 
     def resizeEvent(self, event) -> None:  # type: ignore[override]
         super().resizeEvent(event)
+        if self.isVisible():
+            self.apply_layout_preferences()
         if event.oldSize().height() != event.size().height():
             self.viewport_geometry_changed()
 

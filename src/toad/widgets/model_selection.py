@@ -9,7 +9,7 @@ from toad.client.model_picker_core import (
 )
 
 from formbridge.key_declarations import TextEntryMode
-from textual import getters, on, work
+from textual import events, getters, on, work
 from textual.app import ComposeResult
 from textual.containers import VerticalGroup
 from textual.content import Content
@@ -45,8 +45,9 @@ from toad.native_style import (
 )
 from toad.widget_actions import (
     Activates,
-    CyclesFocusedControl,
+    CyclesFocus,
     DismissibleControl,
+    FocusAction,
     ForwardsCursor,
     PriorityActions,
     Submits,
@@ -91,8 +92,22 @@ class ModelCount(MutedText, AutoHeight, SidePadding, Static):
     """Its look is its bases."""
 
 
-class ModelSearchInput(CyclesFocusedControl, Input):
+class ModelSearchInput(
+    PriorityActions,
+    CyclesFocus,
+    Input,
+    scopes={PriorityActions: (FocusAction,)},
+):
     """Search text owns Tab traversal to the popup's next declared control."""
+
+    @on(events.Key)
+    async def cycle_focus_key(self, event: events.Key) -> None:
+        for declaration in FocusAction.members_with(FocusAction):
+            for binding in self.active_declared_bindings(declaration):
+                if binding.key == event.key:
+                    event.stop()
+                    await binding.run(self.app, self)
+                    return
 
 
 class ModelOptionList(

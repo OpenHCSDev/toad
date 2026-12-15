@@ -64,39 +64,6 @@ from toad.widgets.acting_button import (
 # kind's dialog with `TransferForm.for_kind` over its own dialog family.
 
 
-class Transfers(CommsHost[Observing], TransferHost):
-    """Textual's `TransferHost`: a pushed `TransferDialog` returns the composed request
-    through dismiss, and `run_worker(..., exclusive=True)` tags the task by the kind's
-    declared name so re-opening the same kind supersedes the previous run."""
-
-    def open_transfer(self, kind: type[Transfer]) -> None:
-        access = self.coordination_access
-        selected = access.selected(access.observation.observed().root)
-        self.push_screen(TransferDialog.for_kind(kind)(selected),
-                         callback=partial(self.transfer_submitted, selected))
-
-    def start_transfer_task(self, request: Transfer, selected: CapturedSource) -> None:
-        self.run_worker(request.execute(self, selected),
-                        group=type(request).declared_name, exclusive=True)
-
-    @asynccontextmanager
-    async def export_progress(self) -> AsyncIterator[CancellableExportProgress]:
-        """An export's counters and its cancel button, over the screen while it runs."""
-        progress = WireExportProgressView()
-        try:
-            await self.mount(progress)
-            yield progress
-        finally:
-            progress.cancel()
-            await progress.remove()
-
-    @boundary_decoder
-    def transfer_submitted(self, selected: CapturedSource, request: Transfer | None) -> None:
-        """Native Screen.dismiss supplies None on cancel; that absence stops here."""
-        if request is not None:
-            self.start_transfer_task(request, selected)
-
-
 class TransferPanel(SurfaceBackground, Vertical):
     """One bounded frame; fields may scroll without displacing its actions."""
 

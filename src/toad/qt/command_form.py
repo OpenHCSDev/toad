@@ -39,8 +39,7 @@ from PySide6.QtWidgets import (
 
 from toad.client.pending import ChoicesPreparation
 from toad.client.command_draft import CommandApply, CommandFormCore
-from toad.client.host import CommandOrigin
-from toad.qt.host import QtCommsHost
+from toad.client.host import CommandOrigin, CommsHost
 from toad.qt.thread_view import DeferredModelPicker
 from toad.widget_contracts import DismissibleContract, SubmitsContract
 from toad.qt.presented_window import PresentedWindow
@@ -58,7 +57,7 @@ class QtCommandForm(CommandFormCore, QWidget, DismissibleContract, SubmitsContra
     def submit(self) -> None:
         self.apply()
 
-    def __init__(self, host: QtCommsHost, definition: TargetAction, target: str,
+    def __init__(self, host: CommsHost, definition: TargetAction, target: str,
                  fields: tuple[TargetField, ...], core: CoreAccess, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         DeferredModelPicker.acquire_declarations()
@@ -219,7 +218,7 @@ class QtCommandDialog(QtCommandForm):
     it answers once, with the arguments Apply submits, or None when it is cancelled or
     closed."""
 
-    def __init__(self, host: QtCommsHost, window: QWidget | None, definition: TargetAction, target: str,
+    def __init__(self, host: CommsHost, window: QWidget | None, definition: TargetAction, target: str,
                  fields: tuple[TargetField, ...], core: CoreAccess) -> None:
         self.answer: asyncio.Future[dict[str, object] | None] = asyncio.get_running_loop().create_future()
         self.dialog = QtCommandWindow(window, definition.label)
@@ -248,7 +247,7 @@ class QtCommandDialog(QtCommandForm):
 class WindowCommandOrigin(CommandOrigin):
     """The window a command started on; its form opens only while that window is active."""
 
-    def __init__(self, host: QtCommsHost) -> None:
+    def __init__(self, host: CommsHost) -> None:
         self.host = host
         self.window = QApplication.activeWindow()
 

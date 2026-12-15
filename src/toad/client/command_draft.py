@@ -41,7 +41,7 @@ class CommandApply(OperationKind):
 class PreparedChoices(LabelledChoices, DeclaredMetadata):
     """The catalog last prepared for a draft, not another copy of its value."""
     parameter: ChoiceTargetField
-    owner: CommandDraft
+    owner: CommandFormCore
 
     def labelled_choices(self):
         return self.parameter.choices
@@ -55,13 +55,27 @@ class CommandText(Multiline):
     """Multiline hint for command text fields. Native editors register for it."""
 
 
-class CommandDraft(ProviderLoginPresentation):
-    """The draft state and algorithms of a command operation form.
+class FinishesForm:
+    """Commits whatever is still being edited into the owned form."""
 
-    A native form composes this with its widgets, calls ``open_draft`` when it is
-    shown and ``close_draft`` before it goes, ``confirm_arguments`` on Apply and
-    ``preparation_failed`` when a catalog refresh fails, and supplies the hooks below.
+    form: FollowingForm
+
+    def finish(self) -> None:
+        """Commit whatever is being edited into the form state."""
+        self.form.finish()
+
+
+
+class CommandFormCore(FinishesForm, ProviderLoginPresentation):
+    """Shared Apply state machine for native command forms.
+
+    Textual's ``CommandForm`` and Qt's ``QtCommandForm`` inherit this: they supply the
+    three native hooks (``apply_enabled``, ``set_apply_enabled``, ``handle_submission``)
+    plus the hooks ``CommandDraft`` already declares; the Apply flow itself lives here
+    once. Previously both frontends restated the state machine with minor variations,
+    letting the two drift.
     """
+
 
     definition: TargetAction
     core: CoreAccess
@@ -184,7 +198,9 @@ class CommandDraft(ProviderLoginPresentation):
             except (TypeError, ValueError) as error:
                 return str(error), False
         confirmation, valid = await self.draft_run_thread(read)
-        if not self.draft_alive() or arguments != self.arguments() or self.preparing():
+        if not self.draft_alive() or self.preparing():
+            return
+        if arguments != self.arguments():
             return
         self.show_confirmation(confirmation, valid and bool(confirmation))
 
@@ -243,9 +259,6 @@ class CommandDraft(ProviderLoginPresentation):
     def is_confirmed(self) -> bool:
         """Whether the user confirmed the operation."""
 
-    @abstractmethod
-    def draft_refused(self) -> bool:
-        """Whether an editor is holding a refusal of what was typed."""
 
     @abstractmethod
     def draft_failed(self, error: BaseException) -> None:
@@ -255,26 +268,6 @@ class CommandDraft(ProviderLoginPresentation):
     def repaint_choice(self, name: str) -> None:
         """Repaint the editor for a choice whose options changed."""
 
-
-class FinishesForm:
-    """Commits whatever is still being edited into the owned form."""
-
-    form: FollowingForm
-
-    def finish(self) -> None:
-        """Commit whatever is being edited into the form state."""
-        self.form.finish()
-
-
-class CommandFormCore(FinishesForm, CommandDraft):
-    """Shared Apply state machine for native command forms.
-
-    Textual's ``CommandForm`` and Qt's ``QtCommandForm`` inherit this: they supply the
-    three native hooks (``apply_enabled``, ``set_apply_enabled``, ``handle_submission``)
-    plus the hooks ``CommandDraft`` already declares; the Apply flow itself lives here
-    once. Previously both frontends restated the state machine with minor variations,
-    letting the two drift.
-    """
 
     def draft_refused(self) -> bool:
         return self.form.refused
