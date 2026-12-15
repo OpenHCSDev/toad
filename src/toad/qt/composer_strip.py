@@ -251,7 +251,16 @@ class OperationalThreadStrip(ThreadStrip):
 
     @property
     def head_name(self) -> str:
+        incarnation = self.view.cancel_target
+        if incarnation is not None:
+            return self.sidebar.observation.thread_names().known_thread_name(incarnation)
         return self.row.name or self.view.composer_label
+
+    def bind_observation(self, observed: Observing) -> None:
+        super().bind_observation(observed)
+        label = self.view.composer_label
+        self.view.on_composer("label", lambda composer: composer.labelled(label))
+        self.sync()
 
     def mount(self) -> None:
         if not self.is_mounted:

@@ -49,7 +49,7 @@ from toad.no_worker import UnitFuture
 from toad.qt.scrolled_page import QtScrolledPage
 
 
-class QtCommandForm(CommandFormCore, QWidget, DismissibleContract, SubmitsContract,
+class QtCommandForm(QtProviderLoginPresentation, CommandFormCore, QWidget, DismissibleContract, SubmitsContract,
                         metaclass=PyQtWidgetMeta):
     """One backend operation's form, embedded in a panel or presented in a dialog: Qt's
     sibling of Textual's `CommandForm`, over the same `CommandFormCore` Apply flow. Where the

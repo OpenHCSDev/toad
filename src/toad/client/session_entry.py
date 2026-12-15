@@ -171,12 +171,13 @@ class NativeSessionEntry(SessionEntry):
     def tab(self, sessions: SessionNavigator, observed: Observing) -> OpenTab:
         # The original wire identity exists before a native view. Unopened tabs
         # still show backend status/unread; attachment state belongs to a view.
+        names = observed.sidebar.observation.thread_names()
         row = next(
             (
                 row
                 for root, identity in self.original_threads(sessions)
                 if observed.observes(root)
-                and (row := observed.sidebar.threads.rows.get(identity.name)) is not None
+                and (row := observed.sidebar.threads.rows.get(names.known_thread_name(identity))) is not None
                 and row.incarnation == identity
             ),
             None,

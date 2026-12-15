@@ -88,7 +88,9 @@ class QtMailboxView(QtThreadView, BoundSources):
 
     @property
     def composer_label(self) -> str:
-        return self.thread_incarnation.name
+        return self.app.coordination_access.observation.known_thread_name(
+            self.root, self.thread_incarnation
+        )
 
     @property
     def cancel_target(self) -> ThreadIncarnation | None:
@@ -110,6 +112,8 @@ class QtMailboxView(QtThreadView, BoundSources):
             return
         self._status_scope = scope
         self._status_revision = revision
+        label = self.composer_label
+        self.on_composer("label", lambda composer: composer.labelled(label))
         if self._status_task is not None and not self._status_task.done():
             return
         self._status_task = asyncio.ensure_future(self._run_mailbox_status())
