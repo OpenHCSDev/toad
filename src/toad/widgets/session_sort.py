@@ -62,13 +62,7 @@ class SortChoice[Order: DisplayOrder](SortControlBase[Order]):
             return
         write = await self.order_writer()
 
-        choices = form.choices
-        orders = tuple(choices.choices())
-        entries = [
-            self.order_menu_entry(order, choices.label(order), partial(self._choose_order, order, write))
-            for order in orders
-        ]
-        entries.extend(self.settings_menu_items())
+        entries = self.sort_menu_entries(form.choices, lambda order: partial(self._choose_order, order, write))
         items = [
             (entry.run, f"[dim italic]{entry.label}[/]" if entry.inherited else entry.label)
             for entry in entries
@@ -79,7 +73,7 @@ class SortChoice[Order: DisplayOrder](SortControlBase[Order]):
                 action()
 
         menu = ContextMenu.show(host.screen, self.sort_anchor, "Sort", items, callback=choose)
-        for index, order in enumerate(orders):
+        for index, order in enumerate(form.choices.choices()):
             if order is self.order:
                 menu.options.highlighted = index
 

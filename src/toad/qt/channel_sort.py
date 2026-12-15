@@ -41,13 +41,7 @@ class QtSortMenu[Order: DisplayOrder](SortControlBase[Order]):
 
     def choice_entries(self) -> tuple[MenuEntry, ...]:
         """The orders, then the settings fields introspected from the declaration."""
-        choices = self._form_type.choices
-        orders = tuple(
-            self.order_menu_entry(order, choices.label(order), partial(self._picked, order))
-            for order in choices.choices()
-        )
-        toggles = tuple(self.settings_menu_items())
-        return orders + toggles
+        return self.sort_menu_entries(self._form_type.choices, lambda order: partial(self._picked, order))
 
     def _menu_anchor(self) -> QRect:
         return QtMenu.anchor_of(self._host)

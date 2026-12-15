@@ -492,34 +492,33 @@ class QtHistoryWindow(
                         return nearby, nearby_href
         return exact
 
-    def _tapped_link_at(self, row: int, point: QPoint) -> tuple[LineLink, str] | None:
-        """The `(link, href)` under `point` in `row`."""
+    def _document_at_row(self, row: int, point: QPoint):
         rect = self.row_rect(row)
-        if rect.isEmpty():
-            return None
         width = self.rows.layout_width(rect.width())
         document = self.rows.row_document_for(self.model_rows.fragments[row], self.font(), width)
-        local = point - rect.topLeft()
+        return document, point - rect.topLeft(), rect
+
+    def _tapped_link_at(self, row: int, point: QPoint) -> tuple[LineLink, str] | None:
+        """The `(link, href)` under `point` in `row`."""
+        if self.row_rect(row).isEmpty():
+            return None
+        document, local, rect = self._document_at_row(row, point)
         return self._tapped_link_in_document(document, local.x(), local.y(), rect.width(), rect.height())
 
     def surface_at(self, point: QPoint) -> QtSurfaceObject | None:
         row = self.row_at_point(point)
         if row < 0:
             return None
-        rect = self.row_rect(row)
-        width = self.rows.layout_width(rect.width())
-        document = self.rows.row_document_for(self.model_rows.fragments[row], self.font(), width)
-        return document.surface_at(QPointF(point - rect.topLeft()))
+        document, local, _rect = self._document_at_row(row, point)
+        return document.surface_at(QPointF(local))
 
     def anchor_at(self, point: QPoint) -> str:
         """The href of the link drawn at `point` (viewport coordinates), or "" over plain text."""
         row = self.row_at_point(point)
         if row < 0:
             return ""
-        rect = self.row_rect(row)
-        width = self.rows.layout_width(rect.width())
-        document = self.rows.row_document_for(self.model_rows.fragments[row], self.font(), width)
-        return document.documentLayout().anchorAt(QPointF(point - rect.topLeft()))
+        document, local, _rect = self._document_at_row(row, point)
+        return document.documentLayout().anchorAt(QPointF(local))
 
     # The shared link handlers (`OpensLineLinks`) open through this app and warn on this view.
 
