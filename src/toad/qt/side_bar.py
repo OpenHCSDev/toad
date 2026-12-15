@@ -443,10 +443,9 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
         ink = renderer.theme(self.foreground_colour)
         controls_bg = renderer.theme(SidebarHeaderToneColour)
         controls_border = renderer.theme(SidebarSearchBorderToneColour)
-        palette = self.palette()
-        palette.setColor(self.backgroundRole(), QColor(surface))
-        palette.setColor(self.foregroundRole(), QColor(ink))
-        self.setPalette(palette)
+        QtLineRenderer.apply_palette(
+            self, {self.backgroundRole(): surface, self.foregroundRole(): ink}
+        )
         self.setStyleSheet(
             f"QWidget#sidebar-content-stack {{"
             f" background-color: {surface}; color: {ink}; }}"

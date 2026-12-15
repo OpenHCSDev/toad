@@ -234,28 +234,34 @@ class QtDisclosureTree(RowTree, QTreeWidget, metaclass=PyQtWidgetMeta):
         else:
             self._disclosure_active_item = None
 
+    def _set_disclosure_slot(self, attr: str, next_index: QPersistentModelIndex) -> QPersistentModelIndex:
+        previous: QPersistentModelIndex = getattr(self, attr)
+        if next_index == previous:
+            return previous
+        setattr(self, attr, next_index)
+        self._sync_active_disclosure_item()
+        for index in (previous, next_index):
+            if index.isValid():
+                self.viewport().update(self.visualRect(index))
+        return previous
+
     def mousePressEvent(self, event) -> None:  # type: ignore[override]
         if event.button() == Qt.MouseButton.LeftButton:
             hit = self._disclosure_index_at(event.position().toPoint())
             if hit is not None:
-                self._pressed_disclosure = QPersistentModelIndex(hit)
-                self._sync_active_disclosure_item()
-                self.viewport().update(self.visualRect(hit))
+                self._set_disclosure_slot("_pressed_disclosure", QPersistentModelIndex(hit))
                 event.accept()
                 return
         super().mousePressEvent(event)
 
     def mouseReleaseEvent(self, event) -> None:  # type: ignore[override]
         if event.button() == Qt.MouseButton.LeftButton and self._pressed_disclosure.isValid():
-            pressed = self._pressed_disclosure
-            self._pressed_disclosure = QPersistentModelIndex()
-            self._sync_active_disclosure_item()
+            pressed = self._set_disclosure_slot("_pressed_disclosure", QPersistentModelIndex())
             item = self.itemFromIndex(pressed)
             hit = self._disclosure_index_at(event.position().toPoint())
             if item is not None:
                 if hit is not None and hit == pressed:
                     item.toggle_disclosure()
-                self.viewport().update(self.visualRect(pressed))
             event.accept()
             return
         super().mouseReleaseEvent(event)
@@ -275,20 +281,9 @@ class QtDisclosureTree(RowTree, QTreeWidget, metaclass=PyQtWidgetMeta):
         if self._hover_tracks_disclosure:
             hit = self._disclosure_index_at(event.position().toPoint())
             next_hover = QPersistentModelIndex(hit) if hit is not None else QPersistentModelIndex()
-            if next_hover != self._hovered_disclosure:
-                previous = self._hovered_disclosure
-                self._hovered_disclosure = next_hover
-                self._sync_active_disclosure_item()
-                if previous.isValid():
-                    self.viewport().update(self.visualRect(previous))
-                if next_hover.isValid():
-                    self.viewport().update(self.visualRect(next_hover))
+            self._set_disclosure_slot("_hovered_disclosure", next_hover)
         super().mouseMoveEvent(event)
 
     def leaveEvent(self, event) -> None:  # type: ignore[override]
-        if self._hovered_disclosure.isValid():
-            previous = self._hovered_disclosure
-            self._hovered_disclosure = QPersistentModelIndex()
-            self._sync_active_disclosure_item()
-            self.viewport().update(self.visualRect(previous))
+        self._set_disclosure_slot("_hovered_disclosure", QPersistentModelIndex())
         super().leaveEvent(event)

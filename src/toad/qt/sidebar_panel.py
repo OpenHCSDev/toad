@@ -193,28 +193,38 @@ class QtSidebarSearch(SidebarSearchField, QtFocusHintSource, QLineEdit, metaclas
         self.setText(search.text)
         self.textChanged.connect(search.set_text)
 
-    def paint_theme(self, renderer: QtLineRenderer, *, scale: int = 100) -> None:
-        """Apply the shared `SidebarSearchField` colour roles (matching Textual `SidebarSearch`)."""
-        bg = renderer.theme(self.search_background_colour)
-        fg = renderer.theme(self.search_foreground_colour)
-        placeholder = renderer.theme(self.search_placeholder_colour)
-        border = renderer.theme(self.search_border_colour)
-        focus_border = renderer.theme(self.search_focus_border_colour)
+    @classmethod
+    def apply_search_theme(
+        cls,
+        widget: QLineEdit,
+        renderer: QtLineRenderer,
+        object_name: str,
+        *,
+        scale: int = 100,
+    ) -> None:
+        """Apply the shared `SidebarSearchField` colour roles to any themed search `QLineEdit`."""
+        bg = renderer.theme(cls.search_background_colour)
+        fg = renderer.theme(cls.search_foreground_colour)
+        placeholder = renderer.theme(cls.search_placeholder_colour)
+        border = renderer.theme(cls.search_border_colour)
+        focus_border = renderer.theme(cls.search_focus_border_colour)
         pad_y = scaled_px(3, scale)
         pad_x = scaled_px(6, scale)
         border_w = scaled_px(1, scale)
-        palette = self.palette()
-        palette.setColor(QPalette.ColorRole.PlaceholderText, QColor(placeholder))
-        self.setPalette(palette)
+        QtLineRenderer.apply_palette(widget, {QPalette.ColorRole.PlaceholderText: placeholder})
         QtLineRenderer.apply_sheet(
-            self,
-            f"QLineEdit#{QtSidebarSearch.__name__} {{"
+            widget,
+            f"QLineEdit#{object_name} {{"
             f" background-color: {bg}; color: {fg}; placeholder-text-color: {placeholder};"
             f" border: {border_w}px solid {border}; border-radius: 2px;"
             f" padding: {pad_y}px {pad_x}px; }}"
-            f"QLineEdit#{QtSidebarSearch.__name__}:focus {{"
+            f"QLineEdit#{object_name}:focus {{"
             f" border: {border_w}px solid {focus_border}; }}",
         )
+
+    def paint_theme(self, renderer: QtLineRenderer, *, scale: int = 100) -> None:
+        """Apply the shared `SidebarSearchField` colour roles (matching Textual `SidebarSearch`)."""
+        self.apply_search_theme(self, renderer, QtSidebarSearch.__name__, scale=scale)
 
     @property
     def search_text(self) -> str:

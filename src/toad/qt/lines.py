@@ -2,9 +2,10 @@
 in the same roles and the same theme colours, through the same `LineBlockPainter` contract."""
 
 from __future__ import annotations
+from PySide6.QtGui import QColor, QPalette
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from html import escape
@@ -127,6 +128,17 @@ class QtLineRenderer(LineBlockPainter[str]):
         time; an unchanged sheet now costs nothing."""
         if widget.styleSheet() != sheet:
             widget.setStyleSheet(sheet)
+
+    @staticmethod
+    def apply_palette(
+        widget: QWidget,
+        roles: Mapping[QPalette.ColorRole, QColor | str],
+    ) -> None:
+        """Apply one or more colour roles to ``widget``'s palette."""
+        palette = widget.palette()
+        for role, colour in roles.items():
+            palette.setColor(role, QColor(colour))
+        widget.setPalette(palette)
 
     def themed(self, widget: QWidget, paint: Callable[[], None]) -> None:
         """``paint`` draws ``widget``'s own colours from this renderer's scheme: now, and
