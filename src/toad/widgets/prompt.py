@@ -367,6 +367,12 @@ class PromptTextArea(
     ToadNode,
     actions=(PromptAction,),
 ):
+
+    def neovim_record_cursor_width(self) -> None:
+        self.record_cursor_width()  # type: ignore[attr-defined]
+
+    def neovim_project_edit(self, result) -> None:
+        self.project_engine_edit(result)  # type: ignore[attr-defined]
     HELP = """\
 ## Prompt
 

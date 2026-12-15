@@ -167,33 +167,36 @@ class Effect:
         return app.settings_widgets(widget_type)
 
     def apply_in_view(self, view: object, field: DeclaredField) -> None:
-        """A change the view's scope resolved: the view's own widgets follow it."""
-        self.apply(view, field)
+        """A change the view's scope resolved: app-wide effects do not repeat per view."""
 
     def apply_in_scope(self, settings, field: DeclaredField) -> None:
         """A change a project, channel or thread layer holds: a view-wide effect waits for the
         views that resolve it; an app effect applies directly to ``settings``."""
 
 
+class ViewEffect(Effect):
+    """An effect applied to each open view whose scope resolved the changed field."""
+
+    def apply_in_view(self, view: object, field: DeclaredField) -> None:
+        self.apply(view, field)
+
+
 class AppEffect(Effect):
     """An effect on the whole app, whichever scope's value changed: the views do not repeat it,
     and a scope with no view open still applies it."""
-
-    def apply_in_view(self, view: object, field: DeclaredField) -> None:
-        """The scope that changed already applied it to the app."""
 
     def apply_in_scope(self, settings, field: DeclaredField) -> None:
         settings.applied(field)
 
 
-class PerFieldEffect(Effect):
+class PerFieldEffect(ViewEffect):
     """An effect whose body inspects `field.path` and must run once per matching field in a batch."""
 
     def batch_key(self, field: DeclaredField) -> object:
         return (self, field.path)
 
 
-class EachOpenWidget(Effect):
+class EachOpenWidget(ViewEffect):
     """A widget capability's own method as a setting effect.
 
     The class the method is declared on is the widget type: a change runs the
