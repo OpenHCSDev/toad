@@ -7,7 +7,7 @@ from rich.cells import cell_len
 from textual import events
 from textual.widget import Widget
 from toad.screens.team import HalfViewportMaxHeight
-from toad.widget_actions import VisibleActions, Activates
+from toad.widget_actions import VisibleActions
 from textual.containers import HorizontalGroup, VerticalGroup, VerticalScroll
 from textual.layouts.horizontal import HorizontalLayout
 from textual.layouts.grid import GridLayout
@@ -27,13 +27,12 @@ from toad.core_event_carrier import CoreEventReceiver
 from toad.widgets.goal_text import GoalText
 from toad.frame_presentation import Animated
 from toad.native_style import (
-    AutoWidth,
     ComposedWhenShown,
+    InlineRowAction,
     FillWidth,
     KeepsFocusOnClick,
     MutedText,
     OneRow,
-    PointerCursor,
     SecondaryText,
     SidePadding,
     StableGutter,
@@ -44,12 +43,9 @@ from textual import on
 
 class GoalControl(
     SecondaryText,
-    AutoWidth,
-    OneRow,
-    PointerCursor,
+    InlineRowAction,
     KeepsFocusOnClick,
     VisibleActions,
-    Activates,
     InlineSelection,
     CoreEventReceiver,
     GoalInteractionControl,

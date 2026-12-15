@@ -9,22 +9,15 @@ from ui_theme.scheme import ColourScheme
 from ui_theme.splash import loading_splash
 
 from toad.launch_binding import AgentBinding
-from toad.frame_presentation import Animated, EffectInContent
+from toad.frame_presentation import AnimatedContent
 from toad.block_navigation import ConversationBlock
-from toad.native_style import (
-    AutoHeight,
-    Bold,
-    CenteredContent,
-    FillWidth,
-    MutedText,
-    NoMargin,
-)
+from toad.native_style import Bold, CenteredContent, FillAutoHeight, MutedText, NoMargin
 from textual.events import Mount
 from textual import on
 from toad.client.pending import ThreadOpening
 
 
-class SplashText(MutedText, EffectInContent, Animated[TextFrame], Static):
+class SplashText(MutedText, AnimatedContent[TextFrame], Static):
     """Shows ``TEXT`` plainly until its effect's frames arrive, then plays them.
 
     The frames are built in a render worker, once per colour scheme. A
@@ -63,15 +56,7 @@ class SplashText(MutedText, EffectInContent, Animated[TextFrame], Static):
         return Content(self.TEXT)
 
 
-class ThreadLoading(
-    FillWidth,
-    AutoHeight,
-    NoMargin,
-    CenteredContent,
-    Bold,
-    ConversationBlock,
-    SplashText,
-):
+class ThreadLoading(FillAutoHeight, NoMargin, CenteredContent, Bold, ConversationBlock, SplashText):
     """The splash while a thread attaches: its label swept into the theme's colours."""
 
     LABEL = TEXT = ThreadOpening.label

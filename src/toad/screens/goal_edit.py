@@ -15,13 +15,7 @@ from textual.widgets import Button, Static
 from toad.client.goal_mentions import GoalEditorMentions, GoalMentionRead
 from toad.core.input_events import UserInputSubmitted
 from toad.core_event_carrier import CoreEventReceiver
-from toad.native_style import (
-    AutoHeight,
-    MutedText,
-    RightMargin,
-    SpacedAround,
-    SpacedBelow,
-)
+from toad.native_style import AutoHeight, AutoSpaced, MutedText, RightMargin, SpacedBelow
 from toad.screens.keymap import ThreeRowMaxHeight
 from toad.screens.modal import (
     CenteredScreen,
@@ -42,7 +36,7 @@ class GoalEditPanel(AutoHeight, ModalPanel):
         self.styles.padding = 1
 
 
-class GoalEditor(SpacedAround, DraftPrompt, AutoHeight):
+class GoalEditor(AutoSpaced, DraftPrompt):
     def apply_native_layout(self) -> None:
         super().apply_native_layout()
         self.styles.dock = "none"

@@ -24,21 +24,20 @@ from toad.client.queue_inspection import QueueDeliveryControls
 from toad.core import input_events
 from toad.core_event_carrier import CoreEventReceiver
 from toad.native_style import (
-    AutoHeight,
+    AutoSpaced,
     AutoWidth,
-    Borderless,
     ComposedWhenShown,
-    EllipsisOverflow,
+    EllipsisLine,
+    FlushPanel,
+    InlineRowAction,
     HiddenOverflow,
-    NoPadding,
-    NoWrap,
     OneRow,
     PointerCursor,
     ScreenOverlay,
     SecondaryText,
     SideMargin,
     SidePadding,
-    SpacedAround,
+    SingleLineRow,
     StartsHidden,
 )
 from toad.setting_widget import SettingVisibility
@@ -51,14 +50,13 @@ from ui_theme.scheme import PrimaryColour
 
 
 class ModeSwitcher(
-    SpacedAround,
+    AutoSpaced,
     DismissibleControl,
     CoreEventReceiver,
-    Borderless,
+    FlushPanel,
+    InlineRowAction,
     StartsHidden,
-    NoPadding,
     AutoWidth,
-    AutoHeight,
     ScreenOverlay,
     HiddenOverflow,
     PaddedOptionRows,
@@ -122,16 +120,12 @@ class SendNow(
 
 class StatusLine(
     OpensStatus,
-    Activates,
+    InlineRowAction,
     SettingVisibility,
     ChangingText,
     SecondaryText,
-    PointerCursor,
     SideMargin,
-    AutoWidth,
-    OneRow,
-    NoWrap,
-    EllipsisOverflow,
+    EllipsisLine,
     Label,
     can_focus=True,
     setting='ui.status_line',
@@ -167,7 +161,7 @@ class DeliveryControls(
         return Label(self.notice), SendNow(self.send_now_label)
 
 
-class EditingModeLabel(EditingModeBadge, AutoWidth, OneRow, SidePadding, NoWrap, Label):
+class EditingModeLabel(EditingModeBadge, AutoWidth, SingleLineRow, SidePadding, Label):
     """The input controls' badge; `EditingModeBadge` decides its text."""
 
     def show_mode_label(self, label: str) -> None:

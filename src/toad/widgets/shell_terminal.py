@@ -4,26 +4,13 @@ from typing import Iterable
 from textual.content import Content
 
 from toad.menus import FocusBlockCommand, InterruptCommand, MenuCommand
-from toad.native_style import (
-    AutoHeight,
-    FillWidth,
-    NoScrollbars,
-    RightPadding,
-    SpacedAround,
-)
+from toad.native_style import FillAutoHeight, NoScrollbars, RightPadding, SpacedAround
 from toad.widgets.terminal import Terminal
 from textual.events import Mount
 from textual import on
 
 
-class ShellTerminal(
-    RightPadding,
-    SpacedAround,
-    NoScrollbars,
-    FillWidth,
-    AutoHeight,
-    Terminal,
-):
+class ShellTerminal(RightPadding, SpacedAround, NoScrollbars, FillAutoHeight, Terminal):
     """Subclass of Terminal used in the Shell view."""
 
     def apply_native_layout(self) -> None:

@@ -8,12 +8,11 @@ from textual.widget import Widget
 from textual.widgets import Label, TextArea
 from toad.client.message_files import MessagePromptComposer
 from toad.client.prompt_composer import ComposerPrimaryView, InputBox, PromptComposer
-from toad.native_style import AutoWidth, OneRow, PointerCursor, SidePadding
+from toad.native_style import AutoWidth, InlineRowAction, SidePadding
 from toad.prompt_actions import AttachFileAction
-from toad.widget_actions import Activates
 
 
-class PrimaryInputButton(ComposerPrimaryView, Activates, PointerCursor, SidePadding, AutoWidth, OneRow, Label):
+class PrimaryInputButton(ComposerPrimaryView, InlineRowAction, SidePadding, Label):
     """A native trigger for the existing shared Send/Stop action."""
 
     def show_primary(self, glyph: str, title: str) -> None:
@@ -31,7 +30,7 @@ class PrimaryInputButton(ComposerPrimaryView, Activates, PointerCursor, SidePadd
         self.composer.primary_action.trigger(self.composer)
 
 
-class AttachInputButton(Activates, PointerCursor, SidePadding, AutoWidth, OneRow, Label):
+class AttachInputButton(InlineRowAction, SidePadding, Label):
     """Open the message composer's existing file picker."""
 
     def __init__(self, composer: MessagePromptComposer) -> None:

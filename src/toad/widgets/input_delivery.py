@@ -20,7 +20,7 @@ from agent_comms.ui_model.delivery import DeliveryView
 from toad.project_link import AcpLogLink
 from toad.client.prompt_stack import DeliveryDetailsPage
 from toad.widgets.selection import ChangingText, InlineSelection
-from toad.widget_actions import VisibleActions, Activates
+from toad.widget_actions import VisibleActions
 from rich.style import Style as RichStyle
 from ui_theme.scheme import (
     AccentColour,
@@ -31,13 +31,11 @@ from ui_theme.scheme import (
 
 from toad.native_style import (
     AutoHeight,
-    AutoWidth,
     CenteredChildren,
+    FillAutoHeight,
+    InlineRowAction,
     FillHeight,
-    FillWidth,
     MutedText,
-    OneRow,
-    PointerCursor,
     SidePadding,
     SpacedBelow,
     SurfaceBackground,
@@ -46,16 +44,7 @@ from textual.events import Mount
 from textual import on
 
 
-class DetailAction(
-    VisibleActions,
-    Activates,
-    InlineSelection,
-    AutoWidth,
-    OneRow,
-    PointerCursor,
-    Static,
-    can_focus=True,
-):
+class DetailAction(VisibleActions, InlineRowAction, InlineSelection, Static, can_focus=True):
     """An inline detail action owns keyboard, pointer and activation behavior."""
 
     highlighted_text_style = RichStyle(bold=True, reverse=True)
@@ -78,7 +67,7 @@ class DetailAction(
 
 
 
-class DeliveryBarError(FillWidth, AutoHeight, ChangingText):
+class DeliveryBarError(FillAutoHeight, ChangingText):
     native_theme = (NativeDeclaration.of(Styles.color, Variable(WarningColour.name)),)
 
 

@@ -451,6 +451,26 @@ class ApplicationAction(DeclaredAction, InMenu, affix="Action"):
 
 
 
+class ViewMenuAction(ViewMenu, ApplicationAction, declared_name=None):
+    """An application action grouped under the View submenu."""
+
+
+class BusMenuAction(BusMenu, ApplicationAction, declared_name=None):
+    """An application action grouped under the Bus submenu."""
+
+
+class NavigateMenuAction(NavigateMenu, ApplicationAction, declared_name=None):
+    """An application action grouped under the Navigate submenu."""
+
+
+class ApplicationMenuWindowAction(InApplicationMenu, OpensWindow, ApplicationAction, declared_name=None):
+    """A top-level application menu action that opens a window over the app."""
+
+
+class SystemApplicationAction(System, ApplicationAction, declared_name=None):
+    """A system-level application action omitted from user menus and the command palette."""
+
+
 # Declaration order is the order of the menu and the palette.
 class NewSessionAction(OmittedFromPalette, ApplicationAction):
     """Start this launch's session: its attached agent's, or a native thread."""
@@ -471,7 +491,7 @@ class NewThreadAction(InApplicationMenu, ApplicationAction):
         navigation.open_thread_form(navigation.selected_project())
 
 
-class ChannelsAction(NavigateMenu, ApplicationAction):
+class ChannelsAction(NavigateMenuAction):
     """Reveal channels and focus the selected session."""
 
     keys = {InputMode: ("ctrl+s",)}
@@ -480,7 +500,7 @@ class ChannelsAction(NavigateMenu, ApplicationAction):
         app.run_operation(ChannelsReveal, app.session_navigation.reveal)
 
 
-class DirectMessagesAction(NavigateMenu, ApplicationAction):
+class DirectMessagesAction(NavigateMenuAction):
     """Open the most recently selected direct conversation."""
 
     keys = {InputMode: ("ctrl+shift+d",)}
@@ -489,7 +509,7 @@ class DirectMessagesAction(NavigateMenu, ApplicationAction):
         app.session_navigation.direct_messages()
 
 
-class OpenBusAction(BusMenu, ApplicationAction):
+class OpenBusAction(BusMenuAction):
     """Connect to this machine's bus or choose another machine."""
 
     title = "Switch bus"
@@ -499,7 +519,7 @@ class OpenBusAction(BusMenu, ApplicationAction):
         app.open_bus_switcher()
 
 
-class TextSizeAction(ViewMenu, ApplicationAction):
+class TextSizeAction(ViewMenuAction):
     """Open the nested message text size control (50-200%, 5% steps or exact value)."""
 
     title = "Text size"
@@ -511,7 +531,7 @@ class TextSizeAction(ViewMenu, ApplicationAction):
         app.open_text_size_control()
 
 
-class ZoomInAction(ViewMenu, ApplicationAction):
+class ZoomInAction(ViewMenuAction):
     """Increase message text size by 5%."""
 
     title = "Zoom in text"
@@ -521,7 +541,7 @@ class ZoomInAction(ViewMenu, ApplicationAction):
         app.adjust_message_font_scale(5)
 
 
-class ZoomOutAction(ViewMenu, ApplicationAction):
+class ZoomOutAction(ViewMenuAction):
     """Decrease message text size by 5%."""
 
     title = "Zoom out text"
@@ -531,7 +551,7 @@ class ZoomOutAction(ViewMenu, ApplicationAction):
         app.adjust_message_font_scale(-5)
 
 
-class ResetZoomAction(ViewMenu, ApplicationAction):
+class ResetZoomAction(ViewMenuAction):
     """Reset message text size to 100%."""
 
     title = "Reset text size"
@@ -541,7 +561,7 @@ class ResetZoomAction(ViewMenu, ApplicationAction):
         app.reset_message_font_scale()
 
 
-class TeamAction(BusMenu, ApplicationAction, declared_name="team"):
+class TeamAction(BusMenuAction, declared_name="team"):
     """Open the live team board, including teammates' orders and original evidence."""
 
     title = "Team board"
@@ -551,7 +571,7 @@ class TeamAction(BusMenu, ApplicationAction, declared_name="team"):
         await app.open_team_board()
 
 
-class CommsServersAction(BusMenu, ApplicationAction, declared_name="comms_servers"):
+class CommsServersAction(BusMenuAction, declared_name="comms_servers"):
     """Open the live ZMQ comms server browser showing server status and connected CLIs."""
 
     title = "ZMQ servers"
@@ -588,7 +608,7 @@ class TransferMenuAction(OpensWindow, ApplicationAction, MenuBranch):
     branch_title = "Import / Export"
 
 
-class CommandPaletteAction(InApplicationMenu, OmittedFromPalette, OpensWindow, ApplicationAction, declared_name="open_command_palette"):
+class CommandPaletteAction(OmittedFromPalette, ApplicationMenuWindowAction, declared_name="open_command_palette"):
     """Search and run any command or jump to a thread or channel."""
 
     title = "Command palette"
@@ -598,7 +618,7 @@ class CommandPaletteAction(InApplicationMenu, OmittedFromPalette, OpensWindow, A
         await app.open_command_palette()
 
 
-class SearchMessagesAction(NavigateMenu, OpensWindow, ApplicationAction):
+class SearchMessagesAction(OpensWindow, NavigateMenuAction):
     """Search full-text history across channels and direct messages."""
 
     title = "Search messages"
@@ -691,7 +711,7 @@ class OpenInFilesAction(OpenCheckoutAction):
         return [exe, str(target)], None, f"Opened {target} in file manager"
 
 
-class SettingsAction(InApplicationMenu, OpensWindow, ApplicationAction):
+class SettingsAction(ApplicationMenuWindowAction):
     """Edit persistent application preferences."""
 
     keys = {TextEntryMode: ("ctrl+comma",)}
@@ -700,7 +720,7 @@ class SettingsAction(InApplicationMenu, OpensWindow, ApplicationAction):
         await app.edit_settings()
 
 
-class KeymapAction(InApplicationMenu, OpensWindow, ApplicationAction):
+class KeymapAction(ApplicationMenuWindowAction):
     """Browse keyboard shortcuts and change their keys for each editing mode."""
 
     keys = {TextEntryMode: ("f1",)}
@@ -717,7 +737,11 @@ class WorkspaceKeyAction(ApplicationAction, declared_name=None):
         return app.workspace_takes_keys()
 
 
-class CycleTabAction(NavigateMenu, WorkspaceKeyAction, declared_name=None):
+class NavigateWorkspaceAction(NavigateMenu, WorkspaceKeyAction, declared_name=None):
+    """A workspace-key action grouped under the Navigate submenu."""
+
+
+class CycleTabAction(NavigateWorkspaceAction, declared_name=None):
     direction: Literal[-1, 1]
 
     async def apply(self, app) -> None:
@@ -738,7 +762,7 @@ class PreviousTabAction(CycleTabAction):
     direction = -1
 
 
-class VisitedTabAction(NavigateMenu, WorkspaceKeyAction, declared_name=None):
+class VisitedTabAction(NavigateWorkspaceAction, declared_name=None):
     direction: Literal[-1, 1]
 
     async def apply(self, app) -> None:
@@ -759,7 +783,7 @@ class VisitedForwardAction(VisitedTabAction):
     direction = +1
 
 
-class MoveTabAction(NavigateMenu, WorkspaceKeyAction, declared_name=None):
+class MoveTabAction(NavigateWorkspaceAction, declared_name=None):
     direction: Literal[-1, 1]
 
     async def apply(self, app) -> None:
@@ -780,7 +804,7 @@ class MoveTabRightAction(MoveTabAction):
     direction = +1
 
 
-class CloseViewAction(NavigateMenu, WorkspaceKeyAction):
+class CloseViewAction(NavigateWorkspaceAction):
     """Close this tab and select its surviving neighbor."""
 
     title = "Close tab"

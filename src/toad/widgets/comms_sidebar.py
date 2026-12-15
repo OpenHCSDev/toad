@@ -65,10 +65,10 @@ from toad.widgets.side_bar import SideBar, SideBarCollapsible, SidebarVisibility
 from textual import on
 from toad.native_style import (
     AutoHeight,
+    ClickableRow,
     FillWidth,
     MutedText,
     NoPadding,
-    OneRow,
     PointerCursor,
 )
 from textual.events import Mount
@@ -296,9 +296,8 @@ class NewSessionButton(
     NewSessionControl,
     MutedText,
     FillWidth,
-    OneRow,
+    ClickableRow,
     NoPadding,
-    PointerCursor,
     HoverSelection,
     ActivationKeys,
     TargetTreeMember,

@@ -37,12 +37,12 @@ from textual.content import Content
 from toad.client.application_actions import ApplicationAction
 from toad.widget_actions import (
     ActivationKeys,
-    DismissibleControl,
-    WidgetAction,
     DeclaredWidgetActions,
+    DismissibleControl,
     StepsHorizontalCursor,
     StepsVerticalCursor,
     VisibleActions,
+    WidgetAction,
 )
 
 from toad.widgets.comms_menu import ContextMenu
@@ -70,14 +70,15 @@ from toad.native_style import (
     AutoWidth,
     Bold,
     CenteredContent,
+    ClickableRow,
+    FillAutoHeight,
     FillHeight,
+    FillRow,
     FillWidth,
     HiddenOverflow,
     MutedText,
     NoMargin,
     NoPadding,
-    OneRow,
-    PointerCursor,
 )
 
 from toad.workspace_frame import WorkspaceHosted
@@ -189,15 +190,12 @@ class SidebarPanelContents(AutoHeight, NoPadding, widgets.Collapsible.Contents):
 class SideBarCollapsible(
     SidebarPanelCollapse,
     SidebarPanelHost,
-    FillWidth,
-    AutoHeight,
+    FillAutoHeight,
     NoPadding,
     NoMargin,
     widgets.Collapsible,
     inherit_css=False,
 ):
-    # Selection is drawn on the focused row. Inheriting Collapsible's container
-    # focus-within tint would restyle the entire channel tree on pointer entry.
     BINDING_GROUP_TITLE = "Sidebar collapsible"
     HELP = """\
 ## Sidebar
@@ -582,9 +580,8 @@ class HorizontalSidebarHandle(VisibleActions, StepsHorizontalCursor, ColourSelec
 class SidebarSlider(
     SidebarExtentTrack,
     MutedText,
-    OneRow,
+    ClickableRow,
     FillWidth,
-    PointerCursor,
     HorizontalSidebarHandle,
     CapturedDrag,
     widgets.Static,
@@ -1231,7 +1228,7 @@ class PanelPage(SidebarPanelPage[SideBar.Panel], SidebarPanelHost, FillHeight, c
         menu.picker.value = self.panel_entry
 
 
-class PanelPicker(OneRow, FillWidth, widgets.Select):
+class PanelPicker(FillRow, widgets.Select):
     """One compact selector over the entries supplied by the viewed object."""
 
 

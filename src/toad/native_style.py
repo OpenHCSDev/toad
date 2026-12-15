@@ -13,6 +13,7 @@ from textual.css.styles import Styles
 from textual.view import AUTO, FILL
 from textual.widget import Widget
 from ui_theme.scheme import MutedColour, PrimaryColour, SecondaryColour, SurfaceColour
+from toad.widget_actions import Activates
 
 
 class AutoHeight(Widget):
@@ -338,3 +339,35 @@ class SurfaceBackground(DeclaresTheme):
     """Painted in the theme's surface colour."""
 
     native_theme = (NativeDeclaration.of(Styles.background, Variable(SurfaceColour.name)),)
+
+
+class ClickableRow(OneRow, PointerCursor):
+    """One-row interactive control with a pointer cursor."""
+
+
+class InlineRowAction(Activates, AutoWidth, ClickableRow):
+    """One-row auto-width clickable control with an own ``activate`` method."""
+
+
+class FillAutoHeight(AutoHeight, FillWidth):
+    """Fills container width while sizing height to its content."""
+
+
+class FlushPanel(Borderless, NoPadding):
+    """Borderless container with zero inner padding."""
+
+
+class EllipsisLine(EllipsisOverflow, NoWrap):
+    """Non-wrapping text that truncates overflow with an ellipsis."""
+
+
+class SingleLineRow(NoWrap, OneRow):
+    """One-row non-wrapping text line."""
+
+
+class FillRow(FillWidth, OneRow):
+    """One-row control filling its container's width."""
+
+
+class AutoSpaced(AutoHeight, SpacedAround):
+    """Content-height container with standard outer spacing."""

@@ -15,7 +15,7 @@ from textual.content import Content
 from textual.widgets import Collapsible, Static
 
 from toad.widgets.keyed_rows import QueriedWidgetKeyedRows
-from toad.native_style import AutoHeight, Borderless, NoMargin, NoPadding
+from toad.native_style import AutoHeight, FlushPanel, NoMargin
 
 
 class DisclosureContents(AutoHeight, Collapsible.Contents):
@@ -27,11 +27,10 @@ class DisclosureContents(AutoHeight, Collapsible.Contents):
 
 
 class DeclaredDisclosure(
-    QueriedWidgetKeyedRows[DisclosureKey, "DeclaredDisclosure"],
+    QueriedWidgetKeyedRows[DisclosureKey, 'DeclaredDisclosure'],
     MroDispatch,
-    Borderless,
+    FlushPanel,
     AutoHeight,
-    NoPadding,
     NoMargin,
     Collapsible,
 ):

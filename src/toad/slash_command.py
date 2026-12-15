@@ -115,6 +115,10 @@ class AgentAdvertisedCommand(SlashCommand):
         return False
 
 
+class LocalSlashCommand(SlashCommand, LocalCommand, declared_name=None):
+    """A slash command handled locally by the client rather than forwarded to the agent."""
+
+
 class NoArgumentsCommand(SlashCommand):
     @classmethod
     def parse(cls, arguments: str) -> Self:
@@ -148,7 +152,7 @@ class LoginCommand(NoArgumentsCommand, LocalCommand):
 
 
 @dataclass(frozen=True)
-class ProjectCommand(SlashCommand, LocalCommand):
+class ProjectCommand(LocalSlashCommand):
     help = "Change this thread's project directory"
     hint = "<directory>"
     path: Path | None = None
@@ -192,7 +196,7 @@ class ClearControl(GoalControl):
 
 
 @dataclass(frozen=True)
-class GoalCommand(SlashCommand, LocalCommand):
+class GoalCommand(LocalSlashCommand):
     help = "Set or manage a persistent thread goal"
     objective: str = ""
     control: type[GoalControl] | None = None
@@ -224,7 +228,7 @@ class GoalCommand(SlashCommand, LocalCommand):
 
 
 @dataclass(frozen=True)
-class CompactCommand(SlashCommand, LocalCommand):
+class CompactCommand(LocalSlashCommand):
     help = "Compact this thread's model context"
     hint = "<optional summary instructions>"
     instructions: str | None = None
@@ -279,7 +283,7 @@ class ClearCommand(SlashCommand, TranscriptLocalCommand, declared_name="toad:cle
 
 
 @dataclass(frozen=True)
-class RenameCommand(SlashCommand, LocalCommand, declared_name="toad:rename"):
+class RenameCommand(LocalSlashCommand, declared_name="toad:rename"):
     help = "Give the current session a friendly name"
     hint = "<session name>"
     name: str = ""
@@ -310,7 +314,7 @@ class SessionCloseCommand(NoArgumentsCommand, LocalCommand, declared_name="toad:
 
 
 @dataclass(frozen=True)
-class SessionNewCommand(SlashCommand, LocalCommand, declared_name="toad:session-new"):
+class SessionNewCommand(LocalSlashCommand, declared_name="toad:session-new"):
     help = "Open a new session in the current working directory"
     hint = "<initial prompt or command>"
     prompt: str = ""
@@ -325,7 +329,7 @@ class SessionNewCommand(SlashCommand, LocalCommand, declared_name="toad:session-
 
 
 @dataclass(frozen=True)
-class TestimonialCommand(SlashCommand, LocalCommand, declared_name="toad:testimonial"):
+class TestimonialCommand(LocalSlashCommand, declared_name="toad:testimonial"):
     help = "Tweet a testimonial regarding Toad"
     hint = "<what you think of toad>"
     text: str = ""

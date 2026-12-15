@@ -27,12 +27,7 @@ from toad.client.line_blocks import Divider, Gap, LineBlock
 from toad.commit_claims import CommitParticipant
 from toad.frame_presentation import Animated
 from toad.message_rows import LiveMessageClock, MessageClock
-from toad.native_style import (
-    AutoHeight,
-    FillWidth,
-    ScreenOverlay,
-    StartsHidden,
-)
+from toad.native_style import FillAutoHeight, ScreenOverlay, StartsHidden
 from toad.widgets.line_markdown import BodyStyle, LineMarkdown
 from toad.widgets.linked_rows import LinkedRows
 from toad.widgets.rich_line_renderer import (
@@ -46,7 +41,7 @@ from toad.widgets.transcript_lines import (
 )
 
 
-class LineBlockRow(FillWidth, AutoHeight, LinkedRows, Widget):
+class LineBlockRow(FillAutoHeight, LinkedRows, Widget):
     """One semantic line block, drawn exactly as transcript history draws it."""
 
 

@@ -43,13 +43,13 @@ from toad.client.pending import ChoicesPreparation
 from toad.client.command_draft import CommandApply, CommandFormCore
 from toad.client.host import CommandOrigin, CommsHost
 from toad.qt.thread_view import DeferredModelPicker
-from toad.widget_contracts import DismissibleContract, SubmitsContract
+from toad.widget_contracts import DismissibleContract, DismissibleSubmitContract
 from toad.qt.presented_window import PresentedWindow
 from toad.no_worker import UnitFuture
 from toad.qt.scrolled_page import QtScrolledPage
 
 
-class QtCommandForm(QtProviderLoginPresentation, CommandFormCore, QWidget, DismissibleContract, SubmitsContract,
+class QtCommandForm(QtProviderLoginPresentation, CommandFormCore, QWidget, DismissibleSubmitContract,
                         metaclass=PyQtWidgetMeta):
     """One backend operation's form, embedded in a panel or presented in a dialog: Qt's
     sibling of Textual's `CommandForm`, over the same `CommandFormCore` Apply flow. Where the

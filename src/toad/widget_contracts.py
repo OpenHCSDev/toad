@@ -44,6 +44,10 @@ class SubmitsContract:
     def submit(self) -> None: ...
 
 
+class DismissibleSubmitContract(DismissibleContract, SubmitsContract):
+    """A control that can both dismiss and submit its current contents."""
+
+
 class SelectsContract:
     """A control whose selection can be committed from outside."""
 

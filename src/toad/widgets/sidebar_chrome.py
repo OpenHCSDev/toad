@@ -11,16 +11,7 @@ from textual.events import Click
 from textual.message import Message
 from toad.client.sidebar_filter import SidebarSearchField
 from toad.core.projection import MroProjection
-from toad.native_style import (
-    AutoHeight,
-    AutoWidth,
-    FillWidth,
-    HiddenOverflow,
-    MutedText,
-    OneRow,
-    PointerCursor,
-    SidePadding,
-)
+from toad.native_style import AutoHeight, FillAutoHeight, HiddenOverflow, InlineRowAction, MutedText, SidePadding
 from toad.geometry import Offset
 from toad.pointer_gesture import NO_GESTURE, Gesture, GestureControl, PressedGesture
 from toad.search_actions import ClearSidebarSearchAction
@@ -32,7 +23,7 @@ from toad.sidebar_layout import (
     SidebarPlacementAction,
 )
 from toad.sidebar_placement import SidebarEdge, SidebarPlacement
-from toad.widget_actions import Activates, DeclaredWidgetActions
+from toad.widget_actions import DeclaredWidgetActions
 from toad.widgets.selection import HoverSelection
 
 
@@ -149,12 +140,9 @@ class CapturedDrag(GestureControl):
 
 class SidebarAction(
     MutedText,
-    OneRow,
-    AutoWidth,
+    InlineRowAction,
     SidePadding,
-    PointerCursor,
     MroProjection[None],
-    Activates,
     HoverSelection,
     PlacementControl,
     widgets.Static,
@@ -238,7 +226,7 @@ class SidebarControls(AutoHeight, containers.Vertical):
     """The extent slider and placement actions under the panels."""
 
 
-class SidebarLayoutActions(AutoHeight, FillWidth, HiddenOverflow, containers.Grid):
+class SidebarLayoutActions(FillAutoHeight, HiddenOverflow, containers.Grid):
     """Placement actions, two to a row."""
 
     def apply_native_layout(self) -> None:

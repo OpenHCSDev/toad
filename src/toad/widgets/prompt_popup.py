@@ -19,12 +19,10 @@ from toad.cursor_movement import CursorMovement
 from toad.declared_widget import DeclaredWidget
 from toad.messages import Dismiss
 from toad.native_style import (
-    Borderless,
-    EllipsisOverflow,
+    EllipsisLine,
     FillHeight,
+    FlushPanel,
     HiddenOverflow,
-    NoPadding,
-    NoWrap,
     ScreenOverlay,
     SideMargin,
     SidePadding,
@@ -175,13 +173,11 @@ class PaddedOptionRows(SelectionOptionList):
 
 
 class CompletionOptionList(
-    Borderless,
+    FlushPanel,
     FillHeight,
-    NoPadding,
     SideMargin,
     HiddenOverflow,
-    NoWrap,
-    EllipsisOverflow,
+    EllipsisLine,
     PaddedOptionRows,
 ):
     """A completion popup's candidates: one clipped line each, filling the popup."""

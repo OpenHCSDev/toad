@@ -25,11 +25,10 @@ from textual.css.styles import Styles
 from ui_theme.scheme import ForegroundColour, PanelColour, SurfaceHoverColour
 
 from toad.native_style import (
-    MutedText,
+    ClickableRow,
     FillHeight,
     FillWidth,
-    OneRow,
-    PointerCursor,
+    MutedText,
     SidePadding,
     SpacedBelow,
     TransparentBackground,
@@ -49,8 +48,7 @@ class ProjectTreeMount(WorkerGroup):
 
 class ProjectSearchButton(
     MutedText,
-    OneRow,
-    PointerCursor,
+    ClickableRow,
     HoverSelection,
     ActivationKeys,
     Static,
