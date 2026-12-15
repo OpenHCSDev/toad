@@ -32,6 +32,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 from textual.geometry import Offset
 
 from toad.pointer_gesture import DRAGGING, NO_GESTURE, Gesture, GestureControl, PressedGesture
+from toad.settings_schema import ContextMenuSettings
 
 # Where a withheld release lands, in the coordinates of the widget it reaches (`_withheld`).
 _FAR_OFF = QPointF(-1e5, -1e5)
@@ -104,7 +105,7 @@ class FingerPress(QObject, GestureControl):
         self._app_filtered = False
         hints = application.styleHints()
         self.drag_threshold = hints.startDragDistance()
-        self.hold = QTimer(self, singleShot=True, interval=hints.mousePressAndHoldInterval())
+        self.hold = QTimer(self, singleShot=True, interval=ContextMenuSettings().hold_ms)
         self.hold.timeout.connect(self._held_still)
         self._withhold_cleanup = QTimer(self, singleShot=True, interval=0)
         self._withhold_cleanup.timeout.connect(self._stop_withholding)
@@ -118,6 +119,10 @@ class FingerPress(QObject, GestureControl):
     _MOUSE_EVENTS = frozenset(
         (QEvent.Type.MouseButtonPress, QEvent.Type.MouseMove, QEvent.Type.MouseButtonRelease)
     )
+
+    def set_hold_interval(self, interval_ms: int) -> None:
+        """Update how long a still finger is held before opening a context menu."""
+        self.hold.setInterval(interval_ms)
 
     def watch(self, window: QWindow) -> None:
         """Install this press classifier on ``window`` alone, keeping timer, paint and

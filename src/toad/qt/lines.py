@@ -265,6 +265,11 @@ class QtLineRenderer(LineBlockPainter[str]):
         """A theme colour under this scheme, as Toad resolves it."""
         return member.rgb(self.scheme).hex
 
+    def theme_rgba(self, member: type[ThemeColour], alpha: int) -> str:
+        """A theme colour with ``alpha`` (0–255) for translucent QSS borders and dividers."""
+        rgb = member.rgb(self.scheme)
+        return f"rgba({rgb.red}, {rgb.green}, {rgb.blue}, {alpha})"
+
     def styled(self, text: str, role: type[LineRole]) -> str:
         return self._wrap_attrs(text, (self.colour(role), role.bold, role.italic, role.underline))
 

@@ -16,8 +16,6 @@ class InputModality(ABC):
 
     #: The least height a tappable row has, in device-independent pixels (0: its text's).
     row_height: ClassVar[int]
-    #: Vertical padding inside each menu row, in device-independent pixels.
-    menu_row_pad_y: ClassVar[int]
     #: Rows reserved for the horizontal tab-strip scrollbar when overflowing (1 on desktop, 0 on touch).
     tab_scrollbar_cells: ClassVar[int]
     #: Extra horizontal hit margin around painted inline pills, in px (4 on desktop, 8 on touch).
@@ -25,6 +23,11 @@ class InputModality(ABC):
     #: Whether pointer hover highlights exist (True with mouse/keyboard; False on touch screens
     #: where Qt's synthesized pointer stays at the last tap point and sticks `:hover` forever).
     hover_highlights: ClassVar[bool]
+
+    @classmethod
+    @abstractmethod
+    def resolved_row_height(cls, touch_height: int) -> int:
+        """Minimum row height for this modality, honoring ``touch_height`` on touch screens."""
 
     @classmethod
     def hover_rule(cls, rule: str) -> str:
@@ -56,9 +59,13 @@ class KeyboardInput(InputModality):
     """Driven by keys: rows show the keys that run them."""
 
     row_height = 0
-    menu_row_pad_y = 1
     tab_scrollbar_cells = 1
     hover_highlights = True
+
+    @classmethod
+    def resolved_row_height(cls, touch_height: int) -> int:
+        del touch_height
+        return 0
 
     @classmethod
     def menu_keys(cls, keys: str) -> str:
@@ -79,10 +86,13 @@ class TouchInput(InputModality):
     line under the label."""
 
     row_height = 34
-    menu_row_pad_y = 2
     pill_hit_margin = 8
     tab_scrollbar_cells = 0
     hover_highlights = False
+
+    @classmethod
+    def resolved_row_height(cls, touch_height: int) -> int:
+        return touch_height
 
     @classmethod
     def menu_keys(cls, keys: str) -> str:

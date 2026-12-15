@@ -20,8 +20,18 @@ from abc import abstractmethod
 from typing import TypeGuard
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt
-from PySide6.QtWidgets import QBoxLayout, QDialog, QHBoxLayout, QLabel, QLayout, QToolButton, QWidget
+from PySide6.QtWidgets import QBoxLayout, QDialog, QHBoxLayout, QLabel, QLayout, QListWidget, QWidget
+from ui_theme.scheme import (
+    AccentColour,
+    BackgroundColour,
+    FloatHoverToneColour,
+    FloatToneColour,
+    ForegroundColour,
+    MutedColour,
+    RuleColour,
+)
 
+from toad.qt.lines import QtLineRenderer
 from toad.qt.menu import QtMenu
 from toad.qt.metrics import UiGap
 from toad.qt.tap_flash import QtTextButton
@@ -180,9 +190,37 @@ class PresentedWindow(QDialog):
         goes where its presentation places it over the app window."""
         self._presentation.place(self, self._presentation_host)
 
-    def filter_list_controls(self) -> tuple[QWidget, object] | None:
-        """Optional `(input_widget, results_list)` pair whose Up/Down/Escape keys navigate the list."""
+    def filter_list_controls(self) -> tuple[QWidget, QListWidget] | None:
+        """Optional ``(input_widget, results_list)`` pair whose Up/Down/Escape keys navigate the list."""
         return None
+
+    def paint_filter_list_theme(self, renderer: QtLineRenderer) -> None:
+        """Apply unified compact filter-list chrome: subtle row separators, hover/selection
+        fill on `FloatHoverToneColour` with an `AccentColour` selection rail, and muted footer."""
+        fg = renderer.theme(ForegroundColour)
+        muted = renderer.theme(MutedColour)
+        bg = renderer.theme(BackgroundColour)
+        surface = renderer.theme(FloatToneColour)
+        hover = renderer.theme(FloatHoverToneColour)
+        rule = renderer.theme(RuleColour)
+        accent = renderer.theme(AccentColour)
+        row_rule = renderer.theme_rgba(RuleColour, 90)
+        self.setStyleSheet(
+            f"QDialog {{ background: {surface}; color: {fg}; }}"
+            f"#toad-filter-input {{ background: {bg}; color: {fg};"
+            f" border: 1px solid {rule}; border-radius: 4px; padding: 4px 8px; }}"
+            f"#toad-filter-input:focus {{ border-color: {accent}; }}"
+            f"#toad-filter-list {{ background: {bg}; color: {fg};"
+            f" border: 1px solid {rule}; border-radius: 4px; padding: 0; outline: 0; }}"
+            f"#toad-filter-list::item {{ padding: 4px 8px; border-bottom: 1px solid {row_rule}; }}"
+            f"#toad-filter-list::item:hover {{ background: {hover}; }}"
+            f"#toad-filter-list::item:selected {{ background: {hover}; color: {fg};"
+            f" border-left: 2px solid {accent}; }}"
+            f"#toad-filter-footer {{ color: {muted}; }}"
+            f"QPushButton {{ background: {surface}; color: {fg}; border: 1px solid {rule};"
+            f" border-radius: 4px; padding: 4px 10px; }}"
+            f"QPushButton:hover, QPushButton:pressed {{ background: {hover}; }}"
+        )
 
     def _follows_host_geometry(self, watched: QObject, event: QEvent) -> TypeGuard[QWidget]:
         if watched is not self._presentation_host or not self.isVisible():

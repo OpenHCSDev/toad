@@ -208,6 +208,9 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost, Core
     def follow_wheel_scroll_rows(self) -> None:
         """A mouse wheel notch now scrolls `ui.wheel_scroll_rows` rows."""
 
+    def follow_context_menu(self) -> None:
+        """Apply `ui.context_menu` preferences (press-and-hold timing, menu row chrome)."""
+
     @abstractmethod
     def follow_theme(self) -> None:
         """Draw everything in the `ui.theme` scheme now named."""
