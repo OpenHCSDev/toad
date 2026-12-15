@@ -75,12 +75,10 @@ class DetailAction(
             self.call_next(self.act)
 
 
-class DeliveryBarText(FillWidth, AutoHeight, ChangingText):
-    """One delivery fact in the bar: it takes the bar's remaining width."""
 
 
 
-class DeliveryBarError(DeliveryBarText):
+class DeliveryBarError(FillWidth, AutoHeight, ChangingText):
     native_theme = (NativeDeclaration.of(Styles.color, Variable(WarningColour.name)),)
 
 

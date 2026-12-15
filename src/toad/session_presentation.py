@@ -99,43 +99,8 @@ class RetainedSessionViewState(SessionViewState):
         editor.shell_mode = self.shell_mode
 
 
-class SessionSurfaceLifetime(NativeEditorSelection, ABC):
-    """A session declares its own UI placement and activation lifetime."""
-
-    @property
-    def operational_binding(self):
-        return NoAgentConnection()
-
-    @abstractmethod
-    def compose_content(self, screen) -> Widget: ...
-
-    @abstractmethod
-    async def prepare(self, screen) -> None: ...
-
-    @abstractmethod
-    async def retire(self, screen) -> None: ...
-
-    @abstractmethod
-    async def close(self, screen) -> None: ...
 
 
-class EditorSessionSurfaceLifetime(SessionSurfaceLifetime):
-    """Own retained editor state and active shell close semantics."""
-
-    def __init__(self) -> None:
-        self.state: SessionViewState = SessionViewState()
-
-    @property
-    def initial_editing_mode(self) -> EditingMode:
-        return self.state.initial_editing_mode
-
-    @abstractmethod
-    async def release_binding(
-        self, conversation: Conversation, screen
-    ) -> None: ...
-
-    @abstractmethod
-    async def attach_binding(self, conversation: Conversation) -> None: ...
 
 
 class OperationalSessionSources(SessionSources):
@@ -192,7 +157,7 @@ class MailboxSessionSources(MailboxSources, OperationalSessionSources):
 
 
 
-class OperationalSessionPresentation(EditorSessionSurfaceLifetime, NativePresentation):
+class OperationalSessionPresentation(NativePresentation, NativeEditorSelection):
     """Own the editor and logical transcript independently of native membership."""
 
     def __init__(self) -> None:
@@ -340,6 +305,10 @@ class OperationalSessionPresentation(EditorSessionSurfaceLifetime, NativePresent
         async with AsyncResourceRelease() as release:
             release.push_async_callback(conversation.remove)
             await conversation.release_native_session()
+
+    @property
+    def initial_editing_mode(self) -> EditingMode:
+        return self.state.initial_editing_mode
 
 
 class NativeSessionSurface:

@@ -263,8 +263,39 @@ class CommsUpdateConsumer(MroDispatch):
         self.agent.events.publish(core_events.CommsUpdated(update, self.session_id))
 
 
-class OwnerSnapshotConsumer(CommsUpdateConsumer):
-    """Canonical reads reconcile a turn without overtaking this client's request."""
+
+
+class PendingThreadRead(ThreadRead, CommsUpdateConsumer):
+    """One presentation read of an agent's thread, captured before the read.
+
+    Whether the read ran here or in Core's observation process, its result
+    settles the turn only if the attachment and client session it was
+    requested for still hold.
+    """
+
+    async def goal_snapshot(self, transcripts) -> GoalSnapshot:
+        coordination = self.owner.coordination
+        snapshot = await transcripts.read(ReadOwnerOperation(
+            coordination.wire_root, coordination.thread, operation=OwnerGoalRead()))
+        self.owner.require()
+        for fact in snapshot.meta.batch.updates:
+            self.dispatch_sync(fact)
+        return snapshot
+
+    def settle(self, presentation: ThreadPresentation) -> ThreadReadOutcome:
+        if not self.owner.source_current:
+            return ThreadReadOutcome()
+        if self.owner.authority.retired:
+            return ThreadReadOutcome()
+        self.dispatch_sync(presentation)
+        return SettledThreadRead(presentation)
+
+    async def reconcile(self, transcripts) -> None:
+        coordination = self.owner.coordination
+        read = await transcripts.thread_presentation(
+            coordination.wire_root, coordination.thread.name
+        )
+        self.settle(read.raised())
 
     def __init__(self, owner: OwnerRequest, *, turn_token) -> None:
         super().__init__(owner.authority.agent, owner.authority.session_id)
@@ -297,36 +328,3 @@ class OwnerSnapshotConsumer(CommsUpdateConsumer):
         if not self.agent.matches_source(root, thread.incarnation):
             raise ValueError("Turn snapshot belongs to another original thread source")
         self.turn_changed(TurnChangedUpdate(turn_state))
-
-
-class PendingThreadRead(OwnerSnapshotConsumer, ThreadRead):
-    """One presentation read of an agent's thread, captured before the read.
-
-    Whether the read ran here or in Core's observation process, its result
-    settles the turn only if the attachment and client session it was
-    requested for still hold.
-    """
-
-    async def goal_snapshot(self, transcripts) -> GoalSnapshot:
-        coordination = self.owner.coordination
-        snapshot = await transcripts.read(ReadOwnerOperation(
-            coordination.wire_root, coordination.thread, operation=OwnerGoalRead()))
-        self.owner.require()
-        for fact in snapshot.meta.batch.updates:
-            self.dispatch_sync(fact)
-        return snapshot
-
-    def settle(self, presentation: ThreadPresentation) -> ThreadReadOutcome:
-        if not self.owner.source_current:
-            return ThreadReadOutcome()
-        if self.owner.authority.retired:
-            return ThreadReadOutcome()
-        self.dispatch_sync(presentation)
-        return SettledThreadRead(presentation)
-
-    async def reconcile(self, transcripts) -> None:
-        coordination = self.owner.coordination
-        read = await transcripts.thread_presentation(
-            coordination.wire_root, coordination.thread.name
-        )
-        self.settle(read.raised())

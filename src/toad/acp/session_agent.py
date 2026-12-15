@@ -159,10 +159,116 @@ class SessionAgent(AgentBase, SourceIdentity, ClientGoalControls):
         return result
 
 
-class CoordinationIdentity(SessionAgent):
-    """An accepted SDK update supplies the original root and thread incarnation."""
+
+
+
+
+
+
+
+
+
+
+class CoordinatedSessionAgent(SessionAgent):
+    """The SDK-selected agent composes requests, captured reads and owner writes."""
+
+    async def request_owner(self, captured: OwnerRequest, operation: AttachedRuntimeRequest) -> JsonValue:
+        captured.require()
+        coordination = captured.coordination
+        core = await self.controller.transcripts.core(coordination.wire_root)
+        captured.require()
+        result = await self.controller.transcripts.call(core, CommsOwnerRequestTool(
+            owner=coordination.thread, request=operation,
+        ))
+        captured.require()
+        return result.payload
+
+    supports_images = True
+
+    async def prepare_command(self, command: PromptRequest, authority: ClientSessionRequest, scope: QueueScope) -> PromptRequest:
+        request = self.capture_owner_request(authority)
+        request.require()
+        core = await self.controller.transcripts.core(request.coordination.wire_root)
+        request.require()
+        claimed_identity = self.queue_attachment.input_identity(scope)
+        origin = await self.controller.transcripts.call(core, CommsCaptureHumanInputTool(
+            claimed_identity=claimed_identity,
+        ))
+        request.require()
+        self.queue_attachment.input_identity(scope)
+        return replace(command, origin=origin)
+
+    def prompt_settlement(self, authority: ClientSessionRequest) -> Callable[[], None]:
+        request = self.capture_owner_request(authority)
+
+        def settle() -> None:
+            self.controller.start_operation(self.reconcile_turn(request))
+
+        return settle
+
+    async def reconcile_turn(self, request: OwnerRequest) -> None:
+        request.require()
+        await self.owner_read(request).reconcile(self.controller.transcripts)
+
+    async def update_project(self, path: str) -> str:
+        request = self.capture_owner_request(ClientSessionRequest(self, self.session_id))
+        coordination = request.coordination
+        request.require()
+        core = await self.controller.transcripts.core(coordination.wire_root)
+        request.require()
+        result = await self.controller.transcripts.call(core, CommsMoveThreadProjectTool(
+            owner=coordination.thread, path=path,
+        ))
+        request.require()
+        worktree = Checkout(Path(result.current))
+        self.receive_coordination(replace(self.coordination, worktree=worktree))
+        self.project_root_path = worktree.path
+        self.events.publish(core_events.CommsUpdated(self.coordination, self.session_id))
+        return result.current
+
+    async def rename_coordination(self, display_name: str) -> None:
+        if not self.session.accepts_session(self.session_id):
+            return
+        request = self.capture_owner_request(ClientSessionRequest(self, self.session_id))
+        coordination = request.coordination
+        request.require()
+        core = await self.controller.transcripts.core(coordination.wire_root)
+        request.require()
+        result = await self.controller.transcripts.call(core, CommsRenameManagedThreadTool(
+            thread=coordination.thread, display_name=display_name, owner=coordination.owner,
+        ))
+        request.require()
+        self.receive_coordination(replace(
+            self.coordination, thread=replace(self.coordination.thread, name=result.current),
+            title=display_name))
+        self.events.publish(core_events.CommsUpdated(self.coordination, self.session_id))
+
+    async def observe_thread_presentation(self, presentation: ThreadPresentation) -> None:
+        session = self.session
+        if not session.settled.is_set() or session.reconnecting:
+            return
+        binding = presentation.binding
+        if not session.load_plan.superseded_by(binding):
+            return
+        await session.reconnect(ExistingSessionLoadPlan(binding))
+
+    def owner_read(self, request: OwnerRequest) -> PendingThreadRead:
+        return PendingThreadRead(request, turn_token=self.presentation.turns.sequence)
+
+    def thread_read(self) -> PendingThreadRead:
+        return self.owner_read(self.capture_owner_request(ClientSessionRequest(self, self.session_id)))
+
+    async def input_delivery(self, *, include_history: bool = False) -> DeliveryView:
+        request = self.capture_owner_request(ClientSessionRequest(self, self.session_id))
+        coordination = request.coordination
+        overview = await self.controller.transcripts.read(ReadOwnerOperation(
+            coordination.wire_root, coordination.thread, InputDeliveryRead(include_history=include_history),
+        ))
+        request.require()
+        return ReadDeliveryView(overview)
 
     supports_queue = True
+
     automatic_titles = False
 
     @property
@@ -213,110 +319,3 @@ class CoordinationIdentity(SessionAgent):
 
     def capture_owner_request(self, authority: ClientSessionRequest) -> OwnerRequest:
         return OwnerRequest(self.coordination, authority)
-
-
-class OwnerRequests(CoordinationIdentity):
-    async def request_owner(self, captured: OwnerRequest, operation: AttachedRuntimeRequest) -> JsonValue:
-        captured.require()
-        coordination = captured.coordination
-        core = await self.controller.transcripts.core(coordination.wire_root)
-        captured.require()
-        result = await self.controller.transcripts.call(core, CommsOwnerRequestTool(
-            owner=coordination.thread, request=operation,
-        ))
-        captured.require()
-        return result.payload
-
-
-class OwnerReads(CoordinationIdentity):
-    async def observe_thread_presentation(self, presentation: ThreadPresentation) -> None:
-        session = self.session
-        if not session.settled.is_set() or session.reconnecting:
-            return
-        binding = presentation.binding
-        if not session.load_plan.superseded_by(binding):
-            return
-        await session.reconnect(ExistingSessionLoadPlan(binding))
-
-    def owner_read(self, request: OwnerRequest) -> PendingThreadRead:
-        return PendingThreadRead(request, turn_token=self.presentation.turns.sequence)
-
-    def thread_read(self) -> PendingThreadRead:
-        return self.owner_read(self.capture_owner_request(ClientSessionRequest(self, self.session_id)))
-
-    async def input_delivery(self, *, include_history: bool = False) -> DeliveryView:
-        request = self.capture_owner_request(ClientSessionRequest(self, self.session_id))
-        coordination = request.coordination
-        overview = await self.controller.transcripts.read(ReadOwnerOperation(
-            coordination.wire_root, coordination.thread, InputDeliveryRead(include_history=include_history),
-        ))
-        request.require()
-        return ReadDeliveryView(overview)
-
-
-class OwnerPrompts(CoordinationIdentity):
-    supports_images = True
-
-    async def prepare_command(self, command: PromptRequest, authority: ClientSessionRequest, scope: QueueScope) -> PromptRequest:
-        request = self.capture_owner_request(authority)
-        request.require()
-        core = await self.controller.transcripts.core(request.coordination.wire_root)
-        request.require()
-        claimed_identity = self.queue_attachment.input_identity(scope)
-        origin = await self.controller.transcripts.call(core, CommsCaptureHumanInputTool(
-            claimed_identity=claimed_identity,
-        ))
-        request.require()
-        self.queue_attachment.input_identity(scope)
-        return replace(command, origin=origin)
-
-    def prompt_settlement(self, authority: ClientSessionRequest) -> Callable[[], None]:
-        request = self.capture_owner_request(authority)
-
-        def settle() -> None:
-            self.controller.start_operation(self.reconcile_turn(request))
-
-        return settle
-
-    async def reconcile_turn(self, request: OwnerRequest) -> None:
-        request.require()
-        await self.owner_read(request).reconcile(self.controller.transcripts)
-
-
-class OwnerWrites(CoordinationIdentity):
-    async def update_project(self, path: str) -> str:
-        request = self.capture_owner_request(ClientSessionRequest(self, self.session_id))
-        coordination = request.coordination
-        request.require()
-        core = await self.controller.transcripts.core(coordination.wire_root)
-        request.require()
-        result = await self.controller.transcripts.call(core, CommsMoveThreadProjectTool(
-            owner=coordination.thread, path=path,
-        ))
-        request.require()
-        worktree = Checkout(Path(result.current))
-        self.receive_coordination(replace(self.coordination, worktree=worktree))
-        self.project_root_path = worktree.path
-        self.events.publish(core_events.CommsUpdated(self.coordination, self.session_id))
-        return result.current
-
-    async def rename_coordination(self, display_name: str) -> None:
-        if not self.session.accepts_session(self.session_id):
-            return
-        request = self.capture_owner_request(ClientSessionRequest(self, self.session_id))
-        coordination = request.coordination
-        request.require()
-        core = await self.controller.transcripts.core(coordination.wire_root)
-        request.require()
-        result = await self.controller.transcripts.call(core, CommsRenameManagedThreadTool(
-            thread=coordination.thread, display_name=display_name, owner=coordination.owner,
-        ))
-        request.require()
-        self.receive_coordination(replace(
-            self.coordination, thread=replace(self.coordination.thread, name=result.current),
-            title=display_name))
-        self.events.publish(core_events.CommsUpdated(self.coordination, self.session_id))
-
-
-class CoordinatedSessionAgent(OwnerRequests, OwnerReads, OwnerWrites, OwnerPrompts):
-    """The SDK-selected agent composes requests, captured reads and owner writes."""

@@ -5,13 +5,13 @@ from typing import get_type_hints
 import pytest
 
 from toad.acp.comms_updates import PendingThreadRead
-from toad.acp.session_agent import OwnerReads
+from toad.acp.session_agent import CoordinatedSessionAgent
 from toad.goal_interaction import GoalSession
 from toad.target_commands import TargetContext
 from toad.widgets.conversation import Conversation
 
 
-@pytest.mark.parametrize("callback", (OwnerReads.owner_read, OwnerReads.thread_read))
+@pytest.mark.parametrize("callback", (CoordinatedSessionAgent.owner_read, CoordinatedSessionAgent.thread_read))
 def test_native_owner_read_result(callback):
     assert get_type_hints(callback)["return"] is PendingThreadRead
 

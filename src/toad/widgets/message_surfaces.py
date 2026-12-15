@@ -41,20 +41,6 @@ class SurfaceRowsHost(SettingsReader):
         raise NotImplementedError
 
 
-class TuiCoreObserver(CoreObserverDispatch):
-    """Consume on the page's native pump with the original reader as receiver."""
-
-    binding: TuiSurfaceRows
-
-    def post_core_event(self, event, subscription) -> bool:
-        return self.binding.host.schedule_surface_publication(
-            self, CoreEventMessage(event, subscription),
-        )
-
-    def post_core_callback(self, event, subscription: CallbackSubscription) -> bool:
-        return self.binding.host.schedule_surface_publication(
-            self, CoreEventMessage(event, subscription, subscription.consume),
-        )
 
 
 class TuiSurfaceObject(MessageSurfaceReader):
@@ -111,8 +97,24 @@ class TuiRunOutputObject(MessageRunOutputReader, TuiSurfaceObject):
     """The shared output reader painted by a page instead of a document."""
 
 
-class TuiTeamBoardObject(MessageTeamBoardReader, TuiCoreObserver, TuiSurfaceObject):
+class TuiTeamBoardObject(
+    MessageTeamBoardReader,
+    CoreObserverDispatch,
+    TuiSurfaceObject,
+):
     """The shared board reader delivered through the owning native page."""
+
+    binding: TuiSurfaceRows
+
+    def post_core_event(self, event, subscription) -> bool:
+        return self.binding.host.schedule_surface_publication(
+            self, CoreEventMessage(event, subscription),
+        )
+
+    def post_core_callback(self, event, subscription: CallbackSubscription) -> bool:
+        return self.binding.host.schedule_surface_publication(
+            self, CoreEventMessage(event, subscription, subscription.consume),
+        )
 
 
 class BoundMessageRows(BlockLines):

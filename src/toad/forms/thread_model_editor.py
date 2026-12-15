@@ -8,8 +8,11 @@ from toad.form_family import LineFieldEditing
 from toad.forms.editors import LineEditor
 
 
-class ThreadModelFieldEditing(LineFieldEditing):
-    """A ThreadModel edited as its declared wire spelling (blank means undeclared)."""
+
+
+class ThreadModelEditor(LineEditor, LineFieldEditing, shows=(ThreadModel,)):
+    """A ThreadModel edited by its declared wire spelling."""
+    accepts = "text"
 
     def value_text(self, value: object) -> str:
         encoded = FieldCodec.encode(value, ThreadModel)
@@ -18,8 +21,3 @@ class ThreadModelFieldEditing(LineFieldEditing):
     def read(self, text: str) -> object:
         stripped = text.strip()
         return FieldCodec.decode(ThreadModel, stripped or None)
-
-
-class ThreadModelEditor(ThreadModelFieldEditing, LineEditor, shows=(ThreadModel,)):
-    """A ThreadModel edited by its declared wire spelling."""
-    accepts = "text"

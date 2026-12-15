@@ -245,8 +245,6 @@ class InMenu(MenuPlace):
     """The menu's body."""
 
 
-class LastInMenu(MenuPlace):
-    """After every other member, wherever it is declared."""
 
 
 class InApplicationMenu:
@@ -304,8 +302,6 @@ class BusMenu(OpensWindow, MenuBranch):
     branch_title = "Bus"
 
 
-class TransferMenu(MenuBranch):
-    branch_title = "Import / Export"
 
 
 class OpenInMenu(MenuBranch):
@@ -555,7 +551,7 @@ class CommsServersAction(BusMenu, ApplicationAction, declared_name="comms_server
         await app.open_comms_servers()
 
 
-class TransferMenuAction(TransferMenu, OpensWindow, ApplicationAction):
+class TransferMenuAction(OpensWindow, ApplicationAction, MenuBranch):
     """Export wire history or import a thread through Core."""
 
     def __init__(self, kind: type[Transfer]) -> None:
@@ -579,6 +575,8 @@ class TransferMenuAction(TransferMenu, OpensWindow, ApplicationAction):
 
     async def apply(self, app) -> None:
         app.open_transfer(self.kind)
+
+    branch_title = "Import / Export"
 
 
 class CommandPaletteAction(InApplicationMenu, OmittedFromPalette, OpensWindow, ApplicationAction, declared_name="open_command_palette"):
@@ -786,7 +784,12 @@ class CloseViewAction(NavigateMenu, WorkspaceKeyAction):
         await app.session_navigation.close(app.selected_mode)
 
 
-class QuitAction(InApplicationMenu, LastInMenu, ReplacesFrameworkAction, ApplicationAction):
+class QuitAction(
+    InApplicationMenu,
+    ReplacesFrameworkAction,
+    ApplicationAction,
+    MenuPlace,
+):
     """Save preferences and quit the application."""
 
     keys = {InputMode: ("ctrl+q",)}

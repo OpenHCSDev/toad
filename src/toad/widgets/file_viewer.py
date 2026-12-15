@@ -44,14 +44,14 @@ class FileViewer(DeclaredViews):
         return data.decode("utf-8", errors="replace")
 
 
-class CodeViewer(FileViewer, shows=(FileKind,)):
-    """Any file Textual has no richer view for: highlighted source."""
+
+
+class MarkdownViewer(FileViewer, shows=(MarkdownFileKind,)):
+    """Markdown renders; a reveal at a position still opens the source."""
 
     @classmethod
     async def show(cls, view, data):
-        content = WorkerStatic.code(await cls.text(view, data), filename=str(view.path))
-        await view.body.mount(content)
-        await content.wait_ready()
+        await view.body.mount(LineMarkdown(await cls.text(view, data)))
 
     @classmethod
     async def show_at(cls, view, data, position):
@@ -60,14 +60,6 @@ class CodeViewer(FileViewer, shows=(FileKind,)):
         await view.body.mount(content)
         await content.load_text_prepared(await cls.text(view, data)).wait()
         position.reveal(content)
-
-
-class MarkdownViewer(CodeViewer, shows=(MarkdownFileKind,)):
-    """Markdown renders; a reveal at a position still opens the source."""
-
-    @classmethod
-    async def show(cls, view, data):
-        await view.body.mount(LineMarkdown(await cls.text(view, data)))
 
 
 class ImageViewer(FileViewer, shows=(ImageFileKind,)):
