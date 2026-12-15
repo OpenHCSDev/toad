@@ -260,7 +260,6 @@ class OperationalThreadStrip(ThreadStrip):
         super().bind_observation(observed)
         label = self.view.composer_label
         self.view.on_composer("label", lambda composer: composer.labelled(label))
-        self.sync()
 
     def mount(self) -> None:
         if not self.is_mounted:
