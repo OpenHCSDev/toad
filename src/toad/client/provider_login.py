@@ -11,6 +11,12 @@ import shlex
 
 from agent_comms.execution.child_process import join_retirement
 from agent_comms.execution.login import LoginInvocation
+from agent_comms.execution.provider_account import (
+    DEFAULT_PROVIDER_ACCOUNT,
+    LoginAction,
+    ProviderAccount,
+    SignInAction,
+)
 from agent_comms.transport.remote_core import ConnectorClient
 from agent_comms.transport.provider_login_client import ProviderLoginClient
 from agent_comms.transport.provider_login_wire import (
@@ -29,14 +35,28 @@ class ProviderLoginPresentation:
     """Native presentations of the connection's local or hosted provider login."""
 
     @abstractmethod
-    async def run_provider_login(self) -> int: ...
+    async def run_provider_login(
+        self,
+        *,
+        provider: str = "",
+        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
+        action: str = "login",
+    ) -> int: ...
 
     @abstractmethod
     async def present_provider_login(self, execution: TerminalOutput) -> int: ...
 
-    async def run_remote_provider_login(self, connector: ConnectorClient) -> int:
+    async def run_remote_provider_login(
+        self,
+        connector: ConnectorClient,
+        *,
+        provider: str = "",
+        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
+        action: str = "login",
+    ) -> int:
         geometry = LoginGeometry(ansi.TerminalState.DEFAULT_WIDTH, ansi.TerminalState.DEFAULT_HEIGHT)
-        async with connector.provider_login(OpenProviderLogin("", geometry)) as session:
+        opening = OpenProviderLogin(provider, geometry, account=account, action=action)
+        async with connector.provider_login(opening) as session:
             execution = RemoteProviderLoginOutput(
                 session, width=geometry.width, height=geometry.height,
             )
@@ -51,8 +71,17 @@ class ProviderLoginPresentation:
 class ProviderLoginHost:
     """Local Core runs login locally; a remote connection overrides the hosting choice."""
 
-    async def connect_provider(self, presentation: ProviderLoginPresentation) -> int:
-        return await presentation.run_provider_login()
+    async def connect_provider(
+        self,
+        presentation: ProviderLoginPresentation,
+        *,
+        provider: str = "",
+        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
+        action: str = "login",
+    ) -> int:
+        return await presentation.run_provider_login(
+            provider=provider, account=account, action=action,
+        )
 
 
 class ProviderLoginTerminalView(TerminalPanelView):
@@ -110,8 +139,16 @@ class NativeProviderLoginCommand(Command):
     """Login's stripped environment is complete; never restore the launching thread's state."""
 
     @classmethod
-    def prepare(cls, cwd: str) -> NativeProviderLoginCommand:
-        invocation = LoginInvocation.prepare()
+    def prepare(
+        cls,
+        cwd: str,
+        *,
+        provider: str = "",
+        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
+        action: str = "login",
+    ) -> NativeProviderLoginCommand:
+        action_cls = LoginAction.member_named(action) if action else SignInAction
+        invocation = LoginInvocation.prepare(provider, account=account, action=action_cls)
         return cls(shlex.join(invocation.command), invocation.env, cwd, shell="/bin/sh")
 
     def environment(self) -> Mapping[str, str]:

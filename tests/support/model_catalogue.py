@@ -80,7 +80,7 @@ class RecordedSignIn:
     def __init__(self) -> None:
         self.logins: list[tuple[str, ...]] = []
 
-    def sign_in_from(self, picker: ThreadModelSelection, cli) -> None:
+    def sign_in_from(self, picker: ThreadModelSelection, cli, *, account=None, action="login") -> None:
         self.logins.append(cli.login)
 
 

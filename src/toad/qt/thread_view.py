@@ -15,6 +15,10 @@ from collections.abc import Awaitable, Iterable, Sequence
 from typing import ClassVar
 
 from functools import partial
+from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
+from toad.client.provider_login import NativeProviderLoginCommand
+from toad.qt.provider_login import QtProviderLoginPresentation
+from toad.terminal_execution import TerminalExecution, TerminalOutput
 
 import shiboken6
 from PySide6.QtWidgets import QDialog, QVBoxLayout
@@ -69,7 +73,7 @@ class DeferredModelPicker(
     def create_dialog(cls, state: ThreadModelState, scope: str, app: ClientApplication) -> QDialog: ...
 
 
-class QtThreadView(
+class QtThreadView(QtProviderLoginPresentation, 
     AddressesItsThread,
     ThreadModelPicking,
     ThreadViewNavigation,
@@ -130,11 +134,9 @@ class QtThreadView(
         dialog.open_picker()
         return dialog.selection
 
-    def sign_in_command(self, command: tuple[str, ...]) -> tuple[str, ...]:
-        """A window has no terminal of its own: the sign-in runs in the terminal the platform
-        opens (`Platform.in_terminal`), and the picker reads every CLI's models again once it
-        closes."""
-        return host.in_terminal(command)
+    @property
+    def login_host(self):
+        return self.app
 
     def _model_dialog_finished(self, result: int) -> None:
         dialog, self._model_dialog = self._model_dialog, None

@@ -41,6 +41,8 @@ from agent_comms.transport.tools.model_tools import (
 from agent_comms.transport.tools.sidebar import CommsThreadConfigurationTool
 
 from toad.client.commands import ThreadConversationCommands
+from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
+from toad.client.provider_login import ProviderLoginPresentation
 from toad.client.db import DB
 from toad.client.model_picker_core import (
     HeadingRow,
@@ -141,8 +143,9 @@ class PickStep(ModelChoiceNames, ABC):
     @abstractmethod
     def choices(self, state: ThreadModelState) -> tuple[ModelChoice, ...]: ...
 
-    @abstractmethod
-    def current(self, state: ThreadModelState) -> str: ...
+    def current(self, state: ThreadModelState) -> str:
+        del state
+        return ""
 
     def forks(self, state: ThreadModelState, value: str) -> bool:
         return False
@@ -254,10 +257,6 @@ class ConfirmingFork(PickStep):
             ),
         )
 
-    def current(self, state: ThreadModelState) -> str:
-        del state
-        return ""
-
     def rows(self, state: ThreadModelState, ranked: list[RankedModel]) -> list[PickerRow]:
         del state
         return [
@@ -272,9 +271,72 @@ class ConfirmingFork(PickStep):
             selection.show_step(PickingModel())
 
 
+_MULTI_ACCOUNT_PROVIDERS = frozenset({"antigravity", "pi"})
+_ADD_ACCOUNT_VALUE = "__add_account__"
+
+
+class PickingAccount(PickStep):
+    """Choose an account to sign in, sign out, or add a new isolated account for ``cli``."""
+
+    choice_name = "accounts"
+
+    def __init__(self, cli: CliModels) -> None:
+        self.cli = cli
+
+    def _accounts(self) -> tuple[ProviderAccount, ...]:
+        return self.cli.accounts or (DEFAULT_PROVIDER_ACCOUNT,)
+
+    def _next_account_name(self, typed: str) -> ProviderAccount:
+        candidate = typed.strip().lower().replace(" ", "-")
+        existing = {str(account) for account in self._accounts()}
+        if candidate and candidate not in existing:
+            try:
+                return ProviderAccount(candidate)
+            except ValueError:
+                pass
+        index = 2
+        while f"account-{index}" in existing:
+            index += 1
+        return ProviderAccount(f"account-{index}")
+
+    def choices(self, state: ThreadModelState) -> tuple[ModelChoice, ...]:
+        del state
+        items: list[ModelChoice] = []
+        for account in self._accounts():
+            items.append(CatalogChoice(
+                name=f"Sign in: {account}",
+                value=f"login:{account}",
+                description=f"Authenticate {self.cli.name} account '{account}'",
+            ))
+            items.append(CatalogChoice(
+                name=f"Sign out: {account}",
+                value=f"logout:{account}",
+                description=f"Clear credentials for {self.cli.name} account '{account}'",
+            ))
+        items.append(CatalogChoice(
+            name="+ Add new account…",
+            value=_ADD_ACCOUNT_VALUE,
+            description=f"Create and sign into a new isolated {self.cli.name} account",
+        ))
+        return tuple(items)
+
+    def rows(self, state: ThreadModelState, ranked: list[RankedModel]) -> list[PickerRow]:
+        del state
+        return [HeadingRow(f"{self.cli.name} accounts"), *(ModelRow(entry) for entry in ranked)]
+
+    def select(self, selection: ThreadModelSelection, value: str) -> None:
+        if value == _ADD_ACCOUNT_VALUE:
+            account = self._next_account_name("")
+            action = "login"
+        else:
+            action, _, raw_account = value.partition(":")
+            account = ProviderAccount(raw_account)
+        selection.show_step(PickingModel())
+        selection.picking.sign_in_from(selection, self.cli, account=account, action=action)
+
+
 class PickingSignIn(PickStep):
-    """Connect a provider: each installed CLI, by the program that signs in to the provider
-    its picks run on. The program runs where Core runs."""
+    """Connect a provider: each installed CLI, routed through Core's unified provider login."""
 
     choice_name = "programs"
 
@@ -282,15 +344,16 @@ class PickingSignIn(PickStep):
         return tuple(CatalogChoice(name=cli.name, value=cli.name, description=shlex.join(cli.login))
                      for cli in state.instances)
 
-    def current(self, state: ThreadModelState) -> str:
-        return ""
-
     def rows(self, state: ThreadModelState, ranked: list[RankedModel]) -> list[PickerRow]:
         return [HeadingRow("Connect a provider"), *(ModelRow(entry) for entry in ranked)]
 
     def select(self, selection: ThreadModelSelection, value: str) -> None:
+        cli = selection.model_state.instance(value)
+        if cli.provider in _MULTI_ACCOUNT_PROVIDERS or len(cli.accounts) > 1:
+            selection.show_step(PickingAccount(cli))
+            return
         selection.show_step(PickingModel())
-        selection.picking.sign_in_from(selection, selection.model_state.instance(value))
+        selection.picking.sign_in_from(selection, cli)
 
 
 class ThreadModelSelection(ModelSelectionCore):
@@ -357,7 +420,7 @@ class ThreadModelSelection(ModelSelectionCore):
         """Close this frontend's picker on ``pick``; `apply_thread_model_choice` applies it."""
 
 
-class ThreadModelPicking(ThreadConversationCommands):
+class ThreadModelPicking(ThreadConversationCommands, ProviderLoginPresentation):
     """A thread tab's model pick, the same in every frontend and for every thread, native or
     CLI inbox: the picker opens on Core's state for the thread, and a pick goes through
     Core's comms_model, which forks a pick that crosses providers."""
@@ -391,39 +454,37 @@ class ThreadModelPicking(ThreadConversationCommands):
     def open_model_picker(self, state: ThreadModelState) -> ThreadModelSelection:
         """Show this frontend's picker over ``state``; a pick calls `apply_thread_model_choice`."""
 
-    def sign_in_from(self, picker: ThreadModelSelection, cli: CliModels) -> None:
-        self.run_worker(partial(self.sign_in, picker, cli), group="model-sign-in")
+    def sign_in_from(
+        self,
+        picker: ThreadModelSelection,
+        cli: CliModels,
+        *,
+        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
+        action: str = "login",
+    ) -> None:
+        self.run_worker(
+            partial(self.sign_in, picker, cli, account=account, action=action),
+            group="model-sign-in",
+        )
 
-    async def sign_in(self, picker: ThreadModelSelection, cli: CliModels) -> None:
-        """Run ``cli``'s sign-in where Core runs, then ask every CLI for its models again. A
-        client that reaches Core from another machine cannot run it, and says where to."""
-        command = shlex.join(cli.login)
-        code = await self.app.coordination_access.connection.agent_processes.start(
-            partial(self.run_sign_in, cli.login),
-            partial(self.signed_in_elsewhere, command))
+    async def sign_in(
+        self,
+        picker: ThreadModelSelection,
+        cli: CliModels,
+        *,
+        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
+        action: str = "login",
+    ) -> None:
+        """Run ``cli``'s auth through Core's unified provider login, then refresh models."""
+        provider = cli.provider or cli.name.lower()
+        code = await self.app.coordination_access.connection.connect_provider(
+            self, provider=provider, account=account, action=action,
+        )
         if code:
-            self.flash_error(f"{cli.name} sign-in ended with status {code}: {command}")
+            self.flash_error(f"{cli.name} {action} ({account}) ended with status {code}")
         thread = self.thread_identity.thread_name()
         picker.catalogue_changed(await self.catalogue(thread, refresh=True))
         await self.follow_catalogue(thread, picker)
-
-    async def signed_in_elsewhere(self, command: str, reason: str) -> int:
-        self.flash_error(f"{reason} Sign in there: {command}")
-        return 0
-
-    def sign_in_command(self, command: tuple[str, ...]) -> tuple[str, ...]:
-        """Adapt ``command`` for the frontend's execution surface."""
-        return command
-
-    def sign_in_context(self) -> AbstractContextManager[object]:
-        """Context around running ``command`` (e.g. suspending the terminal UI)."""
-        return nullcontext()
-
-    async def run_sign_in(self, command: tuple[str, ...]) -> int:
-        """Run a sign-in program on this machine, where Core runs, for the person to answer;
-        its exit status."""
-        with self.sign_in_context():
-            return await self.run_program(self.sign_in_command(command))
 
     @staticmethod
     async def run_program(command: tuple[str, ...]) -> int:

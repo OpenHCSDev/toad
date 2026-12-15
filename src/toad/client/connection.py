@@ -126,6 +126,7 @@ from agent_comms.ui_model.status import OpenThreadStatus
 from metaclass_registry.mro_dispatch import handles
 
 from toad.client.agent_processes import AgentProcesses, NoAgentProcesses
+from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
 from toad.client.provider_login import ProviderLoginHost, ProviderLoginPresentation
 from toad.client.transcript_reader import CoordinationTranscriptReader
 from toad.client.bus_selection import BusChoice, ProfileArgument, hold_ui_profile, release_ui_grant
@@ -321,9 +322,18 @@ class RemoteCoreConnection(ProfileArgument, ProcessRemoteCoreAccess, CoreConnect
 
     agent_processes: ClassVar[AgentProcesses] = NoAgentProcesses()
 
-    async def connect_provider(self, presentation: ProviderLoginPresentation) -> int:
+    async def connect_provider(
+        self,
+        presentation: ProviderLoginPresentation,
+        *,
+        provider: str = "",
+        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
+        action: str = "login",
+    ) -> int:
         """Core's authenticated connector owns hosted login, never this client's credentials."""
-        return await presentation.run_remote_provider_login(self)
+        return await presentation.run_remote_provider_login(
+            self, provider=provider, account=account, action=action,
+        )
 
     @classmethod
     def startup(cls, arguments: list[str]) -> RemoteCoreConnection:
