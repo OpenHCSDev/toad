@@ -192,35 +192,22 @@ class ConversationUiSettings(ViewUiSettings, scopes=(AgentSettingsScope,)):
 
 
 @dataclass(frozen=True)
-class NavigationPlacementSettings(SettingsDeclaration):
-    """Where navigation sits: the tab bar above or below the conversation, and which bar
-    carries the menu and history arrows, at which end."""
-
+class UiSettings(ConversationUiSettings):
     navigation_bar: Annotated[
         type[NavigationBarPosition], FieldLabel("Navigation bar"),
         FamilyChoices(NavigationBarPosition), effects.conversation_layout,
         WireName("navigation-bar"),
     ] = TopNavigationBar
-    """Show the menu, history arrows and tabs above the conversation or below it."""
-
     navigation_controls_bar: Annotated[
         type[NavigationControlsBar], FieldLabel("Menu and arrows on"),
         FamilyChoices(NavigationControlsBar), effects.conversation_layout,
         WireName("navigation-controls-bar"),
     ] = TabBarNavigationControls
-    """Which bar carries the menu and history arrows: the tab bar, the message bar or the
-    settings bar. A folded bar leaves them on the tab bar."""
-
     navigation_controls_side: Annotated[
         type[NavigationControlsSide], FieldLabel("Menu and arrows side"),
         FamilyChoices(NavigationControlsSide), effects.conversation_layout,
         WireName("navigation-controls-side"),
     ] = LeftNavigationControlsSide
-    """Which end of its bar the menu and history arrows sit at."""
-
-
-@dataclass(frozen=True)
-class UiSettings(NavigationPlacementSettings, ConversationUiSettings):
     wheel_scroll_rows: Annotated[
         int, FieldLabel("Rows per mouse wheel notch"), Ge(1), effects.wheel_scroll_rows,
         WireName("wheel-scroll-rows"),

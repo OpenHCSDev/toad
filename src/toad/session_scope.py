@@ -107,22 +107,3 @@ class SessionScope(SharedSessionScope, ThreadIdentityScope, ProjectPathOwner, Na
     def remove(self) -> Awaitable[None]: ...
 
 
-class ViewSessionOrigin(ProjectSessionOrigin, SessionScope, AgentOrigin):
-    """Only actual native-session views own agent/session launch matching."""
-
-    _agent_binding: AgentBinding = NoAgent()
-
-    def agent_for_opening(self, default: AgentBinding) -> AgentBinding:
-        return self._agent_binding.attached(default)
-
-    def attach_agent_definition(self) -> AgentBinding:
-        self._agent_binding = self._agent_binding.attached(
-            self.app.agent_binding
-        ).for_session(FieldCodec.decode(AcpSessionId, self.thread_identity.thread_name()))
-        return self._agent_binding
-
-    def use_mailbox(self) -> None:
-        self._agent_binding = NoAgent()
-
-    def matches_launch(self, agent_identity: str, session_id: AcpSessionId) -> bool:
-        return self._agent_binding.matches_launch(self, agent_identity, session_id)

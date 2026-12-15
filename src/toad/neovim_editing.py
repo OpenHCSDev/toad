@@ -530,23 +530,7 @@ class EngineGone(EngineLife):
         return
 
 
-class NeovimSession(NeovimRequester):
-    """What the host routes a buffer's notifications to."""
-
-    @abstractmethod
-    def accept_display(self, display: NeovimDisplay) -> None: ...
-
-    @abstractmethod
-    def accept_lines(self, change: NeovimLineChange) -> None: ...
-
-    @abstractmethod
-    def engine_boundary(self, boundary: int, display: NeovimDisplay) -> bool: ...
-
-    @abstractmethod
-    def engine_failed(self, error: EditingFailure) -> None: ...
-
-
-class UnclaimedBuffer(NeovimSession):
+class UnclaimedBuffer(NeovimRequester):
     """A buffer no editing session holds: the engine's first buffer, which also parks the
     window while a closed session's buffer is deleted. Its updates have no reader."""
 
@@ -580,8 +564,8 @@ class NeovimHost(NeovimEngine, NeovimRequester, MroDispatch):
         self._routes: dict[int, NeovimRoute] = {}
         self._outgoing: asyncio.Queue[NeovimRequest] = asyncio.Queue()
         self._api_types: dict[str, NeovimApiType] = {}
-        self._sessions: dict[int, NeovimSession] = {}
-        self._focused: NeovimSession = UNCLAIMED
+        self._sessions: dict[int, UnclaimedBuffer] = {}
+        self._focused: UnclaimedBuffer = UNCLAIMED
         self._life: EngineLife = EngineLive()
         self._lifetime: UnitTask | None = None
 
@@ -591,7 +575,7 @@ class NeovimHost(NeovimEngine, NeovimRequester, MroDispatch):
         self._lifetime = self._application.start_neovim_task(self._run())
         return asyncio.create_task(self._start())
 
-    def session(self, buffer: int) -> NeovimSession:
+    def session(self, buffer: int) -> UnclaimedBuffer:
         return self._sessions.get(buffer, UNCLAIMED)
 
     async def close(self) -> None:
@@ -740,7 +724,7 @@ class NeovimHost(NeovimEngine, NeovimRequester, MroDispatch):
         self.register(requester, request)
         self._outgoing.put_nowait(request)
 
-    def adopt(self, buffer: int, session: NeovimSession) -> None:
+    def adopt(self, buffer: int, session: UnclaimedBuffer) -> None:
         self._sessions[buffer] = session
 
     async def release(self, buffer: int) -> None:
@@ -811,7 +795,7 @@ class ServesNeovim(MroDispatch):
         return application.neovim
 
 
-class NeovimEditing(ModalKeyMode, VimMode, NeovimSession, HoldsBuffer, declared_name=None):
+class NeovimEditing(ModalKeyMode, VimMode, UnclaimedBuffer, HoldsBuffer, declared_name=None):
     """One buffer session in the application's engine: its own input proof, its own paint. It
     runs a modal key mode, whose initial keys and mapped modes it reads."""
 

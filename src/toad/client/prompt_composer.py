@@ -336,25 +336,3 @@ class ComposerOffer(ABC):
         return ""
 
 
-class SlashCommandOffer(ComposerOffer):
-    """A slash-command completion offer: command spelling + help detail."""
-
-    match: object
-
-    @property
-    def offer_label(self) -> str:
-        return self.match.command.command
-
-    @property
-    def offer_detail(self) -> str:
-        return self.match.command.help
-
-
-class MentionCandidateOffer(ComposerOffer):
-    """A thread/peer mention completion offer."""
-
-    candidate: object
-
-    @property
-    def offer_label(self) -> str:
-        return MentionCompletion.label(self.candidate)

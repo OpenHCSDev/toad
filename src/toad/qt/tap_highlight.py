@@ -254,10 +254,12 @@ class HeaderTapHighlight(PinnableTapHighlight):
                     painter.fillRect(QRectF(brect.left(), brect.center().y() - 0.5, brect.width(), 1.5), bg)
 
 
-class RowTapTarget(TapHighlight):
-    """Tap target located on an in-flow history row."""
+@dataclass(frozen=True, slots=True)
+class RowLinkTapHighlight(LinkTapHighlight):
+    """Invert the tapped `<a href>` text span inside one history row."""
 
     key: object
+    href: str
 
     def on_row(self, fragment) -> bool:
         return fragment.key == self.key
@@ -268,29 +270,15 @@ class RowTapTarget(TapHighlight):
             window.update_row(row)
 
 
-class PinnedTapTarget(PinnableTapHighlight):
-    """Tap target located on a pinned sticky header."""
+@dataclass(frozen=True, slots=True)
+class PinnedLinkTapHighlight(PinnableTapHighlight, LinkTapHighlight):
+    """Invert the tapped `<a href>` text span inside a pinned sticky header."""
 
     index: int
+    href: str
 
     def on_pinned(self, index: int, top_page) -> bool:
         return index == self.index
 
     def invalidate_in(self, window) -> None:
         window.sticky_header.update()
-
-
-@dataclass(frozen=True, slots=True)
-class RowLinkTapHighlight(RowTapTarget, LinkTapHighlight):
-    """Invert the tapped `<a href>` text span inside one history row."""
-
-    key: object
-    href: str
-
-
-@dataclass(frozen=True, slots=True)
-class PinnedLinkTapHighlight(PinnedTapTarget, LinkTapHighlight):
-    """Invert the tapped `<a href>` text span inside a pinned sticky header."""
-
-    index: int
-    href: str

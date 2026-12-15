@@ -69,18 +69,6 @@ class LineFieldEditing(LineEditing, FieldEditing):
             self.send(value)
 
 
-class StructuredFieldEditing(LineFieldEditing):
-    """A JSON value checked against the complete declared collection type."""
-
-    def value_text(self, value: object) -> str:
-        return json.dumps(FieldCodec.encode(value), ensure_ascii=False)
-
-    def read(self, text: str) -> object:
-        return FieldCodec.decode(self.field.annotation, FieldCodec.parse(text.encode()))
-
-
-
-
 class SelectFieldEditing(SelectEditing, FieldEditing):
     """One of a list of values; a value not on the list shows as its own text."""
 

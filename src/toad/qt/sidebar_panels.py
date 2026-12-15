@@ -8,12 +8,7 @@ from toad.client.bus_selection import BusListing, BusPickerHost, PickerRow
 from toad.client.channel_scope import ConversationChannel
 from toad.client.conversation import ConversationKind
 from toad.client.menu_entry import MenuEntry
-from toad.client.sidebar_lines import (
-    BusChoiceLine,
-    FittedRowTree,
-    StripHeadLine,
-    WelcomeSectionLine,
-)
+from toad.client.sidebar_lines import BusChoiceLine, FittedRowTree, StripHeadLine
 from toad.qt.sidebar_tree import (
     ChannelLine,
     ChannelTreeSidebar,
@@ -27,10 +22,10 @@ from toad.qt.sidebar_tree import (
 )
 
 
-class OpenSection(WelcomeSectionLine, SidebarSection, OpensExpandedItem):
+class OpenSection(SidebarSection, OpensExpandedItem):
     """A titled section of rows that are not the sidebar model's (the buses, in the sidebar
     while it holds the window and in the bus switcher): open as the shared sidebar state says
-    (`WelcomeSectionLine`), so it stays as the reader left it however often it is drawn
+    (`OpenSection`), so it stays as the reader left it however often it is drawn
     again."""
 
     @property
@@ -43,6 +38,12 @@ class OpenSection(WelcomeSectionLine, SidebarSection, OpensExpandedItem):
 
     def expansion_changed(self, expanded: bool) -> None:
         self.sidebar_state.set_welcome_section_open(self.section_title, expanded)
+
+    def opens_expanded(self) -> bool:
+        return self.sidebar_state.welcome_section_open(self.section_title)
+
+    def members_toggled(self) -> None:
+        self.sidebar_state.set_welcome_section_open(self.section_title, self.members_open)
 
 
 class SelectedChannelLine(StripHeadLine, GroupItem, ChannelLine):

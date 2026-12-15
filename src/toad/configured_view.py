@@ -44,11 +44,7 @@ from toad.widgets.side_bar import (
 from toad.widgets.sidebar_viewport import SidebarHeader
 
 
-class FormSidebarPanel(FinishesForm, FillHeight, SidebarPanelWidget):
-    """A sidebar panel backed by a form whose pending edits finish with the panel."""
-
-
-class AgentProperties(SessionSettingsPanel, CoreEventReceiver, FormSidebarPanel):
+class AgentProperties(SessionSettingsPanel, CoreEventReceiver, FinishesForm, FillHeight, SidebarPanelWidget):
     """The selected native session's advertisements, using its original writer."""
 
     def __init__(self, view):

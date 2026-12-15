@@ -58,7 +58,6 @@ from toad.session_presentation import (
     OperationalSessionPresentation,
     OperationalSessionSources,
 )
-from toad.session_scope import ViewSessionOrigin
 from toad.client.session_tracker import SessionDetails
 from toad.thread_identity import NoThreadIdentity, ThreadIdentity
 from toad.widget_actions import (
@@ -305,21 +304,7 @@ class GoHomeAction(MainAction):
         await context.app.select_session(context.app.tab_order.home)
 
 
-class MainScreen(
-    ThreadViewNavigation,
-    NamedBoundSources,
-    CommandTargetScope,
-    NativeMethodKeys,
-    HiddenActions,
-    TogglesIrc,
-    CyclesSessions,
-    ViewSessionOrigin,
-    SourcesScope,
-    SidebarSessionView[SessionThreadSidebar],
-    actions=(MainAction,),
-    scopes={HiddenActions: (SessionNavigationAction,)},
-    can_focus=False,
-):
+class MainScreen(ThreadViewNavigation, NamedBoundSources, CommandTargetScope, NativeMethodKeys, HiddenActions, TogglesIrc, CyclesSessions, SourcesScope, SidebarSessionView[SessionThreadSidebar], actions=(MainAction,), scopes={HiddenActions: (SessionNavigationAction,)}, can_focus=False):
     presentation: OperationalSessionPresentation
 
     @property
@@ -660,3 +645,20 @@ class MainScreen(
     def on_side_bar_dismiss(self, message: SideBar.Dismiss):
         message.stop()
         self.content.focus_prompt(self, scroll_end=False)
+
+    _agent_binding: AgentBinding = NoAgent()
+
+    def agent_for_opening(self, default: AgentBinding) -> AgentBinding:
+        return self._agent_binding.attached(default)
+
+    def attach_agent_definition(self) -> AgentBinding:
+        self._agent_binding = self._agent_binding.attached(
+            self.app.agent_binding
+        ).for_session(FieldCodec.decode(AcpSessionId, self.thread_identity.thread_name()))
+        return self._agent_binding
+
+    def use_mailbox(self) -> None:
+        self._agent_binding = NoAgent()
+
+    def matches_launch(self, agent_identity: str, session_id: AcpSessionId) -> bool:
+        return self._agent_binding.matches_launch(self, agent_identity, session_id)
