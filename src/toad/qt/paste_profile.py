@@ -14,16 +14,15 @@ from collections.abc import Callable
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QFrame,
-    QHBoxLayout,
     QLabel,
     QPlainTextEdit,
     QPushButton,
-    QVBoxLayout,
     QWidget,
 )
 
 from toad.qt.metrics import UiGap
 from toad.qt.tap_flash import QtPushButton
+from toad.qt.qt_types import hbox, vbox
 
 
 class QtProfilePastePanel(QFrame):
@@ -35,9 +34,7 @@ class QtProfilePastePanel(QFrame):
         super().__init__(parent)
         self.setWindowFlags(Qt.WindowType.Widget)
         self._submit: Callable[[str], object] | None = None
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame)
-        layout.setSpacing(UiGap.normal)
+        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
         self._prompt = QLabel(
             "Paste the profile JSON the bus owner handed over "
             "(agent-comms-connector grant-ui output)",
@@ -49,9 +46,7 @@ class QtProfilePastePanel(QFrame):
         self._editor.setPlaceholderText("{...profile JSON...}")
         self._editor.setMinimumHeight(140)
         layout.addWidget(self._editor, 1)
-        buttons = QHBoxLayout()
-        buttons.setContentsMargins(0, 0, 0, 0)
-        buttons.setSpacing(UiGap.frame)
+        buttons = hbox(spacing=UiGap.frame)
         cancel = QtPushButton("Cancel", self)
         cancel.setFlat(True)
         cancel.setMinimumHeight(40)

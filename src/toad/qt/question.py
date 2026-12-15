@@ -18,14 +18,7 @@ from functools import partial
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QShortcut
-from PySide6.QtWidgets import (
-    QFrame,
-    QHBoxLayout,
-    QLabel,
-    QPushButton,
-    QVBoxLayout,
-    QWidget,
-)
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QWidget
 
 from toad.answer import Answer, Ask
 from toad.client.input_attention import InputAttention
@@ -33,6 +26,7 @@ from toad.question_actions import ChoiceQuestion, SelectKindAction, SelfQuestion
 from toad.widget_contracts import DismissibleContract
 from toad.qt.metrics import UiGap, delete_layout_widgets
 from toad.qt.tap_flash import QtPushButton
+from toad.qt.qt_types import vbox, wrapped_label
 
 class QtQuestion(SelfQuestionContext, ChoiceQuestion, QFrame, DismissibleContract):
     """Qt's inline question. A hidden panel at the bottom of the conversation view that fills
@@ -52,15 +46,12 @@ class QtQuestion(SelfQuestionContext, ChoiceQuestion, QFrame, DismissibleContrac
         # Parent self — a parentless QLabel on Qt-for-Android becomes a top-level window
         # with its own EGL surface and can recurse into the deadlock protector during
         # the first-paint flush of the conversation view (same shape as PR #1885).
-        self._title = QLabel(self)
-        self._title.setWordWrap(True)
+        self._title = wrapped_label(parent=self)
         self._title.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self._options_row = QHBoxLayout()
         self._options_row.setContentsMargins(0, UiGap.normal, 0, 0)
         self._options_row.setSpacing(UiGap.loose)
-        column = QVBoxLayout(self)
-        column.setContentsMargins(UiGap.wide, UiGap.frame, UiGap.wide, UiGap.frame)
-        column.setSpacing(UiGap.normal)
+        column = vbox(self, margins=(UiGap.wide, UiGap.frame, UiGap.wide, UiGap.frame), spacing=UiGap.normal)
         column.addWidget(self._title)
         column.addLayout(self._options_row)
         self._buttons: list[QPushButton] = []

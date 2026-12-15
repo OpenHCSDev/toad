@@ -23,13 +23,13 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QTreeWidgetItem,
-    QVBoxLayout,
     QWidget,
 )
 from zmqruntime import TransportMode
 
 from toad.qt.metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
+from toad.qt.qt_types import vbox
 
 
 class CommsServerBrowserWidget(ZMQServerBrowserWidgetABC):
@@ -154,9 +154,7 @@ class QtCommsServerWindow(PresentedWindow, QDialog):
         self.setWindowTitle("Comms ZMQ Servers")
         self.resize(780, 480)
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog)
-        layout.setSpacing(UiGap.normal)
+        layout = vbox(self, margins=(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog), spacing=UiGap.normal)
 
         config = CommsZMQConfig.for_root(bus_root, port=port)
         self.browser = CommsServerBrowserWidget(

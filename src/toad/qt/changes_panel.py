@@ -19,7 +19,6 @@ from agent_comms.projects.checkout_changes_wire import (
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QSyntaxHighlighter, QTextCharFormat
 from PySide6.QtWidgets import (
-    QHBoxLayout,
     QLabel,
     QLineEdit,
     QListWidget,
@@ -27,7 +26,6 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QSplitter,
-    QVBoxLayout,
     QWidget,
 )
 from ui_theme.scheme import (
@@ -45,6 +43,7 @@ from toad.client.changes_panel import ChangesPanelView
 from toad.qt.metrics import UiGap
 from toad.qt.placement import DeferredSidebarPanel
 from toad.thread_sidebar_declarations import ChangesSidebarPanel, ThreadSidebarPanelBody
+from toad.qt.qt_types import hbox, vbox
 
 
 class _UnifiedDiffHighlighter(QSyntaxHighlighter):
@@ -92,18 +91,14 @@ class QtChangesPanel(ThreadSidebarPanelBody, ChangesPanelView, QWidget):
         self._tasks: set[asyncio.Task] = set()
         self.init_changes_view(app.project_dir.path)
 
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.setSpacing(UiGap.tight)
+        outer = vbox(self, spacing=UiGap.tight)
 
         self.header_label = QLabel("Loading changes…", self)
         self.header_label.setObjectName("toad-changes-header")
         self.header_label.setWordWrap(True)
         outer.addWidget(self.header_label)
 
-        scope_bar = QHBoxLayout()
-        scope_bar.setContentsMargins(0, 0, 0, 0)
-        scope_bar.setSpacing(UiGap.tight)
+        scope_bar = hbox(spacing=UiGap.tight)
         self.scope_buttons: dict[type[DiffScope], QPushButton] = {}
         for scope in self.DIFF_SCOPES:
             btn = QPushButton(scope.title, self)
@@ -138,9 +133,7 @@ class QtChangesPanel(ThreadSidebarPanelBody, ChangesPanelView, QWidget):
         splitter.setStretchFactor(1, 3)
         outer.addWidget(splitter, 1)
 
-        commit_bar = QHBoxLayout()
-        commit_bar.setContentsMargins(0, 0, 0, 0)
-        commit_bar.setSpacing(UiGap.tight)
+        commit_bar = hbox(spacing=UiGap.tight)
         self.commit_input = QLineEdit(self)
         self.commit_input.setPlaceholderText("Commit message…")
         self.commit_input.returnPressed.connect(self._on_commit)
@@ -150,9 +143,7 @@ class QtChangesPanel(ThreadSidebarPanelBody, ChangesPanelView, QWidget):
         commit_bar.addWidget(self.commit_button)
         outer.addLayout(commit_bar)
 
-        actions_bar = QHBoxLayout()
-        actions_bar.setContentsMargins(0, 0, 0, 0)
-        actions_bar.setSpacing(UiGap.tight)
+        actions_bar = hbox(spacing=UiGap.tight)
         self.push_button = QPushButton("Push", self)
         self.push_button.clicked.connect(self._on_push)
         self.pr_button = QPushButton("Open PR", self)

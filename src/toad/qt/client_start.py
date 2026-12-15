@@ -31,6 +31,7 @@ from toad.qt.menu import QtChoiceBox
 from toad.qt.window import QtToadApp
 from toad.render_processes import RenderProcessPool
 from toad.work_preparation import PreparationRuntime
+from toad.qt.qt_types import single_shot_timer
 
 async def open_app(connection: CoreConnection, project: Checkout, scheme: ColourScheme,
                    agent: str = "", opening: LaunchOpening = NoLaunchOpening()) -> QtToadApp:
@@ -88,10 +89,7 @@ class CoalescedQEventLoop(qasync.QEventLoop):
         super().__init__(app, set_running_loop=set_running_loop, already_running=already_running)
         self._ready: deque[asyncio.Handle] = deque()
         self._ready_armed = False
-        self._ready_timer = QTimer()
-        self._ready_timer.setSingleShot(True)
-        self._ready_timer.setInterval(0)
-        self._ready_timer.timeout.connect(self._drain_ready)
+        self._ready_timer = single_shot_timer(self._drain_ready)
 
     def _arm_ready(self) -> None:
         if not self._ready_armed and self.is_running() and not self.is_closed():

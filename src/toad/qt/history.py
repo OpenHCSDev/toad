@@ -97,6 +97,7 @@ from toad.qt.lines import QtLineRenderer
 from toad.reader_actions import ReaderAction
 from toad.view_actions import ShowsLatestJumpBar
 from toad.heap import HEAP
+from toad.qt.qt_types import single_shot_timer
 from ui_theme.scheme import BackgroundColour
 
 
@@ -217,25 +218,11 @@ class QtHistoryWindow(
         self._anchored = True
         self._restoring = False
         self._preparing = False
-        self._prepare_timer = QTimer(self)
-        self._prepare_timer.setSingleShot(True)
-        self._prepare_timer.setInterval(0)
-        self._prepare_timer.timeout.connect(self.prepare_viewport)
-        self._settle_timer = QTimer(self)
-        self._settle_timer.setSingleShot(True)
-        self._settle_timer.timeout.connect(self._on_settle_timer)
-        self._viewport_resize_timer = QTimer(self)
-        self._viewport_resize_timer.setSingleShot(True)
-        self._viewport_resize_timer.setInterval(0)
-        self._viewport_resize_timer.timeout.connect(self._apply_viewport_width_change)
-        self._tap_highlight_timer = QTimer(self)
-        self._tap_highlight_timer.setSingleShot(True)
-        self._tap_highlight_timer.setInterval(self.tap_highlight.tap_flash_duration_ms)
-        self._tap_highlight_timer.timeout.connect(self._clear_tap_highlight)
-        self._tile_prewarm_timer = QTimer(self)
-        self._tile_prewarm_timer.setSingleShot(True)
-        self._tile_prewarm_timer.setInterval(16)
-        self._tile_prewarm_timer.timeout.connect(self._prewarm_tile_slice)
+        self._prepare_timer = single_shot_timer(self.prepare_viewport, parent=self)
+        self._settle_timer = single_shot_timer(self._on_settle_timer, parent=self)
+        self._viewport_resize_timer = single_shot_timer(self._apply_viewport_width_change, parent=self)
+        self._tap_highlight_timer = single_shot_timer(self._clear_tap_highlight, self.tap_highlight.tap_flash_duration_ms, self)
+        self._tile_prewarm_timer = single_shot_timer(self._prewarm_tile_slice, 16, self)
         self.verticalScrollBar().valueChanged.connect(self.scrolled)
         self._scroll_frame_timer = QTimer(self)
         self._scroll_frame_timer.setTimerType(Qt.TimerType.CoarseTimer)

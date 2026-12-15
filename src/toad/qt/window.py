@@ -164,8 +164,8 @@ from toad.sidebar_placement import (
 )
 from toad.work_preparation import PreparationRuntime
 from PySide6.QtWidgets import QLayout
-from abc import ABC
 from collections.abc import Mapping
+from toad.qt.qt_types import hbox, single_shot_timer, vbox
 
 
 
@@ -322,9 +322,7 @@ class ConversationView(WireView, QtConversation, ConversationViewNavigation, Ses
         # the next message would be typed, mirroring Textual's Prompt.ask.
         self.question = QtQuestion(self.app, self)
         self.interactive_dialog = QtInteractiveDialog(self.app, self)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
+        layout = vbox(self)
         layout.addWidget(self.messages, 1)
         layout.addWidget(self.feedback)
         # Current channel tree / peer activity sits right above the input box, matching ThreadView.
@@ -799,9 +797,7 @@ class QtToadApp(
         self.bus_address = BusAddress(self)
         self.sidebar_buses = QtSidebarBuses(self)
         self.channels_column = QWidget(self)
-        column = QVBoxLayout(self.channels_column)
-        column.setContentsMargins(0, 0, 0, 0)
-        column.setSpacing(UiGap.tight)
+        column = vbox(self.channels_column, spacing=UiGap.tight)
         for part in (self.banner, self.bus_label, self.sidebar_buses):
             column.addWidget(part)
         column.addWidget(self.sidebar_search, 1)
@@ -876,9 +872,7 @@ class QtToadApp(
         QScroller.scroller(self.tab_strip.viewport()).stateChanged.connect(self._tab_scroller_settled)
         self.tab_column = QWidget(self)
         self.tab_column.setObjectName("toad-tab-column")
-        tab_column_layout = QVBoxLayout(self.tab_column)
-        tab_column_layout.setContentsMargins(0, 0, 0, 0)
-        tab_column_layout.setSpacing(0)
+        tab_column_layout = vbox(self.tab_column)
         tab_column_layout.addWidget(self.tab_scrollbar)
         tab_column_layout.addWidget(self.tab_strip)
         self._last_tab_mode: str | None = None
@@ -897,9 +891,7 @@ class QtToadApp(
         # float over the pages in `float_layer`; they are no part of this band.
         self.navigation = chrome = QFrame(self)
         chrome.setObjectName("toad-navigation")
-        chrome_layout = QVBoxLayout(chrome)
-        chrome_layout.setContentsMargins(0, 0, 0, 0)
-        chrome_layout.setSpacing(0)
+        chrome_layout = vbox(chrome)
         # QtMenu is the window's one pop-up menu (the application menu, the held/right-click
         # row menus, the bus-connect choices, a sort choice). It floats over the content as
         # a child of the window, in no layout, so opening it moves nothing (`QtMenu`).
@@ -924,10 +916,7 @@ class QtToadApp(
         self._base_app_font_pt: float = QApplication.font().pointSizeF()
         self._applied_font_scale: int = 100
         self._applied_nav_edge: str | None = None
-        self._scale_chrome_timer = QTimer(self)
-        self._scale_chrome_timer.setSingleShot(True)
-        self._scale_chrome_timer.setInterval(120)
-        self._scale_chrome_timer.timeout.connect(self._finish_scaled_chrome)
+        self._scale_chrome_timer = single_shot_timer(self._finish_scaled_chrome, 120, self)
         self.renderer.themed(self, self.paint_chrome_colours)
         layout = QVBoxLayout(self)
         layout.setSpacing(0)
@@ -1775,9 +1764,7 @@ class QtToadApp(
         """Open the nested message text-size control inside `self.menu_panel` with 5% steps
         and direct numeric percentage entry (50-200%)."""
         panel = QWidget(self.menu_panel)
-        row = QHBoxLayout(panel)
-        row.setContentsMargins(UiGap.dialog, UiGap.normal, UiGap.dialog, UiGap.normal)
-        row.setSpacing(UiGap.normal)
+        row = hbox(panel, margins=(UiGap.dialog, UiGap.normal, UiGap.dialog, UiGap.normal), spacing=UiGap.normal)
 
         spin = QSpinBox(panel)
         spin.setRange(50, 200)
@@ -2012,10 +1999,7 @@ class QtToadApp(
         self._wal_watcher = QFileSystemWatcher()
         self._wal_watcher.fileChanged.connect(self._wal_path_changed)
         self._wal_watcher.directoryChanged.connect(self._wal_path_changed)
-        self._wal_settle = QTimer()
-        self._wal_settle.setSingleShot(True)
-        self._wal_settle.setInterval(self.WAL_SETTLE_MS)
-        self._wal_settle.timeout.connect(self._follow_wal_change)
+        self._wal_settle = single_shot_timer(self._follow_wal_change, self.WAL_SETTLE_MS)
         self._sync_wal_watch()
 
     def _wal_watch_directory(self) -> Path:

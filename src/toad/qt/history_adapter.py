@@ -27,6 +27,7 @@ from toad.core.link_context_changed import CoreEventStream
 from toad.no_worker import NoTask
 from toad.qt.float_layer import QtFloatLayer
 from toad.transcript_filter import DrawnFilter, FilterState
+from toad.qt.qt_types import single_shot_timer
 
 
 class QtPage(ReaderPage):
@@ -119,10 +120,7 @@ class QtConversationHistory(DrawsBusMessages, SourceNotifications, ReadMarkedHis
         self._grouped_tasks: dict[str, SourceTask] = {}
         self._read_task: asyncio.Task | NoTask = NoTask()
         self._after_refresh_callbacks: deque[tuple[Callable, tuple[object, ...]]] = deque()
-        self._after_refresh_timer = QTimer(window)
-        self._after_refresh_timer.setSingleShot(True)
-        self._after_refresh_timer.setInterval(0)
-        self._after_refresh_timer.timeout.connect(self._flush_after_refresh)
+        self._after_refresh_timer = single_shot_timer(self._flush_after_refresh, parent=window)
         prepared = self.empty_page()
         super().__init__(source_state=self.initial_state(view),
                          page_source=self._initial_page_source(prepared, app))
@@ -395,10 +393,7 @@ class QtHistoryNotifications(OneHistoryNotifications):
     def check_notifications_after_refresh(self) -> None:
         timer = self._notifications_timer
         if timer is None:
-            timer = QTimer(self)
-            timer.setSingleShot(True)
-            timer.setInterval(0)
-            timer.timeout.connect(self.check_notifications)
+            timer = single_shot_timer(self.check_notifications, parent=self)
             self._notifications_timer = timer
         if not timer.isActive():
             timer.start()

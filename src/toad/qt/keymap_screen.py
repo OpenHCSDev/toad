@@ -19,7 +19,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QTableWidget,
     QTableWidgetItem,
-    QVBoxLayout,
 )
 from toad.client.application import ClientApplication
 from ui_theme.scheme import (
@@ -39,6 +38,7 @@ from toad.qt.lines import QtLineRenderer
 from toad.qt.metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
 from toad.qt.tap_flash import QtPushButton
+from toad.qt.qt_types import vbox, wrapped_label
 
 class QtKeymapScreen(PresentedWindow, KeymapBrowsing, QDialog):
     """Modal keymap browser: heading, search, focus filter, the action × mode table,
@@ -50,9 +50,7 @@ class QtKeymapScreen(PresentedWindow, KeymapBrowsing, QDialog):
         self.setWindowTitle("Keyboard shortcuts")
         self.begin_browsing(app, focused)
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog)
-        layout.setSpacing(UiGap.loose)
+        layout = vbox(self, margins=(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog), spacing=UiGap.loose)
         layout.addWidget(QLabel(self.heading))
         self.search = QLineEdit(self)
         self.search.setPlaceholderText(self.search_placeholder)
@@ -73,8 +71,7 @@ class QtKeymapScreen(PresentedWindow, KeymapBrowsing, QDialog):
         self.table.cellClicked.connect(self.selection_changed)
         layout.addWidget(self.table, 1)
 
-        self.summary = QLabel("", self)
-        self.summary.setWordWrap(True)
+        self.summary = wrapped_label("", self)
         layout.addWidget(self.summary)
         controls = QHBoxLayout()
         self.keys = QLineEdit(self)
@@ -88,8 +85,7 @@ class QtKeymapScreen(PresentedWindow, KeymapBrowsing, QDialog):
         close.clicked.connect(self.accept)
         controls.addWidget(close)
         layout.addLayout(controls)
-        self.status = QLabel("", self)
-        self.status.setWordWrap(True)
+        self.status = wrapped_label("", self)
         layout.addWidget(self.status)
 
         self.resize(680, 540)

@@ -42,7 +42,6 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QLabel,
     QSizePolicy,
-    QVBoxLayout,
     QWidget,
 )
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
@@ -83,6 +82,7 @@ from toad.qt.tap_flash import QtTextButton
 from toad.thread_identity import NoThreadIdentity
 from toad.qt.placement import DeferredSidebarPanel
 from toad.thread_sidebar_declarations import CommsSidebarPanel
+from toad.qt.qt_types import vbox, wrapped_label
 
 
 class QtRelationshipSort(RelationshipOrder, QtSortButton[ThreadSort]):
@@ -105,11 +105,8 @@ class QtCoordinationStatus(CoordinationStatusView, QWidget, metaclass=PyQtWidget
         super().__init__(parent)
         self.app = app
         self._read: UnitFuture | None = None
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-        self._label = QLabel("", self)
-        self._label.setWordWrap(True)
+        layout = vbox(self)
+        self._label = wrapped_label("", self)
         self._label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self._label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         self._label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)

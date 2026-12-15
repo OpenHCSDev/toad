@@ -9,7 +9,7 @@ or a wait never moves the content under it.
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QObject, QTimer, Qt
+from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtWidgets import QFrame, QLabel, QSizePolicy, QVBoxLayout, QWidget
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.theming import ColorScheme, StatusColorRole
@@ -21,6 +21,7 @@ from toad.client.theme_tones import FloatSurfaceTones
 from toad.qt.activity import ActivitySweep
 from toad.qt.lines import QtLineRenderer
 from toad.qt.metrics import UiGap
+from toad.qt.qt_types import single_shot_timer, vbox
 
 
 class QtPendingIndicator(ShowsPending, QWidget, metaclass=PyQtWidgetMeta):
@@ -33,9 +34,7 @@ class QtPendingIndicator(ShowsPending, QWidget, metaclass=PyQtWidgetMeta):
         super().__init__(parent)
         self.setWindowFlags(Qt.WindowType.Widget)
         self.waiting: list[type[PendingWork]] = []
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(UiGap.dialog, UiGap.tight, UiGap.dialog, UiGap.tight)
-        layout.setSpacing(UiGap.tight)
+        layout = vbox(self, margins=(UiGap.dialog, UiGap.tight, UiGap.dialog, UiGap.tight), spacing=UiGap.tight)
         self.label = QLabel(self)
         self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.label.setWordWrap(True)
@@ -88,9 +87,7 @@ class QtNoticeCard(QFrame):
         card_policy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         card_policy.setHeightForWidth(True)
         self.setSizePolicy(card_policy)
-        self.expiry = QTimer(self)
-        self.expiry.setSingleShot(True)
-        self.expiry.timeout.connect(self.dismiss)
+        self.expiry = single_shot_timer(self.dismiss, parent=self)
         self.expiry.start(int(seconds * 1000))
 
     def dismiss(self) -> None:
@@ -121,9 +118,7 @@ class QtFloatLayer(ShowsPending, QWidget, metaclass=PyQtWidgetMeta):
         self.renderer = renderer
         self.notices = QVBoxLayout()
         self.notices.setSpacing(UiGap.tight)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog)
-        layout.setSpacing(UiGap.tight)
+        layout = vbox(self, margins=(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog), spacing=UiGap.tight)
         layout.addLayout(self.notices)
         self.pending = QtPendingIndicator(renderer, clock, self)
         self.pending.setAutoFillBackground(True)

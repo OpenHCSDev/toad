@@ -42,6 +42,7 @@ from toad.client.interactive_dialog import (
 )
 from toad.qt.metrics import UiGap, delete_layout_widgets
 from toad.widget_contracts import DismissibleContract, SubmitsContract
+from toad.qt.qt_types import vbox, wrapped_label
 
 
 class QtInteractiveDialog(
@@ -69,8 +70,7 @@ class QtInteractiveDialog(
         self._title.setFont(title_font)
         self._title.setWordWrap(True)
 
-        self._message = QLabel(self)
-        self._message.setWordWrap(True)
+        self._message = wrapped_label(parent=self)
 
         self._scroll = QScrollArea(self)
         self._scroll.setWidgetResizable(True)
@@ -96,9 +96,7 @@ class QtInteractiveDialog(
         self._actions_row.addWidget(self._cancel_button)
         self._actions_row.addStretch(1)
 
-        root = QVBoxLayout(self)
-        root.setContentsMargins(UiGap.wide, UiGap.frame, UiGap.wide, UiGap.frame)
-        root.setSpacing(UiGap.tight)
+        root = vbox(self, margins=(UiGap.wide, UiGap.frame, UiGap.wide, UiGap.frame), spacing=UiGap.tight)
         root.addWidget(self._title)
         root.addWidget(self._message)
         root.addWidget(self._scroll)
@@ -159,9 +157,7 @@ class QtInteractiveDialog(
 
     def _build_field_section(self, field: DialogField, *, quick: bool) -> QWidget:
         section = QWidget(self._body)
-        layout = QVBoxLayout(section)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(UiGap.tight)
+        layout = vbox(section, spacing=UiGap.tight)
         if not quick:
             heading = QLabel(field.title, section)
             heading_font = QFont(heading.font())
@@ -170,14 +166,12 @@ class QtInteractiveDialog(
             heading.setWordWrap(True)
             layout.addWidget(heading)
         if field.description:
-            desc = QLabel(field.description, section)
-            desc.setWordWrap(True)
+            desc = wrapped_label(field.description, section)
             desc.setEnabled(False)
             layout.addWidget(desc)
         control = next(self.handlers_for(field))(field, section, quick)
         layout.addWidget(control)
-        error = QLabel(section)
-        error.setWordWrap(True)
+        error = wrapped_label(section)
         error.setStyleSheet("color: palette(link-visited);")
         error.hide()
         layout.addWidget(error)
@@ -189,9 +183,7 @@ class QtInteractiveDialog(
         self, field: SingleSelectDialogField, parent: QWidget, quick: bool,
     ) -> QWidget:
         holder = QWidget(parent)
-        layout = QVBoxLayout(holder)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(UiGap.tight)
+        layout = vbox(holder, spacing=UiGap.tight)
         if quick:
             for option in field.options:
                 label = f"{option.label} — {option.description}" if option.description else option.label
@@ -248,9 +240,7 @@ class QtInteractiveDialog(
         self, field: MultiSelectDialogField, parent: QWidget, quick: bool,
     ) -> QWidget:
         holder = QWidget(parent)
-        layout = QVBoxLayout(holder)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(UiGap.tight)
+        layout = vbox(holder, spacing=UiGap.tight)
         selected = set(field.coerce(self.dialog_values.get(field.name)))
         other_state = {"previous": ""}
         for option in field.options:

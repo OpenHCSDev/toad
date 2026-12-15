@@ -10,7 +10,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
-    QVBoxLayout,
     QWidget,
 )
 from ui_theme.scheme import (
@@ -29,7 +28,7 @@ from toad.client.command_palette import (
 )
 from toad.qt.metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
-from toad.qt.qt_types import as_qwidget
+from toad.qt.qt_types import as_qwidget, vbox
 
 
 class QtCommandPaletteDialog(PresentedWindow, CommandPaletteView, QDialog):
@@ -46,9 +45,7 @@ class QtCommandPaletteDialog(PresentedWindow, CommandPaletteView, QDialog):
         self.setWindowTitle("Command palette")
         self.resize(560, 440)
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog)
-        layout.setSpacing(UiGap.tight)
+        layout = vbox(self, margins=(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog), spacing=UiGap.tight)
 
         self.search_input = QLineEdit(self)
         self.search_input.setObjectName("toad-palette-search")

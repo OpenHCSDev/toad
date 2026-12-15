@@ -10,6 +10,8 @@ binding all come from `toad.client.model_selection`. Importing this module regis
 
 from __future__ import annotations
 
+from toad.qt.qt_types import wrapped_label
+
 import asyncio
 from collections.abc import Callable
 
@@ -28,16 +30,7 @@ from formbridge.forms.value_editing import ControlConstruction
 from pyqt_reactive.forms.declared_editors import QtValueEditor
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from PySide6.QtCore import QEvent, QObject, Qt
-from PySide6.QtWidgets import (
-    QDialog,
-    QLabel,
-    QLineEdit,
-    QListWidget,
-    QListWidgetItem,
-    QPushButton,
-    QVBoxLayout,
-    QWidget,
-)
+from PySide6.QtWidgets import QDialog, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
 
 from toad.client.model_selection import (
     ThreadModelChoiceView,
@@ -49,7 +42,6 @@ from toad.qt.presented_window import PresentedWindow
 from toad.no_worker import UnitTask
 from toad.qt.thread_view import DeferredModelPicker
 from toad.widget_contracts import DismissibleContract, SubmitsContract
-
 
 class ModelListRows(RowPresenter):
     """A picker's rows as list items: a model row picks its model, a heading picks nothing."""
@@ -72,7 +64,6 @@ class ModelListRows(RowPresenter):
         font.setBold(True)
         item.setFont(font)
         self.option_list.addItem(item)
-
 
 class QtModelSelection(
     ModelSelectionCore,
@@ -105,8 +96,7 @@ class QtModelSelection(
         self.search_input.returnPressed.connect(self.submit)
         self.search_input.installEventFilter(self)
 
-        self.count_label = QLabel("", self)
-        self.count_label.setWordWrap(True)
+        self.count_label = wrapped_label("", self)
         self.option_list = QListWidget(self)
         self.option_list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.option_list.setTextElideMode(Qt.TextElideMode.ElideMiddle)
@@ -208,7 +198,6 @@ class QtModelSelection(
                 return True
         return super().eventFilter(watched, event)
 
-
     def _step_highlight(self, step: int) -> None:
         """Move to the next row a pick can take, over headings, staying put at either end."""
         end = -1 if step < 0 else self.option_list.count()
@@ -226,7 +215,6 @@ class QtModelSelection(
 
     def connect_provider(self) -> None:
         self._on_connect()
-
 
 class QtCatalogFieldSelection(CatalogChoiceSelection, QtModelSelection):
     """Qt model selection bound to a `QtCatalogField` editor."""
@@ -247,7 +235,6 @@ class QtCatalogFieldSelection(CatalogChoiceSelection, QtModelSelection):
             on_connect=on_connect,
             parent=parent,
         )
-
 
 class QtThreadModelSelection(ThreadModelSelection, QtModelSelection):
     """The thread tab's model picker on Qt, over Core's state for the thread."""
@@ -273,7 +260,6 @@ class QtThreadModelSelection(ThreadModelSelection, QtModelSelection):
 
     def choose_pick(self, pick: ThreadModelPick) -> None:
         self._on_picked(pick)
-
 
 class QtModelChoiceDialog(PresentedWindow, QDialog, DismissibleContract, metaclass=PyQtWidgetMeta):
     """Modal `PresentedWindow` hosting a `QtModelSelection` without a nested event loop."""
@@ -329,7 +315,6 @@ class QtModelChoiceDialog(PresentedWindow, QDialog, DismissibleContract, metacla
         self.open()
         self.selection.open_selection()
 
-
 class QtThreadModelChoiceDialog(ThreadModelChoiceView, QtModelChoiceDialog):
     """The thread tab's picker dialog: it closes on a pick, the model with its options."""
 
@@ -352,9 +337,6 @@ class QtThreadModelChoiceDialog(ThreadModelChoiceView, QtModelChoiceDialog):
     def _accept_pick(self, pick: ThreadModelPick) -> None:
         self.picked = pick
         self.accept()
-
-
-
 
 class QtCatalogField(
     QPushButton,
@@ -392,7 +374,6 @@ class QtCatalogField(
 
     def _accepted_while_valid(self, result: int) -> bool:
         return result == int(QDialog.DialogCode.Accepted) and bool(shiboken6.isValid(self))
-
 
 class ThreadDeferredModelPicker(DeferredModelPicker):
     @classmethod

@@ -13,7 +13,6 @@ from functools import partial
 
 from agent_comms.registry.agent_settings_wire import AgentSettingsScope
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
     QApplication,
     QLabel,
@@ -38,16 +37,14 @@ from toad.client.settings_panel import (
     SettingsPanel,
     SettingsSection,
 )
-from toad.client.sidebar_filter import SidebarSearchField
 from toad.core.events import ConfigurationChanged
-from toad.qt.lines import QtLineRenderer
 from toad.qt.sidebar_panel import QtSidebarSearch
 from toad.qt.metrics import delete_layout_widgets
 from toad.qt.placement import DeferredQtPanel
 from toad.qt.scrolled_page import QtScrolledPage
 from toad.qt.sidebar_panel import QtSidebarPanelFrame
 from toad.sourced_state import SourcedState, SourcedStateWording
-
+from toad.qt.qt_types import vbox, wrapped_label
 
 def object_form(state: ObjectState, path: str = "",
                 wording: PlaceholderWording = DEFAULT_WORDING,
@@ -66,7 +63,6 @@ def object_form(state: ObjectState, path: str = "",
     config.field_id = path
     return ParameterFormManager(state=state, config=config)
 
-
 def sourced_form(state: SourcedState, path: str = "",
                  *, scope_id: str | None = None,
                  color_scheme: ColorScheme | None = None) -> ParameterFormManager:
@@ -78,14 +74,12 @@ def sourced_form(state: SourcedState, path: str = "",
                        scope_id=visual_scope,
                        color_scheme=color_scheme)
 
-
 def finish_typing(form: QWidget) -> None:
     """Commit text still being typed into a form: its field loses focus, which is when each
     of OpenHCS's editors commits."""
     focused = QApplication.focusWidget()
     if focused is not None and form.isAncestorOf(focused):
         focused.clearFocus()
-
 
 class QtSessionProperties(SessionSettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMeta):
     """The bound agent session's advertised settings as a settings-pane page, as Textual's
@@ -152,13 +146,11 @@ class QtSessionProperties(SessionSettingsPanel, QtScrolledPage, metaclass=PyQtWi
         self._unwatch()
         self.deleteLater()
 
-
 class QtConfiguredRuleSources(ConfiguredRuleSourcesPreview, QLabel):
     """The read-only configured-file preview inside Core's settings, not an editable form."""
 
     def set_preview_visible(self, visible: bool) -> None:
         self.setVisible(visible)
-
 
 class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMeta):
     """The Settings page in Qt: this object's scope header, then each section of that
@@ -264,9 +256,7 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
 
     def open_section(self, section: SettingsSection, *, index: int = 0) -> None:
         body = QWidget()
-        layout = QVBoxLayout(body)
-        layout.setContentsMargins(0, 4, 0, 0)
-        layout.setSpacing(6)
+        layout = vbox(body, margins=(0, 4, 0, 0), spacing=6)
         reset_all = self._make_reset_all_button(
             section.title, partial(self.reset_section, section), self.widget()
         )
@@ -338,9 +328,7 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
 
     def build_agent_part(self, entry) -> QWidget:
         host = QWidget()
-        layout = QVBoxLayout(host)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(6)
+        layout = vbox(host, spacing=6)
         self._agent_hosts.append((layout, entry[4], entry[5]))
         self.fill_agent_part(entry, layout, entry[4], entry[5])
         return host
@@ -348,8 +336,7 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
     def fill_agent_part(self, entry, layout: QVBoxLayout, section_forms: list, agent_boxes: list) -> None:
         state = self.agent_state()
         if state is None:
-            label = QLabel(self.agent_text)
-            label.setWordWrap(True)
+            label = wrapped_label(self.agent_text)
             label.setEnabled(False)
             layout.addWidget(label)
             return
@@ -474,12 +461,10 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
         self.close_agent_settings_chain()
         self.deleteLater()
 
-
 class SettingsPropertiesDeferredQtPanel(DeferredQtPanel):
     @classmethod
     def build(cls, app, view, renderer) -> QWidget:
         return QtSettingsProperties(app, view, renderer)
-
 
 class SessionPropertiesDeferredQtPanel(DeferredQtPanel):
     @classmethod

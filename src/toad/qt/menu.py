@@ -28,7 +28,6 @@ from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.widgets.fitted_text import ElidedLine
 from pyqt_reactive.widgets.no_scroll_spinbox import NoScrollComboBox
 from PySide6.QtCore import QEvent, QObject, QRect, QSize, Qt
-from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -59,6 +58,7 @@ from toad.qt.hints import QtSingleHintTarget
 from toad.qt.lines import QtLineRenderer
 from toad.qt.metrics import UiGap, delete_layout_widgets
 from toad.qt.widget_animation import WidgetAnimation
+from toad.qt.qt_types import hbox
 
 
 def platform_input() -> type[InputModality]:
@@ -89,9 +89,7 @@ class QtMenuRow(QtSingleHintTarget, QWidget, metaclass=PyQtWidgetMeta):
         self._button = QPushButton(self)
         self._button.setFlat(True)
         self._button.clicked.connect(self._fire)
-        outer = QHBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.setSpacing(0)
+        outer = hbox(self)
         outer.addWidget(self._button, 1)
         inner = QHBoxLayout(self._button)
         self._inner = inner
