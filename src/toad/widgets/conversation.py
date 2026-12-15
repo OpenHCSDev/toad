@@ -6,6 +6,10 @@ import os.path
 import shlex
 from abc import abstractmethod
 from functools import cached_property, partial
+from agent_comms.execution.login import run_login
+from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, LoginAction, ProviderAccount, SignInAction
+from toad.terminal_execution import TerminalOutput
+from toad.widgets.provider_login import TextualProviderLoginPresentation
 from operator import attrgetter
 from pathlib import Path
 from time import monotonic, time
@@ -730,6 +734,7 @@ class SourcesScope(DOMNode):
 
 
 class Conversation(
+    TextualProviderLoginPresentation,
     AgentTurnEvents,
     FirstPromptTitle,
     ColumnLayout,
@@ -1514,9 +1519,7 @@ class Conversation(
         if picked is not None and self.is_attached:
             await self.apply_thread_model_choice(picked)
 
-    def sign_in_context(self):
-        """The sign-in takes the terminal while it runs, then the app comes back."""
-        return self.app.suspend()
+
 
     async def change_project(self, path: Path) -> None:
         await self.agent_binding.change_project(self, path)

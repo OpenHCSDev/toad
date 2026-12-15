@@ -8,6 +8,7 @@ from agent_comms.cli_verbs.cli_command import TargetAction
 from agent_comms.cli_verbs.target_fields import TargetField
 from agent_comms.execution.config_options import ModelConfigOption
 from agent_comms.execution.login import run_login
+from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, LoginAction, ProviderAccount, SignInAction
 from agent_comms.transport.request import CoreAccess
 from toad.client.model_picker_core import (
     CatalogChoiceSelection,
@@ -58,7 +59,7 @@ from toad.widgets.checkbox import Checkbox
 from toad.widgets.model_selection import ModelSelection
 from toad.worker_group import WorkerGroup
 from toad.terminal_execution import TerminalOutput
-from toad.widgets.provider_login import ProviderLoginScreen
+from toad.widgets.provider_login import TextualProviderLoginPresentation
 
 
 
@@ -228,7 +229,7 @@ class CommandPreparation(WorkerGroup):
     """One preparation follows the current draft without restarting on each edit."""
 
 
-class CommandForm(CommandFormCore, Confirms, DismissibleControl, Vertical, actions=(ApplyCommandAction,)):
+class CommandForm(TextualProviderLoginPresentation, CommandFormCore, Confirms, DismissibleControl, Vertical, actions=(ApplyCommandAction,)):
     """One backend operation, embedded in a panel or presented as a dialog."""
 
     scroll_type = CommandFormScroll
@@ -244,12 +245,7 @@ class CommandForm(CommandFormCore, Confirms, DismissibleControl, Vertical, actio
     def provider_host(self):
         return self.app.coordination_access.connection
 
-    async def run_provider_login(self) -> int:
-        with self.app.suspend():
-            return run_login()
 
-    async def present_provider_login(self, execution: TerminalOutput) -> int:
-        return await ProviderLoginScreen(self.app.project_dir.path, execution).run(self.app)
 
     def compose(self) -> ComposeResult:
         yield CommandTitle(f"{self.definition.label} — {self.target}", markup=False)

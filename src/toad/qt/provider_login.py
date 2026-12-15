@@ -50,3 +50,41 @@ class QtProviderLoginDialog(ProviderLoginModal, PresentedWindow, QDialog, metacl
 
     async def run(self) -> int:
         return await self.run_login_modal()
+
+
+from abc import abstractmethod
+from functools import partial
+from typing import Any
+from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
+from toad.client.provider_login import NativeProviderLoginCommand, ProviderLoginPresentation
+from toad.terminal_execution import TerminalExecution
+
+
+class QtProviderLoginPresentation(ProviderLoginPresentation):
+    """Shared Qt presentation of local and Core-hosted provider login."""
+
+    @property
+    @abstractmethod
+    def login_host(self) -> Any: ...
+
+    async def run_provider_login(
+        self,
+        *,
+        provider: str = "",
+        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
+        action: str = "login",
+    ) -> int:
+        host = self.login_host
+        command = await host.preparation.run_thread(
+            partial(
+                NativeProviderLoginCommand.prepare,
+                str(host.project_dir.path),
+                provider=provider,
+                account=account,
+                action=action,
+            ),
+        )
+        return await self.present_provider_login(TerminalExecution(command))
+
+    async def present_provider_login(self, execution: TerminalOutput) -> int:
+        return await QtProviderLoginDialog(self.login_host, execution).run()
