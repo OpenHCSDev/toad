@@ -443,20 +443,3 @@ class RequestAgentFail(FailureLog):
         # Session inspection keeps ACP log access independent of delivery notices.
 
 
-@dataclass(eq=False)
-class ThreadChangeSubscription(Subscription):
-    """One live thread scope owns both delivery and observation interest."""
-
-    stream: CoreEventStream
-    scope: tuple[str, str] = field(kw_only=True)
-
-    @cached_property
-    def bucket(self) -> WeakSet[Subscription]:
-        return self.stream.thread_subscriptions.setdefault(self.scope, WeakSet())
-
-    def bucket_opened(self) -> None:
-        publisher = self.stream.publisher
-        publisher.app.run_operation(ThreadInterestUpdate, publisher.update_thread_interest)
-
-    def bucket_emptied(self) -> None:
-        self.bucket_opened()

@@ -32,12 +32,7 @@ from textual.widgets.select import NoBlankChoiceSelect
 from textual.widgets._input import InputType
 from ui_theme.scheme import MutedColour
 
-from toad.form_family import (
-    FieldEditing,
-    LineFieldEditing,
-    SelectFieldEditing,
-    StructuredFieldEditing,
-)
+from toad.form_family import FieldEditing, LineFieldEditing, SelectFieldEditing
 from toad.forms.presentation import (
     FormCheckbox,
     FormInput,
@@ -45,6 +40,8 @@ from toad.forms.presentation import (
     FramedControl,
 )
 from toad.tone_paint import UntintedTonePaint
+import json
+from agent_comms.nominal.field_codec import FieldCodec
 
 
 class ValueEditor(FieldEditing, Widget):
@@ -166,9 +163,15 @@ class StrEditor(LineEditor, shows=(str,)):
     accepts = "text"
 
 
-class StructuredEditor(StructuredFieldEditing, LineEditor, shows=(tuple, list, dict)):
+class StructuredEditor(LineEditor, shows=(tuple, list, dict)):
     """A JSON value checked against the complete declared collection type."""
     accepts = "text"
+
+    def value_text(self, value: object) -> str:
+        return json.dumps(FieldCodec.encode(value), ensure_ascii=False)
+
+    def read(self, text: str) -> object:
+        return FieldCodec.decode(self.field.annotation, FieldCodec.parse(text.encode()))
 
 
 class MultilineEditor(MultilineEditing, ChangedValueEditor, UntintedTonePaint, FramedControl, TextArea, shows=(Multiline,)):

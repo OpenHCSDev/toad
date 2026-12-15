@@ -79,27 +79,6 @@ class StripHeadLine(OpensCollapsed, MemberGroupLine):
     and `ThreadHeadLine`."""
 
 
-class WelcomeSectionLine(MemberGroupLine):
-    """A titled section of rows that are not the sidebar model's: it opens as the shared
-    sidebar state says (`SidebarState.welcome_section_open`) and records what the reader
-    leaves it as, so it stays put however often it is drawn again. Qt's `OpenSection` (the
-    buses, under the sidebar's rows while it holds the window, and in the bus switcher)."""
-
-    @property
-    def section_title(self) -> str:
-        raise NotImplementedError
-
-    @property
-    def sidebar_state(self):
-        raise NotImplementedError
-
-    def opens_expanded(self) -> bool:
-        return self.sidebar_state.welcome_section_open(self.section_title)
-
-    def members_toggled(self) -> None:
-        self.sidebar_state.set_welcome_section_open(self.section_title, self.members_open)
-
-
 class SidebarStatusLine(DetailedLine):
     """The sidebar's status: an observation status (`Connecting…`, `Behind`) or why the bus
     could not be read, its first line as the title and the rest as the detail under it.

@@ -1,3 +1,4 @@
+from toad.core.events import ThreadInterestUpdate
 """Callbacks implemented by native views that subscribe to Core observations."""
 
 import inspect
@@ -11,8 +12,8 @@ from formbridge.publications import Subscription
 
 from metaclass_registry.mro_dispatch import MroDispatch
 
-from toad.core.events import ThreadChangeSubscription
 from toad.core.link_context_changed import CoreEvent, CoreEventStream
+from weakref import WeakSet
 
 
 @dataclass(eq=False)
@@ -33,8 +34,21 @@ class CallbackSubscription(Subscription):
 
 
 @dataclass(eq=False)
-class ThreadCallbackSubscription(ThreadChangeSubscription, CallbackSubscription):
+class ThreadCallbackSubscription(CallbackSubscription):
     """Compose thread indexing with callback delivery."""
+    stream: CoreEventStream
+    scope: tuple[str, str] = field(kw_only=True)
+
+    @cached_property
+    def bucket(self) -> WeakSet[Subscription]:
+        return self.stream.thread_subscriptions.setdefault(self.scope, WeakSet())
+
+    def bucket_opened(self) -> None:
+        publisher = self.stream.publisher
+        publisher.app.run_operation(ThreadInterestUpdate, publisher.update_thread_interest)
+
+    def bucket_emptied(self) -> None:
+        self.bucket_opened()
 
 
 class CoreObserver:

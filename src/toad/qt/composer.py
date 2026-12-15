@@ -67,17 +67,7 @@ from toad.client.message_files import (
     AttachedFileChip,
     MessagePromptComposer,
 )
-from toad.client.prompt_composer import (
-    SEND_PRIMARY_ACTION,
-    ComposerOffer,
-    ComposerPrimaryAction,
-    ComposerPrimaryView,
-    InputBox,
-    MentionCandidateOffer,
-    PromptComposer,
-    PromptSettingEffects,
-    SlashCommandOffer,
-)
+from toad.client.prompt_composer import SEND_PRIMARY_ACTION, ComposerOffer, ComposerPrimaryAction, ComposerPrimaryView, InputBox, PromptComposer, PromptSettingEffects
 from toad.client import platform as toad_platform
 from toad.client.condensed_path import home_relative
 from toad.key_mode_editing import KeyModeEditing, StandardEditing
@@ -145,7 +135,7 @@ class Offer(ComposerOffer):
 
 
 @dataclass(frozen=True)
-class CommandOffer(SlashCommandOffer, Offer):
+class CommandOffer(Offer):
     """A slash command: accepting it starts the message with the command, as Textual's
     SlashComplete inserts it."""
 
@@ -163,9 +153,17 @@ class CommandOffer(SlashCommandOffer, Offer):
         composer.editor.setPlainText(f"{self.match.command.command} ")
         composer.editor.editing_mode.move_to_end(composer.editor)
 
+    @property
+    def offer_label(self) -> str:
+        return self.match.command.command
+
+    @property
+    def offer_detail(self) -> str:
+        return self.match.command.help
+
 
 @dataclass(frozen=True)
-class MentionOffer(MentionCandidateOffer, Offer):
+class MentionOffer(Offer):
     """A thread to mention at the cursor."""
 
     completion: MentionCompletion
@@ -173,6 +171,10 @@ class MentionOffer(MentionCandidateOffer, Offer):
 
     def accept(self, composer: DraftComposer) -> None:
         self.completion.accept(composer, self.candidate.name)
+
+    @property
+    def offer_label(self) -> str:
+        return MentionCompletion.label(self.candidate)
 
 
 class OfferList(QListWidget, SelectsContract, OpensSelectedContract):
