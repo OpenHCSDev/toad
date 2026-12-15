@@ -1,6 +1,8 @@
 """Native provider login uses Core's verified invocation and the existing PTY owner."""
 from __future__ import annotations
 
+import re
+
 from typing import Any
 
 import asyncio
@@ -98,6 +100,33 @@ class ProviderLoginTerminalView(TerminalPanelView):
 
     @abstractmethod
     def focus_terminal_surface(self) -> None: ...
+
+    _URL_PATTERN = re.compile(r"https?://[^\s<>'\"`]+")
+
+    def latest_url(self) -> str | None:
+        """Return the most recent unwrapped HTTP(S) URL rendered in the login terminal."""
+        state = self._state
+        if state is None or state.row_count == 0:
+            return None
+        lines: list[str] = []
+        current_line_no: int | None = None
+        chunks: list[str] = []
+        for idx in range(state.row_count):
+            row = state.row(idx)
+            if row.line_number != current_line_no:
+                if chunks:
+                    lines.append("".join(chunks))
+                current_line_no = row.line_number
+                chunks = [row.content.plain]
+            else:
+                chunks.append(row.content.plain)
+        if chunks:
+            lines.append("".join(chunks))
+        found: str | None = None
+        for line in lines:
+            for match in self._URL_PATTERN.finditer(line):
+                found = match.group(0).rstrip(".,);:]")
+        return found
 
     async def wait_login(self) -> int:
         outcome = await self._login_execution.wait()
