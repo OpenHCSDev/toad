@@ -140,18 +140,3 @@ class TitleMarquee(ABC):
         elif self.marquee_running():
             self.stop_marquee()
 
-
-class TabWipe(ABC):
-    """Shared chosen-tab underline wipe state driven by `ui_theme.effects.TAB_WIPE`."""
-
-    wipe_effect: ClassVar[Effect[Band]] = TAB_WIPE
-
-    @abstractmethod
-    def start_wipe(self, index: int) -> None: ...
-
-    @abstractmethod
-    def stop_wipe(self) -> None: ...
-
-    @abstractmethod
-    def active_band(self, index: int) -> Band | None: ...
-

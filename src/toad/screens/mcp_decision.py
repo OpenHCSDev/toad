@@ -18,8 +18,8 @@ from textual.widgets import Static
 from toad.mcp_decision import LocalDecisionPTY
 from toad.mcp_commands import MCPDecision, MCPSelection
 from toad.no_worker import UnitTask
-from toad.widgets.terminal import ControlledTerminal
 from textual import on
+from toad.widgets.terminal import Terminal
 
 
 class DecisionPanel(SurfacePanel):
@@ -36,10 +36,14 @@ class DecisionStatus(Static):
     """What the package decision is doing, or how it ended."""
 
 
-class DecisionTerminal(ControlledTerminal, FillHeight):
+class DecisionTerminal(Terminal, FillHeight):
     native_theme = (
         NativeDeclaration.of(Styles.border, Keyword("round"), Variable(AccentColour.name)),
     )
+
+
+    def consumes_own_key(self, key: str) -> bool:
+        return False
 
 
 

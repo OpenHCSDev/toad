@@ -15,12 +15,21 @@ from toad.commit_claims import CommitParticipant, OutgoingMessageClaim
 from toad.message_rows import LiveMessageClock, MessageRow
 from toad.response_delivery import ResponseDelivery
 from toad.widgets.agent_response import AgentResponse
-from toad.widgets.linked_rows import MessageRowBlock
 from toad.widgets.message_notifications import MessageNotifications
 from toad.widgets.message_row_owner import MessageRowOwner
+from toad.menus import MenuCommand
+from toad.widgets.linked_rows import OpensLinks
+from toad.menus import message_menu
 
 
-class OutgoingMessage(MessageRowOwner, MessageRowBlock, CommitParticipant, SeparatedBlock, CategorizedBlock, VerticalGroup):
+class OutgoingMessage(
+    MessageRowOwner,
+    OpensLinks,
+    CommitParticipant,
+    SeparatedBlock,
+    CategorizedBlock,
+    VerticalGroup,
+):
     def __init__(self, publication: PublishedSentMessage, *, row: MessageRow, binding, request, show_header: bool = True):
         super().__init__()
         self.publication = publication
@@ -69,3 +78,9 @@ class OutgoingMessage(MessageRowOwner, MessageRowBlock, CommitParticipant, Separ
         yield self.response
         if self.headed_body.headers:
             yield MessageNotifications()
+
+
+    message_row: MessageRow
+
+    def get_block_menu(self) -> tuple[MenuCommand, ...]:
+        return message_menu(self.message_row)

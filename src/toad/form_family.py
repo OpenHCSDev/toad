@@ -89,18 +89,6 @@ class SelectFieldEditing(SelectEditing, FieldEditing):
         return not self.previewing and self.lists(value)
 
 
-class SchemeChoosing(SelectEditing):
-    """A colour scheme's name, offered from the schemes the running frontend has."""
-
-    @abstractmethod
-    def scheme_names(self) -> Iterable[str]:
-        """The schemes this frontend can draw: the same offer its `ui.theme` effect applies
-        from, so the picker never lists a scheme the frontend would refuse."""
-
-    def options(self) -> Iterable[tuple[str, object]]:
-        return ((name, name) for name in self.scheme_names())
-
-
 # The field views.
 
 class FieldViews(FollowedFieldView, DeclaredViews):

@@ -21,7 +21,10 @@ from PySide6.QtWidgets import QLabel, QScrollArea, QStyle, QStyleOptionTab
 from ui_theme.effects import Amount, Band, Effect
 
 from toad.client import platform as toad_platform
-from toad.client.name_wave import NameWave, TabWipe, TitleMarquee
+from toad.client.name_wave import (
+    NameWave,
+    TitleMarquee,
+)
 from toad.motion import (
     TAB_CLOSE,
     TAB_OPEN,
@@ -32,6 +35,9 @@ from toad.motion import (
 from toad.qt.hints import QtCallbackHintTarget, QtContextMenuHintSource
 from toad.qt.name_wave_delegate import QtWaveBandCache
 from toad.qt.widget_animation import WidgetAnimation
+from abc import ABC
+from typing import ClassVar
+from ui_theme.effects import TAB_WIPE
 
 
 class QtClockedWave(NameWave):
@@ -214,7 +220,7 @@ class QtTabMarquee(TitleMarquee):
         self.bar._repaint_marquee_tabs(self.scrolls)
 
 
-class QtTabWipe(WidgetAnimation, TabWipe):
+class QtTabWipe(WidgetAnimation):
     """The chosen tab's underline wipe (`ui_theme.effects.TAB_WIPE`) on the shared clock."""
 
     UNDERLINE_HEIGHT = 2
@@ -262,6 +268,9 @@ class QtTabWipe(WidgetAnimation, TabWipe):
         if self.animation is not None and self.animation.finished:
             self.animation = None
             self.index = -1
+
+
+    wipe_effect: ClassVar[Effect[Band]] = TAB_WIPE
 
 
 class RemainingTabOrder:

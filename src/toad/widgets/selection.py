@@ -190,19 +190,3 @@ class SelectionOptionList(OptionList):
         if isinstance(index, int) and 0 <= index < self.option_count:
             if index != self.highlighted and not self.get_option_at_index(index).disabled:
                 self.highlighted = index
-
-
-class SelectionListItem(ListItem):
-    @on(events.Enter)
-    @on(events.Leave)
-    def on_enter_or_leave(self, event: events.Enter | events.Leave) -> None:
-        event.prevent_default()
-        event.stop()
-
-    @on(events.MouseMove)
-    def on_mouse_move(self, event: events.MouseMove) -> None:
-        self._select_pointer()
-
-    def _select_pointer(self) -> None:
-        if isinstance(self.parent, ListView):
-            self.parent.index = self.parent.children.index(self)

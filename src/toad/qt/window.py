@@ -122,7 +122,7 @@ from toad.qt.command_form import WindowCommandOrigin
 from toad.qt.command_palette import QtCommandPaletteDialog
 from toad.qt.composer import ChannelComposer, Composer, ComposerEditor, MessageComposer
 from toad.qt.conversation import QtConversation
-from toad.qt.host import QtCommsHost, ScreenWideWindow
+from toad.qt.host import QtCommsHost
 from toad.qt.message_search import QtMessageSearchDialog
 from toad.qt.settings_window import QtGlobalSettingsWindow
 from toad.qt.transcript_fragments import QtWireFragment
@@ -138,7 +138,7 @@ from toad.qt.name_wave import QtSessionTabBar
 from toad.qt.sidebar_panel import QtPanelEntry, QtSidebarPanels, QtSidebarShell
 from toad.qt.view_settings import capability_widgets
 from toad.qt.attention import QtWindowAttention
-from toad.qt.theme import WalThemeFollower, offered_schemes
+from toad.qt.theme import offered_schemes
 from toad.client.view_layout import LayoutFollower
 from toad.qt.paste_profile import QtProfilePastePanel
 from agent_comms.messaging.display_references import ProjectReferences
@@ -157,6 +157,9 @@ from toad.sidebar_placement import (
     ThreadSidebarPlacement,
 )
 from toad.work_preparation import PreparationRuntime
+from PySide6.QtWidgets import QLayout
+from abc import ABC
+from collections.abc import Mapping
 
 
 
@@ -562,7 +565,15 @@ PRESENCE_TRANSITIONS: dict[Qt.ApplicationState, Callable[[ApplicationPresence, Q
 }
 
 
-class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSurface, QtWorkspaceFrame, QtCommsHost, ScreenWideWindow, QWidget, metaclass=PyQtWidgetMeta):
+class QtToadApp(
+    ClientApplication,
+    LayoutFollower,
+    HintHostSurface,
+    QtWorkspaceFrame,
+    QtCommsHost,
+    QWidget,
+    metaclass=PyQtWidgetMeta,
+):
     """The shared client application on Qt, over the Core its connection selects: the threads,
     and a tab per open conversation; the bar under them is Toad's: the menu button, back
     and forward through the visit history, and the tabs."""
@@ -1873,6 +1884,57 @@ class QtToadApp(ClientApplication, LayoutFollower, WalThemeFollower, HintHostSur
             self.show_sidebar()
         else:
             self.close()
+
+
+    def fit_screen(self) -> None:
+        self.layout().setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
+        self.setMaximumWidth(self.screen().availableGeometry().width())
+
+
+    WAL_SETTLE_MS = 50
+
+    def start_following_wal(self, environment: Mapping[str, str]) -> None:
+        self._wal_file = (WalFile.directory(environment) / WalFile.NAME).resolve()
+        self._wal_watcher = QFileSystemWatcher()
+        self._wal_watcher.fileChanged.connect(self._wal_path_changed)
+        self._wal_watcher.directoryChanged.connect(self._wal_path_changed)
+        self._wal_settle = QTimer()
+        self._wal_settle.setSingleShot(True)
+        self._wal_settle.setInterval(self.WAL_SETTLE_MS)
+        self._wal_settle.timeout.connect(self._follow_wal_change)
+        self._sync_wal_watch()
+
+    def _wal_watch_directory(self) -> Path:
+        directory = self._wal_file.parent
+        while not directory.exists():
+            directory = directory.parent
+        return directory
+
+    def _sync_wal_watch(self) -> None:
+        directory = str(self._wal_watch_directory())
+        watched_directories = set(self._wal_watcher.directories())
+        watched_files = set(self._wal_watcher.files())
+        for watched in watched_directories - {directory}:
+            self._wal_watcher.removePath(watched)
+        if directory not in watched_directories and not self._wal_watcher.addPath(directory):
+            raise OSError(f"Qt could not watch pywal's directory {directory}")
+
+        wal_file = str(self._wal_file)
+        wanted_files = {wal_file} if self._wal_file.is_file() else set()
+        for watched in watched_files - wanted_files:
+            self._wal_watcher.removePath(watched)
+        for wanted in wanted_files - watched_files:
+            if not self._wal_watcher.addPath(wanted):
+                raise OSError(f"Qt could not watch pywal's palette {wanted}")
+
+    def _wal_path_changed(self, _path: str) -> None:
+        self._sync_wal_watch()
+        self._wal_settle.start()
+
+    def _follow_wal_change(self) -> None:
+        self._sync_wal_watch()
+        if self.follows_wal:
+            self.follow_theme()
 
 
 # Register Qt's ACP/Mailbox session tab as a sibling entry. Loaded at module tail so

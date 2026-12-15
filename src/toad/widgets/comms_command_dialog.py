@@ -337,13 +337,6 @@ class CommandForm(CommandFormCore, Confirms, DismissibleControl, Vertical, actio
         self.app.show_error(error, self.definition.label)
 
 
-class InlineCommandForm(AutoHeight, CommandForm):
-    """The same command, draft and writer fitted inside another panel."""
-
-    scroll_type = InlineCommandFormScroll
-    buttons_type = InlineCommandButtons
-
-
 class CommandDialog(CommandForm, ShadedScreen, DismissibleScreen[dict[str, str | None]]):
     """The shared operation form in its modal presentation."""
 

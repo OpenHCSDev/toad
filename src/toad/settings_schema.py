@@ -51,7 +51,6 @@ from toad.setting_choices import (
     UnreadCount,
 )
 from toad.setting_declarations import (
-    AgentLayerSection,
     FamilyChoices,
     SettingsDeclaration,
 )
@@ -60,6 +59,9 @@ from toad.terminal_origin import TerminalLayout
 from toad.version import CheckedVersionMonitor, VersionMonitor
 
 from formbridge.forms.declared_fields import FieldPath, FormPage, Multiline
+from toad.setting_declarations import AgentPart
+from formbridge.forms.declared_fields import DeclaredField
+from toad.setting_declarations import SectionPart
 
 
 @dataclass(frozen=True)
@@ -342,9 +344,14 @@ class SidebarArrangements(SettingsDeclaration):
 
 
 @dataclass(frozen=True)
-class AgentSettings(AgentLayerSection, scopes=(AgentSettingsScope,)):
+class AgentSettings(SettingsDeclaration, scopes=(AgentSettingsScope,)):
     thoughts: Annotated[bool, FieldLabel("Agent thoughts"), effects.visibility] = True
     """Show agent's 'thoughts' in the conversation?"""
+
+
+    @classmethod
+    def section_parts(cls, field: DeclaredField) -> tuple[SectionPart, ...]:
+        return (*super().section_parts(field), AgentPart())
 
 
 @dataclass(frozen=True)

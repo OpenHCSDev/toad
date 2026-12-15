@@ -24,7 +24,6 @@ from textual.visual import Visual, VisualType
 from toad.render_tasks import RichRenderTask
 from toad.rich_preparation import (
     ContentSource,
-    PreparedPaintSource,
     PreparedRichContent,
     RenderableSource,
     RichPresentation,
@@ -41,7 +40,7 @@ class _Preparation:
     task: RichRenderTask
 
 
-class WorkerStatic(PreparedPaintSource, Static):
+class WorkerStatic(Static):
     """Accept ordinary data-only Rich renderables without a per-view adapter.
 
     CPU workers own measurement and all Rich rendering. The UI measures cached
