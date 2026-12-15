@@ -1,9 +1,12 @@
 """Provider sign-in in the same native terminal surface as the Qt sidebar."""
 from __future__ import annotations
 
-from PySide6.QtWidgets import QDialog, QVBoxLayout
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QDesktopServices, QGuiApplication
+from PySide6.QtWidgets import QDialog, QPushButton, QVBoxLayout
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 
+from live_surfaces.terminal import ansi
 from toad.client.provider_login import ProviderLoginModal, ProviderLoginTerminalView
 from toad.terminal_execution import TerminalOutput
 from toad.qt.presented_window import PresentedWindow
@@ -16,16 +19,41 @@ class QtProviderLoginTerminal(ProviderLoginTerminalView, QtTerminalPanel):
     def __init__(self, app, execution: TerminalOutput, parent=None) -> None:
         super().__init__(app, parent)
         self.init_provider_login(execution)
-        self.command_input.hide()
-        self.send_button.hide()
+        self._detected_url: str | None = None
         self.restart_button.hide()
+        self.command_input.setPlaceholderText("Paste code or URL…")
+        self.send_button.setText("Send")
+        self.open_link_button = QPushButton("Open link", self._header_bar)
+        self.open_link_button.clicked.connect(self._open_detected_url)
+        self.open_link_button.setEnabled(False)
+        self.paste_button = QPushButton("Paste", self._header_bar)
+        self.paste_button.clicked.connect(self._paste_clipboard)
+        self._arrange_terminal_controls()
         self.header_label.setText(self.title)
+
+    def _open_detected_url(self) -> None:
+        if self._detected_url:
+            QDesktopServices.openUrl(QUrl(self._detected_url))
+
+    def _paste_clipboard(self) -> None:
+        clipboard = QGuiApplication.clipboard()
+        text = clipboard.text().strip() if clipboard is not None else ""
+        if text:
+            self.command_input.setText(text)
+        self.command_input.setFocus()
+
+    def present_execution(self, damage: ansi.TerminalDamage) -> None:
+        super().present_execution(damage)
+        url = self.latest_url()
+        if url != self._detected_url:
+            self._detected_url = url
+            self.open_link_button.setEnabled(url is not None)
 
     def present_terminal_header(self, text: str) -> None:
         self.header_label.setText(self.title)
 
     def focus_terminal_surface(self) -> None:
-        self.screen_view.setFocus()
+        self.command_input.setFocus()
 
 
 class QtProviderLoginDialog(ProviderLoginModal, PresentedWindow, QDialog, metaclass=PyQtWidgetMeta):

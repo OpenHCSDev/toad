@@ -177,3 +177,33 @@ async def test_provider_login_presentation_forwards_provider_account_and_action(
     assert rc == 0
     assert local_calls == [("antigravity", ProviderAccount("work"), "logout")]
     assert not hasattr(ThreadModelPicking, "signed_in_elsewhere")
+
+
+def test_provider_login_terminal_view_reconstructs_wrapped_oauth_url() -> None:
+    import asyncio
+    from live_surfaces.terminal import ansi
+    from toad.client.provider_login import ProviderLoginTerminalView
+
+    class _DummyLoginView(ProviderLoginTerminalView):
+        def focus_terminal_surface(self) -> None:
+            pass
+
+    view = _DummyLoginView()
+    view.init_terminal_view(".")
+    long_url = (
+        "https://accounts.google.com/o/oauth2/auth"
+        "?access_type=offline&client_id=1071006060591-test.apps.googleusercontent.com"
+        "&code_challenge=abc123&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback"
+        "&state=fXx_j7z-HtF10_eOxQzc5Q"
+    )
+
+    async def _feed() -> None:
+        async def _noop(_s: str) -> None:
+            pass
+
+        state = ansi.TerminalState(_noop, width=36, height=20)
+        await state.write(f"Open this link in a browser:\r\n  {long_url}\r\nThen paste:\r\n")
+        view.set_state(state)
+
+    asyncio.run(_feed())
+    assert view.latest_url() == long_url
