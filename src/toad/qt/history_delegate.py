@@ -485,30 +485,30 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
             evicted, _ = self._prepared.popitem(last=False)
             self._drop_key_metrics(evicted)
 
-    def _store_inline_prepared(self, key, rendered: RenderedRow) -> None:
-        """Record an inline-prepared or width-recomposed row directly without invalidating
-        active row sizes or arming a redundant `_viewport_update_timer` mid-layout."""
-        self._store_standalone_prepared(key, rendered)
+    def _record_shown_row(self, key, rendered: RenderedRow) -> None:
         self.last_shown[self.row_identity(key)] = key
         _shown, *look = key
         for header, html in rendered.pinned:
             alone = self.header_shown(header), *look
             if alone not in self._prepared:
                 self._store_standalone_prepared(alone, RenderedRow(html, (), ()))
+
+    def _prune_last_shown(self) -> None:
         if len(self.last_shown) > 2 * self.MAX_PREPARED_ROWS:
             self.last_shown = {row: shown for row, shown in self.last_shown.items() if shown in self._prepared}
+
+    def _store_inline_prepared(self, key, rendered: RenderedRow) -> None:
+        """Record an inline-prepared or width-recomposed row directly without invalidating
+        active row sizes or arming a redundant `_viewport_update_timer` mid-layout."""
+        self._store_standalone_prepared(key, rendered)
+        self._record_shown_row(key, rendered)
+        self._prune_last_shown()
 
     def _row_prepared(self, key, prepared: RenderedRow) -> None:
         super()._row_prepared(key, prepared)
         if key in self._prepared:
-            self.last_shown[self.row_identity(key)] = key
-            _shown, *look = key
-            for header, html in prepared.pinned:
-                alone = self.header_shown(header), *look
-                if alone not in self._prepared:
-                    self._store_standalone_prepared(alone, RenderedRow(html, (), ()))
-        if len(self.last_shown) > 2 * self.MAX_PREPARED_ROWS:
-            self.last_shown = {row: shown for row, shown in self.last_shown.items() if shown in self._prepared}
+            self._record_shown_row(key, prepared)
+        self._prune_last_shown()
 
     def is_prepared(self, key) -> bool:
         return key in self._prepared
@@ -577,16 +577,13 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         if key in self._prepared:
             return True
         inline_renderer = self.renderer_at_width(font, width)
-        rendered_blocks: list[str] = []
-        for block in blocks:
-            block_html = block.inline_html(inline_renderer)
-            if block_html is None:
-                return False
-            rendered_blocks.append(block_html)
+        rendered_blocks = self._render_inline_blocks(blocks, inline_renderer)
+        if rendered_blocks is None:
+            return False
         trailing = 0 if fragment.shown.collapsed else len(fragment.trailing(fragment.shown))
         rendered = RenderedRow.from_blocks(
             blocks,
-            tuple(rendered_blocks),
+            rendered_blocks,
             lambda header: header.inline_html(inline_renderer),
             headed=fragment.header_blocks + 1,
             pinned=fragment.pinned_dividers,
@@ -594,6 +591,16 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         ).with_surfaces(fragment.surfaces)
         self._store_inline_prepared(key, rendered)
         return True
+
+    @staticmethod
+    def _render_inline_blocks(blocks, inline_renderer) -> tuple[str, ...] | None:
+        parts: list[str] = []
+        for block in blocks:
+            block_html = block.inline_html(inline_renderer)
+            if block_html is None:
+                return None
+            parts.append(block_html)
+        return tuple(parts)
 
     def prepare_status_update(
         self, fragment: HistoryFragment, previous_shown: Shown, font: QFont, width: int, row: int,
@@ -613,15 +620,11 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         trailing_blocks = fragment.trailing(fragment.shown)
         if not trailing_blocks:
             return False
-        inline_renderer = self.renderer_at_width(font, width)
-        trailing_parts: list[str] = []
-        for block in trailing_blocks:
-            block_html = block.inline_html(inline_renderer)
-            if block_html is None:
-                return False
-            trailing_parts.append(block_html)
+        trailing_parts = self._render_inline_blocks(trailing_blocks, self.renderer_at_width(font, width))
+        if trailing_parts is None:
+            return False
         trailing_html = "".join(trailing_parts)
-        new_rendered = old_rendered.with_status_tail(tuple(trailing_parts))
+        new_rendered = old_rendered.with_status_tail(trailing_parts)
         self._pending.discard(new_key)
         self._prepared.pop(old_key, None)
         self._prepared[new_key] = new_rendered

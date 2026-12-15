@@ -111,6 +111,13 @@ class SortControlBase[Order: DisplayOrder]:
             self.form = self.form_type(order)
             self.sort_changed()
 
+    def sort_menu_entries(self, choices, on_order) -> tuple:
+        """The order choices followed by any declared settings menu items."""
+        return (
+            *(self.order_menu_entry(order, choices.label(order), on_order(order)) for order in choices.choices()),
+            *self.settings_menu_items(),
+        )
+
     def sort_changed(self) -> None:
         """Hook for renderers to repaint their display after `update_order`.
         Default is a no-op; subclasses override."""

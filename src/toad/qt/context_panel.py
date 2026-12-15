@@ -217,12 +217,7 @@ class QtContextExplorer(ContextInspectionReader, RefreshingSessionPanel, QWidget
         matches = await holding.find(query, selected)
         if holding.thread_identity != self.thread_identity or self.intent.query != query:
             return
-        self._tree.clear()
-        top = QTreeWidgetItem(self._tree, [f"{description} · {query} ({len(matches)})"])
-        top.setData(0, Qt.ItemDataRole.UserRole, None)
-        for model in matches:
-            self._add_node(top, model)
-        top.setExpanded(True)
+        self._apply_groups(((f"{description} · {query} ({len(matches)})", tuple(matches), True),))
         self._status.setText(f"{len(matches)} matching sources · {description}")
 
     async def _paint_groups(self, holding: HoldingInspection) -> None:

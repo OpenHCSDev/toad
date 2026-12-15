@@ -1170,24 +1170,22 @@ class QtToadApp(
         self.present_panes()
         self.input_attention.update()
 
+    def _ensure_tab_visible_if_idle(self, index: int) -> None:
+        if QScroller.scroller(self.tab_strip.viewport()).state() == QScroller.State.Inactive:
+            self._ensure_tab_visible(index)
+
     def _scroll_tab_into_view(self, index: int) -> None:
         self._pending_tab_scroll = index
-        scroller = QScroller.scroller(self.tab_strip.viewport())
-        if scroller.state() == QScroller.State.Inactive:
-            self._ensure_tab_visible(index)
+        self._ensure_tab_visible_if_idle(index)
 
     def _tab_scroller_settled(self, state) -> None:
         if state == QScroller.State.Inactive and self._pending_tab_scroll is not None:
             self._ensure_tab_visible(self._pending_tab_scroll)
 
     def _tab_range_changed(self, _minimum: int, _maximum: int) -> None:
-        index = self._pending_tab_scroll
-        if index is None:
-            index = self.tabs.currentIndex()
+        index = self.tabs.currentIndex() if self._pending_tab_scroll is None else self._pending_tab_scroll
         if 0 <= index < self.tabs.count():
-            scroller = QScroller.scroller(self.tab_strip.viewport())
-            if scroller.state() == QScroller.State.Inactive:
-                self._ensure_tab_visible(index)
+            self._ensure_tab_visible_if_idle(index)
 
     def _ensure_tab_visible(self, index: int) -> None:
         rect = self.tabs.tabRect(index)
