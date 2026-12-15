@@ -19,7 +19,7 @@ too (`QtChoiceBox`, and the declared editors `QtMenuChoicesEditor` and `QtMenuEn
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from enum import Enum
 from functools import partial
 
@@ -28,6 +28,7 @@ from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.widgets.fitted_text import ElidedLine
 from pyqt_reactive.widgets.no_scroll_spinbox import NoScrollComboBox
 from PySide6.QtCore import QEvent, QObject, QRect, QSize, Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -80,9 +81,14 @@ class QtMenuRow(QtSingleHintTarget, QWidget, metaclass=PyQtWidgetMeta):
         return self._fire()
 
     def __init__(self, entry: MenuEntry, menu: MenuRowDisplay, chosen: Callable[[MenuEntry], None],
-                 parent: QWidget | None = None) -> None:
+                 parent: QWidget | None = None, *, separated: bool = False) -> None:
         super().__init__(parent)
         self.setWindowFlags(Qt.WindowType.Widget)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setObjectName("toad-menu-row")
+        self._separated = separated
+        if separated:
+            self.setProperty("separated", True)
         self._entry = entry
         self._chosen = chosen
         self._button = QPushButton(self)
@@ -92,8 +98,9 @@ class QtMenuRow(QtSingleHintTarget, QWidget, metaclass=PyQtWidgetMeta):
         outer.addWidget(self._button, 1)
         inner = QHBoxLayout(self._button)
         self._inner = inner
-        inner.setContentsMargins(UiGap.dialog, UiGap.tight, UiGap.dialog, UiGap.tight)
-        inner.setSpacing(UiGap.dialog)
+        pad_y = menu.input_modality.menu_row_pad_y
+        inner.setContentsMargins(UiGap.frame, pad_y, UiGap.frame, pad_y)
+        inner.setSpacing(UiGap.frame)
         if keys := menu.row_keys(entry):
             key = QLabel(keys, self._button)
             key.setStyleSheet("font-weight: bold;")
@@ -101,6 +108,7 @@ class QtMenuRow(QtSingleHintTarget, QWidget, metaclass=PyQtWidgetMeta):
             inner.addWidget(key)
         text = QVBoxLayout()
         text.setSpacing(0)
+        text.setAlignment(Qt.AlignmentFlag.AlignVCenter)
         self.label = ElidedLine(menu.row_text(entry))
         self.label.setParent(self._button)
         if entry.inherited:
@@ -127,6 +135,7 @@ class QtMenuRow(QtSingleHintTarget, QWidget, metaclass=PyQtWidgetMeta):
         height = inner.totalMinimumSize().height()
         row_height = max(menu.input_modality.row_height, height)
         self._button.setMinimumHeight(row_height)
+        self.setMinimumHeight(row_height + (1 if separated else 0))
         self.inline_button: QPushButton | None = None
         for inline in entry.inline_actions:
             btn = QPushButton(inline.label, self)
@@ -139,14 +148,53 @@ class QtMenuRow(QtSingleHintTarget, QWidget, metaclass=PyQtWidgetMeta):
             outer.addWidget(btn)
             self.inline_button = btn
 
+    @classmethod
+    def add_rows(
+        cls,
+        layout: QVBoxLayout,
+        entries: Sequence[MenuEntry],
+        menu: MenuRowDisplay,
+        chosen: Callable[[MenuEntry], None],
+        parent: QWidget,
+        *,
+        show: bool = False,
+    ) -> None:
+        """Populate ``layout`` with one ``QtMenuRow`` per entry, separated by slim 1px rules
+        between adjacent cells and flush on the last row."""
+        last = len(entries) - 1
+        for index, entry in enumerate(entries):
+            row = cls(entry, menu, chosen, parent=parent, separated=index < last)
+            layout.addWidget(row)
+            if show:
+                row.show()
+
+    @staticmethod
+    def row_stylesheet(renderer: QtLineRenderer, modality: type[InputModality]) -> str:
+        """Shared row chrome for `QtMenu` and `QtViewActions`: flat rows, slim 1px horizontal
+        cell separators tinted from `RuleColour`, hover/pressed fill, and muted metadata."""
+        hover = renderer.theme(FloatHoverToneColour)
+        muted = renderer.theme(MutedColour)
+        rule = QColor(renderer.theme(RuleColour))
+        separator = f"rgba({rule.red()}, {rule.green()}, {rule.blue()}, 115)"
+        return (
+            f'#toad-menu-row[separated="true"] {{ border-bottom: 1px solid {separator}; }}'
+            "#toad-menu-row QPushButton { background: transparent; border: none; border-radius: 0;"
+            " padding: 0; text-align: left; }"
+            "#toad-menu-row QPushButton#toad-menu-inline-action { text-align: center; padding: 0px 6px; }"
+            + modality.hover_or_pressed("#toad-menu-row QPushButton", f"background: {hover};")
+            + f"#toad-menu-description, #toad-menu-submenu-arrow {{ color: {muted}; }}"
+            + f"#toad-menu-inherited {{ color: {muted}; font-style: italic; }}"
+        )
+
     def sizeHint(self) -> QSize:  # noqa: N802 - Qt virtual method name
         """Report the inner layout's width (`QPushButton.sizeHint` ignores child layouts,
         which otherwise clamped `QtMenu.place` to its minimum width and truncated desktop rows)."""
         inner = self._inner.sizeHint()
         inline_w = self.inline_button.sizeHint().width() if self.inline_button is not None else 0
+        sep = 1 if self._separated else 0
         return QSize(
             inner.width() + inline_w,
-            max(super().sizeHint().height(), self._button.minimumHeight(), inner.height()),
+            max(super().sizeHint().height(), self._button.minimumHeight() + sep, inner.height() + sep),
         )
 
     def _fire(self) -> None:
@@ -236,7 +284,7 @@ class QtMenu(BlockMenu, QFrame):
         self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._scroll.setWidget(self._rows)
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(1, UiGap.normal, 1, UiGap.normal)  # 1px: inside the border
+        outer.setContentsMargins(1, 1, 1, 1)  # 1px: inside the border
         outer.setSpacing(0)
         outer.addWidget(self._scroll)
         self._reveal = MenuReveal(self)
@@ -260,20 +308,15 @@ class QtMenu(BlockMenu, QFrame):
 
     def paint(self, renderer: QtLineRenderer) -> None:
         """One surface in the renderer's theme: the float tone (a tier above what it floats
-        over) and one rule-coloured border; rows flat on it, the float hover tone under a
-        finger or the pointer; descriptions muted."""
-        hover = renderer.theme(FloatHoverToneColour)
+        over) and one rule-coloured border; rows flat on it with slim horizontal separators,
+        the float hover tone under a finger or the pointer; descriptions muted."""
         modality = toad_platform.host.input_modality
         self.setStyleSheet(
             f"#toad-menu {{ background: {renderer.theme(FloatToneColour)};"
-            f" border: 1px solid {renderer.theme(RuleColour)}; border-radius: 6px; }}"
+            f" border: 1px solid {renderer.theme(RuleColour)}; border-radius: 4px; }}"
             "#toad-menu QScrollArea, #toad-menu-rows { background: transparent; border: none; }"
-            "#toad-menu QPushButton { background: transparent; border: none; border-radius: 0; padding: 0;"
-            " text-align: left; }"
-            "#toad-menu QPushButton#toad-menu-inline-action { text-align: center; padding: 0px 6px; }"
-            + modality.hover_or_pressed("#toad-menu QPushButton", f"background: {hover};")
-            + f"#toad-menu-description, #toad-menu-submenu-arrow {{ color: {renderer.theme(MutedColour)}; }}"
-            + f"#toad-menu-inherited {{ color: {renderer.theme(MutedColour)}; font-style: italic; }}")
+            + QtMenuRow.row_stylesheet(renderer, modality)
+        )
 
     def show_entries(self, entries: Iterable[MenuEntry], anchor: QRect | None = None) -> None:
         """Replace the rows with ``entries`` and show the menu at ``anchor`` (a rectangle in
@@ -288,10 +331,7 @@ class QtMenu(BlockMenu, QFrame):
         self._choices_of = self
         self._current_entries = entries
         delete_layout_widgets(self._layout)
-        for entry in entries:
-            row = QtMenuRow(entry, self, self._chose, parent=self._rows)
-            self._layout.addWidget(row)
-            row.show()
+        QtMenuRow.add_rows(self._layout, entries, self, self._chose, self._rows, show=True)
         self._layout.invalidate()
         self._layout.activate()
         self._anchor = anchor
@@ -323,7 +363,7 @@ class QtMenu(BlockMenu, QFrame):
         delete_layout_widgets(self._layout)
         if back is not None:
             back_entry = MenuEntry(label=f"← {title}", run=back, description="Back to menu")
-            back_row = QtMenuRow(back_entry, self, lambda e: e.run(), parent=self._rows)
+            back_row = QtMenuRow(back_entry, self, lambda e: e.run(), parent=self._rows, separated=True)
             self._layout.addWidget(back_row)
             back_row.show()
         content.setParent(self._rows)
@@ -360,10 +400,10 @@ class QtMenu(BlockMenu, QFrame):
         margins = self.layout().contentsMargins()
         content_w = self._rows.sizeHint().width() + margins.left() + margins.right() + 2
         if area.width() <= self.WIDEST:
-            width = area.width()
+            width = min(area.width(), max(min(area.width(), 200), content_w))
         else:
             max_w = max(self.WIDEST, int(area.width() * 0.65))
-            width = min(area.width(), max(220, min(content_w, max_w)))
+            width = min(area.width(), max(160, min(content_w, max_w)))
         wanted = self._rows.sizeHint().height() + margins.top() + margins.bottom()
         anchor = self._anchor
         self._opens_above = False

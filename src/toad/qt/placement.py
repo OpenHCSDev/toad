@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 )
 from metaclass_registry.declared_family import DeclaredFamily, ModuleMembers
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
-from ui_theme.scheme import FloatHoverToneColour, MutedColour
+from ui_theme.scheme import MutedColour
 
 from toad.client import platform as toad_platform
 from toad.client.session_settings import SessionSettingsPanel
@@ -127,14 +127,12 @@ class QtViewActions(ViewActionsPanel, QtCoreObserver, QtScrolledPage, metaclass=
         self.observe_actions(view)
 
     def paint_colours(self) -> None:
-        hover = self._renderer.theme(FloatHoverToneColour)
         muted = self._renderer.theme(MutedColour)
         modality = toad_platform.host.input_modality
         self.setStyleSheet(
             "#toad-view-actions-rows { background: transparent; border: none; }"
-            "QPushButton { background: transparent; border: none; border-radius: 0; padding: 0; text-align: left; }"
-            + modality.hover_or_pressed("QPushButton", f"background: {hover};")
-            + f"#toad-menu-description, #toad-view-actions-empty {{ color: {muted}; }}"
+            + QtMenuRow.row_stylesheet(self._renderer, modality)
+            + f"#toad-view-actions-empty {{ color: {muted}; }}"
         )
 
     def showEvent(self, event) -> None:  # type: ignore[override]
@@ -161,8 +159,7 @@ class QtViewActions(ViewActionsPanel, QtCoreObserver, QtScrolledPage, metaclass=
             empty.setObjectName("toad-view-actions-empty")
             self._layout.addWidget(empty)
         else:
-            for entry in entries:
-                self._layout.addWidget(QtMenuRow(entry, self, self._chose, parent=self._rows))
+            QtMenuRow.add_rows(self._layout, entries, self, self._chose, self._rows)
         self._layout.addStretch(1)
 
     def _chose(self, entry: MenuEntry) -> None:
