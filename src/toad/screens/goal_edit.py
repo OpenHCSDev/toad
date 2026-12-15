@@ -15,17 +15,12 @@ from textual.widgets import Button, Static
 from toad.client.goal_mentions import GoalEditorMentions, GoalMentionRead
 from toad.core.input_events import UserInputSubmitted
 from toad.core_event_carrier import CoreEventReceiver
-from toad.native_style import AutoHeight, AutoSpaced, MutedText, RightMargin, SpacedBelow
+from toad.native_style import AutoHeight, AutoSpaced, AutoSpacedBelow, MutedText, RightMargin
 from toad.screens.keymap import ThreeRowMaxHeight
-from toad.screens.modal import (
-    CenteredScreen,
-    DismissibleScreen,
-    ModalPanel,
-    ShadedScreen,
-)
+from toad.screens.modal import CenteredScreen, DismissibleShadedScreen, ModalPanel
 from toad.widget_contracts import TakesInputContract
 from toad.widgets.acting_button import ConfirmButton, Confirms, DismissButton
-from toad.widgets.channel_prompt import DraftPrompt
+from toad.widgets.channel_prompt import MentionPrompt
 
 
 class GoalEditPanel(AutoHeight, ModalPanel):
@@ -36,15 +31,20 @@ class GoalEditPanel(AutoHeight, ModalPanel):
         self.styles.padding = 1
 
 
-class GoalEditor(AutoSpaced, DraftPrompt):
+class GoalEditor(AutoSpaced, MentionPrompt):
+    """Mention-enabled goal editor without a conversation or delivery authority."""
+
     def apply_native_layout(self) -> None:
         super().apply_native_layout()
         self.styles.dock = "none"
         self.styles.max_height = 20
 
+    @property
+    def holds_input(self) -> bool:
+        return False
 
-class GoalEditProgress(ThreeRowMaxHeight, SpacedBelow, MutedText, AutoHeight, Static):
 
+class GoalEditProgress(ThreeRowMaxHeight, AutoSpacedBelow, MutedText, Static):
     pass
 
 
@@ -68,8 +68,13 @@ class GoalCancel(DismissButton, GoalEditButton):
     """Leaves the objective as it was."""
 
 
-class GoalEdit(TakesInputContract, GoalEditorMentions, Confirms, ShadedScreen, CoreEventReceiver,
-               DismissibleScreen[None]):
+class GoalEdit(
+    TakesInputContract,
+    GoalEditorMentions,
+    Confirms,
+    CoreEventReceiver,
+    DismissibleShadedScreen[None],
+):
     AUTO_FOCUS = "ChannelTextArea"
 
     def __init__(

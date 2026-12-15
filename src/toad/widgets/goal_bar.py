@@ -28,25 +28,23 @@ from toad.widgets.goal_text import GoalText
 from toad.frame_presentation import Animated
 from toad.native_style import (
     ComposedWhenShown,
-    InlineRowAction,
     FillWidth,
+    InlineRowAction,
     KeepsFocusOnClick,
     MutedText,
     OneRow,
-    SecondaryText,
     SidePadding,
     StableGutter,
 )
-from toad.widgets.selection import ChangingText, InlineSelection
+from toad.widgets.selection import ChangingText, SecondaryInlineSelection
 from textual import on
 
 
 class GoalControl(
-    SecondaryText,
+    SecondaryInlineSelection,
     InlineRowAction,
     KeepsFocusOnClick,
     VisibleActions,
-    InlineSelection,
     CoreEventReceiver,
     GoalInteractionControl,
     Static,

@@ -23,6 +23,7 @@ from textual.widget import Widget
 from textual.widgets._markdown import OpensMarkdownLinks
 
 from toad.follows_theme import FollowsTheme
+from toad.native_style import AutoHeight
 from toad.arrivals import AnimatesArrivals
 from toad.block_navigation import ConversationEntry
 from toad.core.input_events import SelectHistoricalIdentity
@@ -203,3 +204,7 @@ class HorizontalRows(LinkedRows, ScrollView):
         start = self.scroll_offset.x
         x += len(strip.crop(0, start).text) if start else 0
         return super().on_background(strip.crop(start, start + self.scrollable_content_region.width), paint, y, x)
+
+
+class AutoReferenceRendering(ReferenceRendering, AutoHeight):
+    """A content-height widget that renders live project and bus references."""

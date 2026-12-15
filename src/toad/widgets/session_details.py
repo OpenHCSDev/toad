@@ -19,12 +19,11 @@ from textual.widgets.collapsible import CollapsibleTitle
 from toad.client.line_blocks import LineRole
 from toad.client.prompt_stack import SessionStatusTitle
 from toad.native_style import (
-    AutoHeight,
+    AutoSidePadding,
     FlushPanel,
-    MutedText,
+    MutedAutoHeight,
     NoMargin,
     ScrollsVertically,
-    SidePadding,
 )
 from toad.client.branch_view import BranchView
 from toad.client.menu_entry import MenuEntry
@@ -62,12 +61,7 @@ class StripTitle(ContextActivation, CollapsibleTitle):
             self.context_activation(event.screen_offset)
 
 
-class SessionDetailsContents(
-    ScrollsVertically,
-    AutoHeight,
-    SidePadding,
-    Collapsible.Contents,
-):
+class SessionDetailsContents(ScrollsVertically, AutoSidePadding, Collapsible.Contents):
     """What the bar discloses, bounded as the bar under a channel's composer is."""
 
     MAX_HEIGHT = "33vh"
@@ -79,8 +73,7 @@ class SessionDetailsContents(
 
 class SessionDetails(
     FlushPanel,
-    MutedText,
-    AutoHeight,
+    MutedAutoHeight,
     NoMargin,
     TonePaint,
     Collapsible,

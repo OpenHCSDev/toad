@@ -71,3 +71,18 @@ def wrapped_label(text: str = "", parent: QWidget | None = None) -> QLabel:
     label = QLabel(text, parent)
     label.setWordWrap(True)
     return label
+
+
+class QtShownOnce(QWidget):
+    """Run ``on_first_show`` once on the widget's first ``showEvent``."""
+
+    _shown_once: bool = False
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if not self._shown_once:
+            self._shown_once = True
+            self.on_first_show()
+
+    def on_first_show(self) -> None:
+        pass

@@ -53,7 +53,7 @@ from toad.client.prepared_page import (
 from toad.client.presentation_budget import PresentationBudget
 from toad.entry_placement import EntryPlacement
 from toad.message_rows import RecordedMessageClock
-from toad.native_style import AutoHeight, ClickableRow, MutedText, SecondaryText
+from toad.native_style import ClickableRow, MutedText, SecondaryText
 from toad.no_worker import NoWorker
 from toad.session_scope import SessionScope
 from toad.transcript_filter import Filtered, FilterState, SeekingFilter
@@ -80,9 +80,9 @@ from toad.client.reader_position import (
     UnloadedFragment,
 )
 from toad.widgets.linked_rows import (
+    AutoReferenceRendering,
     HorizontalRows,
     OpensLinks,
-    ReferenceRendering,
     selection_painted,
 )
 from toad.client.history_notifications import HistoryNotifications, SourceNotifications
@@ -184,9 +184,8 @@ class LaidOutRow(LaidOut, TranscriptLaidOutRow):
 
 
 class TranscriptPageView(
-    AutoHeight,
+    AutoReferenceRendering,
     PointerRows[FragmentLocation],
-    ReferenceRendering,
     TogglesFragmentShown,
     HorizontalRows,
     ReaderPage,

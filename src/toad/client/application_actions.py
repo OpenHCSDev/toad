@@ -210,17 +210,6 @@ class System:
         return iter(())
 
 
-class YieldingKey:
-    """An application key that any binding closer to the focus replaces: it answers only
-    where nothing local claims the key, so the claim is no conflict."""
-
-    priority = False
-
-    @classmethod
-    def exclusive_claims[Binding](cls, bindings: tuple[Binding, ...]) -> tuple[Binding, ...]:
-        return ()
-
-
 class ReplacesFrameworkAction:
     """A member declared to stand in for one of the toolkit's own actions (Screen.action_dismiss,
     App.action_quit): replacing that written action is its purpose.

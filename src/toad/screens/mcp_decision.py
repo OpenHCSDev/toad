@@ -11,7 +11,7 @@ from textual.css.styles import Styles
 from ui_theme.scheme import AccentColour, WarningColour
 from toad.widgets.acting_button import DismissButton
 from toad.native_style import AutoHeight, FillHeight
-from toad.screens.modal import CenteredScreen, DismissibleScreen, SurfacePanel
+from toad.screens.modal import CenteredDismissibleScreen, SurfacePanel
 from toad.widget_actions import PriorityActions
 from textual.widgets import Static
 
@@ -51,8 +51,7 @@ class DecisionControls(AutoHeight, containers.Horizontal):
     """Its look is its bases."""
 
 
-class MCPDecisionScreen(CenteredScreen, PriorityActions, DismissibleScreen[None]):
-
+class MCPDecisionScreen(PriorityActions, CenteredDismissibleScreen[None]):
     def __init__(
         self,
         selection: MCPSelection,

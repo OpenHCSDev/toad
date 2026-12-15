@@ -11,19 +11,19 @@ from textual.widgets.text_area import Selection
 
 from toad.client.composer_pool import ComposerDraft, ComposerPoolHost
 from toad.client.mention_completion import MentionCompletion, MentionEditor
-from toad.native_style import AutoHeight, SpacedBelow
-from toad.widgets.prompt import MessagePrompt, MessageTextArea
+from toad.native_style import AutoSpacedBelow
+from toad.widgets.prompt import MessagePrompt, MessageTextArea, PlainMessagePrompt
 from toad.widgets.selection import SelectionOptionList
 
 
-class MentionList(SpacedBelow, AutoHeight, SelectionOptionList):
+class MentionList(AutoSpacedBelow, SelectionOptionList):
     def apply_native_layout(self) -> None:
         super().apply_native_layout()
         self.styles.max_height = 7
 
 
 class ChannelTextArea(MessageTextArea):
-    prompt: ChannelPrompt
+    prompt: MentionPrompt
 
     async def tab_complete(self) -> None:
         prompt = self.prompt
@@ -50,7 +50,7 @@ class ChannelTextArea(MessageTextArea):
             self.prompt.refresh_mentions()
 
 
-class ChannelPrompt(MentionEditor, MessagePrompt):
+class MentionPrompt(MentionEditor, PlainMessagePrompt):
     TEXT_AREA_CLASS = ChannelTextArea
 
     def __init__(self, **kwargs):
@@ -131,21 +131,8 @@ class ChannelPrompt(MentionEditor, MessagePrompt):
         super().rebind_conversation(host, draft)
 
 
-class DraftPrompt(ChannelPrompt):
-    """Mention-enabled editing without a conversation or delivery authority."""
+class ChannelPrompt(MentionPrompt, MessagePrompt):
+    """Message prompt with @-mention completion."""
 
-    def compose_input_controls(self) -> ComposeResult:
-        return ()
 
-    def compose_delivery_controls(self) -> ComposeResult:
-        return ()
 
-    @property
-    def holds_input(self) -> bool:
-        return False
-
-    def sync_turn(self) -> None:
-        """A draft has no delivery controls to show."""
-
-    def _update_queue_summary(self) -> None:
-        pass

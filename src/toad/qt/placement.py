@@ -39,6 +39,7 @@ from toad.qt.command_form import QtCommandForm
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.menu import QtMenuRow, platform_input
 from toad.qt.metrics import delete_layout_widgets
+from toad.qt.qt_types import QtShownOnce
 from toad.qt.scrolled_page import QtScrolledPage
 from toad.qt.sidebar_panel import QtPanelEntry, QtPanelMenu, QtSidebarShell
 from toad.thread_identity import SessionIdentity
@@ -82,7 +83,7 @@ class DeferredSidebarPanel(
     def build(cls, pane: ThreadSettingsPane) -> QWidget: ...
 
 
-class QtActionProperties(ActionPropertiesPanel, QtCommandForm):
+class QtActionProperties(QtShownOnce, ActionPropertiesPanel, QtCommandForm):
     """One backend configuration operation as a settings-pane page, as Textual's
     `ActionProperties`: the embedded command form, submitting through the shared writer."""
 
@@ -92,19 +93,15 @@ class QtActionProperties(ActionPropertiesPanel, QtCommandForm):
                  *, refresh: Callable[[], None]) -> None:
         self.context = context
         super().__init__(host, definition, context.title, fields, context.observed.core, parent)
-        self._drafted = False
         self.reset_requested.connect(refresh)
 
     def request_configuration_refresh(self) -> None:
         self.reset_requested.emit()
 
-    def showEvent(self, event) -> None:  # type: ignore[override]
+    def on_first_show(self) -> None:
         """The form asks Core for its choices once it is first picked, as Textual's
         `PanelMenu` mounts a page (and its draft opens) only when it is selected."""
-        super().showEvent(event)
-        if not self._drafted:
-            self._drafted = True
-            self.open_draft()
+        self.open_draft()
 
 
 class QtViewActions(ViewActionsPanel, QtCoreObserver, QtScrolledPage, metaclass=PyQtWidgetMeta):

@@ -11,12 +11,10 @@ from textual.widgets import Input, OptionList, Static
 from textual.widgets.option_list import Option
 
 from toad.client.message_search import MessageSearchView
-from toad.screens.modal import DismissibleScreen, ModalPanel, ShadedScreen
+from toad.screens.modal import DismissibleShadedScreen, ModalPanel
 
 
-class MessageSearchScreen(
-    MessageSearchView, ShadedScreen, DismissibleScreen, ModalScreen[None]
-):
+class MessageSearchScreen(MessageSearchView, DismissibleShadedScreen, ModalScreen[None]):
     """Modal full-text message search across bus conversations for Textual."""
 
     def __init__(self) -> None:

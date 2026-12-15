@@ -46,6 +46,14 @@ class ShadedScreen(CenteredScreen):
     )
 
 
+class CenteredDismissibleScreen[Result](CenteredScreen, DismissibleScreen[Result]):
+    """A centered modal screen that dismisses on cancel."""
+
+
+class DismissibleShadedScreen[Result](ShadedScreen, DismissibleScreen[Result]):
+    """A shaded centered modal screen that dismisses on cancel."""
+
+
 class SurfacePanel(SurfaceBackground, containers.Vertical):
     """The surface a modal draws its content on."""
 

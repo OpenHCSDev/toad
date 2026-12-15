@@ -30,14 +30,13 @@ from ui_theme.scheme import (
 from toad.core_event_carrier import CoreEventReceiver
 from toad.native_style import (
     AutoHeight,
+    AutoSidePadding,
     AutoSpaced,
     ClickableRow,
     DialogMaxHeight,
     EllipsisLine,
-    FlushPanel,
     MutedText,
     NoPadding,
-    SecondaryText,
     SidePadding,
     StableGutter,
 )
@@ -52,14 +51,13 @@ from toad.widget_actions import (
     WidgetAction,
 )
 from toad.widgets.prompt_popup import PaddedOptionRows
-from toad.widgets.selection import InlineSelection, SelectionOptionList
+from toad.widgets.selection import SecondaryInlineSelection, SelectionOptionList
 
 
 class ConnectProvider(
-    InlineSelection,
+    SecondaryInlineSelection,
     Activates,
     CoreEventReceiver,
-    SecondaryText,
     ClickableRow,
     SidePadding,
     Static,
@@ -82,8 +80,7 @@ class ClearModelSearchAction(WidgetAction):
         context.search_input.clear()
 
 
-class ModelCount(MutedText, AutoHeight, SidePadding, Static):
-
+class ModelCount(MutedText, AutoSidePadding, Static):
     """Its look is its bases."""
 
 
@@ -108,7 +105,6 @@ class ModelSearchInput(
 class ModelOptionList(
     DialogMaxHeight,
     StableGutter,
-    FlushPanel,
     AutoHeight,
     EllipsisLine,
     PaddedOptionRows,

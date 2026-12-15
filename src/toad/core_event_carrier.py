@@ -6,6 +6,7 @@ from textual.message import DeclaredMessage, Message
 from textual.dom import DOMNode
 from functools import cached_property, partial
 
+from toad.app_node import ToadNode
 from toad.client.subscribers import CallbackSubscription, CoreObserverDispatch
 from formbridge.publications import Subscription
 
@@ -84,3 +85,7 @@ class CoreEventReceiver(CoreObserverDispatch, DOMNode):
         # Native shutdown also releases receivers without a logical session.
         self.close_core_events()
         super()._message_pump_closing()
+
+
+class CoreEventToadNode(CoreEventReceiver, ToadNode):
+    """A Toad DOM node that receives Core events inside its native message-pump lifetime."""

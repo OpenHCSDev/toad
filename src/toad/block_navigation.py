@@ -527,3 +527,7 @@ class ConversationSurface:
 
     @abstractmethod
     def park_reader(self) -> None: ...
+
+
+class CategorizedConversationBlock(CategorizedBlock, ConversationBlock):
+    """A conversation block carrying a declared message category."""

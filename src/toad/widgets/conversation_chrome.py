@@ -18,6 +18,7 @@ from toad.client.history_notifications import SourceNotifications
 from toad.layout import trim_trailing_margin
 from toad.native_style import (
     AutoHeight,
+    AutoSidePadding,
     AutoWidth,
     CenteredChildren,
     CenteredText,
@@ -25,7 +26,6 @@ from toad.native_style import (
     FillWidth,
     PrimaryText,
     ScreenOverlay,
-    SidePadding,
     StartsHidden,
 )
 from toad.view_actions import LatestJumpBar
@@ -204,7 +204,7 @@ class JumpBar(
         self.display = shown
 
 
-class BackToBottom(PrimaryText, CenteredText, AutoWidth, AutoHeight, SidePadding, JumpToLatest):
+class BackToBottom(PrimaryText, CenteredText, AutoWidth, AutoSidePadding, JumpToLatest):
     """Two rows of its own: JumpToLatest is one row, and this one names its key below.
 
     CenteredText because its rows are different widths: the key row is shorter than the

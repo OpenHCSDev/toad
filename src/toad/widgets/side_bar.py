@@ -29,7 +29,7 @@ from textual._callback import invoke
 
 from metaclass_registry.mro_dispatch import handles
 from toad.client.tab_order import TabOrder
-from toad.core_event_carrier import CoreEventReceiver
+from toad.core_event_carrier import CoreEventReceiver, CoreEventToadNode
 from toad.settings_scope import ViewSettingsScope
 from toad.worker_group import WorkerGroup
 from toad.core import events as core_events
@@ -83,7 +83,7 @@ from toad.native_style import (
 
 from toad.workspace_frame import WorkspaceHosted
 from toad.tone_paint import TonePaint
-from toad.widgets.selection import HoverSelection, ColourSelection
+from toad.widgets.selection import ColourSelection, HoverSelection
 from toad.client.session_tracker import SidebarState
 from toad.client.sidebar_panels import (
     ActionPropertiesPanel,
@@ -428,9 +428,8 @@ class TabHistoryControls(
     ThreeRowHeight,
     AutoWidth,
     NoMargin,
-    CoreEventReceiver,
+    CoreEventToadNode,
     containers.HorizontalGroup,
-    ToadNode,
 ):
     """The menu and history arrows. The tab bar and every sidebar carry a copy; the one on
     the bar the settings choose shows (`NavigationControlsBar.carrier`), at the chosen end."""
@@ -757,9 +756,8 @@ class SideBar(
     DismissibleControl,
     WorkspaceHosted,
     TonePaint,
-    CoreEventReceiver,
+    CoreEventToadNode,
     containers.Vertical,
-    ToadNode,
     actions=(SearchSidebarAction,),
 ):
     BINDING_GROUP_TITLE = "Sidebar"
@@ -1232,7 +1230,7 @@ class PanelPicker(FillRow, widgets.Select):
     """One compact selector over the entries supplied by the viewed object."""
 
 
-class PanelMenu(CoreEventReceiver, PanelMenuModel[SideBar.Panel, PanelPage], FillHeight, containers.Vertical):
+class PanelMenu(CoreEventReceiver, FillHeight, PanelMenuModel[SideBar.Panel, PanelPage], containers.Vertical):
     """Discover once from the owner; mount each original panel only when selected."""
 
     def __init__(self, entries, navigation: SidebarState, scope: ViewSettingsScope):

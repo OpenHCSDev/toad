@@ -164,7 +164,7 @@ class CompletionInput(SideMargin, SidePadding, Input):
 
 
 
-class PaddedOptionRows(SelectionOptionList):
+class PaddedOptionRows(FlushPanel, SelectionOptionList):
     """Each option row keeps one cell either side."""
 
     native_components = {
@@ -173,7 +173,6 @@ class PaddedOptionRows(SelectionOptionList):
 
 
 class CompletionOptionList(
-    FlushPanel,
     FillHeight,
     SideMargin,
     HiddenOverflow,

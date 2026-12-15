@@ -48,7 +48,7 @@ from toad.native_style import (
 )
 from toad.screens.modal import (
     CenteredScreen,
-    DismissibleScreen,
+    DismissibleShadedScreen,
     ModalPanel,
     ModalScreen,
     ShadedScreen,
@@ -333,7 +333,7 @@ class CommandForm(TextualProviderLoginPresentation, CommandFormCore, Confirms, D
         self.app.show_error(error, self.definition.label)
 
 
-class CommandDialog(CommandForm, ShadedScreen, DismissibleScreen[dict[str, str | None]]):
+class CommandDialog(CommandForm, DismissibleShadedScreen[dict[str, str | None]]):
     """The shared operation form in its modal presentation."""
 
     def compose(self) -> ComposeResult:

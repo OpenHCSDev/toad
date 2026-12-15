@@ -27,7 +27,7 @@ from toad.client.bus_selection import (
     BusAddressEntry, BusListing, BusPickerHost, BusSwitcherPrompt, PickerRow, TailnetAnswer,
 )
 from toad.native_style import AutoHeight, FillWidth
-from toad.screens.modal import CenteredScreen, DismissibleScreen, SurfacePanel
+from toad.screens.modal import CenteredDismissibleScreen, SurfacePanel
 from toad.widget_actions import DismissAction, PriorityActions, WidgetAction
 
 
@@ -159,8 +159,13 @@ class ForgetSavedBusAction(WidgetAction):
         context.forget_highlighted()
 
 
-class BusChoices(CenteredScreen, PriorityActions, ListsBuses, DismissibleScreen[PickerRow],
-                 actions=(ForgetSavedBusAction,), scopes={PriorityActions: (DismissAction,)}):
+class BusChoices(
+    PriorityActions,
+    ListsBuses,
+    CenteredDismissibleScreen[PickerRow],
+    actions=(ForgetSavedBusAction,),
+    scopes={PriorityActions: (DismissAction,)},
+):
     """The buses this machine can open, dismissed with the row the reader picked.
 
     The picker only answers which row: its caller (app.picked_bus) lets the row act, and a

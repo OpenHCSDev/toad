@@ -17,8 +17,7 @@ from toad.client.line_blocks import (
     NoBar,
     TextRole,
 )
-from toad.native_style import AutoHeight
-from toad.widgets.linked_rows import ReferenceRendering
+from toad.widgets.linked_rows import AutoReferenceRendering
 from toad.widgets.styled_rows import StyledRows
 
 
@@ -30,7 +29,7 @@ class BodyStyle(TypedDict, total=False):
     body: type[Body]
 
 
-class LineMarkdown(SelectsSource, AtomicBlock, AutoHeight, StyledRows, ReferenceRendering):
+class LineMarkdown(SelectsSource, AtomicBlock, AutoReferenceRendering, StyledRows):
     """Draw the declared body; selection copies the original source text."""
 
     def __init__(self, text: str = "", *, role: type[LineRole] = TextRole,

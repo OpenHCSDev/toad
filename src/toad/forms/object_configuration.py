@@ -141,9 +141,7 @@ class ObjectGroupView(GroupView, ObjectFieldView, shows=(DirectDataclassInfo,)):
         yield from self.parts
 
 
-class ObjectFormView(FormView):
-    field_family = ObjectFieldView
-
-
-class SectionFormView(InlineFormView, ObjectFormView):
+class SectionFormView(InlineFormView, FormView):
     """One section's form on the Settings page: as tall as its fields, the page scrolls."""
+
+    field_family = ObjectFieldView

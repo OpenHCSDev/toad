@@ -22,9 +22,8 @@ from toad.native_style import StartsHidden
 from toad.client.resource_release import AsyncResourceRelease
 from toad.widgets.conversation import Conversation
 from toad.client.reader_position import ParkedPosition
-from toad.widgets.prompt import MailboxPrompt
 from toad.client.session_sources import MailboxSources, SessionSources
-from toad.widgets.prompt import Prompt
+from toad.widgets.prompt import ConversationPrompt, MailboxPrompt
 from toad.transcript_publication import SessionTranscriptPresentation
 
 
@@ -108,7 +107,7 @@ class OperationalSessionSources(SessionSources):
 
     def prompt(self, conversation: Conversation):
 
-        return Prompt(project=conversation.project_path, submissions=conversation.submissions)
+        return ConversationPrompt(project=conversation.project_path, submissions=conversation.submissions)
 
     def attach_started(self, screen, plan) -> None:
         """An explicit Start action may attach the same retained view to its new owner."""

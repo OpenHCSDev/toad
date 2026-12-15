@@ -1,4 +1,4 @@
-from toad.block_navigation import CategorizedBlock, ConversationBlock
+from toad.block_navigation import CategorizedConversationBlock
 from toad.setting_widget import SettingVisibility
 
 from agent_comms.ui_model.message_category import ThinkingCategory
@@ -18,9 +18,8 @@ from textual.events import Click
 class AgentThought(
     FillWidth,
     SettingVisibility,
-    ConversationBlock,
+    CategorizedConversationBlock,
     SnapshotPresentation,
-    CategorizedBlock,
     LineMarkdown,
     can_focus=True,
     setting='agent.thoughts',

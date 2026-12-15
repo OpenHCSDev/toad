@@ -10,7 +10,6 @@ from ui_theme.scheme import ErrorColour, PrimaryColour, SuccessColour
 from toad.core.source_events import CommandComplete
 from toad.core_event_carrier import CoreEventReceiver
 from toad.terminal_environment import TerminalEnvironment
-from toad.native_style import NoScrollbars
 from toad.terminal_execution import Command, TerminalExecution
 from toad.widgets.terminal import ExecutionTerminal
 from textual.events import Mount
@@ -38,7 +37,7 @@ class FailedCommandFrame(CommandFrame):
     )
 
 
-class CommandPane(NoScrollbars, CoreEventReceiver, ExecutionTerminal):
+class CommandPane(CoreEventReceiver, ExecutionTerminal):
     native_theme = (NativeDeclaration.of(Styles.background, Keyword("black"), Percent(10)),)
     frame: type[CommandFrame] = CommandFrame
 

@@ -36,8 +36,8 @@ class SessionView(
     DeclaredWidgetActions,
     VisibleReadMarking,
     CoreEventReceiver,
-    FillWidth,
     FillHeight,
+    FillWidth,
     Vertical,
     SessionScope,
 ):
