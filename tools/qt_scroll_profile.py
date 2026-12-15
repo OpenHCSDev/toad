@@ -38,6 +38,7 @@ from PySide6.QtWidgets import QApplication
 
 from agent_comms.projects.checkouts import Checkout
 from toad.client.connection import RemoteCoreConnection
+from toad.client.local_connection import LocalCoreConnection
 from toad.client.wire_pages import WirePageBuffer
 from toad.qt.client_start import open_app, run_qt_loop
 from toad.qt.glyph_fonts import install_glyph_fonts
@@ -238,7 +239,8 @@ async def _record_mark(buffer, page) -> None:
 async def run(profile: Path, out: Path, do_profile: bool) -> None:
     out.mkdir(parents=True, exist_ok=True)
     WirePageBuffer.mark_page = _record_mark
-    app = await open_app(RemoteCoreConnection.read(profile), Checkout(PROJECT), current_scheme(os.environ))
+    connection = LocalCoreConnection(profile) if profile.is_dir() else RemoteCoreConnection.read(profile)
+    app = await open_app(connection, Checkout(PROJECT), current_scheme(os.environ))
     drive = ScrollDrive(app, out)
     try:
         if do_profile:

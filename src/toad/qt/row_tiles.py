@@ -7,7 +7,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 
 from PySide6.QtCore import QRect, QSize
-from PySide6.QtGui import QImage, QPainter, QPixmap, QRegion
+from PySide6.QtGui import QImage, QPainter, QRegion
 from PySide6.QtWidgets import QWidget
 from toad.client.presentation_budget import NativePresentation
 from toad.qt.qt_types import qimage_format
@@ -123,6 +123,8 @@ class RowPictures(NativePresentation):
     picture for every row. Textual retains its rows as the lines its worker finished; a
     row's pixels are what Qt has finished when its document is drawn."""
 
+    _MAX_POOLED_BYTES = 24 * 1024 * 1024
+
     def __init__(self, limit: int) -> None:
         self.base_limit = limit
         self.limit = limit
@@ -133,6 +135,26 @@ class RowPictures(NativePresentation):
         self.rows: OrderedDict = OrderedDict()
         self._by_document: dict[int, set[object]] = {}
         self.bytes = 0
+        # Recycled evicted QImage buffers keyed by (width, height, format) so HiDPI multi-MB
+        # tiles reuse already-faulted pages instead of hitting mmap/page-fault/munmap per tile.
+        self._pool: dict[tuple[int, int, QImage.Format], list[QImage]] = {}
+        self._pool_bytes = 0
+
+    def acquire(self, width: int, height: int, img_format: QImage.Format) -> QImage:
+        """Return a recycled `QImage` of exact `(width, height, img_format)` if pooled, else allocate."""
+        bucket = self._pool.get((width, height, img_format))
+        if bucket:
+            picture = bucket.pop()
+            self._pool_bytes -= width * height * 4
+            return picture
+        return QImage(width, height, img_format)
+
+    def _recycle(self, picture: QImage, weight: int) -> None:
+        if weight <= 0 or self._pool_bytes + weight > self._MAX_POOLED_BYTES:
+            return
+        key = (picture.width(), picture.height(), picture.format())
+        self._pool.setdefault(key, []).append(picture)
+        self._pool_bytes += weight
 
     def adapt_pixel_ratio(self, ratio: float) -> None:
         """Scale the tile byte budget for HiDPI displays (e.g. 2.625x–3x phones where each
@@ -147,6 +169,7 @@ class RowPictures(NativePresentation):
             evicted_key, evicted = self.rows.popitem(last=False)
             self._unindex_document(evicted[1], evicted_key)
             self.bytes -= evicted[3]
+            self._recycle(evicted[2], evicted[3])
 
     @property
     def retained_paint_bytes(self) -> int:
@@ -156,14 +179,14 @@ class RowPictures(NativePresentation):
     def weight(size: QSize) -> int:
         return size.width() * size.height() * 4
 
-    def kept(self, key, look, document) -> QPixmap | None:
+    def kept(self, key, look, document) -> QImage | None:
         entry = self.rows.get(key)
         if entry is None or entry[0] != look or entry[1] is not document:
             return None
         self.rows.move_to_end(key)
         return entry[2]
 
-    def keep(self, key, look, document, picture: QPixmap) -> None:
+    def keep(self, key, look, document, picture: QImage) -> None:
         self.drop(key)
         weight = self.weight(picture.size())
         self.rows[key] = (look, document, picture, weight)
@@ -174,6 +197,7 @@ class RowPictures(NativePresentation):
             evicted_key, evicted = self.rows.popitem(last=False)
             self._unindex_document(evicted[1], evicted_key)
             self.bytes -= evicted[3]
+            self._recycle(evicted[2], evicted[3])
 
     def _unindex_document(self, document: object, key: object) -> None:
         if document is None:
@@ -190,6 +214,7 @@ class RowPictures(NativePresentation):
         if entry is not None:
             self._unindex_document(entry[1], key)
             self.bytes -= entry[3]
+            self._recycle(entry[2], entry[3])
 
     def drop_document(self, document: object) -> None:
         """Evict every cached tile drawn from `document` as soon as the document is superseded."""
@@ -202,6 +227,7 @@ class RowPictures(NativePresentation):
             entry = self.rows.pop(key, None)
             if entry is not None:
                 self.bytes -= entry[3]
+                self._recycle(entry[2], entry[3])
 
     def drop_document_tiles(self, document: object, first: int, stop: int) -> None:
         """Pixel-only damage leaves every non-intersecting tile of this document warm."""
@@ -225,3 +251,5 @@ class RowPictures(NativePresentation):
         self.rows.clear()
         self._by_document.clear()
         self.bytes = 0
+        self._pool.clear()
+        self._pool_bytes = 0

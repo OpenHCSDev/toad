@@ -132,7 +132,7 @@ from toad.core.events import TextAgentFail, UnsupportedResumeAgentFail
 from toad.live_output import ResponseStream, ThoughtStream
 from toad.qt.overlay_scrollbar import OverlayScrollBar
 from toad.qt.live_turn import QtLiveFragment
-from toad.qt.virtual_scroll import FragmentRowList, RowDocumentStore
+from toad.qt.virtual_scroll import FragmentRowList
 
 PROJECT = Path(__file__).resolve().parents[1]
 
@@ -3627,7 +3627,7 @@ class FrameScenario(Scenario):
                 if hasattr(QtHistoryWindow, name):
                     timed(QtHistoryWindow, name, f"window.{name}")
             timed(FragmentRowList, "show", "rows.show")
-            timed(RowDocumentStore, "_row_prepared", "delegate._row_prepared")
+            timed(HistoryRowDelegate, "_row_prepared", "delegate._row_prepared")
         if os.environ.get("FRAME_TIME_OPEN"):
             # What opening a page costs, by owner (tools only).
             from objectstate.lazy_factory import LazyDataclassFactory
@@ -3652,7 +3652,7 @@ class FrameScenario(Scenario):
             timed_open(SavedSettings, "set", "write.settings_set")
             timed_open(ObjectStateRegistry, "_record_snapshot_internal", "write.snapshot")
             timed_open(ObjectStateRegistry, "invalidate_by_type_and_scope", "write.invalidate")
-            delegate = RowDocumentStore
+            delegate = HistoryRowDelegate
             for name in ("measure_row", "row_document_for", "measured_height", "_row_prepared", "_rows_prepared",
                          "_update_viewport"):
                 if name in delegate.__dict__:

@@ -750,7 +750,7 @@ class QtToadApp(
         self._animation_timer.timeout.connect(self._tick_animation)
         self._animation_interval: float | None = None
         self._animations_paused = False
-        self._scroll_pause_holders: WeakSet[object] = WeakSet()
+        self._scrolling_windows: WeakSet[object] = WeakSet()
         self._deferred_external_transcript = False
         self._focused_editor: QWidget | None = None
         self._global_settings_window: QtGlobalSettingsWindow | None = None
@@ -1144,7 +1144,7 @@ class QtToadApp(
         self._bind_thread_pane()
 
     def external_transcript_changed(self, event: ExternalTranscriptChanged, subscription: object) -> None:
-        if self._scroll_pause_holders:
+        if self._scrolling_windows:
             self._deferred_external_transcript = True
             return
         self.workspace_sessions.external_transcript_changed()
@@ -1161,15 +1161,11 @@ class QtToadApp(
     # Tabs: SessionNavigation owns the open entries, TabOrder their order, the saved roster
     # and the visit history; the bar draws the shared tab projection.
 
-    @property
-    def _animations_halted(self) -> bool:
-        return self._animations_paused or bool(self._scroll_pause_holders)
-
     def _apply_animation_timer(self) -> None:
         if not shiboken6.isValid(self._animation_timer):
             return
         interval = self._animation_interval
-        if interval is None or self._animations_halted:
+        if interval is None or self._animations_paused:
             self._animation_timer.stop()
         else:
             self._animation_timer.start(max(1, int(interval * 1000)))
@@ -1185,19 +1181,18 @@ class QtToadApp(
         self._animations_paused = paused
         self._apply_animation_timer()
 
-    def set_scroll_animations_paused(self, holder: object, paused: bool) -> None:
-        """Pause background name-wave/tab ticks while a history viewport is actively
-        dragging or flinging, retiring any in-flight switch toast so it cannot freeze
-        translucent over scrolled rows and flushing deferred transcript updates on settle."""
-        was_paused = bool(self._scroll_pause_holders)
-        if paused:
-            self._scroll_pause_holders.add(holder)
+    def set_scroll_active(self, holder: object, active: bool) -> None:
+        """Track active history viewports while dragging or flinging: retire any in-flight
+        switch toast so it cannot linger over scrolled rows and flush deferred transcript
+        updates on settle. Never pauses animations."""
+        was_active = bool(self._scrolling_windows)
+        if active:
+            self._scrolling_windows.add(holder)
         else:
-            self._scroll_pause_holders.discard(holder)
-        is_paused = bool(self._scroll_pause_holders)
-        if is_paused != was_paused:
-            self._apply_animation_timer()
-            if is_paused:
+            self._scrolling_windows.discard(holder)
+        is_active = bool(self._scrolling_windows)
+        if is_active != was_active:
+            if is_active:
                 self.switch_toast.retire()
             elif self._deferred_external_transcript:
                 self._deferred_external_transcript = False
