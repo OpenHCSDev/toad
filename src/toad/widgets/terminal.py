@@ -1,4 +1,5 @@
 from toad.block_navigation import ConversationBlock
+from toad.native_style import NoScrollbars
 from toad.widgets.terminal_projection import TerminalStateProjection
 from dataclasses import dataclass
 
@@ -29,7 +30,7 @@ from live_surfaces.terminal import ansi
 ESCAPE_TAP_DURATION = 400 / 1000
 
 
-class Terminal(NativeTextKeys, ConversationBlock, TerminalStateProjection, ScrollView, can_focus=True):
+class Terminal(NoScrollbars, NativeTextKeys, ConversationBlock, TerminalStateProjection, ScrollView, can_focus=True):
     BINDING_GROUP_TITLE = "Terminal"
     HELP = """\
 ## Terminal

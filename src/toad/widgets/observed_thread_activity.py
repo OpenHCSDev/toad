@@ -11,14 +11,13 @@ from textual.message import Message
 from textual.reactive import var
 from textual.widget import Widget
 
-from toad.app_node import ToadNode
-from toad.core_event_carrier import CoreEventReceiver
+from toad.core_event_carrier import CoreEventToadNode
 from toad.status_thread import ObservedActivity, ThreadStatusOwner  # noqa: F401 — re-export
 from textual.events import Mount
 from textual import on
 
 
-class ObservedThreadActivity(ObservedActivity, CoreEventReceiver, ToadNode, Widget):
+class ObservedThreadActivity(ObservedActivity, CoreEventToadNode, Widget):
     """The composed status row; observation never starts or settles an ACP turn."""
 
     row: var[ThreadStatusModel] = var(lambda: ThreadStatusModel.pending(""), init=False)

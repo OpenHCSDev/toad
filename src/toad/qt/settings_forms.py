@@ -44,7 +44,7 @@ from toad.qt.placement import DeferredQtPanel
 from toad.qt.scrolled_page import QtScrolledPage
 from toad.qt.sidebar_panel import QtSidebarPanelFrame
 from toad.sourced_state import SourcedState, SourcedStateWording
-from toad.qt.qt_types import vbox, wrapped_label
+from toad.qt.qt_types import QtShownOnce, vbox, wrapped_label
 
 def object_form(state: ObjectState, path: str = "",
                 wording: PlaceholderWording = DEFAULT_WORDING,
@@ -152,7 +152,7 @@ class QtConfiguredRuleSources(ConfiguredRuleSourcesPreview, QLabel):
     def set_preview_visible(self, visible: bool) -> None:
         self.setVisible(visible)
 
-class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMeta):
+class QtSettingsProperties(QtShownOnce, SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMeta):
     """The Settings page in Qt: this object's scope header, then each section of that
     object's scope following the active theme without scope border chrome. The whole page
     scrolls as one (`QtScrolledPage`)."""
@@ -162,7 +162,6 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
         super().__init__(parent)
         self.init_settings(app, view, scope=scope)
         self._renderer = renderer
-        self._loaded = False
         self._alive = True
         self._tasks: set[asyncio.Task] = set()
         self._forms: list[ParameterFormManager] = []
@@ -216,11 +215,8 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
             self.finish()
             self.show_page()
 
-    def showEvent(self, event) -> None:  # type: ignore[override]
-        super().showEvent(event)
-        if not self._loaded:
-            self._loaded = True
-            self._start_task(self.load_agent_settings())
+    def on_first_show(self) -> None:
+        self._start_task(self.load_agent_settings())
 
     def _start_task(self, coro) -> asyncio.Task:
         task = asyncio.ensure_future(coro)

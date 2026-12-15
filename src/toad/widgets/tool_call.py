@@ -1,4 +1,4 @@
-from toad.block_navigation import CategorizedBlock, ConversationBlock, ConversationSurface
+from toad.block_navigation import CategorizedConversationBlock, ConversationSurface
 
 from agent_comms.ui_model.message_category import ToolCategory
 from typing import Iterable
@@ -81,7 +81,7 @@ class ToolCallContent(RightMargin, ToolContent):
 
 
 
-class ToolCall(ConversationBlock, SnapshotPresentation, CategorizedBlock, containers.VerticalGroup, ToadNode):
+class ToolCall(CategorizedConversationBlock, SnapshotPresentation, containers.VerticalGroup, ToadNode):
     @property
     def message_category(self) -> type[MessageCategory]:
         return ToolCategory
@@ -107,7 +107,6 @@ class ToolCall(ConversationBlock, SnapshotPresentation, CategorizedBlock, contai
         self.output = ToolOutput()
         self.output.replace(tool_call.call, parts=output_parts)
         self._manual_expansion: bool | None = None
-        self._auto_expanded = False
 
     @property
     def current_status(self) -> ToolCallStatus:
@@ -159,7 +158,6 @@ class ToolCall(ConversationBlock, SnapshotPresentation, CategorizedBlock, contai
     def set_expanded(self, expanded: bool) -> None:
         """Record explicit presentation intent separately from ACP status updates."""
         self._manual_expansion = expanded
-        self._auto_expanded = False
         self.expanded = expanded
 
         try:
@@ -194,7 +192,6 @@ class ToolCall(ConversationBlock, SnapshotPresentation, CategorizedBlock, contai
             if isinstance(tool_id, str):
                 self._manual_expansion = conversation.tool_expansions.get(tool_id)
                 if self._manual_expansion is not None:
-                    self._auto_expanded = False
                     self.expanded = self._manual_expansion
         self.sync_output()
 
@@ -215,11 +212,9 @@ class ToolCall(ConversationBlock, SnapshotPresentation, CategorizedBlock, contai
         tool_call_expand = self.settings.tools.expand
         status = tool_call
         if tool_call_expand.expands_preview(status, self.output.preview_fits):
-            self._auto_expanded = True
             self.expanded = True
             return
         self.expanded = tool_call_expand.should_expand(status)
-        self._auto_expanded = self.expanded
 
     @property
     def has_details(self) -> bool:

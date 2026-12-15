@@ -15,11 +15,11 @@ from textual.widgets.option_list import Option
 
 from toad.client.message_files import MessagePromptComposer
 from toad.client.project_paths import ProjectPathSearch
-from toad.screens.modal import CenteredScreen, DismissibleScreen, ModalFrame
+from toad.screens.modal import CenteredDismissibleScreen, ModalFrame
 from toad.widget_actions import Action, NativeMethodKeys
 
 
-class FilePickerScreen(CenteredScreen, DismissibleScreen[None]):
+class FilePickerScreen(CenteredDismissibleScreen[None]):
     """A picker over the files of one composer's machine, starting at its project."""
 
     heading: str

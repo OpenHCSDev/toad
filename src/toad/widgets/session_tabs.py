@@ -35,10 +35,9 @@ from toad.client.theme_tones import WorkspaceTabTones
 from toad.core import events as core_events
 from toad.core import session_requests
 from toad.core.events import SessionChangedEvent
-from toad.core_event_carrier import CoreEventReceiver
+from toad.core_event_carrier import CoreEventToadNode
 from toad.frame_presentation import AnimatedContent
 from toad.client.session_tracker import OpenTab
-from toad.app_node import ToadNode
 from toad.widgets.selection import ChangingText, ViewLabel
 from textual import on
 
@@ -277,7 +276,7 @@ class TabCells(WidgetView, containers.VerticalGroup):
     placement_offset = ScalarOffset.from_offset((0, 1))
 
 
-class SessionsTabs(WidgetView, CoreEventReceiver, Widget, ToadNode):
+class SessionsTabs(WidgetView, CoreEventToadNode, Widget):
     DEFAULT_LAYOUT = VerticalLayout
     width = FILL
     height = Scalar.from_number(3)

@@ -7,7 +7,7 @@ from textual import getters
 from textual.content import Content
 from toad.widgets.acting_button import DismissButton
 from toad.native_style import FillHeight, FillWidth
-from toad.screens.modal import CenteredScreen, DismissibleScreen
+from toad.screens.modal import CenteredDismissibleScreen
 
 
 from toad.widgets.command_pane import CommandPane
@@ -38,7 +38,7 @@ class OkButton(ActionButton):
     """Closes the modal with the command's return code once it has finished."""
 
 
-class ActionModal(CenteredScreen, CoreEventReceiver, DismissibleScreen[int]):
+class ActionModal(CoreEventReceiver, CenteredDismissibleScreen[int]):
     """Executes an action command."""
 
     command_pane = getters.query_one(CommandPane)

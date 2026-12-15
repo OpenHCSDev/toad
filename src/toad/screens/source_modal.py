@@ -7,9 +7,9 @@ from metaclass_registry.mro_dispatch import handles
 from toad.core_event_carrier import CoreEventMessage, CoreEventReceiver
 from toad.navigation_target import SelectTarget
 from toad.project_path_owner import ProjectPathOwner
-from toad.screens.modal import DismissibleScreen, ShadedScreen
+from toad.screens.modal import DismissibleShadedScreen
 
-class SourceModal(CoreEventReceiver, ProjectPathOwner, ShadedScreen, DismissibleScreen[None]):
+class SourceModal(CoreEventReceiver, ProjectPathOwner, DismissibleShadedScreen[None]):
     """Rich modal content keeps the original view's project and navigation."""
 
     @property

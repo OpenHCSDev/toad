@@ -52,10 +52,10 @@ from toad.qt.disclosure_tree import QtDisclosureTree
 from toad.qt.metrics import UiGap
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.presented_window import PresentedWindow
-from toad.qt.qt_types import vbox, wrapped_label
+from toad.qt.qt_types import QtShownOnce, vbox, wrapped_label
 
 
-class QtTeamBoardScreen(PresentedWindow, QtCoreObserver):
+class QtTeamBoardScreen(QtShownOnce, PresentedWindow, QtCoreObserver):
     """Modal team board dialog.
 
     `team_name` restricts the view to a single teammate (empty = show all),
@@ -72,8 +72,6 @@ class QtTeamBoardScreen(PresentedWindow, QtCoreObserver):
         self.app = app  # QtCoreObserver's AppScoped expects this
         self.state = TeamBoardState(team_name_filter=team_name)
         self.state.observe(lambda cut: self._state_changed(cut.changed if cut is not None else frozenset()))
-        self._attached = False
-
         layout = vbox(self, margins=(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog), spacing=UiGap.normal)
 
         self.error_label = wrapped_label("", self)
@@ -93,23 +91,20 @@ class QtTeamBoardScreen(PresentedWindow, QtCoreObserver):
         buttons.accepted.connect(self.accept)
         layout.addWidget(buttons)
 
-    def showEvent(self, event) -> None:  # type: ignore[override]
-        super().showEvent(event)
-        if not self._attached:
-            self._attached = True
-            self.observe_core_callback(
-                self.coordination.events, TeamHudChanged,
-                self._on_hud_changed, factory=CallbackSubscription)
-            self.observe_core_callback(
-                self.coordination.events, TeamHudFailed,
-                self._on_hud_failed, factory=CallbackSubscription)
-            self.coordination.show_team(self, True, self.state.selection)
+    def on_first_show(self) -> None:
+        self.observe_core_callback(
+            self.coordination.events, TeamHudChanged,
+            self._on_hud_changed, factory=CallbackSubscription)
+        self.observe_core_callback(
+            self.coordination.events, TeamHudFailed,
+            self._on_hud_failed, factory=CallbackSubscription)
+        self.coordination.show_team(self, True, self.state.selection)
 
     def closeEvent(self, event) -> None:  # type: ignore[override]
-        if self._attached:
+        if self._shown_once:
             self.coordination.show_team(self, False, self.state.selection)
             self.close_core_events()
-            self._attached = False
+            self._shown_once = False
         super().closeEvent(event)
 
     def _on_hud_changed(self, event: TeamHudChanged) -> None:

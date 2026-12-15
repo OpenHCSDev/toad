@@ -65,12 +65,7 @@ from toad.native_style import (
     StableGutter,
     StartsHidden,
 )
-from toad.screens.modal import (
-    CenteredScreen,
-    DismissibleScreen,
-    ModalPanel,
-    ShadedScreen,
-)
+from toad.screens.modal import CenteredScreen, DismissibleShadedScreen, ModalPanel
 from toad.widgets.acting_button import ActingButton, DismissButton
 from toad.widgets.checkbox import Checkbox
 from toad.widgets.declared_disclosure import DeclaredDisclosure
@@ -643,7 +638,11 @@ class TeamClose(DockedBottom, NoMargin, DismissButton):
     """Its look is its bases."""
 
 
-class TeamPage(ShadedScreen, QueriedWidgetKeyedRows[ThreadIncarnation, TeamFrameView], CoreEventReceiver, DismissibleScreen[None]):
+class TeamPage(
+    QueriedWidgetKeyedRows[ThreadIncarnation, TeamFrameView],
+    CoreEventReceiver,
+    DismissibleShadedScreen[None],
+):
     """Current Core frames preserve table selection, focus and the conversation below.
 
     Owns a `TeamBoardState` — the toolkit-neutral owner shared with Qt's

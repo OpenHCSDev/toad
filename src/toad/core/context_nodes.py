@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from functools import partial
 from itertools import islice
 from pathlib import Path
-from typing import Awaitable, Callable
+from typing import Awaitable, Callable, Iterable
 
 from agent_comms.context_segments.native_messages import NativeMessages
 from agent_comms.coordination.work import CoordinationWork
@@ -156,16 +156,31 @@ class SegmentNode(ContextNode):
 
 
 @dataclass(frozen=True)
-class ManifestNode(SegmentNode):
-    segment: SegmentManifest
+class ReadableSegmentNode[SegmentT: SegmentManifest | ContextSegment](SegmentNode):
+    """A segment node backed by a stored ``segment`` and ``read_source`` reader."""
+
+    segment: SegmentT
     read_source: Callable[[Provenance], Awaitable[ContextSourceText]]
 
+    def contributor_children(self, manifests: Iterable[SegmentManifest]) -> tuple[ContextNode, ...]:
+        return tuple(
+            ManifestNode(f"{self.key}/contributor/{i}", child, self.read_source)
+            for i, child in enumerate(manifests)
+        )
+
+    def provenance_children(self) -> tuple[ContextNode, ...]:
+        return tuple(
+            ReferenceNode(f"{self.key}/source/{i}", source, self.read_source)
+            for i, source in enumerate(self.segment.provenance)
+        )
+
+
+@dataclass(frozen=True)
+class ManifestNode(ReadableSegmentNode[SegmentManifest]):
     def children(self):
         return (
-            *(ManifestNode(f"{self.key}/contributor/{i}", child, self.read_source)
-              for i, child in enumerate(self.segment.contributors)),
-            *(ReferenceNode(f"{self.key}/source/{i}", source, self.read_source)
-              for i, source in enumerate(self.segment.provenance)),
+            *self.contributor_children(self.segment.contributors),
+            *self.provenance_children(),
         )
 
     def detail(self) -> str:
@@ -226,10 +241,7 @@ PI_MESSAGE_PARTS = PiMessageParts()
 
 
 @dataclass(frozen=True)
-class NativeSegmentNode(SegmentNode):
-    segment: ContextSegment
-    read_source: Callable[[Provenance], Awaitable[ContextSourceText]]
-
+class NativeSegmentNode(ReadableSegmentNode[ContextSegment]):
     def children(self):
         structured = tuple(
             StructuredSectionNode(f"{self.key}/section/{i}", part)
@@ -237,10 +249,8 @@ class NativeSegmentNode(SegmentNode):
         )
         return (
             *structured,
-            *(ManifestNode(f"{self.key}/contributor/{i}", child, self.read_source)
-              for i, child in enumerate(self.segment.contributor_manifests())),
-            *(ReferenceNode(f"{self.key}/source/{i}", source, self.read_source)
-              for i, source in enumerate(self.segment.provenance)),
+            *self.contributor_children(self.segment.contributor_manifests()),
+            *self.provenance_children(),
         )
 
     def detail(self) -> str:

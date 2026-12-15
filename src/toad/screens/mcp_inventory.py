@@ -12,7 +12,7 @@ from toad.screens.mcp_decision import MCPDecisionScreen
 from ui_theme.scheme import AccentColour
 from toad.widgets.acting_button import ActingButton, DismissButton
 from toad.native_style import AutoHeight
-from toad.screens.modal import CenteredScreen, DismissibleScreen, SurfacePanel
+from toad.screens.modal import CenteredDismissibleScreen, SurfacePanel
 
 from textual.widgets import OptionList, Static
 from textual.widgets.option_list import Option
@@ -67,7 +67,7 @@ class InventoryButtons(AutoHeight, containers.Horizontal):
     """Its look is its bases."""
 
 
-class MCPInventoryScreen(CenteredScreen, DismissibleScreen[None]):
+class MCPInventoryScreen(CenteredDismissibleScreen[None]):
     """The Pi package owns the inventory; this screen never owns decisions."""
 
     def __init__(self, project_root: Path) -> None:

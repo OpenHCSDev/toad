@@ -86,6 +86,8 @@ class PromptSettingEffects:
     prompt, Textual's `Prompt` and Qt's `Composer` alike. Each reads through the prompt's
     own settings scope, so a view's override reaches only that view's prompt."""
 
+    kept_delivery_preview: bool | None
+
     @EachOpenWidget
     def apply_input_layout(self) -> None:
         """The input box setting changed: the prompt takes the room it now names."""

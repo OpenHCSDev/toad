@@ -18,7 +18,6 @@ from toad.client.application_actions import (
     ReplacesFrameworkAction,
     SystemApplicationAction,
     ViewMenuAction,
-    YieldingKey,
 )
 from toad.widgets.comms_transfer import Transfer
 from toad.client.command_palette import (
@@ -93,8 +92,13 @@ class ToggleFooterAction(ViewMenuAction):
         await SetFooterAction(not app.settings.ui.footer).apply(app)
 
 
-class HelpQuitAction(ReplacesFrameworkAction, YieldingKey, SystemApplicationAction):
+class HelpQuitAction(ReplacesFrameworkAction, SystemApplicationAction):
     keys = {TextEntryMode: ("ctrl+c",)}
+    priority = False
+
+    @classmethod
+    def exclusive_claims[Binding](cls, bindings: tuple[Binding, ...]) -> tuple[Binding, ...]:
+        return ()
 
     async def apply(self, app) -> None:
         app.application.confirm_quit()

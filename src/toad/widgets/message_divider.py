@@ -18,7 +18,7 @@ from textual.widget import Widget
 from ui_theme.effects import NEW_MESSAGE, Mix
 
 from toad.block_content import BlockContent
-from toad.block_navigation import CategorizedBlock, ConversationBlock
+from toad.block_navigation import CategorizedConversationBlock
 from toad.client.agent_activity import AgentActivityPresentation
 from toad.client.block_claim import block_claim
 from toad.client.fragment_parts import FragmentToggle
@@ -182,7 +182,7 @@ class HeadedBody(Animated[Mix], LineMarkdown):
             self.run_effect(NEW_MESSAGE)
 
 
-class AgentActivityDivider(ConversationBlock, CommitParticipant, CategorizedBlock, ConversationLineBlock):
+class AgentActivityDivider(CategorizedConversationBlock, CommitParticipant, ConversationLineBlock):
     """The shared activity-group row, filtered with the activity that follows it."""
 
     ALLOW_SELECT = False

@@ -66,6 +66,8 @@ class RebindableComposer:
     """A composer widget that can freeze its current tab's draft and rebind to another tab
     without reconstructing its widget tree."""
 
+    kept_delivery_preview: bool | None
+
     def pool_alive(self) -> bool:
         """Whether this pooled composer's underlying native widget is still alive to reuse."""
         return True

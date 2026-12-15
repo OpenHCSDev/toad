@@ -13,6 +13,7 @@ from textual.content import Content
 from textual.strip import Strip
 from textual.visual import VisualType, visualize
 from textual.widgets import ListItem, ListView, OptionList, Static
+from toad.native_style import SecondaryText
 from ui_theme.effects import NEW_TEXT, Band, Frame
 from ui_theme.scheme import (
     BlockCursorBackgroundColour,
@@ -173,6 +174,10 @@ class InlineSelection(HoverSelection):
 
     highlight_foreground = highlight_background = None
     highlighted_text_style = Style(underline=True)
+
+
+class SecondaryInlineSelection(InlineSelection, SecondaryText):
+    """An inline selection rendered in the theme's secondary ink."""
 
 
 class ColourSelection(HoverSelection):

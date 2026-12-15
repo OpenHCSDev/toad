@@ -30,14 +30,13 @@ from ui_theme.scheme import (
 )
 
 from toad.native_style import (
-    AutoHeight,
+    AutoSidePadding,
+    AutoSpacedBelow,
     CenteredChildren,
     FillAutoHeight,
-    InlineRowAction,
     FillHeight,
+    InlineRowAction,
     MutedText,
-    SidePadding,
-    SpacedBelow,
     SurfaceBackground,
 )
 from textual.events import Mount
@@ -71,7 +70,7 @@ class DeliveryBarError(FillAutoHeight, ChangingText):
     native_theme = (NativeDeclaration.of(Styles.color, Variable(WarningColour.name)),)
 
 
-class InputDeliveryBar(AutoHeight, SidePadding, HorizontalGroup):
+class InputDeliveryBar(AutoSidePadding, HorizontalGroup):
     delivery: var[DeliveryView] = var(DeliveryView())
 
 
@@ -134,7 +133,7 @@ class DetailsBody(FillHeight, VerticalScroll):
     """Its look is its bases."""
 
 
-class DetailsRow(SpacedBelow, AutoHeight):
+class DetailsRow(AutoSpacedBelow):
     """Every text row and action of the details is separated by one blank line."""
 
 

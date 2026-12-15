@@ -59,7 +59,7 @@ from ui_theme.scheme import ErrorColour, MutedColour, PrimaryColour, SecondaryCo
 from toad import danger, messages
 from toad.clipboard_image import PastesClipboard, read_clipboard, save_clipboard_png
 from toad.agent_binding import NoAgentConnection
-from toad.core_event_carrier import CoreEventReceiver
+from toad.core_event_carrier import CoreEventToadNode
 from toad.client.composer_pool import ComposerDraft, ComposerPoolHost, DraftEditorState
 from toad.client.input_decision import InputDecision, InputAccepted, RefusalFeedback
 from toad.client.message_files import MessagePromptComposer
@@ -70,7 +70,7 @@ from toad.native_style import (
     AutoWidth,
     Borderless,
     FillWidth,
-    MutedText,
+    MutedAutoHeight,
     NoMargin,
     PointerCursor,
     RightMargin,
@@ -122,7 +122,7 @@ from toad.widgets.prompt_popup import (
 from toad.answer import Ask
 from toad.widgets.interactive_dialog import PromptDialog
 from toad.widgets.question import PromptQuestion, Question
-from toad.widgets.selection import ChangingText, InlineSelection
+from toad.widgets.selection import ChangingText, SecondaryInlineSelection
 from toad.widgets.slash_complete import SlashComplete
 from textual.events import Resize
 from textual.geometry import Size
@@ -149,9 +149,8 @@ class AgentInfo(
         return self.query_ancestor(Prompt).on_agent_info_click
 
 class ModeInfo(
-    InlineSelection,
+    SecondaryInlineSelection,
     PrimaryActivation,
-    SecondaryText,
     StartsHidden,
     SidePadding,
     NoMargin,
@@ -178,15 +177,7 @@ class OpensQueue(StartsHidden, Activates):
         self.query_ancestor(Prompt).conversation.open_queue_menu()
 
 
-class QueueSummary(
-    OpensQueue,
-    ChangingText,
-    MutedText,
-    AutoHeight,
-    TonePaint,
-    Label,
-    can_focus=True,
-):
+class QueueSummary(OpensQueue, ChangingText, MutedAutoHeight, TonePaint, Label, can_focus=True):
     """Shows queued messages and opens their delivery status when selected."""
     tone = PromptComposer.queue_tone
 
@@ -359,17 +350,15 @@ class PromptTextArea(
     CompletingEditor,
     PastesClipboard,
     RightPadding,
-    CoreEventReceiver,
+    CoreEventToadNode,
     LocalMethodKeys,
     TransparentBackground,
     Borderless,
     AutoHeight,
     PromptSubmission,
     NeovimEditorSurface,
-    ToadNode,
     actions=(PromptAction,),
 ):
-
     def neovim_record_cursor_width(self) -> None:
         self.record_cursor_width()  # type: ignore[attr-defined]
 
@@ -751,7 +740,7 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
         self.query_one(TextPrompt).refresh(layout=True)
 
     def compose_input_controls(self) -> ComposeResult:
-        yield PrimaryInputButton(self)
+        return ()
 
     def submit(self) -> None:
         """A frame button enters the existing coalesced editor submission path."""
@@ -995,21 +984,8 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
                 current.value
             )
 
-    def sync_turn(self) -> None:
-        if not self.is_mounted:
-            return
-        self.sync_input_controls()
-        editor = self.prompt_text_area
-        self.query_one(DeliveryControls).show(self.shows_delivery_preview and SubmitNowAction().available(editor))
-        editor.refresh_bindings()
-
-        self.conversation.queue_controls_changed()
-
     def sync_queue(self) -> None:
-        """A queue change moves the turn's controls and the summary; the agent it talks to is unchanged."""
-        if self.is_mounted:
-            self.sync_turn()
-            self._update_queue_summary()
+        """A draft prompt has no delivery queue controls to sync."""
 
     @on(events.Mount)
     def on_mount(self) -> None:
@@ -1017,17 +993,6 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
         self.sync_session()
         self.sync_input_controls()
         self.call_after_refresh(self.sync_queue)
-
-    def _update_queue_summary(self) -> None:
-        text = self.queue_summary
-        summary = self.query_one(QueueSummary)
-        summary.display = bool(text)
-        summary.tooltip = "Show queued messages and delivery status."
-        summary.update(Content(text))
-        hint = self.queue_hint
-        held = self.query_one(QueueHint)
-        held.display = bool(hint)
-        held.update(Content(hint))
 
     @on(messages.SendPromptNow)
     async def on_send_prompt_now(self, event):
@@ -1041,7 +1006,6 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
         if not self.is_mounted or self._pruning:
             return
         self.watch_agent_info(self.agent_info)
-        self.sync_turn()
 
     def watch_agent_info(self, agent_info: Content) -> None:
         if not self.is_mounted or self._pruning:
@@ -1184,8 +1148,7 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
                 yield popup
 
     def compose_delivery_controls(self) -> ComposeResult:
-        yield QueueSummary("", markup=False)
-        yield DeliveryControls()
+        return ()
 
     def compose_info_popups(self) -> ComposeResult:
         for kind in InfoPopup.members():
@@ -1240,14 +1203,54 @@ class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingE
         raise SkipAction()
 
 
-class MessagePrompt(MessagePromptComposer, Prompt):
-    TEXT_AREA_CLASS = MessageTextArea
-
-    attached = getters.query_one(AttachedFiles)
+class ConversationPrompt(Prompt):
+    """A prompt bound to a conversation with primary send and queued-delivery controls."""
 
     def compose_input_controls(self) -> ComposeResult:
-        yield AttachInputButton(self)
-        yield from super().compose_input_controls()
+        yield PrimaryInputButton(self)
+
+    def compose_delivery_controls(self) -> ComposeResult:
+        yield QueueSummary("", markup=False)
+        yield DeliveryControls()
+
+    def sync_turn(self) -> None:
+        if not self.is_mounted:
+            return
+        self.sync_input_controls()
+        editor = self.prompt_text_area
+        self.query_one(DeliveryControls).show(self.shows_delivery_preview and SubmitNowAction().available(editor))
+        editor.refresh_bindings()
+
+        self.conversation.queue_controls_changed()
+
+    def sync_queue(self) -> None:
+        """A queue change moves the turn's controls and the summary; the agent it talks to is unchanged."""
+        if self.is_mounted:
+            self.sync_turn()
+            self._update_queue_summary()
+
+    def _update_queue_summary(self) -> None:
+        text = self.queue_summary
+        summary = self.query_one(QueueSummary)
+        summary.display = bool(text)
+        summary.tooltip = "Show queued messages and delivery status."
+        summary.update(Content(text))
+        hint = self.queue_hint
+        held = self.query_one(QueueHint)
+        held.display = bool(hint)
+        held.update(Content(hint))
+
+    def sync_session(self) -> None:
+        if not self.is_mounted or self._pruning:
+            return
+        super().sync_session()
+        self.sync_turn()
+
+
+class PlainMessagePrompt(Prompt):
+    """Plain text/Markdown message composer without agent mode or path-completion chrome."""
+
+    TEXT_AREA_CLASS = MessageTextArea
 
     def __init__(self, *, placeholder: str | None = None, **kwargs):
         self.simple_placeholder = placeholder
@@ -1256,11 +1259,6 @@ class MessagePrompt(MessagePromptComposer, Prompt):
     @property
     def supports_completion(self) -> bool:
         return False
-
-    def show_files_offered(self) -> None:
-        """Attach's key is offered (`AttachFileAction.available`) only while the bus takes files."""
-        self.refresh_bindings()
-        self.sync_input_controls()
 
     def sync_configuration(self) -> None:
         pass
@@ -1292,6 +1290,29 @@ class MessagePrompt(MessagePromptComposer, Prompt):
         if (popup := SlashComplete.for_prompt(self)) is not None:
             yield popup
 
+    def capture_composer_draft(self) -> ComposerDraft:
+        return replace(
+            super().capture_composer_draft(),
+            placeholder=self.simple_placeholder or "",
+        )
+
+    def rebind_conversation(self, host: ComposerPoolHost, draft: ComposerDraft) -> None:
+        self.simple_placeholder = draft.placeholder or host.composer_placeholder or None
+        super().rebind_conversation(host, draft)
+
+
+class MessagePrompt(MessagePromptComposer, PlainMessagePrompt, ConversationPrompt):
+    attached = getters.query_one(AttachedFiles)
+
+    def compose_input_controls(self) -> ComposeResult:
+        yield AttachInputButton(self)
+        yield from super().compose_input_controls()
+
+    def show_files_offered(self) -> None:
+        """Attach's key is offered (`AttachFileAction.available`) only while the bus takes files."""
+        self.refresh_bindings()
+        self.sync_input_controls()
+
     def compose_attached(self) -> ComposeResult:
         files = AttachedFiles()
         files.display = False
@@ -1306,16 +1327,6 @@ class MessagePrompt(MessagePromptComposer, Prompt):
 
     def show_attached(self) -> None:
         self.attached.show(self)
-
-    def capture_composer_draft(self) -> ComposerDraft:
-        return replace(
-            super().capture_composer_draft(),
-            placeholder=self.simple_placeholder or "",
-        )
-
-    def rebind_conversation(self, host: ComposerPoolHost, draft: ComposerDraft) -> None:
-        self.simple_placeholder = draft.placeholder or host.composer_placeholder or None
-        super().rebind_conversation(host, draft)
 
 
 class MailboxPrompt(MessagePrompt):

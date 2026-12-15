@@ -13,9 +13,8 @@ from textual.widget import Widget
 
 from toad.block_navigation import ConversationBlock
 from toad.core.projection import MroProjection
-from toad.native_style import AutoHeight
 from toad.widgets.history_anchor import HistoryWindow
-from toad.widgets.linked_rows import LinkedRows, ReferenceRendering
+from toad.widgets.linked_rows import AutoReferenceRendering, LinkedRows
 from toad.client.transcript_fragments import FragmentPlan
 from toad.widgets.transcript_fragments import TEXTUAL_FRAGMENT_CLASSES, DraftBlocksRenderTask
 from toad.widgets.transcript_lines import (
@@ -50,7 +49,7 @@ class DraftRender(MroProjection[None]):
 DRAFT_RENDER = DraftRender()
 
 
-class CliDraft(AutoHeight, ReferenceRendering, ConversationBlock, LinkedRows, Widget):
+class CliDraft(AutoReferenceRendering, ConversationBlock, LinkedRows, Widget):
     """Core's current CLI answer, drawn with the committed transcript renderer."""
 
 

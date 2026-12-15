@@ -28,9 +28,8 @@ from toad.native_style import (
     AutoWidth,
     ComposedWhenShown,
     EllipsisLine,
-    FlushPanel,
-    InlineRowAction,
     HiddenOverflow,
+    InlineRowAction,
     OneRow,
     PointerCursor,
     ScreenOverlay,
@@ -45,7 +44,7 @@ from toad.tone_paint import TonePaint
 from toad.widget_actions import Activates, DismissibleControl
 from toad.widgets.path_search import LeftInsetPadding
 from toad.widgets.prompt_popup import PaddedOptionRows
-from toad.widgets.selection import ChangingText, InlineSelection
+from toad.widgets.selection import ChangingText, SecondaryInlineSelection
 from ui_theme.scheme import PrimaryColour
 
 
@@ -53,7 +52,6 @@ class ModeSwitcher(
     AutoSpaced,
     DismissibleControl,
     CoreEventReceiver,
-    FlushPanel,
     InlineRowAction,
     StartsHidden,
     AutoWidth,
@@ -104,16 +102,7 @@ class ModeSwitcher(
         self.blur()
 
 
-class SendNow(
-    InlineSelection,
-    Activates,
-    SecondaryText,
-    PointerCursor,
-    Label,
-    can_focus=True,
-):
-
-
+class SendNow(SecondaryInlineSelection, Activates, PointerCursor, Label, can_focus=True):
     def activate(self):
         self.post_message(messages.SendPromptNow())
 

@@ -371,3 +371,15 @@ class FillRow(FillWidth, OneRow):
 
 class AutoSpaced(AutoHeight, SpacedAround):
     """Content-height container with standard outer spacing."""
+
+
+class AutoSpacedBelow(AutoHeight, SpacedBelow):
+    """Content-height widget with one row of bottom margin."""
+
+
+class AutoSidePadding(AutoHeight, SidePadding):
+    """Content-height widget with one cell of horizontal padding."""
+
+
+class MutedAutoHeight(AutoHeight, MutedText):
+    """Content-height widget rendered in muted ink."""

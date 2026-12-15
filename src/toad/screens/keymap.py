@@ -18,7 +18,7 @@ from toad.widgets.checkbox import Checkbox
 from toad.client.keymap_browser import KeymapBrowsing
 from toad.keymap import KeyInvocationId
 from toad.native_style import AutoHeight, FillHeight, FillWidth, ScrollsVertically
-from toad.screens.modal import CenteredScreen, DismissibleScreen, ModalPanel, ShadedScreen
+from toad.screens.modal import CenteredScreen, DismissibleShadedScreen, ModalPanel
 from textual.events import Mount
 
 
@@ -87,8 +87,7 @@ class KeymapReset(ActingButton):
         await self.query_ancestor(KeymapScreen).reset_selected_keys()
 
 
-class KeymapScreen(KeymapBrowsing, ShadedScreen, DismissibleScreen[None]):
-
+class KeymapScreen(KeymapBrowsing, DismissibleShadedScreen[None]):
     def __init__(self, focused: frozenset[KeyInvocationId]) -> None:
         super().__init__()
         self.begin_browsing(self.app, focused)
