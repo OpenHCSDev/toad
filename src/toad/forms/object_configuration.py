@@ -33,7 +33,7 @@ from toad.widgets.acting_button import ActingButton
 from formbridge.forms.value_editing import SelectEditing
 
 
-class SchemeEditor(SelectEditing, SelectEditor, ToadNode, shows=(SchemeName,)):
+class SchemeEditor(SelectEditor, ToadNode, shows=(SchemeName,)):
     """A colour scheme's name, picked from the schemes the running app has (pywal's included)."""
 
     def scheme_names(self) -> Iterable[str]:
