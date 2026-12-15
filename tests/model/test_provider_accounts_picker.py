@@ -237,3 +237,27 @@ def test_picking_account_uses_account_labels_and_hides_unauthenticated() -> None
     empty_names = [choice.name for choice in empty_step.choices(None)]  # type: ignore[arg-type]
     assert empty_names == ["+ Add new account…"]
     assert empty_step._next_account_name("") == DEFAULT_PROVIDER_ACCOUNT
+
+
+def test_picking_account_offers_active_and_switch_account_options() -> None:
+    from agent_comms.execution.provider_account import AccountLabel
+
+    second = ProviderAccount("account-2")
+    cli = CliModels(
+        name="Antigravity",
+        listing=ListedModels(models=()),
+        login=("agy", "acp", "--login"),
+        provider="antigravity",
+        accounts=(DEFAULT_PROVIDER_ACCOUNT, second),
+        account_labels=(
+            AccountLabel(DEFAULT_PROVIDER_ACCOUNT, "one@example.com"),
+            AccountLabel(second, "two@example.com"),
+        ),
+        active_account=DEFAULT_PROVIDER_ACCOUNT,
+        account_setting_path="antigravity.account",
+    )
+    step = PickingAccount(cli)
+    choices = step.choices(None)  # type: ignore[arg-type]
+    by_value = {c.value: c.name for c in choices}
+    assert by_value["use:default"] == "✓ Active: one@example.com"
+    assert by_value["use:account-2"] == "Use account: two@example.com"
