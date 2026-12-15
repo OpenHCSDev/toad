@@ -389,6 +389,11 @@ class AnimatesArrivals:
         if self._arrived and not self.glide_to_end():
             self._arrived = ()
             self._pending_arrival = None
+        return self.gliding
+
+    @property
+    def gliding(self) -> bool:
+        """Observe the current glide without starting a pending arrival."""
         return self.glide is not None
 
     def stop_toolkit_scroll(self) -> None:

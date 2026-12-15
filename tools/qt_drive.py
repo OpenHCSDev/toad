@@ -241,11 +241,13 @@ class Scenario(DeclaredFamily, affix="Scenario"):
 
     async def open_peer(self, peer: ConversationRow) -> None:
         self.app.open_row(peer)
-        # On a phone the sidebar can cover the entire viewport. The first visible
-        # history paint is what mounts the editor.
+        await self.reveal_composer()
+
+    async def reveal_composer(self) -> None:
+        """Uncover the history so its first paint can mount the editor."""
         self.app.hide_sidebar()
-        await until(lambda: self.page is not self.app.workspace_sessions.home
-                    and self.page.findChild(Composer) is not None, "composer")
+        await until(lambda: isinstance(self.page, QtConversation) and self.page.composer is not None,
+                    "composer after revealing history")
 
     def tabs(self) -> list[str]:
         return [self.app.tabs.tabText(index) for index in range(self.app.tabs.count())]
@@ -725,12 +727,13 @@ class QueueScenario(SurroundScenario):
     def report_queue(self, step: str) -> None:
         view = self.page
         composer = view.composer
+        goal = view.goal_bar
         self.report(
             step,
             controls=(composer.delivery_controls.isVisible(), composer.offers_send_now,
                       composer.agent_ready, composer.holds_input),
             summary=composer.submitting.text() if composer.submitting.isVisible() else "",
-            goal=(view.goal_bar.isVisible(), view.goal_bar.header.text()) if view.goal_bar is not None else None,
+            goal=(goal.isVisible(), goal.header.text()) if goal is not None else None,
             rows=view.messages.model_rows.rowCount())
 
     async def send(self, text: str, now: bool = False) -> None:
@@ -1159,7 +1162,7 @@ class TallArrivalScenario(StickyScenario):
                          if f"tall arrival {stamp} line 119" in fragment.clipboard_text), None)
 
         await until(lambda: arrived() is not None, "the tall message's row")
-        await until(lambda: window.glide is None, "no glide left running")
+        await until(lambda: not window.gliding, "no glide left running")
         await asyncio.sleep(0.5)
         rows = window.model_rows.fragments
         head = arrived().message_head(rows)
@@ -1193,7 +1196,7 @@ class EscapeScenario(Scenario):
         self.app.show()
         for step, target in enumerate(("#comms", "scratch-live-pipeline"), start=1):
             await self.open_named(target)
-            await until(lambda: self.page.composer is not None, f"{target} composer")
+            await self.reveal_composer()
             window = self.page.messages
             window.scroll_y = 0
             await until(lambda: window.can_jump_to_latest, f"{target} off the tail", tenths=40)
@@ -1741,8 +1744,7 @@ class ShippedScenario(ActsInOpenConversations, ParticipantSteps):
     async def open(self, row, label: str) -> None:
         """Reveal the history: the first visible paint mounts its composer on Android."""
         await super().open(row, label)
-        self.app.hide_sidebar()
-        await until(lambda: self.page.composer is not None, f"{label}: composer after revealing history")
+        await self.reveal_composer()
 
     def __init__(self, app: QtToadApp, out: Path) -> None:
         super().__init__(app, out)
@@ -1831,8 +1833,7 @@ class ShippedScenario(ActsInOpenConversations, ParticipantSteps):
                 await asyncio.sleep(0.3)
                 # A tab left and come back to has given its composer back to the workspace pool
                 # (`release_pooled_composer`); touching its placeholder mounts it, as a finger does.
-                if page.composer is None:
-                    page.mount_composer()
+                page.mount_composer()
                 page.composer.editor.setPlainText("drafted by the shipped run")
                 target = current_targets()[where]
                 target.setFocus()
@@ -2101,7 +2102,7 @@ class AgentSessionScenario(Scenario):
         await until(lambda: isinstance(self.page, QtAcpSessionView), "agent session tab")
         view = self.page
         await until(lambda: view.agent_binding.ready, "agent ready", tenths=600)
-        await until(lambda: view.composer is not None, "composer")
+        await self.reveal_composer()
         self.report("1-agent-ready", agent=view.agent_binding.get_info(),
                     identity=view.identity_line.text())
         await self.type(script(*FULL_TURN))
@@ -3080,12 +3081,12 @@ class ArrivalScenario(Scenario):
             reading = (self.label(window.model_rows.fragments[top_row]), window.row_rect(top_row).top())
         # Every frame the history paints, with where it was and whether a glide moved it: the
         # motion a reader sees is these frames, not the clock's ticks.
-        painted: list[tuple[float, float, bool]] = []
+        painted: list[tuple[float, float, bool, float]] = []
 
         class PaintedFrames(QObject):
             def eventFilter(self, watched, event):  # noqa: N802 - Qt virtual method name
                 if event.type() == QEvent.Type.Paint:
-                    painted.append((time.perf_counter(), float(window.scroll_y), window.glide is not None,
+                    painted.append((time.perf_counter(), float(window.scroll_y), window.gliding,
                                     sum(r.width() * r.height() for r in event.region())
                                     / max(1, watched.width() * watched.height())))
                 return False
@@ -3364,14 +3365,14 @@ class IdleScenario(Scenario):
         spans: dict[int, object] = {}
         original = ConversationRow.repaint
 
-        def counted(row) -> None:
-            span = row.wave_span()
+        def counted(self) -> None:
+            span = self.wave_span()
             waves["frames"] += 1
-            waves["rows"].add(id(row))
-            if spans.get(id(row)) != span:
+            waves["rows"].add(id(self))
+            if spans.get(id(self)) != span:
                 waves["moved"] += 1
-                spans[id(row)] = span
-            original(row)
+                spans[id(self)] = span
+            original(self)
         ConversationRow.repaint = counted
         self.waves = waves
         await self.listed()
@@ -4352,7 +4353,7 @@ class HistoryScrollBackScenario(Scenario):
             while time.perf_counter() - released < 2.0:
                 if moved is None and window.scroll_y != before:
                     moved = time.perf_counter()
-                if moved is not None and window.head_reveal is None:
+                if moved is not None and window.head_reveal_travel() is None:
                     break
                 await asyncio.sleep(0.002)
             row = model_rows.row_of(head.key)
@@ -4376,7 +4377,7 @@ class HistoryScrollBackScenario(Scenario):
         at_tap = window.scroll_y
         await asyncio.sleep(0.6)
         results.write(f"tap during fling: flinging={flinging} moved_after_tap_px={abs(window.scroll_y - at_tap):.0f} "
-                      f"revealed={window.head_reveal is not None}\n")
+                      f"revealed={window.head_reveal_travel() is not None}\n")
         # (3) a slow drag that starts on a row.
         await self.settled(viewport)
         before = window.scroll_y
@@ -4389,7 +4390,7 @@ class HistoryScrollBackScenario(Scenario):
         touch(QTest.touchEvent(handle, finger).release(0, at(end)))
         await self.settled(viewport)
         results.write(f"drag from a row: finger_px={end.y() - start.y()} rows_moved_px={before - window.scroll_y:.0f} "
-                      f"revealed={window.head_reveal is not None}\n")
+                      f"revealed={window.head_reveal_travel() is not None}\n")
 
 
 class SettingsLiveScenario(Scenario):

@@ -75,9 +75,6 @@ class LinkContext:
             return []
         has_at = "@" in text
         has_path_sep = "." in text or "/" in text
-        has_targets = bool(self.references.targets)
-        if not (has_at or has_path_sep or has_targets):
-            return []
         candidates = []
         # The composer and ACP builder own the @file grammar. Preserve the
         # complete quoted spelling, including spaces, when linking it here.
@@ -96,7 +93,7 @@ class LinkContext:
                 )
                 if tokens:
                     candidates.append((match.start(), match.end(), tokens))
-        if has_targets and not text.isspace():
+        if not text.isspace():
             for match in self.references.find(text):
                 content = Token("text", "", 0, content=text[match.start : match.end])
                 tokens = OpenReference(match.reference).inline_tokens(content)
@@ -137,7 +134,7 @@ class LinkContext:
             tokens = ProjectLink.file_spelling(self.root, text).inline_tokens(Token("text", "", 0, content=text))
             if tokens:
                 return [(0, length, tokens)]
-        if self.references.targets and not text.isspace():
+        if not text.isspace():
             reference = self.references.match_whole(text)
             if reference is not None:
                 if has_path_sep or (has_at and prompt_match is None):

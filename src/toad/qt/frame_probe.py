@@ -388,21 +388,21 @@ class TimedHandles:
         ui_thread = threading.get_ident()
         run = asyncio.Handle._run
 
-        def timed_run(handle: asyncio.Handle) -> None:
+        def timed_run(self: asyncio.Handle) -> None:
             # Only time handles on the GUI thread where the probe lives; background
             # asyncio loops (such as the remote observation peer) otherwise pollute
             # `loop` timings and mutate `probe.callbacks` concurrently without a lock.
             if threading.get_ident() != ui_thread:
-                run(handle)
+                run(self)
                 return
             started = time.perf_counter()
             try:
-                run(handle)
+                run(self)
             finally:
                 took = (time.perf_counter() - started) * 1000.0
-                probe.ran(cls.runs(handle), took)
+                probe.ran(cls.runs(self), took)
                 if took > probe.SLOW_MS:
-                    probe.slow(took, cls.describe(handle))
+                    probe.slow(took, cls.describe(self))
 
         asyncio.Handle._run = timed_run  # type: ignore[method-assign]
 

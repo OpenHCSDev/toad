@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from functools import partial
 from pathlib import Path
 import platform
 import shlex
@@ -64,11 +65,11 @@ class UncheckedDBusDesktop(DBusDesktop):
             owned = activatable = False
         if owned or activatable:
             return DBusDesktop()
-        app.call_from_thread(
+        app.schedule_ui(partial(
             app.notify,
             "Desktop notifications are off for this session: no notification daemon is running.",
             severity="warning",
-        )
+        ))
         return AbsentDesktop()
 
 
