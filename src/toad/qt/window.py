@@ -302,7 +302,7 @@ class ConversationView(WireView, QtConversation, ConversationViewNavigation, Ses
         # a tab during a disconnect never crashes `__init__` and reconnects seamlessly.
         wire = WireSource(
             Path(entry.key.root), self.conversation, entry.project, entry.viewer,
-            self.read_configuration_state.fields.ui.message_style(),
+            self.message_history.configured_message_style(),
             access=app.coordination_access, fragments=QtWireFragment)
         self.queue_source = wire
         self.message_history.initialize_source(wire)
@@ -858,7 +858,7 @@ class QtToadApp(
         FingerPress.install(QApplication.instance()).watch(self.windowHandle())
         self.windowHandle().safeAreaMarginsChanged.connect(self.fit_safe_area)
         self._safe_area_resync_pending = False
-        self._ime_watcher = self._watch_android_ime_inset()
+        self._watch_android_ime_inset()
         input_method = QGuiApplication.inputMethod()
         input_method.visibleChanged.connect(
             self._schedule_safe_area_resync, Qt.ConnectionType.QueuedConnection
@@ -910,19 +910,18 @@ class QtToadApp(
     """Logical-pixel jump above the resting bottom safe-area inset that marks an open soft
     keyboard (system gesture/3-button bars sit at 0-56 dp; touch keyboards are 250-350 dp)."""
 
-    def _watch_android_ime_inset(self) -> QFileSystemWatcher | None:
+    def _watch_android_ime_inset(self) -> None:
         """Watch `TOAD_IME_INSET_FILE` so dismissing the Android keyboard via Back always
         resyncs safe-area margins even when Qt's `QtWindow` deduplicates an unchanged
         resting `safeAreaMarginsChanged` signal."""
         inset_path = os.environ.get("TOAD_IME_INSET_FILE")
         if not inset_path or not Path(inset_path).exists():
-            return None
-        watcher = QFileSystemWatcher([inset_path], self)
-        watcher.fileChanged.connect(self._on_ime_inset_file_changed)
-        return watcher
+            return
+        self._ime_watcher = QFileSystemWatcher([inset_path], self)
+        self._ime_watcher.fileChanged.connect(self._on_ime_inset_file_changed)
 
     def _on_ime_inset_file_changed(self, path: str) -> None:
-        if self._ime_watcher is not None and path not in self._ime_watcher.files() and Path(path).exists():
+        if path not in self._ime_watcher.files() and Path(path).exists():
             self._ime_watcher.addPath(path)
         self._schedule_safe_area_resync()
 
@@ -971,19 +970,13 @@ class QtToadApp(
         docked chrome (bottom navigation bar and collapsed bottom sidebar toggle strips)
         hides so the composer sits flush above the keyboard."""
         ime_bottom = self._android_ime_bottom_dp()
-        if ime_bottom is not None:
-            if ime_bottom > 0 and ime_bottom > margins.bottom():
-                margins = QMargins(margins.left(), margins.top(), margins.right(), ime_bottom)
-            elif (
-                ime_bottom == 0
-                and self._rest_bottom_margin is not None
-                and margins.bottom() > self._rest_bottom_margin
-            ):
-                margins = QMargins(
-                    margins.left(), margins.top(), margins.right(), self._rest_bottom_margin
-                )
-        self.setContentsMargins(margins)
         bottom = margins.bottom()
+        if ime_bottom is not None:
+            if ime_bottom > 0:
+                bottom = max(bottom, ime_bottom)
+            elif self._rest_bottom_margin is not None:
+                bottom = min(bottom, self._rest_bottom_margin)
+        self.setContentsMargins(margins.left(), margins.top(), margins.right(), bottom)
         if self._rest_bottom_margin is None or (
             (ime_bottom is None or ime_bottom == 0) and bottom < self._rest_bottom_margin
         ):

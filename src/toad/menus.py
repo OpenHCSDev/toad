@@ -5,19 +5,21 @@ from __future__ import annotations
 import inspect
 from abc import abstractmethod
 from dataclasses import dataclass
+from functools import partial
 from typing import ClassVar
 
 
 from formbridge.key_declarations import KeyDeclarationType, KeyInvocation
 
 from metaclass_registry.declared_family import DeclaredFamily
+from toad.client.composer_pool import ComposerPoolHost
 from toad.client.line_blocks import LineLink
 from toad.flash_host import FlashHost
 from toad.message_rows import MessageRow
 from toad.client.application_actions import KeyFamilyMeta
 
 
-class MenuConversation(FlashHost):
+class MenuConversation(FlashHost, ComposerPoolHost):
     """What a block-menu command may ask of the conversation it was opened in. Copying is one
     sequence in both frontends: the held block's text, where it goes, and the flash that
     says so; a frontend answers which block is held and how its prompt takes text."""
@@ -45,9 +47,12 @@ class MenuConversation(FlashHost):
     def block_prompt_text(self) -> str:
         """The text the held block gives the prompt; "" when no block is held."""
 
-    @abstractmethod
     def append_to_prompt(self, text: str) -> None:
-        """Put `text` in the prompt and the reader's cursor there."""
+        self.edit_composer(partial(self.type_in_composer, text))
+
+    @abstractmethod
+    def type_in_composer(self, text: str, composer) -> None:
+        """Insert text at the cursor and focus this editor."""
 
     @abstractmethod
     def export_block_to_svg(self) -> None: ...

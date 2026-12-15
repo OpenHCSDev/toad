@@ -27,6 +27,10 @@ class QtViewSettings(LayoutFollower, Column):
     read_configuration_state: SourcedState
     _applied_layout_key: tuple | None = None
 
+    @property
+    def settings(self):
+        return self.read_configuration_state.fields
+
     def settings_widgets(self, widget_type):
         return capability_widgets(self, widget_type)
 
@@ -34,7 +38,7 @@ class QtViewSettings(LayoutFollower, Column):
         """The conversation takes the column's width (all of it with the column off), set
         where the column alignment puts it; the transcript's scrollbar takes the setting's
         cells beside the text, and draws its `overlay` cells over the text while it moves."""
-        ui = self.read_configuration_state.fields.ui
+        ui = self.settings.ui
         cell = self.fontMetrics().averageCharWidth()
         width = self.width()
         cells = self.column_cells(ui)
@@ -73,7 +77,7 @@ class QtViewSettings(LayoutFollower, Column):
         width = self.width()
         cell = self.fontMetrics().averageCharWidth()
         applied = self._applied_layout_key
-        if applied is None or applied[0] != width or applied[1] != cell:
+        if applied is None or applied[:2] != (width, cell):
             self.apply_layout_preferences()
             self.messages.apply_buffer_viewports()
 

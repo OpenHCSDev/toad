@@ -22,6 +22,7 @@ from agent_comms.execution.acp_extension import (
 from metaclass_registry.mro_dispatch import handles
 
 from toad.acp.attachment_presentation import QueuePresentation
+from toad.client.composer_pool import ComposerPoolHost
 from toad.client.db import DB
 from toad.client.subscribers import CoreObserverDispatch
 from toad.core import events as core_events
@@ -29,7 +30,7 @@ from toad.core.configuration_events import ChangeConfiguration, ChangeModel
 from toad.core.link_context_changed import Publication
 
 
-class ConversationCommsHandlers(CoreObserverDispatch):
+class ConversationCommsHandlers(CoreObserverDispatch, ComposerPoolHost):
     """Handles Core `CommsUpdated` events and session-scoped update filtering for every
     frontend's conversation view. Each frontend supplies only its presentation hooks."""
 
@@ -90,10 +91,6 @@ class ConversationCommsHandlers(CoreObserverDispatch):
     @abstractmethod
     async def present_started_user_input(self, started: InputStartedUpdate) -> None:
         """Draw a started native user input carrying its `StartedInputClaim`."""
-
-    @abstractmethod
-    def restore_composer_draft(self, text: str) -> None:
-        """Return failed-request draft text to this view's composer."""
 
     @abstractmethod
     def coordination_synced(self) -> None:
@@ -171,6 +168,7 @@ class ConversationCommsHandlers(CoreObserverDispatch):
         self.arm_thread_read()
         self.refresh_thread_status()
         self.coordination_synced()
+        self.submissions_changed()
 
     @handles(PromptCancelledUpdate)
     async def on_prompt_cancelled(

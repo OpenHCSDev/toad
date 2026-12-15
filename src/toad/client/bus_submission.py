@@ -64,19 +64,20 @@ class SubmissionView(ComposerPoolHost, TakesInputContract):
     def unknown_notice(description: str) -> str:
         return f"Send outcome unknown: {description}. Check this conversation before resending."
 
-    @abstractmethod
-    def show_send_failure(self, text: str) -> None:
-        """Say why a send came back, where this view says what went wrong."""
-
     def delivery_refused(self, description: str, draft: SubmittedText) -> None:
         """Nothing left this machine, or Core refused it: the draft comes back with why."""
-        self.on_composer("draft", lambda composer: composer.restore(draft))
-        self.show_send_failure(self.refusal_notice(description))
+        self.return_draft(draft, self.refusal_notice(description))
 
     def delivery_unknown(self, description: str, draft: SubmittedText) -> None:
         """The request may have reached Core; the draft comes back with a warning."""
-        self.on_composer("draft", lambda composer: composer.restore(draft))
-        self.show_send_failure(self.unknown_notice(description))
+        self.return_draft(draft, self.unknown_notice(description))
+
+    def return_draft(self, draft: SubmittedText, notice: str) -> None:
+        def restore(composer: PromptComposer) -> None:
+            composer.restore(draft)
+            composer.show_failure(notice)
+
+        self.edit_composer(restore)
 
     def can_refresh_composer(self) -> bool:
         """Whether this view is attached and ready to draw compose access."""
@@ -106,10 +107,6 @@ class SubmissionView(ComposerPoolHost, TakesInputContract):
     def run_submission(self, send: Callable[[], Awaitable[None]]) -> object:
         """Run one request's send as the view's background work; its failure reaches the
         native failure owner."""
-
-    def submissions_changed(self) -> None:
-        """The pending sends changed: the composer redraws what is submitting."""
-        self.on_composer("queue", lambda composer: composer.sync_queue())
 
     def take_input(self, event: UserInputSubmitted) -> None:
         self.run_worker(self.submissions.received(event), group="submit", exclusive=False)

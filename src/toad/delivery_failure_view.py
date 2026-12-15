@@ -61,9 +61,6 @@ class DeliveryFailureView(ComposerStatus, SubmissionView, ToadNode, Widget):
     def can_refresh_composer(self) -> bool:
         return self.is_attached
 
-    def restore_composer_draft(self, text: str) -> None:
-        self.on_composer("draft", lambda prompt: prompt.restore_draft(text))
-
     def show_send_failure(self, text: str) -> None:
         self.feedback.flash(text, style="error")
 

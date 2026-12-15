@@ -52,7 +52,9 @@ def main(arguments: list[str]) -> int:
             print("error: the Qt agent session drive did not finish in 300 s", file=sys.stderr)
             return 1
     shown = "\n".join(line for line in done.stdout.splitlines() if "propagateSizeHints" not in line)
-    if done.returncode != 0 or "3-turn-over" not in shown or "busy=False" not in shown:
+    finished = any(line.startswith("3-turn-over:") and "busy=False" in line for line in shown.splitlines())
+    failed = done.returncode != 0 or "Traceback (most recent call last):" in done.stderr
+    if failed or not finished:
         print(f"error: the Qt agent session failed on a scratch bus (exit {done.returncode})", file=sys.stderr)
         print(shown[-3000:], file=sys.stderr)
         print("\n".join(done.stderr.splitlines()[-25:]), file=sys.stderr)

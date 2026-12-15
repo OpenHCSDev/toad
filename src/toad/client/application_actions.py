@@ -291,7 +291,17 @@ class ViewMenu(MenuBranch):
     branch_title = "View"
 
 
-class BusMenu(MenuBranch):
+class OpensWindow:
+    """Actions that open a window over the app, including each offered transfer."""
+
+    @classmethod
+    def window_commands(cls, app) -> Iterator[tuple[ApplicationAction, str]]:
+        for command, label in ApplicationAction.menu(app):
+            if isinstance(command, cls):
+                yield command, label
+
+
+class BusMenu(OpensWindow, MenuBranch):
     branch_title = "Bus"
 
 
@@ -361,6 +371,12 @@ class ApplicationAction(DeclaredAction, InMenu, affix="Action"):
 
     binding_prefix = "app."
     priority = True
+
+    async def apply_and_wait(self, app) -> None:
+        """Finish the chosen action before the caller inspects its result."""
+        result = self.apply(app)
+        if inspect.isawaitable(result):
+            await result
 
     def description(self) -> str:
         return type(self).summary()
@@ -544,7 +560,7 @@ class CommsServersAction(BusMenu, ApplicationAction, declared_name="comms_server
         await app.open_comms_servers()
 
 
-class TransferMenuAction(ApplicationAction, MenuBranch):
+class TransferMenuAction(OpensWindow, ApplicationAction, MenuBranch):
     """Export wire history or import a thread through Core."""
 
     def __init__(self, kind: type[Transfer]) -> None:
@@ -572,7 +588,7 @@ class TransferMenuAction(ApplicationAction, MenuBranch):
     branch_title = "Import / Export"
 
 
-class CommandPaletteAction(InApplicationMenu, OmittedFromPalette, ApplicationAction, declared_name="open_command_palette"):
+class CommandPaletteAction(InApplicationMenu, OmittedFromPalette, OpensWindow, ApplicationAction, declared_name="open_command_palette"):
     """Search and run any command or jump to a thread or channel."""
 
     title = "Command palette"
@@ -582,7 +598,7 @@ class CommandPaletteAction(InApplicationMenu, OmittedFromPalette, ApplicationAct
         await app.open_command_palette()
 
 
-class SearchMessagesAction(NavigateMenu, ApplicationAction):
+class SearchMessagesAction(NavigateMenu, OpensWindow, ApplicationAction):
     """Search full-text history across channels and direct messages."""
 
     title = "Search messages"
@@ -675,7 +691,7 @@ class OpenInFilesAction(OpenCheckoutAction):
         return [exe, str(target)], None, f"Opened {target} in file manager"
 
 
-class SettingsAction(InApplicationMenu, ApplicationAction):
+class SettingsAction(InApplicationMenu, OpensWindow, ApplicationAction):
     """Edit persistent application preferences."""
 
     keys = {TextEntryMode: ("ctrl+comma",)}
@@ -684,7 +700,7 @@ class SettingsAction(InApplicationMenu, ApplicationAction):
         await app.edit_settings()
 
 
-class KeymapAction(InApplicationMenu, ApplicationAction):
+class KeymapAction(InApplicationMenu, OpensWindow, ApplicationAction):
     """Browse keyboard shortcuts and change their keys for each editing mode."""
 
     keys = {TextEntryMode: ("f1",)}
