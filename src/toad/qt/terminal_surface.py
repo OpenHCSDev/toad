@@ -180,7 +180,3 @@ class QtTerminalPanel(ThreadSidebarPanelBody, TerminalPanelView, QWidget):
 
     def present_terminal_header(self, text: str) -> None:
         self.header_label.setText(text)
-
-    def present_execution(self, damage: TerminalDamage) -> None:
-        self.screen_view.set_state(self._state)
-        self.screen_view.project_state(damage)

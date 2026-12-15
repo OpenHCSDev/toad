@@ -1,6 +1,8 @@
 """Native provider login uses Core's verified invocation and the existing PTY owner."""
 from __future__ import annotations
 
+from typing import Any
+
 import asyncio
 from abc import abstractmethod
 from collections.abc import Mapping
@@ -137,11 +139,9 @@ class RemoteProviderLoginOutput(TerminalOutput, MroDispatch):
         if task.cancelled() and not self._ready.done():
             self._ready.cancel()
 
-    async def start(self) -> None:
-        self.state.bind_stdin(self.write_stdin)
-        self.state.show_cursor = True
+    def begin_transport(self) -> asyncio.Future[Any]:
         _ = self._task
-        await asyncio.shield(self._ready)
+        return self._ready
 
     async def _read(self) -> TerminalCompletion:
         try:
@@ -175,17 +175,14 @@ class RemoteProviderLoginOutput(TerminalOutput, MroDispatch):
         await self._io.create_task(self.session.write(value))
         return len(value.encode("utf-8"))
 
-    def update_size(self, width: int, height: int) -> None:
-        self.state.update_size(width, height)
+    def resize_transport(self, width: int, height: int) -> None:
         if self._ready.done() and not self._task.done():
             self._io.create_task(self.session.resize(LoginGeometry(width, height)))
-        self.project(ansi.WholeTerminal())
 
     async def wait(self) -> TerminalCompletion:
         return await asyncio.shield(self._task)
 
-    async def close(self) -> None:
-        self.close_subscriptions()
+    async def close_transport(self) -> None:
         await join_retirement(asyncio.create_task(self._retire()))
 
     async def _retire(self) -> None:

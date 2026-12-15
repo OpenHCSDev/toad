@@ -63,11 +63,35 @@ class Gesture:
 
     def handle_qt_release(self, event, owner) -> None:
         """Advance a Qt grip pointer release when this gesture holds the pointer."""
+
+    def handle_textual_release(self, event, owner) -> None:
+        """Finish a Textual captured drag release when this gesture holds the pointer."""
+
+    def mouseMoveEvent(self, event, owner) -> None:
+        pass
+
+    def on_mouse_move(self, event, owner) -> None:
+        pass
+
+    def release_app_filter_if_unheld(self, owner) -> None:
+        """Clear FingerPress's application event filter when this gesture does not hold the pointer."""
+
+
+class UnheldGesture(Gesture):
+    """A gesture that does not hold the application event filter."""
+
+    def release_app_filter_if_unheld(self, owner) -> None:
+        owner._set_app_filter(False)
+
+
+class ActiveGesture(Gesture):
+    """A pointer gesture that currently holds the pointer and advances on move/release."""
+
+    def handle_qt_release(self, event, owner) -> None:
         event.accept()
         owner._gesture = self.released(owner, owner._position(event))
 
     def handle_textual_release(self, event, owner) -> None:
-        """Finish a Textual captured drag release when this gesture holds the pointer."""
         event.stop()
         owner._gesture = self.released(owner, owner._position(event))
         owner.release_mouse()
@@ -80,29 +104,13 @@ class Gesture:
         event.stop()
         owner._gesture = self.moved(owner, owner._position(event))
 
-    def release_app_filter_if_unheld(self, owner) -> None:
-        """Clear FingerPress's application event filter when this gesture does not hold the pointer."""
-        owner._set_app_filter(False)
 
-
-class NoGesture(Gesture):
+class NoGesture(UnheldGesture):
     holds_pointer = False
-
-    def handle_qt_release(self, event, owner) -> None:
-        pass
-
-    def handle_textual_release(self, event, owner) -> None:
-        pass
-
-    def mouseMoveEvent(self, event, owner) -> None:
-        pass
-
-    def on_mouse_move(self, event, owner) -> None:
-        pass
 
 
 @dataclass(frozen=True)
-class PressedGesture(Gesture):
+class PressedGesture(UnheldGesture, ActiveGesture):
     start: Offset
 
     def moved(self, control: GestureControl, position: Offset) -> Gesture:
@@ -120,7 +128,7 @@ class PressedGesture(Gesture):
         return HELD if control.held() else UNANSWERED_HOLD
 
 
-class HeldGesture(Gesture):
+class HeldGesture(ActiveGesture):
     """A hold its control answered: the rest of the press is the answer's, so its moves and
     release reach nothing else, and letting go is not a click."""
 
@@ -129,16 +137,13 @@ class HeldGesture(Gesture):
     def capture_app_filter_if_held(self, owner) -> None:
         owner._set_app_filter(True)
 
-    def release_app_filter_if_unheld(self, owner) -> None:
-        pass
 
-
-class UnansweredHold(Gesture):
+class UnansweredHold(UnheldGesture, ActiveGesture):
     """A hold its control had no answer for: the press goes on as the widget under it takes
     it, and letting go is not a click."""
 
 
-class DraggingGesture(Gesture):
+class DraggingGesture(UnheldGesture, ActiveGesture):
     def moved(self, control: GestureControl, position: Offset) -> Gesture:
         control.drag_to(position)
         return self

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import asyncio
 import os
 import shlex
@@ -325,21 +327,39 @@ class TerminalOutput(SurfaceSubscriptions):
     async def write_stdin(self, text: str | bytes, hide_echo: bool = False):
         """Send terminal input through its original transport."""
 
-    @abstractmethod
     async def start(self) -> None:
         """Attach to the original terminal operation."""
+        ready = self.begin_transport()
+        self.state.bind_stdin(self.write_stdin)
+        self.state.show_cursor = True
+        await asyncio.shield(ready)
+
+    @abstractmethod
+    def begin_transport(self) -> asyncio.Future[Any]:
+        """Start or ensure the underlying transport and return its readiness future."""
 
     @abstractmethod
     async def wait(self) -> TerminalCompletion:
         """Read the original child outcome after output and pending I/O finish."""
 
-    @abstractmethod
     async def close(self) -> None:
         """Retire this attachment and its accepted I/O."""
+        self.close_subscriptions()
+        await self.close_transport()
 
     @abstractmethod
+    async def close_transport(self) -> None:
+        """Retire the underlying transport after subscriptions close."""
+
     def update_size(self, width: int, height: int) -> None:
         """Resize the original terminal and its ANSI projection."""
+        self.state.update_size(width, height)
+        self.resize_transport(width, height)
+        self.project(ansi.WholeTerminal())
+
+    @abstractmethod
+    def resize_transport(self, width: int, height: int) -> None:
+        """Propagate a terminal resize to the underlying transport."""
 
     def attach(self, terminal):
         terminal.set_state(self.state)
@@ -412,24 +432,19 @@ class TerminalExecution(TerminalOutput):
         output, truncated = self.get_output()
         return ToolState(output, truncated, self.operation.outcome())
 
-    def update_size(self, width: int, height: int):
-        self.state.update_size(width, height)
+    def resize_transport(self, width: int, height: int) -> None:
         self.operation.resize(width, height)
-        self.project(ansi.WholeTerminal())
 
-    async def close(self):
-        self.close_subscriptions()
+    async def close_transport(self) -> None:
         # Active acquisition already revokes another start. Only a never-started
         # operation needs retirement; retain the SAME active task while joining.
         self.operation = self.operation.retire()
         await self.operation.close()
 
-    async def start(self):
+    def begin_transport(self) -> asyncio.Future[Any]:
         operation = self.operation.start(self)
         self.operation = operation
-        self.state.bind_stdin(self.write_stdin)
-        self.state.show_cursor = True
-        await asyncio.shield(operation.ready)
+        return operation.ready
 
     async def wait(self) -> TerminalCompletion:
         return await self.operation.wait()
