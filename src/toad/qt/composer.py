@@ -914,10 +914,10 @@ class DraftComposer(InputBox, MentionEditor, DismissibleContract, QWidget, metac
             f"QPlainTextEdit {{ background: transparent; border: none;"
             f" color: {fg}; placeholder-text-color: {placeholder}; }}",
         )
-        palette = self.editor.palette()
-        palette.setColor(QPalette.ColorRole.Text, QColor(fg))
-        palette.setColor(QPalette.ColorRole.PlaceholderText, QColor(placeholder))
-        self.editor.setPalette(palette)
+        self.renderer.apply_palette(
+            self.editor,
+            {QPalette.ColorRole.Text: fg, QPalette.ColorRole.PlaceholderText: placeholder},
+        )
         self.renderer.apply_sheet(
             self.offers,
             self.app.theme.color_scheme.styles.generate_list_widget_style(),

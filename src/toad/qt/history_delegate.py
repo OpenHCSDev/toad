@@ -382,18 +382,23 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         prepared = self.prepared_look(key)
         if prepared is None:
             return 0, 0
-        top = 0
+        top: float = 0.0
         for index, html in enumerate(prepared.leading):
             if index == decided and index < len(blocks) - 1:
                 return index, 0
-            block_key = blocks[index].standalone_cache_key(
-                key, index, lambda header: self.header_key(header, font, width)
-            )
-            height = self.measured_height(block_key, font, width, HtmlRow(html))
+            height = self._leading_block_height(blocks, key, index, html, font, width)
             if y < top + height or index == len(blocks) - 1:
                 return index, max(0, int((y - top) // line))
             top += height
         return 0, 0
+
+    def _leading_block_height(
+        self, blocks, key, index: int, html: str, font: QFont, width: int
+    ) -> float:
+        block_key = blocks[index].standalone_cache_key(
+            key, index, lambda header: self.header_key(header, font, width)
+        )
+        return self.measured_height(block_key, font, width, HtmlRow(html))
 
     def header_pin_threshold(self, fragment: HistoryFragment, font: QFont, width: int) -> float | None:
         """Minimum pixel offset `y` inside `fragment` at which its sticky header pins:
@@ -414,12 +419,10 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         if prepared is None:
             return None
         blocks = fragment.line_blocks
-        top = 0.0
-        for index in range(min(decided - 1, len(prepared.leading))):
-            block_key = blocks[index].standalone_cache_key(
-                key, index, lambda header: self.header_key(header, font, width)
-            )
-            top += self.measured_height(block_key, font, width, HtmlRow(prepared.leading[index]))
+        top = sum(
+            self._leading_block_height(blocks, key, index, prepared.leading[index], font, width)
+            for index in range(min(decided - 1, len(prepared.leading)))
+        )
         threshold = top + 1.0
         if len(self._pin_threshold_cache) > self.MAX_PREPARED_ROWS:
             self._pin_threshold_cache.clear()

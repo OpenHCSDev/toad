@@ -26,6 +26,7 @@ from weakref import WeakSet
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (
+    QPalette,
     QColor,
     QDesktopServices,
     QFont,
@@ -1078,10 +1079,9 @@ class QtHistoryWindow(
         `QWidgetPrivate::isOpaque()` stays True across theme switches."""
         bg = QColor(BackgroundColour.rgb(self.rows.renderer.scheme).hex)
         for widget in (self, self._viewport):
-            palette = widget.palette()
-            palette.setColor(palette.ColorRole.Window, bg)
-            palette.setColor(palette.ColorRole.Base, bg)
-            widget.setPalette(palette)
+            QtLineRenderer.apply_palette(
+                widget, {QPalette.ColorRole.Window: bg, QPalette.ColorRole.Base: bg}
+            )
 
     def restyle_rows(self) -> None:
         if not self.widget_gone:

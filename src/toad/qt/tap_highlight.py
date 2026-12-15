@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from PySide6.QtCore import QRectF
@@ -31,23 +32,43 @@ def _inverted_char_format(bg: QColor, fg: QColor, existing: QTextCharFormat) -> 
     return fmt
 
 
-def _href_selections(document: QTextDocument, href: str, bg: QColor, fg: QColor) -> list[QAbstractTextDocumentLayout.Selection]:
-    """Build `PaintContext.selections` covering every character run in `document` with `anchorHref() == href`."""
-    selections: list[QAbstractTextDocumentLayout.Selection] = []
-    block = document.begin()
-    while block.isValid():
-        it = block.begin()
-        while not it.atEnd():
-            frag = it.fragment()
-            if frag.isValid() and frag.charFormat().anchorHref() == href:
+def _append_block_selections(
+    selections: list[QAbstractTextDocumentLayout.Selection],
+    document: QTextDocument,
+    block,
+    format_for: Callable[[QTextCharFormat], QTextCharFormat],
+    *,
+    matches: Callable[[QTextCharFormat, int], bool] = lambda _fmt, length: length > 0,
+) -> None:
+    """Append inverted `Selection` spans for matching fragments in ``block``."""
+    it = block.begin()
+    while not it.atEnd():
+        frag = it.fragment()
+        if frag.isValid():
+            fmt = frag.charFormat()
+            if matches(fmt, frag.length()):
                 cursor = QTextCursor(document)
                 cursor.setPosition(frag.position())
                 cursor.setPosition(frag.position() + frag.length(), QTextCursor.MoveMode.KeepAnchor)
                 sel = QAbstractTextDocumentLayout.Selection()
                 sel.cursor = cursor
-                sel.format = _inverted_char_format(bg, fg, frag.charFormat())
+                sel.format = format_for(fmt)
                 selections.append(sel)
-            it += 1
+        it += 1
+
+
+def _href_selections(document: QTextDocument, href: str, bg: QColor, fg: QColor) -> list[QAbstractTextDocumentLayout.Selection]:
+    """Build `PaintContext.selections` covering every character run in `document` with `anchorHref() == href`."""
+    selections: list[QAbstractTextDocumentLayout.Selection] = []
+    block = document.begin()
+    while block.isValid():
+        _append_block_selections(
+            selections,
+            document,
+            block,
+            lambda fmt: _inverted_char_format(bg, fg, fmt),
+            matches=lambda fmt, _length: fmt.anchorHref() == href,
+        )
         block = block.next()
     return selections
 
@@ -97,22 +118,14 @@ def _header_selections(
             cell = table.cellAt(0, 1)
             block = cell.firstCursorPosition().block()
             last = cell.lastCursorPosition().block()
+            def _with_ink(existing: QTextCharFormat, fill: QColor = ink) -> QTextCharFormat:
+                fmt = QTextCharFormat(existing)
+                fmt.setForeground(bg)
+                fmt.setBackground(fill)
+                return fmt
+
             while block.isValid():
-                it = block.begin()
-                while not it.atEnd():
-                    frag = it.fragment()
-                    if frag.isValid() and frag.length() > 0:
-                        cursor = QTextCursor(document)
-                        cursor.setPosition(frag.position())
-                        cursor.setPosition(frag.position() + frag.length(), QTextCursor.MoveMode.KeepAnchor)
-                        sel = QAbstractTextDocumentLayout.Selection()
-                        sel.cursor = cursor
-                        fmt = QTextCharFormat(frag.charFormat())
-                        fmt.setForeground(bg)
-                        fmt.setBackground(ink)
-                        sel.format = fmt
-                        selections.append(sel)
-                    it += 1
+                _append_block_selections(selections, document, block, _with_ink)
                 if block == last:
                     break
                 block = block.next()
@@ -121,18 +134,9 @@ def _header_selections(
     while block.isValid() and not block.text().strip():
         block = block.next()
     if block.isValid():
-        it = block.begin()
-        while not it.atEnd():
-            frag = it.fragment()
-            if frag.isValid() and frag.length() > 0:
-                cursor = QTextCursor(document)
-                cursor.setPosition(frag.position())
-                cursor.setPosition(frag.position() + frag.length(), QTextCursor.MoveMode.KeepAnchor)
-                sel = QAbstractTextDocumentLayout.Selection()
-                sel.cursor = cursor
-                sel.format = _inverted_char_format(bg, fg, frag.charFormat())
-                selections.append(sel)
-            it += 1
+        _append_block_selections(
+            selections, document, block, lambda fmt: _inverted_char_format(bg, fg, fmt)
+        )
     return selections
 
 

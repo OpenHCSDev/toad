@@ -109,9 +109,7 @@ class QtKeymapScreen(PresentedWindow, KeymapBrowsing, QDialog):
         sel_bg = renderer.theme(BlockCursorBackgroundColour)
         sel_fg = renderer.theme(BlockCursorForegroundColour)
         for field in (self.search, self.keys):
-            pal = field.palette()
-            pal.setColor(QPalette.ColorRole.PlaceholderText, QColor(placeholder))
-            field.setPalette(pal)
+            QtLineRenderer.apply_palette(field, {QPalette.ColorRole.PlaceholderText: placeholder})
         QtLineRenderer.apply_sheet(
             self,
             f"QDialog {{ background-color: {bg}; color: {ink}; }}"

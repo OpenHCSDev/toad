@@ -41,6 +41,7 @@ from toad.client.settings_panel import (
 from toad.client.sidebar_filter import SidebarSearchField
 from toad.core.events import ConfigurationChanged
 from toad.qt.lines import QtLineRenderer
+from toad.qt.sidebar_panel import QtSidebarSearch
 from toad.qt.metrics import delete_layout_widgets
 from toad.qt.placement import DeferredQtPanel
 from toad.qt.scrolled_page import QtScrolledPage
@@ -214,20 +215,8 @@ class QtSettingsProperties(SettingsPanel, QtScrolledPage, metaclass=PyQtWidgetMe
             self.scope_header.setStyleSheet(
                 f"#toad-settings-scope-header {{ color: {fg}; font-weight: bold; }}"
             )
-            bg = self._renderer.theme(SidebarSearchField.search_background_colour)
-            search_fg = self._renderer.theme(SidebarSearchField.search_foreground_colour)
-            placeholder = self._renderer.theme(SidebarSearchField.search_placeholder_colour)
-            border = self._renderer.theme(SidebarSearchField.search_border_colour)
-            focus_border = self._renderer.theme(SidebarSearchField.search_focus_border_colour)
-            palette = self.search.palette()
-            palette.setColor(QPalette.ColorRole.PlaceholderText, QColor(placeholder))
-            self.search.setPalette(palette)
-            QtLineRenderer.apply_sheet(
-                self.search,
-                f"QLineEdit#toad-settings-search {{"
-                f" background-color: {bg}; color: {search_fg}; placeholder-text-color: {placeholder};"
-                f" border: 1px solid {border}; border-radius: 2px; padding: 3px 6px; }}"
-                f"QLineEdit#toad-settings-search:focus {{ border: 1px solid {focus_border}; }}",
+            QtSidebarSearch.apply_search_theme(
+                self.search, self._renderer, "toad-settings-search"
             )
         else:
             self.scope_header.setStyleSheet("#toad-settings-scope-header { font-weight: bold; }")
