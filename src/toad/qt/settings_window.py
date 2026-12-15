@@ -9,7 +9,7 @@ object scope.
 from __future__ import annotations
 
 from agent_comms.registry.agent_settings_wire import GlobalSettingsScope
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QVBoxLayout
+from PySide6.QtWidgets import QDialog, QHBoxLayout
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from ui_theme.scheme import BackgroundColour, ForegroundColour
 
@@ -17,6 +17,7 @@ from toad.qt.metrics import UiGap
 from toad.qt.settings_forms import QtSettingsProperties
 from toad.qt.presented_window import PresentedWindow
 from toad.qt.tap_flash import QtPushButton
+from toad.qt.qt_types import vbox
 
 
 class QtGlobalSettingsWindow(PresentedWindow, QDialog, metaclass=PyQtWidgetMeta):
@@ -27,9 +28,7 @@ class QtGlobalSettingsWindow(PresentedWindow, QDialog, metaclass=PyQtWidgetMeta)
         self.app = app
         self.setWindowTitle("Global Settings")
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog)
-        layout.setSpacing(UiGap.loose)
+        layout = vbox(self, margins=(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog), spacing=UiGap.loose)
 
         self.settings_panel = QtSettingsProperties(
             app,

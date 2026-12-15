@@ -14,7 +14,6 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QPushButton,
-    QVBoxLayout,
     QWidget,
 )
 from ui_theme.scheme import (
@@ -29,7 +28,7 @@ from ui_theme.scheme import (
 from toad.client.message_search import MessageSearchView
 from toad.qt.metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
-from toad.qt.qt_types import as_qwidget
+from toad.qt.qt_types import as_qwidget, vbox
 
 
 class QtMessageSearchDialog(PresentedWindow, MessageSearchView, QDialog):
@@ -46,9 +45,7 @@ class QtMessageSearchDialog(PresentedWindow, MessageSearchView, QDialog):
         self.setWindowTitle("Search messages")
         self.resize(620, 460)
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog)
-        layout.setSpacing(UiGap.tight)
+        layout = vbox(self, margins=(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog), spacing=UiGap.tight)
 
         top = QHBoxLayout()
         top.setSpacing(UiGap.tight)

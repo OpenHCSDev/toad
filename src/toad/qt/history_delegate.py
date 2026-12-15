@@ -45,12 +45,71 @@ from toad.qt.row_worker import (
 )
 from toad.qt.surface_document import QtSurfaceDocument
 from toad.qt.tap_highlight import TapHighlight
-from toad.qt.virtual_scroll import RowDocumentStore
+from collections import OrderedDict
+from collections.abc import Hashable, Iterator
+from functools import cached_property, partial
+import math
+import time
+
+import shiboken6
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication
+from pyqt_reactive.widgets.virtual_rows import PendingRow
+from toad.qt.application_state import settled_states
+from toad.qt.qt_types import single_shot_timer
+from toad.qt.virtual_scroll import DetachedCanvas, VirtualRowCanvas
 from toad.render_backend import Renderer
 from ui_theme.scheme import BackgroundColour, ColourScheme, ForegroundColour
 
+class RowMetrics:
+    """A row key's laid-out size and horizontal extent at one width."""
 
-class HistoryRowDelegate(HoldsRows, RowDocumentStore):
+    __slots__ = ("size", "extent")
+
+    def __init__(self, size: QSize | None = None, extent: int | None = None) -> None:
+        self.size = size
+        self.extent = extent
+
+    def extent_or(self, width: int):
+        """Return the recorded row extent or the fallback viewport width."""
+        return width if self.extent is None else self.extent
+
+    def record_initial_size(self, width: int, owner: HistoryRowDelegate, doc_size) -> None:
+        """Record the first measured QSize for this row metrics entry if not yet cached."""
+        if self.size is None:
+            self.size = QSize(width, math.ceil(doc_size.height()) + owner.ROW_PADDING)
+
+class RowSize:
+    """One row slot's measured size at the current font and width, and its preparation key."""
+
+    __slots__ = ("key", "size", "font", "estimated", "row")
+
+    def __init__(self, key: Hashable, size: QSize | None, font: QFont, estimated: bool = False, row: int = -1) -> None:
+        self.key = key
+        self.size = size
+        self.font = font
+        self.estimated = estimated
+        self.row = row
+
+    def measured_metrics(self, width: int, owner: HistoryRowDelegate):
+        """Return (height, hinted_width, estimated) when this row size is populated."""
+        if self.size is not None:
+            return (self.size.height(), owner.hinted_width(self.key, width), self.estimated)
+        return None
+
+    def usable_row(self, measured: bool) -> RowSize | None:
+        """Return this row size entry when present and acceptable under the measured filter."""
+        if self.size is None or (measured and self.estimated):
+            return None
+        return self
+
+    def usable_size(self, measured: bool) -> QSize | None:
+        """Return the kept QSize when present and acceptable under the measured filter."""
+        if self.size is None or (measured and self.estimated):
+            return None
+        return self.size
+
+class HistoryRowDelegate(HoldsRows):
     """Each fragment's line blocks as Qt rich text, rendered on the worker pool at the row's
     width (dividers fill it); a row paints plain text until prepared, and cached `QImage` tiles
     once prepared. Active tap highlights paint the tapped row's live `QTextDocument` with
@@ -58,7 +117,29 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
     `ROW_PADDING = 0` is inherited from `RowDocumentStore` so message parts meet seamlessly."""
 
     def __init__(self, renderer: QtLineRenderer, pictures: RowPictures, processes: Renderer) -> None:
-        super().__init__()
+        self.view: DetachedCanvas | VirtualRowCanvas = DetachedCanvas()
+        self.preparing = True
+        self._stopped = False
+        self._scroll_paused = False
+        self._deferred_viewport_update = False
+        self._prepared: OrderedDict[Hashable, RowFormatting] = OrderedDict()
+        self._pending: set[Hashable] = set()
+        self._documents: OrderedDict[tuple[Hashable, int], QtSurfaceDocument] = OrderedDict()
+        self._metrics: OrderedDict[Hashable, dict[int, RowMetrics]] = OrderedDict()
+        self._viewport_update_timer = single_shot_timer(self._update_viewport, 16)
+        self._row_sizes: list[RowSize | None] = []
+        self._row_size_keys: dict[Hashable, list[RowSize]] = {}
+        self._row_sizes_for: tuple[Hashable, int] | None = None
+        self._row_sizes_font: QFont = QFont()
+        self._est_metrics: tuple[str, int, int] | None = None
+        self._unmeasured: set[int] = set()
+        self._measure_timer = single_shot_timer(self._measure_slice)
+        self._suspend_release_timer = single_shot_timer(self.release_documents, self.SUSPEND_RELEASE_MS)
+        self._arrivals_moved_rows = False
+        self._dirty_visible_rows: set[int] = set()
+        app = QGuiApplication.instance()
+        if app is not None:
+            app.applicationStateChanged.connect(self._application_state_changed)
         self.processes = processes
         """The app's render processes: the only place a row's blocks become rich text."""
         self.pictures = pictures
@@ -242,7 +323,7 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         )
 
     def _on_document_discarded(self, document: QtSurfaceDocument) -> None:
-        super()._on_document_discarded(document)
+        document.retire_surfaces()
         self.pictures.drop_document(document)
 
     def _on_document_changed(
@@ -299,7 +380,11 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         return self.view.surface_document(self.renderer)
 
     def new_document(self, font: QFont, width: int) -> QtSurfaceDocument:
-        document = super().new_document(font, width)
+        document = self.empty_document()
+        document.setUndoRedoEnabled(False)
+        document.setDocumentMargin(0)
+        document.setDefaultFont(font)
+        document.setTextWidth(self.text_width(width))
         document.setDefaultStyleSheet(self.PREFORMATTED_SHEET)
         return document
 
@@ -505,7 +590,24 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
         self._prune_last_shown()
 
     def _row_prepared(self, key, prepared: RenderedRow) -> None:
-        super()._row_prepared(key, prepared)
+        if self._stopped:
+            return
+        awaited = key in self._pending
+        self._pending.discard(key)
+        self._prepared[key] = prepared
+        if len(self._prepared) > self.MAX_PREPARED_ROWS:
+            evicted, _ = self._prepared.popitem(last=False)
+            self._drop_key_metrics(evicted)
+        self._drop_key_metrics(key)
+        had_kept = key in self._row_size_keys
+        moved = self._moves_rows(key, awaited)
+        if moved:
+            self._arrivals_moved_rows = True
+        if any((moved, awaited, had_kept)):
+            if self._scroll_paused:
+                self._deferred_viewport_update = True
+            elif not self._viewport_update_timer.isActive():
+                self._viewport_update_timer.start()
         if key in self._prepared:
             self._record_shown_row(key, prepared)
         self._prune_last_shown()
@@ -689,7 +791,9 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
     def release_documents(self) -> None:
         """Drop this delegate's laid-out documents (and their tiles in the shared
         `RowPictures` via `_on_document_discarded`) without wiping other open tabs' tiles."""
-        super().release_documents()
+        for document in self._documents.values():
+            self._on_document_discarded(document)
+        self._documents.clear()
         self._backing_format_cache = None
         self._pin_threshold_cache.clear()
 
@@ -1091,6 +1195,441 @@ class HistoryRowDelegate(HoldsRows, RowDocumentStore):
             painter.restore()
         return True
 
+    MAX_PREPARED_ROWS = 10_000
+
+    MAX_DOCUMENTS = 500
+
+    ROW_PADDING = 0
+
+    MEASURE_SLICE_SECONDS = 0.002
+
+    SUSPEND_RELEASE_MS = 60_000
+
+    def bind_view(self, view: VirtualRowCanvas) -> None:
+        self.view = view
+        self._viewport_update_timer.setParent(view)
+        self._measure_timer.setParent(view)
+        self._suspend_release_timer.setParent(view)
+
+    def set_scroll_paused(self, paused: bool) -> None:
+        """Pause background off-screen row measurement and layout invalidations during active
+        finger drag or fling; flush deferred updates once motion settles."""
+        if self._scroll_paused == paused:
+            return
+        self._scroll_paused = paused
+        if paused:
+            if self._viewport_update_timer.isActive():
+                self._viewport_update_timer.stop()
+                self._deferred_viewport_update = True
+            return
+        if self._deferred_viewport_update:
+            self._deferred_viewport_update = False
+            if not self._viewport_update_timer.isActive():
+                self._viewport_update_timer.start()
+        if self._unmeasured and not self._measure_timer.isActive():
+            self._measure_timer.start()
+
+    def text_width(self, width: int) -> float:
+        return width
+
+    def stop_preparation(self) -> None:
+        pass
+
+    @cached_property
+    def preparer(self) -> RowPreparer:
+        return self.row_preparer()
+
+    def keyed_formatting(self, key: Hashable, text: str, prepare) -> RowFormatting:
+        if key in self._prepared:
+            self._prepared.move_to_end(key)
+            return self._prepared[key]
+        if self.preparing and key not in self._pending:
+            self._pending.add(key)
+            self.preparer.prepare(key, prepare)
+        return PendingRow(text)
+
+    def store_document(self, key: Hashable, width: int, document: QtSurfaceDocument) -> None:
+        self._documents[(key, width)] = document
+        document.observe_surface_changes(partial(self._surface_document_changed, key, width, document))
+
+    def _surface_document_changed(
+        self, key: Hashable, width: int, document: QtSurfaceDocument,
+        rect: QRectF, geometry_changed: bool,
+    ) -> None:
+        self._on_document_changed(document, rect, geometry_changed)
+        if not geometry_changed:
+            self.view.rows_repainted(
+                tuple(kept.row for kept in self._row_size_keys.get(key, ()))
+            )
+            return
+        self._metrics[key][width].size = None
+        moved = self._moves_rows(key, False)
+        self._arrivals_moved_rows |= moved
+        if self._scroll_paused:
+            self._deferred_viewport_update = True
+        elif not self._viewport_update_timer.isActive():
+            self._viewport_update_timer.start()
+
+    def refresh_surfaces(self) -> None:
+        """The cached documents retain their readers while a view changes their bounds."""
+        for document in tuple(self._documents.values()):
+            document.refresh_surfaces()
+
+    def _key_metrics(self, key: Hashable) -> dict[int, RowMetrics]:
+        widths = self._metrics.get(key)
+        if widths is not None:
+            self._metrics.move_to_end(key)
+            return widths
+        widths = {}
+        self._metrics[key] = widths
+        if len(self._metrics) > self.MAX_PREPARED_ROWS:
+            evicted, evicted_widths = self._metrics.popitem(last=False)
+            for width in evicted_widths:
+                old_doc = self._documents.pop((evicted, width), None)
+                if old_doc is not None:
+                    self._on_document_discarded(old_doc)
+        return widths
+
+    def _record_measured_size(self, key: Hashable, width: int, size: QSize) -> None:
+        widths = self._key_metrics(key)
+        entry = widths.get(width)
+        if entry is None:
+            widths[width] = RowMetrics(size=size)
+        else:
+            entry.size = size
+
+    def _drop_key_metrics(self, key: Hashable) -> None:
+        widths = self._metrics.pop(key, None)
+        if widths is not None:
+            for width in widths:
+                old_doc = self._documents.pop((key, width), None)
+                if old_doc is not None:
+                    self._on_document_discarded(old_doc)
+
+    def measured_size_for(self, key: Hashable, width: int) -> QSize | None:
+        widths = self._metrics.get(key)
+        if widths is None:
+            return None
+        entry = widths.get(width)
+        return None if entry is None else entry.size
+
+    def laid_out(
+        self, key: Hashable, font: QFont, width: int, formatting: RowFormatting
+    ) -> QtSurfaceDocument:
+        cache_key = (key, width)
+        document = self._documents.get(cache_key)
+        if document is not None:
+            self._documents.move_to_end(cache_key)
+            return document
+        document = self.new_document(font, width)
+        formatting.fill(document)
+        self.store_document(key, width, document)
+        widths = self._key_metrics(key)
+        entry = widths.get(width)
+        if entry is None:
+            entry = widths[width] = RowMetrics()
+        # `document.size()` reports both intrinsic width and laid-out height in one pass;
+        # recording both here prevents `measured_height()` from invoking `size()` a second time.
+        doc_size = document.size()
+        extent = math.ceil(doc_size.width())
+        if extent > width:
+            entry.extent = extent
+        entry.record_initial_size(width, self, doc_size)
+        if len(self._documents) > self.MAX_DOCUMENTS:
+            _evicted_key, evicted_doc = self._documents.popitem(last=False)
+            self._on_document_discarded(evicted_doc)
+        return document
+
+    def row_extent(self, key: Hashable, width: int) -> int:
+        widths = self._metrics.get(key)
+        if widths is None:
+            return width
+        entry = widths.get(width)
+        return width if entry is None else entry.extent_or(width)
+
+    def measured_height(self, key: Hashable, font: QFont, width: int, formatting: RowFormatting) -> int:
+        size = self.measured_size_for(key, width)
+        if size is not None:
+            return size.height()
+        formatting = formatting.resolved()
+        if not formatting.final:
+            return formatting.estimated_height(font, self.text_width(width)) + self.ROW_PADDING
+        document = self.laid_out(key, font, width, formatting)
+        size = self.measured_size_for(key, width)
+        if size is None:
+            size = QSize(width, math.ceil(document.size().height()) + self.ROW_PADDING)
+            self._record_measured_size(key, width, size)
+        return size.height()
+
+    def _rows_prepared(self, batch: list[tuple[Hashable, RowFormatting]]) -> None:
+        if self._stopped:
+            return
+        for key, prepared in batch:
+            self._row_prepared(key, prepared)
+
+    def _moves_rows(self, key: Hashable, awaited: bool) -> bool:
+        """Invalidate row-slot height records without running synchronous `QTextDocument.setHtml`
+        inside worker-completion batches; during active scroll, repaint a visible row in place only
+        when its height is unchanged or it is replacing a plain-text placeholder."""
+        kept_sizes = self._row_size_keys.pop(key, ())
+        moves = awaited and not kept_sizes
+        for kept in kept_sizes:
+            size = kept.size
+            if size is None:
+                continue
+            cached_size = self.measured_size_for(key, size.width())
+            visible = self.view.row_is_visible(kept.row)
+            height_changed = cached_size is None or cached_size.height() != size.height()
+            if kept.estimated or height_changed:
+                kept.size = None
+                moves = True
+                self.view.invalidate_row_height(kept.row)
+                if visible:
+                    self._dirty_visible_rows.add(kept.row)
+                    if self._scroll_paused and not self.has_prepared_look(key):
+                        self.view.update_row(kept.row)
+            else:
+                self._row_size_keys.setdefault(key, []).append(kept)
+                if visible:
+                    self._dirty_visible_rows.add(kept.row)
+                    if self._scroll_paused:
+                        self.view.update_row(kept.row)
+        return moves
+
+    def _update_viewport(self) -> None:
+        if self._scroll_paused:
+            self._deferred_viewport_update = True
+            return
+        moved, self._arrivals_moved_rows = self._arrivals_moved_rows, False
+        dirty_visible = tuple(self._dirty_visible_rows)
+        self._dirty_visible_rows.clear()
+        if moved:
+            self.view.rows_changed()
+            for row in dirty_visible:
+                self.view.update_row(row)
+        elif dirty_visible:
+            self.view.rows_repainted(dirty_visible)
+
+    def _application_state_changed(self, announced: Qt.ApplicationState) -> None:
+        """Defer dropping laid-out documents and tiles across brief Android app switches so
+        reopening within `SUSPEND_RELEASE_MS` paints from warm caches without a 100+ ms
+        re-layout/re-rasterize stall, while prolonged backgrounding still returns memory."""
+        if self._stopped or not shiboken6.isValid(self._suspend_release_timer):
+            return
+        for state in settled_states(announced):
+            if state is Qt.ApplicationState.ApplicationSuspended:
+                if not self._suspend_release_timer.isActive():
+                    self._suspend_release_timer.start()
+            elif state is Qt.ApplicationState.ApplicationActive:
+                self._suspend_release_timer.stop()
+
+    def width_changed(self) -> None:
+        """Invalidate active row-size vectors for a width or font change while keeping
+        width-keyed `_documents` and `_metrics` LRUs warm across sidebar open/close toggles."""
+        self.forget_row_sizes()
+
+    def forget_row_sizes(self) -> None:
+        self._row_sizes = []
+        self._row_size_keys.clear()
+        self._row_sizes_for = None
+        self._unmeasured.clear()
+        self._dirty_visible_rows.clear()
+
+    def ensure_row_sizes(self, font: QFont, width: int, count: int) -> None:
+        layout = (font.key(), width)
+        if layout != self._row_sizes_for or len(self._row_sizes) != count:
+            self._row_sizes = [None] * count
+            self._row_size_keys.clear()
+            self._row_sizes_for = layout
+            self._row_sizes_font = QFont(font)
+            self._unmeasured.clear()
+            self._dirty_visible_rows.clear()
+
+    def splice_row_sizes(self, head: int, removed: int, added: int, changed: int) -> None:
+        if self._row_sizes_for is None:
+            return
+        sizes = self._row_sizes
+        if removed > changed:
+            del_start = head + changed
+            del_end = head + removed
+            for kept in sizes[del_start:del_end]:
+                if kept is not None:
+                    self._unkeep(kept)
+            del sizes[del_start:del_end]
+        if added > changed:
+            ins_at = head + changed
+            sizes[ins_at:ins_at] = [None] * (added - changed)
+        for row in range(head, min(head + changed, len(sizes))):
+            if (kept := sizes[row]) is not None:
+                self._unkeep(kept)
+            sizes[row] = None
+        # Re-index surviving kept.row indices and _unmeasured indices after splice
+        if removed != added:
+            delta = added - removed
+            for idx in range(head, len(sizes)):
+                kept = sizes[idx]
+                if kept is not None:
+                    kept.row = idx
+            if self._unmeasured:
+                self._unmeasured = {
+                    r if r < head else r + delta
+                    for r in self._unmeasured
+                    if r < head or r >= head + removed
+                }
+            if self._dirty_visible_rows:
+                self._dirty_visible_rows = {
+                    r if r < head else r + delta
+                    for r in self._dirty_visible_rows
+                    if r < head or r >= head + removed
+                }
+
+    def mark_rows_changed(self, rows: Iterator[int]) -> None:
+        sizes = self._row_sizes
+        for row in rows:
+            if 0 <= row < len(sizes):
+                if (kept := sizes[row]) is not None:
+                    self._unkeep(kept)
+                sizes[row] = None
+
+    def _unkeep(self, kept: RowSize) -> None:
+        under = self._row_size_keys.get(kept.key)
+        if under is None:
+            return
+        try:
+            under.remove(kept)
+        except ValueError:
+            return
+        if not under:
+            del self._row_size_keys[kept.key]
+
+    def keep_row_size(self, row: int, key: Hashable, size: QSize, font: QFont, *, estimated: bool = False) -> None:
+        sizes, layout = self._row_sizes, self._row_sizes_for
+        if layout is None:
+            return
+        if row >= len(sizes) or size.width() != layout[1]:
+            return
+        if (existing := sizes[row]) is not None:
+            self._unkeep(existing)
+        kept = RowSize(key, size, self._row_sizes_font, estimated, row)
+        sizes[row] = kept
+        self._row_size_keys.setdefault(key, []).append(kept)
+
+    def kept_size(self, row: int, *, measured: bool = False) -> QSize | None:
+        if row < 0 or row >= len(self._row_sizes):
+            return None
+        kept = self._row_sizes[row]
+        if kept is None:
+            return None
+        return kept.usable_size(measured)
+
+    def kept_row(self, row: int, *, measured: bool = False) -> RowSize | None:
+        if row < 0 or row >= len(self._row_sizes):
+            return None
+        kept = self._row_sizes[row]
+        if kept is None:
+            return None
+        return kept.usable_row(measured)
+
+    def measure_row(self, row: int, fragment, font: QFont, width: int, *, allow_estimate: bool) -> tuple[int, int, bool]:
+        """Return `(height, extent_width, is_estimated)` for `row` at `width`."""
+        if not fragment.has_blocks:
+            return 0, width, False
+        kept = self.kept_row(row, measured=not allow_estimate)
+        if kept is not None and (_found := kept.measured_metrics(width, self)) is not None:
+            return _found
+        key = self.preparation_key_for(fragment, font, width)
+        size = self.measured_size_for(key, width)
+        if size is not None:
+            self.keep_row_size(row, key, size, font, estimated=False)
+            return size.height(), self.hinted_width(key, width), False
+        if allow_estimate:
+            self._unmeasured.add(row)
+            if not self._scroll_paused and not self._measure_timer.isActive():
+                self._measure_timer.start()
+            est = self.estimated_size(fragment, font, width)
+            self.keep_row_size(row, key, est, font, estimated=True)
+            return est.height(), width, True
+        document = self.final_document_for(fragment, font, width)
+        if document is None:
+            est = self.estimated_size(fragment, font, width)
+            return est.height(), width, True
+        size = self.measured_size_for(key, width)
+        if size is None:
+            height = math.ceil(document.size().height()) + self.ROW_PADDING
+            size = QSize(width, height)
+            if key in self._prepared:
+                self._record_measured_size(key, width, size)
+        else:
+            height = size.height()
+        self.keep_row_size(row, key, size, font, estimated=False)
+        return height, self.hinted_width(key, width), False
+
+    def row_document_for(self, fragment, font: QFont, width: int) -> QTextDocument:
+        document = self.final_document_for(fragment, font, width)
+        if document is None:
+            document = self.new_document(font, width)
+            document.setPlainText(self.row_text(fragment))
+        return document
+
+    def _measure_slice(self) -> None:
+        if self._stopped or self._scroll_paused:
+            return
+        if not self.view.isVisible():
+            return
+        target = self.view.measure_slice_rows()
+        if target is None or not self._unmeasured:
+            self._unmeasured.clear()
+            return
+        fragments, reader, font, width = target
+        count = len(fragments)
+        waiting = sorted((row for row in self._unmeasured if 0 <= row < count),
+                         key=lambda row: abs(row - reader))
+        self._unmeasured.clear()
+        self.ensure_row_sizes(font, width, count)
+        started = time.monotonic()
+        updates: list[tuple[int, int, int]] = []
+        index = 0
+        total = len(waiting)
+        while index < total and time.monotonic() - started < self.MEASURE_SLICE_SECONDS:
+            row = waiting[index]
+            index += 1
+            if self.kept_size(row, measured=True) is None:
+                h, ext, est = self.measure_row(row, fragments[row], font, width, allow_estimate=False)
+                if not est:
+                    updates.append((row, h, ext))
+        if index < total:
+            self._unmeasured.update(waiting[index:])
+        if updates:
+            self.view.apply_measured_rows(updates)
+        if self._unmeasured and not self._scroll_paused:
+            self._measure_timer.start()
+
+    def forget_rows(self) -> None:
+        self._prepared.clear()
+        self._pending.clear()
+        self.release_documents()
+        self._metrics.clear()
+        self.forget_row_sizes()
+
+    def cleanup(self) -> None:
+        if self._stopped:
+            return
+        self._stopped = True
+        self.preparing = False
+        app = QGuiApplication.instance()
+        if app is not None:
+            try:
+                app.applicationStateChanged.disconnect(self._application_state_changed)
+            except (RuntimeError, TypeError):
+                pass
+        for timer in (self._viewport_update_timer, self._measure_timer, self._suspend_release_timer):
+            if shiboken6.isValid(timer):
+                timer.stop()
+        self.preparer.clear()
+        self.stop_preparation()
+        self.preparer.stop()
+        self._pending.clear()
+        self.release_documents()
 
 class AskedRowPreparer(RowsAsked, RowPreparer):
     """pyqt-reactive's place for a row's preparation, answered by the shared `RowsAsked`: a

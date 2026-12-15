@@ -17,6 +17,7 @@ from ui_theme.scheme import BackgroundColour, ThemeColour
 from toad.client.tap_flash import TapFeedback
 from toad.qt.hints import QtSingleHintTarget
 from toad.qt.lines import QtLineRenderer
+from toad.qt.qt_types import single_shot_timer
 
 
 class TapFlashControl(TapFeedback, QtSingleHintTarget):
@@ -78,10 +79,7 @@ class TapFlashControl(TapFeedback, QtSingleHintTarget):
         self._tap_flashing = True
         timer = self._tap_flash_timer
         if timer is None:
-            timer = QTimer(self)
-            timer.setSingleShot(True)
-            timer.setInterval(self.tap_flash_duration_ms)
-            timer.timeout.connect(self._end_tap_flash)
+            timer = single_shot_timer(self._end_tap_flash, self.tap_flash_duration_ms, self)
             self._tap_flash_timer = timer
         timer.start()
         self.update()

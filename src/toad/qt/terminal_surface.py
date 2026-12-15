@@ -5,13 +5,11 @@ import asyncio
 from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtWidgets import (
     QGridLayout,
-    QHBoxLayout,
     QLabel,
     QLayout,
     QLineEdit,
     QPushButton,
     QSizePolicy,
-    QVBoxLayout,
     QWidget,
 )
 from live_surfaces.terminal.ansi import TerminalDamage, WholeTerminal
@@ -29,6 +27,7 @@ from ui_theme.scheme import (
     ForegroundColour,
     RuleColour,
 )
+from toad.qt.qt_types import hbox, vbox
 
 _SPECIAL_KEYS: dict[Qt.Key, str] = {
     Qt.Key.Key_Return: "\r",
@@ -55,13 +54,9 @@ class QtTerminalPanel(ThreadSidebarPanelBody, TerminalPanelView, QWidget):
         self._tasks: set[asyncio.Task] = set()
         self.init_terminal_view(app.project_dir.path)
 
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.setSpacing(UiGap.tight)
+        outer = vbox(self, spacing=UiGap.tight)
 
-        top = QVBoxLayout()
-        top.setContentsMargins(0, 0, 0, 0)
-        top.setSpacing(UiGap.tight)
+        top = vbox(spacing=UiGap.tight)
         self.header_label = QLabel(f"{self.checkout_path.name} · shell", self)
         self.header_label.setObjectName("toad-terminal-header")
         self.header_label.setMinimumWidth(0)
@@ -88,9 +83,7 @@ class QtTerminalPanel(ThreadSidebarPanelBody, TerminalPanelView, QWidget):
         self.screen_view.installEventFilter(self)
         outer.addWidget(self.screen_view, 1)
 
-        bottom = QHBoxLayout()
-        bottom.setContentsMargins(0, 0, 0, 0)
-        bottom.setSpacing(UiGap.tight)
+        bottom = hbox(spacing=UiGap.tight)
         self.command_input = QLineEdit(self)
         self.command_input.setPlaceholderText("Run command in shell…")
         self.command_input.returnPressed.connect(self._send_line)

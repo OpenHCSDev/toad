@@ -12,9 +12,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
-    QHBoxLayout,
     QLabel,
-    QVBoxLayout,
     QWidget,
 )
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
@@ -31,6 +29,7 @@ from toad.motion import ROW_REVEAL, TransitionTarget
 from toad.qt.widget_animation import WidgetAnimation
 from toad.qt.presented_window import PresentedWindow
 from toad.qt.tap_flash import TapFlashControl
+from toad.qt.qt_types import hbox, vbox, wrapped_label
 
 # Qt's QWIDGETSIZE_MAX, which PySide does not export: no maximum height.
 QWIDGETSIZE_MAX = (1 << 24) - 1
@@ -219,9 +218,7 @@ class QtDeliveryControls(QueueDeliveryControls, QWidget, metaclass=PyQtWidgetMet
     def __init__(self, composer: PromptComposer) -> None:
         super().__init__(composer)
         self.setWindowFlags(Qt.WindowType.Widget)
-        row = QHBoxLayout(self)
-        row.setContentsMargins(UiGap.frame, UiGap.tight, UiGap.frame, UiGap.tight)
-        row.setSpacing(UiGap.loose)
+        row = hbox(self, margins=(UiGap.frame, UiGap.tight, UiGap.frame, UiGap.tight), spacing=UiGap.loose)
         row.addWidget(QLabel(self.notice, self), 0, Qt.AlignmentFlag.AlignTop)
         row.addWidget(QtSendNow(composer, self.send_now_label), 1)
         self.reveal: RowRest = ROW_REST
@@ -237,9 +234,7 @@ class QtQueueInspection(PresentedWindow, QueueInspectionOwner, QDialog, metaclas
         super().__init__(parent)
         self.setWindowTitle(self.heading)
         self.inspect_submissions(submissions)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog)
-        layout.setSpacing(UiGap.frame)
+        layout = vbox(self, margins=(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog), spacing=UiGap.frame)
         heading = QLabel(self.heading, self)
         heading.setStyleSheet("font-weight: bold;")
         layout.addWidget(heading)
@@ -248,11 +243,9 @@ class QtQueueInspection(PresentedWindow, QueueInspectionOwner, QDialog, metaclas
         details.setWordWrap(True)
         details.setTextFormat(Qt.TextFormat.RichText)
         layout.addWidget(details, 1)
-        note = QLabel(self.unavailable_note, self)
-        note.setWordWrap(True)
+        note = wrapped_label(self.unavailable_note, self)
         layout.addWidget(note)
-        self.error = QLabel("", self)
-        self.error.setWordWrap(True)
+        self.error = wrapped_label("", self)
         renderer.themed(self.error, lambda: self.error.setStyleSheet(renderer.color_style(FailureRole)))
         self.error.hide()
         layout.addWidget(self.error)

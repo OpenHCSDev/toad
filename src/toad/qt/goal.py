@@ -29,7 +29,6 @@ from PySide6.QtWidgets import (
     QDialog,
     QFrame,
     QDialogButtonBox,
-    QHBoxLayout,
     QScrollArea,
     QVBoxLayout,
     QWidget,
@@ -62,6 +61,7 @@ from toad.widget_contracts import DismissibleContract, SubmitsContract
 from toad.qt.metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
 from toad.qt.tap_flash import QtTextButton
+from toad.qt.qt_types import hbox, vbox
 from ui_theme.scheme import SecondaryColour
 
 
@@ -183,18 +183,14 @@ class QtGoalBar(QtCoreObserver, GoalBarOwner, QWidget, metaclass=PyQtWidgetMeta)
         document.addStretch(1)
         self.document.setWidget(body)
         self.actions = tuple(QtGoalControl(interaction, self) for interaction in self.goal_interactions())
-        controls = QHBoxLayout()
-        controls.setContentsMargins(0, 0, 0, 0)
-        controls.setSpacing(UiGap.frame)
+        controls = hbox(spacing=UiGap.frame)
         for control in self.actions:
             controls.addWidget(control)
         controls.addStretch(1)
         self.setObjectName("goal-bar")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         renderer.themed(self, partial(self.paint_colours, renderer))
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(UiGap.loose, UiGap.tight, UiGap.loose, UiGap.tight)
-        layout.setSpacing(0)
+        layout = vbox(self, margins=(UiGap.loose, UiGap.tight, UiGap.loose, UiGap.tight))
         layout.addWidget(self.header)
         layout.addWidget(self.standby)
         layout.addWidget(self.document)

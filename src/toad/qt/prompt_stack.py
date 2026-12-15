@@ -10,7 +10,7 @@ from __future__ import annotations
 
 
 from agent_comms.ui_model.delivery import DeliveryView
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
@@ -38,6 +38,7 @@ from toad.key_modes import Standard
 from toad.qt.lines import QtLineRenderer
 from toad.qt.metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
+from toad.qt.qt_types import single_shot_timer
 
 
 class QtFlash(FlashNotice, ElidedLine, metaclass=PyQtWidgetMeta):
@@ -47,9 +48,7 @@ class QtFlash(FlashNotice, ElidedLine, metaclass=PyQtWidgetMeta):
         super().__init__()
         self.app, self.renderer = app, renderer
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.timer = QTimer(self)
-        self.timer.setSingleShot(True)
-        self.timer.timeout.connect(self.hide_flash)
+        self.timer = single_shot_timer(self.hide_flash, parent=self)
         self.hide()
 
     def show_flash(self, content, tone: type[FlashTone]) -> None:

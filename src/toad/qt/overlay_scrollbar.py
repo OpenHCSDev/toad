@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from time import monotonic
 
-from PySide6.QtCore import QEvent, QObject, QRect, Qt, QTimer
+from PySide6.QtCore import QEvent, QObject, QRect, Qt
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QAbstractScrollArea, QAbstractSlider, QScrollBar
 from ui_theme.clock import AnimationClock
@@ -21,6 +21,7 @@ from toad.client.theme_tones import ScrollbarTones
 from toad.motion import SCROLLBAR_FADE, TransitionTarget
 from toad.qt.lines import QtLineRenderer
 from toad.qt.widget_animation import WidgetAnimation
+from toad.qt.qt_types import single_shot_timer
 
 
 class ScrollbarFade(WidgetAnimation, TransitionTarget):
@@ -68,10 +69,7 @@ class OverlayScrollBar(QScrollBar):
         self.setMouseTracking(True)
         self._last_thumb = QRect()
         self._last_moved = 0.0
-        self.still = QTimer(self)
-        self.still.setSingleShot(True)
-        self.still.setInterval(self.STILL_MS)
-        self.still.timeout.connect(self.fade_out)
+        self.still = single_shot_timer(self.fade_out, self.STILL_MS, self)
         self.source.rangeChanged.connect(self.setRange)
         self.setRange(self.source.minimum(), self.source.maximum())
         self.source.valueChanged.connect(self.moved)

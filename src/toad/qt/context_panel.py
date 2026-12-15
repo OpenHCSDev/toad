@@ -15,37 +15,22 @@ from __future__ import annotations
 
 import asyncio
 
-from agent_comms.coordination.errors import Refused
 from PySide6.QtCore import Qt
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from PySide6.QtGui import QClipboard
-from PySide6.QtWidgets import (
-    QApplication,
-    QHBoxLayout,
-    QLabel,
-    QLineEdit,
-    QPlainTextEdit,
-    QPushButton,
-    QTreeWidgetItem,
-    QVBoxLayout,
-    QWidget,
-)
+from PySide6.QtWidgets import QApplication, QLineEdit, QPlainTextEdit, QTreeWidgetItem, QWidget
 
 from toad.core.context_nodes import ContextNode
 from toad.qt.disclosure_tree import QtDisclosureTree
 from toad.qt.session_panel import RefreshingSessionPanel
 from toad.client.context_intent import ContextInspectionReader, ContextTreeIntent
-from toad.core.context_inspection import (
-    DetachedInspection,
-    HoldingInspection,
-    InspectionState,
-)
+from toad.core.context_inspection import HoldingInspection, InspectionState
 from toad.thread_identity import SessionIdentity
 from toad.thread_sidebar_declarations import ContextSidebarPanel
 from toad.qt.metrics import UiGap
 from toad.qt.placement import DeferredSidebarPanel
 from toad.qt.tap_flash import QtPushButton
-
+from toad.qt.qt_types import hbox, vbox, wrapped_label
 
 class QtContextExplorer(ContextInspectionReader, RefreshingSessionPanel, QWidget, metaclass=PyQtWidgetMeta):
     panel_type = ContextSidebarPanel
@@ -70,12 +55,9 @@ class QtContextExplorer(ContextInspectionReader, RefreshingSessionPanel, QWidget
         self._native_task: asyncio.Task | None = None
         self._search_task: asyncio.Task | None = None
 
-        column = QVBoxLayout(self)
-        column.setContentsMargins(UiGap.frame, UiGap.normal, UiGap.frame, UiGap.normal)
-        column.setSpacing(UiGap.normal)
+        column = vbox(self, margins=(UiGap.frame, UiGap.normal, UiGap.frame, UiGap.normal), spacing=UiGap.normal)
 
-        self._status = QLabel("Context · select a segment to inspect", self)
-        self._status.setWordWrap(True)
+        self._status = wrapped_label("Context · select a segment to inspect", self)
         column.addWidget(self._status)
 
         self._search = QLineEdit(self)
@@ -96,9 +78,7 @@ class QtContextExplorer(ContextInspectionReader, RefreshingSessionPanel, QWidget
         self._detail.setPlainText("No context selected.")
         column.addWidget(self._detail, 1)
 
-        row = QHBoxLayout()
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(UiGap.normal)
+        row = hbox(spacing=UiGap.normal)
         self._older = QtPushButton("Older", self)
         self._older.setEnabled(False)
         self._older.clicked.connect(self.older_requests)
@@ -308,7 +288,6 @@ class QtContextExplorer(ContextInspectionReader, RefreshingSessionPanel, QWidget
         model: ContextNode | None = item.data(0, Qt.ItemDataRole.UserRole)
         if model is not None:
             self.intent.expanded.discard(model.key)
-
 
 class ContextPanelDeferredSidebarPanel(DeferredSidebarPanel):
     @classmethod

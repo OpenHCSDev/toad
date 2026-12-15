@@ -15,7 +15,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from PySide6.QtCore import QModelIndex, Qt, QTimer
-from PySide6.QtWidgets import QFileSystemModel, QTreeView, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFileSystemModel, QTreeView, QWidget
 
 from toad.thread_sidebar_declarations import ProjectSidebarPanel, ThreadSidebarPanelBody
 from toad.client.project_tree_intent import (
@@ -25,6 +25,7 @@ from toad.client.project_tree_intent import (
 )
 from toad.client.project_view import ProjectView
 from toad.qt.placement import DeferredSidebarPanel
+from toad.qt.qt_types import vbox
 
 
 class QtProjectPanel(ThreadSidebarPanelBody, ProjectView, QWidget):
@@ -56,9 +57,7 @@ class QtProjectPanel(ThreadSidebarPanelBody, ProjectView, QWidget):
         # reads as a file list on a phone-width sidebar.
         for column in range(1, self._model.columnCount()):
             self._tree.hideColumn(column)
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.setSpacing(0)
+        outer = vbox(self)
         outer.addWidget(self._tree, 1)
         self._ready = asyncio.Event()
         # QFileSystemModel loads the root directory asynchronously; mark ready

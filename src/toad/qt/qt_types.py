@@ -1,9 +1,12 @@
-"""Single-owner PySide6 foreign-type boundary helpers."""
+"""Single-owner PySide6 foreign-type boundary and layout/timer builders."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
+from PySide6.QtCore import QObject, QTimer
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget, QLabel
 
 
 def as_qwidget(value: object) -> QWidget | None:
@@ -22,3 +25,49 @@ def qimage_format(device: object) -> QImage.Format | None:
     if image is not None and image.format() != QImage.Format.Format_Invalid:
         return image.format()
     return None
+
+
+def vbox(
+    parent: QWidget | None = None,
+    *,
+    margins: tuple[int, int, int, int] = (0, 0, 0, 0),
+    spacing: int = 0,
+) -> QVBoxLayout:
+    """Build a `QVBoxLayout` with explicit contents margins and item spacing."""
+    layout = QVBoxLayout(parent)
+    layout.setContentsMargins(*margins)
+    layout.setSpacing(spacing)
+    return layout
+
+
+def hbox(
+    parent: QWidget | None = None,
+    *,
+    margins: tuple[int, int, int, int] = (0, 0, 0, 0),
+    spacing: int = 0,
+) -> QHBoxLayout:
+    """Build an `QHBoxLayout` with explicit contents margins and item spacing."""
+    layout = QHBoxLayout(parent)
+    layout.setContentsMargins(*margins)
+    layout.setSpacing(spacing)
+    return layout
+
+
+def single_shot_timer(
+    slot: Callable[[], object],
+    interval_ms: int = 0,
+    parent: QObject | None = None,
+) -> QTimer:
+    """Build a single-shot `QTimer` wired to `slot` with `interval_ms`."""
+    timer = QTimer(parent)
+    timer.setSingleShot(True)
+    timer.setInterval(interval_ms)
+    timer.timeout.connect(slot)
+    return timer
+
+
+def wrapped_label(text: str = "", parent: QWidget | None = None) -> QLabel:
+    """Build a word-wrapping `QLabel` with optional initial `text` and `parent`."""
+    label = QLabel(text, parent)
+    label.setWordWrap(True)
+    return label

@@ -98,7 +98,7 @@ from toad.qt.prompt_stack import QtEditingModeBadge, QtInfoBar
 from toad.slash_command import SlashCommand
 from toad.slash_command_results import CommandMatch, SlashCommandResults
 from toad.qt.metrics import UiGap, delete_layout_widgets
-from toad.qt.qt_types import as_qimage
+from toad.qt.qt_types import as_qimage, hbox, single_shot_timer, vbox
 from toad.qt.tap_flash import QtPushButton
 
 
@@ -260,10 +260,7 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtFocusHintSource):
         self._editing_mode: KeyModeEditing = StandardEditing()
         self._attached_mode: KeyModeEditing | None = None
         self._engine_regions: tuple[Selection, ...] = ()
-        self._neovim_paint_timer = QTimer(self)
-        self._neovim_paint_timer.setSingleShot(True)
-        self._neovim_paint_timer.setInterval(0)
-        self._neovim_paint_timer.timeout.connect(self._run_neovim_paint)
+        self._neovim_paint_timer = single_shot_timer(self._run_neovim_paint, parent=self)
         self._pending_paint_owner: NeovimEditing | None = None
         self.setTabChangesFocus(False)
         # Android soft-keyboard wiring: without these the tap registers but the IME
@@ -765,10 +762,7 @@ class DraftComposer(InputBox, MentionEditor, DismissibleContract, QWidget, metac
         self.failure = self.line(FailureRole)
         # Reusable single-shot timers avoid per-call PySide QMetaObject::normalizedSignature
         # allocations from QTimer.singleShot(0, self, slot).
-        self._fit_height_timer = QTimer(self)
-        self._fit_height_timer.setSingleShot(True)
-        self._fit_height_timer.setInterval(0)
-        self._fit_height_timer.timeout.connect(self._run_scheduled_fit_height)
+        self._fit_height_timer = single_shot_timer(self._run_scheduled_fit_height, parent=self)
         # The top-level window is the shared layout viewport. Android can keep that native
         # window at the physical screen size while occluding its bottom with the IME, even
         # under ADJUST_RESIZE, so the input method's own rectangle is the authority for the
@@ -789,9 +783,7 @@ class DraftComposer(InputBox, MentionEditor, DismissibleContract, QWidget, metac
         self.frame_row = frame_row = QHBoxLayout()
         frame_row.setSpacing(0)
         frame_row.addWidget(self.frame, 1)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
+        layout = vbox(self)
         # Textual's compose order: completions, the prompt container, then (a conversation
         # composer's) info bar (`widgets/prompt.py` `Prompt.compose`).
         layout.addWidget(self.offers)
@@ -1318,10 +1310,7 @@ class Composer(PromptSettingEffects, DraftComposer, PromptComposer, metaclass=Py
         self.send_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # tapping keeps the keyboard up
         self.send_button.clicked.connect(self._trigger_primary_action)
         self.editor.textChanged.connect(self.sync_primary_action)
-        self._sync_queue_timer = QTimer(self)
-        self._sync_queue_timer.setSingleShot(True)
-        self._sync_queue_timer.setInterval(0)
-        self._sync_queue_timer.timeout.connect(self._sync_queue)
+        self._sync_queue_timer = single_shot_timer(self._sync_queue, parent=self)
         self._last_queue_state: tuple[str, bool, str] | None = None
         self.add_box_button(self.send_button)
         layout.insertWidget(layout.indexOf(self.frame_row), self.submitting)
@@ -1579,9 +1568,7 @@ class QtMessageComposer(MessagePromptComposer, Composer):
         self.attach_button.clicked.connect(self.attach_file)
         self.add_box_button(self.attach_button)
         self.attached_row = QWidget(self)
-        row_layout = QHBoxLayout(self.attached_row)
-        row_layout.setContentsMargins(UiGap.frame, 0, UiGap.frame, 0)
-        row_layout.setSpacing(UiGap.tight)
+        row_layout = hbox(self.attached_row, margins=(UiGap.frame, 0, UiGap.frame, 0), spacing=UiGap.tight)
         self.attached_scroll = QScrollArea(self.attached_row)
         self.attached_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.attached_scroll.setWidgetResizable(True)

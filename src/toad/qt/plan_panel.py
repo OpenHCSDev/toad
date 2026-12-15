@@ -14,7 +14,7 @@ so Qt holds no parallel entries/previous-status roster.
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QGraphicsOpacityEffect, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QGraphicsOpacityEffect, QLabel,
                                QVBoxLayout, QWidget)
 
 from toad.core import events as core_events
@@ -23,6 +23,7 @@ from toad.qt.session_panel import SessionPanel
 from toad.qt.metrics import UiGap, delete_layout_widgets
 from toad.qt.placement import DeferredSidebarPanel
 from toad.thread_sidebar_declarations import PlanSidebarPanel
+from toad.qt.qt_types import hbox, wrapped_label
 
 
 class QtPlan(PlanView, SessionPanel, QWidget):
@@ -82,12 +83,9 @@ class QtPlan(PlanView, SessionPanel, QWidget):
     def _build_row(self, marker_text: str, entry: PlanItem) -> QWidget:
         row = QWidget(self)
         row.setWindowFlags(Qt.WindowType.Widget)
-        layout = QHBoxLayout(row)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(UiGap.normal)
+        layout = hbox(row, spacing=UiGap.normal)
         marker = QLabel(marker_text, row)
-        text = QLabel(entry.content, row)
-        text.setWordWrap(True)
+        text = wrapped_label(entry.content, row)
         text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         entry.status.style_qt_label(text)
         layout.addWidget(marker, 0, Qt.AlignmentFlag.AlignTop)

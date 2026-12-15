@@ -37,7 +37,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QTabWidget,
     QTreeWidgetItem,
-    QVBoxLayout,
     QWidget,
 )
 
@@ -53,6 +52,7 @@ from toad.qt.disclosure_tree import QtDisclosureTree
 from toad.qt.metrics import UiGap
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.presented_window import PresentedWindow
+from toad.qt.qt_types import vbox, wrapped_label
 
 
 class QtTeamBoardScreen(PresentedWindow, QtCoreObserver, QDialog):
@@ -74,12 +74,9 @@ class QtTeamBoardScreen(PresentedWindow, QtCoreObserver, QDialog):
         self.state.observe(lambda cut: self._state_changed(cut.changed if cut is not None else frozenset()))
         self._attached = False
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog)
-        layout.setSpacing(UiGap.normal)
+        layout = vbox(self, margins=(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog), spacing=UiGap.normal)
 
-        self.error_label = QLabel("", self)
-        self.error_label.setWordWrap(True)
+        self.error_label = wrapped_label("", self)
         self.error_label.setVisible(False)
         layout.addWidget(self.error_label)
 
@@ -186,9 +183,7 @@ class QtTeamMemberView(TeamMemberBoard, QWidget):
         self.core = core
         self.preparation = preparation
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(UiGap.normal, UiGap.normal, UiGap.normal, UiGap.normal)
-        layout.setSpacing(UiGap.tight)
+        layout = vbox(self, margins=(UiGap.normal, UiGap.normal, UiGap.normal, UiGap.normal), spacing=UiGap.tight)
 
         self.heading = QLabel(f"Board for {hud.teammate.name}", self)
         font = self.heading.font()
@@ -196,8 +191,7 @@ class QtTeamMemberView(TeamMemberBoard, QWidget):
         self.heading.setFont(font)
         layout.addWidget(self.heading)
 
-        self.status = QLabel("", self)
-        self.status.setWordWrap(True)
+        self.status = wrapped_label("", self)
         layout.addWidget(self.status)
 
         self.actions = QHBoxLayout()

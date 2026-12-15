@@ -45,6 +45,7 @@ from toad.qt.interactive_dialog import QtInteractiveDialog
 from toad.qt.question import QtQuestion
 from toad.qt.transcript_history import QtTranscriptHistory
 from toad.transcript_publication import BoundView
+from toad.qt.qt_types import vbox
 
 
 async def settled() -> None:
@@ -171,9 +172,7 @@ class QtThreadView(
         self.identity_line = ElidedLine(title)
         self.identity_line.setParent(self)
         self.identity_line.hide()
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
+        layout = vbox(self)
         layout.addWidget(self.messages, 1)
         # Under the transcript, Textual's order: flash, sweep, status, goal, prompt.
         self._setup_prompt_stack(app, layout, incarnation)

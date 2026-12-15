@@ -27,7 +27,6 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QVBoxLayout,
 )
 
 from toad.client.application import ClientApplication
@@ -42,6 +41,7 @@ from toad.qt.metrics import UiGap
 from toad.qt.sidebar_panels import BusRow, OpenSection
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.sidebar_tree import ConversationRows, KeptLines
+from toad.qt.qt_types import vbox
 
 class QtBusSwitcher(BusListing, QFrame):
     """The modal-style bus switcher Qt opens from the hamburger.
@@ -58,9 +58,7 @@ class QtBusSwitcher(BusListing, QFrame):
         self._host = window
         self._rows: tuple[PickerRow, ...] = ()
 
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(UiGap.frame, UiGap.loose, UiGap.frame, UiGap.loose)
-        outer.setSpacing(UiGap.loose)
+        outer = vbox(self, margins=(UiGap.frame, UiGap.loose, UiGap.frame, UiGap.loose), spacing=UiGap.loose)
 
         self._prompt = QLabel(BusSwitcherPrompt.initial(), self)
         self._prompt.setWordWrap(True)

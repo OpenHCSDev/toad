@@ -53,6 +53,7 @@ from toad.qt.menu import QtChoiceBox
 from toad.qt.metrics import UiGap, scaled_px
 from toad.qt.tap_flash import QtTextButton
 from toad.search_actions import ClearSidebarSearchAction
+from toad.qt.qt_types import hbox, vbox
 
 
 class QtSidebarPanelFrame(SidebarPanelCollapse, QFrame, metaclass=PyQtWidgetMeta):
@@ -106,9 +107,7 @@ class QtSidebarPanelFrame(SidebarPanelCollapse, QFrame, metaclass=PyQtWidgetMeta
             control.setParent(self._header)
             header_row.addWidget(control)
         self._body.setParent(self)
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.setSpacing(0)
+        outer = vbox(self)
         outer.addWidget(self._header)
         outer.addWidget(self._body, 1 if spec.flex else 0)
         self._header.mousePressEvent = self._header_press  # type: ignore[method-assign]
@@ -423,15 +422,11 @@ class QtPanelMenu(PanelMenuModel[QtPanelEntry, QtPanelPage], QWidget, metaclass=
         self._controls_row = QHBoxLayout()
         self._controls_row.setContentsMargins(0, 0, 0, 0)
         self._controls_row.setSpacing(UiGap.tight)
-        header = QHBoxLayout()
-        header.setContentsMargins(0, 0, 0, 0)
-        header.setSpacing(UiGap.tight)
+        header = hbox(spacing=UiGap.tight)
         header.addWidget(self.picker, 1)
         header.addLayout(self._controls_row)
         self.stack = QStackedWidget(self)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
+        layout = vbox(self)
         layout.addLayout(header)
         layout.addWidget(self.stack, 1)
 

@@ -22,9 +22,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from math import ceil
 
-from PySide6.QtCore import QPoint, QPointF, QRect, QTimer, Qt
+from PySide6.QtCore import QPoint, QPointF, QRect, Qt
 from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPalette
-from PySide6.QtWidgets import QGridLayout, QLabel, QStyle, QStyleOption, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QGridLayout, QLabel, QStyle, QStyleOption, QWidget
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from textual.geometry import Offset, Region, Size
 from toad.client import platform as toad_platform
@@ -55,6 +55,7 @@ from toad.sidebar_layout import (
 )
 from toad.qt.tap_flash import QtTextButton
 from toad.sidebar_placement import HeightSidebarEdge, SidebarPlacement, WidthSidebarEdge
+from toad.qt.qt_types import single_shot_timer, vbox
 
 def cells_to_pixels(region: Region, cells: Size, pixels: QRect) -> QRect:
     """``region`` (in a ``cells``-sized grid) as a rectangle of ``pixels``: each cell edge maps
@@ -219,9 +220,7 @@ class QtSideBarToggle(QtGripPointer, SidebarToggleFace, QtSingleHintTarget, QLab
         self._turned_layout: tuple[str, int, int] = ("", 0, 1)
         self._hold_origin = Offset(0, 0)
         self._hold_fired = False
-        self._hold_timer = QTimer(self)
-        self._hold_timer.setSingleShot(True)
-        self._hold_timer.timeout.connect(self._on_hold_timeout)
+        self._hold_timer = single_shot_timer(self._on_hold_timeout, parent=self)
 
     def _on_hold_timeout(self) -> None:
         self._hold_fired = True
@@ -417,14 +416,10 @@ class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidg
         self._grid = QGridLayout()
         self._grid.setContentsMargins(0, 0, 0, 0)
         self._grid.setSpacing(0)
-        controls = QVBoxLayout(self.controls)
-        controls.setContentsMargins(0, 0, 0, 0)
-        controls.setSpacing(0)
+        controls = vbox(self.controls)
         controls.addWidget(self.slider)
         controls.addLayout(self._grid)
-        stack = QVBoxLayout(self.content_stack)
-        stack.setContentsMargins(0, 0, 0, 0)
-        stack.setSpacing(0)
+        stack = vbox(self.content_stack)
         content.setParent(self.content_stack)
         stack.addWidget(content, 1)
         stack.addWidget(self.controls)
