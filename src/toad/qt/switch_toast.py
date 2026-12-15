@@ -21,12 +21,11 @@ from toad.client.switch_toast import (
     TabSwitchToast,
     ToastRunRole,
 )
-from toad.motion import TransitionTarget
 from toad.no_worker import UnitTask
-from toad.qt.widget_animation import WidgetAnimation
+from toad.qt.widget_animation import WidgetTransition
 
 
-class ToastSwell(WidgetAnimation, TransitionTarget):
+class ToastSwell(WidgetTransition):
     """One active tab-name swell on the window's shared `AnimationClock`."""
 
     def __init__(self, toast: QtSwitchToast, clock: AnimationClock) -> None:

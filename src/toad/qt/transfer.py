@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pyqt_reactive.forms.declared_form import DeclaredForm
 from pyqt_reactive.theming import ColorScheme
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QWidget
+from PySide6.QtWidgets import QDialogButtonBox, QWidget
 
 from toad.client.connection import CapturedSource
 from toad.client.transfer_forms import ThreadImportForm, TransferForm, WireExportForm
@@ -15,7 +15,7 @@ from toad.qt.presented_window import PresentedWindow
 from toad.qt.scrolled_page import QtScrolledPage
 from toad.qt.qt_types import vbox, wrapped_label
 
-class QtTransferDialog(PresentedWindow, TransferForm, QDialog):
+class QtTransferDialog(PresentedWindow, TransferForm):
     """The native frame around a transfer's declared fields and submit/cancel actions."""
 
     def __init__(self, host: TransferHost, selected: CapturedSource, parent: QWidget | None = None) -> None:

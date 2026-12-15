@@ -18,13 +18,13 @@ from ui_theme.clock import AnimationClock
 
 from toad.client import platform as toad_platform
 from toad.client.theme_tones import ScrollbarTones
-from toad.motion import SCROLLBAR_FADE, TransitionTarget
+from toad.motion import SCROLLBAR_FADE
 from toad.qt.lines import QtLineRenderer
-from toad.qt.widget_animation import WidgetAnimation
+from toad.qt.widget_animation import WidgetTransition
 from toad.qt.qt_types import single_shot_timer
 
 
-class ScrollbarFade(WidgetAnimation, TransitionTarget):
+class ScrollbarFade(WidgetTransition):
     """The overlay bar fading out on the app's clock; it is hidden where the fade lands."""
 
     def __init__(self, bar: OverlayScrollBar, clock: AnimationClock) -> None:

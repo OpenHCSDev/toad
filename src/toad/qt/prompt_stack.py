@@ -69,7 +69,7 @@ class QtFlash(FlashNotice, ElidedLine, metaclass=PyQtWidgetMeta):
         self.timer.start(int(seconds * 1000))
 
 
-class QtInputDeliveryDetails(PresentedWindow, DeliveryDetailsPage, QDialog, metaclass=PyQtWidgetMeta):
+class QtInputDeliveryDetails(PresentedWindow, DeliveryDetailsPage, metaclass=PyQtWidgetMeta):
     """Textual's `InputDeliveryDetails` as a dialog; `DeliveryDetailsPage` owns its text.
 
     A Qt thread view has no input-delivery observation, so the delivery is the view's

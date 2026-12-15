@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication
-from PySide6.QtWidgets import QDialog, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QPushButton, QVBoxLayout
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 
 from live_surfaces.terminal import ansi
@@ -56,7 +56,7 @@ class QtProviderLoginTerminal(ProviderLoginTerminalView, QtTerminalPanel):
         self.command_input.setFocus()
 
 
-class QtProviderLoginDialog(ProviderLoginModal, PresentedWindow, QDialog, metaclass=PyQtWidgetMeta):
+class QtProviderLoginDialog(ProviderLoginModal, PresentedWindow, metaclass=PyQtWidgetMeta):
     """Retain the login PTY until its original outcome, or close it when dismissed."""
 
     def __init__(self, app, execution: TerminalOutput) -> None:

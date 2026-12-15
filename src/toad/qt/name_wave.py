@@ -30,11 +30,10 @@ from toad.motion import (
     TAB_OPEN,
     CirculatingBand,
     TitleScroll,
-    TransitionTarget,
 )
 from toad.qt.hints import QtCallbackHintTarget, QtContextMenuHintSource
 from toad.qt.name_wave_delegate import QtWaveBandCache
-from toad.qt.widget_animation import WidgetAnimation
+from toad.qt.widget_animation import WidgetAnimation, WidgetTransition
 from abc import ABC
 from typing import ClassVar
 from ui_theme.effects import TAB_WIPE
@@ -132,7 +131,7 @@ class QtTabWave(QtClockedWave):
         self.bar.repaint_tab(self.mode)
 
 
-class TabTransition(WidgetAnimation, TransitionTarget):
+class TabTransition(WidgetTransition):
     """A tab-bar transition, seen while its ``bar`` is and stopped when its bar is destroyed."""
 
     bar: QtSessionTabBar

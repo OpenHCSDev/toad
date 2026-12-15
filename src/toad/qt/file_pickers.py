@@ -18,7 +18,7 @@ from pathlib import Path
 from agent_comms.messaging.message_files import MAX_MESSAGE_FILE_BYTES
 from PySide6.QtCore import QBuffer, QByteArray, QFile, QFileInfo, QIODevice, Qt, QUrl
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import QDialog, QFileDialog, QLineEdit, QListWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFileDialog, QLineEdit, QListWidget, QVBoxLayout, QWidget
 
 from toad.client.message_file_links import file_size
 from toad.client.message_files import FileSearch, MessagePromptComposer
@@ -118,7 +118,7 @@ def open_file_dialog(parent: QWidget, composer: MessagePromptComposer,
     return dialog
 
 
-class QtPathSearch(PresentedWindow, ProjectPathSearch, QDialog):
+class QtPathSearch(PresentedWindow, ProjectPathSearch):
     """The project's paths, ranked as you type; choosing one or more attaches those files."""
 
     shown_limit = 100

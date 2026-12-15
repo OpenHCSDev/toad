@@ -70,7 +70,7 @@ def cells_to_pixels(region: Region, cells: Size, pixels: QRect) -> QRect:
     return QRect(left, top, x(region.right) - left, y(region.bottom) - top)
 
 
-class QtSidebarAction(PlacementControl, QtTextButton, metaclass=PyQtWidgetMeta):
+class QtSidebarAction(QtTextButton, PlacementControl, metaclass=PyQtWidgetMeta):
     """One arrow or Float/Push as a Qt button; the placement-action family presents it."""
 
     def __init__(self, action: SidebarPlacementAction, surface: QtSideBar) -> None:
@@ -80,12 +80,6 @@ class QtSidebarAction(PlacementControl, QtTextButton, metaclass=PyQtWidgetMeta):
         self.setText(action.label)
         self.setAutoRaise(True)
         self.clicked.connect(lambda: surface.apply_placement_action(action))
-
-    def set_shown(self, shown: bool) -> None:
-        self.setVisible(shown)
-
-    def set_label(self, label: str) -> None:
-        self.setText(label)
 
     def set_tooltip(self, tooltip: str) -> None:
         self.setToolTip(tooltip)

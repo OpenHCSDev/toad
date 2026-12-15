@@ -31,7 +31,7 @@ from toad.qt.presented_window import PresentedWindow
 from toad.qt.qt_types import as_qwidget, vbox
 
 
-class QtMessageSearchDialog(PresentedWindow, MessageSearchView, QDialog):
+class QtMessageSearchDialog(PresentedWindow, MessageSearchView):
     """Modal full-text search across bus messages for Qt."""
 
     _HIT_ROLE = Qt.ItemDataRole.UserRole

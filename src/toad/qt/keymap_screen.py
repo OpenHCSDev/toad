@@ -40,7 +40,7 @@ from toad.qt.presented_window import PresentedWindow
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.qt_types import vbox, wrapped_label
 
-class QtKeymapScreen(PresentedWindow, KeymapBrowsing, QDialog):
+class QtKeymapScreen(PresentedWindow, KeymapBrowsing):
     """Modal keymap browser: heading, search, focus filter, the action × mode table,
     the selection's summary, the keys field with Apply/Reset/Close, and a status line."""
 
