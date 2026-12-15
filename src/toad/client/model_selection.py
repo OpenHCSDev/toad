@@ -284,7 +284,7 @@ class PickingAccount(PickStep):
         self.cli = cli
 
     def _accounts(self) -> tuple[ProviderAccount, ...]:
-        return self.cli.accounts or (DEFAULT_PROVIDER_ACCOUNT,)
+        return self.cli.accounts
 
     def _next_account_name(self, typed: str) -> ProviderAccount:
         candidate = typed.strip().lower().replace(" ", "-")
@@ -294,6 +294,8 @@ class PickingAccount(PickStep):
                 return ProviderAccount(candidate)
             except ValueError:
                 pass
+        if str(DEFAULT_PROVIDER_ACCOUNT) not in existing:
+            return DEFAULT_PROVIDER_ACCOUNT
         index = 2
         while f"account-{index}" in existing:
             index += 1
@@ -303,15 +305,16 @@ class PickingAccount(PickStep):
         del state
         items: list[ModelChoice] = []
         for account in self._accounts():
+            label = self.cli.account_label(account)
             items.append(CatalogChoice(
-                name=f"Sign in: {account}",
+                name=f"Sign in: {label}",
                 value=f"login:{account}",
-                description=f"Authenticate {self.cli.name} account '{account}'",
+                description=f"Re-authenticate {self.cli.name} account {label}",
             ))
             items.append(CatalogChoice(
-                name=f"Sign out: {account}",
+                name=f"Sign out: {label}",
                 value=f"logout:{account}",
-                description=f"Clear credentials for {self.cli.name} account '{account}'",
+                description=f"Clear credentials for {self.cli.name} account {label}",
             ))
         items.append(CatalogChoice(
             name="+ Add new account…",
