@@ -354,13 +354,13 @@ class QtThreadModelChoiceDialog(ThreadModelChoiceView, QtModelChoiceDialog):
         self.accept()
 
 
-class QtCatalogFieldBase(CatalogModelField, ControlConstruction, QtValueEditor):
-    """Combined non-Qt editing base so `QtCatalogField` stays within Shiboken's 3-base cap."""
 
 
 class QtCatalogField(
-    QtCatalogFieldBase,
     QPushButton,
+    CatalogModelField,
+    ControlConstruction,
+    QtValueEditor,
     metaclass=PyQtWidgetMeta,
     shows=(ModelConfigOption,),
 ):
@@ -386,9 +386,12 @@ class QtCatalogField(
             return
         chosen = dialog.chosen
         dialog.deleteLater()
-        if result == int(QDialog.DialogCode.Accepted) and chosen is not None and shiboken6.isValid(self):
+        if chosen is not None and self._accepted_while_valid(result):
             self.apply_catalog_choice(chosen)
             self.paint()
+
+    def _accepted_while_valid(self, result: int) -> bool:
+        return result == int(QDialog.DialogCode.Accepted) and bool(shiboken6.isValid(self))
 
 
 class ThreadDeferredModelPicker(DeferredModelPicker):

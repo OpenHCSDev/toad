@@ -40,38 +40,6 @@ class Loading(PrimaryText, SeparatedBlock, Static):
     """A transient notice inherits native outside-border separation."""
 
 
-class CategorizedMount:
-    """Mount blocks in their declared order with the conversation's category selection."""
-
-    def mount(self, *widgets, before=None, after=None):
-        blocks = require_blocks(widgets)
-        orders = {block.conversation_order for block in blocks}
-        if before is not None or after is not None or len(orders) != 1:
-            mounted = super().mount(*blocks, before=before, after=after)
-            self.sort_children(key=lambda block: block.conversation_order)
-        else:
-            # Children stay ordered, so blocks of one order go after the last
-            # child not above it: a live append (the common case) lands at the
-            # tail without visiting, sorting or relaying out the conversation.
-            (order,) = orders
-            children = self.children
-            index = len(children)
-            for index in range(len(children), 0, -1):
-                if children[index - 1].conversation_order <= order:
-                    break
-            else:
-                index = 0
-            if index == len(children):
-                mounted = super().mount(*blocks)
-            else:
-                mounted = super().mount(*blocks, before=children[index])
-        # Registration supplies the history's real parent before its filter
-        # prepares a projection; both still happen before first mount/paint.
-        selected = self.selected_categories
-        for widget in blocks:
-            widget.apply_message_filter(selected)
-        self.call_after_refresh(self.check_notifications)
-        return mounted
 
 
 class Contents(VisibleHistoryNotifications, LineTarget, containers.VerticalGroup, can_focus=False):
@@ -135,7 +103,7 @@ class Contents(VisibleHistoryNotifications, LineTarget, containers.VerticalGroup
         return trim_trailing_margin(placements)
 
 
-class ConversationContents(CategorizedMount, Contents):
+class ConversationContents(Contents):
     """Conversation ordering and categories compose with the native row container."""
 
     def notification_targets(self):
@@ -156,6 +124,42 @@ class ConversationContents(CategorizedMount, Contents):
             if self.is_attached
             else all_categories()
         )
+
+    @staticmethod
+    def _requires_resort(before: object, after: object, orders: set[object]) -> bool:
+        if before is not None or after is not None:
+            return True
+        return len(orders) != 1
+
+    def mount(self, *widgets, before=None, after=None):
+        blocks = require_blocks(widgets)
+        orders = {block.conversation_order for block in blocks}
+        if self._requires_resort(before, after, orders):
+            mounted = super().mount(*blocks, before=before, after=after)
+            self.sort_children(key=lambda block: block.conversation_order)
+        else:
+            # Children stay ordered, so blocks of one order go after the last
+            # child not above it: a live append (the common case) lands at the
+            # tail without visiting, sorting or relaying out the conversation.
+            (order,) = orders
+            children = self.children
+            index = len(children)
+            for index in range(len(children), 0, -1):
+                if children[index - 1].conversation_order <= order:
+                    break
+            else:
+                index = 0
+            if index == len(children):
+                mounted = super().mount(*blocks)
+            else:
+                mounted = super().mount(*blocks, before=children[index])
+        # Registration supplies the history's real parent before its filter
+        # prepares a projection; both still happen before first mount/paint.
+        selected = self.selected_categories
+        for widget in blocks:
+            widget.apply_message_filter(selected)
+        self.call_after_refresh(self.check_notifications)
+        return mounted
 
 
 class ContentsGrid(AutoHeight, containers.Grid):

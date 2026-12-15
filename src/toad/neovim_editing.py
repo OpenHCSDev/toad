@@ -256,13 +256,6 @@ class NeovimRequest(ABC):
         return await asyncio.shield(self.reply)
 
 
-class NeovimFastRequest(NeovimRequest):
-    async def wait_reply(self) -> object:
-        try:
-            async with asyncio.timeout(5):
-                return await super().wait_reply()
-        except TimeoutError as error:
-            raise NeovimWireFailure(f"Neovim fast request {self.method} did not reply") from error
 
 
 class NeovimCall(NeovimRequest):
@@ -301,7 +294,8 @@ class NeovimLuaOperation(NeovimOperation):
     operation = "assert(loadstring(operation))"
 
 
-class NeovimInput(NeovimFastRequest):
+class NeovimInput(NeovimRequest):
+
     method = "nvim__exec_lua_fast"
 
     def __init__(self, holder: HoldsBuffer, generation: int, keys: str) -> None:
@@ -317,6 +311,13 @@ class NeovimInput(NeovimFastRequest):
         if accepted != len(self.keys.encode("utf-8")):
             raise NeovimWireFailure("Neovim did not accept the complete key; it was not replayed")
         super().resolve(accepted)
+
+    async def wait_reply(self) -> object:
+        try:
+            async with asyncio.timeout(5):
+                return await super().wait_reply()
+        except TimeoutError as error:
+            raise NeovimWireFailure(f"Neovim fast request {self.method} did not reply") from error
 
 
 class NeovimUpdated(Message):
@@ -566,6 +567,7 @@ UNCLAIMED = UnclaimedBuffer()
 
 
 class NeovimHost(NeovimEngine, NeovimRequester, MroDispatch):
+    _ending: EngineEnding = EngineShutDown()
     """The application's one embedded Neovim. Each editing session is a buffer in it, so the
     process count no longer grows with the tabs; registers and the search pattern are shared
     across those buffers on purpose, as in any one Neovim."""
@@ -636,7 +638,6 @@ class NeovimHost(NeovimEngine, NeovimRequester, MroDispatch):
             self._application.forget_neovim()
             self._ending.end(self)
 
-    _ending: EngineEnding = EngineShutDown()
 
     def _retire(self) -> None:
         self._life = EngineGone()

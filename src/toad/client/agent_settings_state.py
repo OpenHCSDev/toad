@@ -97,28 +97,9 @@ class AgentSettingField(ObjectSettingField):
 
 
 
-class AgentChainState(WholeState):
-    """A state in an ``AgentSettingsChain``: a value it inherits is worded by the scope
-    that supplies it. Every scope may hold every agent setting."""
-
-    chain: AgentSettingsChain
-    agent_scope: AgentSettingsScope
-
-    @property
-    def scope_label(self) -> str:
-        return self.agent_scope.label
-
-    def inherited_label(self, path: str) -> str:
-        return self.chain.inherited_text(self.get_resolved_field(path).source_scope)
-
-    def source_text(self, path: str) -> str:
-        """Where the value at ``path`` comes from: this scope, or the scope it inherits from."""
-        if self.parameters[path] is not None:
-            return self.agent_scope.authored_source_text
-        return self.inherited_label(path)
 
 
-class AgentScopeState(AgentChainState):
+class AgentScopeState(WholeState):
     """One scope layer in a linked ``Global -> Project -> [Channel] -> Thread`` chain."""
 
     def __init__(self, *, chain: AgentSettingsChain, agent_scope: AgentSettingsScope, registry_scope: str, parents: tuple[ScopeState, ...]) -> None:
@@ -174,6 +155,23 @@ class AgentScopeState(AgentChainState):
             )
         if updates:
             self.chain.emit_edits(self.agent_scope, updates)
+
+    chain: AgentSettingsChain
+
+    agent_scope: AgentSettingsScope
+
+    @property
+    def scope_label(self) -> str:
+        return self.agent_scope.label
+
+    def inherited_label(self, path: str) -> str:
+        return self.chain.inherited_text(self.get_resolved_field(path).source_scope)
+
+    def source_text(self, path: str) -> str:
+        """Where the value at ``path`` comes from: this scope, or the scope it inherits from."""
+        if self.parameters[path] is not None:
+            return self.agent_scope.authored_source_text
+        return self.inherited_label(path)
 
 class AgentSettingsChain:
     """Linked ``ObjectState`` ancestry hydrated from one Core ``ScopedSettingsProjection``.
