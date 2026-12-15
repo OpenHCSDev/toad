@@ -109,8 +109,12 @@ class NoGesture(UnheldGesture):
     holds_pointer = False
 
 
+class UnheldActiveGesture(UnheldGesture, ActiveGesture):
+    """Composes ActiveGesture, UnheldGesture."""
+
+
 @dataclass(frozen=True)
-class PressedGesture(UnheldGesture, ActiveGesture):
+class PressedGesture(UnheldActiveGesture):
     start: Offset
 
     def moved(self, control: GestureControl, position: Offset) -> Gesture:
@@ -138,12 +142,12 @@ class HeldGesture(ActiveGesture):
         owner._set_app_filter(True)
 
 
-class UnansweredHold(UnheldGesture, ActiveGesture):
+class UnansweredHold(UnheldActiveGesture):
     """A hold its control had no answer for: the press goes on as the widget under it takes
     it, and letting go is not a click."""
 
 
-class DraggingGesture(UnheldGesture, ActiveGesture):
+class DraggingGesture(UnheldActiveGesture):
     def moved(self, control: GestureControl, position: Offset) -> Gesture:
         control.drag_to(position)
         return self

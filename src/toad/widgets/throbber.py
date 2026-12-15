@@ -13,7 +13,7 @@ from ui_theme.effects import ACTIVITY_SWEEP, Ribbon
 from ui_theme.scheme import BackgroundColour
 
 from toad.client.prompt_stack import ReadsBusy, SweepEffect
-from toad.frame_presentation import Animated, EffectInContent
+from toad.frame_presentation import AnimatedContent
 from toad.native_style import FullWidth, OneRow
 from toad.textual_colours import BlockInk, FullInk
 
@@ -43,7 +43,7 @@ class ThrobberVisual(Visual):
         return 1
 
 
-class AboveThrobber(ReadsBusy, SweepEffect, EffectInContent, FullWidth, OneRow, Animated[Ribbon]):
+class AboveThrobber(ReadsBusy, SweepEffect, FullWidth, OneRow, AnimatedContent[Ribbon]):
     """The bar above the status, in whole blocks."""
 
     _paint_only_render = True

@@ -41,7 +41,7 @@ from toad.client.model_selection import (
 from toad.qt.presented_window import PresentedWindow
 from toad.no_worker import UnitTask
 from toad.qt.thread_view import DeferredModelPicker
-from toad.widget_contracts import DismissibleContract, SubmitsContract
+from toad.widget_contracts import DismissibleContract, DismissibleSubmitContract
 
 class ModelListRows(RowPresenter):
     """A picker's rows as list items: a model row picks its model, a heading picks nothing."""
@@ -68,8 +68,7 @@ class ModelListRows(RowPresenter):
 class QtModelSelection(
     ModelSelectionCore,
     QWidget,
-    DismissibleContract,
-    SubmitsContract,
+    DismissibleSubmitContract,
     metaclass=PyQtWidgetMeta,
 ):
     """Searchable, recently-used-first model picker widget on Qt."""

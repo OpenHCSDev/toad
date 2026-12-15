@@ -72,14 +72,13 @@ from toad.native_style import (
     FillWidth,
     MutedText,
     NoMargin,
-    NoWrap,
-    OneRow,
     PointerCursor,
     RightMargin,
     RightPadding,
     SecondaryText,
     SideMargin,
     SidePadding,
+    SingleLineRow,
     StartsHidden,
     TransparentBackground,
 )
@@ -104,7 +103,11 @@ from toad.client.prompt_composer import PromptSettingEffects
 from toad.setting_widget import SettingVisibility
 from toad.slash_command import SlashCommand
 from toad.widget_actions import (
-    Action, DismissibleControl, HiddenActions, LocalMethodKeys, NativeMethodKeys,
+    Action,
+    DismissibleControl,
+    HiddenActions,
+    LocalMethodKeys,
+    NativeMethodKeys,
 )
 from toad.widgets.highlighted_textarea import HighlightedTextArea, MarkdownHighlight, ShellHighlight
 from toad.widgets.inline_message import span_content
@@ -193,8 +196,7 @@ class QueueSummary(
         self.styles.max_height = PromptComposer.queue_summary_lines
 
 
-class QueueHint(OpensQueue, SecondaryText, SideMargin, AutoWidth, OneRow, NoWrap, Label,
-                can_focus=True):
+class QueueHint(OpensQueue, SecondaryText, SideMargin, AutoWidth, SingleLineRow, Label, can_focus=True):
     """The held count in the info bar while the delivery preview is off; selecting it
     opens the queue, as the summary does."""
 
@@ -229,7 +231,7 @@ class OutsideProject(DirectoryBounds):
         )
 
 
-class PromptPath(RightMargin, FillWidth, NoWrap, OneRow):
+class PromptPath(RightMargin, FillWidth, SingleLineRow):
     """The info bar's directory, inked by where it lies relative to the project."""
 
     def native_declarations(self) -> tuple[NativeDeclaration, ...]:

@@ -15,10 +15,9 @@ from textual.command import DiscoveryHit, Hit, Hits, Provider
 from agent_comms.nominal.field_codec import FieldCodec
 from toad.client.application_actions import (
     WorkspaceKeyAction,
-    ApplicationAction,
     ReplacesFrameworkAction,
-    System,
-    ViewMenu,
+    SystemApplicationAction,
+    ViewMenuAction,
     YieldingKey,
 )
 from toad.widgets.comms_transfer import Transfer
@@ -39,7 +38,7 @@ from toad.sidebar_placement import LeftSidebarEdge, RightSidebarEdge, SidebarEdg
 # mode / url driver.
 
 
-class OpenUrlAction(System, ApplicationAction):
+class OpenUrlAction(SystemApplicationAction):
     """Open a link in the user's browser, through the terminal driver like every other link."""
 
     def __init__(self, url: str) -> None:
@@ -56,7 +55,7 @@ class OpenUrlAction(System, ApplicationAction):
         app.open_url(self.url)
 
 
-class SetFooterAction(System, ApplicationAction):
+class SetFooterAction(SystemApplicationAction):
     def __init__(self, visible: bool) -> None:
         self.visible = visible
 
@@ -80,7 +79,7 @@ class SetFooterAction(System, ApplicationAction):
         )
 
 
-class ToggleFooterAction(ViewMenu, ApplicationAction):
+class ToggleFooterAction(ViewMenuAction):
     """Toggle the key-shortcut bar at the bottom of Toad."""
 
     def label(self, app) -> str:
@@ -94,7 +93,7 @@ class ToggleFooterAction(ViewMenu, ApplicationAction):
         await SetFooterAction(not app.settings.ui.footer).apply(app)
 
 
-class HelpQuitAction(ReplacesFrameworkAction, System, YieldingKey, ApplicationAction):
+class HelpQuitAction(ReplacesFrameworkAction, YieldingKey, SystemApplicationAction):
     keys = {TextEntryMode: ("ctrl+c",)}
 
     async def apply(self, app) -> None:

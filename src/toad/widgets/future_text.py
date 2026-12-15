@@ -11,13 +11,13 @@ from textual.widgets import Static
 from ui_theme.effects import Wipe, Band
 from ui_theme.scheme import AccentColour, PrimaryColour
 
-from toad.frame_presentation import Animated, EffectInContent
-from toad.native_style import AutoWidth, CenteredText, NoWrap, OneRow
+from toad.frame_presentation import AnimatedContent
+from toad.native_style import AutoWidth, CenteredText, SingleLineRow
 from textual.events import Mount
 from textual import on
 
 
-class FutureText(EffectInContent, AutoWidth, CenteredText, OneRow, NoWrap, Animated[Band], Static):
+class FutureText(AutoWidth, CenteredText, SingleLineRow, AnimatedContent[Band], Static):
     """Reveal one text from elapsed time, then leave it still."""
 
     native_theme = (NativeDeclaration.of(Styles.color, Variable(PrimaryColour.name)),)

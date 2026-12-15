@@ -36,7 +36,7 @@ from toad.core import events as core_events
 from toad.core import session_requests
 from toad.core.events import SessionChangedEvent
 from toad.core_event_carrier import CoreEventReceiver
-from toad.frame_presentation import Animated, EffectInContent
+from toad.frame_presentation import AnimatedContent
 from toad.client.session_tracker import OpenTab
 from toad.app_node import ToadNode
 from toad.widgets.selection import ChangingText, ViewLabel
@@ -193,7 +193,7 @@ class SessionTabClose(KeepsFocusOnClick, WidgetView, ActivationKeys, widgets.Sta
 TAB_SLIDE = Glide(Amount, 0.0, 1.0, duration=0.18)
 
 
-class Underline(EffectInContent, WidgetView, Animated[Amount]):
+class Underline(WidgetView, AnimatedContent[Amount]):
     """The track under the tab cells, marking the selected tab's cells.
 
     It is laid out under the cells themselves (TabCells), so it spans every

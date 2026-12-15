@@ -25,6 +25,7 @@ from toad.native_style import (
     AutoHeight,
     AutoWidth,
     Bold,
+    FillAutoHeight,
     FillWidth,
     RightPadding,
     ScreenOverlay,
@@ -76,7 +77,7 @@ class MenuDescription(FillWidth, NonSelectableLabel):
     """Its look is its bases."""
 
 
-class MenuOption(FillWidth, SidePadding, AutoHeight, ListItem, ToadNode):
+class MenuOption(FillAutoHeight, SidePadding, ListItem, ToadNode):
     ALLOW_SELECT = False
     DEFAULT_LAYOUT = HorizontalLayout
 

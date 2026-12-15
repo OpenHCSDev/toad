@@ -16,15 +16,7 @@ from textual.view import AUTO, FILL
 from toad.widgets.diff_view import make_diff
 from ui_theme.scheme import BackgroundColour, PrimaryColour
 
-from toad.native_style import (
-    AutoHeight,
-    AutoWidth,
-    FillHeight,
-    FillWidth,
-    NoPadding,
-    SpacedAbove,
-    SpacedAround,
-)
+from toad.native_style import AutoSpaced, AutoWidth, FillHeight, FillWidth, NoPadding, SpacedAbove
 
 from textual.widgets import OptionList, Static, Select
 from toad.widgets.footer import ToadFooter
@@ -109,14 +101,7 @@ class PermissionInstructions(FaintArea, Static):
         self.styles.padding = (0, 2)
 
 
-class PermissionsQuestion(
-    SpacedAround,
-    FocusedFrame,
-    FaintArea,
-    AutoWidth,
-    AutoHeight,
-    Question,
-):
+class PermissionsQuestion(AutoSpaced, FocusedFrame, FaintArea, AutoWidth, Question):
     BINDING_GROUP_TITLE = "Permissions Options"
 
     def apply_native_layout(self) -> None:

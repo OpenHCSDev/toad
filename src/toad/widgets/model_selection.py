@@ -30,17 +30,15 @@ from ui_theme.scheme import (
 from toad.core_event_carrier import CoreEventReceiver
 from toad.native_style import (
     AutoHeight,
-    Borderless,
+    AutoSpaced,
+    ClickableRow,
     DialogMaxHeight,
-    EllipsisOverflow,
+    EllipsisLine,
+    FlushPanel,
     MutedText,
     NoPadding,
-    NoWrap,
-    OneRow,
-    PointerCursor,
     SecondaryText,
     SidePadding,
-    SpacedAround,
     StableGutter,
 )
 from toad.widget_actions import (
@@ -62,14 +60,11 @@ class ConnectProvider(
     Activates,
     CoreEventReceiver,
     SecondaryText,
-    OneRow,
+    ClickableRow,
     SidePadding,
-    PointerCursor,
     Static,
     can_focus=True,
 ):
-
-
     def __init__(self):
         super().__init__("Connect a provider…", markup=False)
 
@@ -113,11 +108,9 @@ class ModelSearchInput(
 class ModelOptionList(
     DialogMaxHeight,
     StableGutter,
-    Borderless,
+    FlushPanel,
     AutoHeight,
-    NoPadding,
-    NoWrap,
-    EllipsisOverflow,
+    EllipsisLine,
     PaddedOptionRows,
 ):
     native_components = {
@@ -164,13 +157,12 @@ class SelectionBounds:
 class ModelSelection(
     ModelSelectionCore,
     SelectionBounds,
-    SpacedAround,
+    AutoSpaced,
     PriorityActions,
     ForwardsCursor,
     Submits,
     DismissibleControl,
     CoreEventReceiver,
-    AutoHeight,
     NoPadding,
     VerticalGroup,
     actions=(ClearModelSearchAction,),

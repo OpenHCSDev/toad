@@ -429,3 +429,7 @@ class Animated[FrameT: Frame](AnimationEffects[FrameT], Widget, RowRun):
     def effect_span(self, line: Strip, y: int) -> tuple[int, int]:
         """The cells of line `y` its line effect plays over: the whole line."""
         return 0, line.cell_length
+
+
+class AnimatedContent[FrameT: Frame](EffectInContent, Animated[FrameT]):
+    """An animated widget whose content renders the effect frame directly on refresh."""

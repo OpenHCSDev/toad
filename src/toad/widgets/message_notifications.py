@@ -19,13 +19,12 @@ from toad.app_node import ToadNode
 from toad.client.history_notifications import HistoryNotifications
 from toad.messages import QueueEvidenceOwner
 from toad.native_style import (
-    Borderless,
-    EllipsisOverflow,
+    EllipsisLine,
+    FillRow,
     FillWidth,
+    FlushPanel,
     MutedText,
     NoPadding,
-    NoWrap,
-    OneRow,
     TransparentBackground,
 )
 from toad.client.notification_status import (
@@ -39,14 +38,7 @@ from toad.client.history_reads import ReadMarking
 from toad.no_worker import NoWorker
 
 
-class NotificationTitle(
-    NoPadding,
-    FillWidth,
-    OneRow,
-    NoWrap,
-    EllipsisOverflow,
-    CollapsibleTitle,
-):
+class NotificationTitle(NoPadding, FillRow, EllipsisLine, CollapsibleTitle):
     """One row whatever Core answers: the answer changes text and colour, never height."""
 
     def native_declarations(self) -> tuple[NativeDeclaration, ...]:
@@ -55,14 +47,7 @@ class NotificationTitle(
                 NativeDeclaration.of(Styles.color, Variable(status.role.colour.name)))
 
 
-class MessageNotifications(
-    Borderless,
-    TransparentBackground,
-    MutedText,
-    NoPadding,
-    Collapsible,
-):
-
+class MessageNotifications(FlushPanel, TransparentBackground, MutedText, Collapsible):
     class Contents(FillWidth, NoPadding, Collapsible.Contents):
         """Its look is its bases."""
 

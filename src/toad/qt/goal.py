@@ -57,7 +57,7 @@ from toad.qt.core_events import QtCoreObserver
 from toad.qt.lines import QtLineRenderer
 from toad.session_observation import GoalObservation
 from toad.core.events import ThreadRowsChanged
-from toad.widget_contracts import DismissibleContract, SubmitsContract
+from toad.widget_contracts import DismissibleContract, DismissibleSubmitContract
 from toad.qt.metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
 from toad.qt.tap_flash import QtTextButton
@@ -335,7 +335,7 @@ class QtGoalHistory(PresentedWindow, DismissibleContract):
 
 
 class QtGoalEdit(QtCoreObserver, GoalEditorMentions, SettingsReading, DraftComposerHost, PresentedWindow,
-                 DismissibleContract, SubmitsContract, metaclass=PyQtWidgetMeta):
+                 DismissibleSubmitContract, metaclass=PyQtWidgetMeta):
     """The goal's objective in a draft composer that offers the sidebar's threads after an @,
     as Textual's `GoalEdit` does; Save (or Enter in the editor) writes it through the session's
     settle-by-read. It reads the app's settings, as Textual's modal screen does."""

@@ -6,14 +6,7 @@ from agent_comms.messaging.display_order import (
     ChannelSort,
     DisplayOrder,
 )
-from toad.native_style import (
-    AutoWidth,
-    EllipsisOverflow,
-    MutedText,
-    NoWrap,
-    OneRow,
-    PointerCursor,
-)
+from toad.native_style import EllipsisLine, InlineRowAction, MutedText
 from toad.widgets.selection import InlineSelection
 from ui_theme.scheme import ForegroundColour
 
@@ -27,7 +20,6 @@ from toad.client.sort_control import ChannelListOrder, ChannelSortForm, CommsSor
 from textual.geometry import Region
 from textual.widget import Widget
 from textual.widgets import Static
-from toad.widget_actions import Activates
 
 from toad.widgets.comms_menu import ContextMenu
 from formbridge.forms.declared_fields import FieldPath
@@ -103,13 +95,9 @@ class SortChoice[Order: DisplayOrder](SortControlBase[Order]):
 class SortControl[Order: DisplayOrder](
     SortChoice[Order],
     MutedText,
-    AutoWidth,
-    OneRow,
-    NoWrap,
-    EllipsisOverflow,
-    PointerCursor,
+    InlineRowAction,
+    EllipsisLine,
     InlineSelection,
-    Activates,
     Static,
     can_focus=True,
 ):

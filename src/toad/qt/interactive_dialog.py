@@ -41,7 +41,7 @@ from toad.client.interactive_dialog import (
     TextDialogField,
 )
 from toad.qt.metrics import UiGap, delete_layout_widgets
-from toad.widget_contracts import DismissibleContract, SubmitsContract
+from toad.widget_contracts import DismissibleSubmitContract
 from toad.qt.qt_types import vbox, wrapped_label
 
 
@@ -49,8 +49,7 @@ class QtInteractiveDialog(
     InteractiveDialogOwner,
     MroDispatch,
     QFrame,
-    DismissibleContract,
-    SubmitsContract,
+    DismissibleSubmitContract,
     metaclass=PyQtWidgetMeta,
 ):
     """Inline interactive dialog docked under a Qt conversation's composer."""

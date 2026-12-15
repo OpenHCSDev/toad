@@ -42,8 +42,8 @@ from toad.widgets.comms_menu import ActionMenu
 from toad.core import events as core_events
 from toad.native_style import (
     AutoHeight,
-    Borderless,
     ClipOverflow,
+    FlushPanel,
     MutedText,
     NoMargin,
     NoPadding,
@@ -246,14 +246,7 @@ class ShadowToggle(OneRow, NoPadding, Static):
 
 
 
-class MessageFilter(
-    TransparentBackground,
-    Borderless,
-    OneRow,
-    NoPadding,
-    NoMargin,
-    Checkbox,
-):
+class MessageFilter(TransparentBackground, FlushPanel, OneRow, NoMargin, Checkbox):
     """One compact category toggle for the conversation's visible messages."""
 
 

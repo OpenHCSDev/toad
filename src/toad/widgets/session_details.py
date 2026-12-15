@@ -20,10 +20,9 @@ from toad.client.line_blocks import LineRole
 from toad.client.prompt_stack import SessionStatusTitle
 from toad.native_style import (
     AutoHeight,
-    Borderless,
+    FlushPanel,
     MutedText,
     NoMargin,
-    NoPadding,
     ScrollsVertically,
     SidePadding,
 )
@@ -79,10 +78,9 @@ class SessionDetailsContents(
 
 
 class SessionDetails(
-    Borderless,
+    FlushPanel,
     MutedText,
     AutoHeight,
-    NoPadding,
     NoMargin,
     TonePaint,
     Collapsible,

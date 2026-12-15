@@ -53,13 +53,7 @@ from toad.client.prepared_page import (
 from toad.client.presentation_budget import PresentationBudget
 from toad.entry_placement import EntryPlacement
 from toad.message_rows import RecordedMessageClock
-from toad.native_style import (
-    AutoHeight,
-    MutedText,
-    OneRow,
-    PointerCursor,
-    SecondaryText,
-)
+from toad.native_style import AutoHeight, ClickableRow, MutedText, SecondaryText
 from toad.no_worker import NoWorker
 from toad.session_scope import SessionScope
 from toad.transcript_filter import Filtered, FilterState, SeekingFilter
@@ -131,8 +125,7 @@ from toad.widgets.transcript_lines import (
 )
 
 
-class HistoryEdge(MutedText, OneRow, PointerCursor, Activates, Static, can_focus=True):
-
+class HistoryEdge(MutedText, ClickableRow, Activates, Static, can_focus=True):
     class Requested(Message):
         pass
 
