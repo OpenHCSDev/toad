@@ -2317,10 +2317,25 @@ async def record_mark(buffer: WirePageBuffer, page) -> None:
     MARKED.append(page)
 
 
-class PersistScenario(Scenario):
+class SavedWorkspaceSteps(Scenario, declared_name=None):
+    async def move_channels_to_bottom(self) -> None:
+        app = self.app
+        app.show_sidebar()
+        await asyncio.sleep(0.5)
+        next(control for control in app.channels_side._actions
+             if isinstance(control.action, DirectionalSidebarPlacementAction)
+             and control.action.direction is BottomSidebarEdge).click()
+
+    def report_workspace(self, step: str, **facts: object) -> None:
+        app = self.app
+        edge = app.sidebar_layout.get(ChannelsSidebarPlacement).side
+        self.report(step, selected=app.tabs.tabText(app.tabs.currentIndex()),
+                    channels_bar=edge, roster=[i.mode_name for i in app.tab_order.names], **facts)
+
+
+class PersistScenario(SavedWorkspaceSteps):
     """First half of a close/open check: open a thread and a channel, move the channels bar,
-    then end as the app ends. `restored`, run next in a fresh process over the same
-    XDG_STATE_HOME/XDG_CONFIG_HOME, reads back what came back."""
+    then quit. Run `restored` in a fresh process with the same OUTDIR to read the saved workspace."""
 
     summary = "open the first listed thread and #comms, move the channels bar to the bottom, then quit"
 
@@ -2330,41 +2345,29 @@ class PersistScenario(Scenario):
         await self.expand("#any")
         await self.open(await self.found(lambda row: True, "thread row", rows=self.thread_rows), "first thread")
         await self.open_named("#comms")
-        app.show_sidebar()
-        await asyncio.sleep(0.5)
-        next(control for control in app.channels_side._actions
-             if isinstance(control.action, DirectionalSidebarPlacementAction)
-             and control.action.direction is BottomSidebarEdge).click()
+        await self.move_channels_to_bottom()
         await asyncio.sleep(0.5)
         app.hide_sidebar()
         await asyncio.sleep(0.5)
-        placed = app.sidebar_layout.get(ChannelsSidebarPlacement)
-        from toad.preferences import SavedSettings
-        self.report("1-before-close", selected=app.tabs.tabText(app.tabs.currentIndex()),
-                    settings_file=SavedSettings.path().is_file(), unsaved=app.saved_settings.unsaved,
-                    channels_bar=placed.side.declared_name, roster=[i.mode_name for i in app.tab_order.names])
+        self.report_workspace("1-before-close", settings_file=SavedSettings.path().is_file(),
+                              unsaved=app.saved_settings.unsaved)
 
 
-class BarSaveScenario(Scenario):
+class BarSaveScenario(SavedWorkspaceSteps):
     """A moved bar is in the settings file before any background or quit."""
 
     summary = "move the channels bar to the bottom; report whether toad.json holds it at once"
 
     async def run(self) -> None:
-        from toad.preferences import SavedSettings
         app = self.app
-        app.show_sidebar()
-        await asyncio.sleep(0.5)
-        next(control for control in app.channels_side._actions
-             if isinstance(control.action, DirectionalSidebarPlacementAction)
-             and control.action.direction is BottomSidebarEdge).click()
+        await self.move_channels_to_bottom()
         await asyncio.sleep(1.0)
         path = SavedSettings.path()
         self.report("1-moved", path=str(path), settings_file=path.is_file(), unsaved=app.saved_settings.unsaved,
                     holds_bottom=path.is_file() and '"bottom"' in path.read_text())
 
 
-class RestoredScenario(Scenario):
+class RestoredScenario(SavedWorkspaceSteps):
     """Second half: what a fresh start over the saved state shows before anything is touched."""
 
     summary = "report the tabs, selection and channels-bar placement a fresh start restored"
@@ -2373,9 +2376,7 @@ class RestoredScenario(Scenario):
         app = self.app
         await self.listed()
         await asyncio.sleep(3.0)
-        placed = app.sidebar_layout.get(ChannelsSidebarPlacement)
-        self.report("1-after-open", selected=app.tabs.tabText(app.tabs.currentIndex()),
-                    channels_bar=placed.side.declared_name, roster=[i.mode_name for i in app.tab_order.names])
+        self.report_workspace("1-after-open")
         # Cold start, home in front: one real tap on the restored thread's sidebar row opens
         # its tab (the restored entry's view is built on this first selection).
         restored_thread = next((identity for identity in app.tab_order.names
@@ -3831,12 +3832,13 @@ class ActionsScenario(FrameScenario):
         await self.action(probe, "switch tab to #comms (tap)", lambda: self.tap(tabs, tabs.tabRect(0).center()))
         await self.action(probe, "switch tab back to the thread (tap)", lambda: self.tap(tabs, tabs.tabRect(1).center()))
         await self.action(probe, "open the menu (tap)", lambda: app.menu.click())
-        settings = next(command for command, label in ApplicationAction.menu(app) if "settings" in command.declared_name)
+        (settings, label), = SettingsAction.menu(app)
         app.menu_panel.hide()
-        await self.action(probe, f"open Settings from the menu ({settings.declared_name})", lambda: settings.apply(app))
-        await self.action(probe, "close Settings", lambda: next(
-            widget for widget in QApplication.topLevelWidgets() + app.findChildren(QWidget)
-            if type(widget).__name__.endswith("SettingsScreen") and widget.isVisible()).close())
+        await self.action(probe, f"open {label} from the menu", lambda: settings.apply_and_wait(app))
+        window = app._global_settings_window
+        if window is None or not window.isVisible():
+            raise AssertionError("Global Settings did not open")
+        await self.action(probe, "close Settings", window.close)
         def show_thread_pane() -> None:
             app.sidebar_layout.set_collapsed(ThreadSidebarPlacement, not app.sidebar_layout.is_collapsed(ThreadSidebarPlacement))
             app.rearrange_sidebars()
@@ -4906,7 +4908,8 @@ class FingerScenario(Scenario):
                 screen.focus_filter.setChecked(False)
             await asyncio.sleep(0.5)
             await self.exercise(f"6-{command.declared_name}")
-            if command.declared_name == "settings":
+            window = app._global_settings_window
+            if window is not None and window.isVisible():
                 await self.tap_in_form()
             self.close_dialogs()
             await asyncio.sleep(0.3)

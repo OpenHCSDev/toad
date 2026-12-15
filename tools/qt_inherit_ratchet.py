@@ -155,7 +155,6 @@ QT_ONLY = {
     'toad.qt.menu.QtMenuEnumEditor': "QtMenuChoice over pyqt-reactive's declared enum editor (a QComboBox); Textual's declared form has its own SelectEditor",
     'toad.qt.scrolled_page.QtScrolledPage': "a QScrollArea whose one viewport holds a form page's column at the viewport's width, so QScroller's finger drag only scrolls it vertically; Textual's pages scroll in the terminal",
     'toad.qt.float_layer.QtNoticeCard': "one notice drawn as a Qt frame over the page; Textual draws the same notice with its framework's own toast (textual.widgets._toast), and the text, severity and seconds come from the shared host's notify",
-    'toad.qt.host.ScreenWideWindow': "a Qt top-level window clamped to the Android screen's available width (screen less system bars)",
     'toad.qt.metrics.UiGap': 'Qt pixel spacing tokens; Textual spaces in cells through its CSS',
     'toad.qt.action_shortcuts.ActionKeys': "Qt has no binding map: it installs a QShortcut per action and sets its keys again when ui.key_mode or ui.keymap changes; Textual's App binds the same catalog keys through its BindingsMap and set_keymap",
     'toad.qt.sidebar_tree.HeldRowMenu': "connects the Qt tree's customContextMenuRequested (a right-click, or a held finger FingerPress delivers as one) to the panel; the entries come from each row's shared menu_entries",
@@ -198,7 +197,8 @@ QT_ONLY = {
     'toad.qt.surface_document.QtSurfaceObject': "QPyTextObject handler sizing (intrinsicSize) and painting (drawObject) a borrowed live_surfaces.TextSurface inside a QtSurfaceDocument; Textual renders live_surfaces rows directly as Strips",
     'toad.qt.surface_rows.QtSurfaceRows': "QTextLayout/QPainter/QTextCharFormat row layout and paint helper for borrowed live_surfaces.TextSurface rows shared by QtSurfaceObject and QtTerminalView; Textual draws Rich Strips into its cell grid",
     'toad.qt.terminal_view.QtTerminalView': "QAbstractScrollArea widget painting a live TerminalState through QtSurfaceRows with Qt QScrollBar geometry; Textual's terminal widget renders Strips in its terminal cell grid",
-    'toad.qt.theme.WalThemeFollower': "QFileSystemWatcher + QTimer pywal colors.json debounce watcher for Qt apps; Textual watches WalFile through watchdog's FileSystemEventHandler in textual_colours.py",
+    'toad.qt.name_wave.QtTabWipe': "repaints the visible QTabBar underline rectangle using ui_theme's shared TAB_WIPE effect and the tab bar's clock",
+    'toad.qt.window.ObservationPrewarm': "operation identity for the Qt window's post-startup read; the connection owns the read itself, separate from the shared pre-launch module warmup",
 }
 
 KNOWN_BARE = frozenset({
@@ -247,8 +247,11 @@ def ui_chain(module: str) -> tuple[str, ...]:
     if not offending:
         return ()
     chain = [min(offending, key=lambda name: name.count("."))]
-    while chain[-1] != module and loaded_by.get(chain[-1]) and len(chain) < 60:
-        chain.append(loaded_by[chain[-1]])
+    while chain[-1] != module and len(chain) < 60:
+        importer = loaded_by.get(chain[-1])
+        if not importer:
+            break
+        chain.append(importer)
     return tuple(reversed(chain))
 
 
@@ -286,6 +289,7 @@ KNOWN_QT_FRONTEND_IMPORTS: dict[str, str] = {
 }
 
 
+@cache
 def candidate_modules() -> frozenset[str]:
     """Every module outside the frontend packages that a Qt class inherits a class from."""
     return frozenset(
@@ -309,18 +313,24 @@ def qt_frontend_imports() -> dict[str, str]:
     """A toad.qt module's own module-level imports of toad.widgets/toad.screens modules (#2069
     was one: toad.qt.transfer imported the Textual transfer widgets for their request kinds)."""
     found: dict[str, str] = {}
-    for info in pkgutil.walk_packages(importlib.import_module("toad.qt").__path__, "toad.qt."):
+    package = importlib.import_module(FRONTEND_PREFIXES[0])
+    for info in pkgutil.walk_packages(package.__path__, package.__name__ + "."):
         tree = ast.parse(Path(importlib.util.find_spec(info.name).origin).read_text())
         for node in tree.body:
-            if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith(FRONTEND_PREFIXES[1:]):
-                found[info.name] = node.module
-            elif isinstance(node, ast.Import):
-                for alias in node.names:
-                    if alias.name.startswith(FRONTEND_PREFIXES[1:]):
-                        found[info.name] = alias.name
+            match node:
+                case ast.ImportFrom(module=module) if module:
+                    names = [module]
+                case ast.Import(names=aliases):
+                    names = [alias.name for alias in aliases]
+                case _:
+                    continue
+            for name in names:
+                if name.startswith(FRONTEND_PREFIXES[1:]):
+                    found[info.name] = name
     return found
 
 
+@cache
 def classes_under(package_name: str) -> dict[str, type]:
     package = importlib.import_module(package_name)
     found: dict[str, type] = {}
