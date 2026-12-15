@@ -31,16 +31,6 @@ _SEVERITY_TO_STATUS_COLOR = {
 }
 
 
-class ScreenWideWindow:
-    """A top-level window no wider than its screen's available width (the screen less its
-    system bars), whose root layout cannot raise its minimum past that: a page, row or label
-    given less than its text shows the overflow itself, through pyqt-reactive's FittedText."""
-
-    def fit_screen(self) -> None:
-        self.layout().setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
-        self.setMaximumWidth(self.screen().availableGeometry().width())
-
-
 class QtCommsHost(CommsHost, UiThreadDispatcher):
     """The shared host on Qt's event loop; asyncio runs on that loop through qasync.
 

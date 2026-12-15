@@ -105,15 +105,6 @@ class OpensLinks(OpensMarkdownLinks, CoreEventReceiver, OpensLineLinks):
                         [(partial(self.app.copy_to_clipboard, str(path)), "Copy full path")])
 
 
-class MessageRowBlock(OpensLinks):
-    """A widget that is one bus message under the cursor: it offers the message's menu."""
-
-    message_row: MessageRow
-
-    def get_block_menu(self) -> tuple[MenuCommand, ...]:
-        return message_menu(self.message_row)
-
-
 def selection_painted(widget: Widget, strip: Strip, row: int) -> Strip:
     """Project the live selection onto drawn rows, never onto shared preparation."""
     selection = widget.text_selection

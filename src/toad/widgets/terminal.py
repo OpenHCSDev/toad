@@ -445,13 +445,6 @@ Tap escape *twice* to exit.
             await self._write_to_stdin(input)
 
 
-class ControlledTerminal(Terminal):
-    """A parent controller owns priority keys; every remaining key goes to the child."""
-
-    def consumes_own_key(self, key: str) -> bool:
-        return False
-
-
 class ExecutionTerminal(Terminal):
     """A terminal widget backed by a ``TerminalExecution`` whose size follows this widget."""
 

@@ -13,7 +13,10 @@ from textual.content import Content
 from textual.view import AUTO, FILL, WidgetView
 from toad.app_node import ToadNode
 from toad.client.settings_panel import SettingsPanel
-from toad.form_family import ObjectFieldViews, ObjectValueFields, SchemeChoosing
+from toad.form_family import (
+    ObjectFieldViews,
+    ObjectValueFields,
+)
 from toad.forms.editors import SelectEditor
 from toad.forms.form_view import (
     FieldHelp,
@@ -27,13 +30,18 @@ from toad.forms.form_view import (
 import toad.forms.thread_model_editor as _thread_model_registration  # noqa: F401
 from toad.setting_choices import SchemeName
 from toad.widgets.acting_button import ActingButton
+from formbridge.forms.value_editing import SelectEditing
 
 
-class SchemeEditor(SchemeChoosing, SelectEditor, ToadNode, shows=(SchemeName,)):
+class SchemeEditor(SelectEditing, SelectEditor, ToadNode, shows=(SchemeName,)):
     """A colour scheme's name, picked from the schemes the running app has (pywal's included)."""
 
     def scheme_names(self) -> Iterable[str]:
         return self.app.colours.schemes
+
+
+    def options(self) -> Iterable[tuple[str, object]]:
+        return ((name, name) for name in self.scheme_names())
 
 
 class ObjectFieldView(ObjectFieldViews, FieldView):

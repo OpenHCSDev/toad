@@ -63,7 +63,10 @@ from toad.client.bus_submission import BusSubmissions
 from toad.client.composer_pool import ComposerDraft, ComposerPoolHost
 from toad.client.line_blocks import FailureRole, LineRole
 from toad.client.mention_completion import MentionCompletion, MentionEditor
-from toad.client.message_files import AttachedFileChip, ImageCompressionControl, MessagePromptComposer
+from toad.client.message_files import (
+    AttachedFileChip,
+    MessagePromptComposer,
+)
 from toad.client.prompt_composer import (
     SEND_PRIMARY_ACTION,
     ComposerOffer,
@@ -1536,7 +1539,7 @@ class QtAttachedFileChip(AttachedFileChip, QtPushButton):
         self.clicked.connect(self.take_off)
 
 
-class QtCompressImagesButton(ImageCompressionControl, QtPushButton):
+class QtCompressImagesButton(QtPushButton):
     """One-tap button over the composer to shrink attached images before sending."""
 
     def __init__(self, composer: QtMessageComposer) -> None:
@@ -1546,6 +1549,20 @@ class QtCompressImagesButton(ImageCompressionControl, QtPushButton):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setToolTip("Downscale and JPEG-compress attached images")
         self.clicked.connect(self.compress_images)
+
+
+    composer: MessagePromptComposer
+
+    def bind_compression(self, composer: MessagePromptComposer) -> None:
+        self.composer = composer
+
+    @property
+    def compress_caption(self) -> str:
+        count = self.composer.compressible_image_count
+        return "Compress image" if count == 1 else f"Compress {count} images"
+
+    def compress_images(self) -> None:
+        self.composer.compress_attached_images()
 
 
 class QtMessageComposer(MessagePromptComposer, Composer):

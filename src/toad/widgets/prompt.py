@@ -106,7 +106,6 @@ from toad.slash_command import SlashCommand
 from toad.widget_actions import (
     Action, DismissibleControl, HiddenActions, LocalMethodKeys, NativeMethodKeys,
 )
-from toad.widgets.condensed_path import CondensedPath
 from toad.widgets.highlighted_textarea import HighlightedTextArea, MarkdownHighlight, ShellHighlight
 from toad.widgets.inline_message import span_content
 from toad.widgets.model_switcher import ModelSwitcher
@@ -122,6 +121,12 @@ from toad.widgets.interactive_dialog import PromptDialog
 from toad.widgets.question import PromptQuestion, Question
 from toad.widgets.selection import ChangingText, InlineSelection
 from toad.widgets.slash_complete import SlashComplete
+from textual.events import Resize
+from textual.geometry import Size
+from toad.client.condensed_path import condense_path
+from toad.client.condensed_path import home_relative
+import os.path
+from textual.reactive import reactive
 
 
 class AgentInfo(
@@ -224,12 +229,48 @@ class OutsideProject(DirectoryBounds):
         )
 
 
-class PromptPath(RightMargin, FillWidth, NoWrap, CondensedPath):
+class PromptPath(RightMargin, FillWidth, NoWrap, OneRow):
     """The info bar's directory, inked by where it lies relative to the project."""
 
     def native_declarations(self) -> tuple[NativeDeclaration, ...]:
         """The ink of the prompt's own directory bounds; the prompt owns that state."""
         return (*super().native_declarations(), *self.query_ancestor(Prompt).directory_bounds.declared_theme())
+
+
+    path = reactive("")
+
+    display_path = reactive("")
+
+    def __init__(
+        self,
+        path: str = "",
+        *,
+        directory: bool = False,
+    ) -> None:
+        super().__init__()
+        self.set_reactive(PromptPath.path, path)
+        self._directory = directory
+
+    @on(Resize)
+    def on_resize(self) -> None:
+        self.watch_path(self.path)
+
+    def watch_path(self, path: str) -> None:
+        if not path or not self.size.width:
+            return
+        if not super().tooltip:
+            self.tooltip = os.path.abspath(os.path.expanduser(path))
+        self.display_path = home_relative(path, directory=self._directory)
+
+    def render(self) -> Content:
+        self.watch_path(self.path)
+        return Content(condense_path(self.display_path, self.size.width))
+
+    def get_content_width(self, container: Size, viewport: Size) -> int:
+        if self.display_path:
+            return Content(self.display_path).cell_length
+        else:
+            return container.width
 
 
 class PromptLabel(SettingsReader, WidgetView, Label):

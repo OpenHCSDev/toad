@@ -19,7 +19,6 @@ from toad.client.commands import (
     ConversationCommands,
     SharedContextualCommand,
     SharedTargetContext,
-    SortCapable,
     ViewLocalCommand,
 )
 from toad.client.conversation import ConversationKind
@@ -145,7 +144,7 @@ class CopyCommand(AlwaysAvailableContextualCommand, ViewCommand, declared_name="
         ctx.app.copy_to_clipboard("\n".join(ctx.selected_targets))
 
 
-class SortMembersCommand(SortCapable, ViewCommand, declared_name="sort"):
+class SortMembersCommand(ViewCommand, declared_name='sort'):
     help = "Sort members"
 
     def available(self, ctx: TargetContext) -> bool:

@@ -137,15 +137,6 @@ class SectionDrawing(metaclass=AbstractHooksMeta):
         """Whether any Core agent setting group or leaf at this scope matches ``term``."""
 
 
-class AgentLayerSection(SettingsDeclaration):
-    """A group whose section also holds Core's agent settings for the same scope: the agent
-    section is one section, Toad's agent display settings and then Core's own layer."""
-
-    @classmethod
-    def section_parts(cls, field: DeclaredField) -> tuple[SectionPart, ...]:
-        return (*super().section_parts(field), AgentPart())
-
-
 @dataclass(frozen=True)
 class FamilyChoices[ChoiceT: DeclaredChoice](AnnotationChoices):
     family: type[ChoiceT]

@@ -33,10 +33,11 @@ from toad.native_style import (
 )
 from toad.menus import MenuCommand, MenuConversation, MenuOwner
 from toad.client.block_menu import BlockMenu
-from toad.widgets.selection import SelectionListItem
 from toad.tone_paint import UntintedTonePaint
 from textual.events import Mount
 from textual.events import Blur
+from textual.widgets import ListItem
+from textual import events
 
 
 
@@ -75,7 +76,7 @@ class MenuDescription(FillWidth, NonSelectableLabel):
     """Its look is its bases."""
 
 
-class MenuOption(FillWidth, SidePadding, AutoHeight, SelectionListItem, ToadNode):
+class MenuOption(FillWidth, SidePadding, AutoHeight, ListItem, ToadNode):
     ALLOW_SELECT = False
     DEFAULT_LAYOUT = HorizontalLayout
 
@@ -95,6 +96,21 @@ class MenuOption(FillWidth, SidePadding, AutoHeight, SelectionListItem, ToadNode
     def refresh_key(self) -> None:
         keys = BlockMenu.command_keys(self.command, self.app.settings)
         self.query_one(MenuKey).update(Menu.input_modality.menu_keys(keys) or " ")
+
+
+    @on(events.Enter)
+    @on(events.Leave)
+    def on_enter_or_leave(self, event: events.Enter | events.Leave) -> None:
+        event.prevent_default()
+        event.stop()
+
+    @on(events.MouseMove)
+    def on_mouse_move(self, event: events.MouseMove) -> None:
+        self._select_pointer()
+
+    def _select_pointer(self) -> None:
+        if isinstance(self.parent, ListView):
+            self.parent.index = self.parent.children.index(self)
 
 
 class Menu(

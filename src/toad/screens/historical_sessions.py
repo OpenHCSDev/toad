@@ -18,7 +18,6 @@ from textual.widgets import Select, Static
 
 from toad.client.connection import Observing
 from toad.core_event_carrier import CoreEventReceiver
-from toad.messages import HoldsNoQueue
 from toad.project_path_owner import ProjectPathOwner
 from toad.screens.goal_details import OneCellPadding
 from toad.screens.modal import DismissibleScreen, ModalPanel
@@ -31,6 +30,7 @@ from toad.widgets.transcript_fragments import TEXTUAL_FRAGMENT_CLASSES
 from toad.widgets.transcript_history import LineHistory
 from toad.client.message_file_links import NO_PAGE_FILES
 from toad.transcript_preparation import LoadedTranscriptPages, SavedTranscript, TranscriptPageRenderTask
+from toad.messages import QueueEvidenceOwner
 
 
 class RecordedContents(Contents):
@@ -45,7 +45,14 @@ class SourceLabel(OneCellPadding, Static):
     """Which saved identity the window shows, and where it came from."""
 
 
-class HistoricalSessions(HoldsNoQueue, CenteredView, CoreEventReceiver, ProjectPathOwner, WorkspaceFrame, DismissibleScreen):
+class HistoricalSessions(
+    QueueEvidenceOwner,
+    CenteredView,
+    CoreEventReceiver,
+    ProjectPathOwner,
+    WorkspaceFrame,
+    DismissibleScreen,
+):
 
     def __init__(
         self,
@@ -162,3 +169,7 @@ class HistoricalSessions(HoldsNoQueue, CenteredView, CoreEventReceiver, ProjectP
                 return
             async with window.preserve_history():
                 await content.mount(history)
+
+
+    def queue_evidence_changed(self) -> None:
+        pass

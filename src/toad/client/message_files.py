@@ -87,23 +87,6 @@ class AttachedFileChip:
         self.composer.detach_file(self.position)
 
 
-class ImageCompressionControl:
-    """Shared caption and action for compressing attached images on a composer."""
-
-    composer: MessagePromptComposer
-
-    def bind_compression(self, composer: MessagePromptComposer) -> None:
-        self.composer = composer
-
-    @property
-    def compress_caption(self) -> str:
-        count = self.composer.compressible_image_count
-        return "Compress image" if count == 1 else f"Compress {count} images"
-
-    def compress_images(self) -> None:
-        self.composer.compress_attached_images()
-
-
 class MessagePromptComposer(PromptComposer):
     """A message composer: always the agent glyph, every input accepted, and the files it
     sends with the text."""
