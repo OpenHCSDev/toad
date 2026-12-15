@@ -1096,7 +1096,7 @@ class QtHistoryWindow(
         super().hideEvent(event)
         self.actively_scrolling = False
         self._settle_timer.stop()
-        self.app.set_scroll_animations_paused(self, False)
+        self.app.set_scroll_active(self, False)
         self._tile_prewarm_timer.stop()
         self.rows._measure_timer.stop()
 
@@ -1305,7 +1305,7 @@ class QtHistoryWindow(
         self.rows.set_scroll_paused(scrolling)
         if scrolling and not was_scrolling:
             self._tile_prewarm_timer.stop()
-            self.app.set_scroll_animations_paused(self, True)
+            self.app.set_scroll_active(self, True)
             HEAP.reader_moved()
         elif was_scrolling and not scrolling:
             HEAP.reader_still()
@@ -1323,7 +1323,7 @@ class QtHistoryWindow(
                 self._settle()
             else:
                 self.request_preparation()
-            self.app.set_scroll_animations_paused(self, False)
+            self.app.set_scroll_active(self, False)
             self._flush_scroll_idle_callbacks()
             self._start_idle_tile_prewarm()
 
@@ -1476,7 +1476,7 @@ class QtHistoryWindow(
         self._last_scroll_at = monotonic()
         if not self._settle_timer.isActive():
             self._tile_prewarm_timer.stop()
-            self.app.set_scroll_animations_paused(self, True)
+            self.app.set_scroll_active(self, True)
             self._settle_timer.start(int(self.lookahead.idle_seconds * 1000))
 
     def _on_settle_timer(self) -> None:
@@ -1487,7 +1487,7 @@ class QtHistoryWindow(
             self._settle_timer.start(remaining_ms)
             return
         if not self.actively_scrolling:
-            self.app.set_scroll_animations_paused(self, False)
+            self.app.set_scroll_active(self, False)
         self._settle()
         self._flush_scroll_idle_callbacks()
         self._start_idle_tile_prewarm()

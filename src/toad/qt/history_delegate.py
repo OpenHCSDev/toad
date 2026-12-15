@@ -109,6 +109,9 @@ class RowSize:
             return None
         return self.size
 
+_STANDALONE_SHOWN = Shown(read_at=0.0)
+
+
 class HistoryRowDelegate(HoldsRows):
     """Each fragment's line blocks as Qt rich text, rendered on the worker pool at the row's
     width (dividers fill it); a row paints plain text until prepared, and cached `QImage` tiles
@@ -280,8 +283,8 @@ class HistoryRowDelegate(HoldsRows):
     @staticmethod
     def header_shown(header: LineBlock) -> tuple:
         """A standalone block's place in a key, where a row's has its fragment, look and revision:
-        it is always drawn open."""
-        return header, Shown(), 0
+        it is always drawn open, with a fixed `read_at` so cache lookups match stored entries."""
+        return header, _STANDALONE_SHOWN, 0
 
     def _font_spec(self, font: QFont) -> tuple[str, float]:
         cached = self._font_spec_cache
@@ -829,7 +832,7 @@ class HistoryRowDelegate(HoldsRows):
     ) -> QImage:
         """Rasterize one `(left, top, width, height)` tile of `document` into a 1:1 physical-pixel
         backing-store-matched `QImage`."""
-        picture = QImage(
+        picture = self.pictures.acquire(
             max(1, ceil(width * ratio)),
             max(1, ceil(height * ratio)),
             img_format,
