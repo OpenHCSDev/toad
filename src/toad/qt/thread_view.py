@@ -31,7 +31,6 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.ui_model.delivery import DeliveryView
 from toad.command_catalog import AddressesItsThread
 from toad.client.draft_fragments import DRAFT_FRAGMENTS
-from toad.client.history_rows_view import settled
 from toad.client.transcript_history_contract import TranscriptHistoryContract
 from toad.navigation_context import NavigationOwner
 from toad.navigation_target import ThreadViewNavigation
@@ -46,6 +45,10 @@ from toad.qt.interactive_dialog import QtInteractiveDialog
 from toad.qt.question import QtQuestion
 from toad.qt.transcript_history import QtTranscriptHistory
 from toad.transcript_publication import BoundView
+
+
+async def settled() -> None:
+    """An awaitable for a native change applied at once."""
 
 
 class DeferredModelPicker(

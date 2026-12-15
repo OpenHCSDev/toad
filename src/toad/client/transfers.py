@@ -118,10 +118,15 @@ class TransferHost(CommsHost):
         cancellable: cancelling the transfer's task stops Core's export."""
         yield CancellableExportProgress()
 
-    @abstractmethod
     def open_transfer(self, kind: type[Transfer]) -> None:
         """Open the frontend-specific dialog for `kind`; on submit, the frontend calls
         `start_transfer_task(request, selected)` with the composed request."""
+        access = self.coordination_access
+        self.show_transfer_dialog(kind, access.selected(access.observation.observed().root))
+
+    @abstractmethod
+    def show_transfer_dialog(self, kind: type[Transfer], selected: CapturedSource) -> None:
+        """Present the native dialog for `kind` over `selected`."""
 
     @abstractmethod
     def start_transfer_task(self, request: Transfer, selected: CapturedSource) -> None:

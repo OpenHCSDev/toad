@@ -14,9 +14,12 @@ from toad.client.prepared_page import (
 from toad.client.prepared_pages import ClosedHistory, PreparedPageSource
 from toad.work_preparation import (
     PreparationRuntime,
-    ThreadWork,
+    PreparationStorage,
+    PreparationWork,
+    PreparedResult,
     UniqueRevision,
     WorkKey,
+    WorkLane,
 )
 
 
@@ -27,8 +30,10 @@ class FilteredTranscriptBatch:
 
 
 @dataclass(frozen=True)
-class TranscriptFilterWork(ThreadWork[FilteredTranscriptBatch]):
+class TranscriptFilterWork(PreparationStorage[FilteredTranscriptBatch], PreparationWork[FilteredTranscriptBatch]):
     """Select the next bounded presentation batch off-loop from source data."""
+
+    lane = WorkLane.MODEL
 
     page: PreparedTranscriptPage
     fragments: tuple[HistoryFragment, ...]
@@ -39,6 +44,11 @@ class TranscriptFilterWork(ThreadWork[FilteredTranscriptBatch]):
     async def identity(self, runtime: PreparationRuntime) -> WorkKey:
         # This is a cursor operation, not a kept copy of the source history.
         return WorkKey(type(self), UniqueRevision())
+
+    async def execute(
+        self, runtime: PreparationRuntime, key: WorkKey,
+    ) -> PreparedResult[FilteredTranscriptBatch]:
+        return await runtime.run_thread(lambda: self.finish_result(key, self.prepare()))
 
     def result_size(self, result: FilteredTranscriptBatch) -> int:
         return 64 + result.prepared.retained_bytes
@@ -63,10 +73,13 @@ class TranscriptPageProjection(ABC):
 
 
 @dataclass(frozen=True)
-class CategoryProjection(TranscriptPageProjection):
+class RangeCategoryProjection(TranscriptPageProjection):
     selected: frozenset[type[MessageCategory]]
+    boundary: PageFragmentRange
 
     def fragments_for(self, page: PreparedTranscriptPage):
+        if self.boundary.page() is page:
+            return self.boundary.members
         return page.fragments
 
     async def project(self, page: PreparedTranscriptPage, runtime: PreparationRuntime) -> PreparedTranscriptPage:
@@ -77,16 +90,6 @@ class CategoryProjection(TranscriptPageProjection):
             page, fragments, self.selected, len(fragments), len(fragments),
         ))
         return matches.prepared
-
-
-@dataclass(frozen=True)
-class RangeCategoryProjection(CategoryProjection):
-    boundary: PageFragmentRange
-
-    def fragments_for(self, page: PreparedTranscriptPage):
-        if self.boundary.page() is page:
-            return self.boundary.members
-        return super().fragments_for(page)
 
 
 class ProjectedTranscriptSource(PreparedPageSource, HeldProjection):

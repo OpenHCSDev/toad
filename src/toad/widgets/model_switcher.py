@@ -9,7 +9,7 @@ from textual.css.scalar import Scalar
 from textual.view import FILL
 from textual.widgets import Button
 
-from toad.client.model_picker_core import SessionChoiceSelection
+from toad.client.model_picker_core import ModelChoice
 from toad.client.session_settings import AdvertisedSetting, SessionSettingsPanel
 from toad.acp.agent_configuration import (
     AdvertisedChoices,
@@ -39,7 +39,6 @@ from toad.widgets.prompt_popup import AlwaysOpenPromptPopup, InfoPopup
 
 class SessionModelEditor(
     ValueEditor,
-    SessionChoiceSelection,
     ModelSelection,
     shows=(ModelConfigurationSetting,),
 ):
@@ -60,6 +59,10 @@ class SessionModelEditor(
 
     def model_setting(self) -> ModelConfigurationSetting:
         return self.field.metadata(AdvertisedChoices).setting
+
+    @property
+    def choices(self) -> tuple[ModelChoice, ...]:
+        return self.model_setting().choices
 
     @property
     def current(self):

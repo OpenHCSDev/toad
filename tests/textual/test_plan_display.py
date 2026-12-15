@@ -17,7 +17,7 @@ from toad.plan import PlanStatus
 from toad.screens.main import MainScreen
 from toad.widgets.note import Note
 from toad.widgets.plan import Plan
-from toad.widgets.strike_text import Complete, StrikeText
+from toad.widgets.plan import Complete, PlanText
 from support.ui import saved_tab
 
 FIRST = {"entries": [{"content": f"ACP_{name}_ITEM", "priority": "high", "status": name}
@@ -68,7 +68,7 @@ async def test_every_plan_status_is_drawn_with_its_marker_in_the_conversation_an
     async with planning_session(workspace, FIRST) as (ui, view, agent, sidebar, sending):
         await ui.until(lambda: bool(view.query(Plan)), why="the plan in the conversation")
         plan = view.query_one(Plan)
-        await ui.until(lambda: len(plan.query(StrikeText)) == len(FIRST["entries"]), why="an item per entry")
+        await ui.until(lambda: len(plan.query(PlanText)) == len(FIRST["entries"]), why="an item per entry")
         plan.scroll_visible(animate=False, immediate=True)
         await ui.until(lambda: painted_text(plan, "ACP_pending_ITEM"), why="the plan painted")
         assert not all_complete(plan)
@@ -84,12 +84,12 @@ async def test_completing_a_plan_animates_the_strike_through_once_and_survives_a
     async with planning_session(workspace, FIRST, ALL_COMPLETED) as (ui, view, agent, sidebar, sending):
         await ui.until(lambda: bool(view.query(Plan)), why="the plan")
         plan = view.query_one(Plan)
-        await ui.until(lambda: len(plan.query(StrikeText)) == len(FIRST["entries"]), why="an item per entry")
+        await ui.until(lambda: len(plan.query(PlanText)) == len(FIRST["entries"]), why="an item per entry")
         advance(workspace, 0)
         await ui.until(lambda: all_complete(plan), why="the completed plan")
-        await ui.until(lambda: len(plan.query(StrikeText)) == len(FIRST["entries"])
-                       and list(plan.query(StrikeText))[0].strike_time is not None, why="the strike animation")
-        completed = list(plan.query(StrikeText))
+        await ui.until(lambda: len(plan.query(PlanText)) == len(FIRST["entries"])
+                       and list(plan.query(PlanText))[0].strike_time is not None, why="the strike animation")
+        completed = list(plan.query(PlanText))
         for raw, text in zip(FIRST["entries"], completed):
             if raw["status"] == "completed":
                 assert text.completion is Complete and text.strike_time is None
@@ -120,9 +120,9 @@ async def test_an_empty_plan_resets_the_view_and_a_retired_sidebar_shows_later_p
         assert restored.entries is plan.entries
         await ui.until(lambda: painted_text(restored, "No plan yet"), why="the empty plan in the sidebar")
         advance(workspace, 2)
-        await ui.until(lambda: all_complete(plan) and len(plan.query(StrikeText)) == 1, why="the one completed item")
-        assert plan.query_one(StrikeText).completion is Complete
-        assert plan.query_one(StrikeText).strike_time is None
+        await ui.until(lambda: all_complete(plan) and len(plan.query(PlanText)) == 1, why="the one completed item")
+        assert plan.query_one(PlanText).completion is Complete
+        assert plan.query_one(PlanText).strike_time is None
         await ui.until(lambda: painted_text(plan, "ACP_pending_ITEM"), why="the plan painted")
         await ui.until(lambda: painted_text(sidebar.query_one(Plan), "ACP_pending_ITEM"), why="the sidebar plan painted")
 

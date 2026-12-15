@@ -11,7 +11,7 @@ from textual.widget import Widget
 from toad.acp.agent_controller import AgentController, ProcessTaskRunner
 from toad.acp.permission_controller import PermissionRequest
 from toad.acp.terminal_controller import TerminalController
-from toad.acp.terminal_owner import OperationalTerminalOwner
+from toad.acp.agent_controller import AgentController
 from toad.answer import Answer
 from toad.core.link_context_changed import CoreEventStream, Publication
 from toad.permission_presentation import (
@@ -186,7 +186,7 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
 
         request.watch(self, retire)
 
-    def schedule_terminal_presentation(self, controller: OperationalTerminalOwner):
+    def schedule_terminal_presentation(self, controller: AgentController):
         if (target := self.target) is not None:
             target.call_later(controller.start_terminal_presentation, target)
 

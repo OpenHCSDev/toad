@@ -13,7 +13,7 @@ from textual.widgets import Static
 from toad.client.pending import AwaitsFirstPage
 from toad.block_navigation import ConversationBlock
 from toad.client.fragments import EvidencedFragment, MembershipText, WireMessage
-from toad.client.history import ReadMarkedHistory
+from toad.client.history import ReadMarkedHistory, WireView
 from toad.client.wire_pages import WirePageBuffer
 from toad.session_scope import SessionScope
 from toad.client.prepared_pages import ClosedHistory
@@ -21,7 +21,6 @@ from toad.widgets.message_notifications import VisibleReadMarking
 from toad.widgets.rich_line_renderer import Lines
 from toad.widgets.transcript_fragments import BusMessageFragment, TranscriptFragment
 from toad.widgets.transcript_history import ConversationHistory, TranscriptPageView
-from toad.wire_conversation_view import WireConversationView
 
 
 @dataclass(kw_only=True)
@@ -90,7 +89,7 @@ class ReadTranscriptPage(TranscriptPageView):
 class HistoryLoading(ConversationBlock, Static):
     """Channel history loading is an atomic conversation block."""
 
-class WireHistory[ViewT: WireConversationView](AwaitsFirstPage, VisibleReadMarking, ReadMarkedHistory, ConversationHistory[ViewT]):
+class WireHistory[ViewT: WireView](AwaitsFirstPage, VisibleReadMarking, ReadMarkedHistory, ConversationHistory[ViewT]):
     """The line history of a channel or direct conversation.
 
     Paging, preparation, trimming and the reader's position are the line

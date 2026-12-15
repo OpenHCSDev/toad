@@ -8,6 +8,7 @@ from collections.abc import Awaitable, Callable, Coroutine
 from functools import partial
 from pathlib import Path
 
+from acp import schema as protocol
 from acp.exceptions import RequestError
 from agent_comms.execution.acp_extension import (
     ClearQueueRequest,
@@ -24,12 +25,13 @@ from agent_comms.execution.acp_extension import (
 from agent_comms.execution.acp_failure import ACPFailure, RequestFailure
 from agent_comms.nominal.field_codec import NoAcpSessionId
 
-from toad.acp.client_session import ClientSessionRequest, QueueSessionRequest
+from toad.acp.client_session import ClientRequestOwner, ClientSessionRequest, QueueSessionRequest
 from toad.acp.prompt import build as build_prompt
 from toad.acp.queue_attachment import QueueActionRefused
 from toad.acp.session_binding import SessionBinding
 from toad.acp.status import StopReason
-from toad.acp.terminal_owner import OperationalTerminalOwner
+from toad.acp.terminal_controller import TerminalController, TerminalSessionRetired
+from toad.terminal_execution import Command
 from toad.client.transcript_reader import CoordinationTranscriptReader
 from toad.core import events as core_events
 from toad.core.events import (
@@ -62,11 +64,12 @@ class ProcessTaskRunner(TaskRunner):
         return await self.processes.submit(task)
 
 
-class AgentController(OperationalTerminalOwner):
+class AgentController(ClientRequestOwner):
     """One operational source; the surface is an optional weak projection."""
 
     def __init__(self, agent, transcripts: CoordinationTranscriptReader) -> None:
         super().__init__(agent)
+        self.terminals = TerminalController(self)
         self.surface: SurfaceBinding = DetachedSurfaceBinding()
         self.task_runner: TaskRunner = ThreadTaskRunner()
         self._deferred_submissions: set[asyncio.Task] = set()
@@ -75,6 +78,69 @@ class AgentController(OperationalTerminalOwner):
         self.session = SessionBinding(NoAcpSessionId())
         self.commands: list[object] = []
         self.plan_display = PlanDisplayState()
+
+    def start_terminal_presentation(self, target):
+        if self.surface.owns(target):
+            self.start_operation(self.terminals.attach(self.surface))
+
+    def owns_terminal_projection(self, binding, projection):
+        return self.owns_terminal(binding, projection.controller, projection.terminal_id,
+                                  projection.execution)
+
+    def owns_terminal(self, binding, controller, terminal_id, execution):
+        if self.surface is not binding or self.terminals is not controller:
+            return False
+        return self.terminals.owns_projection(terminal_id, execution)
+
+    def replace_terminal_session(self):
+        previous = self.terminals
+        self.terminals = TerminalController(self)
+        if previous.executions:
+            self.start_operation(previous.close())
+        self.start_terminal_presentation(self.surface.target)
+
+    async def terminal_create(self, sessionId: str, command: str,
+                              _meta: dict | None = None, args: list[str] | None = None,
+                              cwd: str | None = None, env: list[protocol.EnvVariable] | None = None,
+                              outputByteLimit: int | None = None) -> protocol.CreateTerminalResponse:
+        authority = self.session_request(sessionId)
+        terminals = self.terminals
+        terminal_env = {variable.name: variable.value for variable in env} if env else {}
+        try:
+            terminal_id = await terminals.create(
+                Command.for_argv(command, args or [], env=terminal_env,
+                                 cwd=cwd or str(self.agent.project_root_path)),
+                outputByteLimit)
+        except TerminalSessionRetired as error:
+            raise RequestError.invalid_params({'details': str(error)}) from error
+        if authority.current and self.terminals is terminals:
+            return protocol.CreateTerminalResponse(terminal_id=terminal_id)
+        await terminals.retire(terminal_id)
+        authority.require()
+        raise RequestError.invalid_params({'details': 'ACP terminal owner was replaced during creation'})
+
+    def terminal_kill(self, sessionId: str, terminalId: str, _meta: dict | None = None) -> protocol.KillTerminalResponse:
+        self.session_request(sessionId)
+        self.terminals.kill(terminalId)
+        return protocol.KillTerminalResponse()
+
+    async def terminal_output(self, sessionId: str, terminalId: str, _meta: dict | None = None) -> protocol.TerminalOutputResponse:
+        self.session_request(sessionId)
+        return self.terminals.output(terminalId).response()
+
+    async def terminal_release(self, sessionId: str, terminalId: str, _meta: dict | None = None) -> protocol.ReleaseTerminalResponse:
+        self.session_request(sessionId)
+        await self.terminals.release(terminalId)
+        return protocol.ReleaseTerminalResponse()
+
+    async def terminal_wait_for_exit(self, sessionId: str, terminalId: str, _meta: dict | None = None) -> protocol.WaitForTerminalExitResponse:
+        authority = self.session_request(sessionId)
+        terminals = self.terminals
+        completion = await terminals.wait(terminalId)
+        authority.require()
+        if self.terminals is not terminals:
+            raise RequestError.invalid_params({'details': 'ACP terminal owner was replaced while awaiting exit'})
+        return completion.wait_response()
 
     def bind_session(self, session_id) -> None:
         if session_id != self.session.session_id:

@@ -110,20 +110,13 @@ class QtAppSortMenu[Order: DisplayOrder](QtSortMenu[Order]):
         return self._app
 
 
-class QtSortControl[Order: DisplayOrder](QtAppSortMenu[Order], QtSortButton[Order]):
-    """A channel sort choice button whose plate keeps the label legible over a long line's text."""
-
-    def __init__(self, app: ClientApplication, form_type, scope: str, parent: QWidget | None = None) -> None:
-        self._app = app
-        super().__init__(form_type, scope, parent)
-        app.renderer.themed(self, lambda: self.apply_text_style(app.renderer, MutedRole.colour))
-
-
-class QtChannelListSort(ChannelListOrder, QtSortControl[ChannelSort]):
+class QtChannelListSort(ChannelListOrder, QtAppSortMenu[ChannelSort], QtSortButton[ChannelSort]):
     """The Channels panel header's channel order, as Textual's `ChannelListSort`."""
 
     def __init__(self, app: ClientApplication, parent: QWidget | None = None) -> None:
-        super().__init__(app, ChannelSortForm, "channels", parent)
+        self._app = app
+        super().__init__(ChannelSortForm, "channels", parent)
+        app.renderer.themed(self, lambda: self.apply_text_style(app.renderer, MutedRole.colour))
 
     async def write_picked(self, order: type[ChannelSort]) -> None:
         access = self._app.coordination_access

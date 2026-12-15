@@ -83,7 +83,7 @@ class ProjectPanelTree(TransparentBackground, FillHeight, ProjectDirectoryTree):
 class ProjectPanel(ProjectView, SidebarPanelWidget, Vertical):
     path: reactive[Path] = reactive(Path, init=False)
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, intent: TreeIntent = NO_TREE_INTENT) -> None:
         super().__init__()
         # The tree exists with the panel; it is mounted only once the panel is shown.
         self.directory_tree = ProjectPanelTree(path)
@@ -91,6 +91,7 @@ class ProjectPanel(ProjectView, SidebarPanelWidget, Vertical):
         # The initial path is not a change: watchers run only for later projects.
         self.set_reactive(ProjectPanel.path, path)
         self._tree_requested = False
+        self._intent = intent
 
     def compose(self) -> ComposeResult:
         yield ProjectSearchButton()
@@ -114,6 +115,12 @@ class ProjectPanel(ProjectView, SidebarPanelWidget, Vertical):
     @ProjectTreeMount.work
     async def _mount_tree(self) -> None:
         await self.mount(self.directory_tree)
+        await self._intent.restore(self.directory_tree)
+        self._intent = NO_TREE_INTENT
+
+    def watch_path(self, path: Path) -> None:
+        self._intent = NO_TREE_INTENT
+        ProjectTreeMount.cancel_all(self)
 
     def invalidate(self) -> None:
         self.directory_tree.invalidate()
@@ -121,33 +128,14 @@ class ProjectPanel(ProjectView, SidebarPanelWidget, Vertical):
     def refresh_if_visible(self) -> None:
         self.directory_tree.refresh_if_visible()
 
-    def capture_intent(self) -> TreeIntent:
-        """Read the completed native projection at this panel's owner."""
+    def _capture_mounted_intent(self) -> TreeIntent:
         if self.directory_tree.is_mounted:
             return ProjectTreeIntent.capture(self.directory_tree)
         return NO_TREE_INTENT
 
-
-class RestorableProjectPanel(ProjectPanel):
-    """A disposable tree restores filesystem intent using the original loader."""
-
-    def __init__(self, path: Path, *, intent: TreeIntent = NO_TREE_INTENT) -> None:
-        super().__init__(path)
-        self._intent = intent
-
     def capture_intent(self) -> TreeIntent:
         """An unfinished restore retains its original reader, not a default node."""
-        return self._intent.pending_or(super().capture_intent)
-
-    def watch_path(self, path: Path) -> None:
-        self._intent = NO_TREE_INTENT
-        ProjectTreeMount.cancel_all(self)
-
-    @ProjectTreeMount.work
-    async def _mount_tree(self) -> None:
-        await super()._mount_tree().wait()
-        await self._intent.restore(self.directory_tree)
-        self._intent = NO_TREE_INTENT
+        return self._intent.pending_or(self._capture_mounted_intent)
 
 
 class PreviewLine(FillWidth, Static):

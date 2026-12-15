@@ -59,7 +59,7 @@ from toad.screens.team import (
     TeamTable,
 )
 from toad.widgets.declared_disclosure import DeclaredDisclosure
-from toad.widgets.declared_table import EmptyTableSelection, SelectedTableRecord
+from toad.screens.team import EmptyTableSelection, SelectedTableRecord
 
 
 def selected(record: HudRecord) -> SelectedTableRecord[HudRecord]:

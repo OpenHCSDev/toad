@@ -74,13 +74,14 @@ from toad.screens.modal import (
 from toad.widgets.acting_button import ActingButton, DismissButton
 from toad.widgets.checkbox import Checkbox
 from toad.widgets.declared_disclosure import DeclaredDisclosure
-from toad.widgets.declared_table import (
-    DeclaredTable,
-    EmptyTableSelection,
-    SelectedTableRecord,
-    SelectionView,
-    TableSelection,
-)
+from abc import ABC, abstractmethod
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from rich.text import Text
+from textual.events import Resize
+from textual.widgets import DataTable
+from textual.widgets._data_table import RowKey
+from toad.widget_actions import OpensSelected
 from toad.worker_group import WorkerGroup
 
 
@@ -131,11 +132,72 @@ class HalfViewportMaxHeight:
         self.styles.max_height = "50vh"
 
 
-class TeamTable(HalfViewportMaxHeight, DeclaredTable[HudRecord], AutoHeight):
+@dataclass(frozen=True)
+class TableSelection[R](ABC):
+    """Own empty/selected presentation dispatch, never transport or reader work."""
+
+    @property
+    def key(self) -> DisclosureKey:
+        return DisclosureKey()
+
+    @abstractmethod
+    def present_to(self, view: TeamDetails) -> None: ...
+
+    def place_cursor(self, table: TeamTable) -> None:
+        """An empty selection has no native cursor to place."""
+
+    @classmethod
+    def from_records(cls, records: Mapping[DisclosureKey, R],
+                     *preferred: DisclosureKey) -> TableSelection[R]:
+        for key in preferred:
+            if key in records:
+                return SelectedTableRecord(key, records[key])
+        for key, record in records.items():
+            return SelectedTableRecord(key, record)
+        return EmptyTableSelection()
+
+
+@dataclass(frozen=True)
+class EmptyTableSelection[R](TableSelection[R]):
+    def present_to(self, view: TeamDetails) -> None:
+        view.clear_selection()
+
+
+@dataclass(frozen=True, slots=True)
+class SelectedTableRecord[R](TableSelection[R]):
+    key: DisclosureKey = field()
+    record: R
+
+    def present_to(self, view: TeamDetails) -> None:
+        view.show_selection(self.key, self.record)
+
+    def place_cursor(self, table: TeamTable) -> None:
+        native = table.entity_keys[self.key]
+        table.move_cursor(row=table.get_row_index(native), animate=False, scroll=False)
+
+
+class TeamTable(HalfViewportMaxHeight, OpensSelected, DataTable[Text], AutoHeight):
     class Selected(Message):
         def __init__(self, selection: TableSelection[HudRecord]) -> None:
             self.selection = selection
             super().__init__()
+
+    def __init__(self, source: ViewTable[HudRecord]) -> None:
+        super().__init__(cursor_type="row", show_row_labels=False)
+        self.records: dict[RowKey, SelectedTableRecord[HudRecord]] = {}
+        self.entity_keys: dict[DisclosureKey, RowKey] = {}
+        self.present(source)
+
+    def present(self, source: ViewTable[HudRecord]) -> None:
+        self.source = source
+        self.call_after_refresh(self.reconcile_source)
+
+    @property
+    def selected(self) -> TableSelection[HudRecord]:
+        if not self.row_count:
+            return EmptyTableSelection()
+        key = self.coordinate_to_cell_key(self.cursor_coordinate).row_key
+        return self.records[key]
 
     def row_tone(self, record: HudRecord) -> type[ThemeColour]:
         return UnitTone.of(record.hud_group.tone)
@@ -148,10 +210,69 @@ class TeamTable(HalfViewportMaxHeight, DeclaredTable[HudRecord], AutoHeight):
 
     def reconcile_source(self) -> None:
         """A table mounted for a moved record is the one focus was waiting for."""
-        super().reconcile_source()
+        previous = self.selected
+        offset = self.scroll_offset
+        entities = self.source.entities
+        selected = TableSelection[HudRecord].from_records(
+            entities, self.preferred_selection().key, previous.key,
+        )
+        available = self.size.width - self.scrollbar_size_vertical
+        layout = self.source.layout(available - self.cell_padding * 2 * len(self.source.columns))
+        widths = layout.widths(max(1, available - self.cell_padding * 2 * len(layout.columns)))
+        self.show_header = bool(layout.header_rows())
+        rows = [tuple(Text(text, overflow="fold") for text in texts)
+                for texts in layout.texts]
+        columns_changed = tuple((column.key.value, column.width) for column in self.ordered_columns) != tuple(
+            (column.name, width) for column, width in zip(layout.columns, widths)
+        )
+        same_rows = (tuple(self.entity_keys) == tuple(entities)
+                     and tuple(row.key for row in self.ordered_rows) == tuple(self.entity_keys.values())
+                     and tuple(tuple(self.get_row(key)) for key in self.entity_keys.values()) == tuple(rows))
+        with self.prevent(DataTable.RowHighlighted):
+            if same_rows and not columns_changed:
+                self.records = {self.entity_keys[entity]: SelectedTableRecord(entity, record)
+                                for entity, record in entities.items()}
+            else:
+                self.clear(columns=columns_changed)
+                if columns_changed:
+                    for column, width in zip(layout.columns, widths):
+                        self.add_column(column.label, key=column.name, width=width)
+                records: dict[RowKey, SelectedTableRecord[HudRecord]] = {}
+                keys: dict[DisclosureKey, RowKey] = {}
+                for (entity, record), cells in zip(entities.items(), rows):
+                    native = self.add_row(*cells, height=None)
+                    records[native], keys[entity] = SelectedTableRecord(entity, record), native
+                self.records, self.entity_keys = records, keys
+                self.scroll_to(x=offset.x, y=offset.y, animate=False, force=True)
+            selected.place_cursor(self)
+        if self.selected != previous:
+            self.selection_changed()
         frame = self.query_ancestor(TeamFrameView)
         if any(table.has_focus for table in frame.query(TeamTable)):
             frame.focus_selection()
+
+    @on(Resize)
+    def on_resize(self) -> None:
+        self.call_after_refresh(self.reconcile_source)
+
+    @on(DataTable.RowHighlighted)
+    def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
+        event.stop()
+        self.selection_highlighted()
+
+    @on(DataTable.RowSelected)
+    def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
+        event.stop()
+        self.selection_highlighted()
+
+    def cursor_up(self) -> None:
+        DataTable.action_cursor_up(self)
+
+    def cursor_down(self) -> None:
+        DataTable.action_cursor_down(self)
+
+    def open_selected(self) -> None:
+        self.action_select_cursor()
 
     def selection_changed(self) -> None:
         frame = self.query_ancestor(TeamFrameView)
@@ -243,7 +364,7 @@ class RefreshDetail(AutoWidth, NoMargin, ActingButton):
         self.query_ancestor(TeamDetails).refresh_detail()
 
 
-class TeamDetails(SelectionView[HudRecord], MroDispatch, ToadNode, Collapsible):
+class TeamDetails(MroDispatch, ToadNode, Collapsible):
     """The selected record's own records, disclosed rather than dumped.
 
     This was an always-mounted VerticalGroup at the bottom of the window, so whatever row

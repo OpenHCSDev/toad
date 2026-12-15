@@ -27,7 +27,8 @@ from toad.client.goal_source import CommsGoalSource
 from toad.client.input_decision import InputAccepted, InputDecision
 from toad.client.session_scope import SessionScope
 from toad.goal_controls import GoalSource
-from toad.submission_queue import BusQueueSource, NativeQueueSource, QueueSource
+from toad.submission_queue import BusQueueSource, DetailLines, QueueEvidence, QueueScope, QueueSource
+from toad.client.line_blocks import MutedRole, Span
 from toad.transcript_publication import CanonicalSourcePublication
 from toad.transcript_scope import MailboxSent, TranscriptView
 
@@ -49,7 +50,7 @@ class AgentFactory(
     def create(cls, project_root, agent_def, session_id, session_pk, *, app_events, transcripts): ...
 
 
-class SessionSources(ConversationSources, NativeQueueSource):
+class SessionSources(ConversationSources):
     """An operational view: its input is a prompt for its agent."""
 
     def __init__(self) -> None:
@@ -69,6 +70,56 @@ class SessionSources(ConversationSources, NativeQueueSource):
 
     def agent_info(self, conversation) -> str:
         return "shell"
+
+    def queue_summary(self, evidence: QueueEvidence) -> str:
+        presentation = evidence.presentation
+        projection = presentation.queue
+        feedback = projection.feedback(presentation.queue_supported)
+        parts = [feedback] if feedback else []
+        parts.extend(evidence.submitting.summary)
+        for label, texts, detail in (
+            ("Queued", tuple(row.preview for row in projection.items), ""),
+            ("Restored", tuple(row.preview for row in projection.restored), ", read-only"),
+        ):
+            if texts:
+                parts.append(f"{label} ({len(texts)}{detail}): " + " · ".join(texts[:self.preview_limit]))
+        return " | ".join(parts)
+
+    def held_count(self, evidence: QueueEvidence) -> int:
+        """Also the prompts the agent accepted and has not taken, and those restored to it."""
+        projection = evidence.presentation.queue
+        return super().held_count(evidence) + len(projection.items) + len(projection.restored)
+
+    def queue_details(self, evidence: QueueEvidence) -> DetailLines:
+        projection = evidence.presentation.queue
+        lines: list[tuple[Span, ...]] = [(Span("Submitting is local intent; Queued is producer acceptance, not consumption.", MutedRole),)]
+        lines.extend(evidence.submitting.details)
+        lines.extend((Span(f"Queued {row.input_id}: {row.preview}", MutedRole),) for row in projection.items)
+        lines.extend((Span(f"Restored {row.input_id} (read-only): {row.preview}", MutedRole),)
+                     for row in projection.restored)
+        lines.append((Span(evidence.presentation.queue_identity, MutedRole),))
+        return tuple(lines)
+
+    def queue_scope(self, evidence: QueueEvidence) -> QueueScope:
+        return evidence.presentation.queue_scope
+
+    def queue_actions_available(self, evidence: QueueEvidence) -> bool:
+        return evidence.presentation.queue_actions_available
+
+    def holds_input(self, evidence: QueueEvidence) -> bool:
+        """A running turn takes Enter into the agent's queue."""
+        return evidence.busy and evidence.presentation.queue_supported
+
+    async def queue_send_now(self, evidence: QueueEvidence, scope: QueueScope) -> None:
+        """Send the agent's queued prompts now; with nothing queued there is nothing to send."""
+        if not evidence.presentation.queue.items:
+            return
+        evidence.presentation.require_queue_action(scope)
+        await evidence.presentation.agent.controller.send_now()
+
+    async def queue_clear(self, evidence: QueueEvidence, scope: QueueScope) -> None:
+        evidence.presentation.require_queue_action(scope)
+        await evidence.presentation.agent.controller.clear_queue()
 
     def session_settings_entries(self, contents, view) -> tuple:
         """An operational view's agent advertises its settings through ACP."""

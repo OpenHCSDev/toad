@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import asyncio
 import os
+import traceback
+from collections import defaultdict
+from collections.abc import Awaitable, Callable, Iterator
 
 import shiboken6
-from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import ClassVar, Never
+from typing import cast, ClassVar, Never
 from functools import partial
 from pathlib import Path
 from weakref import WeakSet
@@ -43,8 +45,8 @@ import toad.qt.acp_tab  # noqa: F401 - registers QtNativeSessionEntry on QtSessi
 from toad.qt.history_adapter import QtWireHistory
 from toad.qt.row_tiles import RowPictures
 
-from PySide6.QtCore import QFileSystemWatcher, QMargins, QPoint, QRect, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QGuiApplication, QKeySequence, QPalette, QScreen, QShortcut
+from PySide6.QtCore import QFileSystemWatcher, QMargins, QPoint, QRect, Qt, QTimer, QUrl, qCritical
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QKeySequence, QPalette, QScreen, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -76,12 +78,14 @@ from toad.qt.tap_flash import QtPushButton, QtTextButton
 from toad.sidebar_arrangement import CHANNELS_PANEL
 from ui_theme.scheme import ColourScheme, PrimaryColour
 from ui_theme.wal import WalFile
-from pyqt_reactive.theming import ColorScheme
+from pyqt_reactive.core.deferred_callback import DeferredCallback, RepeatingCallback
+from pyqt_reactive.services.ui_thread_dispatch import UiThreadDispatcher
+from pyqt_reactive.theming import ColorScheme, StatusColorRole, ThemeManager
 
 from toad.client.theme_tones import InputPlaceholderToneColour, WorkspaceTabTones
 
 from toad.client.application import ACTIVE_PRESENCE, ApplicationPresence, ClientApplication
-from toad.qt.workspace_frame import QtWorkspaceFrame
+from toad.history_jump import JumpsHistory, JumpsToLatest
 from ui_theme.clock import AnimationClock
 from toad.qt.widget_animation import frame_interval, sync_qt_animation_interval
 from toad.client.session_scope import NoConversationView
@@ -90,7 +94,10 @@ from toad.client.bus_connect import BusConnectDecision
 from toad.client.bus_selection import BusChoice, BusListing, TailnetAnswer
 from toad.submission_queue import NoQueueSource, QueueSource
 from toad.client.connection import CoreConnection, Observing
-from toad.client.host import BusOnAnotherRuntime, OperationKind
+from toad.client.commands import CommandRefused
+from toad.client.transfers import CapturedSource, TransferHost
+from toad.client.host import BusOnAnotherRuntime, CommsHost, OperationKind, Severity
+from toad.client.pending import PendingWork
 from toad.client.conversation import ConversationKind
 from toad.client.conversation_capabilities import ConversationSource
 from toad.client.history import WireView
@@ -122,7 +129,6 @@ from toad.qt.command_form import WindowCommandOrigin
 from toad.qt.command_palette import QtCommandPaletteDialog
 from toad.qt.composer import ChannelComposer, Composer, ComposerEditor, MessageComposer
 from toad.qt.conversation import QtConversation
-from toad.qt.host import QtCommsHost
 from toad.qt.message_search import QtMessageSearchDialog
 from toad.qt.settings_window import QtGlobalSettingsWindow
 from toad.qt.transcript_fragments import QtWireFragment
@@ -565,12 +571,21 @@ PRESENCE_TRANSITIONS: dict[Qt.ApplicationState, Callable[[ApplicationPresence, Q
 }
 
 
+_SEVERITY_TO_STATUS_COLOR = {
+    "information": StatusColorRole.INFO,
+    "warning": StatusColorRole.WARNING,
+    "error": StatusColorRole.ERROR,
+}
+
+
 class QtToadApp(
     ClientApplication,
     LayoutFollower,
     HintHostSurface,
-    QtWorkspaceFrame,
-    QtCommsHost,
+    JumpsHistory,
+    TransferHost,
+    CommsHost,
+    UiThreadDispatcher,
     QWidget,
     metaclass=PyQtWidgetMeta,
 ):
@@ -598,10 +613,122 @@ class QtToadApp(
         if not self.ended.done():
             self.ended.set_result(None)
 
+    schedule_ui = UiThreadDispatcher.post
+
+    @property
+    def back_to_bottom_windows(self) -> tuple[JumpsToLatest, ...]:
+        return ()
+
+    @property
+    def frame_presentation(self):
+        raise AttributeError(
+            "Qt widgets defer through QtToadApp.schedule_ui, not frame_presentation")
+
+    @property
+    def is_current(self) -> bool:
+        return True
+
+    @property
+    def is_active(self) -> bool:
+        return self.application_running
+
+    def start_sidebar_navigation(self, sidebar) -> None:
+        self.schedule_ui(sidebar.navigation.start)
+
+    def focus_sidebar_return(self) -> None:
+        self.clear_focus()
+
+    def belongs_to_wire(self, root: Path) -> bool:
+        return root == self.project_dir.path
+
+    def reader_kept(self, window: JumpsToLatest) -> None:
+        pass
+
+    def repeat_ui(self, seconds: float, callback: Callable[[], None]) -> RepeatingCallback:
+        return RepeatingCallback(self, int(seconds * 1000), callback)
+
+    def delay_ui(self, seconds: float, callback: Callable[[], None]) -> None:
+        DeferredCallback(self, int(seconds * 1000), callback)
+
+    def run_operation(self, kind: type[OperationKind], task: Callable[[], Awaitable[None]]) -> None:
+        if kind.exclusive:
+            self.cancel_operations(kind)
+
+        async def _execute() -> None:
+            await self.float_layer.while_pending(PendingWork.for_operation(kind), task())
+
+        running = asyncio.ensure_future(_execute())
+        running.set_name(kind.__name__)
+        self.operations[kind].add(running)
+        running.add_done_callback(self.operations[kind].discard)
+        running.add_done_callback(self.operation_finished)
+
+    def operation_finished(self, running: UnitFuture) -> None:
+        if not running.cancelled() and (error := running.exception()) is not None:
+            self.report_fatal(cast(Exception, error))
+
+    def cancel_operations(self, kind: type[OperationKind]) -> None:
+        for running in self.operations.pop(kind, set()):
+            running.cancel()
+
+    async def end_operations(self) -> None:
+        running = tuple(task for tasks in self.operations.values() for task in tasks)
+        for task in running:
+            task.cancel()
+        await asyncio.gather(*running, return_exceptions=True)
+
+    async def wait_operations(self, kind: type[OperationKind]) -> None:
+        await asyncio.gather(*tuple(self.operations[kind]), return_exceptions=True)
+
+    @property
+    def running_loop(self) -> asyncio.AbstractEventLoop:
+        return self._loop
+
+    def report_fatal(self, error: Exception) -> None:
+        traceback.print_exception(error)
+        super().report_fatal(error)
+
+    def notify(self, message: str, *, title: str = "",
+               severity: Severity = "information",
+               markup: bool = True, sound: str | None = None) -> None:
+        text = f"{title}: {message}" if title else message
+        self.float_layer.post(text, _SEVERITY_TO_STATUS_COLOR[severity], self.notice_seconds)
+
+    def log_error(self, text: str) -> None:
+        qCritical(text)
+
+    def copy_to_clipboard(self, text: str) -> None:
+        QApplication.clipboard().setText(text)
+
+    def open_url(self, url: str) -> None:
+        QDesktopServices.openUrl(QUrl(url))
+
+    def clear_focus(self) -> None:
+        if (focused := QApplication.focusWidget()) is not None:
+            focused.clearFocus()
+
+    @property
+    def application_running(self) -> bool:
+        return not QApplication.closingDown()
+
+    @property
+    def display_size(self) -> tuple[int, int]:
+        size = QApplication.primaryScreen().size()
+        return size.width(), size.height()
+
+    def end_application(self) -> None:
+        QApplication.closeAllWindows()
+
     def __init__(self, connection: CoreConnection, project: Checkout,
                  preparation: PreparationRuntime, scheme: ColourScheme,
                  launch: AgentBinding = NoAgent(), opening: LaunchOpening = NoLaunchOpening()) -> None:
-        super().__init__(project, preparation, scheme)
+        self.project_dir = project
+        self.preparation = preparation
+        self.theme = ThemeManager(ColorScheme.from_theme(scheme))
+        self.theme.apply_color_scheme(self.theme.color_scheme)
+        self.operations: defaultdict[type[OperationKind], set[asyncio.Future[None]]] = defaultdict(set)
+        self._loop = asyncio.get_running_loop()
+        super().__init__()
         self.ended: UnitFuture = asyncio.get_running_loop().create_future()
         """Completes when the window is asked to end (`end`); `serve` waits for it."""
         # The launch's agent, as Textual's `-a`: New Session starts its session.
@@ -1603,12 +1730,8 @@ class QtToadApp(
         dialog = QtCommsServerWindow(bus_root, color_scheme=self.theme.color_scheme, parent=self)
         dialog.show()
 
-    def open_transfer(self, kind) -> None:
-        """Qt override of `ClientApplication.open_transfer`: the Qt member of the shared
-        transfer-form family that composes `kind`; its submit calls
-        `start_transfer_task(request, selected)`, so one task per kind supersedes a repeat."""
-        access = self.coordination_access
-        selected = access.selected(access.observation.observed().root)
+    def show_transfer_dialog(self, kind, selected: CapturedSource) -> None:
+        """Present the Qt member of the shared transfer-form family for `kind` over `selected`."""
         QtTransferDialog.for_kind(kind)(self, selected, parent=self).show()
 
     def start_transfer_task(self, request: Transfer, selected) -> None:

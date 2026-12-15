@@ -26,10 +26,14 @@ from ui_theme.scheme import (
     MutedColour,
 )
 
-from formbridge.hint_keys import HintLabelStyle, NextLetterHints
+from formbridge.hint_keys import HintKeyAssignment, HintLabelStyle, NextLetterHints
 from toad.client.hints import (
+    HintDismissed,
+    HintEntry,
     HintIntent,
-    HintSessionState,
+    HintMatched,
+    HintNarrowed,
+    HintStep,
     HintTarget,
     HintTargetSource,
 )
@@ -146,10 +150,65 @@ def collect_qt_hint_targets(host: QWidget, intent: HintIntent, *, exclude: QWidg
     return targets
 
 
-class QtHintOverlay(HintSessionState, QWidget, metaclass=PyQtWidgetMeta):
+class QtHintOverlay(HintKeyAssignment, QWidget, metaclass=PyQtWidgetMeta):
     """Transparent full-window overlay painting Vimium hint labels and capturing hint keys."""
 
     _original_focus: QWidget | None = None
+    entries: tuple[HintEntry, ...] = ()
+    prefix: str = ""
+    label_style: type[HintLabelStyle] = NextLetterHints
+
+    def begin_session(
+        self,
+        targets: Iterable[HintTarget],
+        label_style: type[HintLabelStyle] = NextLetterHints,
+    ) -> tuple[HintEntry, ...]:
+        ordered = sorted(
+            (target for target in targets if target.available()),
+            key=lambda target: (target.y, target.x),
+        )
+        width = self.label_width(len(ordered)) if ordered else 1
+        self.entries = tuple(
+            HintEntry(self.label(index, width), target)
+            for index, target in enumerate(ordered)
+        )
+        self.prefix = ""
+        self.label_style = label_style
+        return self.entries
+
+    def clear_session(self) -> None:
+        self.entries = ()
+        self.prefix = ""
+
+    def visible_entries(self) -> tuple[tuple[HintEntry, str, int], ...]:
+        result: list[tuple[HintEntry, str, int]] = []
+        for entry in self.entries:
+            if entry.key.startswith(self.prefix) and entry.target.available():
+                shown, typed = self.label_style.shown(entry.key, self.prefix)
+                result.append((entry, shown, typed))
+        return tuple(result)
+
+    def feed_character(self, character: str) -> HintStep:
+        ch = character.lower()
+        if ch not in self.alphabet:
+            return HintDismissed()
+        self.prefix += ch
+        remaining = [
+            entry
+            for entry in self.entries
+            if entry.key.startswith(self.prefix) and entry.target.available()
+        ]
+        if not remaining:
+            return HintDismissed()
+        if len(remaining) == 1 and remaining[0].key == self.prefix:
+            return HintMatched(remaining[0].target)
+        return HintNarrowed()
+
+    def backspace(self) -> HintStep:
+        if not self.prefix:
+            return HintDismissed()
+        self.prefix = self.prefix[:-1]
+        return HintNarrowed()
 
     def __init__(self, host: QWidget, renderer: QtLineRenderer) -> None:
         super().__init__(host)

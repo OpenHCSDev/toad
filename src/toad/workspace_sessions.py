@@ -217,8 +217,9 @@ class WorkspaceHost(CommsHost[Observing], NavigationHost):
     session_navigation: SessionNavigation
 
 
+
 class WorkspaceSessions(WorkspaceViews):
-    def __init__(self, app: WorkspaceHost) -> None:
+    def __init__(self, app: CommsHost[Observing]) -> None:
         self.app = app
         # Views the workspace always has; they are not tabs and never close.
         self.resident: dict[str, Callable[[SessionNavigation], SessionScope]] = {
@@ -340,10 +341,3 @@ class WorkspaceSessions(WorkspaceViews):
             await view.close_presentation()
         self.source = DetachedWorkspaceSource()
 
-
-class WorkspaceSessionShutdown:
-    """Close session resources before Textual removes their message pumps."""
-
-    async def _close_all(self) -> None:
-        await self.workspace_sessions.aclose()
-        await super()._close_all()

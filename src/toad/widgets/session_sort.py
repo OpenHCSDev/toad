@@ -144,17 +144,12 @@ class SortControl[Order: DisplayOrder](
         await self.open_sort()
 
 
-class CommsSortChoice[Order: DisplayOrder](CommsSortWrite[Order], SortChoice[Order]):
-    """Both channel controls write through the Core that supplies their observed rows; each
-    names the request its own order is stored by (`CommsSortWrite`)."""
+class ChannelListSort(ChannelListOrder, CommsSortWrite[ChannelSort], SortControl[ChannelSort]):
+    def __init__(self):
+        super().__init__(ChannelSortForm, "channels")
 
-    async def order_writer(self) -> Callable[[type[Order]], Awaitable[object]]:
+    async def order_writer(self) -> Callable[[type[ChannelSort]], Awaitable[object]]:
         host = self.sort_host
         access = host.app.coordination_access
         observed = await access.preparation.run_thread(access.observation.observed)
         return partial(self.write_order, observed, access, host.screen.coordination_root)
-
-
-class ChannelListSort(ChannelListOrder, CommsSortChoice[ChannelSort], SortControl[ChannelSort]):
-    def __init__(self):
-        super().__init__(ChannelSortForm, "channels")
