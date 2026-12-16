@@ -186,8 +186,12 @@ class QtHistoryWindow(
     newer ones, End and the reader at the end follow the newest row, and rows that arrive or
     are evicted above the reader leave the row they are reading where it was."""
 
+    @property
+    def _hidden_or_gone(self) -> bool:
+        return self.widget_gone or not self.isVisible()
+
     def _visible_row_hints(self, host, make_callback: Callable[[int, HistoryFragment, QPoint], Callable[[], None]]):
-        if self.widget_gone or not self.isVisible():
+        if self._hidden_or_gone:
             return ()
         vp = self.viewport()
         vp_rect = vp.rect()
@@ -505,9 +509,7 @@ class QtHistoryWindow(
         width = self.rows.layout_width(rect.width())
         block_index, _line = self.rows.block_row(fragment, self.font(), width, y_in_row)
         blocks = fragment.line_blocks
-        if block_index < len(blocks) and blocks[block_index].triggers_header_collapse:
-            return collapse
-        return None
+        return blocks[block_index].header_collapse_link(collapse) if block_index < len(blocks) else None
 
     _TOUCH_LINK_OFFSETS: ClassVar[tuple[tuple[int, int], ...]] = (
         (0, -4), (0, 4), (0, -8), (0, 8), (-3, 0), (3, 0),
@@ -912,7 +914,7 @@ class QtHistoryWindow(
     """Delay between continuation prewarm slices so `start(0)` never turns prewarming into a 0 ms spin."""
 
     def after_paint(self, paint_elapsed_ms: float = 0.0) -> None:
-        if self.widget_gone or not self.isVisible():
+        if self._hidden_or_gone:
             return
         if self.scroll_in_motion:
             # Never rasterize off-screen tiles synchronously inside `paintEvent` during
@@ -1092,7 +1094,7 @@ class QtHistoryWindow(
 
     def live_in_viewport(self, candidates) -> bool:
         """Whether any candidate live block currently draws inside the visible viewport."""
-        if self.widget_gone or not self.isVisible():
+        if self._hidden_or_gone:
             return False
         candidate_set = set(candidates)
         positions = {block.position for block in self.live_blocks if block in candidate_set}
@@ -1462,11 +1464,7 @@ class QtHistoryWindow(
 
     def wheelEvent(self, event) -> None:  # type: ignore[override]
         """Ctrl+Wheel zooms the whole UI; otherwise a wheel at an edge asks for the next page."""
-        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
-            delta = event.angleDelta().y()
-            if delta:
-                self.app.adjust_message_font_scale(5 if delta > 0 else -5)
-            event.accept()
+        if self.app.handle_font_zoom_wheel(event):
             return
         pixels = event.pixelDelta().y()
         row_delta = (-pixels / max(1, self._font_line_spacing()) if pixels else

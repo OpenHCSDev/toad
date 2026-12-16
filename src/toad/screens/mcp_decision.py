@@ -15,11 +15,36 @@ from toad.screens.modal import CenteredDismissibleScreen, SurfacePanel
 from toad.widget_actions import PriorityActions
 from textual.widgets import Static
 
-from toad.mcp_decision import LocalDecisionPTY
 from toad.mcp_commands import MCPDecision, MCPSelection
 from toad.no_worker import UnitTask
 from textual import on
 from toad.widgets.terminal import Terminal
+from contextlib import AsyncExitStack
+from typing import Awaitable
+from typing import Callable
+from toad.mcp_outcomes import ControllerLostOutcome
+from toad.mcp_outcomes import DecisionOutcome
+from toad.mcp_outcomes import ExitedErrorOutcome
+from toad.mcp_outcomes import ExitedZeroOutcome
+from agent_comms.execution.native_failures import NativePiUnavailable
+from toad.mcp_outcomes import OutputLimitOutcome
+from toad.constants import POSIX_PLATFORM
+from pathlib import Path
+from toad.terminal_execution import PtyProcess
+from toad.mcp_outcomes import StaleSnapshotOutcome
+from live_surfaces.terminal.ansi import TerminalState
+from toad.mcp_outcomes import TimeoutOutcome
+from toad.mcp_outcomes import UnavailableOutcome
+from toad.mcp_outcomes import UnknownOutcome
+from toad.mcp_outcomes import UnsupportedOutcome
+import codecs
+import errno
+from toad.mcp_inventory import installed_mcp_command
+import os
+from toad.mcp_inventory import read_inventory
+
+DECISION_TIMEOUT_SECONDS = 120.0
+MAX_DECISION_OUTPUT_BYTES = 128_000
 
 
 class DecisionPanel(SurfacePanel):
@@ -59,7 +84,7 @@ class MCPDecisionScreen(PriorityActions, CenteredDismissibleScreen[None]):
     ) -> None:
         super().__init__()
         self._selection, self._command = selection, command
-        self._pty = LocalDecisionPTY(self._controller_visible)
+        self._process: asyncio.Future[PtyProcess] = asyncio.get_running_loop().create_future()
         self._runner: UnitTask | None = None
         self._running = False
 
@@ -84,7 +109,7 @@ class MCPDecisionScreen(PriorityActions, CenteredDismissibleScreen[None]):
     def on_mount(self) -> None:
         self._running = True
         terminal = self.query_one(DecisionTerminal)
-        terminal.set_write_to_stdin(self._pty.write_user_input)
+        terminal.set_write_to_stdin(self.write_user_input)
         terminal.focus()
         self._runner = asyncio.create_task(self._run_local_action())
 
@@ -110,7 +135,7 @@ class MCPDecisionScreen(PriorityActions, CenteredDismissibleScreen[None]):
         # Visibility revokes the same acquired child. Acquisition registers its
         # exact handles even if visibility changes while spawn is pending;
         # the original resource scope always retires and reaps them.
-        self._pty.stop()
+        self.stop()
 
     async def _run_local_action(self) -> None:
         terminal = self.query_one(DecisionTerminal)
@@ -120,14 +145,14 @@ class MCPDecisionScreen(PriorityActions, CenteredDismissibleScreen[None]):
                 await terminal.write(text)
 
         try:
-            outcome = await self._pty.run(
+            outcome = await self.run(
                 selection=self._selection,
                 command=self._command,
                 show=show,
                 state=terminal.state,
             )
         except asyncio.CancelledError:
-            self._pty.stop()
+            self.stop()
             raise
         finally:
             terminal.finalize()
@@ -140,3 +165,101 @@ class MCPDecisionScreen(PriorityActions, CenteredDismissibleScreen[None]):
     def dismiss_control(self) -> None:
         self._stop()
         super().dismiss_control()
+
+    def _accepts_user_input(self, text: str) -> bool:
+        return (
+            self._controller_visible()
+            and self._process.done()
+            and not self._process.cancelled()
+            and len(text) <= 8_192
+        )
+
+    async def write_user_input(self, text: str) -> None:
+        """Only Textual's focused terminal key/paste events may call this."""
+        if not self._accepts_user_input(text):
+            return
+        await self._process.result().write(text.encode("utf-8"))
+
+    async def process(self) -> PtyProcess:
+        """Borrow the original acquisition, including its retired handles."""
+        return await asyncio.shield(self._process)
+
+    async def run(
+        self,
+        *,
+        selection: MCPSelection,
+        command: MCPDecision,
+        show: Callable[[str], Awaitable[None]],
+        state: TerminalState,
+    ) -> DecisionOutcome:
+        """Recheck the typed package snapshot before a direct exec, then show raw PTY output.
+
+        The return reports a *process outcome*, never approval. On failure,
+        no child is started; after spawn all output is human-visible or the child
+        is killed at the output cap. The caller must not infer a ledger decision.
+        """
+        try:
+            if not POSIX_PLATFORM or not self._controller_visible():
+                return UnavailableOutcome()
+            if not command.available(selection):
+                return UnsupportedOutcome()
+            try:
+                node, cli = await asyncio.to_thread(installed_mcp_command)
+            except (OSError, ValueError, NativePiUnavailable):
+                return UnavailableOutcome()
+            fresh = await read_inventory(selection.inventory.root)
+            if not self._controller_visible() or not selection.matches(fresh):
+                return StaleSnapshotOutcome()
+
+            env = os.environ.copy()
+            env.pop("NODE_OPTIONS", None)
+            env.pop("NODE_PATH", None)
+            try:
+                async with AsyncExitStack() as cleanup:
+                    acquired = await PtyProcess.acquire(
+                        (str(node), str(cli), *command.apply(selection)),
+                        env=env, cwd=str(Path(cli).parent), width=state.width, height=state.height,
+                        cleanup=cleanup,
+                    )
+                    self._process.set_result(acquired)
+                    if not self._controller_visible():
+                        return ControllerLostOutcome()
+                    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+                    read_bytes = 0
+
+                    try:
+                        async with asyncio.timeout(DECISION_TIMEOUT_SECONDS):
+                            while self._controller_visible():
+                                try:
+                                    data = await acquired.reader.read(4096)
+                                except OSError as error:
+                                    if error.errno != errno.EIO:
+                                        raise
+                                    data = b""  # POSIX EOF on the original master.
+                                if not data:
+                                    break
+                                read_bytes += len(data)
+                                if read_bytes > MAX_DECISION_OUTPUT_BYTES:
+                                    acquired.kill()
+                                    return OutputLimitOutcome()
+                                if rendered := decoder.decode(data):
+                                    await show(rendered)
+                            if not self._controller_visible():
+                                return ControllerLostOutcome()
+                            await show(decoder.decode(b"", final=True))
+                    except TimeoutError:
+                        return TimeoutOutcome()
+                    original = await asyncio.wait_for(acquired.child.wait(), 2.0)
+                    return ExitedZeroOutcome() if original.successful else ExitedErrorOutcome()
+
+            except OSError, TimeoutError:
+                return (UnknownOutcome() if self._process.done() and not self._process.cancelled()
+                        else UnavailableOutcome())
+        finally:
+            if not self._process.done():
+                self._process.cancel()
+
+    def stop(self) -> None:
+        """Revoke this SAME identity-bound child; its original scope reaps it."""
+        if self._process.done() and not self._process.cancelled():
+            self._process.result().kill()

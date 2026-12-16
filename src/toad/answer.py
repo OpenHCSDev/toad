@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal, NamedTuple
+from typing import Literal
 
 from textual.widget import Widget
 
@@ -14,7 +14,8 @@ reject_always - Reject this operation and remember the choice
 """
 
 
-class Answer(NamedTuple):
+@dataclass(frozen=True, slots=True)
+class Answer:
     """An answer to a question posed by the agent."""
 
     text: str

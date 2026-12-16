@@ -96,9 +96,10 @@ def hidden_state(cls: type) -> dict[str, str]:
 
 
 def classes() -> dict[str, type]:
-    package = importlib.import_module("toad")
+    import toad
+    package = toad
     found: dict[str, type] = {}
-    for info in pkgutil.walk_packages(package.__path__, "toad."):
+    for info in pkgutil.walk_packages(package.__path__, f"{package.__name__}."):
         module = importlib.import_module(info.name)  # an import failure is a failure
         for _, cls in inspect.getmembers(module, inspect.isclass):
             if cls.__module__ == module.__name__:

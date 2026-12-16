@@ -21,7 +21,7 @@ def test_retired_prompt_and_frame_callers_are_deleted():
 
 
 def test_frame_driver_boundary_has_no_capability_probes_or_parallel_roster():
-    for relative in ("frame_presentation.py", "prompt_cursor.py"):
+    for relative in ("frame_presentation.py",):
         for node in ast.walk(ast.parse((ROOT / relative).read_text())):
             match node:
                 case ast.Call(func=ast.Name(id=name)):

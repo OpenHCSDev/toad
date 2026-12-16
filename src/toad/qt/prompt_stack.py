@@ -165,12 +165,7 @@ class QtEditingModeBadge(EditingModeBadge, QLabel, metaclass=PyQtWidgetMeta):
 
     def present_editing_mode(self, mode, focused: bool) -> None:
         shown = mode if focused else Standard()
-        if mode.shows_badge:
-            self.show_mode_label(shown.label)
-            self.show()
-        else:
-            self.setText("")
-            self.hide()
+        mode.present_badge(self, shown)
         self.updateGeometry()
 
     def show_mode_label(self, label: str) -> None:

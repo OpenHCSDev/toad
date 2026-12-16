@@ -171,14 +171,14 @@ class ProjectTokenRule(DeclaredFamily, affix="TokenRule"):
     @classmethod
     @abstractmethod
     def resolve(
-        cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens, out: list[Token]
+        cls, renderer: _MarkdownParserState, token: Token, context: _ProjectTokens, out: list[Token]
     ) -> None: ...
 
 
 class InlineTokenRule(ProjectTokenRule):
     @classmethod
     def resolve(
-        cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens, out: list[Token]
+        cls, renderer: _MarkdownParserState, token: Token, context: _ProjectTokens, out: list[Token]
     ) -> None:
         if token.children:
             token.children = renderer.resolve(token.children, _ProjectTokens(context.links, lines=context.lines))
@@ -188,7 +188,7 @@ class InlineTokenRule(ProjectTokenRule):
 class BlockquoteOpenTokenRule(ProjectTokenRule):
     @classmethod
     def resolve(
-        cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens, out: list[Token]
+        cls, renderer: _MarkdownParserState, token: Token, context: _ProjectTokens, out: list[Token]
     ) -> None:
         context.lines.append(QuotedLines)
         out.append(token)
@@ -197,7 +197,7 @@ class BlockquoteOpenTokenRule(ProjectTokenRule):
 class BlockquoteCloseTokenRule(ProjectTokenRule):
     @classmethod
     def resolve(
-        cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens, out: list[Token]
+        cls, renderer: _MarkdownParserState, token: Token, context: _ProjectTokens, out: list[Token]
     ) -> None:
         context.lines.pop()
         out.append(token)
@@ -206,7 +206,7 @@ class BlockquoteCloseTokenRule(ProjectTokenRule):
 class SoftbreakTokenRule(ProjectTokenRule):
     @classmethod
     def resolve(
-        cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens, out: list[Token]
+        cls, renderer: _MarkdownParserState, token: Token, context: _ProjectTokens, out: list[Token]
     ) -> None:
         out.append(context.lines[-1].softbreak(token))
 
@@ -214,7 +214,7 @@ class SoftbreakTokenRule(ProjectTokenRule):
 class LinkOpenTokenRule(ProjectTokenRule):
     @classmethod
     def resolve(
-        cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens, out: list[Token]
+        cls, renderer: _MarkdownParserState, token: Token, context: _ProjectTokens, out: list[Token]
     ) -> None:
         href = str(token.attrGet("href") or "")
         target = ProjectLink.from_href(lambda: context.links.root, href)
@@ -226,7 +226,7 @@ class LinkOpenTokenRule(ProjectTokenRule):
 class LinkCloseTokenRule(ProjectTokenRule):
     @classmethod
     def resolve(
-        cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens, out: list[Token]
+        cls, renderer: _MarkdownParserState, token: Token, context: _ProjectTokens, out: list[Token]
     ) -> None:
         context.linked -= 1
         out.append(token)
@@ -235,7 +235,7 @@ class LinkCloseTokenRule(ProjectTokenRule):
 class ImageTokenRule(ProjectTokenRule):
     @classmethod
     def resolve(
-        cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens, out: list[Token]
+        cls, renderer: _MarkdownParserState, token: Token, context: _ProjectTokens, out: list[Token]
     ) -> None:
         # Images are links to a local preview or an external address, never network fetches.
         href = str(token.attrGet("src") or "")
@@ -257,7 +257,7 @@ class CodeInlineTokenRule(ProjectTokenRule):
 
     @classmethod
     def resolve(
-        cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens, out: list[Token]
+        cls, renderer: _MarkdownParserState, token: Token, context: _ProjectTokens, out: list[Token]
     ) -> None:
         if context.linked:
             out.append(token)
@@ -279,11 +279,17 @@ class CodeInlineTokenRule(ProjectTokenRule):
             out.append(Token(token.type, token.tag, 0, content=content[position:]))
 
 
-class ProjectTokenRenderer:
+class _MarkdownParserState(local):
     def __init__(self):
+        self.parser = MarkdownIt("gfm-like")
+        # Linkify owns written schemes and e-mail addresses. A schemeless spelling such as
+        # file.md or declarations.py is a project path first, which TextTokenRule resolves.
+        self.parser.linkify.set({"fuzzy_link": False})
+        self.parser.validateLink = ProjectLink.opens
         self.rules = {FieldCodec.encode(rule): rule for rule in ProjectTokenRule.members_with(ProjectTokenRule)}
+        self.syntax_rules = tuple(self.parser.core.ruler.getRules(""))
 
-    def resolve(self, tokens: list[Token], context: _ProjectTokens):
+    def resolve(self, tokens: list[Token], context: _ProjectTokens) -> list[Token]:
         result: list[Token] = []
         rules = self.rules
         for token in tokens:
@@ -293,17 +299,6 @@ class ProjectTokenRenderer:
             else:
                 rule.resolve(self, token, context, result)
         return result
-
-
-class _MarkdownParserState(local):
-    def __init__(self):
-        self.parser = MarkdownIt("gfm-like")
-        # Linkify owns written schemes and e-mail addresses. A schemeless spelling such as
-        # file.md or declarations.py is a project path first, which TextTokenRule resolves.
-        self.parser.linkify.set({"fuzzy_link": False})
-        self.parser.validateLink = ProjectLink.opens
-        self.resolver = ProjectTokenRenderer()
-        self.syntax_rules = tuple(self.parser.core.ruler.getRules(""))
 
 
 _parser_state = _MarkdownParserState()
@@ -329,4 +324,4 @@ class MessageMarkdownParser:
 
     def resolve_tokens(self, tokens: list[Token]):
         # Linkify is syntax: resolve its URLs too, before any frontend sees them.
-        return _parser_state.resolver.resolve(tokens, _ProjectTokens(self.context))
+        return _parser_state.resolve(tokens, _ProjectTokens(self.context))

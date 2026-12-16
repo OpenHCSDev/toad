@@ -6,8 +6,8 @@ their fields into its own types, Textual's geometry or Qt's rectangles, at its e
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import NamedTuple
 
 
 @dataclass(frozen=True)
@@ -56,7 +56,8 @@ class Region(Size, Point):
                       max(0, self.width - margin.width), max(0, self.height - margin.height))
 
 
-class Spacing(NamedTuple):
+@dataclass(frozen=True, slots=True)
+class Spacing:
     """Room on each side of something, clockwise from the top; a frontend's styles take it as
     the four-number padding or margin they already read."""
 
@@ -64,6 +65,9 @@ class Spacing(NamedTuple):
     right: int = 0
     bottom: int = 0
     left: int = 0
+
+    def __iter__(self) -> Iterator[int]:
+        return iter((self.top, self.right, self.bottom, self.left))
 
     @property
     def width(self) -> int:
@@ -75,6 +79,6 @@ class Spacing(NamedTuple):
         """The room it takes down: top and bottom together."""
         return self.top + self.bottom
 
-    def __add__(self, other: tuple[int, int, int, int]) -> Spacing:
+    def __add__(self, other: Spacing | tuple[int, int, int, int]) -> Spacing:
         top, right, bottom, left = other
         return Spacing(self.top + top, self.right + right, self.bottom + bottom, self.left + left)

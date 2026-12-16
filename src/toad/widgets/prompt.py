@@ -10,6 +10,7 @@ from agent_comms.projects.checkouts import Checkout
 from typing import ClassVar, Self
 
 
+from metaclass_registry.declared_family import DeclaredFamily
 from rich.text import Text as RichText
 from textual import containers, events, getters, on, work
 from textual._activation import PrimaryActivation
@@ -68,6 +69,7 @@ from toad.agent_binding import NoAgentConnection
 from toad.core_event_carrier import CoreEventToadNode
 from toad.client.composer_pool import ComposerDraft, ComposerPoolHost, DraftEditorState
 from toad.client.input_decision import InputDecision, InputAccepted, RefusalFeedback
+from toad.client.line_blocks import Span as LineSpan
 from toad.client.message_files import MessagePromptComposer
 from toad.client.prompt_composer import ComposerPrimaryView, InputBox, PromptComposer
 from toad.native_style import (
@@ -93,7 +95,8 @@ from toad.prompt_actions import (
     SubmitInputAction,
     SubmitNowAction,
 )
-from toad.prompt_cursor import CommandText, HistoryCursor, NextHistoryCursor, PreviousHistoryCursor
+from toad.core.input_events import HistoryMove
+from toad.cursor_movement import CursorMovement
 from toad.client.prompt_composer import PromptSettingEffects
 from toad.setting_widget import SettingVisibility
 from toad.slash_command import SlashCommand
@@ -118,10 +121,98 @@ from textual.geometry import Size
 from toad.client.condensed_path import condense_path
 from toad.client.condensed_path import home_relative
 import os.path
+
+
+class CommandText(DeclaredFamily, affix="Text"):
+    """One decode joins actual text to its existing command declaration."""
+
+    requires_agent = True
+
+    def __init__(self, text: str):
+        self.text = text
+
+    @classmethod
+    def decode_input(cls, text: str, commands: list[SlashCommand]) -> CommandText:
+        name, separator, _arguments = text.partition(" ")
+        command = next((item for item in commands if item.command == name), None)
+        return DeclaredCommandText(text, command, bool(separator)) if command is not None else PlainCommandText(text)
+
+    def highlight(self) -> tuple[LineSpan, ...]:
+        return (LineSpan(self.text),)
+
+    def retreat(self, editor, movement: CursorMovement) -> None:
+        pass
+
+
+class PlainCommandText(CommandText):
+    pass
+
+
+class DeclaredCommandText(CommandText):
+    def __init__(self, text: str, command: SlashCommand, arguments_started: bool):
+        super().__init__(text)
+        self.command = command
+        self.arguments_started = arguments_started
+
+    @property
+    def requires_agent(self):
+        return self.command.requires_agent
+
+    def highlight(self) -> tuple[LineSpan, ...]:
+        return self.command.highlight_input(self.text, self.arguments_started)
+
+    def retreat(self, editor, movement):
+        if self.text == self.command.command and movement.retreating_first_line:
+            editor.selection = Selection((0, 0), (0, len(self.text)))
+
+
+class HistoryCursor(DeclaredFamily, affix="Cursor"):
+    direction: int
+    native_action: ClassVar[FunctionType]
+
+    @classmethod
+    @abstractmethod
+    def at_edge(cls, editor) -> bool: ...
+
+    @classmethod
+    def try_move(cls, editor, select: bool, mode: EditingMode) -> bool:
+        if (mode.allows_history_navigation and editor.selection.is_empty
+                and not select):
+            if cls.at_edge(editor):
+                editor.publish_core(HistoryMove.for_mode(cls.direction, editor.shell_mode, editor.text))
+                return True
+        return False
+
+    @classmethod
+    def move(cls, editor, select: bool) -> None:
+        if not cls.try_move(editor, select, editor.editing_mode):
+            cls.native_action(editor, select)
+
+    @classmethod
+    def try_input(cls, editor, action: FunctionType) -> bool:
+        return any(cursor.try_move(editor, False, editor.editing_mode)
+                   for cursor in cls.members_with(cls) if cursor.native_action is action)
+
+
+class PreviousHistoryCursor(HistoryCursor):
+    direction = -1
+    native_action = TextArea.action_cursor_up
+
+    @classmethod
+    def at_edge(cls, editor):
+        return editor.navigator.is_first_wrapped_line(editor.cursor_location)
+
+
+class NextHistoryCursor(HistoryCursor):
+    direction = 1
+    native_action = TextArea.action_cursor_down
+
+    @classmethod
+    def at_edge(cls, editor):
+        return editor.navigator.is_last_wrapped_line(editor.cursor_location)
 from textual.reactive import reactive
 
 from formbridge.key_declarations import TextEntryMode
-from toad.cursor_movement import CursorMovement
 from weakref import ref
 
 

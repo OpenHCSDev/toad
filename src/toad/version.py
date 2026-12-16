@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import asyncio
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
-from typing import NamedTuple
+from collections.abc import Mapping
+from dataclasses import dataclass, fields, replace
 
 from packaging.version import Version
 
@@ -13,12 +13,18 @@ from toad.work_preparation import ThreadScheduler
 VERSION_TOML_URL = "https://www.batrachian.ai/toad.toml"
 
 
-class VersionMeta(NamedTuple):
+@dataclass(frozen=True, slots=True)
+class VersionMeta:
     """Information about the current version of Toad."""
 
-    version: str
-    upgrade_message: str
-    visit_url: str
+    version: str = "0"
+    upgrade_message: str = ""
+    visit_url: str = ""
+
+    @classmethod
+    def from_toml(cls, raw: Mapping[str, object]) -> VersionMeta:
+        decoded = cls(**{f.name: str(raw.get(f.name, f.default)) for f in fields(cls)})
+        return replace(decoded, upgrade_message=decoded.upgrade_message.replace("$VERSION", decoded.version))
 
 
 class VersionCheckFailed(Exception):
@@ -117,14 +123,7 @@ class CheckedVersionMonitor(VersionMonitor):
         if not isinstance(version_meta, dict):
             raise VersionCheckFailed("Response isn't TOML")
 
-        toad_version = str(version_meta.get("version", "0"))
-        version_message = str(version_meta.get("upgrade_message", ""))
-        version_message = version_message.replace("$VERSION", toad_version)
-        verison_meta = VersionMeta(
-            version=toad_version,
-            upgrade_message=version_message,
-            visit_url=str(version_meta.get("visit_url", "")),
-        )
+        verison_meta = VersionMeta.from_toml(version_meta)
 
         try:
             new_version = packaging.version.parse(verison_meta.version)

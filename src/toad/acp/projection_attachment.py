@@ -62,8 +62,23 @@ class Trust(ABC):
     that retires it: a successful binding retires a quarantine, a new request retires
     uncertainty, and nothing retires lost evidence."""
 
-    quarantined: ClassVar[bool] = True
-    doubtful: ClassVar[bool] = False
+    settled_state: ClassVar[type[AttachmentState]] = UnavailableAttachment
+
+    @classmethod
+    def prepare_retry(cls, buffer: list) -> None:
+        pass
+
+    @classmethod
+    def rejects_bind(cls, newer_than_floor: bool) -> bool:
+        return newer_than_floor
+
+    @classmethod
+    def accepts_callback(cls, pending: bool) -> bool:
+        return pending
+
+    @classmethod
+    def accepts_started(cls, scope_current: bool) -> bool:
+        return False
 
     @classmethod
     def dispatch_bind(cls, owner: ProjectionAttachment, session_id: AcpSessionId, value: CursorEnvelope | QueueChangedUpdate | None) -> None:
@@ -88,7 +103,15 @@ class Trust(ABC):
 
 
 class Trusted(Trust):
-    quarantined = False
+    settled_state = AvailableAttachment
+
+    @classmethod
+    def accepts_callback(cls, pending: bool) -> bool:
+        return True
+
+    @classmethod
+    def accepts_started(cls, scope_current: bool) -> bool:
+        return scope_current
 
     @classmethod
     def quarantine(cls) -> type[Trust]:
@@ -104,6 +127,14 @@ class EvidenceLost(Trust):
     Agent recovers."""
 
     @classmethod
+    def prepare_retry(cls, buffer: list) -> None:
+        buffer.clear()
+
+    @classmethod
+    def rejects_bind(cls, newer_than_floor: bool) -> bool:
+        return True
+
+    @classmethod
     def dispatch_bind(cls, owner: ProjectionAttachment, session_id: AcpSessionId, value: CursorEnvelope | QueueChangedUpdate | None) -> None:
         pass
 
@@ -114,8 +145,6 @@ class EvidenceLost(Trust):
     @classmethod
     def doubt(cls) -> type[Trust]:
         return cls
-
-    doubtful = True
 
 
 class ProjectionAttachment:
@@ -146,17 +175,14 @@ class ProjectionAttachment:
     def state(self) -> type[AttachmentState]:
         if self._pending:
             return PendingAttachment
-        if self.trust.quarantined:
-            return UnavailableAttachment
-        return AvailableAttachment
+        return self.trust.settled_state
 
     def begin(self, session_id: AcpSessionId | NoAcpSessionId) -> int:
         self._token += 1
         self._session_id = session_id
         self._pending = True
         # Only a newly initiated explicit request can retire ambiguity/overflow.
-        if self.trust.doubtful:
-            self._buffer.clear()
+        self.trust.prepare_retry(self._buffer)
         self.trust = self.trust.retry()
         return self._token
 
@@ -215,7 +241,7 @@ class ProjectionAttachment:
             elif scope.relation(other).current:
                 matching.append(buffered)
         floor = self.floor
-        if self.trust.doubtful or (floor is not None and scope.relation(floor).newer):
+        if self.trust.rejects_bind(floor is not None and scope.relation(floor).newer):
             self.trust = self.trust.quarantine()
             return
         if self._conflicts_with_current(scope, envelope):
@@ -248,7 +274,7 @@ class ProjectionAttachment:
     def _callback_live(
         self, value: CursorEnvelope | QueueChangedUpdate | None, session_id: AcpSessionId
     ) -> None:
-        if self.trust.quarantined and not self._pending:
+        if not self.trust.accepts_callback(self._pending):
             return
         envelope = value
         if envelope is None:

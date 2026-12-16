@@ -13,12 +13,15 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 class FileKind(DeclaredFamily, affix='FileKind'):
     suffixes = ()
-    image = False
     mime_type = None
 
     @classmethod
     def for_path(cls, path: Path):
         return next((kind for kind in cls.members_with(cls) if path.suffix.lower() in kind.suffixes), GenericFileKind)
+
+    @classmethod
+    def on_load_error(cls, error: Exception) -> None:
+        pass
 
 
 class GenericFileKind(FileKind):
@@ -26,7 +29,9 @@ class GenericFileKind(FileKind):
 
 
 class ImageFileKind(FileKind):
-    image = True
+    @classmethod
+    def on_load_error(cls, error: Exception) -> None:
+        raise ValueError(str(error)) from error
 
 
 class PngFileKind(ImageFileKind):

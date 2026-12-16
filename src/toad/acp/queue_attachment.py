@@ -113,7 +113,7 @@ class QueueAttachment(ProjectionAttachment):
             else:
                 self._pending_starts.append(update)
             return IGNORED_START
-        if self.trust.quarantined or not self.scope.current_for(update.scope):
+        if not self.trust.accepts_started(self.scope.current_for(update.scope)):
             return IGNORED_START
         previous = self._last_started
         if (

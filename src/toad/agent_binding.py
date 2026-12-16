@@ -87,8 +87,10 @@ class AgentConnection(AgentSessionControl, GoalSource):
     presentation: AgentPresentation
     ready: bool = False
     session_disposition: SessionDisposition
-    automatic_titles = True
     prompt_refusals: ClassVar[tuple[type[Exception], ...]] = ()
+
+    def publish_auto_title(self, view, prompt: str) -> None:
+        view.publish_auto_title(prompt)
     controller: object = None
     """The ACP controller, when this connection is to a live ACP agent. Unbound
     connections (NoAgentConnection) and non-ACP backends leave the default None, so

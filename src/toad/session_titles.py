@@ -67,6 +67,9 @@ class FirstPromptTitle:
 
     _auto_title_eligible: bool = False
 
+    def publish_auto_title(self, prompt: str) -> None:
+        self.publish_core(core_events.SessionThreadTitle(make_session_title(prompt)))
+
     async def auto_name_from_prompt(self, prompt: str) -> None:
         """A guess from the first prompt stands in until the thread presents its own title.
 
@@ -78,6 +81,4 @@ class FirstPromptTitle:
         if not self._auto_title_eligible or self._agent_session_id.bound:
             return
         self._auto_title_eligible = False
-        if not self.agent_binding.automatic_titles:
-            return
-        self.publish_core(core_events.SessionThreadTitle(make_session_title(prompt)))
+        self.agent_binding.publish_auto_title(self, prompt)

@@ -1487,12 +1487,17 @@ class QtToadApp(
         super().resizeEvent(event)
         self._notify_viewport_geometry()
 
+    def handle_font_zoom_wheel(self, event) -> bool:
+        if not (event.modifiers() & Qt.KeyboardModifier.ControlModifier):
+            return False
+        delta = event.angleDelta().y()
+        if delta:
+            self.adjust_message_font_scale(5 if delta > 0 else -5)
+        event.accept()
+        return True
+
     def wheelEvent(self, event) -> None:  # type: ignore[override]
-        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
-            delta = event.angleDelta().y()
-            if delta:
-                self.adjust_message_font_scale(5 if delta > 0 else -5)
-            event.accept()
+        if self.handle_font_zoom_wheel(event):
             return
         super().wheelEvent(event)
 
