@@ -240,9 +240,11 @@ class OffscreenQtSurfaceCheck(BootCheck):
             km = QtKeymapScreen(host, frozenset())
             km.resize(412, 700)
             km.show()
+            km.focus_filter.setChecked(False)
             qt_app.processEvents()
             assert km.styleSheet(), "QtKeymapScreen failed to paint window stylesheet"
-            assert km.width() == 412 and km.keys.width() > 0
+            assert km.width() == 412 and km.keys.width() >= 250, f"QtKeymapScreen keys cramped: {km.keys.width()}"
+            assert km.table.columnWidth(0) >= 120, f"QtKeymapScreen Action column crushed: {km.table.columnWidth(0)}"
 
             ch = QtChangesPanel(host)
             ch.resize(360, 700)

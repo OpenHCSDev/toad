@@ -43,7 +43,7 @@ from toad.qt.keymap_screen import QtKeymapScreen
 from toad.qt.page import Page, QtNonTranscriptWidget
 from toad.qt.metrics import UiGap, scaled_px
 from toad.no_worker import UnitFuture, UnitTask
-from toad.qt.presented_window import PresentedWindow
+from toad.qt.presented_window import PresentedWindow, QtDismissibleWindow
 from toad.qt.settings_forms import QtSettingsProperties
 from toad.qt.sidebar_panels import (
     ChannelActivitySidebar,
@@ -62,6 +62,7 @@ from PySide6.QtCore import QFileSystemWatcher, QMargins, QPoint, QRect, Qt, QTim
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QKeySequence, QPalette, QScreen, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
+    QDialog,
     QDialogButtonBox,
     QFrame,
     QHBoxLayout,
@@ -197,7 +198,7 @@ class QtTransferDialog(PresentedWindow, TransferForm):
 
         renderer = QtMenu.of(self.presentation_host()).renderer
         layout, scroll, error = self.build_scrolled_page(
-            self.heading, heading=self.heading, error_renderer=renderer,
+            self.heading, error_renderer=renderer,
         )
         assert error is not None
         self._error = error
@@ -432,8 +433,10 @@ class QtMessageSearchDialog(PresentedWindow, MessageSearchView):
         self.status_label.setText(message)
 
 
-class QtGlobalSettingsWindow(PresentedWindow, metaclass=PyQtWidgetMeta):
+class QtGlobalSettingsWindow(QtDismissibleWindow, metaclass=PyQtWidgetMeta):
     """App-level Global Settings dialog bound to ``GlobalSettingsScope()``."""
+
+    dismiss_control = QDialog.accept
 
     def __init__(self, app) -> None:
         super().__init__(app)
@@ -450,13 +453,6 @@ class QtGlobalSettingsWindow(PresentedWindow, metaclass=PyQtWidgetMeta):
             scope=GlobalSettingsScope(),
         )
         layout.addWidget(self.settings_panel, 1)
-
-        footer = QHBoxLayout()
-        footer.addStretch(1)
-        close = QtPushButton("Close", self)
-        close.clicked.connect(self.accept)
-        footer.addWidget(close)
-        layout.addLayout(footer)
 
         self.resize(640, 720)
 

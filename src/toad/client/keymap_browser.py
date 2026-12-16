@@ -265,6 +265,8 @@ class KeymapBrowsing:
     `focus_keys`, `forget_selection`); the algorithm lives here once.
     """
 
+    title = "Keyboard shortcuts"
+    hint = "Select a mode cell to change its keys."
     heading = "Keyboard shortcuts — select a mode cell to change its keys"
     search_placeholder = "Search actions"
     focus_filter_label = "Only commands in the previous focus"

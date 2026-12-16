@@ -75,7 +75,7 @@ class QtInputDeliveryDetails(PresentedWindow, DeliveryDetailsPage, metaclass=PyQ
     def __init__(self, parent: QWidget, renderer: QtLineRenderer, overview: str,
                  delivery: DeliveryView) -> None:
         super().__init__(parent)
-        scroll = self.build_scrolled_close_page(self.details_title, heading=self.details_title)
+        scroll = self.build_scrolled_close_page(self.details_title)
         # Each line joins the layout (and so gets its parent) before its visibility is set: a
         # parentless widget made visible becomes its own top-level window, which deadlocks
         # Android's accessibility bridge against its EGL surface (SIGABRT).

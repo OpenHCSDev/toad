@@ -10,6 +10,7 @@ from functools import partial
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QDialog,
     QDialogButtonBox,
     QLabel,
     QWidget,
@@ -26,7 +27,7 @@ from toad.widget_contracts import ActivatesContract
 from toad.qt.metrics import UiGap
 from toad.motion import ROW_REVEAL
 from toad.qt.widget_animation import WidgetTransition
-from toad.qt.presented_window import PresentedWindow
+from toad.qt.presented_window import QtDismissibleWindow
 from toad.qt.tap_flash import TapFlashControl
 from toad.qt.qt_types import hbox, wrapped_label
 
@@ -225,16 +226,18 @@ class QtDeliveryControls(QueueDeliveryControls, QWidget, metaclass=PyQtWidgetMet
         self.hide()
 
 
-class QtQueueInspection(PresentedWindow, QueueInspectionOwner, metaclass=PyQtWidgetMeta):
+class QtQueueInspection(QtDismissibleWindow, QueueInspectionOwner, metaclass=PyQtWidgetMeta):
     """Textual's ``QueueInspection`` as a dialog; `QueueInspectionOwner` owns the reading,
     the actions and how they settle."""
+
+    dismiss_control = QDialog.accept
 
     def __init__(self, submissions: ConversationSubmissions, renderer: QtLineRenderer,
                  parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.inspect_submissions(submissions)
         layout, scroll, error = self.build_scrolled_page(
-            self.heading, heading=self.heading, error_renderer=renderer,
+            self.heading, error_renderer=renderer,
         )
         assert error is not None
         self.error = error
@@ -251,7 +254,6 @@ class QtQueueInspection(PresentedWindow, QueueInspectionOwner, metaclass=PyQtWid
         buttons = QDialogButtonBox(self)
         self.send_now_button = buttons.addButton("Send now", QDialogButtonBox.ButtonRole.ApplyRole)
         self.clear_button = buttons.addButton("Clear queued inputs", QDialogButtonBox.ButtonRole.DestructiveRole)
-        buttons.addButton(QDialogButtonBox.StandardButton.Close).clicked.connect(self.accept)
         self.enable_actions()
         self.send_now_button.clicked.connect(partial(self.run_action, self.send_now))
         self.clear_button.clicked.connect(partial(self.run_action, self.clear_queue))
