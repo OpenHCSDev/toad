@@ -72,7 +72,7 @@ class QtTeamBoardScreen(QtShownOnce, PresentedWindow, QtCoreObserver):
         self.app = app  # QtCoreObserver's AppScoped expects this
         self.state = TeamBoardState(team_name_filter=team_name)
         self.state.observe(lambda cut: self._state_changed(cut.changed if cut is not None else frozenset()))
-        layout = vbox(self, margins=(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog), spacing=UiGap.normal)
+        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
 
         self.error_label = wrapped_label("", self)
         self.error_label.setVisible(False)
@@ -80,7 +80,7 @@ class QtTeamBoardScreen(QtShownOnce, PresentedWindow, QtCoreObserver):
 
         self.empty_label = QLabel("Waiting for the team heartbeat.", self)
         self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(self.empty_label)
+        layout.addWidget(self.empty_label, 1)
 
         self.tabs = QTabWidget(self)
         self.tabs.setVisible(False)
@@ -196,6 +196,7 @@ class QtTeamMemberView(TeamMemberBoard, QWidget):
         controls = QHBoxLayout()
         controls.setSpacing(UiGap.normal)
         self.filter_input = QLineEdit(self)
+        self.filter_input.setObjectName("toad-filter-input")
         self.filter_input.setPlaceholderText("Filter team records")
         self.filter_input.textChanged.connect(self._render)
         controls.addWidget(self.filter_input, 1)

@@ -25,7 +25,6 @@ from toad.client.message_files import FileSearch, MessagePromptComposer
 from toad.client.project_paths import ProjectPathSearch
 from toad.prompt_actions import AttachFileAction
 from toad.qt.composer import DeferredFilePickers
-from toad.qt.lines import QtLineRenderer
 from toad.qt.metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
 from toad.qt.qt_types import vbox
@@ -148,9 +147,6 @@ class QtPathSearch(PresentedWindow, ProjectPathSearch):
         self.results.itemActivated.connect(lambda item: self.choose(item.text()))
         self.finished.connect(self.deleteLater)
         run(FileSearch, self.list_project)
-
-    def bind_window_renderer(self, renderer: QtLineRenderer) -> None:
-        renderer.themed(self, lambda: self.paint_filter_list_theme(renderer))
 
     def filter_list_controls(self) -> tuple[QWidget, QListWidget]:
         return self.query, self.results

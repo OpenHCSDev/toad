@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from functools import partial
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QLabel,
@@ -57,7 +56,6 @@ class QtCommandPaletteDialog(PresentedWindow, CommandPaletteView):
         self.hint_label.setObjectName("toad-filter-footer")
         layout.addWidget(self.hint_label)
 
-        app.renderer.themed(self, partial(self.paint_filter_list_theme, app.renderer))
         self._refilter("")
         self.search_input.setFocus()
 

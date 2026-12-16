@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from functools import partial
 
 from agent_comms.messaging.message_search_wire import MessageSearchHit
 from PySide6.QtCore import Qt
@@ -62,7 +61,6 @@ class QtMessageSearchDialog(PresentedWindow, MessageSearchView):
         self.status_label.setObjectName("toad-filter-footer")
         layout.addWidget(self.status_label)
 
-        app.renderer.themed(self, partial(self.paint_filter_list_theme, app.renderer))
         self.query_input.setFocus()
 
     def _run_search(self) -> None:

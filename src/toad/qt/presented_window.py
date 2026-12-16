@@ -20,7 +20,16 @@ from abc import abstractmethod
 from typing import TypeGuard
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt
-from PySide6.QtWidgets import QBoxLayout, QDialog, QHBoxLayout, QLabel, QLayout, QListWidget, QWidget
+from PySide6.QtWidgets import (
+    QBoxLayout,
+    QDialog,
+    QHBoxLayout,
+    QLabel,
+    QLayout,
+    QListWidget,
+    QSizePolicy,
+    QWidget,
+)
 from ui_theme.scheme import (
     AccentColour,
     BackgroundColour,
@@ -152,6 +161,7 @@ class PresentedWindow(QDialog):
                 raise TypeError(f"{type(self).__qualname__} is a PresentedWindow without a box layout "
                                 "for its page header")
             header = QWidget(self)
+            header.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
             row = QHBoxLayout(header)
             row.setContentsMargins(0, 0, 0, UiGap.normal)
             back = QtTextButton(header)
@@ -172,9 +182,6 @@ class PresentedWindow(QDialog):
         self._presentation = QtWindowPresentation.for_width(window_width(host))
         self._presentation.present(self, host)
 
-    def bind_window_renderer(self, renderer: QtLineRenderer) -> None:
-        """Hook called once when this window attaches to its host's `QtLineRenderer`."""
-
     def setVisible(self, visible: bool) -> None:  # noqa: N802 (Qt override)
         if visible and not self.isVisible():
             host = self.presentation_host()
@@ -185,7 +192,7 @@ class PresentedWindow(QDialog):
                 # this window lists in it, inside this window (`QtMenuChoice`).
                 host_menu = QtMenu.of(host)
                 QtMenu(self, host_menu.renderer, host_menu.clock)
-                self.bind_window_renderer(host_menu.renderer)
+                host_menu.renderer.themed(self, lambda: self.paint_window_theme(host_menu.renderer))
             self._present_on_host(host)
         super().setVisible(visible)
 
@@ -198,14 +205,18 @@ class PresentedWindow(QDialog):
         """Optional ``(input_widget, results_list)`` pair whose Up/Down/Escape keys navigate the list."""
         return None
 
-    @staticmethod
-    def dialog_theme_sheet(renderer: QtLineRenderer) -> str:
-        """Unified dialog frame and button chrome for `PresentedWindow` subclasses."""
+    def paint_window_theme(self, renderer: QtLineRenderer) -> None:
+        """Apply unified dialog, button, phone back-bar, and filter-list chrome to every
+        `PresentedWindow`; subclasses with specialized sheets override this."""
         fg = renderer.theme(ForegroundColour)
+        muted = renderer.theme(MutedColour)
+        bg = renderer.theme(BackgroundColour)
         surface = renderer.theme(FloatToneColour)
         hover = renderer.theme(FloatHoverToneColour)
         rule = renderer.theme(RuleColour)
-        return (
+        accent = renderer.theme(AccentColour)
+        row_rule = renderer.theme_rgba(RuleColour, 90)
+        self.setStyleSheet(
             f"QDialog {{ background: {surface}; color: {fg}; }}"
             f"QLabel {{ color: {fg}; }}"
             f"QToolButton {{ background: transparent; color: {fg}; border: none;"
@@ -214,25 +225,7 @@ class PresentedWindow(QDialog):
             f"QPushButton {{ background: {surface}; color: {fg}; border: 1px solid {rule};"
             f" border-radius: 4px; padding: 4px 10px; }}"
             f"QPushButton:hover, QPushButton:pressed {{ background: {hover}; }}"
-        )
-
-    def paint_dialog_theme(self, renderer: QtLineRenderer) -> None:
-        """Apply unified dialog background, label ink, and button chrome."""
-        self.setStyleSheet(self.dialog_theme_sheet(renderer))
-
-    def paint_filter_list_theme(self, renderer: QtLineRenderer) -> None:
-        """Apply unified compact filter-list chrome: subtle row separators, hover/selection
-        fill on `FloatHoverToneColour` with an `AccentColour` selection rail, and muted footer."""
-        fg = renderer.theme(ForegroundColour)
-        muted = renderer.theme(MutedColour)
-        bg = renderer.theme(BackgroundColour)
-        hover = renderer.theme(FloatHoverToneColour)
-        rule = renderer.theme(RuleColour)
-        accent = renderer.theme(AccentColour)
-        row_rule = renderer.theme_rgba(RuleColour, 90)
-        self.setStyleSheet(
-            self.dialog_theme_sheet(renderer)
-            + f"#toad-filter-input {{ background: {bg}; color: {fg}; placeholder-text-color: {muted};"
+            f"#toad-filter-input {{ background: {bg}; color: {fg}; placeholder-text-color: {muted};"
             f" border: 1px solid {rule}; border-radius: 4px; padding: 4px 8px; }}"
             f"#toad-filter-input:focus {{ border-color: {accent}; }}"
             f"#toad-filter-list {{ background: {bg}; color: {fg};"

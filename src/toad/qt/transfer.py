@@ -26,7 +26,7 @@ class QtTransferDialog(PresentedWindow, TransferForm):
         self.setModal(True)
         self.resize(560, 540)
 
-        layout = vbox(self, margins=(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog), spacing=UiGap.normal)
+        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
         header = wrapped_label(self.heading)
         layout.addWidget(header)
         scheme = QtMenu.of(self.presentation_host()).renderer.scheme
