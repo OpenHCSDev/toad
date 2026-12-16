@@ -41,6 +41,7 @@ from toad.client.local_connection import LocalCoreConnection
 from toad.keymap import Keymap
 from toad.markdown_links import LinkContext
 from toad.qt.changes_panel import QtChangesPanel
+from toad.qt.comms_server_browser import QtCommsServerWindow
 from toad.qt.context_panel import QtContextExplorer
 from toad.qt.conversation import QtConversation
 from toad.qt.interactive_dialog import QtInteractiveDialog
@@ -330,6 +331,14 @@ class OffscreenQtSurfaceCheck(BootCheck):
             assert bar.header.sizePolicy().verticalPolicy() == QSizePolicy.Policy.Fixed
             assert "QScrollBar" in bar.styleSheet()
             bar.close()
+
+            srv = QtCommsServerWindow(REPO_ROOT, parent=host)
+            srv.resize(412, 680)
+            srv.show()
+            qt_app.processEvents()
+            assert srv.browser.server_tree.horizontalScrollBar().maximum() == 0
+            assert "QScrollBar" in srv.browser.server_tree.verticalScrollBar().styleSheet()
+            srv.close()
 
             dlg.close()
             q_box.close()
