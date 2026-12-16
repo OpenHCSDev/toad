@@ -2,6 +2,7 @@
 in the same roles and the same theme colours, through the same `LineBlockPainter` contract."""
 
 from __future__ import annotations
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPalette
 
 from abc import ABC, abstractmethod
@@ -22,7 +23,7 @@ from rich.style import Style
 from rich.syntax import ANSI_DARK, ANSI_LIGHT
 from toad.client.rich_text_body import RichTextBody, palette_colour
 from ui_theme.colour import require_terminal_palette
-from ui_theme.scheme import ColourScheme, ThemeColour
+from ui_theme.scheme import ColourScheme, FloatToneColour, RuleColour, ThemeColour
 
 from toad.client.line_blocks import (
     Body,
@@ -269,6 +270,19 @@ class QtLineRenderer(LineBlockPainter[str]):
         """A theme colour with ``alpha`` (0–255) for translucent QSS borders and dividers."""
         rgb = member.rgb(self.scheme)
         return f"rgba({rgb.red}, {rgb.green}, {rgb.blue}, {alpha})"
+
+    def bind_inline_dock(self, widget: QWidget, object_name: str) -> None:
+        """Style an inline composer dock (question prompt, interactive dialog) with the
+        theme's float tone and a crisp 1px top divider."""
+        widget.setObjectName(object_name)
+        widget.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.themed(
+            widget,
+            lambda: widget.setStyleSheet(
+                f"#{object_name} {{ background: {self.theme(FloatToneColour)};"
+                f" border: none; border-top: 1px solid {self.theme(RuleColour)}; }}"
+            ),
+        )
 
     def styled(self, text: str, role: type[LineRole]) -> str:
         return self._wrap_attrs(text, (self.colour(role), role.bold, role.italic, role.underline))

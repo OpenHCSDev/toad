@@ -49,11 +49,12 @@ class QtQuestion(SelfQuestionContext, ChoiceQuestion, QFrame, DismissibleContrac
         self._title = wrapped_label(parent=self)
         self._title.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self._options_row = QHBoxLayout()
-        self._options_row.setContentsMargins(0, UiGap.normal, 0, 0)
-        self._options_row.setSpacing(UiGap.loose)
-        column = vbox(self, margins=(UiGap.wide, UiGap.frame, UiGap.wide, UiGap.frame), spacing=UiGap.normal)
+        self._options_row.setContentsMargins(0, UiGap.tight, 0, 0)
+        self._options_row.setSpacing(UiGap.normal)
+        column = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.tight)
         column.addWidget(self._title)
         column.addLayout(self._options_row)
+        app.renderer.bind_inline_dock(self, "toad-inline-question")
         self._buttons: list[QPushButton] = []
         self._shortcuts: list[QShortcut] = []
         self.hide()
@@ -96,6 +97,7 @@ class QtQuestion(SelfQuestionContext, ChoiceQuestion, QFrame, DismissibleContrac
             button.clicked.connect(lambda _checked=False, idx=index: self._pick(idx))
             self._buttons.append(button)
             self._options_row.addWidget(button)
+        self._options_row.addStretch(1)
         # Declared-key family: every SelectKindAction member (AllowOnceAction / AllowAlwaysAction
         # / RejectOnceAction / RejectAlwaysAction) binds its own TextEntryMode keys; `available`
         # silently skips the kinds this Ask doesn't offer. Same source of truth as Textual.

@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 )
 
 from toad.client.input_attention import InputAttention
+from toad.client.line_blocks import FailureRole
 from toad.client.interactive_dialog import (
     ConfirmDialogField,
     DialogField,
@@ -57,11 +58,12 @@ class QtInteractiveDialog(
     def __init__(self, app, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowFlags(Qt.WindowType.Widget)
-        self.setFrameShape(QFrame.Shape.StyledPanel)
+        self.setFrameShape(QFrame.Shape.NoFrame)
         self.init_dialog_owner()
         self.app = app
         self.attention: InputAttention = app.input_attention
         self.destroyed.connect(partial(self.attention.release, self))
+        app.renderer.bind_inline_dock(self, "toad-inline-dialog")
 
         self._title = QLabel(self)
         title_font = QFont(self._title.font())
@@ -95,7 +97,7 @@ class QtInteractiveDialog(
         self._actions_row.addWidget(self._cancel_button)
         self._actions_row.addStretch(1)
 
-        root = vbox(self, margins=(UiGap.wide, UiGap.frame, UiGap.wide, UiGap.frame), spacing=UiGap.tight)
+        root = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.tight)
         root.addWidget(self._title)
         root.addWidget(self._message)
         root.addWidget(self._scroll)
@@ -170,8 +172,10 @@ class QtInteractiveDialog(
             layout.addWidget(desc)
         control = next(self.handlers_for(field))(field, section, quick)
         layout.addWidget(control)
-        error = wrapped_label(section)
-        error.setStyleSheet("color: palette(link-visited);")
+        error = wrapped_label("", parent=section)
+        self.app.renderer.themed(
+            error, lambda e=error: e.setStyleSheet(self.app.renderer.color_style(FailureRole)),
+        )
         error.hide()
         layout.addWidget(error)
         self._error_labels[field.name] = error

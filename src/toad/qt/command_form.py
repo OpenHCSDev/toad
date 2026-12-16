@@ -35,13 +35,14 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
     QDialogButtonBox,
-    QVBoxLayout,
     QWidget,
 )
 
 from toad.client.pending import ChoicesPreparation
 from toad.client.command_draft import CommandApply, CommandFormCore
 from toad.client.host import CommandOrigin, CommsHost
+from toad.qt.metrics import UiGap
+from toad.qt.qt_types import vbox
 from toad.qt.thread_view import DeferredModelPicker
 from toad.widget_contracts import DismissibleContract, DismissibleSubmitContract
 from toad.qt.presented_window import PresentedWindow
@@ -77,6 +78,7 @@ class QtCommandForm(QtProviderLoginPresentation, CommandFormCore, QWidget, Dismi
         self.scroll = QtScrolledPage(self)
         self.scroll.column.addWidget(self.form)
         self.confirmation_text = WrappedText()
+        self.confirmation_text.hide()
         self.confirmed = QCheckBox("I confirm this operation", self)
         self.confirmed.hide()
         buttons = QDialogButtonBox(
@@ -86,7 +88,7 @@ class QtCommandForm(QtProviderLoginPresentation, CommandFormCore, QWidget, Dismi
         self.apply_button = buttons.button(QDialogButtonBox.StandardButton.Apply)
         self.apply_button.clicked.connect(self.apply)
         buttons.rejected.connect(self.dismiss_control)
-        layout = QVBoxLayout(self)
+        layout = vbox(self, margins=(0, 0, 0, 0), spacing=UiGap.normal)
         layout.addWidget(self.title)
         layout.addWidget(self.scroll, 1)
         layout.addWidget(self.confirmation_text)
@@ -187,6 +189,7 @@ class QtCommandForm(QtProviderLoginPresentation, CommandFormCore, QWidget, Dismi
 
     def show_confirmation(self, text: str, confirmable: bool) -> None:
         self.confirmation_text.setText(text)
+        self.confirmation_text.setVisible(bool(text))
         self.confirmed.setVisible(confirmable)
 
     def is_confirmed(self) -> bool:
@@ -209,7 +212,7 @@ class QtCommandWindow(PresentedWindow, DismissibleContract, metaclass=PyQtWidget
     def __init__(self, window: QWidget | None, title: str) -> None:
         super().__init__(window)
         self.setWindowTitle(title)
-        QVBoxLayout(self)
+        vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
 
 
 class QtCommandDialog(QtCommandForm):
