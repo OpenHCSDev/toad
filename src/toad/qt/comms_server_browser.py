@@ -20,14 +20,16 @@ from pyqt_reactive.theming import ColorScheme
 from pyqt_reactive.widgets.shared import ZMQServerBrowserWidgetABC
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDialogButtonBox,
+    QDialog,
+    QHeaderView,
     QTreeWidgetItem,
     QWidget,
 )
 from zmqruntime import TransportMode
 
+from toad.qt.lines import QtLineRenderer
 from toad.qt.metrics import UiGap
-from toad.qt.presented_window import PresentedWindow
+from toad.qt.presented_window import QtDismissibleWindow
 from toad.qt.qt_types import vbox
 
 
@@ -62,6 +64,15 @@ class CommsServerBrowserWidget(ZMQServerBrowserWidgetABC):
             color_scheme=color_scheme or ColorScheme(),
             scan_service=scan_service,
             parent=parent,
+        )
+        header = self.server_tree.header()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        header.setStretchLastSection(True)
+        self.server_tree.setTextElideMode(Qt.TextElideMode.ElideRight)
+        self.server_tree.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         )
         self.render_endpoint_snapshot(self._endpoint_authority.snapshot)
 
@@ -135,8 +146,10 @@ class CommsServerBrowserWidget(ZMQServerBrowserWidgetABC):
         return None
 
 
-class QtCommsServerWindow(PresentedWindow):
+class QtCommsServerWindow(QtDismissibleWindow):
     """Modal window hosting ``CommsServerBrowserWidget`` inside ``QtToadApp``."""
+
+    dismiss_control = QDialog.reject
 
     def __init__(
         self,
@@ -147,9 +160,7 @@ class QtCommsServerWindow(PresentedWindow):
         color_scheme: ColorScheme | None = None,
         parent: QWidget | None = None,
     ) -> None:
-        super().__init__()
-        if parent is not None:
-            self.setParent(parent)
+        super().__init__(parent)
         self.setWindowTitle("Comms ZMQ Servers")
         self.resize(780, 480)
 
@@ -160,13 +171,20 @@ class QtCommsServerWindow(PresentedWindow):
             config=config,
             transport_mode=transport_mode,
             color_scheme=color_scheme,
+            title="",
             parent=self,
         )
+        if browser_layout := self.browser.layout():
+            browser_layout.setContentsMargins(0, 0, 0, 0)
+        if header_layout := self.browser.manager_header.header.layout():
+            header_layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.browser, 1)
 
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, self)
-        buttons.rejected.connect(self.close)
-        layout.addWidget(buttons)
+    def paint_window_theme(self, renderer: QtLineRenderer) -> None:
+        super().paint_window_theme(renderer)
+        self.browser.server_tree.verticalScrollBar().setStyleSheet(
+            renderer.scrollbar_sheet()
+        )
 
     def closeEvent(self, event) -> None:
         self.browser.on_browser_cleanup()
