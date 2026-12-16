@@ -28,14 +28,14 @@ from toad.native_style import (
     DialogMaxHeight,
     FillWidth,
     MutedText,
-    PrimaryText,
     SidePadding,
     SpacedBelow,
+    SpacedPrimaryLabel,
     StartsHidden,
 )
 
 
-class DialogTitle(PrimaryText, SpacedBelow, widgets.Label):
+class DialogTitle(SpacedPrimaryLabel):
     """Its look is its bases."""
 
 

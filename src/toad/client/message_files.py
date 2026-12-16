@@ -25,7 +25,7 @@ from agent_comms.messaging.message_files import (
     FileUpload,
 )
 from agent_comms.nominal.declared_choice import DeclaredChoice, TitledChoice
-from formbridge.operations import ExclusiveKind, OperationKind
+from toad.client.pending import ExclusiveOperation
 
 from toad.client.composer_pool import ComposerDraft, ComposerPoolHost
 from toad.client.input_decision import InputAccepted, InputDecision
@@ -63,7 +63,7 @@ class PathSearchFilePicker(TitledChoice, FilePicker):
         composer.pick_by_path_search()
 
 
-class FileSearch(OperationKind, ExclusiveKind):
+class FileSearch(ExclusiveOperation):
     """A path search picker listing or ranking the project's paths; a newer one replaces it."""
 
 

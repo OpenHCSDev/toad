@@ -99,7 +99,6 @@ class TuiRunOutputObject(MessageRunOutputReader, TuiSurfaceObject):
 
 class TuiTeamBoardObject(
     MessageTeamBoardReader,
-    CoreObserverDispatch,
     TuiSurfaceObject,
 ):
     """The shared board reader delivered through the owning native page."""

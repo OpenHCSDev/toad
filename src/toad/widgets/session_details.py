@@ -20,11 +20,10 @@ from toad.client.line_blocks import LineRole
 from toad.client.prompt_stack import SessionStatusTitle
 from toad.native_style import (
     AutoSidePadding,
-    FlushPanel,
     MutedAutoHeight,
-    NoMargin,
     ScrollsVertically,
 )
+from toad.widgets.declared_disclosure import FlushCollapsible
 from toad.client.branch_view import BranchView
 from toad.client.menu_entry import MenuEntry
 from toad.client.sidebar_lines import DetailedLine
@@ -72,11 +71,9 @@ class SessionDetailsContents(ScrollsVertically, AutoSidePadding, Collapsible.Con
 
 
 class SessionDetails(
-    FlushPanel,
     MutedAutoHeight,
-    NoMargin,
     TonePaint,
-    Collapsible,
+    FlushCollapsible,
     BranchView,
     ObservedThreadActivity,
     SessionStatusTitle,

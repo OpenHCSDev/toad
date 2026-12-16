@@ -15,7 +15,7 @@ from textual.widgets import Button, Static
 from toad.client.goal_mentions import GoalEditorMentions, GoalMentionRead
 from toad.core.input_events import UserInputSubmitted
 from toad.core_event_carrier import CoreEventReceiver
-from toad.native_style import AutoHeight, AutoSpaced, AutoSpacedBelow, MutedText, RightMargin
+from toad.native_style import AutoHeight, AutoSpaced, AutoSpacedBelow, MutedStatic, RightMargin
 from toad.screens.keymap import ThreeRowMaxHeight
 from toad.screens.modal import CenteredScreen, DismissibleShadedScreen, ModalPanel
 from toad.widget_contracts import TakesInputContract
@@ -44,7 +44,7 @@ class GoalEditor(AutoSpaced, MentionPrompt):
         return False
 
 
-class GoalEditProgress(ThreeRowMaxHeight, AutoSpacedBelow, MutedText, Static):
+class GoalEditProgress(ThreeRowMaxHeight, AutoSpacedBelow, MutedStatic):
     pass
 
 

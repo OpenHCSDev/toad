@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from textual.content import Content
-from textual.widgets import Static
 from ui_theme.effects import PlayedText, TextFrame
 from ui_theme.scheme import ColourScheme
 from ui_theme.splash import loading_splash
@@ -11,13 +10,13 @@ from ui_theme.splash import loading_splash
 from toad.launch_binding import AgentBinding
 from toad.frame_presentation import AnimatedContent
 from toad.block_navigation import ConversationBlock
-from toad.native_style import Bold, CenteredContent, FillAutoHeight, MutedText, NoMargin
+from toad.native_style import Bold, CenteredContent, FillAutoHeight, MutedStatic, NoMargin
 from textual.events import Mount
 from textual import on
 from toad.client.pending import ThreadOpening
 
 
-class SplashText(MutedText, AnimatedContent[TextFrame], Static):
+class SplashText(AnimatedContent[TextFrame], MutedStatic):
     """Shows ``TEXT`` plainly until its effect's frames arrive, then plays them.
 
     The frames are built in a render worker, once per colour scheme. A

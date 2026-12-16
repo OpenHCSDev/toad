@@ -25,7 +25,8 @@ from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.agent_settings_wire import SettingsScopeContext
 from agent_comms.transport.tools.sidebar import CommsRetiredViewsTool
 from agent_comms.ui_model.sidebar import ThreadRowModel
-from formbridge.operations import ExclusiveKind, OperationKind
+from formbridge.operations import OperationKind
+from toad.client.pending import ExclusiveOperation
 
 from toad.client.pending import ActionRunning, awaited
 from toad.no_worker import UnitTask
@@ -67,7 +68,7 @@ class ChannelsReveal(OperationKind):
 
 
 @awaited(ActionRunning)
-class NewThreadForm(OperationKind, ExclusiveKind):
+class NewThreadForm(ExclusiveOperation):
     """Prepares and opens the new-thread form; a newer request supersedes one running."""
 
 

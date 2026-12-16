@@ -11,7 +11,7 @@ from textual.css.styles import Styles
 from toad.screens.mcp_decision import MCPDecisionScreen
 from ui_theme.scheme import AccentColour
 from toad.widgets.acting_button import ActingButton, DismissButton
-from toad.native_style import AutoHeight
+from toad.native_style import AutoHorizontal
 from toad.screens.modal import CenteredDismissibleScreen, SurfacePanel
 
 from textual.widgets import OptionList, Static
@@ -63,7 +63,7 @@ class InventoryRows(OptionList):
         self.styles.height = 8
 
 
-class InventoryButtons(AutoHeight, containers.Horizontal):
+class InventoryButtons(AutoHorizontal):
     """Its look is its bases."""
 
 

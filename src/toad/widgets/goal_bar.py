@@ -29,12 +29,12 @@ from toad.frame_presentation import Animated
 from toad.native_style import (
     ComposedWhenShown,
     FillWidth,
-    InlineRowAction,
+    InlineActionStatic,
     KeepsFocusOnClick,
     MutedText,
     OneRow,
     SidePadding,
-    StableGutter,
+    StableVerticalScroll,
 )
 from toad.widgets.selection import ChangingText, SecondaryInlineSelection
 from textual import on
@@ -42,12 +42,10 @@ from textual import on
 
 class GoalControl(
     SecondaryInlineSelection,
-    InlineRowAction,
     KeepsFocusOnClick,
-    VisibleActions,
     CoreEventReceiver,
     GoalInteractionControl,
-    Static,
+    InlineActionStatic,
     can_focus=True,
 ):
     """One goal button; the Textual GoalControl the GoalInteraction family presents."""
@@ -101,7 +99,7 @@ class GoalExecutionText(FillWidth, GoalText):
     """Its look is its bases."""
 
 
-class GoalDocument(HalfViewportMaxHeight, StableGutter, OneRow, VerticalScroll):
+class GoalDocument(HalfViewportMaxHeight, OneRow, StableVerticalScroll):
     pass
 
 

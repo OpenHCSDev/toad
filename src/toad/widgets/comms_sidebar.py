@@ -55,6 +55,7 @@ from toad.widgets.sidebar_tree import (
     DetailedRow,
     GroupHeaderLine,
     HeaderSegment,
+    PointerDetailedRow,
     SelectsTargets,
     TargetMenuTree,
     SidebarGroup,
@@ -223,9 +224,7 @@ class ChannelHeaderRow(ChannelRowFace, DetailedRow, GroupHeaderLine, ListedRow):
 
 class ThreadStatusRow(
     ThreadRowFace,
-    DetailedRow,
-    NoPadding,
-    PointerCursor,
+    PointerDetailedRow,
     ListedRow,
 ):
     """Thread rows draw the thread name in primary foreground and the state summary muted."""

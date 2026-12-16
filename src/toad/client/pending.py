@@ -15,6 +15,12 @@ from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
 from typing import ClassVar, TypeVar
 
+from formbridge.operations import ExclusiveKind, OperationKind
+
+
+class ExclusiveOperation(OperationKind, ExclusiveKind):
+    """An operation kind whose new run supersedes any in-flight run of the same kind."""
+
 
 class PendingWork:
     """Work the reader is waiting on, and the words that say so."""

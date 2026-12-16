@@ -9,7 +9,7 @@ from abc import abstractmethod
 from collections.abc import Awaitable, Callable
 
 from agent_comms.messaging.mentions import MentionCandidate
-from formbridge.operations import ExclusiveKind, OperationKind
+from toad.client.pending import ExclusiveOperation
 from metaclass_registry.mro_dispatch import handles
 
 from toad.client.mention_completion import MentionEditor
@@ -17,7 +17,7 @@ from toad.client.subscribers import CoreObserverDispatch
 from toad.core import events as core_events
 
 
-class GoalMentionRead(OperationKind, ExclusiveKind):
+class GoalMentionRead(ExclusiveOperation):
     """Reads the sidebar's threads for the goal editor; a newer read supersedes it."""
 
 

@@ -62,8 +62,12 @@ class SessionMeta:
     agent_data: AgentDefinition | None = None
 
 
+class ToadTable(ToadTables, TypedTable, declared_name=None):
+    """A durable SQLite table in Toad's local database."""
+
+
 @dataclass(frozen=True, kw_only=True)
-class Session(ToadTables, TypedTable, declared_name="sessions"):
+class Session(ToadTable, declared_name="sessions"):
     id: Annotated[int | None, Column(primary_key=True, auto_increment=True)] = None
     agent: str
     agent_identity: str
@@ -94,7 +98,7 @@ UNSCOPED_TABS = TabScope("unscoped")
 
 
 @dataclass(frozen=True)
-class OpenTabRow(ToadTables, TypedTable, declared_name="open_tabs"):
+class OpenTabRow(ToadTable, declared_name="open_tabs"):
     identity: Annotated[TabIdentity, Column(primary_key=True)]
     position: int
     # Part of the key: two Cores at one root path can hold the same tab identity.
@@ -102,14 +106,14 @@ class OpenTabRow(ToadTables, TypedTable, declared_name="open_tabs"):
 
 
 @dataclass(frozen=True)
-class SidebarExpansionRow(ToadTables, TypedTable, declared_name="sidebar_expansion"):
+class SidebarExpansionRow(ToadTable, declared_name="sidebar_expansion"):
     origin: Annotated[type[TerminalOrigin], Column(primary_key=True)]
     key: Annotated[str, Column(primary_key=True)]
     expanded: bool
 
 
 @dataclass(frozen=True)
-class ModelHistory(ToadTables, TypedTable, declared_name="model_history"):
+class ModelHistory(ToadTable, declared_name="model_history"):
     agent_identity: Annotated[str, Column(primary_key=True)]
     model_id: Annotated[str, Column(primary_key=True)]
     last_used: int

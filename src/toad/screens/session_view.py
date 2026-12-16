@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from textual.containers import Center, Vertical
 from textual.view import WidgetView
-from toad.native_style import FillHeight, FillView, FillWidth
+from toad.native_style import FillVertical, FillView, FillWidth
 from textual.color import Color
 from textual.layout import Layout
 from toad.configured_view import ConfiguredView
@@ -36,9 +36,8 @@ class SessionView(
     DeclaredWidgetActions,
     VisibleReadMarking,
     CoreEventReceiver,
-    FillHeight,
     FillWidth,
-    Vertical,
+    FillVertical,
     SessionScope,
 ):
     title = reactive("")
@@ -158,7 +157,11 @@ class SessionView(
         return ()
 
 
-class SessionBody(FillView, WidgetView, ToadNode, Center):
+class FillWidgetView(FillView, WidgetView, ToadNode):
+    """A full-size Toad widget view."""
+
+
+class SessionBody(FillWidgetView, Center):
     """The shared sidebar/content layout reads its owner directly."""
 
     align_horizontal = "center"
@@ -168,7 +171,7 @@ class SessionBody(FillView, WidgetView, ToadNode, Center):
         return self.app.workspace_chrome
 
 
-class SessionContents(FillView, WidgetView, FollowsLayoutPreferences, ToadNode, Vertical):
+class SessionContents(FollowsLayoutPreferences, FillWidgetView, Vertical):
     """The conversation fills the space beside the retained sidebar."""
 
     @on(Mount)

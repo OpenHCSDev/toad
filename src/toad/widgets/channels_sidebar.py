@@ -14,13 +14,12 @@ from textual.containers import Center, VerticalGroup
 from textual.content import Content
 from textual.events import Mount
 from textual.widget import Widget
-from textual.widgets import Static
 
 from toad.client.application_actions import NewSessionAction
 from toad.client.welcome import WelcomeLocation
 from toad.constants import WELCOME
 from toad.format_path import format_path
-from toad.native_style import AutoHeight, MutedText, NoWrap, SpacedAbove, StartsHidden
+from toad.native_style import AutoHeight, MutedStatic, NoWrap, SpacedAbove, StartsHidden
 from toad.screens.bus_choice import ListsBuses
 from toad.sidebar_placement import ChannelsSidebarPlacement
 from toad.welcome_banner import WelcomeBanner
@@ -55,7 +54,7 @@ class SidebarBanner(WelcomeBanner, SplashText, NoWrap):
             self.refresh()
 
 
-class SidebarNote(MutedText, SpacedAbove, Static):
+class SidebarNote(SpacedAbove, MutedStatic):
     """A muted line under the banner or the rows: the project, the key hints. Centred, as
     Qt's lines are."""
 
@@ -87,7 +86,7 @@ class SidebarHints(SidebarNote):
         self.update(Content.from_markup(self.app.welcome_hints))
 
 
-class SidebarHeading(MutedText, Static):
+class SidebarHeading(MutedStatic):
     """A section title that is not a sidebar group's (the buses are not sidebar-model rows)."""
 
 

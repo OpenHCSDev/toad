@@ -27,13 +27,13 @@ from toad.native_style import (
     AutoSpaced,
     AutoWidth,
     ComposedWhenShown,
+    DismissibleOverlay,
     EllipsisLine,
     HiddenOverflow,
     InlineRowAction,
     OneRow,
     PointerCursor,
-    ScreenOverlay,
-    SecondaryText,
+    SecondaryMarginLabel,
     SideMargin,
     SidePadding,
     SingleLineRow,
@@ -41,21 +41,19 @@ from toad.native_style import (
 )
 from toad.setting_widget import SettingVisibility
 from toad.tone_paint import TonePaint
-from toad.widget_actions import Activates, DismissibleControl
+from toad.widget_actions import Activates
 from toad.widgets.path_search import LeftInsetPadding
 from toad.widgets.prompt_popup import PaddedOptionRows
-from toad.widgets.selection import ChangingText, SecondaryInlineSelection
+from toad.widgets.selection import ChangingText, PointerSecondaryLabel, SecondaryInlineSelection
 from ui_theme.scheme import PrimaryColour
 
 
 class ModeSwitcher(
     AutoSpaced,
-    DismissibleControl,
+    DismissibleOverlay,
     CoreEventReceiver,
     InlineRowAction,
     StartsHidden,
-    AutoWidth,
-    ScreenOverlay,
     HiddenOverflow,
     PaddedOptionRows,
 ):
@@ -102,7 +100,7 @@ class ModeSwitcher(
         self.blur()
 
 
-class SendNow(SecondaryInlineSelection, Activates, PointerCursor, Label, can_focus=True):
+class SendNow(Activates, PointerSecondaryLabel, can_focus=True):
     def activate(self):
         self.post_message(messages.SendPromptNow())
 
@@ -112,10 +110,8 @@ class StatusLine(
     InlineRowAction,
     SettingVisibility,
     ChangingText,
-    SecondaryText,
-    SideMargin,
     EllipsisLine,
-    Label,
+    SecondaryMarginLabel,
     can_focus=True,
     setting='ui.status_line',
 ):

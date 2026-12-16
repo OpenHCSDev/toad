@@ -44,7 +44,7 @@ from toad.native_style import (
     AutoHeight,
     ClipOverflow,
     FlushPanel,
-    MutedText,
+    MutedStatic,
     NoMargin,
     NoPadding,
     NoWrap,
@@ -201,11 +201,11 @@ class RelationshipRow(RelationshipLine, ThreadStatusRow, actions=(CopyIdentityAc
             return
         tree.request_navigation(self)
 
-class RelationshipEmpty(MutedText, OneRow, Static):
+class RelationshipEmpty(OneRow, MutedStatic):
     """An expanded group's explanation that it lists nobody."""
 
 
-class CoordinationStatus(CoordinationStatusView, MutedText, NoPadding, ShowsThreadIdentity, Static):
+class CoordinationStatus(CoordinationStatusView, NoPadding, ShowsThreadIdentity, MutedStatic):
     """The Comms panel's head: which bus, which thread and what runs it, refreshed when the
     sidebar's thread identity changes."""
 
@@ -219,7 +219,7 @@ class CoordinationStatus(CoordinationStatusView, MutedText, NoPadding, ShowsThre
         self.tooltip = report.tooltip_text()
 
 
-class RelationshipContext(ClipOverflow, MutedText, NoWrap, Static):
+class RelationshipContext(ClipOverflow, NoWrap, MutedStatic):
     """What the relationship rows were read from, clipped to one line."""
 
 

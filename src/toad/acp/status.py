@@ -36,6 +36,15 @@ class RecordedToolCall:
     content: tuple[object, ...] = ()
     locations: tuple[object, ...] = ()
 
+    @classmethod
+    def from_transcript(cls, first: ToolTranscript) -> RecordedToolCall:
+        return cls(
+            tool_call_id=first.tool_call_id,
+            title=first.title,
+            kind=AcpToolAction.kind(first.kind),
+            status="completed",
+        )
+
 
 class StopReason(DeclaredFamily, affix='StopReason'):
     note = ''
@@ -82,9 +91,7 @@ class ToolCallStatus(MroDispatch, DeclaredFamily, affix='ToolCallStatus'):
         The fragment producer owns grouping and event order. Native consumers
         borrow the final ACP state, including an end without its earlier start.
         """
-        first = events[0]
-        call = RecordedToolCall(tool_call_id=first.tool_call_id, title=first.title,
-                                kind=AcpToolAction.kind(first.kind), status='completed')
+        call = RecordedToolCall.from_transcript(events[0])
         consumer = cls(call)
         for event in events:
             consumer.dispatch_sync(event)

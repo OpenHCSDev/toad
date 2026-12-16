@@ -14,7 +14,7 @@ from textual.view import (
     WidgetView,
 )
 from toad.core.link_context_changed import LinkContextChanged
-from toad.native_style import KeepsFocusOnClick
+from toad.native_style import KeepsFocusOnClick, PrimaryActivationLabel, StaticView
 from toad.widget_actions import ActivationKeys
 from toad.widgets.comms_menu import ActionMenu
 from toad.session_navigation import TabElement
@@ -52,11 +52,9 @@ class SingleRowAutoWidth:
 class SessionLabel(
     SingleRowAutoWidth,
     TabElement,
-    WidgetView,
-    PrimaryActivation,
     ViewLabel,
     ChangingText,
-    widgets.Label,
+    PrimaryActivationLabel,
 ):
     ALLOW_SELECT = False
     padding = Spacing(0, 1, 0, 1)
@@ -156,7 +154,7 @@ class SessionLabel(
             await invoke(handler, self, event)
 
 
-class SessionTabClose(KeepsFocusOnClick, WidgetView, ActivationKeys, widgets.Static, can_focus=True):
+class SessionTabClose(KeepsFocusOnClick, ActivationKeys, StaticView, can_focus=True):
     """Close a tab without selecting it or deleting its saved thread."""
 
     ALLOW_SELECT = False

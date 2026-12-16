@@ -6,7 +6,7 @@ from agent_comms.messaging.display_order import (
     ChannelSort,
     DisplayOrder,
 )
-from toad.native_style import EllipsisLine, InlineRowAction, MutedText
+from toad.native_style import EllipsisMutedStatic, InlineRowAction
 from toad.widgets.selection import InlineSelection
 from ui_theme.scheme import ForegroundColour
 
@@ -94,11 +94,9 @@ class SortChoice[Order: DisplayOrder](SortControlBase[Order]):
 
 class SortControl[Order: DisplayOrder](
     SortChoice[Order],
-    MutedText,
     InlineRowAction,
-    EllipsisLine,
     InlineSelection,
-    Static,
+    EllipsisMutedStatic,
     can_focus=True,
 ):
     """A sort choice presented as its own control, in a panel header."""

@@ -4,13 +4,10 @@ lightweight forms import path that test_forms guards."""
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_model import ThreadModel
 
-from toad.form_family import LineFieldEditing
 from toad.forms.editors import LineEditor
 
 
-
-
-class ThreadModelEditor(LineEditor, LineFieldEditing, shows=(ThreadModel,)):
+class ThreadModelEditor(LineEditor, shows=(ThreadModel,)):
     """A ThreadModel edited by its declared wire spelling."""
     accepts = "text"
 

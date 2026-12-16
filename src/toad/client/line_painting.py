@@ -23,7 +23,11 @@ from toad.message_rows import WireBody
 from toad.patch import Patch
 
 
-class LineBlockPainter[Result](MroProjection[Result], ABC):
+class AbstractProjection[Result](MroProjection[Result], ABC):
+    """Abstract MRO-dispatched projection over a closed block or link family."""
+
+
+class LineBlockPainter[Result](AbstractProjection[Result]):
     """Each shared block kind through this frontend's painter."""
 
     @handles(Divider)
@@ -72,7 +76,7 @@ class LineBlockPainter[Result](MroProjection[Result], ABC):
         """Terminal output, as an expanded tool call shows it."""
 
 
-class LinkPresentation[Result](MroProjection[Result], ABC):
+class LinkPresentation[Result](AbstractProjection[Result]):
     """What a frontend adds to text that leads somewhere; text that leads nowhere is plain."""
 
     markdown_role: ClassVar[type[LineRole]] = TextRole.linked()

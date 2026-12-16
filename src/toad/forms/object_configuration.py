@@ -21,7 +21,6 @@ from toad.forms.editors import SelectEditor
 from toad.forms.form_view import (
     FieldHelp,
     FieldView,
-    FormView,
     GroupTitle,
     GroupView,
     InlineFormView,
@@ -141,7 +140,7 @@ class ObjectGroupView(GroupView, ObjectFieldView, shows=(DirectDataclassInfo,)):
         yield from self.parts
 
 
-class SectionFormView(InlineFormView, FormView):
+class SectionFormView(InlineFormView):
     """One section's form on the Settings page: as tall as its fields, the page scrolls."""
 
     field_family = ObjectFieldView
