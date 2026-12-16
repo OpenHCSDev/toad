@@ -66,16 +66,13 @@ class KeymapRow:
 
 
 @dataclass(frozen=True)
-class KeymapSelection:
+class KeymapSelection(KeymapCatalogRow):
     """The cell the frontend's cursor is on. Both the declaration (which action)
     and the mode (which column) are needed; a title column alone has no mode."""
 
-    declaration: KeyInvocationId
-    mode: type[KeyMode]
-
     @property
     def catalog_row(self) -> KeymapCatalogRow:
-        return KeymapCatalogRow(self.declaration, self.mode)
+        return self
 
 
 class KeymapResult:

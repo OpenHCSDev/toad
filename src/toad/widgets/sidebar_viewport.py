@@ -5,11 +5,11 @@ from __future__ import annotations
 from fractions import Fraction
 
 from textual.box_model import BoxModel
-from textual.containers import HorizontalGroup, VerticalScroll
+from textual.containers import HorizontalGroup
 from textual.geometry import Size
 
 from toad.client.sidebar_lines import RowTree
-from toad.native_style import FullWidth, OneRow, StableGutter
+from toad.native_style import FullWidth, OneRow, StableVerticalScroll
 from textual.events import Mount
 
 from toad.client.sidebar_panels import SidebarPanelColumn
@@ -43,7 +43,7 @@ class ViewportHeader(SidebarHeader):
         self.query_ancestor(SidebarViewport).align_header(self)
 
 
-class SidebarViewport(SidebarPanelColumn["SideBar.Panel"], StableGutter, VerticalScroll):
+class SidebarViewport(SidebarPanelColumn["SideBar.Panel"], StableVerticalScroll):
     """Own scrollbar geometry and the horizontal position of sidebar headers, over the
     shared column of collapsible panels."""
 

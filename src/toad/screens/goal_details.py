@@ -2,9 +2,8 @@
 
 from agent_comms.planning.goal_history import RecordedGoalHistory
 from textual.app import ComposeResult
-from textual.containers import VerticalScroll
 from toad.widgets.acting_button import DismissButton
-from toad.native_style import AutoSpacedBelow, DockedBottom, SpacedAbove, StableGutter
+from toad.native_style import AutoSpacedBelow, DockedBottom, SpacedAbove, StableVerticalScroll
 from toad.screens.modal import CenteredScreen, ModalPanel, ShadedScreen
 from toad.screens.source_modal import SourceModal
 
@@ -29,7 +28,7 @@ class GoalDetailsPanel(OneCellPadding, ModalPanel):
     pass
 
 
-class GoalDocument(StableGutter, VerticalScroll):
+class GoalDocument(StableVerticalScroll):
     """Its look is its bases."""
 
 

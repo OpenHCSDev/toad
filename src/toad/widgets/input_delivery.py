@@ -35,7 +35,7 @@ from toad.native_style import (
     CenteredChildren,
     FillAutoHeight,
     FillHeight,
-    InlineRowAction,
+    InlineActionStatic,
     MutedText,
     SurfaceBackground,
 )
@@ -43,7 +43,7 @@ from textual.events import Mount
 from textual import on
 
 
-class DetailAction(VisibleActions, InlineRowAction, InlineSelection, Static, can_focus=True):
+class DetailAction(InlineSelection, InlineActionStatic, can_focus=True):
     """An inline detail action owns keyboard, pointer and activation behavior."""
 
     highlighted_text_style = RichStyle(bold=True, reverse=True)

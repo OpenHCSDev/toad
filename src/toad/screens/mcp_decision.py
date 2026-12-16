@@ -10,7 +10,7 @@ from textual.css.native import Keyword, NativeDeclaration, Variable
 from textual.css.styles import Styles
 from ui_theme.scheme import AccentColour, WarningColour
 from toad.widgets.acting_button import DismissButton
-from toad.native_style import AutoHeight, FillHeight
+from toad.native_style import AutoHorizontal, FillHeight
 from toad.screens.modal import CenteredDismissibleScreen, SurfacePanel
 from toad.widget_actions import PriorityActions
 from textual.widgets import Static
@@ -47,7 +47,7 @@ class DecisionTerminal(Terminal, FillHeight):
 
 
 
-class DecisionControls(AutoHeight, containers.Horizontal):
+class DecisionControls(AutoHorizontal):
     """Its look is its bases."""
 
 

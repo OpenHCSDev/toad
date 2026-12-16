@@ -74,6 +74,7 @@ from toad.native_style import (
     FillAutoHeight,
     FillHeight,
     FillRow,
+    FillVertical,
     FillWidth,
     HiddenOverflow,
     MutedText,
@@ -744,13 +745,12 @@ class SideBar(
     NavigationControlsCarrier,
     SidebarSurface,
     HiddenOverflow,
-    FillHeight,
     AutoWidth,
     DismissibleControl,
     WorkspaceHosted,
     TonePaint,
     CoreEventToadNode,
-    containers.Vertical,
+    FillVertical,
     actions=(SearchSidebarAction,),
 ):
     BINDING_GROUP_TITLE = "Sidebar"
@@ -1216,7 +1216,7 @@ class SideBar(
         self.post_message(self.Dismiss())
 
 
-class PanelBody(FillHeight, containers.Vertical):
+class PanelBody(FillVertical):
     """The space left below the selected-view menu."""
 
 
@@ -1240,7 +1240,7 @@ class PanelPicker(FillRow, widgets.Select):
     """One compact selector over the entries supplied by the viewed object."""
 
 
-class PanelMenu(CoreEventReceiver, FillHeight, PanelMenuModel[SideBar.Panel, PanelPage], containers.Vertical):
+class PanelMenu(CoreEventReceiver, PanelMenuModel[SideBar.Panel, PanelPage], FillVertical):
     """Discover once from the owner; mount each original panel only when selected."""
 
     def __init__(self, entries, navigation: SidebarState, scope: ViewSettingsScope):

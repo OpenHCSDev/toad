@@ -13,12 +13,12 @@ from toad.client.branch_view import BranchView
 from toad.client.question_form import QuestionForm
 from toad.client.sidebar_lines import MemberGroupLine
 from toad.client.thread_branch import BranchGroupMember, BranchLine
-from toad.native_style import AutoHeight, NoPadding, PointerCursor
+from toad.native_style import AutoHeight
 from toad.tone_paint import AlternatingTone
 from toad.widget_actions import Activates
 from toad.widgets.keyed_rows import PlacedWidgetKeyedRows
 from toad.widgets.selection import HoverSelection
-from toad.widgets.sidebar_tree import DetailedRow, Disclosure, TargetTree
+from toad.widgets.sidebar_tree import Disclosure, PointerDetailedRow, TargetTree
 
 
 class BranchRow(BranchLine):
@@ -47,7 +47,7 @@ class BranchRow(BranchLine):
         return False
 
 
-class BranchTextRow(BranchRow, DetailedRow, NoPadding, PointerCursor, HoverSelection, AlternatingTone,
+class BranchTextRow(BranchRow, PointerDetailedRow, HoverSelection, AlternatingTone,
                     Activates, Static, can_focus=True):
     """A row that opens nothing in the workspace: a group, a run or a question."""
 

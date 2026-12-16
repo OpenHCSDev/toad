@@ -73,8 +73,10 @@ from toad.native_style import (
     MutedAutoHeight,
     NoMargin,
     PointerCursor,
+    PrimaryActivationLabel,
     RightMargin,
     RightPadding,
+    SecondaryMarginLabel,
     SecondaryText,
     SideMargin,
     SidePadding,
@@ -122,7 +124,7 @@ from toad.widgets.prompt_popup import (
 from toad.answer import Ask
 from toad.widgets.interactive_dialog import PromptDialog
 from toad.widgets.question import PromptQuestion, Question
-from toad.widgets.selection import ChangingText, SecondaryInlineSelection
+from toad.widgets.selection import ChangingText, PointerSecondaryLabel
 from toad.widgets.slash_complete import SlashComplete
 from textual.events import Resize
 from textual.geometry import Size
@@ -132,9 +134,7 @@ import os.path
 from textual.reactive import reactive
 
 
-class AgentInfo(
-    SettingVisibility, WidgetView, PrimaryActivation, Label, setting="ui.agent_title"
-):
+class AgentInfo(SettingVisibility, PrimaryActivationLabel, setting="ui.agent_title"):
     width = AUTO
     # Any agent state, connected or not, leaves the status line its room.
     max_width = Scalar.parse("60%")
@@ -149,13 +149,11 @@ class AgentInfo(
         return self.query_ancestor(Prompt).on_agent_info_click
 
 class ModeInfo(
-    SecondaryInlineSelection,
     PrimaryActivation,
     StartsHidden,
     SidePadding,
     NoMargin,
-    PointerCursor,
-    Label,
+    PointerSecondaryLabel,
 ):
     """Shown while the agent has a current mode; hover underlines it."""
 
@@ -187,7 +185,7 @@ class QueueSummary(OpensQueue, ChangingText, MutedAutoHeight, TonePaint, Label, 
         self.styles.max_height = PromptComposer.queue_summary_lines
 
 
-class QueueHint(OpensQueue, SecondaryText, SideMargin, AutoWidth, SingleLineRow, Label, can_focus=True):
+class QueueHint(OpensQueue, AutoWidth, SingleLineRow, SecondaryMarginLabel, can_focus=True):
     """The held count in the info bar while the delivery preview is off; selecting it
     opens the queue, as the summary does."""
 

@@ -6,7 +6,7 @@ from collections.abc import Awaitable, Sequence
 
 from agent_comms.errors import UnregisteredThreadError
 from agent_comms.messaging.channel_targets import CommandTarget
-from formbridge.operations import ExclusiveKind, OperationKind
+from toad.client.pending import ExclusiveOperation
 from toad.client.commands import (CommandContext, CommandContextChanged, CommandRefused, ConversationCommands,
                                   ThreadConversationCommands,
                                   LocalCommand, NoTargetContext, ViewLocalCommand)
@@ -15,7 +15,7 @@ from toad.slash_command import AgentAdvertisedCommand, CommandPresentation, Slas
 from toad.target_commands import ContextualCommand, TargetContext, ThreadCommand
 
 
-class CommandRead(OperationKind, ExclusiveKind):
+class CommandRead(ExclusiveOperation):
     """Reads a conversation's command catalog for its composer; a newer read supersedes it.
     Textual runs it as the view's exclusive "command-catalog" worker, Qt as the app's
     operation."""

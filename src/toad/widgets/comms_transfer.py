@@ -45,7 +45,7 @@ from toad.client.transfers import (
 )
 from toad.forms.form_view import InlineFormView
 from toad.native_style import (
-    AutoHeight,
+    AutoHorizontal,
     CenteredChildren,
     DockedBottom,
     SurfaceBackground,
@@ -82,7 +82,7 @@ class TransferFields(VerticalScroll, can_focus=False):
     """The native scroll viewport retains the actual field widgets and values."""
 
 
-class TransferActions(DockedBottom, AutoHeight, Horizontal):
+class TransferActions(DockedBottom, AutoHorizontal):
     """Submit and Cancel share one row outside the scrolling fields."""
 
     def apply_native_layout(self) -> None:

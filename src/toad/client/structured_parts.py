@@ -90,6 +90,7 @@ class StructuredPart(ABC):
         return self.line_blocks()
 
 
+@dataclass(frozen=True)
 class RawTextPart(StructuredPart):
     """A structured part whose searchable text is its `raw_text` field."""
 
@@ -150,7 +151,6 @@ class ThinkingPart(RawTextPart):
     kind_title = "Thinking"
     badge_titles = ("Thinking",)
 
-    raw_text: str
     claims: tuple[CertaintyClaim, ...] = ()
     confidence: str = ""
     streaming: bool = False
@@ -260,7 +260,6 @@ class LiveContextPart(RawTextPart):
     kind_title = "Context"
     badge_titles = ("Context",)
 
-    raw_text: str
     title: str = "Context"
     budget: str = ""
     sections: tuple[ContextSectionPart, ...] = ()

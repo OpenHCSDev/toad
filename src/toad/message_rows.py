@@ -212,12 +212,18 @@ class RouteHeader(ABC):
 
 
 @dataclass(frozen=True)
-class SessionText(RouteHeader):
-    """Text a thread wrote in its own session and did not send: headed by the thread and the
-    time, with no recipient, since only a bus message was delivered to anyone."""
+class OwnedRouteHeader(RouteHeader):
+    """A session-local header carrying the owning thread name and timestamp."""
 
     owner: str
     timestamp: float
+
+
+@dataclass(frozen=True)
+class SessionText(OwnedRouteHeader):
+    """Text a thread wrote in its own session and did not send: headed by the thread and the
+    time, with no recipient, since only a bus message was delivered to anyone."""
+
     outgoing: ClassVar[bool] = True
 
     @property
@@ -235,12 +241,9 @@ class SessionInputHeader(RouteHeader):
 
 
 @dataclass(frozen=True)
-class SessionInput(SessionInputHeader):
+class SessionInput(SessionInputHeader, OwnedRouteHeader):
     """Input to a thread's own session that did not come over the bus: typed, a harness
     notification or a delivered prompt. The header says only what is known: it is input."""
-
-    owner: str
-    timestamp: float
 
     @property
     def route(self) -> MessageRoute:

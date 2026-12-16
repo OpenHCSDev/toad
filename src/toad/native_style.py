@@ -8,12 +8,15 @@ collects along the MRO with the most derived class last.
 from abc import abstractmethod
 from collections.abc import Iterable
 
+from textual._activation import PrimaryActivation
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.css.native import DeclaresTheme, Keyword, NativeDeclaration, TextVariable, Variable
 from textual.css.styles import Styles
-from textual.view import AUTO, FILL
+from textual.view import AUTO, FILL, WidgetView
 from textual.widget import Widget
+from textual.widgets import Label, Static
 from ui_theme.scheme import MutedColour, PrimaryColour, SecondaryColour, SurfaceColour
-from toad.widget_actions import Activates
+from toad.widget_actions import Activates, DismissibleControl, VisibleActions
 
 
 class AutoHeight(Widget):
@@ -389,3 +392,51 @@ class AutoSidePadding(AutoHeight, SidePadding):
 
 class MutedAutoHeight(AutoHeight, MutedText):
     """Content-height widget rendered in muted ink."""
+
+
+class MutedStatic(MutedText, Static):
+    """Static widget rendered in muted ink."""
+
+
+class EllipsisMutedStatic(EllipsisLine, MutedStatic):
+    """Muted static line that truncates overflow with an ellipsis."""
+
+
+class PaddedMutedStatic(SidePadding, MutedStatic):
+    """Muted static widget with horizontal padding."""
+
+
+class SpacedPrimaryLabel(PrimaryText, SpacedBelow, Label):
+    """Primary-ink label with one blank row below it."""
+
+
+class SecondaryMarginLabel(SecondaryText, SideMargin, Label):
+    """Secondary-ink label with horizontal margin."""
+
+
+class InlineActionStatic(InlineRowAction, VisibleActions, Static):
+    """One-row auto-width clickable static control with visible actions."""
+
+
+class DismissibleOverlay(DismissibleControl, AutoWidth, ScreenOverlay):
+    """Auto-width screen overlay that dismisses via Escape."""
+
+
+class PrimaryActivationLabel(WidgetView, PrimaryActivation, Label):
+    """Widget-view label with primary click activation."""
+
+
+class StaticView(WidgetView, Static):
+    """Widget-view static text."""
+
+
+class StableVerticalScroll(StableGutter, VerticalScroll):
+    """Vertical scroll container with a stable scrollbar gutter."""
+
+
+class AutoHorizontal(AutoHeight, Horizontal):
+    """Content-height horizontal container."""
+
+
+class FillVertical(FillHeight, Vertical):
+    """Full-height vertical container."""

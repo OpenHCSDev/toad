@@ -26,7 +26,7 @@ from toad.core.context_inspection import (
 )
 from toad.core.context_nodes import ContextNode
 from toad.core.events import CoordinationObserved, SessionSelected
-from toad.native_style import AutoHeight, Borderless, FillWidth, MutedText
+from toad.native_style import AutoHeight, Borderless, FillWidth, MutedStatic
 from toad.session_scope import SessionScope
 from toad.thread_identity import SessionIdentity, ThreadIdentity
 from toad.widget_actions import Action, NativeMethodKeys
@@ -239,7 +239,7 @@ class ContextTree(Tree[ContextNode]):
         return self.owns_node(node) and node.data is model and self.intent.selected is model
 
 
-class ContextStatus(MutedText, Static):
+class ContextStatus(MutedStatic):
     """What the explorer is reading, or why it cannot."""
 
 

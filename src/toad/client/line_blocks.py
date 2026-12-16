@@ -338,11 +338,17 @@ class ToggleDetails(UnunderlinedLink):
 
 
 @dataclass(frozen=True)
-class Span:
-    """A run of text with one meaning, optionally clickable."""
+class StyledText:
+    """Text paired with its semantic line role."""
 
     text: str
     role: type[LineRole] = TextRole
+
+
+@dataclass(frozen=True)
+class Span(StyledText):
+    """A run of text with one meaning, optionally clickable."""
+
     link: LineLink = NO_LINK
 
 
@@ -653,11 +659,9 @@ class Gap(InlineLineBlock, SharedStandaloneBlock):
 
 
 @dataclass(frozen=True)
-class Body(TextLineBlock):
+class Body(TextLineBlock, StyledText):
     """Plain text, optionally marked by a bar in another role."""
 
-    text: str
-    role: type[LineRole] = TextRole
     bar: type[LineRole] = NoBar
 
     @classmethod

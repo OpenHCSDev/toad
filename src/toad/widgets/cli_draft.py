@@ -9,7 +9,6 @@ from metaclass_registry.mro_dispatch import handles
 from textual._measurement import INDEPENDENT_HEIGHT, height_dependency
 from textual._paint_state import PaintState
 from textual.strip import Strip
-from textual.widget import Widget
 
 from toad.block_navigation import ConversationBlock
 from toad.core.projection import MroProjection
@@ -49,7 +48,7 @@ class DraftRender(MroProjection[None]):
 DRAFT_RENDER = DraftRender()
 
 
-class CliDraft(AutoReferenceRendering, ConversationBlock, LinkedRows, Widget):
+class CliDraft(AutoReferenceRendering, ConversationBlock, LinkedRows):
     """Core's current CLI answer, drawn with the committed transcript renderer."""
 
 

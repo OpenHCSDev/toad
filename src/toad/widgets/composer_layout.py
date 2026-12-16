@@ -12,7 +12,11 @@ from toad.native_style import AutoWidth, InlineRowAction, SidePadding
 from toad.prompt_actions import AttachFileAction
 
 
-class PrimaryInputButton(ComposerPrimaryView, InlineRowAction, SidePadding, Label):
+class PaddedRowActionLabel(InlineRowAction, SidePadding, Label):
+    """Inline row action label with horizontal padding."""
+
+
+class PrimaryInputButton(ComposerPrimaryView, PaddedRowActionLabel):
     """A native trigger for the existing shared Send/Stop action."""
 
     def show_primary(self, glyph: str, title: str) -> None:
@@ -30,7 +34,7 @@ class PrimaryInputButton(ComposerPrimaryView, InlineRowAction, SidePadding, Labe
         self.composer.primary_action.trigger(self.composer)
 
 
-class AttachInputButton(InlineRowAction, SidePadding, Label):
+class AttachInputButton(PaddedRowActionLabel):
     """Open the message composer's existing file picker."""
 
     def __init__(self, composer: MessagePromptComposer) -> None:

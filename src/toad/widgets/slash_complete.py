@@ -3,7 +3,7 @@ from typing import Iterable, Self
 
 from textual import on
 from textual.app import ComposeResult
-from toad.widget_actions import ForwardsCursor, PriorityActions, Submits, VisibleActions
+from toad.widget_actions import ForwardsCursor
 
 from textual import getters
 from textual.message import Message
@@ -16,7 +16,7 @@ from toad.slash_command_results import SlashCommandResults
 from toad.visuals.columns import Columns
 from toad.widgets.inline_message import span_content
 from toad.slash_command import SlashCommand
-from toad.widgets.prompt_popup import CompletionInput, CompletionOptionList, CompletionPopup, PromptHost
+from toad.widgets.prompt_popup import CompletionInput, CompletionOptionList, PromptHost, SubmitCompletionPopup
 
 
 class SlashCompleteInput(CompletionInput):
@@ -32,7 +32,7 @@ Search for slash commands by typing a few characters from the command.
 """
 
 
-class SlashComplete(PriorityActions, VisibleActions, Submits, CompletionPopup):
+class SlashComplete(SubmitCompletionPopup):
     """A widget to auto-complete slash commands."""
 
     input = getters.query_one(widgets.Input)

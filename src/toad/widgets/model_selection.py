@@ -35,7 +35,7 @@ from toad.native_style import (
     ClickableRow,
     DialogMaxHeight,
     EllipsisLine,
-    MutedText,
+    MutedStatic,
     NoPadding,
     SidePadding,
     StableGutter,
@@ -80,7 +80,7 @@ class ClearModelSearchAction(WidgetAction):
         context.search_input.clear()
 
 
-class ModelCount(MutedText, AutoSidePadding, Static):
+class ModelCount(AutoSidePadding, MutedStatic):
     """Its look is its bases."""
 
 

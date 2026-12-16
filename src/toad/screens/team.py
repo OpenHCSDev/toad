@@ -32,7 +32,7 @@ from agent_comms_hooks import ToolRefusedError
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 from textual import on
 from textual.app import ComposeResult
-from textual.containers import HorizontalGroup, VerticalGroup, VerticalScroll
+from textual.containers import HorizontalGroup, VerticalGroup
 from textual.content import Content
 from textual.css.native import NativeDeclaration, Variable
 from textual.css.styles import Styles
@@ -62,7 +62,7 @@ from toad.native_style import (
     FillWidth,
     NoMargin,
     SidePadding,
-    StableGutter,
+    StableVerticalScroll,
     StartsHidden,
 )
 from toad.screens.modal import CenteredScreen, DismissibleShadedScreen, ModalPanel
@@ -283,7 +283,11 @@ class GroupHeading(Bold, Static):
     """A team group's heading, coloured by the group's tone."""
 
 
-class TeamGroup(QueriedWidgetKeyedRows[type[HudRecord], TeamTable], ToadNode, VerticalGroup):
+class KeyedVerticalGroup(QueriedWidgetKeyedRows[type[HudRecord], TeamTable], ToadNode, VerticalGroup):
+    """Composes QueriedWidgetKeyedRows, ToadNode, VerticalGroup."""
+
+
+class TeamGroup(KeyedVerticalGroup):
     """One native band really contains its rows, including ready unheld plan phases."""
 
     row_type = TeamTable
@@ -518,7 +522,7 @@ class TeamActions(QueriedWidgetKeyedRows[BoardActionOffer, TeamActionButton], Ho
             self.reconcile_keys(tuple(self.commands), changed=frozenset())
 
 
-class TeamFrameView(TeamMemberBoard, QueriedWidgetKeyedRows[type[HudGroup], TeamGroup], ToadNode, VerticalGroup):
+class TeamFrameView(TeamMemberBoard, KeyedVerticalGroup):
     """Keep native groups, filters, selection and original details across frame replacement.
 
     `state` is the shared `TeamBoardState` owned by the parent `TeamPage`; its
@@ -626,7 +630,7 @@ class HudError(StartsHidden, Static):
 
 
 
-class HudRows(StableGutter, VerticalScroll):
+class HudRows(StableVerticalScroll):
     """Its look is its bases."""
 
 

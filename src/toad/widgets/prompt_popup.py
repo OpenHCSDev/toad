@@ -27,7 +27,13 @@ from toad.native_style import (
     SideMargin,
     SidePadding,
 )
-from toad.widget_actions import DismissibleControl, ForwardsCursor
+from toad.widget_actions import (
+    DismissibleControl,
+    ForwardsCursor,
+    PriorityActions,
+    Submits,
+    VisibleActions,
+)
 from toad.widgets.selection import SelectionOptionList
 
 
@@ -200,6 +206,10 @@ class CompletionPopup(ForwardsCursor, ScreenOverlay, PromptPopup):
 
     def cursor_changed(self, movement: CursorMovement) -> None:
         """Cases without cursor-triggered entry retain their existing control."""
+
+
+class SubmitCompletionPopup(PriorityActions, VisibleActions, Submits, CompletionPopup):
+    """A completion popup with priority/visible actions that submits its chosen candidate."""
 
 
 class InfoPopup(PromptPopup):

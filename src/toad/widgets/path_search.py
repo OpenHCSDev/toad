@@ -20,7 +20,7 @@ from textual.app import ComposeResult
 
 from textual.navigation import MovesCursor
 from toad.core.link_context_changed import LinkContextChanged
-from toad.widget_actions import ForwardsCursor, WidgetAction, PriorityActions, HiddenActions, Submits, DismissAction, SubmitAction, VisibleActions
+from toad.widget_actions import ForwardsCursor, WidgetAction, HiddenActions, DismissAction, SubmitAction
 from textual import work
 from textual import getters
 from textual import containers
@@ -52,13 +52,13 @@ from toad.client.project_paths import ProjectPathSearch
 from toad.messages import Dismiss, InsertPath, PromptSuggestion
 from ui_theme.scheme import ForegroundColour
 
-from toad.native_style import MutedText, SideMargin, SidePadding
+from toad.native_style import PaddedMutedStatic, SideMargin, SidePadding
 from toad.widgets.project_directory_tree import ProjectDirectoryTree
 from toad.widgets.prompt_popup import (
     AlwaysOpenPromptPopup,
     CompletionInput,
     CompletionOptionList,
-    CompletionPopup,
+    SubmitCompletionPopup,
 )
 
 
@@ -258,7 +258,7 @@ class PathSearchTree(LeftInsetPadding, SideMargin, ProjectDirectoryTree):
     """The project tree as a path picker, inset under the popup's edge."""
 
 
-class PathSearchMessage(MutedText, SideMargin, SidePadding, widgets.Static):
+class PathSearchMessage(SideMargin, PaddedMutedStatic):
     """The popup's one-line instruction band."""
 
     native_theme = (NativeDeclaration.of(Styles.background, Variable(ForegroundColour.name), Percent(8)),)
@@ -277,11 +277,8 @@ class PathSearch(
     AlwaysOpenPromptPopup,
     ProjectPathSearch,
     CoreEventReceiver,
-    PriorityActions,
     HiddenActions,
-    VisibleActions,
-    Submits,
-    CompletionPopup,
+    SubmitCompletionPopup,
     scopes={HiddenActions: (DismissAction, SubmitAction)},
     actions=(SwitchPathPickerAction,),
 ):

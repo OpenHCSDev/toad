@@ -17,7 +17,7 @@ from toad.widgets.checkbox import Checkbox
 
 from toad.client.keymap_browser import KeymapBrowsing
 from toad.keymap import KeyInvocationId
-from toad.native_style import AutoHeight, FillHeight, FillWidth, ScrollsVertically
+from toad.native_style import AutoHeight, AutoHorizontal, FillHeight, FillWidth, ScrollsVertically
 from toad.screens.modal import CenteredScreen, DismissibleShadedScreen, ModalPanel
 from textual.events import Mount
 
@@ -53,7 +53,7 @@ class KeymapStatus(KeymapNote):
     """Conflicts and save results for the selected row."""
 
 
-class KeymapControls(AutoHeight, Horizontal):
+class KeymapControls(AutoHorizontal):
     """Its look is its bases."""
 
 

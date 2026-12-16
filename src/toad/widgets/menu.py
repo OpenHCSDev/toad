@@ -12,7 +12,6 @@ from textual import on
 from textual.app import ComposeResult
 from textual.css.native import Keyword, NativeDeclaration, Variable
 from textual.css.styles import Styles
-from toad.widget_actions import DismissibleControl
 from textual.message import Message
 from textual.widgets import ListView, Label
 from textual.widget import Widget
@@ -23,12 +22,11 @@ from ui_theme.scheme import AccentColour, ForegroundColour
 from toad.app_node import ToadNode
 from toad.native_style import (
     AutoHeight,
-    AutoWidth,
     Bold,
+    DismissibleOverlay,
     FillAutoHeight,
     FillWidth,
     RightPadding,
-    ScreenOverlay,
     SidePadding,
     TransparentBackground,
 )
@@ -113,12 +111,10 @@ class MenuOption(FillAutoHeight, SidePadding, ListItem, ToadNode):
 
 class Menu(
     BlockMenu,
-    DismissibleControl,
+    DismissibleOverlay,
     UntintedTonePaint,
     TransparentBackground,
-    AutoWidth,
     AutoHeight,
-    ScreenOverlay,
     ListView,
     MenuOwner,
     can_focus=True,

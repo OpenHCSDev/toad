@@ -33,14 +33,15 @@ from ui_theme.scheme import (
 from toad.form_family import FieldForm, FieldViews, GroupFields, ValueFields
 from toad.forms.editors import ValueEditor
 from toad.forms.flash_surface import TextualFlashSurface
+from toad.native_style import StaticView
 
 
-class FieldTitle(WidgetView, Static):
+class FieldTitle(StaticView):
     padding = Spacing(0, 0, 0, 1)
     text_style = Style(bold=True)
 
 
-class FieldHelp(WidgetView, Static):
+class FieldHelp(StaticView):
     padding = Spacing(0, 0, 0, 1)
     margin = Spacing(0, 0, 1, 0)
 
@@ -55,7 +56,7 @@ class FieldRefusal(FieldHelp):
         return self.app.colours.colour(ErrorColour)
 
 
-class GroupTitle(WidgetView, Static):
+class GroupTitle(StaticView):
     padding = Spacing(0, 0, 0, 1)
 
     @property

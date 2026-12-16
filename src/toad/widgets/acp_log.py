@@ -17,12 +17,12 @@ from toad.widgets.acting_button import ActingButton
 from toad.acp.log_records import ErrorsLogView, LogPage, LogView
 from toad.widgets.file_viewer import FileViewer
 from toad.widgets.sidebar_panel import AsyncPreviewPanel
-from toad.native_style import AutoHeight, Borderless, EllipsisLine, FillWidth, MutedText, OneRow
+from toad.native_style import AutoHeight, Borderless, EllipsisMutedStatic, FillWidth, OneRow
 from textual.events import Mount
 from textual import on
 
 
-class LogLine(MutedText, OneRow, EllipsisLine, Static):
+class LogLine(OneRow, EllipsisMutedStatic):
     """One muted, single-row line above or below the log."""
 
 

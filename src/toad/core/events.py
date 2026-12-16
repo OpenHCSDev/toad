@@ -33,12 +33,13 @@ from toad.core.link_context_changed import (
 )
 from toad.live_output import OutputStream, ThoughtStream
 from toad.plan import PlanItem
+from toad.client.pending import ExclusiveOperation
 from toad.client.tab_identity import TabIdentity
-from formbridge.operations import ExclusiveKind, OperationKind
 from toad.project_link import AcpLogLink
 from toad.turn_presentation import TurnPresentation
 
-class ThreadInterestUpdate(OperationKind, ExclusiveKind):
+
+class ThreadInterestUpdate(ExclusiveOperation):
     """Tells Core which threads the open views are interested in; a newer update supersedes one running."""
 
 

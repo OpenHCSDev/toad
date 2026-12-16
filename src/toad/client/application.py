@@ -33,9 +33,9 @@ from toad.neovim_hosting import HostsNeovim
 from toad.settings_schema import SETTINGS
 from toad.sidebar_arrangement import SidebarLayout
 
-from formbridge.operations import ExclusiveKind, OperationKind
+from formbridge.operations import OperationKind
 
-from toad.client.pending import BusConnecting, awaited
+from toad.client.pending import BusConnecting, ExclusiveOperation, awaited
 from toad.app_core import CorePrewarm
 from toad.application_lifetime import ApplicationLifetime, ApplicationStart
 from toad.core.link_context_changed import CoreEventStream
@@ -73,12 +73,12 @@ from toad.thread_actions import ThreadActions
 from toad.thread_navigation import ThreadNavigator
 
 
-class SettingsKept(OperationKind, ExclusiveKind):
+class SettingsKept(ExclusiveOperation):
     """Writes the settings in use to their file after a change meant to outlive the run;
     a newer change's write replaces one still running."""
 
 
-class SidebarExpansionKept(OperationKind, ExclusiveKind):
+class SidebarExpansionKept(ExclusiveOperation):
     """Writes sidebar tree expansion state to ToadDatabase off the UI thread;
     a newer toggle coalesces into one snapshot write."""
 
@@ -88,11 +88,11 @@ class BusSwitch(OperationKind):
     """Switches the application onto a bus the reader chose."""
 
 
-class PeerProfileRequest(OperationKind, ExclusiveKind):
+class PeerProfileRequest(ExclusiveOperation):
     """Asks a tailnet peer for a profile to its bus; a newer ask replaces it."""
 
 
-class BusDiscovery(OperationKind, ExclusiveKind):
+class BusDiscovery(ExclusiveOperation):
     """Asks the tailnet which peers hold a bus; a newer ask, a picker the reader just
     opened, replaces the one running."""
 

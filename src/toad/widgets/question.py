@@ -21,11 +21,11 @@ from toad.native_style import (
     FillWidth,
     MutedText,
     NoMargin,
-    PrimaryText,
     RightPadding,
     ScrollsVertically,
     SidePadding,
     SpacedBelow,
+    SpacedPrimaryLabel,
     StartsHidden,
     TransparentBackground,
 )
@@ -222,7 +222,7 @@ class QuestionContents(containers.VerticalGroup):
     """The question's title and any content it shows above the options."""
 
 
-class QuestionTitle(PrimaryText, SpacedBelow, widgets.Label):
+class QuestionTitle(SpacedPrimaryLabel):
 
     """Its look is its bases."""
 

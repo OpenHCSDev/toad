@@ -26,13 +26,15 @@ class DisclosureContents(AutoHeight, Collapsible.Contents):
         self.styles.padding = (0, 0, 0, 2)
 
 
+class FlushCollapsible(FlushPanel, NoMargin, Collapsible):
+    """Borderless, margin-free collapsible disclosure."""
+
+
 class DeclaredDisclosure(
     QueriedWidgetKeyedRows[DisclosureKey, 'DeclaredDisclosure'],
     MroDispatch,
-    FlushPanel,
     AutoHeight,
-    NoMargin,
-    Collapsible,
+    FlushCollapsible,
 ):
     """Core owns children and identity; native widgets own expansion and focus."""
 
