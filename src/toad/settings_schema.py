@@ -115,6 +115,12 @@ class InputSettings(SettingsDeclaration, scopes=(AgentSettingsScope,)):
     ] = 20
     """Maximum share of window height the peer goal bar may occupy (10–50%)."""
 
+    completion_rows: Annotated[
+        int, FieldLabel("Completion popup rows"), Ge(2), Le(16),
+        PromptSettingEffects.apply_input_layout, WireName("completion-rows"),
+    ] = 6
+    """Maximum visible rows in the @mention and /command completion popup."""
+
 
 @dataclass(frozen=True)
 class ViewUiSettings(SettingsDeclaration, scopes=(AgentSettingsScope,)):
@@ -280,6 +286,16 @@ class ListChromeSettings(SettingsDeclaration):
         WireName("selection-rail"),
     ] = True
     """Draw a 2px accent bar on the left edge of the selected row."""
+
+    border_radius: Annotated[
+        int,
+        FieldLabel("Control corner radius (px)"),
+        Ge(0),
+        Le(12),
+        effects.list_chrome,
+        WireName("border-radius"),
+    ] = 4
+    """Corner radius of inputs, buttons, lists, tables, and dialog tabs (0–12 px)."""
 
 
 @dataclass(frozen=True)

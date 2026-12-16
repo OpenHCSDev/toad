@@ -55,8 +55,10 @@ class QtBusSwitcher(BusListing, QFrame):
     def __init__(self, window: ClientApplication) -> None:
         super().__init__(window)
         self.setWindowFlags(Qt.WindowType.Widget)
+        self.setFrameShape(QFrame.Shape.NoFrame)
         self._host = window
         self._rows: tuple[PickerRow, ...] = ()
+        window.renderer.bind_inline_dock(self, "toad-bus-switcher")
 
         outer = vbox(self, margins=(UiGap.frame, UiGap.loose, UiGap.frame, UiGap.loose), spacing=UiGap.loose)
 

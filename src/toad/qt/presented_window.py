@@ -264,6 +264,7 @@ class PresentedWindow(QDialog):
         QtLineRenderer.apply_sheet(
             self,
             f"QDialog {{ background: {surface}; color: {fg}; }}"
+            f"QScrollArea, #toad-scrolled-page {{ background: transparent; border: none; }}"
             f"QToolButton {{ background: transparent; color: {fg}; border: none;"
             f" border-radius: 4px; padding: 2px 6px; }}"
             f"QToolButton:hover, QToolButton:pressed {{ background: {hover}; }}"

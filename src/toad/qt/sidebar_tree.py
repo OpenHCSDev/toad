@@ -890,53 +890,54 @@ class ConversationRows(QtWaveHintView, LineMenuTree, QtDisclosureTree):
         else:
             self._sort_active_item = None
 
+    def _sort_hit(self, event):
+        return self._sort_index_at(event.position().toPoint())
+
+    def _set_sort_slot(self, attr: str, next_index: QPersistentModelIndex) -> QPersistentModelIndex:
+        previous: QPersistentModelIndex = getattr(self, attr)
+        if next_index == previous:
+            return previous
+        setattr(self, attr, next_index)
+        self._sync_active_sort_item()
+        for index in (previous, next_index):
+            if index.isValid():
+                self.viewport().update(self.visualRect(index))
+        return previous
+
     def mousePressEvent(self, event) -> None:  # type: ignore[override]
-        if event.button() == Qt.MouseButton.LeftButton:
-            hit = self._sort_index_at(event.position().toPoint())
-            if hit is not None:
-                self._pressed_sort = QPersistentModelIndex(hit)
-                self._sync_active_sort_item()
-                self.viewport().update(self.visualRect(hit))
-                event.accept()
-                return
+        if event.button() == Qt.MouseButton.LeftButton and (hit := self._sort_hit(event)) is not None:
+            self._set_sort_slot("_pressed_sort", QPersistentModelIndex(hit))
+            event.accept()
+            return
         super().mousePressEvent(event)
 
     def mouseReleaseEvent(self, event) -> None:  # type: ignore[override]
         if event.button() == Qt.MouseButton.LeftButton and self._pressed_sort.isValid():
-            pressed = self._pressed_sort
-            self._pressed_sort = QPersistentModelIndex()
-            self._sync_active_sort_item()
+            pressed = self._set_sort_slot("_pressed_sort", QPersistentModelIndex())
             item = self.itemFromIndex(pressed)
-            hit = self._sort_index_at(event.position().toPoint())
-            rect = self.visualRect(pressed)
-            if item is not None:
-                self.viewport().update(rect)
-                if hit is not None and hit == pressed:
-                    pill = self.sort_pill_rect(item, rect)
-                    anchor = QtMenu.anchor_in(self.viewport(), pill if not pill.isEmpty() else rect)
-                    item.open_sort_menu(anchor)
+            hit = self._sort_hit(event)
+            if item is not None and hit is not None and hit == pressed:
+                rect = self.visualRect(pressed)
+                pill = self.sort_pill_rect(item, rect)
+                anchor = QtMenu.anchor_in(self.viewport(), pill if not pill.isEmpty() else rect)
+                item.open_sort_menu(anchor)
             event.accept()
             return
         super().mouseReleaseEvent(event)
 
     def mouseDoubleClickEvent(self, event) -> None:  # type: ignore[override]
-        if event.button() == Qt.MouseButton.LeftButton and self._sort_index_at(event.position().toPoint()) is not None:
+        if event.button() == Qt.MouseButton.LeftButton and self._sort_hit(event) is not None:
             event.accept()
             return
         super().mouseDoubleClickEvent(event)
 
     def mouseMoveEvent(self, event) -> None:  # type: ignore[override]
         if self._hover_tracks_disclosure:
-            hit = self._sort_index_at(event.position().toPoint())
+            hit = self._sort_hit(event)
             next_hover = QPersistentModelIndex(hit) if hit is not None else QPersistentModelIndex()
             if next_hover != self._hovered_sort:
-                previous = self._hovered_sort
-                self._hovered_sort = next_hover
-                self._sync_active_sort_item()
-                if previous.isValid():
-                    self.viewport().update(self.visualRect(previous))
+                self._set_sort_slot("_hovered_sort", next_hover)
                 if next_hover.isValid():
-                    self.viewport().update(self.visualRect(next_hover))
                     item = self.itemFromIndex(next_hover)
                     self.viewport().setToolTip(item.sort_tooltip_text() if item is not None else "")
                 else:

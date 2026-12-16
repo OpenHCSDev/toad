@@ -14,14 +14,14 @@ from collections.abc import Callable
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QFrame,
-    QLabel,
     QPlainTextEdit,
     QWidget,
 )
 
+from toad.qt.lines import QtLineRenderer
 from toad.qt.metrics import UiGap
 from toad.qt.tap_flash import QtPushButton
-from toad.qt.qt_types import hbox, vbox
+from toad.qt.qt_types import hbox, vbox, wrapped_label
 
 
 class QtProfilePastePanel(QFrame):
@@ -29,17 +29,24 @@ class QtProfilePastePanel(QFrame):
     binds the submit callback and reveals the panel; `hide()` is inherited. The panel
     clears its text on each open so a prior paste is not accidentally reused."""
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        *,
+        renderer: QtLineRenderer | None = None,
+    ) -> None:
         super().__init__(parent)
         self.setWindowFlags(Qt.WindowType.Widget)
+        self.setFrameShape(QFrame.Shape.NoFrame)
         self._submit: Callable[[str], object] | None = None
+        if renderer is not None:
+            renderer.bind_inline_dock(self, "toad-profile-paste")
         layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
-        self._prompt = QLabel(
+        self._prompt = wrapped_label(
             "Paste the profile JSON the bus owner handed over "
             "(agent-comms-connector grant-ui output)",
             self,
         )
-        self._prompt.setWordWrap(True)
         layout.addWidget(self._prompt)
         self._editor = QPlainTextEdit(self)
         self._editor.setPlaceholderText("{...profile JSON...}")
@@ -47,14 +54,11 @@ class QtProfilePastePanel(QFrame):
         layout.addWidget(self._editor, 1)
         buttons = hbox(spacing=UiGap.frame)
         cancel = QtPushButton("Cancel", self)
-        cancel.setFlat(True)
-        cancel.setMinimumHeight(40)
         cancel.clicked.connect(self._cancel)
         buttons.addWidget(cancel)
         buttons.addStretch(1)
         submit = QtPushButton("Hold profile", self)
         submit.setDefault(True)
-        submit.setMinimumHeight(40)
         submit.clicked.connect(self._fire)
         buttons.addWidget(submit)
         layout.addLayout(buttons)

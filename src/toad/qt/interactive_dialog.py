@@ -24,8 +24,6 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QRadioButton,
-    QScrollArea,
-    QVBoxLayout,
     QWidget,
 )
 
@@ -42,6 +40,7 @@ from toad.client.interactive_dialog import (
     TextDialogField,
 )
 from toad.qt.metrics import UiGap, delete_layout_widgets
+from toad.qt.scrolled_page import QtScrolledPage
 from toad.widget_contracts import DismissibleSubmitContract
 from toad.qt.qt_types import vbox, wrapped_label
 
@@ -73,17 +72,14 @@ class QtInteractiveDialog(
 
         self._message = wrapped_label(parent=self)
 
-        self._scroll = QScrollArea(self)
-        self._scroll.setWidgetResizable(True)
-        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._scroll = QtScrolledPage(self)
         self._scroll.setMaximumHeight(280)
         self._scroll.viewport().setAutoFillBackground(False)
-        self._body = QWidget(self._scroll)
+        self._body = self._scroll.widget()
         self._body.setAutoFillBackground(False)
-        self._body_layout = QVBoxLayout(self._body)
+        self._body_layout = self._scroll.column
         self._body_layout.setContentsMargins(0, 0, 0, 0)
         self._body_layout.setSpacing(UiGap.normal)
-        self._scroll.setWidget(self._body)
 
         self._actions_row = QHBoxLayout()
         self._actions_row.setContentsMargins(0, UiGap.tight, 0, 0)

@@ -37,7 +37,7 @@ from PySide6.QtWidgets import (
 from toad.client.application import ClientApplication
 from toad.client.goal_mentions import GoalEditorMentions, GoalMentionRead
 from toad.client.goal_source import CommsGoalSource
-from toad.client.line_blocks import MutedRole
+from toad.client.line_blocks import FailureRole, MutedRole
 from toad.client.resource_release import ResourceRelease
 from toad.goal_controls import (
     GoalBarOwner,
@@ -51,6 +51,7 @@ from toad.client.view_settings import SettingsReading
 from toad.core.input_events import UserInputSubmitted
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.lines import QtLineRenderer
+from toad.qt.scrolled_page import QtScrolledPage
 from toad.session_observation import GoalObservation
 from toad.core.events import ThreadRowsChanged
 from toad.widget_contracts import DismissibleSubmitContract
@@ -315,25 +316,35 @@ class QtGoalHistory(QtDismissibleWindow):
     def __init__(self, bar: QtGoalBar, page: GoalHistoryPage) -> None:
         super().__init__(bar.window())
         self.setWindowTitle("Goal history")
-        body = QWidget(self)
-        lines = QVBoxLayout(body)
-        lines.addWidget(WrappedText("Revision history"))
+        self.resize(580, 480)
+        renderer = bar.app.renderer
+        scroll = QtScrolledPage(self)
+        scroll.column.setSpacing(UiGap.tight)
+        heading = WrappedText("Revision history")
+        heading.setStyleSheet("font-weight: bold;")
+        scroll.column.addWidget(heading)
         for revision in page.revisions():
-            lines.addWidget(WrappedText(revision.heading))
+            rev_head = WrappedText(revision.heading)
+            renderer.themed(rev_head, lambda label=rev_head: label.setStyleSheet(renderer.color_style(MutedRole)))
+            scroll.column.addWidget(rev_head)
             for text in revision.texts:
-                lines.addWidget(WrappedText(text))
+                scroll.column.addWidget(WrappedText(text))
         failures = tuple(page.failures())
         if failures:
-            lines.addWidget(WrappedText("Failed attempts"))
+            fail_head = WrappedText("Failed attempts")
+            fail_head.setStyleSheet("font-weight: bold;")
+            scroll.column.addWidget(fail_head)
             for failure in failures:
-                lines.addWidget(WrappedText(failure))
-        lines.addStretch(1)
-        scroll = QScrollArea(self)
-        scroll.setWidgetResizable(True)
-        scroll.setWidget(body)
+                fail_label = WrappedText(failure)
+                renderer.themed(
+                    fail_label,
+                    lambda label=fail_label: label.setStyleSheet(renderer.color_style(FailureRole)),
+                )
+                scroll.column.addWidget(fail_label)
+        scroll.column.addStretch(1)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, parent=self)
         buttons.rejected.connect(self.reject)
-        layout = QVBoxLayout(self)
+        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
         layout.addWidget(scroll, 1)
         layout.addWidget(buttons)
 
@@ -351,19 +362,25 @@ class QtGoalEdit(GoalEditorMentions, SettingsReading, DraftComposerHost, QtObser
         self.app = self.configuration_scope = bar.app
         self.bar, self.goal, self.on_save = bar, goal, on_save
         self.setWindowTitle("Edit objective")
-        self.editor = DraftComposer(self, bar.app.renderer, "")
+        self.resize(560, 320)
+        renderer = bar.app.renderer
+        self.editor = DraftComposer(self, renderer, "")
         self.editor.editor.setPlainText(goal.text)
         self.error = WrappedText()
+        renderer.themed(self.error, lambda: self.error.setStyleSheet(renderer.color_style(FailureRole)))
+        self.error.hide()
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel,
             self,
         )
         buttons.accepted.connect(self.submit)
         buttons.rejected.connect(self.reject)
-        layout = QVBoxLayout(self)
+        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
         layout.addWidget(self.editor)
         if goal.progress:
-            layout.addWidget(WrappedText(f"Progress (read-only): {goal.progress}"))
+            progress = WrappedText(f"Progress (read-only): {goal.progress}")
+            renderer.themed(progress, lambda: progress.setStyleSheet(renderer.color_style(MutedRole)))
+            layout.addWidget(progress)
         layout.addWidget(self.error)
         layout.addStretch(1)
         layout.addWidget(buttons)
@@ -404,5 +421,6 @@ class QtGoalEdit(GoalEditorMentions, SettingsReading, DraftComposerHost, QtObser
             await self.on_save(text)
         except Refused as error:
             self.error.setText(str(error))
+            self.error.show()
             return
         self.accept()

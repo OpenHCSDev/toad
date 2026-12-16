@@ -26,6 +26,7 @@ from ui_theme.scheme import (
 )
 
 from toad.client.keymap_browser import KeymapBrowsing, KeymapSave
+from toad.client.line_blocks import MutedRole
 from toad.keymap import KeyInvocationId
 from toad.qt.metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
@@ -43,9 +44,12 @@ class QtKeymapScreen(PresentedWindow, KeymapBrowsing):
         self.begin_browsing(app, focused)
 
         layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
-        layout.addWidget(QLabel(self.heading))
+        heading = QLabel(self.heading, self)
+        heading.setStyleSheet("font-weight: bold;")
+        layout.addWidget(heading)
         self.search = QLineEdit(self)
         self.search.setPlaceholderText(self.search_placeholder)
+        self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.refresh_rows)
         layout.addWidget(self.search)
         self.focus_filter = QCheckBox(self.focus_filter_label, self)
@@ -59,13 +63,18 @@ class QtKeymapScreen(PresentedWindow, KeymapBrowsing):
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectItems)
         self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        for col in range(1, self.table.columnCount()):
+            header.setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
         self.table.cellClicked.connect(self.selection_changed)
         layout.addWidget(self.table, 1)
 
         self.summary = wrapped_label("", self)
+        app.renderer.themed(self.summary, lambda: self.summary.setStyleSheet(app.renderer.color_style(MutedRole)))
         layout.addWidget(self.summary)
         controls = QHBoxLayout()
+        controls.setSpacing(UiGap.normal)
         self.keys = QLineEdit(self)
         self.keys.setPlaceholderText(self.keys_placeholder)
         controls.addWidget(self.keys, 1)
@@ -78,6 +87,7 @@ class QtKeymapScreen(PresentedWindow, KeymapBrowsing):
         controls.addWidget(close)
         layout.addLayout(controls)
         self.status = wrapped_label("", self)
+        app.renderer.themed(self.status, lambda: self.status.setStyleSheet(app.renderer.color_style(MutedRole)))
         layout.addWidget(self.status)
 
         self.resize(680, 540)
