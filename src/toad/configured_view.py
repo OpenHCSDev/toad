@@ -39,6 +39,7 @@ from toad.widgets.model_switcher import SessionForm
 from toad.widgets.side_bar import (
     SideBar,
     SideBarCollapsible,
+    SidebarHeader,
     ThreadSidebar,
 )
 
@@ -124,6 +125,8 @@ class ViewActions(ViewActionsPanel, ConfiguredSidebarPanel):
 
 class SettingsSection(SideBarCollapsible):
     """One section of the Settings page: whether it is open is the page's to keep."""
+
+    header_row_type = SidebarHeader
 
     def __init__(
         self,

@@ -121,6 +121,15 @@ class TranscriptScope(TranscriptRequests):
         raise RouteChangedError("The queue has no original transcript source")
 
     @abstractmethod
+    async def read_page(
+        self,
+        reader,
+        *,
+        position: PagePosition = LatestPage(),
+        limit: PageLimit = AtFrontier(),
+    ): ...
+
+    @abstractmethod
     def mailbox_target(self) -> ThreadTarget: ...
 
     @abstractmethod
@@ -205,6 +214,15 @@ class KnownTranscript(TranscriptScope):
             self.root, TranscriptPageRead(thread=self.name, position=position), previous=previous
         )
 
+    async def read_page(
+        self,
+        reader,
+        *,
+        position: PagePosition = LatestPage(),
+        limit: PageLimit = AtFrontier(),
+    ):
+        return await reader.page(self, position=position, limit=limit)
+
     def mailbox_target(self) -> ThreadTarget:
         return ThreadTarget(self.name)
 
@@ -284,6 +302,15 @@ class NoTranscript(TranscriptScope):
         position: PagePosition = LatestPage(),
     ) -> Never:
         self.unavailable()
+
+    async def read_page(
+        self,
+        reader,
+        *,
+        position: PagePosition = LatestPage(),
+        limit: PageLimit = AtFrontier(),
+    ) -> Never:
+        raise ReadAgain()
 
     def mailbox_target(self) -> Never:
         self.unavailable()
