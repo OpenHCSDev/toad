@@ -17,10 +17,12 @@ from textual.widget import Widget
 from textual.worker import Worker
 
 from toad.app_node import ToadNode
+from toad.block_content import SelectsSource
+from toad.block_navigation import AtomicBlock
 from toad.client.line_blocks import LineBlock
 from toad.markdown_links import LinkContext
 from toad.no_worker import NoWorker
-from toad.widgets.linked_rows import LinkedRows, RestylesOnTheme
+from toad.widgets.linked_rows import AutoReferenceRendering, LinkedRows, RestylesOnTheme
 from toad.widgets.rich_line_renderer import (
     Lines,
     PreparedLines,
@@ -164,3 +166,7 @@ class StyledRows(RestylesOnTheme, LinkedRows, ToadNode, Widget):
         strip = self.on_background(strips[y], paint, y)
         strip = self._apply_link_hover(strip)
         return self.painted_row(strip, y)
+
+
+class StyledAtomicRows(SelectsSource, AtomicBlock, AutoReferenceRendering, StyledRows):
+    """Atomic source-selectable styled line-block widget with auto height."""

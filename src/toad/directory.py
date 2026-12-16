@@ -150,7 +150,6 @@ class Scan:
         self._complete_event = asyncio.Event()
         self._scan_result: list[Path] = []
         self._scan_task: asyncio.Task | None = None
-        self._scan_time = time()
 
     @property
     def is_complete(self) -> bool:
@@ -158,7 +157,6 @@ class Scan:
         return self._complete_event.is_set()
 
     def start(self) -> None:
-        self._scan_time = time()
         self._scan_task = asyncio.create_task(self._run(), name=f"scan {self.root!s}")
 
     async def _run(self) -> None:

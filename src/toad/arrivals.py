@@ -23,6 +23,9 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Iterable, Sequence
+
+from toad.client.paging_window import ReaderPlacement
+from toad.history_jump import FollowsTail, PagedReader
 from dataclasses import dataclass
 
 from ui_theme.clock import AnimationClock
@@ -492,3 +495,7 @@ class AnimatesArrivals:
         """Current opacity (0..1) for `key`, or `None` once settled."""
         state = self.arrival_state(key)
         return state.opacity if state.active else None
+
+
+class PagedArrivalReader(AnimatesArrivals, ReaderPlacement, FollowsTail, PagedReader):
+    """Shared arrival animation, reader placement, tail-following, and paging reader capabilities."""

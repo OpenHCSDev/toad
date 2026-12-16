@@ -140,34 +140,25 @@ class ToolScroll(
 
 
 
-class PermissionsScreen(BackgroundArea, QuestionContext, PriorityActions, CyclesFocus, Screen[Answer],
+class PermissionReview(BackgroundArea, QuestionContext, PriorityActions, CyclesFocus, Screen[Answer],
                         actions=(SelectKindAction, PermissionNavigationAction),
                         scopes={PriorityActions: (SelectKindAction,)}):
+    """Mounting checks the same pending request and source binding."""
+
     BINDING_GROUP_TITLE = "Permissions"
     AUTO_FOCUS = "Question"
 
     tool_container = getters.query_one(ToolScroll)
     navigator = getters.query_one(ChangesOptionList)
 
-    def __init__(
-        self,
-        options: list[Answer],
-        diffs: list[tuple[str, str, str | None, str]] | None = None,
-        agent_name: str = "The Agent",
-    ):
-        """
-
-        Args:
-            options: Potential answers to the permission request.
-            diffs: List of diffs to display, tuples of (PATH1, PATH2, SOURCE1, SOURCE2)
-            name: Textual name attribute.
-            id: Textual id attribute.
-            classe: Textual classes.
-        """
+    def __init__(self, request, view, diffs, binding):
         super().__init__()
-        self._question = PermissionsQuestion("", options=options)
+        self._question = PermissionsQuestion("", options=request.options)
         self.diffs = diffs
-        self.agent_name = agent_name
+        self.agent_name = view.agent_title or "The Agent"
+        self.request = request
+        self.binding = binding
+        self._view = ref(view)
 
     @property
     def question(self) -> Question:
@@ -256,23 +247,13 @@ class PermissionsScreen(BackgroundArea, QuestionContext, PriorityActions, Cycles
             diff_view.auto_split = diff_type.auto_split
             diff_view.split = diff_type.split
 
-
-
-class PermissionReview(PermissionsScreen):
-    """Mounting checks the same pending request and source binding."""
-    def __init__(self, request, view, diffs, binding):
-        super().__init__(request.options, diffs, agent_name=view.agent_title or "The Agent")
-        self.request = request
-        self.binding = binding
-        self._view = ref(view)
-
     def retire(self):
         if self.is_active:
             self.dismiss(None)
 
     @on(ScreenResume)
     @on(Mount)
-    def on_mount(self, event):
+    def _verify_ownership(self, event):
         view = self._view()
         if not self.request.owns_projection(self.binding, view):
             event.prevent_default()

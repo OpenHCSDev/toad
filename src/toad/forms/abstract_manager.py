@@ -85,10 +85,8 @@ class TextualManagerListItem(ListItem):
         super().__init__(self._label)
         self.manager_data = data
         self.scope_id = scope_id
-        self._label_text = label_text
 
     def set_row_text(self, label_text: str) -> None:
-        self._label_text = label_text
         if self.is_mounted:
             self._label.update(label_text)
 

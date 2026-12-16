@@ -69,7 +69,7 @@ from toad.qt.tap_highlight import (
     TapHighlight,
 )
 from toad.qt.virtual_scroll import VirtualRowCanvas
-from toad.arrivals import AnimatesArrivals
+from toad.arrivals import PagedArrivalReader
 from toad.client.view_settings import SettingsReading
 from toad.client.view_layout import SurfaceViewFollower
 from toad.qt.finger_press import FingerPress, Press
@@ -102,11 +102,8 @@ from ui_theme.scheme import BackgroundColour
 
 
 class QtHistoryWindow(
-    AnimatesArrivals,
-    ReaderPlacement,
+    PagedArrivalReader,
     ShowsLatestJumpBar,
-    FollowsTail,
-    PagedReader,
     QtWorkspaceHosted,
     VirtualRowCanvas,
     PagingWindow,
