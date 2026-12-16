@@ -9,7 +9,7 @@ from functools import cached_property
 import os
 from pathlib import Path
 
-from typing import TYPE_CHECKING, Sequence
+from typing import Sequence
 
 from toad.widget_contracts import SubmitsContract
 

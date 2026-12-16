@@ -91,6 +91,13 @@ class CatalogField(CatalogModelField, ValueEditor, Button, shows=(ModelConfigOpt
 class ModalModelSelection(ModelSelection):
     """Modal dialog model selection whose Escape dismisses the hosting screen."""
 
+    def compose(self):
+        yield from self.compose_content()
+
+    @on(Mount)
+    def on_mount(self):
+        self.focus_content(False)
+
     def dismiss_control(self) -> None:
         self.screen.dismiss(None)
 
@@ -99,13 +106,6 @@ class CatalogFieldSelection(CatalogChoiceSelection, ModalModelSelection):
     def __init__(self, editor: CatalogField):
         self.editor = editor
         super().__init__()
-
-    def compose(self):
-        yield from self.compose_content()
-
-    @on(Mount)
-    def on_mount(self):
-        self.focus_content(False)
 
     def select_model(self, model_id: str):
         self.screen.dismiss(model_id)
@@ -134,13 +134,6 @@ class ThreadModelPicker(ThreadModelSelection, ModalModelSelection):
         self.model_state = model_state
         super().__init__()
         self.history_scope = history_scope
-
-    def compose(self):
-        yield from self.compose_content()
-
-    @on(Mount)
-    def on_mount(self):
-        self.focus_content(False)
 
     def choose_pick(self, pick: ThreadModelPick) -> None:
         self.screen.dismiss(pick)

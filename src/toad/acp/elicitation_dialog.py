@@ -6,7 +6,7 @@ until an ACP elicitation or `FormQuestion` actually arrives.
 
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import ClassVar, Protocol, TypedDict
 
 from acp import schema
 from metaclass_registry.mro_dispatch import MroDispatch, handles
@@ -44,31 +44,63 @@ class MultiSelectItemsDecoder(MroDispatch):
         return ()
 
 
+class _TitledProperty(Protocol):
+    title: str | None
+    description: str | None
+
+
+class _FieldMeta(TypedDict):
+    name: str
+    title: str
+    description: str
+    required: bool
+
+
 class ElicitationFieldDecoder(MroDispatch):
     """Decode ACP `ElicitationSchema` property schemas into `DialogField` members."""
 
     items_decoder: ClassVar[MultiSelectItemsDecoder] = MultiSelectItemsDecoder()
 
+    @staticmethod
+    def _field_meta(prop: _TitledProperty, name: str, required: bool) -> _FieldMeta:
+        return {
+            "name": name,
+            "title": prop.title or name,
+            "description": prop.description or "",
+            "required": required,
+        }
+
+    @classmethod
+    def _number_field(
+        cls,
+        prop: schema.ElicitationIntegerPropertySchema | schema.ElicitationNumberPropertySchema,
+        name: str,
+        required: bool,
+        *,
+        integer: bool,
+    ) -> NumberDialogField:
+        return NumberDialogField(
+            **cls._field_meta(prop, name, required),
+            default=prop.default,
+            integer=integer,
+            minimum=float(prop.minimum) if prop.minimum is not None else None,
+            maximum=float(prop.maximum) if prop.maximum is not None else None,
+        )
+
     @handles(schema.ElicitationStringPropertySchema)
     def string_field(
         self, prop: schema.ElicitationStringPropertySchema, name: str, required: bool,
     ) -> DialogField:
-        title = prop.title or name
-        description = prop.description or ""
+        meta = self._field_meta(prop, name, required)
         if prop.one_of:
             options = tuple(DialogOption.from_raw(option) for option in prop.one_of)
-            return SingleSelectDialogField(
-                name=name, title=title, description=description, required=required,
-                options=options, default=prop.default,
-            )
+            return SingleSelectDialogField(**meta, options=options, default=prop.default)
         if prop.enum:
-            options = DialogOption.from_enum(prop.enum)
             return SingleSelectDialogField(
-                name=name, title=title, description=description, required=required,
-                options=options, default=prop.default,
+                **meta, options=DialogOption.from_enum(prop.enum), default=prop.default,
             )
         return TextDialogField(
-            name=name, title=title, description=description, required=required,
+            **meta,
             default=prop.default or "",
             min_length=prop.min_length, max_length=prop.max_length, pattern=prop.pattern,
         )
@@ -79,10 +111,7 @@ class ElicitationFieldDecoder(MroDispatch):
     ) -> DialogField:
         options = next(self.items_decoder.handlers_for(prop.items))(prop.items)
         return MultiSelectDialogField(
-            name=name,
-            title=prop.title or name,
-            description=prop.description or "",
-            required=required,
+            **self._field_meta(prop, name, required),
             options=options,
             default=tuple(prop.default or ()),
             min_items=prop.min_items,
@@ -94,10 +123,7 @@ class ElicitationFieldDecoder(MroDispatch):
         self, prop: schema.ElicitationBooleanPropertySchema, name: str, required: bool,
     ) -> DialogField:
         return ConfirmDialogField(
-            name=name,
-            title=prop.title or name,
-            description=prop.description or "",
-            required=required,
+            **self._field_meta(prop, name, required),
             default=bool(prop.default) if prop.default is not None else False,
         )
 
@@ -105,31 +131,13 @@ class ElicitationFieldDecoder(MroDispatch):
     def integer_field(
         self, prop: schema.ElicitationIntegerPropertySchema, name: str, required: bool,
     ) -> DialogField:
-        return NumberDialogField(
-            name=name,
-            title=prop.title or name,
-            description=prop.description or "",
-            required=required,
-            default=prop.default,
-            integer=True,
-            minimum=float(prop.minimum) if prop.minimum is not None else None,
-            maximum=float(prop.maximum) if prop.maximum is not None else None,
-        )
+        return self._number_field(prop, name, required, integer=True)
 
     @handles(schema.ElicitationNumberPropertySchema)
     def number_field(
         self, prop: schema.ElicitationNumberPropertySchema, name: str, required: bool,
     ) -> DialogField:
-        return NumberDialogField(
-            name=name,
-            title=prop.title or name,
-            description=prop.description or "",
-            required=required,
-            default=prop.default,
-            integer=False,
-            minimum=prop.minimum,
-            maximum=prop.maximum,
-        )
+        return self._number_field(prop, name, required, integer=False)
 
     @handles(schema.ElicitationOtherPropertySchema)
     def other_field(

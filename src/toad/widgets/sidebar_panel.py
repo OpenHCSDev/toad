@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
+
+from textual import on
+from textual.containers import Vertical
+from textual.events import Unmount
 from textual.message import Message
 from textual.widget import Widget
 
@@ -22,3 +27,16 @@ class SidebarPanelWidget(Widget):
 
     def sidebar_visibility_changed(self) -> None:
         pass
+
+
+class AsyncPreviewPanel(Vertical):
+    """Vertical preview widget whose readiness event resolves on unmount."""
+
+    _ready: asyncio.Event
+
+    @on(Unmount)
+    def on_unmount(self) -> None:
+        self._ready.set()
+
+    async def wait_ready(self) -> None:
+        await self._ready.wait()

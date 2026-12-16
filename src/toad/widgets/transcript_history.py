@@ -9,7 +9,7 @@ from collections.abc import Awaitable, Callable, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from functools import cached_property, partial
 from itertools import accumulate, chain
-from typing import TYPE_CHECKING, ClassVar, Final
+from typing import ClassVar, Final
 from weakref import ref
 
 from agent_comms.execution.transcript_sources import TranscriptCursor
@@ -92,7 +92,7 @@ from toad.widgets.rich_line_renderer import (
     BlockSpan,
     Lines,
 )
-from toad.widgets.selection import HoverSelection
+from toad.widgets.selection import ClickableMutedStatic, HoverSelection
 from toad.widgets.transcript_fragments import (
     TEXTUAL_FRAGMENT_CLASSES,
     TranscriptFragment,
@@ -125,7 +125,7 @@ from toad.widgets.transcript_lines import (
 )
 
 
-class HistoryEdge(MutedText, ClickableRow, Activates, Static, can_focus=True):
+class HistoryEdge(Activates, ClickableMutedStatic, can_focus=True):
     class Requested(Message):
         pass
 

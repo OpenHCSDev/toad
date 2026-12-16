@@ -30,11 +30,11 @@ from toad.navigation_target import (
 )
 from toad.project_path_owner import CheckoutRoot
 from toad.screens.historical_sessions import HistoricalSessions
-from toad.screens.session_view import SessionBody, SessionContents, SidebarSessionView
+from toad.screens.session_view import ManagedSessionScreen, SessionBody, SessionContents
 from toad.session_actions import ReturnToViewAction
 from toad.client.session_scope import NoSessionOrigin
 from toad.thread_identity import SessionIdentity
-from toad.widget_actions import CyclesSessions, TogglesIrc, WidgetAction
+from toad.widget_actions import WidgetAction
 from toad.widgets.comms_chat import CommsChatView
 from toad.widgets.session_thread_sidebar import ConversationThreadSidebar
 from toad.widgets.side_bar import SideBar, ThreadSidebar
@@ -93,10 +93,8 @@ class FocusPromptAction(ViewAction):
 class CommsScreen(
     ConversationViewNavigation,
     ConversationNavigation,
-    TogglesIrc,
-    CyclesSessions,
     CheckoutRoot,
-    SidebarSessionView[ThreadSidebar],
+    ManagedSessionScreen[ThreadSidebar],
     can_focus=False,
     actions=(ViewAction, ReturnToViewAction),
 ):

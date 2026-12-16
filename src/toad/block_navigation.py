@@ -380,18 +380,12 @@ class ConversationEntry(TonePaint, PostedEntry, AtomicBlock):
         return blocks.index(self) + direction.step
 
 
-class AbsentEntry:
+class AbsentEntry(BlockContent):
     """The cursor rests on no conversation entry: it selects, expands and protects nothing."""
 
     block_cursor: ClassVar[BlockCursor] = NoBlockCursor()
     # The widgets an interaction rests on, which a commit must not retire.
     endpoints: ClassVar[tuple[Widget, ...]] = ()
-
-    def can_expand(self) -> bool:
-        return False
-
-    def is_block_expanded(self) -> bool:
-        return False
 
     def enter_next(self, cursor: ChildBlockCursor, direction: CursorDirection) -> bool:
         """Enter the child after this one; with no child there is none."""

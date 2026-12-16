@@ -59,7 +59,7 @@ from textual import on
 from ui_theme.effects import NEW_MESSAGE
 from ui_theme.scheme import BlockCursorForegroundColour, ThemeColour
 
-from toad.widgets.selection import HoverSelection, ViewLabel
+from toad.widgets.selection import ClickFocusable, HoverSelection, ViewLabel
 from toad.core_event_carrier import CoreEventReceiver
 from toad.widgets.keyed_rows import PlacedWidgetKeyedRows
 from toad.navigation_target import NavigationTarget, NoTarget
@@ -698,7 +698,7 @@ class TargetTree(LineMenuTree, RowTree, HiddenActions, VisibleActions, StepsVert
 
 
 class CommsRow(
-    TargetLine, TargetTreeMember, OpensSelected, PrimaryActivation, ContextActivation, CoreEventReceiver, HoverSelection, ViewLabel,
+    ClickFocusable, TargetLine, TargetTreeMember, OpensSelected, PrimaryActivation, ContextActivation, CoreEventReceiver, HoverSelection, ViewLabel,
     scopes={HiddenActions: (OpenSelectedAction,)},
 ):
     """One interactive row: a channel or a thread."""
@@ -723,14 +723,6 @@ class CommsRow(
     @property
     def menu_tree(self) -> TargetTree:
         return self.navigation_tree
-
-
-    can_focus = True
-
-    def focus_on_click(self) -> bool:
-        # Pointer activation navigates; keyboard traversal still owns row focus.
-        # Avoid restyling/repainting the departing transcript before Click runs.
-        return False
 
     def __init__(self, target: NavigationTarget, label: str) -> None:
         super().__init__(Content(label))

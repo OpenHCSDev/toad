@@ -16,10 +16,10 @@ from textual.worker import Worker, get_current_worker
 from toad.widgets.acting_button import ActingButton
 from toad.acp.log_records import ErrorsLogView, LogPage, LogView
 from toad.widgets.file_viewer import FileViewer
+from toad.widgets.sidebar_panel import AsyncPreviewPanel
 from toad.native_style import AutoHeight, Borderless, EllipsisLine, FillWidth, MutedText, OneRow
 from textual.events import Mount
 from textual import on
-from textual.events import Unmount
 
 
 class LogLine(MutedText, OneRow, EllipsisLine, Static):
@@ -176,7 +176,7 @@ class LogShown(ShownLog):
         preview.load_page(EarlierRead(self.page.start))
 
 
-class AcpLogPreview(Vertical):
+class AcpLogPreview(AsyncPreviewPanel):
     """One page of an agent's log, kept up to date while its latest record is in view.
 
     The file is read off the UI thread. Text enters the text area a slice per
@@ -220,13 +220,6 @@ class AcpLogPreview(Vertical):
         self.load_page(LatestRead())
         self.query_one(TextArea).focus()
         self.set_interval(self.FOLLOW_INTERVAL, self.read_new_lines)
-
-    @on(Unmount)
-    def on_unmount(self) -> None:
-        self._ready.set()
-
-    async def wait_ready(self) -> None:
-        await self._ready.wait()
 
     async def reveal(self, position):
         await self.wait_ready()

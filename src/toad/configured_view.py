@@ -44,7 +44,11 @@ from toad.widgets.side_bar import (
 from toad.widgets.sidebar_viewport import SidebarHeader
 
 
-class AgentProperties(SessionSettingsPanel, CoreEventReceiver, FinishesForm, FillHeight, SidebarPanelWidget):
+class ConfiguredSidebarPanel(CoreEventReceiver, FillHeight, SidebarPanelWidget):
+    """Sidebar panel widget bound to Core events and filling available height."""
+
+
+class AgentProperties(SessionSettingsPanel, FinishesForm, ConfiguredSidebarPanel):
     """The selected native session's advertisements, using its original writer."""
 
     def __init__(self, view):
@@ -54,8 +58,7 @@ class AgentProperties(SessionSettingsPanel, CoreEventReceiver, FinishesForm, Fil
 
     @classmethod
     def panel(cls, view):
-        spec = cls.panel_spec
-        return SideBar.Panel(title=spec.title, widget=cls(view), id=spec.id, flex=spec.flex)
+        return SideBar.Panel.from_spec(cls.panel_spec, cls(view))
 
     def compose(self):
         self.form = SessionForm.for_prompt(self.view.conversation.prompt)
@@ -81,7 +84,7 @@ class AgentProperties(SessionSettingsPanel, CoreEventReceiver, FinishesForm, Fil
         await self.recompose()
 
 
-class ViewActions(ViewActionsPanel, CoreEventReceiver, FillHeight, SidebarPanelWidget):
+class ViewActions(ViewActionsPanel, ConfiguredSidebarPanel):
     """The viewed object's right-click options inside the view settings bar, rendering the
     exact `MenuEntry` list from `ViewSettingsOwner.view_menu_entries`."""
 
@@ -355,8 +358,7 @@ class ConfiguredView(ViewSettingsScope):
 
     @property
     def view_action_panels(self):
-        panel = ViewActionsPanel.panel_spec
-        return (SideBar.Panel(title=panel.title, widget=ViewActions(self), id=panel.id, flex=panel.flex),)
+        return (SideBar.Panel.from_spec(ViewActionsPanel.panel_spec, ViewActions(self)),)
 
     @property
     def session_settings_panel(self):
@@ -364,8 +366,7 @@ class ConfiguredView(ViewSettingsScope):
 
     @property
     def settings_panel(self):
-        panel = SettingsPanel.panel_spec
-        return SideBar.Panel(title=panel.title, widget=SettingsProperties(self), id=panel.id, flex=panel.flex)
+        return SideBar.Panel.from_spec(SettingsPanel.panel_spec, SettingsProperties(self))
 
     @cached_property
     def _thread_sidebar_state(self):
