@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from typing import Annotated
 
 from agent_comms.messaging.display_order import CreatedThreadSort, ThreadSort
+from agent_comms.nominal.declared_choice import DeclaredChoice, TitledChoice
 from agent_comms.nominal.field_codec import WireName
 from agent_comms.registry.agent_settings_wire import (
     AgentSettingsScope,
@@ -19,7 +20,6 @@ from toad.client.message_files import FilePicker, WindowFilePicker
 from toad.client.presentation_budget import PresentationBudget
 from toad.client.prompt_composer import PromptSettingEffects
 from toad.client.view_layout import SurfaceViewFollower
-from toad.hint_labels import HintLabels, NextLetterHintLabels
 from toad.key_modes import KeyMode, Standard
 from toad.keymap import Keymap
 from toad.message_rows import IrcMessageStyle, WireMessageStyle
@@ -62,6 +62,20 @@ from formbridge.forms.declared_fields import FieldPath, FormPage, Multiline
 from toad.setting_declarations import AgentPart
 from formbridge.forms.declared_fields import DeclaredField
 from toad.setting_declarations import SectionPart
+
+from formbridge.hint_keys import FullKeyHints, HintLabelStyle, NextLetterHints
+
+
+class HintLabels(TitledChoice, DeclaredChoice, HintLabelStyle, affix="HintLabels"):
+    """The native caption behavior is also the saved settings choice."""
+
+
+class NextLetterHintLabels(NextLetterHints, HintLabels):
+    title = "Next letter"
+
+
+class FullKeyHintLabels(FullKeyHints, HintLabels):
+    title = "Full key"
 
 
 @dataclass(frozen=True)

@@ -1,4 +1,5 @@
 """Textual-facing: agent tool-call updates reach the ToolCall widget as merged snapshots, and the widget paints the read output."""
+from toad.acp.agent import SessionToolCalls
 from toad.launch_binding import AgentAttached
 
 import sys
@@ -9,7 +10,6 @@ from acp.schema import ToolCall as SDKToolCall
 from toad.acp.session_agent import SessionAgent
 
 from support.agents import deliver, peer
-from toad.acp.tool_calls import SessionToolCalls
 from toad.tool_output import ReadToolOutputPart
 from toad.widgets.tool_call import ToolCall
 

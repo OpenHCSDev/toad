@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
-from toad.client.lost_failures import LostFailures
+from toad.client.host import LostFailures
 
 
 def heard(scene) -> list[tuple[str, str]]:

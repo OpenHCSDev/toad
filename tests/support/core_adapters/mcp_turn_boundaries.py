@@ -32,8 +32,7 @@ from textual.pilot import Pilot
 
 from toad.acp.agent import Agent
 from toad.widgets.agent_response import AgentResponse
-from toad.widgets.conversation import Conversation
-from toad.widgets.note import Note
+from toad.widgets.conversation import Conversation, Note
 
 RETIRED = TurnId("0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a")
 OBSERVED = TurnId("9f8e7d6c5b4a39281706f5e4d3c2b1a0")

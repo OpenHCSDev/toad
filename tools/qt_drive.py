@@ -104,7 +104,7 @@ from toad.qt.placement import QtActionProperties
 from toad.qt.keymap_screen import QtKeymapScreen
 from toad.command_catalog import CommandCatalog
 from toad.qt.model_selection import QtModelChoiceDialog
-from toad.qt.opening_view import QtOpeningSessionView
+from toad.qt.window import QtOpeningSessionView
 from toad.thread_sidebar_declarations import CommsSidebarPanel, ThreadSidebarPanel
 from toad.client.bus_submission import ConversationSubmission
 from toad.setting_choices import CenterColumnAlignment, HiddenScrollbar, TransientScrollbar

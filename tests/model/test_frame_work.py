@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import sys
 
-from toad.frame_work import FrameWork
+from toad.qt.frame_probe import FrameWork
 
 
 def helper() -> int:

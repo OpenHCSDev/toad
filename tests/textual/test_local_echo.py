@@ -4,7 +4,7 @@ from toad.launch_binding import AgentAttached
 import asyncio
 
 from support.agents import peer
-from toad.widgets.user_input import UserInput
+from toad.widgets.conversation import UserInput
 
 
 async def test_submission_is_drawn_before_slow_history_persistence_finishes(workspace):

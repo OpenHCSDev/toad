@@ -11,6 +11,7 @@ from toad.settings_schema import SETTINGS
 from toad.setting_choices import NavigationCarrier, NavigationControlsRow
 from toad.sidebar_arrangement import SidebarLayout
 from toad.layout_preferences import FollowsLayoutPreferences
+from toad.widgets.comms_command_dialog import CommandForm
 from toad.widgets.sidebar_chrome import (
     BarDisplay,
     BarPresentation,
@@ -22,7 +23,6 @@ from toad.widgets.sidebar_chrome import (
     SidebarLayoutActions,
     SidebarSearch,
 )
-from toad.widgets.action_properties import ActionProperties
 from toad.widgets.sidebar_panel import SidebarPanelWidget, PreservesSidebarReader
 
 from formbridge.key_declarations import TextEntryMode
@@ -95,6 +95,17 @@ from toad.widgets.sidebar_viewport import SidebarViewport, ViewportHeader
 from toad.app_node import ToadNode
 from typing import Literal
 from textual.navigation import MovesHorizontalCursor
+
+
+class ActionProperties(ActionPropertiesPanel, AutoHeight, CommandForm, SidebarPanelWidget):
+    """The original backend operation form, using its original target writer."""
+
+    def __init__(self, context, definition, fields):
+        self.context = context
+        super().__init__(definition, context.title, fields, context.observed.core)
+
+    def request_configuration_refresh(self) -> None:
+        self.post_message(self.ConfigurationRefreshRequested())
 
 
 class PanelHydration(WorkerGroup):

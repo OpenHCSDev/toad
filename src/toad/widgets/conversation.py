@@ -6,13 +6,33 @@ import os.path
 import shlex
 from abc import abstractmethod
 from functools import cached_property, partial
+from textual.containers import VerticalScroll
+from textual.css.native import Keyword, NativeDeclaration, Variable
+from textual.css.styles import Styles
+from textual.events import Click, Mount
+from textual.style import Style
+from textual.text_format import TextFormat
+from textual.visual import RenderOptions, Visual
+from textual.widgets import Static
+from toad.client.agent_activity import AgentActivityPresentation
 from toad.client.agent_bound import AgentBoundConversation
+from toad.client.prompt_stack import ReadsBusy, SweepEffect
+from toad.client.queue_inspection import QueueInspectionOwner
+from toad.entry_placement import ChronologicalEntry
+from toad.frame_presentation import AnimatedContent
+from toad.message_rows import LiveMessageClock, MessageClock, RouteHeader
+from toad.screens.modal import SurfacePanel
+from toad.screens.source_modal import SourceModal
+from toad.setting_widget import SettingVisibility
+from toad.textual_colours import BlockInk, FullInk
+from toad.widgets.acting_button import ActingButton, DismissButton
+from toad.widgets.line_markdown import LineMarkdown
 from toad.widgets.selection import AnimatedStatic
 from toad.widgets.provider_login import TextualProviderLoginPresentation
 from operator import attrgetter
 from pathlib import Path
 from time import monotonic, time
-from typing import Callable, ClassVar
+from typing import Callable, ClassVar, Iterable
 
 import platformdirs
 from acp import schema as acp_protocol
@@ -33,8 +53,10 @@ from agent_comms.ui_model.delivery import DeliveryView
 from agent_comms.ui_model.goal import GoalDisplay
 from agent_comms.ui_model.message_category import (
     AgentActivityBoundary,
-    OtherCategory,
     MessageCategory,
+    OtherCategory,
+    ThinkingCategory,
+    UserCategory,
     all_categories,
 )
 from metaclass_registry.mro_dispatch import handles
@@ -49,6 +71,7 @@ from toad.widgets.publication_workers import (
     SourcePublicationWork,
     WindowPublicationWork,
 )
+from toad.widgets.tool_content import ToolContent
 from toad.worker_group import InputHistoryRecord
 from toad.settings_schema import SETTINGS
 from toad.widgets.conversation_chrome import (
@@ -70,12 +93,12 @@ from textual.css.query import NoMatches
 from textual.document._editing import EditingMode
 from textual.dom import DOMNode
 from textual.geometry import Offset, Region, Size
-from textual.reactive import Required, var
+from textual.reactive import Required, reactive, var
 from textual.strip import Strip
 from textual.widget import Widget
 from toad.column_layout import ColumnLayout
-from ui_theme.effects import CURSOR_BLINK, Mix
-from ui_theme.scheme import BackgroundColour, ForegroundColour
+from ui_theme.effects import CURSOR_BLINK, Mix, Ribbon
+from ui_theme.scheme import BackgroundColour, ErrorColour, ForegroundColour
 
 from toad import about, messages, paths
 from toad.acp.attachment_presentation import CursorPresentation
@@ -84,10 +107,14 @@ from toad.answer import Answer
 from toad.block_navigation import (
     AbsentEntry,
     BlockCursor,
+    CategorizedBlockGroup,
+    CategorizedConversationBlock,
     ContentNavigation,
+    ConversationBlock,
     ConversationEntry,
     ConversationSurface,
     CursorDirection,
+    SeparatedBlock,
 )
 from toad.client.session_sources import SessionSources
 from toad.category_filter import CategoryFilterView
@@ -111,18 +138,23 @@ from toad.goal_view import GoalView
 from toad.input_history import InputHistories
 from toad.launch_binding import AgentBinding, AgentConversation, NoAgent
 from toad.layout_preferences import FollowsLayoutPreferences
-from toad.client.line_blocks import LineLink
+from toad.client.line_blocks import LineBlock, LineLink, MessageBody, UserRole
 from toad.live_output import LiveOutput
-from toad.menus import MenuConversation
+from toad.menus import CopyThinkingCommand, MenuCommand, MenuConversation
 from toad.messages import QueueEvidenceOwner
 from toad.native_style import (
+    AutoHeight,
+    AutoHorizontalGroup,
+    FillWidth,
+    FullWidth,
+    OneRow,
     RightPadding,
+    SidePadding,
     StableGutter,
 )
 from toad.navigation_context import NavigationScope
 from toad.private_native_cursor import CursorStatus, HiddenCursorStatus
 from toad.client.resource_release import AsyncResourceRelease
-from toad.screens.queue import QueueInspection
 from toad.session_clock import NotStarted, SessionClock, StartedAt
 from toad.session_observation import (
     GoalObservation,
@@ -153,12 +185,10 @@ from toad.widgets.history_anchor import HistoryWindow
 from toad.client.history_changes import PinsMessageHeader
 from toad.client.reader_position import FragmentPosition
 from toad.widgets.input_delivery import InputDeliveryBar, InputDeliveryDetails
-from toad.widgets.markdown_note import MarkdownNote, StopReasonNote
 from toad.widgets.menu import Menu
-from toad.widgets.message_divider import AgentActivityDivider, StickyHeader
+from toad.widgets.message_divider import AgentActivityDivider, HeadedBody, StickyHeader
 from toad.client.history_reads import NothingToRead, PaintedRead
 from toad.widgets.native_history import NativeHistory
-from toad.widgets.note import ErrorNote, Note
 from toad.widgets.observed_thread_activity import ObservedThreadActivity
 from toad.widgets.prompt import Prompt
 from toad.widgets.session_details import OperationalSessionDetails, SessionDetails
@@ -168,11 +198,8 @@ from toad.widgets.terminal import Terminal
 from toad.shell import Shell
 from toad.shell_slot import NoShell, ShellSlot
 from toad.widgets.terminal_tool import TerminalTool
-from toad.widgets.throbber import AboveThrobber
 from toad.widgets.transcript_history import JumpToLatest, TranscriptHistory
-from toad.widgets.user_input import UserInput
 from toad.widgets.agent_response import AgentResponse
-from toad.widgets.agent_thought import AgentThought
 
 
 
@@ -182,6 +209,223 @@ from toad.session_titles import FirstPromptTitle
 from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
 
 from toad.answer import Ask
+from toad.commit_claims import (
+    CAPTURED_CLAIM,
+    CommitClaim,
+    SnapshotPresentation,
+    StartedInputClaim,
+    UserInputPresentation,
+)
+
+class MarkdownNote(RightPadding, ConversationBlock, LineMarkdown):
+    """A note in the conversation, drawn as prepared lines like any response."""
+
+
+class StopReasonNote(SidePadding, MarkdownNote):
+    """Why a turn stopped early, framed in the error colour."""
+
+    native_theme = (
+        NativeDeclaration.of(Styles.border, Keyword("wide"), Variable(ErrorColour.name)),
+    )
+
+
+class UserInput(UserInputPresentation, CategorizedBlockGroup):
+    @property
+    def message_category(self) -> type[MessageCategory]:
+        return UserCategory
+
+    def __init__(self, content: str, *, claim: CommitClaim = CAPTURED_CLAIM,
+                 headers: tuple[RouteHeader, ...] = (), clock: MessageClock = LiveMessageClock()) -> None:
+        super().__init__()
+        self.content = content
+        self.headers = headers
+        self.clock = clock
+        self.claim = claim
+
+    def compose(self) -> ComposeResult:
+        # The same Gap, Divider and Body blocks committed history draws for this message.
+        yield HeadedBody(self.content, headers=tuple(header.header for header in self.headers),
+                         clock=self.clock, bar=UserRole, body=MessageBody)
+
+    def get_clipboard_text(self) -> str:
+        return self.content
+
+
+class Note(RightPadding, SeparatedBlock, Static):
+
+    def get_clipboard_text(self) -> str:
+        return str(self.render())
+
+
+class ErrorNote(ChronologicalEntry, Note):
+    """A note reporting an error, framed in the error colour."""
+
+    native_theme = (
+        NativeDeclaration.of(Styles.border, Keyword("heavy"), Variable(ErrorColour.name)),
+    )
+
+
+class AgentThought(
+    FillWidth,
+    SettingVisibility,
+    CategorizedConversationBlock,
+    SnapshotPresentation,
+    LineMarkdown,
+    can_focus=True,
+    setting='agent.thoughts',
+):
+    """A live thought drawn from the same semantic rows as saved thinking."""
+
+
+    @property
+    def message_category(self) -> type[MessageCategory]:
+        return ThinkingCategory
+
+    def __init__(self, thought: str):
+        super().__init__(thought)
+
+    def line_blocks(self, text: str) -> tuple[LineBlock, ...]:
+        return AgentActivityPresentation.thinking(text)
+
+    @on(Click)
+    def on_click(self) -> None:
+        self.focus()
+
+    async def append_fragment(self, fragment: str) -> None:
+        self.append(fragment)
+
+    async def finish_stream(self) -> None:
+        pass
+
+    def get_block_menu(self) -> Iterable[MenuCommand]:
+        yield CopyThinkingCommand()
+
+
+class QueuePanel(SurfacePanel):
+    def apply_native_layout(self) -> None:
+        super().apply_native_layout()
+        self.styles.width = "85%"
+        self.styles.max_width = 110
+        self.styles.height = "75%"
+        self.styles.padding = (1, 2)
+
+
+class QueueError(AutoHeight, Static):
+    native_theme = (NativeDeclaration.of(Styles.color, Variable(ErrorColour.name)),)
+
+
+class QueueActions(AutoHorizontalGroup):
+    """Its look is its bases."""
+
+
+class QueueSendNow(ActingButton):
+    """Delivers the queued inputs now."""
+
+    async def act(self) -> None:
+        await self.query_ancestor(QueueInspection).send_now()
+
+
+class QueueClear(ActingButton):
+    """Discards the queued inputs."""
+
+    async def act(self) -> None:
+        await self.query_ancestor(QueueInspection).clear_queue()
+
+
+class QueueInspection(QueueInspectionOwner, SourceModal):
+    """Shows the selected conversation's queue and delivery status; `QueueInspectionOwner`
+    owns the reading and the actions, shared with Qt's `QtQueueInspection`."""
+
+    def __init__(self, submissions: ConversationSubmissions) -> None:
+        super().__init__()
+        self.inspect_submissions(submissions)
+
+    @property
+    def source_view(self):
+        return self.submissions.view
+
+    def compose(self) -> ComposeResult:
+        with QueuePanel():
+            yield Static(self.heading)
+            with VerticalScroll():
+                details = ToolContent()
+                details.update((self.details_block(),))
+                yield details
+            yield Static(self.unavailable_note)
+            yield QueueError("")
+            with QueueActions():
+                available = self.actions_available
+                yield QueueSendNow("Send now", disabled=not available)
+                yield QueueClear("Clear queued inputs", disabled=not available)
+                yield DismissButton("Close")
+
+    def show_queue_error(self, text: str) -> None:
+        self.query_one(QueueError).update(text)
+
+    def close_inspection(self) -> None:
+        self.dismiss()
+
+
+class ThrobberVisual(Visual):
+    """The activity sweep: a band of theme colours moving across one row.
+
+    `ui_theme.effects.ACTIVITY_SWEEP` says which colours and how fast; the
+    app's colours backend paints the frame the animation shows now.
+    """
+
+    def __init__(self, throbber: AboveThrobber) -> None:
+        self.throbber = throbber
+
+    def render_strips(
+        self, width: int, height: int | None, style: Style, options: RenderOptions
+    ) -> list[Strip]:
+        throbber = self.throbber
+        base = Strip([Segment("█" * width, style.rich_style)], cell_length=width)
+        frame = throbber.effect_frame(throbber.effect)
+        return [throbber.app.colours.paint_gradient(frame, base, edge=throbber.ink_edge)]
+
+    def get_optimal_width(self, rules: TextFormat, container_width: int) -> int:
+        return container_width
+
+    def get_height(self, rules: TextFormat, width: int) -> int:
+        return 1
+
+
+class AboveThrobber(ReadsBusy, SweepEffect, FullWidth, OneRow, AnimatedContent[Ribbon]):
+    """The bar above the status, in whole blocks."""
+
+    _paint_only_render = True
+    busy = reactive(False, layout=False)
+    ink_edge: ClassVar[type[BlockInk]] = FullInk
+
+    @cached_property
+    def _busy_visual(self) -> ThrobberVisual:
+        return ThrobberVisual(self)
+
+    @on(Mount)
+    def on_mount(self) -> None:
+        self.watch_busy(self.busy)
+
+    def watch_busy(self, busy: bool) -> None:
+        if busy and self.is_mounted:
+            if self.effect not in self.effects:
+                self.run_effect(self.effect)
+        else:
+            self.stop_effect(self.effect)
+        self.refresh()
+
+    def render(self) -> ThrobberVisual | str:
+        return self._busy_visual if self.busy else ""
+
+    def compute_busy(self) -> bool:
+        return self.read_busy()
+
+    def sync(self) -> None:
+        """Read the activity owner again, and let the reactive do the rest."""
+        # The read *is* the recompute; it is bound to a name only because a bare
+        # attribute read looks like a mistake and lints as one.
+        _recomputed = self.busy
+
 
 HELP_URL = "https://github.com/batrachianai/toad/discussions"
 
@@ -364,7 +608,6 @@ from toad.client.agent_schema import Command
 from toad.agent_surface import AttachedSurfaceBinding
 from toad.agent_turn_events import AgentTurnEvents
 from toad.catalog_actions import CatalogCommandAction
-from toad.commit_claims import StartedInputClaim
 from toad.screens.action_modal import ActionModal
 from toad.widget_actions import DeclaredWidgetActions, NativeMethodKeys
 from toad.widgets.plan import ConversationPlan

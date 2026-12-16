@@ -23,7 +23,6 @@ from toad.client.theme_tones import (
     ScrollbarTones,
     SidebarToggleToneColour,
 )
-from toad.hint_labels import FullKeyHintLabels, NextLetterHintLabels
 from toad.key_modes import Standard, VimInsert, VimNormal
 from toad.keymap import KeyInvocationId, Keymap
 from toad.markdown_links import LinkContext
@@ -45,6 +44,7 @@ from toad.qt.side_bar import QtSideBar, QtSideBarToggle
 from toad.qt.sidebar_panel import QtSidebarSearch
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.theme import offered_schemes
+from toad.settings_schema import FullKeyHintLabels, NextLetterHintLabels
 from toad.sidebar_layout import SidebarSurface, SidebarToggleFace
 from toad.sidebar_placement import ChannelsSidebarPlacement
 from toad.terminal_origin import TerminalOrigin

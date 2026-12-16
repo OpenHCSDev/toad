@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Iterator, Literal
+from typing import Iterable, Iterator, Literal, TypeVar
 from fractions import Fraction
 
 import rich.repr
@@ -13,9 +13,24 @@ from textual.visual import Visual, RenderOptions
 from textual.strip import Strip
 from textual.style import Style
 
-from toad._loop import loop_last
 
 
+
+
+T = TypeVar("T")
+
+
+def loop_last(values: Iterable[T]) -> Iterable[tuple[bool, T]]:
+    """Iterate and generate a tuple with a flag for last value."""
+    iter_values = iter(values)
+    try:
+        previous_value = next(iter_values)
+    except StopIteration:
+        return
+    for value in iter_values:
+        yield False, previous_value
+        previous_value = value
+    yield True, previous_value
 
 
 @rich.repr.auto

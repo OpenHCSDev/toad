@@ -10,7 +10,7 @@ from typing import ClassVar
 from agent_comms.messaging.channel_targets import ChannelSelection, CommandTarget, PersonalChannelTarget
 from agent_comms.messaging.channel_targets import ChannelTarget as CoreChannelTarget
 from agent_comms.messaging.channel_targets import ThreadTarget as CoreThreadTarget
-from agent_comms.messaging.display_references import ThreadNames
+from agent_comms.messaging.display_references import ThreadNames, ThreadReferenceReader
 from agent_comms.registry.agent_settings_wire import (
     AgentOnlySettingsScope,
     AgentSettingsScope,
@@ -23,7 +23,6 @@ from agent_comms.registry.thread_identity import ThreadIncarnation
 
 from metaclass_registry.declared_family import DeclaredFamily
 from toad.client.connection import Observing
-from toad.client.sidebar_thread_identity import SidebarThreadIdentity
 from toad.client.referenced_core import LIVE_REGISTRY_READ, PrefetchedRegistryRead, RegistryRead
 from toad.constants import ALL_COMMS_TARGET, WELCOME
 from toad.client.conversation import (
@@ -42,7 +41,25 @@ from toad.navigation_context import (
 from toad.sidebar_contracts import TargetRows
 from toad.target_commands import TargetContext
 from toad.work_preparation import PreparationRuntime
-from toad.thread_identity import NoThreadIdentity, SessionIdentity
+from toad.thread_identity import (
+    LocalThreadIdentity,
+    NoThreadIdentity,
+    SessionIdentity,
+    ThreadIdentity,
+)
+
+
+class SidebarThreadIdentity(ThreadReferenceReader[SessionIdentity]):
+    """A retired peer's old name must never address a replacement thread."""
+
+    def __init__(self, root):
+        self.root = root
+
+    def current(self, reference):
+        return ThreadIdentity(reference.incarnation, self.root)
+
+    def retired(self, reference):
+        return LocalThreadIdentity(f"{reference.name} (gone)")
 
 
 @dataclass(frozen=True)

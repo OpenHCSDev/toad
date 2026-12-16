@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import shlex
 from abc import abstractmethod
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar, Self
+from urllib.parse import urlencode
 
 from agent_comms.planning.command import Command
 from agent_comms.planning.goal_actions import (
@@ -21,7 +23,22 @@ from agent_comms.planning.goal_actions import (
 from metaclass_registry.declared_family import DeclaredFamily
 from toad.client.commands import AgentConversationCommands, CommandContext, CommandRefused, ConversationCommands, LocalCommand, ThreadConversationCommands, ThreadLocalCommand, TranscriptLocalCommand
 from toad.client.line_blocks import CommandRole, MutedRole, Span
-from toad.twitter import tweet_intent_url
+
+
+def tweet_intent_url(text: str, *, url: str, via: str, hashtags: Sequence[str]) -> str:
+    """A pre-filled Twitter/X tweet intent URL.
+
+    Args:
+        text: The pre-filled tweet text.
+        url: The URL appended to the tweet.
+        via: The username the tweet is attributed to.
+        hashtags: Hashtags to include (without '#').
+
+    Returns:
+        The full tweet intent URL.
+    """
+    params = {"text": text, "url": url, "hashtags": ",".join(hashtags), "via": via.lstrip("@")}
+    return f"https://twitter.com/intent/tweet?{urlencode(params)}"
 
 
 class CommandPresentation:

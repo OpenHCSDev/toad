@@ -22,16 +22,27 @@ from pathlib import Path
 from weakref import WeakSet
 
 from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.messaging.message_search_wire import MessageSearchHit
 from agent_comms.presentation import NoRevision, ReadState
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.agent_settings_wire import GlobalSettingsScope
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.transport.request import CoreAccess
+from toad.client.command_palette import (
+    CommandPaletteView,
+    PaletteItem,
+    run_palette_item,
+)
+from toad.client.input_attention import InputAttention
+from toad.client.message_search import MessageSearchView
 from toad.qt.bus_switcher import QtBusSwitcher
 from toad.qt.composer_editor import ComposerEditor
 from toad.qt.keymap_screen import QtKeymapScreen
 from toad.qt.page import Page, QtNonTranscriptWidget
 from toad.qt.metrics import UiGap, scaled_px
 from toad.no_worker import UnitFuture, UnitTask
+from toad.qt.presented_window import PresentedWindow
+from toad.qt.settings_forms import QtSettingsProperties
 from toad.qt.sidebar_panels import (
     ChannelActivitySidebar,
     QtSidebarBuses,
@@ -52,6 +63,8 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QPlainTextEdit,
+    QPushButton,
     QScrollArea,
     QScrollBar,
     QScroller,
@@ -73,10 +86,9 @@ from toad.qt.hints import QtHintOverlay
 from toad.qt.session_entry import QtSessionEntry
 from toad.qt.switch_toast import QtSwitchToast
 from toad.qt.mailbox_view import QtMailboxView
-from toad.qt.opening_view import QtOpeningSessionView
 from toad.qt.tap_flash import QtPushButton, QtTextButton
 from toad.sidebar_arrangement import CHANNELS_PANEL
-from ui_theme.scheme import ColourScheme, PrimaryColour
+from ui_theme.scheme import BackgroundColour, ColourScheme, PrimaryColour
 from ui_theme.wal import WalFile
 from pyqt_reactive.core.deferred_callback import DeferredCallback, RepeatingCallback
 from pyqt_reactive.services.ui_thread_dispatch import UiThreadDispatcher
@@ -96,7 +108,7 @@ from toad.submission_queue import NoQueueSource, QueueSource
 from toad.client.connection import CoreConnection, Observing
 from toad.client.transfers import CapturedSource, TransferHost
 from toad.client.host import BusOnAnotherRuntime, OperationKind, Severity
-from toad.client.pending import PendingWork
+from toad.client.pending import PendingWork, ThreadOpening
 from toad.client.conversation import ConversationKind
 from toad.client.conversation_capabilities import ConversationSource
 from toad.client.history import WireView
@@ -106,7 +118,7 @@ from toad.application_lifetime import ApplicationStart
 from toad.application_outcome import ApplicationOutcome, Closed, QtSucceeded
 from toad.client import platform as toad_platform
 from toad.client.platform import host
-from toad.client.line_blocks import MutedRole
+from toad.client.line_blocks import FailureRole, MutedRole
 from toad.qt.banner import Banner
 from toad.client.welcome import WelcomeLocation
 from toad.client.session_scope import NoSessionOrigin, SessionOrigin, SessionScope
@@ -125,11 +137,8 @@ from toad.qt.action_shortcuts import ActionKeys
 from toad.qt.application_state import settled_states
 from toad.qt.composer_strip import PeerThreadStrip
 from toad.qt.command_form import WindowCommandOrigin
-from toad.qt.command_palette import QtCommandPaletteDialog
 from toad.qt.composer import ChannelComposer, Composer, MessageComposer
 from toad.qt.conversation import QtNavigationConversation
-from toad.qt.message_search import QtMessageSearchDialog
-from toad.qt.settings_window import QtGlobalSettingsWindow
 from toad.qt.transcript_fragments import QtWireFragment
 from toad.client.menu_entry import MenuEntry, strip_menu_markup as _strip_menu_markup_shared
 from toad.qt.menu import QtMenu, platform_input
@@ -142,13 +151,11 @@ from toad.motion import animations_enabled
 from toad.qt.name_wave import QtSessionTabBar
 from toad.qt.sidebar_panel import QtPanelEntry, QtSidebarPanels, QtSidebarShell
 from toad.qt.view_settings import capability_widgets
-from toad.qt.attention import QtWindowAttention
 from toad.qt.theme import offered_schemes
 from toad.client.view_layout import LayoutFollower
-from toad.qt.paste_profile import QtProfilePastePanel
 from agent_comms.messaging.display_references import ProjectReferences
 from toad.markdown_links import LinkContext
-from toad.qt.float_layer import QtFloatLayer
+from toad.qt.float_layer import QtFloatLayer, QtPendingIndicator
 from toad.qt.lines import QtLineRenderer
 from toad.qt.goal import QtGoalBar
 from toad.qt.placement import QtViewActions, ThreadSettingsPane
@@ -164,9 +171,317 @@ from toad.sidebar_placement import (
 from toad.work_preparation import PreparationRuntime
 from PySide6.QtWidgets import QLayout
 from collections.abc import Mapping
-from toad.qt.qt_types import hbox, single_shot_timer, vbox
+from toad.qt.qt_types import (
+    as_qwidget,
+    hbox,
+    populate_list_widget,
+    single_shot_timer,
+    vbox,
+    wrapped_label,
+)
 
 
+
+
+class QtWindowAttention(InputAttention):
+    """The window title names the open tab, led by the app's icon, or by a blinking pointer
+    while input is required and `notifications.blink_title` allows it."""
+
+    def __init__(self, app) -> None:
+        super().__init__(app)
+        self.deliveries: set[UnitTask] = set()
+
+    def deliver(self, send: Callable[[], None]) -> None:
+        """On the client's preparation thread; a failed delivery reaches the loop's handler."""
+        task = asyncio.ensure_future(self.app.preparation.run_thread(send))
+        self.deliveries.add(task)
+        task.add_done_callback(self.delivered)
+
+    def delivered(self, task: UnitTask) -> None:
+        self.deliveries.discard(task)
+        task.result()
+
+    def publish_title(self, icon: str) -> None:
+        tabs = self.app.tabs
+        tab = tabs.tabText(tabs.currentIndex()) if tabs.count() else ""
+        title = f"{self.title} — {tab}" if tab else self.title
+        self.app.setWindowTitle(f"{icon} {title}")
+
+
+class QtProfilePastePanel(QFrame):
+    """A labelled multi-line text input with submit and cancel buttons. `open_for(submit)`
+    binds the submit callback and reveals the panel; `hide()` is inherited. The panel
+    clears its text on each open so a prior paste is not accidentally reused."""
+
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        *,
+        renderer: QtLineRenderer,
+    ) -> None:
+        super().__init__(parent)
+        self._submit: Callable[[str], object] | None = None
+        renderer.bind_inline_dock(self, "toad-profile-paste")
+        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
+        self._prompt = wrapped_label(
+            "Paste the profile JSON the bus owner handed over "
+            "(agent-comms-connector grant-ui output)",
+            self,
+        )
+        layout.addWidget(self._prompt)
+        self._editor = QPlainTextEdit(self)
+        self._editor.setPlaceholderText("{...profile JSON...}")
+        self._editor.setMinimumHeight(140)
+        layout.addWidget(self._editor, 1)
+        buttons = hbox(spacing=UiGap.frame)
+        cancel = QtPushButton("Cancel", self)
+        cancel.clicked.connect(self._cancel)
+        buttons.addWidget(cancel)
+        buttons.addStretch(1)
+        submit = QtPushButton("Hold profile", self)
+        submit.setDefault(True)
+        submit.clicked.connect(self._fire)
+        buttons.addWidget(submit)
+        layout.addLayout(buttons)
+
+    def open_for(self, submit: Callable[[str], object]) -> None:
+        """Reveal the panel and bind the callback a submit will invoke with the pasted
+        text. A previous session's text is cleared so the panel always opens empty."""
+        self._submit = submit
+        self._editor.clear()
+        self.show()
+        self._editor.setFocus()
+
+    def _cancel(self) -> None:
+        self._submit = None
+        self.hide()
+
+    def _fire(self) -> None:
+        submit, self._submit = self._submit, None
+        self.hide()
+        if submit is not None:
+            submit(self._editor.toPlainText())
+
+
+class QtCommandPaletteDialog(PresentedWindow, CommandPaletteView):
+    """Searchable fuzzy command palette (actions + quick thread/channel jumps) for Qt."""
+
+    _ITEM_ROLE = Qt.ItemDataRole.UserRole
+
+    def __init__(self, app, parent: QWidget | None = None) -> None:
+        qt_parent = parent if parent is not None else as_qwidget(app)
+        super().__init__(qt_parent)
+        self._app = app
+        self._state = self.create_palette_state()
+        self._all_items: tuple[PaletteItem, ...] = self._state.entries(app)
+        self.setWindowTitle("Command palette")
+        self.resize(560, 440)
+
+        _, self.search_input, self.results, footer = self.build_filter_list(
+            placeholder="Type a command, @thread, or #channel…",
+            footer_text="↑↓ navigate · Enter run · Esc close",
+        )
+        assert footer is not None
+        self.hint_label = footer
+        self.search_input.textChanged.connect(self._refilter)
+        self.search_input.returnPressed.connect(self._activate_current)
+        self.results.itemActivated.connect(lambda _item: self._activate_current())
+
+        self._refilter("")
+        self.search_input.setFocus()
+
+    def _refilter(self, query: str) -> None:
+        matched = self._state.filter(query, self._all_items)
+        populate_list_widget(
+            self.results,
+            (
+                (
+                    f"{f'[{entry.category}] ' if entry.category != 'Action' else ''}"
+                    f"{entry.label}"
+                    f"{f'   ({entry.key_display})' if entry.key_display else ''}",
+                    entry,
+                    entry.description,
+                )
+                for entry in matched
+            ),
+            role=int(self._ITEM_ROLE),
+        )
+
+    def _activate_current(self) -> None:
+        current = self.results.currentItem()
+        if current is None:
+            return
+        entry: PaletteItem = current.data(self._ITEM_ROLE)
+        self.accept()
+        run_palette_item(entry, schedule=asyncio.ensure_future)
+
+
+class QtMessageSearchDialog(PresentedWindow, MessageSearchView):
+    """Modal full-text search across bus messages for Qt."""
+
+    _HIT_ROLE = Qt.ItemDataRole.UserRole
+
+    def __init__(self, app, parent: QWidget | None = None) -> None:
+        qt_parent = parent if parent is not None else as_qwidget(app)
+        super().__init__(qt_parent)
+        self._app = app
+        self._tasks: set[asyncio.Task] = set()
+        self.init_message_search("#any")
+        self.setWindowTitle("Search messages")
+        self.resize(620, 460)
+
+        self.search_button = QPushButton("Search", self)
+        self.search_button.clicked.connect(self._run_search)
+        _, self.query_input, self.results, footer = self.build_filter_list(
+            placeholder=self.SEARCH_PLACEHOLDER,
+            footer_text=self.SEARCH_IDLE_STATUS,
+            header_extra=self.search_button,
+        )
+        assert footer is not None
+        self.status_label = footer
+        self.query_input.returnPressed.connect(self._run_search)
+        self.results.itemActivated.connect(lambda _item: self._open_selected())
+
+        self.query_input.setFocus()
+
+    def _run_search(self) -> None:
+        task = asyncio.ensure_future(
+            self.execute_search(
+                self.query_input.text(),
+                lambda: self.active_core(self._app),
+                self._app.preparation.run_thread,
+            )
+        )
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    def _open_selected(self) -> None:
+        item = self.results.currentItem()
+        if item is None:
+            return
+        hit: MessageSearchHit = item.data(self._HIT_ROLE)
+        self.accept()
+        self.invoke_hit_navigation(self._app, hit, schedule=asyncio.ensure_future)
+
+    def apply_search_results(
+        self,
+        rows: tuple[tuple[MessageSearchHit, str], ...],
+        summary: str,
+    ) -> None:
+        populate_list_widget(
+            self.results,
+            (
+                (label, hit, f"#{hit.seq} · {hit.sender} → {hit.target} · {hit.timestamp}")
+                for hit, label in rows
+            ),
+            role=int(self._HIT_ROLE),
+        )
+        self.status_label.setText(summary)
+
+    def present_search_error(self, message: str) -> None:
+        self.status_label.setText(message)
+
+
+class QtGlobalSettingsWindow(PresentedWindow, metaclass=PyQtWidgetMeta):
+    """App-level Global Settings dialog bound to ``GlobalSettingsScope()``."""
+
+    def __init__(self, app) -> None:
+        super().__init__(app)
+        self.app = app
+        self.setWindowTitle("Global Settings")
+
+        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
+
+        self.settings_panel = QtSettingsProperties(
+            app,
+            None,
+            app.renderer,
+            self,
+            scope=GlobalSettingsScope(),
+        )
+        layout.addWidget(self.settings_panel, 1)
+
+        footer = QHBoxLayout()
+        footer.addStretch(1)
+        close = QtPushButton("Close", self)
+        close.clicked.connect(self.accept)
+        footer.addWidget(close)
+        layout.addLayout(footer)
+
+        self.resize(640, 720)
+
+    def done(self, result: int) -> None:  # type: ignore[override]
+        if self.settings_panel.settings_panel_alive():
+            self.settings_panel.release_page()
+            self.app.saved_settings.save_sync()
+        super().done(result)
+
+
+class QtOpeningSessionView(SessionScope, QtNonTranscriptWidget):
+    """The Qt placeholder a `ThreadOpening` mounts while async navigation runs.
+
+    `session_navigation.new(identity, lambda: view, ...)` accepts any `SessionScope`
+    factory; this view carries just enough state (`.id`, `.opening_failed`) for the
+    `ThreadOpening` flow to drive it before `prepared.bind(view)` replaces the content.
+    """
+
+    def __init__(self, title: str, renderer: QtLineRenderer, clock: AnimationClock) -> None:
+        super().__init__()
+        self._renderer = renderer
+        self.setWindowFlags(Qt.WindowType.Widget)
+        self.setObjectName("opening-session")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.id = ""  # workspace_sessions.prepare assigns the real mode name on mount
+        self._title = title
+        self._error: Exception | None = None
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(UiGap.page, UiGap.page, UiGap.page, UiGap.page)
+        # Textual's opening screen shows `ThreadLoading` swept in the theme's colours; Qt
+        # shows the same words with Toad's activity sweep, once the shared delay passes so
+        # a fast open never flashes it.
+        self.pending = QtPendingIndicator(renderer, clock, self)
+        self._label = QLabel(self)
+        self._label.setObjectName("opening-error")
+        self._label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._label.setWordWrap(True)
+        self._label.hide()
+        layout.addStretch(1)
+        layout.addWidget(self.pending)
+        layout.addWidget(self._label)
+        layout.addStretch(1)
+        renderer.themed(self, self._paint_theme)
+        QTimer.singleShot(int(self.pending.pending_delay * 1000), self, self.show_waiting)
+
+    def _paint_theme(self) -> None:
+        bg = self._renderer.theme(BackgroundColour)
+        err = self._renderer.colour(FailureRole)
+        self._renderer.apply_sheet(
+            self,
+            f"#opening-session {{ background: {bg}; }}"
+            f"#opening-error {{ color: {err}; background: transparent; }}",
+        )
+
+    def show_waiting(self) -> None:
+        if self._error is None:
+            self.pending.show_pending(ThreadOpening)
+
+    def opening_failed(self, error: Exception) -> None:
+        """Called by `ThreadOpening.run` on a failed navigation; repaint the label
+        so the user sees the reason without the row silently doing nothing."""
+        self._error = error
+        self.pending.clear_pending(ThreadOpening)
+        self._label.setText(f"Opening {self._title} failed:\n{error}")
+        self._label.show()
+
+    # SessionScope lifecycle methods raise NotImplementedError by default. The opening
+    # view holds no Core subscriptions, no presentation and no wire binding — it's a
+    # pure placeholder until `prepared.bind(view)` swaps the real view in. Overriding
+    # these as no-ops lets `session_navigation.close_views` / `.detach_all` tear the
+    # opening view down cleanly without having to guard every call site.
+
+    def belongs_to_wire(self, root) -> bool:
+        """Opening view is wire-agnostic until it's replaced by the bound view."""
+        return False
 
 
 @dataclass(frozen=True)

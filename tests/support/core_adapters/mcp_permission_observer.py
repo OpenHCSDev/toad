@@ -24,12 +24,12 @@ from mcp_turn_boundaries import AGENT_DATA, Relay, exercise_boundaries, notes
 from textual.pilot import Pilot
 
 from toad.acp.agent import Agent
+from toad.agent_surface import ACPToolCallContent
 from toad.client.agent_schema import AgentDefinition
 from toad.app import ToadApp
 from toad.client.local_connection import LocalCoreConnection
 from toad.launch_binding import AgentAttached, NoAgent
 from toad.screens.main import MainScreen
-from toad.widgets.acp_content import ACPToolCallContent
 from toad.widgets.conversation import Conversation
 from toad.widgets.question import Question
 from toad.widgets.tool_content import ToolContent

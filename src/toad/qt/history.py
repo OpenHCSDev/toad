@@ -35,7 +35,19 @@ from PySide6.QtGui import (
     QTextDocument,
 )
 from PySide6.QtWidgets import QApplication, QScroller, QScrollerProperties, QWidget
+from agent_comms.messaging.surface_provider import CommsSurfaceProvider
+from agent_comms.team.team_hud import TeamBoardCut
+from agent_comms.ui_model.surface_providers.run_output import RunOutputProvider
+from agent_comms.ui_model.surface_providers.team_board import TeamBoardProvider
+from agent_comms.ui_model.team_board_surface import TeamBoardCutSurface
+from metaclass_registry.mro_dispatch import handles
+from rich.style import Style
 from toad.client.fragment_parts import FragmentCollapse, Shown
+from toad.client.message_surfaces import (
+    MessageRunOutputReader,
+    MessageSurfaceReader,
+    MessageTeamBoardReader,
+)
 from toad.client.paging_window import (
     PagingWindow,
 )
@@ -45,10 +57,11 @@ from toad.client.reader_travel import (
     OffScreenRunway,
     Runway,
 )
+from toad.core.projection import MroProjection
+from toad.qt.core_events import QtCoreObserver
 from toad.qt.history_adapter import QtConversationHistory, QtPage
 from toad.qt.history_delegate import HistoryRowDelegate
-from toad.qt.message_surfaces import QtMessageDocument
-from toad.qt.surface_document import QtSurfaceObject
+from toad.qt.surface_document import QtSurfaceDocument, QtSurfaceObject
 from toad.qt.history_overlays import (
     QT_LINK_PREVIEW,
     QtJumpBar,
@@ -69,7 +82,7 @@ from toad.qt.tap_highlight import (
 )
 from toad.qt.virtual_scroll import VirtualRowCanvas
 from toad.arrivals import PagedArrivalReader
-from toad.client.view_settings import SettingsReading
+from toad.client.view_settings import SettingsReading, ViewSettingsOwner
 from toad.client.view_layout import SurfaceViewFollower
 from toad.qt.finger_press import FingerPress, Press
 from toad.client.fragments import HistoryFragment
@@ -97,6 +110,60 @@ from toad.view_actions import ShowsLatestJumpBar
 from toad.heap import HEAP
 from toad.qt.qt_types import single_shot_timer
 from ui_theme.scheme import BackgroundColour
+
+
+class QtInlineSurfaceObject(MessageSurfaceReader, QtSurfaceObject):
+    """A scoped reader rendered by the native document."""
+
+
+class QtTeamBoardObject(MessageTeamBoardReader, QtCoreObserver, QtInlineSurfaceObject):
+    """Follow the selected board through Qt's native event delivery."""
+
+
+class QtRunOutputObject(MessageRunOutputReader, QtInlineSurfaceObject):
+    """Render the shared output reader in the native document."""
+
+
+class QtMessageDocument(QtSurfaceDocument, MroProjection[QtSurfaceObject]):
+    """The history's document opens typed providers through its actual client."""
+
+    def __init__(self, scope: ViewSettingsOwner, renderer: QtLineRenderer) -> None:
+        super().__init__()
+        self.scope = scope
+        self.renderer = renderer
+
+    def append_provider(self, provider: CommsSurfaceProvider) -> QtSurfaceObject:
+        return self.project_value(provider)
+
+    @property
+    def surface_width(self) -> int:
+        metrics = self.font_metrics()
+        return max(1, int((self.textWidth() - 2 * self.documentMargin()) /
+                          max(1, metrics.horizontalAdvance("0"))))
+
+    @property
+    def surface_padding(self) -> Style:
+        return Style(bgcolor=BackgroundColour.rgb(self.renderer.scheme).hex)
+
+    @handles(RunOutputProvider)
+    def run_output(self, provider: RunOutputProvider) -> QtSurfaceObject:
+        surface = provider.open(
+            self.scope.app.project_dir, width=self.surface_width, padding_style=self.surface_padding,
+        )
+        return self.append_surface(
+            surface, self.renderer,
+            reader_factory=partial(QtRunOutputObject, scope=self.scope, provider=provider),
+        )
+
+    @handles(TeamBoardProvider)
+    def team_board(self, provider: TeamBoardProvider) -> QtSurfaceObject:
+        surface = TeamBoardCutSurface(
+            TeamBoardCut(), width=self.surface_width, padding_style=self.surface_padding,
+        )
+        return self.append_rich_surface(
+            surface, self.renderer,
+            reader_factory=partial(QtTeamBoardObject, scope=self.scope, provider=provider),
+        )
 
 
 class QtHistoryWindow(

@@ -1,4 +1,5 @@
 """Textual-facing: a plan sent by an ACP agent is drawn as one Plan widget in the conversation and in the sidebar (status markers, completion strike-through animation, reset, return), and malformed plan updates are rejected with a visible note."""
+from toad.widgets.conversation import Note
 from toad.widgets.side_bar import ThreadSidebar
 from toad.launch_binding import AgentAttached
 
@@ -15,7 +16,6 @@ from support.agents import peer
 from support.textual_steps import painted_text, viewport_text
 from toad.plan import CompletedPlanStatus, PlanStatus
 from toad.screens.main import MainScreen
-from toad.widgets.note import Note
 from toad.widgets.plan import Plan
 from toad.widgets.plan import Complete, PlanText
 from support.ui import saved_tab

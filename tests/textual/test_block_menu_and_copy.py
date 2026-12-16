@@ -16,7 +16,7 @@ from textual.widgets import Static
 from toad.link_click import OpenLineLink
 from toad.block_content import BlockContent
 from toad.block_navigation import ConversationBlock
-from toad.widgets.conversation import FocusPromptAction
+from toad.widgets.conversation import FocusPromptAction, UserInput
 from toad.conversation_actions import SelectBlockAction
 
 from dataclasses import dataclass
@@ -24,7 +24,6 @@ from dataclasses import dataclass
 from toad.menus import KeyedMenuCommand
 from toad.widgets.menu import Menu
 from toad.widgets.tool_call import ToolCall
-from toad.widgets.user_input import UserInput
 from toad.acp.status import ToolCallStatus
 from acp.schema import ToolCall as SDKToolCall
 from toad.prompt.extract import extract_paths_from_prompt

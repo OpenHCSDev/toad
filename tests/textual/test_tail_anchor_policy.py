@@ -7,8 +7,8 @@ from unittest.mock import patch
 
 from textual._compositor import ChopsUpdate, LayoutUpdate
 
+from toad.widgets.conversation import Note
 from toad.widgets.history_anchor import NO_HISTORY_CHANGE, HistoryWindow
-from toad.widgets.note import Note
 
 
 def watch_marker_rows(app, window, marker):

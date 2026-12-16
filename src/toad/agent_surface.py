@@ -5,6 +5,8 @@ from functools import partial
 
 from live_surfaces.terminal.ansi import TerminalState
 from metaclass_registry.mro_dispatch import handles
+from textual import containers
+from textual.app import ComposeResult
 from textual.message import Message
 from textual.widget import Widget
 
@@ -22,13 +24,29 @@ from toad.screens.permissions import PermissionReview
 from toad.shell_output import ShellCommandOutput, ShellOutput, ShellTerminalOutput
 from toad.surface_binding import ViewSurfaceBinding
 from toad.terminal_execution import TerminalExecution
-from toad.tool_output import ToolOutput, decode_content
-from toad.widgets.acp_content import ACPToolCallContent
+from toad.tool_output import ToolOutput, ToolOutputPart, decode_content
 from toad.widgets.outgoing_message import OutgoingMessage
 from toad.widgets.shell_result import ShellResult
 from toad.widgets.shell_terminal import ShellTerminal
 from toad.widgets.terminal_tool import TerminalTool
 from toad.widgets.tool_call import ToolCall
+from toad.widgets.tool_content import ToolContent
+
+
+class ACPToolCallContent(containers.VerticalGroup):
+
+    def __init__(
+        self,
+        content: tuple[ToolOutputPart, ...],
+    ) -> None:
+        self.parts = content
+        super().__init__()
+
+    def compose(self) -> ComposeResult:
+
+        content = ToolContent()
+        content.update(tuple(block for part in self.parts for block in part.line_blocks))
+        yield content
 
 
 class AttachedSurfaceBinding(ViewSurfaceBinding):
