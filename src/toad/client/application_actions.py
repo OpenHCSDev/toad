@@ -94,10 +94,6 @@ class KeyFamilyMeta(FamilyMeta, KeyDeclarationType):
         return KeyFamilyMeta._saved_by_identity.get(identity)
 
     @staticmethod
-    def saved_member(name: str) -> type | None:
-        return KeyFamilyMeta._saved.get(name)
-
-    @staticmethod
     def saved_members() -> tuple[type, ...]:
         return tuple(KeyFamilyMeta._saved.values())
 
@@ -628,10 +624,6 @@ class OpenCheckoutAction(OpenInMenu, ApplicationAction, declared_name=None):
         del app
         return host.has_desktop_tools
 
-    @abstractmethod
-    def resolve_command(self, target: Path) -> tuple[list[str], Path | None, str]:
-        """Return ``(argv, cwd, info_notice)`` for launching on ``target``."""
-
     async def apply(self, app) -> None:
         try:
             target = Path(app.active_checkout_path()).expanduser().resolve()
@@ -652,43 +644,65 @@ class OpenCheckoutAction(OpenInMenu, ApplicationAction, declared_name=None):
             return
         app.show_info(notice, self.title or "Open in")
 
+    env_vars: ClassVar[tuple[str, ...]] = ()
+
+    def launcher_fallbacks(self) -> tuple[str, ...]:
+        raise NotImplementedError
+
+    def missing_launcher_message(self) -> str:
+        raise NotImplementedError
+
+    def command_argv(self, argv: list[str], target: Path) -> list[str]:
+        return [*argv, str(target)]
+
+    def command_cwd(self, target: Path) -> Path | None:
+        return target
+
+    def opened_notice(self, target: Path, argv: list[str]) -> str:
+        return f"Opened {target} in {Path(argv[0]).name}"
+
+    def resolve_command(self, target: Path) -> tuple[list[str], Path | None, str]:
+        candidates = [raw for var in self.env_vars if (raw := (os.environ.get(var) or "").strip())]
+        candidates.extend(self.launcher_fallbacks())
+        for candidate in candidates:
+            parts = shlex.split(candidate)
+            if parts and (found := shutil.which(parts[0])):
+                argv = [found, *parts[1:]]
+                return self.command_argv(argv, target), self.command_cwd(target), self.opened_notice(target, argv)
+        raise FileNotFoundError(self.missing_launcher_message())
+
 
 class OpenInTerminalAction(OpenCheckoutAction):
     """Open a terminal in the active checkout or worktree."""
 
     title = "Terminal"
+    env_vars = ("TERMINAL",)
 
-    def resolve_command(self, target: Path) -> tuple[list[str], Path | None, str]:
-        raw = os.environ.get("TERMINAL") or ""
-        candidates = [raw] if raw.strip() else []
-        candidates.extend(
-            ("ghostty", "kitty", "alacritty", "wezterm", "st", "x-terminal-emulator", "xterm")
-        )
-        for candidate in candidates:
-            parts = shlex.split(candidate)
-            if not parts:
-                continue
-            if found := shutil.which(parts[0]):
-                return [found, *parts[1:]], target, f"Opened terminal in {target}"
-        raise FileNotFoundError("No terminal emulator found (set $TERMINAL).")
+    def command_argv(self, argv: list[str], target: Path) -> list[str]:
+        del target
+        return argv
+
+    def launcher_fallbacks(self) -> tuple[str, ...]:
+        return ("ghostty", "kitty", "alacritty", "wezterm", "st", "x-terminal-emulator", "xterm")
+
+    def missing_launcher_message(self) -> str:
+        return "No terminal emulator found (set $TERMINAL)."
+
+    def opened_notice(self, target: Path, argv: list[str]) -> str:
+        return f"Opened terminal in {target}"
 
 
 class OpenInEditorAction(OpenCheckoutAction):
     """Open the active checkout or worktree in $VISUAL / $EDITOR."""
 
     title = "Editor"
+    env_vars = ("VISUAL", "EDITOR")
 
-    def resolve_command(self, target: Path) -> tuple[list[str], Path | None, str]:
-        raw = os.environ.get("VISUAL") or os.environ.get("EDITOR") or ""
-        argv = shlex.split(raw) if raw.strip() else []
-        if not argv:
-            for candidate in ("code", "cursor", "zed", host.file_manager_opener):
-                if found := shutil.which(candidate):
-                    argv = [found]
-                    break
-        if not argv:
-            raise FileNotFoundError("Set $VISUAL or $EDITOR to open checkouts in an editor.")
-        return [*argv, str(target)], target, f"Opened {target} in {Path(argv[0]).name}"
+    def launcher_fallbacks(self) -> tuple[str, ...]:
+        return ("code", "cursor", "zed", host.file_manager_opener)
+
+    def missing_launcher_message(self) -> str:
+        return "Set $VISUAL or $EDITOR to open checkouts in an editor."
 
 
 class OpenInFilesAction(OpenCheckoutAction):
@@ -696,12 +710,18 @@ class OpenInFilesAction(OpenCheckoutAction):
 
     title = "File manager"
 
-    def resolve_command(self, target: Path) -> tuple[list[str], Path | None, str]:
-        opener = host.file_manager_opener
-        exe = shutil.which(opener)
-        if exe is None:
-            raise FileNotFoundError(f"No file manager launcher found ({opener})")
-        return [exe, str(target)], None, f"Opened {target} in file manager"
+    def command_cwd(self, target: Path) -> Path | None:
+        del target
+        return None
+
+    def launcher_fallbacks(self) -> tuple[str, ...]:
+        return (host.file_manager_opener,)
+
+    def missing_launcher_message(self) -> str:
+        return f"No file manager launcher found ({host.file_manager_opener})"
+
+    def opened_notice(self, target: Path, argv: list[str]) -> str:
+        return f"Opened {target} in file manager"
 
 
 class SettingsAction(ApplicationMenuWindowAction):

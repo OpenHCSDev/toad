@@ -301,11 +301,9 @@ class QtGoalHistory(QtDismissibleWindow):
 
     def __init__(self, bar: QtGoalBar, page: GoalHistoryPage) -> None:
         super().__init__(bar.window())
-        self.setWindowTitle("Goal history")
         self.resize(580, 480)
         renderer = bar.app.renderer
-        scroll = QtScrolledPage(self)
-        scroll.column.setSpacing(UiGap.tight)
+        scroll = self.build_scrolled_close_page("Goal history")
         heading = WrappedText("Revision history")
         heading.setStyleSheet("font-weight: bold;")
         scroll.column.addWidget(heading)
@@ -325,11 +323,6 @@ class QtGoalHistory(QtDismissibleWindow):
                 renderer.bind_role_color(fail_label, FailureRole)
                 scroll.column.addWidget(fail_label)
         scroll.column.addStretch(1)
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, parent=self)
-        buttons.rejected.connect(self.reject)
-        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
-        layout.addWidget(scroll, 1)
-        layout.addWidget(buttons)
 
 
 class QtGoalEdit(GoalEditorMentions, SettingsReading, DraftComposerHost, QtObservedDialog,

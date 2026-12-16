@@ -74,7 +74,9 @@ from toad.widgets import tool_call  # noqa: F401 - register widget classes
 from toad.widgets.comms_transfer import TransferDialog, WireExportProgressView
 from toad.work_preparation import BoundedSlotRunner, PreparationRuntime
 from toad.workspace_chrome import WorkspaceChrome
-from toad.workspace_sessions import WorkspaceHost, WorkspaceSessions
+from toad.comms_host import CommsHost
+from toad.client.connection import Observing
+from toad.workspace_sessions import WorkspaceSessions
 
 RenderResultT = TypeVar("RenderResultT")
 
@@ -85,7 +87,7 @@ class ToadLoadingIndicator(TransparentBackground, LoadingIndicator):
     """Loading shows over the widget it replaces without a tinted backdrop."""
 
 
-class ToadApp(DeclaredWidgetActions, WorkspaceHost, ClientApplication, TransferHost, actions=(ApplicationAction,), inherit_bindings=False):
+class ToadApp(DeclaredWidgetActions, CommsHost[Observing], ClientApplication, TransferHost, actions=(ApplicationAction,), inherit_bindings=False):
     """The top level app."""
 
     COMMANDS = {ApplicationCommands}

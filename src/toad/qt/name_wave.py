@@ -773,13 +773,6 @@ class QtSessionTabBar(QtWaveHintView, QtWaveBandCache, TearOffTabBar, metaclass=
             return title_rect, text
         return QRect(), ""
 
-    def shown_title(self, index: int) -> tuple[QStyleOptionTab, QRect, str]:
-        """A tab's style option, the rectangle its title draws in, and its title."""
-        option = QStyleOptionTab()
-        self.initStyleOption(option, index)
-        rect, text = self._cached_title(index)
-        return option, rect, text
-
     def _rebuild_marquee_targets(self) -> list[MarqueeTarget]:
         targets: list[MarqueeTarget] = []
         active_keys: set[object] = set()

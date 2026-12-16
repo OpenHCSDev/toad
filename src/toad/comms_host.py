@@ -15,17 +15,30 @@ from formbridge.operations import OperationKind
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.projects.checkouts import Checkout
 
-from toad.application_outcome import ApplicationOutcome
 from toad.client.bus_selection import BusPickerHost
 from toad.client.host import NavigatingHost
 from toad.core.link_context_changed import CoreEventStream
 from toad.core_event_carrier import CoreEventReceiver
-from toad.textual_colours import ThemedApp
 from toad.work_preparation import PreparationRuntime
 from textual.timer import Timer
+from textual.app import App
+from toad.client.application_settings import ApplicationSettings
+from rich.console import RenderableType
+from toad.preferences import SavedSettings
+from textual.screen import Screen
+from toad.settings_scope import SettingsScope
+from toad.textual_colours import PaletteState, TextualColours, _ThemedAppMeta
 
 
-class CommsHost[Source](CoreEventReceiver, BusPickerHost, ThemedApp[ApplicationOutcome], NavigatingHost[Source]):
+class CommsHost[Source](
+    CoreEventReceiver,
+    BusPickerHost,
+    ApplicationSettings,
+    SettingsScope,
+    App,
+    NavigatingHost[Source],
+    metaclass=_ThemedAppMeta,
+):
     """A themed native app publishes Core events and owns its observation resources.
 
     The shared host contract comes last in the bases, so Textual's own
@@ -90,3 +103,38 @@ class CommsHost[Source](CoreEventReceiver, BusPickerHost, ThemedApp[ApplicationO
 
     def end_application(self) -> None:
         self.exit()
+
+    colours: TextualColours
+
+    saved_settings: SavedSettings
+
+    def __init__(self) -> None:
+        # Line styles read the diff settings, so a themed app holds settings before its colours.
+        self.saved_settings = self.open_settings()
+        # Textual asks for the colour system and the palette while it builds the app.
+        self.colours = TextualColours(self)  # type: ignore[arg-type]
+        super().__init__()
+        self.colours.register_catalog()
+
+    def open_settings(self) -> SavedSettings:
+        """Settings held by this app alone; ClientApplication opens the settings file instead."""
+        return SavedSettings()
+
+    def _display(self, screen: Screen, renderable: RenderableType | None) -> None:
+        super()._display(screen, renderable)
+        self.colours.clock.refresh()
+
+    def watch_app_focus(self, focused: bool) -> None:
+        self.colours.clock.refresh()
+
+    def get_color_system(self) -> str:
+        return self.colours.depth.name
+
+    def get_css_variables(self) -> dict[str, str]:
+        variables = super().get_css_variables()  # type: ignore[misc]
+        self.colours.variables_changed(variables, self.color_system)
+        return self.colours.variables
+
+    @property
+    def ansi_theme(self) -> PaletteState:
+        return self.colours.terminal_theme(self.theme)  # type: ignore[attr-defined]

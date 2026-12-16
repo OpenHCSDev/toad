@@ -6,12 +6,10 @@ widgets, painting and event wiring on top of these parents and formbridge's.
 
 from __future__ import annotations
 
-import json
 from abc import abstractmethod
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 from typing import ClassVar
 
-from agent_comms.nominal.field_codec import FieldCodec
 from toad.sourced_state import ObjectSettingField
 
 from formbridge.forms.declared_fields import DeclaredField, DeclaredViews
@@ -101,18 +99,6 @@ class FieldViews(FollowedFieldView, DeclaredViews):
     @classmethod
     def admits(cls, field: DeclaredField) -> bool:
         return True
-
-    @classmethod
-    def from_field(cls, field: DeclaredField):
-        """The field provider supplies the declaration used to select its presentation."""
-        from formbridge.forms.parameter_info_types import ParameterInfo
-
-        declaration = field.declaration
-        parameter = ParameterInfo.create(
-            name=declaration.name, param_type=field.annotation,
-            current_value=None, default_value=declaration.default_value,
-            description=declaration.description, is_required=declaration.is_required)
-        return cls.showing(type(parameter).__mro__)(field)
 
     @classmethod
     def of(cls, state: ObjectState, parent: str = "") -> list:

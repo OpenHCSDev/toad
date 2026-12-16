@@ -91,7 +91,7 @@ class ShapedTextToolOutputPart(TextToolOutputPart):
         # heuristic, and new cases never add a second consumer inventory.
         candidates = [member for member in cls.members_with(SpecificTextToolOutputPart)
                       if member.accepts(text)] or [
-                          member for member in cls.members_with(LiteralTextToolOutputPart)
+                          member for member in cls.members_with(PlainTextToolOutputPart)
                           if member.accepts(text)
                       ]
         if len(candidates) != 1:
@@ -103,11 +103,9 @@ class SpecificTextToolOutputPart(ShapedTextToolOutputPart):
     """An ANSI/Markdown interpretation takes precedence."""
 
 
-class LiteralTextToolOutputPart(ShapedTextToolOutputPart):
-    """The remaining text is literal; member order is never priority."""
 
 
-class PlainTextToolOutputPart(LiteralTextToolOutputPart):
+class PlainTextToolOutputPart(ShapedTextToolOutputPart):
     @classmethod
     def accepts(cls, text: str) -> bool:
         return True

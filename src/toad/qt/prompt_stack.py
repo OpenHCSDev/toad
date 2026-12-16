@@ -12,11 +12,9 @@ from __future__ import annotations
 from agent_comms.ui_model.delivery import DeliveryView
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDialogButtonBox,
     QHBoxLayout,
     QLabel,
     QSizePolicy,
-    QVBoxLayout,
     QWidget,
 )
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
@@ -37,7 +35,6 @@ from toad.key_modes import Standard
 from toad.qt.lines import QtLineRenderer
 from toad.qt.metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
-from toad.qt.scrolled_page import QtScrolledPage
 from toad.qt.qt_types import single_shot_timer
 
 
@@ -78,15 +75,7 @@ class QtInputDeliveryDetails(PresentedWindow, DeliveryDetailsPage, metaclass=PyQ
     def __init__(self, parent: QWidget, renderer: QtLineRenderer, overview: str,
                  delivery: DeliveryView) -> None:
         super().__init__(parent)
-        self.setWindowTitle(self.details_title)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame)
-        layout.setSpacing(UiGap.normal)
-        heading = WrappedText(self.details_title)
-        heading.setStyleSheet("font-weight: bold;")
-        layout.addWidget(heading)
-        scroll = QtScrolledPage(self)
-        scroll.column.setSpacing(UiGap.tight)
+        scroll = self.build_scrolled_close_page(self.details_title, heading=self.details_title)
         # Each line joins the layout (and so gets its parent) before its visibility is set: a
         # parentless widget made visible becomes its own top-level window, which deadlocks
         # Android's accessibility bridge against its EGL surface (SIGABRT).
@@ -103,10 +92,6 @@ class QtInputDeliveryDetails(PresentedWindow, DeliveryDetailsPage, metaclass=PyQ
         scroll.column.addWidget(WrappedText(delivery.pending_records_text()))
         scroll.column.addWidget(WrappedText(delivery.history_summary))
         scroll.column.addStretch(1)
-        layout.addWidget(scroll, 1)
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, parent=self)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
 
 
 class QtSettingVisibility(SettingVisible, SettingsReading):

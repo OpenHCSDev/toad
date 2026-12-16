@@ -15,21 +15,26 @@ from toad.commit_claims import CommitParticipant, OutgoingMessageClaim
 from toad.message_rows import LiveMessageClock, MessageRow
 from toad.response_delivery import ResponseDelivery
 from toad.widgets.agent_response import AgentResponse
+from toad.client.line_blocks import Divider
+from toad.widgets.message_divider import HeadedBody
 from toad.widgets.message_notifications import MessageNotifications
-from toad.widgets.message_row_owner import MessageRowOwner
 from toad.menus import MenuCommand
 from toad.widgets.linked_rows import OpensLinks
 from toad.menus import message_menu
 
 
 class OutgoingMessage(
-    MessageRowOwner,
     OpensLinks,
     CommitParticipant,
     SeparatedBlock,
     CategorizedBlock,
     VerticalGroup,
 ):
+    headed_body: HeadedBody
+
+    def sticky_header(self, row: int) -> tuple[Divider, ...]:
+        """The headers to pin over the window's top row, which is `row` of this message."""
+        return self.headed_body.pinned(row)
     def __init__(self, publication: PublishedSentMessage, *, row: MessageRow, binding, request, show_header: bool = True):
         super().__init__()
         self.publication = publication
