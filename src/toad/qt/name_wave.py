@@ -776,15 +776,6 @@ class QtSessionTabBar(QtWaveHintView, QtWaveBandCache, TearOffTabBar, metaclass=
         rect, text = self._cached_title(index)
         return option, rect, text
 
-    def _tab_overflows(self, index: int) -> bool:
-        rect, text = self._cached_title(index)
-        if rect.width() <= 0 or not text:
-            return False
-        mode = self._ensure_tab_geometry()[index][3]
-        wave = self.waves.get(mode)
-        bold = (index == self.currentIndex()) or (wave is not None and wave.name_bold())
-        return self.title_line(text, bold=bold).lineAt(0).naturalTextWidth() > rect.width() + 0.5
-
     def _rebuild_marquee_targets(self) -> list[MarqueeTarget]:
         targets: list[MarqueeTarget] = []
         active_keys: set[object] = set()

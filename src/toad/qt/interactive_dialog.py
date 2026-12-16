@@ -171,9 +171,7 @@ class QtInteractiveDialog(
         control = next(self.handlers_for(field))(field, section, quick)
         layout.addWidget(control)
         error = wrapped_label("", parent=section)
-        self.app.renderer.themed(
-            error, lambda e=error: e.setStyleSheet(self.app.renderer.color_style(FailureRole)),
-        )
+        self.app.renderer.bind_role_color(error, FailureRole)
         error.hide()
         layout.addWidget(error)
         self._error_labels[field.name] = error

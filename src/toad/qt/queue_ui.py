@@ -27,6 +27,7 @@ from toad.qt.metrics import UiGap
 from toad.motion import ROW_REVEAL
 from toad.qt.widget_animation import WidgetTransition
 from toad.qt.presented_window import PresentedWindow
+from toad.qt.scrolled_page import QtScrolledPage
 from toad.qt.tap_flash import TapFlashControl
 from toad.qt.qt_types import hbox, vbox, wrapped_label
 
@@ -42,7 +43,7 @@ class QtActivatedText(TapFlashControl, ActivatesContract, WrappedText):
         super().__init__(text)
         self.composer = composer
         self.bind_tap_ink(composer.renderer, MutedRole.colour, left_align=True)
-        composer.renderer.themed(self, lambda: self.setStyleSheet(composer.renderer.color_style(MutedRole)))
+        composer.renderer.bind_role_color(self, MutedRole)
 
     def tap_flash_text_flags(self) -> int:
         return int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextWordWrap)
@@ -239,14 +240,20 @@ class QtQueueInspection(PresentedWindow, QueueInspectionOwner, metaclass=PyQtWid
         heading.setStyleSheet("font-weight: bold;")
         layout.addWidget(heading)
         # A bus-only submissions owner has no queue evidence: there is no queue to detail.
-        details = QLabel(renderer.html((self.details_block(),)) if self.evidence is not None else "", self)
+        scroll = QtScrolledPage(self)
+        scroll.column.setSpacing(UiGap.tight)
+        details = QLabel(renderer.html((self.details_block(),)) if self.evidence is not None else "", scroll)
         details.setWordWrap(True)
         details.setTextFormat(Qt.TextFormat.RichText)
-        layout.addWidget(details, 1)
+        scroll.column.addWidget(details)
+        scroll.column.addStretch(1)
+        layout.addWidget(scroll, 1)
         note = wrapped_label(self.unavailable_note, self)
+        renderer.bind_role_color(note, MutedRole)
+        note.setVisible(bool(self.unavailable_note))
         layout.addWidget(note)
         self.error = wrapped_label("", self)
-        renderer.themed(self.error, lambda: self.error.setStyleSheet(renderer.color_style(FailureRole)))
+        renderer.bind_role_color(self.error, FailureRole)
         self.error.hide()
         layout.addWidget(self.error)
         buttons = QDialogButtonBox(self)

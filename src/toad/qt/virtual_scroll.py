@@ -656,19 +656,20 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
         for row in rows:
             self.update_row(row)
 
-    def floating_covers(self) -> tuple[list[QRect], list[QRect]]:
-        """Return `(all_covers, opaque_covers)` for visible child widgets overlapping
-        the viewport. Opaque covers (`WA_OpaquePaintEvent`) completely occlude the
-        viewport pixels underneath them so `scrollContentsBy` does not invalidate
-        hidden strips on every scroll frame."""
+    def _floating_cover_widgets(self):
         viewport = self.viewport()
-        area = viewport.geometry()
+        for child in self.children():
+            widget = as_qwidget(child)
+            if widget is not None and widget is not viewport:
+                yield widget
+
+    def _compute_floating_covers(self) -> tuple[list[QRect], list[QRect]]:
+        area = self.viewport().geometry()
         top_left = area.topLeft()
         covers: list[QRect] = []
         opaque: list[QRect] = []
-        for child in self.children():
-            widget = as_qwidget(child)
-            if widget is not None and widget is not viewport and widget.isVisible():
+        for widget in self._floating_cover_widgets():
+            if widget.isVisible():
                 geo = widget.geometry()
                 if geo.intersects(area):
                     rect = geo.intersected(area).translated(-top_left)
@@ -676,6 +677,13 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
                     if widget.testAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent):
                         opaque.append(rect)
         return covers, opaque
+
+    def floating_covers(self) -> tuple[list[QRect], list[QRect]]:
+        """Return `(all_covers, opaque_covers)` for visible child widgets overlapping
+        the viewport. Opaque covers (`WA_OpaquePaintEvent`) completely occlude the
+        viewport pixels underneath them so `scrollContentsBy` does not invalidate
+        hidden strips on every scroll frame."""
+        return self._compute_floating_covers()
 
     def floating_over(self) -> list[QRect]:
         return self.floating_covers()[0]

@@ -210,10 +210,6 @@ class HistoryRowDelegate(HoldsRows):
         self._colour_cache = (scheme, bg_hex, bg_color, fg_color)
         return bg_hex, bg_color, fg_color
 
-    def _background_colour(self) -> tuple[str, QColor]:
-        bg_hex, bg_color, _fg = self._theme_colours()
-        return bg_hex, bg_color
-
     def background_qcolor(self) -> QColor:
         return self._theme_colours()[1]
 

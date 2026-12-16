@@ -383,6 +383,10 @@ class QtLineRenderer(LineBlockPainter[str]):
         rgb = member.rgb(self.scheme)
         return f"rgba({rgb.red}, {rgb.green}, {rgb.blue}, {alpha})"
 
+    def bind_role_color(self, widget: QWidget, role: type[LineRole]) -> None:
+        """Bind `widget`'s foreground colour stylesheet to `role` across theme changes."""
+        self.themed(widget, lambda: widget.setStyleSheet(self.color_style(role)))
+
     def form_controls_sheet(
         self,
         *,
@@ -403,6 +407,9 @@ class QtLineRenderer(LineBlockPainter[str]):
             f"QLabel, QCheckBox, QRadioButton {{ color: {fg}; background: transparent; }}"
             + plain
             + self.line_input_sheet("QLineEdit")
+            + self.line_input_sheet("QSpinBox")
+            + self.line_input_sheet("QDoubleSpinBox")
+            + f"QSpinBox QLineEdit, QDoubleSpinBox QLineEdit {{ background: transparent; color: {fg}; border: none; padding: 0; }}"
             + self.button_sheet(padding=button_padding)
         )
 
@@ -547,6 +554,7 @@ class QtLineRenderer(LineBlockPainter[str]):
         if input_selector:
             parts.append(self.line_input_sheet(input_selector))
         parts.append(self.button_sheet())
+        parts.append(f"QSplitter::handle {{ background: {rule}; }}")
         if checkable_buttons:
             parts.append(f"QPushButton:checked {{ border-color: {accent}; color: {accent}; }}")
         return "".join(parts)

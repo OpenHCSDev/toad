@@ -74,19 +74,13 @@ class QtTeamBoardScreen(QtShownOnce, QtObservedDialog):
         layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
 
         self.error_label = wrapped_label("", self)
-        app.renderer.themed(
-            self.error_label,
-            lambda: self.error_label.setStyleSheet(app.renderer.color_style(FailureRole)),
-        )
+        app.renderer.bind_role_color(self.error_label, FailureRole)
         self.error_label.setVisible(False)
         layout.addWidget(self.error_label)
 
         self.empty_label = QLabel("Waiting for the team heartbeat.", self)
         self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        app.renderer.themed(
-            self.empty_label,
-            lambda: self.empty_label.setStyleSheet(app.renderer.color_style(MutedRole)),
-        )
+        app.renderer.bind_role_color(self.empty_label, MutedRole)
         layout.addWidget(self.empty_label, 1)
 
         self.tabs = QTabWidget(self)
@@ -194,6 +188,8 @@ class QtTeamMemberView(TeamMemberBoard, QWidget):
         layout.addWidget(self.heading)
 
         self.status = wrapped_label("", self)
+        renderer.bind_role_color(self.status, MutedRole)
+        self.status.hide()
         layout.addWidget(self.status)
 
         self.actions = QHBoxLayout()
@@ -205,6 +201,7 @@ class QtTeamMemberView(TeamMemberBoard, QWidget):
         self.filter_input = QLineEdit(self)
         self.filter_input.setObjectName("toad-filter-input")
         self.filter_input.setPlaceholderText("Filter team records")
+        self.filter_input.setClearButtonEnabled(True)
         self.filter_input.textChanged.connect(self._render)
         controls.addWidget(self.filter_input, 1)
         self.needs_hand_check = QCheckBox("Needs hand", self)
@@ -226,9 +223,13 @@ class QtTeamMemberView(TeamMemberBoard, QWidget):
         try:
             result = await self.preparation.run_thread(command.execute, self.core)
         except Exception as error:
-            self.status.setText(str(error))
+            self._set_status(str(error))
             return
-        self.status.setText("\n".join(result.lines))
+        self._set_status("\n".join(result.lines))
+
+    def _set_status(self, text: str) -> None:
+        self.status.setText(text)
+        self.status.setVisible(bool(text))
 
     def _render_actions(self) -> None:
         commands = {command.offer: command for command in BoardCommand.for_hud(self.hud)}
@@ -247,7 +248,7 @@ class QtTeamMemberView(TeamMemberBoard, QWidget):
             self.actions.addWidget(button)
 
     def _render(self) -> None:
-        self.status.setText(self.hud.status_strip(time.time()))
+        self._set_status(self.hud.status_strip(time.time()))
         self._render_actions()
         shown = self.filtered_sections_for(
             self.filter_input.text(), self.needs_hand_check.isChecked())

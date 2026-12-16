@@ -37,6 +37,7 @@ from toad.key_modes import Standard
 from toad.qt.lines import QtLineRenderer
 from toad.qt.metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
+from toad.qt.scrolled_page import QtScrolledPage
 from toad.qt.qt_types import single_shot_timer
 
 
@@ -81,22 +82,28 @@ class QtInputDeliveryDetails(PresentedWindow, DeliveryDetailsPage, metaclass=PyQ
         layout = QVBoxLayout(self)
         layout.setContentsMargins(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame)
         layout.setSpacing(UiGap.normal)
-        layout.addWidget(WrappedText(self.details_title))
+        heading = WrappedText(self.details_title)
+        heading.setStyleSheet("font-weight: bold;")
+        layout.addWidget(heading)
+        scroll = QtScrolledPage(self)
+        scroll.column.setSpacing(UiGap.tight)
         # Each line joins the layout (and so gets its parent) before its visibility is set: a
         # parentless widget made visible becomes its own top-level window, which deadlocks
         # Android's accessibility bridge against its EGL surface (SIGABRT).
         error = WrappedText(self.error_text(delivery, ""))
-        layout.addWidget(error)
-        renderer.themed(error, lambda: error.setStyleSheet(renderer.color_style(FailureRole)))
+        scroll.column.addWidget(error)
+        renderer.bind_role_color(error, FailureRole)
         error.setVisible(bool(error.text()))
         body = WrappedText(overview)
-        layout.addWidget(body, 1)
+        scroll.column.addWidget(body)
         body.setVisible(bool(overview))
         pending = WrappedText(self.pending_explanation)
-        layout.addWidget(pending)
+        scroll.column.addWidget(pending)
         pending.setVisible(bool(delivery.current))
-        layout.addWidget(WrappedText(delivery.pending_records_text()))
-        layout.addWidget(WrappedText(delivery.history_summary))
+        scroll.column.addWidget(WrappedText(delivery.pending_records_text()))
+        scroll.column.addWidget(WrappedText(delivery.history_summary))
+        scroll.column.addStretch(1)
+        layout.addWidget(scroll, 1)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, parent=self)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
