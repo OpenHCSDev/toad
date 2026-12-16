@@ -4,8 +4,24 @@ from dataclasses import dataclass, field
 
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, NoAcpSessionId
 from agent_comms.registry.thread_identity import ThreadIncarnation
-from agent_comms.transcript.transcript_wire import TranscriptReadIdentity
-from toad.acp.session_output import SessionOutput
+from agent_comms.transcript.transcript_wire import (
+    NativeCommittedPrefix,
+    TranscriptReadIdentity,
+)
+from toad.commit_claims import CapturedClaim, CommitSource, NativeCommitSource
+
+
+class SessionOutput:
+    def __init__(self) -> None:
+        self.assistant = CapturedClaim()
+        self.committed_source: CommitSource = CommitSource()
+
+    def assistant_committed(self, source: NativeCommittedPrefix) -> None:
+        self.assistant.seal(source)
+        self.assistant = CapturedClaim()
+
+    def round_committed(self, source: NativeCommittedPrefix) -> None:
+        self.committed_source = NativeCommitSource(source)
 
 
 class SourceIdentity:

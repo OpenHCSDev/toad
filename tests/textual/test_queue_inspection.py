@@ -1,7 +1,7 @@
 """Queue details keep their original project while mounted as a separate screen."""
 
 from toad.project_path_owner import ProjectPathOwner
-from toad.screens.queue import QueueInspection, QueueSendNow
+from toad.widgets.conversation import QueueInspection, QueueSendNow
 from toad.widgets.tool_content import ToolContent
 
 

@@ -4,14 +4,30 @@ from __future__ import annotations
 from abc import abstractmethod
 from dataclasses import dataclass
 
-from acp.schema import SessionNotification, ToolCall
+from acp.schema import AgentPlanUpdate, SessionNotification, ToolCall
 from agent_comms.execution.acp_extension import AgentCommsUpdate, decode_updates
 
 from metaclass_registry.declared_family import DeclaredFamily
-from toad.acp.notification_items import NotificationItems
+from metaclass_registry.mro_dispatch import MroDispatch, handles
 from toad.acp.status import ToolCallStatus
 from toad.core.events import ToolCallWireBackend
 from toad.render_backend import RenderTask
+
+
+class NotificationItems(MroDispatch):
+    def __init__(self, raw):
+        self.raw = raw
+
+    @handles(AgentPlanUpdate)
+    def plan(self, notification: AgentPlanUpdate) -> None:
+        self.require_plan_items(notification.entries, **self.raw)
+
+    @staticmethod
+    def require_plan_items(parsed, entries, **_extensions):
+        # The official SDK deliberately drops invalid items. A complete plan
+        # replacement may never silently turn invalid required fields into a clear.
+        if len(parsed) != len(entries):
+            raise ValueError('ACP plan contains invalid entries; the saved plan was not replaced')
 
 
 class AcpToolCallWireBackend(ToolCallWireBackend):

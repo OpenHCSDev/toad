@@ -16,7 +16,7 @@ from toad.qt.live_turn import QtResponseBlock, QtThoughtBlock, QtUserInputBlock
 from toad.transcript_publication import CanonicalSourcePublication
 from toad.turn_presentation import LiveBlock, TurnPresentation
 from toad.widgets.agent_response import AgentResponse
-from toad.widgets.agent_thought import AgentThought
+from toad.widgets.conversation import AgentThought
 
 
 class _FakeBlock(LiveBlock):

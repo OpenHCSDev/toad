@@ -7,7 +7,7 @@ from agent_comms.execution.session_file import RegistrySessionLocation
 from support.journals import assistant_entry, write_journal
 
 from toad.core.events import TextAgentFail
-from toad.widgets.note import ErrorNote
+from toad.widgets.conversation import ErrorNote
 
 
 async def test_error_note_keeps_its_chronological_place_across_saved_appends(workspace):

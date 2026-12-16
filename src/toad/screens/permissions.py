@@ -1,3 +1,6 @@
+from textual._context import active_app
+from textual_diff_view import DiffView as NativeDiffView
+from toad.block_navigation import ConversationBlock
 from toad.patch import DiffMode
 from weakref import ref
 import os
@@ -13,7 +16,6 @@ from textual.reactive import var, Initialize
 from textual.css.native import Keyword, NativeDeclaration, Percent, Variable
 from textual.css.styles import Styles
 from textual.view import AUTO, FILL
-from toad.widgets.diff_view import make_diff
 from ui_theme.scheme import BackgroundColour, PrimaryColour
 
 from toad.native_style import AutoSpaced, AutoWidth, FillHeight, FillWidth, NoPadding, SpacedAbove
@@ -27,6 +29,34 @@ from toad.widgets.question import Question
 from toad.question_actions import SelectKindAction, QuestionContext, PermissionNavigationAction
 from textual.widget import Widget
 from textual.events import Mount, ScreenResume
+
+
+class DiffView(ConversationBlock, NativeDiffView):
+    """A native diff shown as one atomic conversation block."""
+
+
+def make_diff(
+    path_original: str,
+    path_modified: str,
+    code_before: str | None,
+    code_after: str | None,
+    id: str | None = None,
+    classes: str | None = None,
+) -> DiffView:
+    """Make a diff view widget, configured with the running Toad app's settings."""
+    settings = active_app.get().settings.diff
+    return DiffView(
+        path_original,
+        path_modified,
+        code_before or "",
+        code_after or "",
+        classes=classes,
+        id=id,
+        split=settings.view.split,
+        annotations=settings.annotations,
+        auto_split=settings.view.auto_split,
+        wrap=settings.wrap.enabled,
+    )
 
 
 class DiffOption(Option):

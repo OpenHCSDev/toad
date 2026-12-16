@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+from abc import abstractmethod
 from collections.abc import Callable
 from contextvars import ContextVar
 from functools import partial
@@ -21,12 +22,35 @@ from agent_comms.execution.child_process import (
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.installer.route_selection import RouteSelection
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
+from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
 
 from toad.acp.agent_session import AgentSession
-from toad.acp.shell_command import ShellCommand
 from toad.core.events import LogAgentFail
 from toad.client.resource_release import AsyncResourceRelease
+
+
+class ShellCommand(DeclaredFamily, affix="ShellCommand"):
+    @classmethod
+    def current(cls):
+        return cls.member_named(os.name)()
+
+    @abstractmethod
+    def argv(self, command: str, *, accepts_comms_root: bool = False) -> tuple[str, ...]: ...
+
+
+class PosixShellCommand(ShellCommand):
+    def argv(self, command, *, accepts_comms_root=False):
+        if accepts_comms_root:
+            # Core appends the typed launch arguments after this shell's $0.
+            # Without $@ they become shell positionals, not ACP child arguments.
+            return ("/bin/sh", "-c", f'{command} "$@"', "toad-acp")
+        return ("/bin/sh", "-c", command)
+
+
+class NtShellCommand(ShellCommand):
+    def argv(self, command, *, accepts_comms_root=False):
+        return (os.environ.get("COMSPEC", "cmd.exe"), "/c", command)
 
 
 class AgentProcess(Client):

@@ -34,10 +34,9 @@ from toad.client.message_search import MessageSearchView
 from toad.client.model_selection import ThreadModelChoiceView
 from toad.client.terminal_panel import TerminalPanelView
 from toad.qt.changes_panel import QtChangesPanel
-from toad.qt.command_palette import QtCommandPaletteDialog
-from toad.qt.message_search import QtMessageSearchDialog
 from toad.qt.model_selection import QtThreadModelChoiceDialog
 from toad.qt.terminal_panel import QtTerminalPanel
+from toad.qt.window import QtCommandPaletteDialog, QtMessageSearchDialog
 from toad.screens.message_search import MessageSearchScreen
 from toad.widgets.changes_panel import ChangesPanel
 from toad.widgets.comms_command_dialog import ThreadModelChoiceDialog

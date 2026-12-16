@@ -716,7 +716,7 @@ def test_surface_settings_goal_workspace_and_history_sequences_live_on_their_sha
     from toad.qt.window import ConversationView, QtWorkspaceViews
     from toad.session_host import WorkspaceViews
     from toad.surface_binding import ViewSurfaceBinding
-    from toad.transcript_source_preparation import TranscriptSourcePreparation
+    from toad.widgets.transcript_history import TranscriptSourcePreparation
     from toad.widgets.transcript_history import LineHistory
     from toad.widgets.wire_history import WireHistory
     from toad.widgets.comms_chat import CommsChatView
@@ -854,7 +854,7 @@ def test_committed_history_page_added_and_transcript_coverage_are_shared_across_
     from toad.qt.core_events import QtPublication
     from toad.qt.history_adapter import QtConversationHistory
     from toad.qt.thread_view import QtThreadView
-    from toad.qt.transcript_history import QtTranscriptHistory
+    from toad.qt.thread_view import QtTranscriptHistory
     from toad.widgets.conversation import Conversation
     from toad.widgets.transcript_history import ProjectedTranscriptHistory, TranscriptHistory
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from abc import abstractmethod
+from inspect import isabstract
 from typing import ClassVar, Self
 
 from textual import events, on
@@ -15,7 +16,6 @@ from textual.widgets import Input
 from textual.widgets.option_list import OptionListComponent
 
 from toad.cursor_movement import CursorMovement
-from toad.declared_widget import DeclaredWidget
 from toad.messages import Dismiss
 from toad.native_style import (
     DismissibleVerticalGroup,
@@ -34,6 +34,23 @@ from toad.widget_actions import (
     VisibleActions,
 )
 from toad.widgets.selection import SelectionOptionList
+
+from formbridge.forms.declared_fields import DeclaredViews
+
+
+class DeclaredWidget(DeclaredViews):
+    """Cooperative widget families derive concrete members from their inheritance tree;
+    the message-pump metaclass decides which are abstract, so membership filters at read time."""
+
+    @classmethod
+    def members(cls) -> tuple[type[Self], ...]:
+        return tuple(
+            dict.fromkeys(
+                member
+                for member in super().members()
+                if member is not DeclaredWidget and not isabstract(member)
+            )
+        )
 
 
 class PromptHost(Widget):

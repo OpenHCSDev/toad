@@ -13,13 +13,24 @@ from typing import ClassVar, Self
 from rich.text import Text as RichText
 from textual import containers, events, getters, on, work
 from textual._activation import PrimaryActivation
+from textual.layout import ArrangeResult, WidgetPlacement
+from textual.layouts.horizontal import HorizontalLayout
 from textual.view import (
     AUTO,
     FocusWithinView,
     WidgetView,
 )
-from toad.native_style import AutoLineLabel, HiddenSidePadded, RightPaddedAuto
+from toad.client.project_paths import ProjectPathSearch
+from toad.native_style import (
+    AutoLineLabel,
+    AutoWidth,
+    HiddenSidePadded,
+    InlineRowAction,
+    RightPaddedAuto,
+    SidePadding,
+)
 from toad.key_modes import ModalKeyMode
+from toad.screens.modal import CenteredDismissibleScreen, ModalFrame
 from toad.settings_scope import SettingsReader
 from toad.visuals.columns import Columns
 from toad.widget_actions import Activates
@@ -36,17 +47,11 @@ from textual.css.scalar import Scalar
 from textual.css.styles import Styles
 from textual.color import TRANSPARENT
 from textual.css._style_properties import Edges
-from textual.geometry import Spacing
+from textual.geometry import Offset, Region, Spacing
 from textual.reactive import Initialize, Required, var
-from textual.widgets import Label, TextArea
+from textual.widgets import DirectoryTree, Input, Label, OptionList, TextArea
 from textual.widgets.option_list import Option
 from textual.widgets.text_area import Selection, TextAreaComponent, TextAreaState
-from toad.widgets.composer_layout import (
-    AttachInputButton,
-    InputControls,
-    PrimaryInputButton,
-    TextPrompt,
-)
 from toad.widgets.prompt_controls import (
     AttachedFiles,
     DeliveryControls,
@@ -64,8 +69,7 @@ from toad.core_event_carrier import CoreEventToadNode
 from toad.client.composer_pool import ComposerDraft, ComposerPoolHost, DraftEditorState
 from toad.client.input_decision import InputDecision, InputAccepted, RefusalFeedback
 from toad.client.message_files import MessagePromptComposer
-from toad.screens.file_picker import FileBrowserScreen, PathSearchScreen
-from toad.client.prompt_composer import PromptComposer
+from toad.client.prompt_composer import ComposerPrimaryView, InputBox, PromptComposer
 from toad.native_style import (
     DismissibleVerticalGroup,
     Borderless,
@@ -82,6 +86,7 @@ from toad.native_style import (
 from toad.tone_paint import TonePaint
 from toad.path_complete import AnyPath, CompletingEditor, DirectoriesOnly, FilesOnly, PathComplete
 from toad.prompt_actions import (
+    AttachFileAction,
     MessageAction,
     PromptAction,
     SubmitAction,
@@ -120,6 +125,193 @@ from toad.client.condensed_path import condense_path
 from toad.client.condensed_path import home_relative
 import os.path
 from textual.reactive import reactive
+
+from formbridge.key_declarations import TextEntryMode
+
+
+class PaddedRowActionLabel(InlineRowAction, SidePadding, Label):
+    """Inline row action label with horizontal padding."""
+
+
+class PrimaryInputButton(ComposerPrimaryView, PaddedRowActionLabel):
+    """A native trigger for the existing shared Send/Stop action."""
+
+    def show_primary(self, glyph: str, title: str) -> None:
+        self.update(glyph)
+        self.tooltip = title
+
+    def __init__(self, composer: PromptComposer) -> None:
+        self.composer = composer
+        super().__init__("", markup=False)
+
+    def sync_action(self) -> None:
+        self.composer.primary_action.present(self)
+
+    def activate(self) -> None:
+        self.composer.primary_action.trigger(self.composer)
+
+
+class AttachInputButton(PaddedRowActionLabel):
+    """Open the message composer's existing file picker."""
+
+    def __init__(self, composer: MessagePromptComposer) -> None:
+        self.composer = composer
+        super().__init__(AttachFileAction.glyph, markup=False)
+        self.tooltip = AttachFileAction.title
+
+    def sync_availability(self) -> None:
+        self.display = self.composer.takes_files
+
+    def activate(self) -> None:
+        self.composer.attach_file()
+
+
+class InputControls(AutoWidth, containers.HorizontalGroup):
+    """The mode badge and available input buttons move as one native group."""
+
+
+class ComposerInputLayout(HorizontalLayout):
+    """Native text/control measurements around InputBox's shared placement rule."""
+
+    def __init__(self, box: InputBox, label: Widget, editor: TextArea, controls: Widget) -> None:
+        super().__init__()
+        self.box = box
+        self.label = label
+        self.editor = editor
+        self.controls = controls
+
+    def last_line_width(self) -> int:
+        return self.editor.wrapped_document.location_to_offset(self.editor.document.end).x
+
+    def arrange(self, parent: Widget, children: list[Widget], size: Size, greedy: bool = True) -> ArrangeResult:
+        del children
+        placements = super().arrange(parent, [self.label, self.editor], size, greedy)
+        editor = placements[1].region
+        viewport = parent.layout_viewport
+        width = self.controls.get_content_width(size, viewport)
+        height = self.controls.get_content_height(size, viewport, width)
+        tail = self.box.trailing_controls(
+            editor.width,
+            width,
+            self.last_line_width,
+            self.editor.wrapped_document.height,
+            max(1, editor.height),
+            1,
+        )
+        placements.append(WidgetPlacement(
+            Region(editor.x + tail.left, editor.y + tail.row, width, height),
+            Offset(0, 0),
+            Spacing(0, 0, 0, 0),
+            self.controls,
+        ))
+        return placements
+
+
+class TextPrompt(containers.HorizontalGroup):
+    """The full-width editor and trailing controls; hidden while asking a question."""
+
+    @property
+    def layout(self) -> ComposerInputLayout:
+        return self._composer_layout
+
+    def __init__(self, box: InputBox, label: Widget, editor: TextArea, controls: Widget) -> None:
+        self._composer_layout = ComposerInputLayout(box, label, editor, controls)
+        super().__init__(label, editor, controls)
+
+
+class FilePickerScreen(CenteredDismissibleScreen[None]):
+    """A picker over the files of one composer's machine, starting at its project."""
+
+    heading: str
+
+    def __init__(self, composer: MessagePromptComposer, root: Path) -> None:
+        super().__init__()
+        self.composer, self.root = composer, root
+
+    def compose(self) -> ComposeResult:
+        with ModalFrame():
+            yield Label(self.heading)
+            yield from self.compose_picker()
+
+    @abstractmethod
+    def compose_picker(self) -> ComposeResult:
+        """The picker's own controls, under its title."""
+
+    async def attach(self, path: Path) -> None:
+        """The chosen file goes to the composer; the picker closes first."""
+        self.dismiss()
+        await self.composer.attach_path(path)
+
+
+class FileBrowserAction(Action, affix="Action"):
+    """Keys the file browser answers."""
+
+
+class ParentFolderAction(FileBrowserAction):
+    """Browse the folder above the one shown."""
+
+    keys = {TextEntryMode: ("backspace",)}
+    show = True
+
+    def apply(self, tree: FileBrowserTree) -> None:
+        tree.path = Path(tree.path).parent
+
+
+class FileBrowserTree(NativeMethodKeys, DirectoryTree, actions=(FileBrowserAction,)):
+    """Every file and folder, not only what git keeps: a file to attach can be anywhere."""
+
+
+class FileBrowserScreen(FilePickerScreen):
+    heading = "Attach a file · enter opens or attaches · backspace goes up · escape closes"
+
+    def compose_picker(self) -> ComposeResult:
+        yield FileBrowserTree(self.root)
+
+    @on(DirectoryTree.FileSelected)
+    async def file_selected(self, event: DirectoryTree.FileSelected) -> None:
+        event.stop()
+        await self.attach(event.path)
+
+
+class PathSearchScreen(ProjectPathSearch, FilePickerScreen):
+    heading = "Attach a project file · type to search · enter attaches · escape closes"
+
+    def __init__(self, composer: MessagePromptComposer, root: Path) -> None:
+        super().__init__(composer, root)
+        self.start_path_search(root)
+        self.spellings: list[str] = []
+
+    def compose_picker(self) -> ComposeResult:
+        yield Input(compact=True, placeholder="fuzzy search")
+        yield OptionList()
+
+    @on(events.Mount)
+    async def list_project(self) -> None:
+        self.query_one(Input).focus()
+        self.spellings = self.spell_paths(await self.scan_paths(add_directories=False))
+        await self.rank_paths(self.spellings)
+        self.show_paths(self.spellings)
+
+    def show_paths(self, paths: list[str]) -> None:
+        options = self.query_one(OptionList)
+        options.set_options([Option(path, id=path) for path in paths[:100]])
+        options.highlighted = 0
+
+    async def search(self, text: str) -> None:
+        self.show_paths(await self.ranked(text) if text else self.spellings)
+
+    @on(Input.Changed)
+    async def _query_changed(self, event: Input.Changed) -> None:
+        await self.search(event.value)
+
+    @on(Input.Submitted)
+    def submit(self, event: Input.Submitted) -> None:
+        """Enter in the search attaches the highlighted path, as choosing it does."""
+        self.query_one(OptionList).action_select_cursor()
+
+    @on(OptionList.OptionSelected)
+    async def option_selected(self, event: OptionList.OptionSelected) -> None:
+        await self.attach(self.root / event.option.id)
 
 
 class AgentInfo(SettingVisibility, PrimaryActivationLabel, setting="ui.agent_title"):

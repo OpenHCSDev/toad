@@ -13,11 +13,10 @@ from toad.app import ToadApp
 from toad.configured_view import AgentProperties, SettingsProperties, ViewActions
 from toad.forms.object_configuration import ObjectValueView
 from toad.settings_schema import SETTINGS
-from toad.widgets.action_properties import ActionProperties
 from toad.widgets.channels_sidebar import ChannelsSidebar
 from toad.widgets.model_switcher import SessionForm
 from toad.widgets.session_thread_panels import SessionPanel
-from toad.widgets.side_bar import PanelMenu, SideBar, ThreadSidebar
+from toad.widgets.side_bar import ActionProperties, PanelMenu, SideBar, ThreadSidebar
 from toad.widgets.thread_comms import ThreadCommsSidebar
 
 

@@ -11,7 +11,7 @@ from agent_comms.transport.tool_caller import HumanCaller
 from agent_comms.transport.core_access import CoreAccess
 from agent_comms.transport.tool_request import ServedRequest, ToolRequest, ToolResult
 
-from toad.client.context_reads import ContextReads
+from toad.client.connection import ContextReads
 
 
 @dataclass(frozen=True)

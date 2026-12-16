@@ -1,15 +1,20 @@
 import asyncio
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from acp import schema
 from acp.exceptions import RequestError
 import rich.repr
+from acp.schema import ToolCall, ToolCallStart, ToolCallUpdate
 from agent_comms.execution.acp_extension import (
     InputStartedUpdate,
     PromptRequest,
 )
 from agent_comms.execution.context_reading import UnmeasuredContext
-from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
+from agent_comms.messaging.sent_message import AssignedSourceIdentity
+from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId, ToolCallId
 
+from agent_comms.transcript.transcript_wire import NativeCommittedPrefix
 from toad import paths
 from toad.acp.agent_configuration import (
     ModelConfigurationSetting,
@@ -19,8 +24,7 @@ from toad.acp.agent_log import AgentLog
 from toad.acp.agent_process import AgentProcess
 from toad.acp.agent_session import AgentSession
 from toad.acp.attachment_presentation import CursorPresentation, QueuePresentation
-from toad.acp.client_files import FileClientRequestOwner
-from toad.acp.client_session import ClientSessionRequest
+from toad.acp.client_session import ClientRequestOwner, ClientSessionRequest
 from toad.acp.comms_updates import CommsUpdateConsumer
 from toad.acp.context_measurement import ContextMeasurement
 from toad.acp.permission_controller import PermissionController
@@ -28,15 +32,106 @@ from toad.acp.projection_attachment import CursorAttachment
 from toad.acp.queue_attachment import QueueAttachment
 from toad.acp.session_agent import SessionAgent
 from toad.acp.session_updates import SessionNotificationOwner
-from toad.acp.tool_calls import SessionToolCalls
+from toad.acp.status import ToolCallStatus
 from toad.client.session_sources import AgentFactory
 from toad.client.transcript_reader import CoordinationTranscriptReader
 from toad.agent_presentation import ACPAgentPresentation
 from toad.client.agent_schema import AgentDefinition
-from toad.core import events as core_events
+from toad.commit_claims import CapturedClaim
+from toad.core import events, events as core_events
 from toad.client.platform import host
 from toad.core.events import UpdateStatusLine
 from toad.core.link_context_changed import CoreEventStream
+
+
+class FileClientRequestOwner(ClientRequestOwner):
+    def read_text_file(self, sessionId: str, path: str, line: int | None = None,
+                       limit: int | None = None) -> schema.ReadTextFileResponse:
+        self.session_request(sessionId)
+        read_path = self.agent.project_root_path / path
+        try:
+            text = read_path.read_text(encoding='utf-8', errors='ignore')
+        except IOError:
+            text = ''
+        if line is not None:
+            start = max(0, line - 1)
+            end = None if limit is None else start + limit
+            text = '\n'.join(text.splitlines()[start:end])
+        return schema.ReadTextFileResponse(content=text)
+
+    def write_text_file(self, sessionId: str, path: str, content: str) -> schema.WriteTextFileResponse:
+        self.session_request(sessionId)
+        write_path = self.agent.project_root_path / path
+        write_path.write_text(content, encoding='utf-8', errors='ignore')
+        return schema.WriteTextFileResponse()
+
+
+@dataclass(frozen=True)
+class SessionToolCall:
+    call: ToolCall
+    request: ClientSessionRequest
+    scope: AssignedSourceIdentity | None
+    source_claim: CapturedClaim = field(default_factory=CapturedClaim, compare=False)
+
+    def update(self, value: ToolCallUpdate):
+        changes = {name: getattr(value, name) for name in value.model_fields_set
+                   if name in ToolCall.model_fields and getattr(value, name) is not None}
+        return replace(self, call=self.call.model_copy(update=changes, deep=True))
+
+    def accepts(self, event, scope):
+        return (self.request.current and self.call is event.tool_call.call
+                and event.in_native_source(scope))
+
+
+class SessionToolCalls:
+    def __init__(self, agent):
+        self.agent = agent
+        self.calls: dict[str, SessionToolCall] = {}
+
+    def reset(self):
+        self.calls.clear()
+
+    def committed(self, tool_id: ToolCallId, source: NativeCommittedPrefix) -> None:
+        if tool_id in self.calls:
+            self.calls[tool_id].source_claim.seal(source)
+
+    @property
+    def scope(self):
+        return self.agent.tool_scope
+
+    def capture(self, call):
+        return SessionToolCall(call, ClientSessionRequest(self.agent, self.agent.session_id), self.scope)
+
+    def presentation(self, event):
+        current = self.calls.get(event.tool_call.call.tool_call_id)
+        return current if current is not None and current.accepts(event, self.scope) else None
+
+    def publish(self, current):
+        self.agent.events.publish(events.ToolCall(ToolCallStatus.from_acp(current.call), current.scope))
+
+    def begin(self, value: ToolCallStart):
+        # The boundary validated inherited SDK fields already. Keep that SDK
+        # snapshot with the exact existing session request, never inside it.
+        current = self.capture(ToolCall.model_construct(**{
+            name: getattr(value, name) for name in ToolCall.model_fields
+        }))
+        self.calls[value.tool_call_id] = current
+        self.publish(current)
+
+    def merge(self, value: ToolCallUpdate):
+        tool_id = value.tool_call_id
+        current = self.calls.get(tool_id)
+        if current is None or current.request.retired:
+            current = self.capture(ToolCall(tool_call_id=tool_id, title='Tool call'))
+        current = current.update(value)
+        self.calls[tool_id] = current
+        return current
+
+    def update(self, value):
+        self.publish(self.merge(value))
+
+    def permission(self, value):
+        return self.merge(value).call
 
 
 @rich.repr.auto

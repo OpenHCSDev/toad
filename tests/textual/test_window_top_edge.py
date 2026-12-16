@@ -16,8 +16,7 @@ from toad.client.presentation_budget import PresentationBudget
 from toad.client.tab_identity.kinds import MailboxTab
 from toad.screens.main import MainScreen
 from toad.widgets.agent_response import AgentResponse
-from toad.widgets.agent_thought import AgentThought
-from toad.widgets.conversation import Conversation
+from toad.widgets.conversation import AgentThought, Conversation
 from toad.client.history_preparation import OLDER_END
 from toad.widgets.transcript_history import TranscriptHistory
 

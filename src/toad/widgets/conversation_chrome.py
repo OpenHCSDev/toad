@@ -9,6 +9,7 @@ from textual._measurement import INDEPENDENT_HEIGHT, height_dependency
 from textual.css.native import NativeDeclaration, Variable
 from textual.css.styles import Styles
 from textual.events import Hide, Mount, Show, Unmount
+from textual.geometry import Spacing
 from textual.layout import WidgetPlacement
 from textual.layouts.grid import GridLayout
 from textual.view import AUTO, FILL
@@ -17,7 +18,6 @@ from toad.native_style import AutoVertical, HiddenScreenOverlay
 from toad.block_navigation import SeparatedBlock, require_blocks
 from toad.category_filter import CategoryFilterView
 from toad.client.history_notifications import HistoryNotifications, SourceNotifications
-from toad.layout import trim_trailing_margin
 from toad.messages import QueueEvidenceOwner
 from toad.native_style import (
     AutoHeight,
@@ -35,6 +35,14 @@ from toad.widgets.history_anchor import HistoryWindow
 from toad.widgets.transcript_history import JumpToLatest, LineHistory
 from toad.widgets.transcript_lines import LineTarget
 from ui_theme.scheme import SurfaceHoverColour
+
+
+def trim_trailing_margin(placements: list[WidgetPlacement]) -> list[WidgetPlacement]:
+    if placements:
+        last = placements[-1]
+        top, right, _, left = last.margin
+        placements[-1] = last._replace(margin=Spacing(top, right, 0, left))
+    return placements
 
 
 class Loading(PrimaryText, SeparatedBlock, Static):

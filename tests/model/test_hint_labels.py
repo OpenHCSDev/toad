@@ -1,8 +1,12 @@
 """The saved hint preference is the native rendering choice, not a second mode flag."""
-from toad.hint_labels import FullKeyHintLabels, HintLabels, NextLetterHintLabels
 from toad.preferences import SavedSettings
 from toad.setting_declarations import FamilyChoices
-from toad.settings_schema import SETTINGS
+from toad.settings_schema import (
+    SETTINGS,
+    FullKeyHintLabels,
+    HintLabels,
+    NextLetterHintLabels,
+)
 
 
 def test_hint_labels_default_to_next_letter_and_save_the_full_key_choice():

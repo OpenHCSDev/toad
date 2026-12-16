@@ -11,7 +11,7 @@ looking at.
 This counts invocations and does not let them through, because the count is the claim.
 """
 
-from toad.widgets.throbber import AboveThrobber
+from toad.widgets.conversation import AboveThrobber
 
 
 def test_a_sync_notifies_once_for_a_change_and_not_at_all_without_one():

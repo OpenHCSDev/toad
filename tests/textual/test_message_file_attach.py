@@ -9,10 +9,14 @@ from toad.client.conversation import ChannelConversation
 from toad.client.message_files import PathSearchFilePicker
 from toad.client.wire_pages import ChannelDestination
 from toad.conversation_submission import OrdinaryInputSubmission
-from toad.screens.file_picker import FileBrowserScreen, PathSearchScreen
 from toad.settings_schema import SETTINGS
 from toad.widgets.comms_chat import CommsChatView
-from toad.widgets.prompt import MessageTextArea, PromptTextArea
+from toad.widgets.prompt import (
+    FileBrowserScreen,
+    MessageTextArea,
+    PathSearchScreen,
+    PromptTextArea,
+)
 from toad.prompt_actions import AttachFileAction
 from toad.widgets.prompt_controls import FileChip
 

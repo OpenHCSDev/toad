@@ -11,7 +11,7 @@ import pytest
 
 from toad.application_lifetime import ApplicationLifetime
 from toad.client.connection import CoordinationAccess
-from toad.client.lost_failures import LostFailures
+from toad.client.host import LostFailures
 from toad.client.tab_identity import TabNotDrawnHere, TabTargetGone
 from toad.session_navigation import Detached, SessionNavigation
 

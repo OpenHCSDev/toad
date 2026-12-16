@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
+from typing import ClassVar
 
 from agent_comms.coordination.errors import DMScopeChanged, Refused
 from agent_comms.execution.acp_extension import CoordinationChangedUpdate
@@ -15,6 +16,15 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.agent_settings_wire import SettingsScopeContext
 from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import handles
+from textual.css.native import NativeDeclaration, Variable
+from textual.css.styles import Styles
+from textual.geometry import Size
+from textual.style import Style
+from toad.frame_presentation import AnimatedContent
+from toad.native_style import AutoLineLabel, CenteredText
+from ui_theme.effects import Band, Wipe
+from ui_theme.scheme import AccentColour, PrimaryColour
+
 from formbridge.key_declarations import TextEntryMode
 from textual import getters, on
 from textual.app import ComposeResult
@@ -49,7 +59,6 @@ from toad.navigation_target import (
 from toad.project_path_owner import CheckoutRoot
 from toad.screens.mcp_inventory import MCPInventoryScreen
 from toad.screens.session_view import ManagedSessionScreen, SessionBody, SessionContents
-from toad.widgets.future_text import FutureText
 from toad.session_presentation import (
     MailboxSessionSources,
     OperationalSessionPresentation,
@@ -71,6 +80,41 @@ from toad.widgets.project_panel import NO_PROJECT_VIEW, ProjectSearchButton, Pro
 from toad.widgets.session_thread_sidebar import SessionThreadSidebar
 from toad.widgets.side_bar import SideBar
 from toad.widgets.splash_text import ThreadLoading
+
+
+class FutureText(CenteredText, AutoLineLabel, AnimatedContent[Band], Static):
+    """Reveal one text from elapsed time, then leave it still."""
+
+    native_theme = (NativeDeclaration.of(Styles.color, Variable(PrimaryColour.name)),)
+    ALLOW_SELECT = False
+    BARS: ClassVar[list[str]] = ["▉", "▊", "▋", "▌", "▍", "▎", "▏", " "]
+
+    def __init__(self, text: Content, *, speed: float = 16.0):
+        self.text = text
+        length = len(text) + 1
+        self.effect = Wipe(AccentColour, width=1 / length,
+                           duration=(length + 1) / speed)
+        super().__init__()
+
+    @on(Mount)
+    def on_mount(self) -> None:
+        self.run_effect(self.effect)
+
+    def get_content_width(self, container: Size, viewport: Size) -> int:
+        return self.text.cell_length
+
+    def render(self) -> Content:
+        frame = self.effect_frame(self.effect)
+        if frame.start == frame.end:
+            return self.text
+        progress, fraction = divmod(frame.end * (len(self.text) + 1), 1)
+        text = self.text[:int(progress)]
+        if progress < 1:
+            return text
+        cursor = self.BARS[7 - int(fraction * 8)]
+        style = Style(foreground=self.app.colours.colour(frame.colour))
+        return Content.assemble(text, (cursor, style + Style(reverse=True)),
+                                (cursor, style), " " * (len(self.text) + 1 - len(text)))
 
 
 class SessionCommands(Provider, DeclaredFamily, affix="Provider"):

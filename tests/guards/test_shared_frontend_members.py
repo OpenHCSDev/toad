@@ -73,7 +73,6 @@ from toad.qt.lines import QtLineRenderer
 from toad.qt.live_turn import QtLiveFragment
 from toad.qt.mailbox_view import QtMailboxView
 from toad.qt.name_wave import QtClockedWave, QtTabWave
-from toad.qt.opening_view import QtOpeningSessionView
 from toad.qt.page import Page
 from toad.qt.plan_panel import QtPlan
 from toad.qt.project_panel import QtProjectPanel
@@ -92,7 +91,7 @@ from toad.qt.sidebar_tree import ChannelEntry, ConversationRow, ThreadLine
 from toad.qt.terminal_panel import QtTerminalPanel
 from toad.qt.thread_comms_panel import QtThreadCommsPanel
 from toad.qt.thread_view import QtThreadView
-from toad.qt.window import ConversationView, QtWorkspaceViews
+from toad.qt.window import ConversationView, QtOpeningSessionView, QtWorkspaceViews
 from toad.screens.bus_choice import ListsBuses
 from toad.screens.session_view import SessionView
 from toad.session_host import WorkspaceViews
