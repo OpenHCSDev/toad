@@ -23,7 +23,6 @@ from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt
 from PySide6.QtWidgets import (
     QBoxLayout,
     QDialog,
-    QDialogButtonBox,
     QHBoxLayout,
     QLabel,
     QLayout,
@@ -272,14 +271,6 @@ class PresentedWindow(QDialog):
             error.hide()
             layout.addWidget(error)
         return layout, scroll, error
-
-    def build_scrolled_close_page(self, title: str) -> QtScrolledPage:
-        """Standard scrolled read-only dialog: `QtScrolledPage` and Close button."""
-        layout, scroll, _ = self.build_scrolled_page(title)
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, parent=self)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
-        return scroll
 
     def paint_window_theme(self, renderer: QtLineRenderer) -> None:
         """Apply unified dialog, input, button, checkbox, table, tab, phone back-bar,
