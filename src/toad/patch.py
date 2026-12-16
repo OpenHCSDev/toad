@@ -11,7 +11,7 @@ from typing import Annotated, ClassVar
 
 from agent_comms.nominal.declared_choice import DeclaredChoice, TitledChoice
 from metaclass_registry.mro_dispatch import handles
-from python_introspect import AnnotatedDataclassValidationMixin, FieldLabel
+from python_introspect import FieldLabel
 from pygments.lexer import Lexer
 from pygments.lexers import find_lexer_class_for_filename
 from pygments.token import _TokenType
@@ -355,15 +355,6 @@ class Patch(LineBlock):
         if self.before_path != self.after_path:
             path = f"{self.before_path} → {self.after_path}"
         return f"{path} (+{self.additions}, −{self.deletions})"
-
-    def unified_lines(self, marks: DiffMarks) -> tuple[tuple[tuple[str, str, type[LineRole]], ...], ...]:
-        """Each hunk's rows in one column: the line's number and its +/− mark when the diff
-        settings show marks, then its code, in the line's role."""
-        width = self.number_width
-        return tuple(tuple((f"{cell.label:>{width}} {marks.prefix(cell.role)}", cell.selected().expandtabs(4),
-                            cell.role)
-                           for cell in (before.otherwise(after) for before, after in group))
-                     for group in self.row_groups(UNIFIED_ROWS))
 
     def lexer_class(self) -> type[Lexer | PlainLexer]:
         """The Pygments lexer class for this patch's filename, or `PlainLexer` when unknown."""

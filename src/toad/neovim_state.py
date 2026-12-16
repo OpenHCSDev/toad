@@ -226,9 +226,6 @@ class NeovimState(DeclaredFamily, affix="State"):
     def raise_failure(self) -> None:
         pass
 
-    def close_error(self) -> EditingFailure:
-        return EditingFailure("Neovim editor closed; input was not replayed")
-
     def selection(self) -> Selection:
         return Selection.cursor(self.cursor)
 
@@ -259,10 +256,6 @@ class HistoryState(NeovimState, declared_name=None):
         return not self.blocking
 
 
-class ApplicationCommandState(TransferableState, declared_name=None):
-    @property
-    def allows_application_commands(self) -> bool:
-        return not self.blocking
 
 
 class StartingState(NeovimState):
@@ -296,18 +289,19 @@ class FailedState(NeovimState):
     def raise_failure(self) -> None:
         raise self.error
 
-    def close_error(self) -> EditingFailure:
-        return self.error
-
 
 class InsertState(TextEntryState, HistoryState):
     mode_prefixes = ("i",)
     mode_name = "INSERT"
 
 
-class NormalState(ApplicationCommandState, HistoryState):
+class NormalState(HistoryState, TransferableState):
     mode_codes = ("n",)
     mode_name = "NORMAL"
+
+    @property
+    def allows_application_commands(self) -> bool:
+        return not self.blocking
 
 
 class ReplaceState(TextEntryState):

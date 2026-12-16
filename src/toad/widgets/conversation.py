@@ -91,7 +91,6 @@ from toad.block_navigation import (
     ConversationSurface,
     CursorDirection,
 )
-from toad.client.conversation_session_binding import ConversationThreadReadMixin
 from toad.client.conversation_sources import ConversationSources
 from toad.category_filter import CategoryFilterView
 from toad.command_catalog import AddressesItsThread, ReadsCommandCatalog
@@ -366,9 +365,42 @@ class AgentWindow(Window):
         self.query_ancestor(Conversation).transcript.retry()
 
 
-class ConversationSessionBinding(
+from toad.client.agent_schema import Command
+from toad.agent_surface import AttachedSurfaceBinding
+from toad.agent_turn_events import AgentTurnEvents
+from toad.catalog_actions import CatalogCommandAction
+from toad.commit_claims import StartedInputClaim
+from toad.screens.action_modal import ActionModal
+from toad.widget_actions import DeclaredWidgetActions, NativeMethodKeys
+from toad.widgets.plan import ConversationPlan
+
+
+class SourcesScope(DOMNode):
+    """The ancestor that presents a conversation: its sources, and the editing mode its prompt
+    starts in."""
+
+    @property
+    @abstractmethod
+    def operational_sources(self) -> ConversationSources: ...
+
+    @property
+    @abstractmethod
+    def initial_editing_mode(self) -> EditingMode: ...
+
+
+class Conversation(
+    AgentSessionControl,
+    TextualProviderLoginPresentation,
+    AgentTurnEvents,
+    FirstPromptTitle,
+    ColumnLayout,
+    GoalView[GoalSession],
+    TranscriptView,
+    FollowsLayoutPreferences,
+    QueueEvidenceOwner,
+    ConversationCommsHandlers,
+    NativeMethodKeys,
     AgentBoundConversation,
-    ConversationThreadReadMixin,
     MroDispatch,
     ThreadBindingDispatch,
     WorkspaceHosted,
@@ -378,8 +410,17 @@ class ConversationSessionBinding(
     CategoryFilterView,
     TurnPresentation,
     containers.Vertical,
+    MenuConversation,
+    ReadsCommandCatalog,
+    ThreadModelPicking,
+    AddressesItsThread,
+    AgentConversationCommands,
+    SourcedConversation,
+    BoundViewHost,
+    ConversationSurface,
+    actions=(ConversationAction,),
 ):
-    """Source-bound state and reusable rich-surface lifecycle shared by conversations."""
+    """Holds the agent conversation (input, output, and various controls / information)."""
 
     contents = getters.query_one(ConversationContents)
     thread_presentation: ThreadPresentation = NoThreadPresentation()
@@ -439,9 +480,6 @@ class ConversationSessionBinding(
         """The native session identity whose canonical transcript this view shows."""
         return self.query_ancestor(SessionScope).origin.transcript_scope()
 
-    @abstractmethod
-    def thread_presented(self, presentation: ThreadPresentation) -> None: ...
-
     @handles(NoThreadPresentation)
     def _no_thread_source(self, presentation: NoThreadPresentation) -> object:
         self._unpublished_presentation = presentation
@@ -459,19 +497,15 @@ class ConversationSessionBinding(
         self.feedback.flash(Content.assemble(agent.get_info(), " connected"), style="success")
         self.launch.publish_usage(self.app.application.usage.publish, "agent-session-begin")
 
-    async def cancel_bound_turn(self, agent: AgentBase) -> None:
-        self.feedback.flash("Cancelling agent turn…")
-        self.turns.describe("Cancelling…")
+    def on_turn_cancelling(self) -> None:
         if self._loading is not None and self._loading.is_attached:
             self._loading.update("Cancelling…")
-        if await agent.cancel():
+
+    def report_turn_cancel_outcome(self, cancelled: bool) -> None:
+        if cancelled:
             self.feedback.flash("Turn cancelled", style="success")
         else:
             self.feedback.flash("Agent declined to cancel. Please wait.", style="error")
-
-    @abstractmethod
-    def _turn_changed(self, owner: TurnOwner) -> None:
-        """Publish the concrete conversation's changed turn projection."""
 
     project_path = var[Checkout](Required())
 
@@ -534,9 +568,9 @@ class ConversationSessionBinding(
         initial_prompt: str | None = None,
         transcript: TranscriptPresentation | None = None,
     ) -> None:
-        self.set_reactive(ConversationSessionBinding.project_path, project_path)
+        self.set_reactive(Conversation.project_path, project_path)
         self.set_reactive(
-            ConversationSessionBinding.working_directory, str(project_path)
+            Conversation.working_directory, str(project_path)
         )
         self.output = LiveOutput(self)
         self._loading: Loading | None = None
@@ -548,7 +582,7 @@ class ConversationSessionBinding(
         self.launch = launch
         self._thread_loading = ThreadLoading.initial_contents(launch)
         self.set_reactive(
-            ConversationSessionBinding.model_history_scope,
+            Conversation.model_history_scope,
             launch.selected_agent("", attrgetter("identity")),
         )
         self._agent_session_id = agent_session_id
@@ -696,55 +730,6 @@ class ConversationSessionBinding(
 
         if self.is_mounted:
             self.update_slash_commands()
-
-
-from toad.client.agent_schema import Command
-from toad.agent_surface import AttachedSurfaceBinding
-from toad.agent_turn_events import AgentTurnEvents
-from toad.catalog_actions import CatalogCommandAction
-from toad.commit_claims import StartedInputClaim
-from toad.screens.action_modal import ActionModal
-from toad.widget_actions import DeclaredWidgetActions, NativeMethodKeys
-from toad.widgets.plan import ConversationPlan
-
-
-class SourcesScope(DOMNode):
-    """The ancestor that presents a conversation: its sources, and the editing mode its prompt
-    starts in."""
-
-    @property
-    @abstractmethod
-    def operational_sources(self) -> ConversationSources: ...
-
-    @property
-    @abstractmethod
-    def initial_editing_mode(self) -> EditingMode: ...
-
-
-class Conversation(
-    AgentSessionControl,
-    TextualProviderLoginPresentation,
-    AgentTurnEvents,
-    FirstPromptTitle,
-    ColumnLayout,
-    GoalView[GoalSession],
-    TranscriptView,
-    FollowsLayoutPreferences,
-    QueueEvidenceOwner,
-    ConversationCommsHandlers,
-    NativeMethodKeys,
-    ConversationSessionBinding,
-    MenuConversation,
-    ReadsCommandCatalog,
-    ThreadModelPicking,
-    AddressesItsThread,
-    AgentConversationCommands,
-    SourcedConversation,
-    BoundViewHost,
-    ConversationSurface,
-    actions=(ConversationAction,),
-):
-    """Holds the agent conversation (input, output, and various controls / information)."""
 
     _shell_slot: var[ShellSlot] = var(NoShell())
     _terminal_count: int = 0

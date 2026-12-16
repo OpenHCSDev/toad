@@ -2,9 +2,11 @@
 
 from abc import abstractmethod
 import asyncio
+from collections.abc import Iterator
 from contextlib import AsyncExitStack, asynccontextmanager, contextmanager
 from dataclasses import replace
 
+from toad.client.history_changes import PinnedHeader
 from toad.client.history_preparation import NEWER_END
 from toad.client.presentation_budget import PresentationBudget
 from toad.client.reader_position import (
@@ -88,6 +90,19 @@ class PagingWindow(ReaderWindow):
     @abstractmethod
     def unfilled_rows(self) -> int:
         """Viewport rows below the last drawn row: a hole to fill without scroll input."""
+
+    def live_message_header(self) -> PinnedHeader:
+        """Header of a live block at the viewport's top edge; row-only windows draw none."""
+        return PinnedHeader((), 0, 0)
+
+    def placements(self, bodies) -> Iterator[tuple[object, int]]:
+        return iter(())
+
+    def placed_live_blocks(self) -> Iterator[tuple[object, int]]:
+        return iter(())
+
+    def row_of(self, item) -> int:
+        raise LookupError(item)
 
     @property
     @abstractmethod

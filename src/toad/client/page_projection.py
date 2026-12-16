@@ -1,6 +1,5 @@
 """Category-filtered transcript page projections and off-loop filter work."""
 
-from abc import ABC, abstractmethod
 from dataclasses import dataclass, replace
 
 from agent_comms.ui_model.message_category import MessageCategory
@@ -66,14 +65,10 @@ class TranscriptFilterWork(PreparationStorage[FilteredTranscriptBatch], Preparat
         return FilteredTranscriptBatch(self.page.project(tuple(reversed(matches))), stop)
 
 
-class TranscriptPageProjection(ABC):
-    @abstractmethod
-    async def project(self, page: PreparedTranscriptPage, runtime: PreparationRuntime) -> PreparedTranscriptPage:
-        pass
 
 
 @dataclass(frozen=True)
-class RangeCategoryProjection(TranscriptPageProjection):
+class RangeCategoryProjection:
     selected: frozenset[type[MessageCategory]]
     boundary: PageFragmentRange
 
@@ -106,7 +101,7 @@ class ProjectedTranscriptSource(PreparedPageSource, HeldProjection):
 
     def __init__(
         self, boundary: PreparedTranscriptPage, source: PreparedPageSource,
-        projection: TranscriptPageProjection,
+        projection: RangeCategoryProjection,
     ) -> None:
         super().__init__()
         self.runtime, self.projection = source.runtime, projection

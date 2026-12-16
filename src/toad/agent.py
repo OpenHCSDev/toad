@@ -127,10 +127,6 @@ class AgentBase(AgentConnection):
     async def retire_surface(self, surface) -> None:
         await self.stop()
 
-    def observed_thread(self) -> tuple[str, str] | None:
-        """The (wire root, thread name) whose status this agent shows; none without coordination."""
-        return None
-
     @abstractmethod
     async def send_prompt(self, prompt: str) -> type[StopReason]:
         """Send a prompt; return its stop reason."""

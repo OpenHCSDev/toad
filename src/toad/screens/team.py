@@ -192,9 +192,6 @@ class TeamTable(HalfViewportMaxHeight, OpensSelected, DataTable[Text], AutoHeigh
         key = self.coordinate_to_cell_key(self.cursor_coordinate).row_key
         return self.records[key]
 
-    def row_tone(self, record: HudRecord) -> type[ThemeColour]:
-        return UnitTone.of(record.hud_group.tone)
-
     def preferred_selection(self) -> TableSelection[HudRecord]:
         """A focused cursor outranks the frame's selection, which trails it by two messages."""
         if self.has_focus and self.selected.key in self.source.entities:
@@ -257,12 +254,6 @@ class TeamTable(HalfViewportMaxHeight, OpensSelected, DataTable[Text], AutoHeigh
     def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
         event.stop()
         self.selection_highlighted()
-
-    def cursor_up(self) -> None:
-        DataTable.action_cursor_up(self)
-
-    def cursor_down(self) -> None:
-        DataTable.action_cursor_down(self)
 
     def open_selected(self) -> None:
         self.action_select_cursor()

@@ -56,9 +56,6 @@ class Shown(ShownFragment):
     def toggled(self) -> Shown:
         return replace(self, details_open=not self.details_open)
 
-    def toggled_collapsed(self) -> Shown:
-        return replace(self, collapsed=not self.collapsed)
-
 
 @dataclass(frozen=True, kw_only=True)
 class MessageShown(Shown):

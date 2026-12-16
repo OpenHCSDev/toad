@@ -13,7 +13,6 @@ from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
 from toad import paths
 from toad.acp.agent_configuration import (
     ModelConfigurationSetting,
-    ThinkingConfigurationSetting,
 )
 from toad.acp.agent_controller import AgentController
 from toad.acp.agent_log import AgentLog
@@ -185,9 +184,6 @@ class Agent(SessionAgent):
 
     async def set_model(self, model_id: str) -> str | None:
         return await self.configuration.setting(ModelConfigurationSetting).select(self, model_id)
-
-    async def set_thinking_level(self, level: str) -> str | None:
-        return await self.configuration.setting(ThinkingConfigurationSetting).select(self, level)
 
     async def cancel(self) -> bool:
         """AgentBase cancellation contract."""

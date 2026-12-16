@@ -4,7 +4,6 @@ from dataclasses import dataclass, field
 from typing import Annotated, Literal
 from agent_comms.nominal.field_codec import FieldCodec, TextRepresentation, WireName
 from metaclass_registry.declared_family import DeclaredFamily
-from toad.client.platform import Platform
 
 
 class AgentKind(DeclaredFamily, affix='AgentKind'):
@@ -72,9 +71,6 @@ class AgentDefinition:
     actions: dict[str, dict[str, Command]] = field(default_factory=dict)
     active: bool = True
     recommended: bool = False
-
-    def commands_for(self, platform: type[Platform]) -> dict[str, Command]:
-        return platform.select(self.actions) or {}
 
     @classmethod
     def decode(cls, value: object) -> AgentDefinition:

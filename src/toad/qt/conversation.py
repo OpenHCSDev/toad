@@ -44,7 +44,6 @@ from toad.qt.qt_types import single_shot_timer
 from toad.no_worker import NoTask
 from toad.client.category_selection import CategorySelection
 from toad.client.composer_pool import ComposerDraft
-from toad.client.conversation_session_binding import ConversationThreadReadMixin
 from functools import cached_property
 from toad.navigation_context import NavigationOwner
 from toad.publication_work import TaskPublicationWork
@@ -136,7 +135,6 @@ class QtConversation(
     WorkingStatusOwner,
     ComposerStatus,
     AgentBoundConversation,
-    ConversationThreadReadMixin,
     ThreadBindingDispatch,
     TranscriptView,
     QtCoreObserver,
@@ -589,15 +587,6 @@ class QtConversation(
         if target is not None and self._observed_working:
             request = self.thread_activity.stop_request()
             self.run_worker(partial(self._cancel_bus_turn, target, request), group="cancel")
-
-    async def cancel_bound_turn(self, agent) -> None:
-        """Cancel the locally attached ACP agent's active turn (`AgentBase.cancel_turn`)."""
-        self.feedback.flash("Cancelling agent turn…")
-        self.turns.describe("Cancelling…")
-        if await agent.cancel():
-            self.flash_success("Turn cancelled")
-        else:
-            self.flash_error("Agent declined to cancel. Please wait.")
 
     async def _cancel_bus_turn(self, target: ThreadIncarnation, request: CancelRuntimeRequest) -> None:
         """Send `CancelRuntimeRequest` through Core's owner-request tool off the UI thread."""

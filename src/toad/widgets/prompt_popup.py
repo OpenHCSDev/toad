@@ -211,5 +211,3 @@ class SubmitCompletionPopup(PriorityActions, VisibleActions, Submits, Completion
     """A completion popup with priority/visible actions that submits its chosen candidate."""
 
 
-class InfoPopup(PromptPopup):
-    """Session choices appear alongside the prompt's session information."""

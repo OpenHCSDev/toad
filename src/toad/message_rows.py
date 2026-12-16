@@ -84,12 +84,16 @@ class RecordedMessageClock(MessageClock):
     timestamp: float
 
 
-class LineRoom(ABC):
-    """How much of a divider's title one line holds, in its frontend's own measure: terminal
-    cells for Textual, pixels for Qt."""
 
-    @abstractmethod
-    def fits(self, spans: tuple[Span, ...]) -> bool: ...
+
+@dataclass(frozen=True)
+class CellRoom:
+    """A divider line measured in terminal cells, shared by every monospace frontend."""
+
+    width: int
+
+    def fits(self, spans: tuple[Span, ...]) -> bool:
+        return sum(cell_len(span.text) for span in spans) <= max(1, self.width - 8)
 
     def wrapped(self, spans: tuple[Span, ...]) -> tuple[tuple[Span, ...], ...]:
         """The title as rows that fit, broken after a space, as a terminal wraps a divider's
@@ -106,28 +110,18 @@ class LineRoom(ABC):
         return (*rows, row)
 
 
-@dataclass(frozen=True)
-class CellRoom(LineRoom):
-    """A divider line measured in terminal cells, shared by every monospace frontend."""
-
-    width: int
-
-    def fits(self, spans: tuple[Span, ...]) -> bool:
-        return sum(cell_len(span.text) for span in spans) <= max(1, self.width - 8)
-
-
 class DividerTime(MroProjection[tuple[tuple[Span, ...], ...]]):
     """A recorded divider shows its time beside the title, or below it when they do not fit
     on one line; an unrecorded one shows none. Each group is one line of the divider."""
 
     @handles(RecordedEventTime)
-    def recorded(self, time: RecordedEventTime, spans: tuple[Span, ...], room: LineRoom, age: HeaderAge):
+    def recorded(self, time: RecordedEventTime, spans: tuple[Span, ...], room: CellRoom, age: HeaderAge):
         shown = age.worded(RecordedMessageClock(time.at).display()[0])
         timed = (*spans, Span(f" · {shown}"))
         return (timed,) if room.fits(timed) else (spans, (Span(shown),))
 
     @handles(UnrecordedEventTime)
-    def unrecorded(self, time: UnrecordedEventTime, spans: tuple[Span, ...], room: LineRoom, age: HeaderAge):
+    def unrecorded(self, time: UnrecordedEventTime, spans: tuple[Span, ...], room: CellRoom, age: HeaderAge):
         return (spans,)
 
 
