@@ -45,7 +45,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
-from toad.qt.disclosure_tree import _scrollbar_qss
 from toad.qt.scrolled_page import QtScrolledPage
 from toad.qt.sidebar_panels import RowFittedTree
 from ui_theme.scheme import ForegroundColour, MutedColour
@@ -414,7 +413,7 @@ class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QtScrolledPa
             f" background-color: {btn_bg}; color: {ink}; border: none; border-radius: 3px;"
             f" padding: 2px 8px; }}"
             f"QToolButton#toad-thread-shadow-toggle:hover {{ background-color: {btn_hover}; }}"
-            + _scrollbar_qss(renderer),
+            + renderer.scrollbar_sheet(),
         )
         self._relayout_checks(force=True)
         self._tree.fit_rows()

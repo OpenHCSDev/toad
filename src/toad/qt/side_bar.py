@@ -33,7 +33,6 @@ from toad.client.theme_tones import SidebarHeaderToneColour, SidebarSearchBorder
 from toad.sidebar_arrangement import (
     PlacedSidebar,
     SidebarLayout,
-    StoredSidebarLayout,
 )
 from ui_theme.clock import AnimationClock
 from ui_theme.effects import SIDEBAR_ENTER, SIDEBAR_EXIT
@@ -378,8 +377,14 @@ class QtSidebarResizeHandle(QtGripPointer, SidebarResizeGrip, QWidget, metaclass
             painter.drawLine(0, middle.y(), self.width(), middle.y())
 
 
-class QtStoredSidebarWidget(StoredSidebarLayout, QWidget, metaclass=PyQtWidgetMeta):
-    """A `QWidget` backed by `StoredSidebarLayout` (`QtSideBar`, `QtWorkspaceChrome`)."""
+class QtStoredSidebarWidget(QWidget, metaclass=PyQtWidgetMeta):
+    """A `QWidget` holding its ``SidebarLayout`` directly in ``_layout`` (`QtSideBar`, `QtWorkspaceChrome`)."""
+
+    _layout: SidebarLayout
+
+    @property
+    def sidebar_layout(self) -> SidebarLayout:
+        return self._layout
 
 
 class QtSideBar(ScaledThemeSurface, QtStoredSidebarWidget, SidebarSurface):

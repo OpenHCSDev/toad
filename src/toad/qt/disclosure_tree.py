@@ -14,56 +14,9 @@ from PySide6.QtWidgets import (
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from toad.client import platform as toad_platform
 from toad.client.sidebar_lines import RowTree, TreeDisclosure
-from toad.client.theme_tones import ScrollbarTones
 from toad.qt.lines import QtLineRenderer
-from toad.qt.metrics import UiGap, scaled_px
+from toad.qt.metrics import UiGap
 from toad.qt.qt_types import paint_rounded_rect
-
-
-def _scrollbar_qss(
-    renderer: QtLineRenderer,
-    *,
-    selector: str = "QScrollBar",
-    scale: int = 100,
-    fixed_thickness: bool = True,
-) -> str:
-    """Shared scrollbar stylesheet matching Textual's `$scrollbar-*` tokens across Qt."""
-    track = renderer.theme(ScrollbarTones.track_colour)
-    thumb = renderer.theme(ScrollbarTones.thumb_colour)
-    hover = renderer.theme(ScrollbarTones.hover_colour)
-    active = renderer.theme(ScrollbarTones.active_colour)
-    cfg = renderer.overlays
-    min_thumb = scaled_px(cfg.scrollbar_min_thumb, scale)
-    radius = scaled_px(cfg.scrollbar_radius, scale, minimum=0) if cfg.scrollbar_radius > 0 else 0
-    size_qss = ""
-    if fixed_thickness:
-        thick = scaled_px(cfg.scrollbar_thickness, scale)
-        size_qss = (
-            f"{selector}:vertical {{ width: {thick}px; }}"
-            f"{selector}:horizontal {{ height: {thick}px; }}"
-        )
-    modality = toad_platform.host.input_modality
-    return (
-        f"{selector}:vertical, {selector}:horizontal {{"
-        f" background-color: {track}; border: none; margin: 0px; }}"
-        + size_qss
-        + f"{selector}::handle:vertical, {selector}::handle:horizontal {{"
-        f" background-color: {thumb}; border: none; border-radius: {radius}px;"
-        f" min-width: {min_thumb}px; min-height: {min_thumb}px; }}"
-        + modality.hover_rule(
-            f"{selector}::handle:vertical:hover, {selector}::handle:horizontal:hover {{"
-            f" background-color: {hover}; }}"
-        )
-        + f"{selector}::handle:vertical:pressed, {selector}::handle:horizontal:pressed {{"
-        f" background-color: {active}; }}"
-        f"{selector}::add-line:vertical, {selector}::sub-line:vertical,"
-        f"{selector}::add-line:horizontal, {selector}::sub-line:horizontal {{"
-        f" width: 0px; height: 0px; background-color: {track}; border: none; }}"
-        f"{selector}::add-page:vertical, {selector}::sub-page:vertical,"
-        f"{selector}::add-page:horizontal, {selector}::sub-page:horizontal {{"
-        f" background-color: {track}; border: none; }}"
-        f"QAbstractScrollArea::corner {{ background-color: {track}; }}"
-    )
 
 
 class QtDisclosureDelegate(TreeDisclosure, QStyledItemDelegate, metaclass=PyQtWidgetMeta):

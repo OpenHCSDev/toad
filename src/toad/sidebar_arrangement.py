@@ -6,7 +6,6 @@ from dataclasses import dataclass, replace
 from operator import attrgetter
 from typing import ClassVar
 
-from metaclass_registry import AbstractHooksMeta
 from metaclass_registry.declared_family import DeclaredFamily
 from toad.client.panel_spec import PanelSpec
 from toad.geometry import Region, Size, Spacing
@@ -56,16 +55,6 @@ class MoveSidebarShift(SidebarShift):
 
     def tooltip(self, direction: type[SidebarEdge]) -> str:
         return f"Move sidebar to {direction.declared_name}"
-
-
-class StoredSidebarLayout(metaclass=AbstractHooksMeta):
-    """A frontend object holding its ``SidebarLayout`` directly in ``_layout``."""
-
-    _layout: SidebarLayout
-
-    @property
-    def sidebar_layout(self) -> SidebarLayout:
-        return self._layout
 
 
 @dataclass(frozen=True, slots=True)

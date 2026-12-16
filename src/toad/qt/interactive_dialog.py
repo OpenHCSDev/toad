@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QRadioButton,
+    QSizePolicy,
     QWidget,
 )
 
@@ -67,11 +68,12 @@ class QtInteractiveDialog(
         title_font.setBold(True)
         self._title.setFont(title_font)
         self._title.setWordWrap(True)
+        self._title.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
 
         self._message = wrapped_label(parent=self)
+        self._message.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
 
         self._scroll = QtScrolledPage(self)
-        self._scroll.setMaximumHeight(280)
         self._scroll.viewport().setAutoFillBackground(False)
         self._body = self._scroll.widget()
         self._body.setAutoFillBackground(False)
@@ -96,7 +98,7 @@ class QtInteractiveDialog(
         root = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.tight)
         root.addWidget(self._title)
         root.addWidget(self._message)
-        root.addWidget(self._scroll)
+        root.addWidget(self._scroll, 1)
         root.addLayout(self._actions_row)
 
         self._error_labels: dict[str, QLabel] = {}
