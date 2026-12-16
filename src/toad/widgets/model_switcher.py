@@ -28,8 +28,7 @@ from toad.native_style import (
     SideMargin,
     StableGutter,
 )
-from toad.widgets.acting_button import DismissButton
-from toad.widgets.comms_command_dialog import CommandButton, CommandButtons
+from toad.widgets.comms_command_dialog import CommandButtons, DismissCommandButton
 from toad.widgets.model_selection import (
     ModelSelection,
     SelectionBounds,
@@ -131,7 +130,7 @@ class PopupSessionForm(StableGutter, SessionForm):
         self.scroll_to_widget(event.widget, animate=False, immediate=True)
 
 
-class FinishSessionSettings(DismissButton, CommandButton):
+class FinishSessionSettings(DismissCommandButton):
     """Close the panel after its live settings have been chosen."""
 
 

@@ -1,10 +1,11 @@
-from toad.terminal_execution import SurfaceAttacher
 """ACP terminal requests address operational executions, never mounted widgets."""
 from abc import abstractmethod
-from agent_comms.execution.child_process import join_retirement
 import asyncio
 
+from agent_comms.execution.child_process import join_retirement
 from metaclass_registry.declared_family import DeclaredFamily
+
+from toad.terminal_execution import Command, SurfaceAttacher, TerminalExecution, ToolState
 
 
 class TerminalSessionRetired(RuntimeError):
@@ -27,8 +28,6 @@ class OpenTerminalControllerState(TerminalControllerState):
 class RetiredTerminalControllerState(TerminalControllerState):
     def require_create(self):
         raise TerminalSessionRetired("ACP terminal session is retired")
-
-from toad.terminal_execution import Command, TerminalExecution, ToolState
 
 
 class TerminalController(SurfaceAttacher):

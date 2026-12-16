@@ -198,8 +198,12 @@ class ProjectFileLink(ProjectLink):
         widget.offer_path(event, path)
 
 
+class EncodedProjectFileLink(EncodedProjectLink, ProjectFileLink, declared_name=None):
+    """Encoded project file link."""
+
+
 @dataclass(frozen=True)
-class DirectProjectFileLink(EncodedProjectLink, ProjectFileLink, declared_name="toad-file"):
+class DirectProjectFileLink(EncodedProjectFileLink, declared_name="toad-file"):
     path: Annotated[Path, PathText]
 
     decode_value = Path
@@ -230,7 +234,7 @@ class AcpLogLink(DirectProjectFileLink, declared_name="toad-acp-log"):
 
 
 @dataclass(frozen=True)
-class SearchProjectFileLink(EncodedProjectLink, ProjectFileLink, declared_name="toad-file-search"):
+class SearchProjectFileLink(EncodedProjectFileLink, declared_name="toad-file-search"):
     name: str
 
     directory_limit: ClassVar[int] = 800

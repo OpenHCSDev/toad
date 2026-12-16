@@ -393,7 +393,7 @@ class MarkdownWireBody(WireBody):
 _LEADING_BLANK_LINES = re.compile(r"^(?:[ \t]*\r?\n)+")
 
 
-class WireMessageStyle(DeclaredChoice, affix="MessageStyle"):
+class WireMessageStyle(TitledChoice, DeclaredChoice, affix="MessageStyle"):
     """How a message's own text is laid out under its header: a conversation tab opens in
     the style `ConversationUiSettings.message_style` names, in every frontend."""
 
@@ -417,7 +417,7 @@ class WireMessageStyle(DeclaredChoice, affix="MessageStyle"):
         """What copying a message drawn in this style gives."""
 
 
-class IrcMessageStyle(TitledChoice, WireMessageStyle):
+class IrcMessageStyle(WireMessageStyle):
     """Inline-formatted text as one wrapped paragraph."""
 
     title = "IRC lines"
@@ -431,7 +431,7 @@ class IrcMessageStyle(TitledChoice, WireMessageStyle):
         return f"{row.route_text}: {row.text}"
 
 
-class MarkdownMessageStyle(TitledChoice, WireMessageStyle):
+class MarkdownMessageStyle(WireMessageStyle):
     """The same inline links, laid out as Markdown beside a bar."""
 
     title = "Markdown beside a bar"

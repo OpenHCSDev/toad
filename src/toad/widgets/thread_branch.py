@@ -14,6 +14,7 @@ from toad.client.question_form import QuestionForm
 from toad.client.sidebar_lines import MemberGroupLine
 from toad.client.thread_branch import BranchGroupMember, BranchLine
 from toad.native_style import AutoHeight
+from toad.sidebar_contracts import ExpandableMemberRow
 from toad.tone_paint import AlternatingTone
 from toad.widget_actions import Activates
 from toad.widgets.keyed_rows import PlacedWidgetKeyedRows
@@ -47,7 +48,7 @@ class BranchRow(BranchLine):
         return False
 
 
-class BranchTextRow(BranchRow, PointerDetailedRow, HoverSelection, AlternatingTone,
+class BranchTextRow(ExpandableMemberRow, BranchRow, PointerDetailedRow, HoverSelection, AlternatingTone,
                     Activates, Static, can_focus=True):
     """A row that opens nothing in the workspace: a group, a run or a question."""
 
@@ -80,9 +81,6 @@ class BranchTextRow(BranchRow, PointerDetailedRow, HoverSelection, AlternatingTo
 
     def open_selected(self) -> None:
         self.activate()
-
-    def expand_members(self, expanded: bool) -> None:
-        """A row that heads nothing has no members to show."""
 
 
 class BranchGroupRow(BranchGroupMember, MemberGroupLine, BranchTextRow, shows=(BranchGroup,)):

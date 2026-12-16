@@ -26,11 +26,11 @@ from toad.core.context_inspection import (
 )
 from toad.core.context_nodes import ContextNode
 from toad.core.events import CoordinationObserved, SessionSelected
-from toad.native_style import Borderless, FillWidth, MutedStatic, AutoVertical
+from toad.native_style import Borderless, MutedStatic, AutoVertical
 from toad.session_scope import SessionScope
 from toad.thread_identity import SessionIdentity, ThreadIdentity
 from toad.widget_actions import Action, NativeMethodKeys
-from toad.widgets.acting_button import ActingButton
+from toad.widgets.acting_button import FillActingButton
 from toad.widgets.comms_menu import ActionMenu
 from toad.widgets.process_text_area import ProcessTextArea
 from toad.widgets.side_bar import SideBar, SidebarVisibilityObserver, ThreeRowHeight
@@ -247,7 +247,7 @@ class ContextControls(ThreeRowHeight, Horizontal):
     pass
 
 
-class ContextButton(FillWidth, ActingButton):
+class ContextButton(FillActingButton):
     def apply_native_layout(self) -> None:
         super().apply_native_layout()
         self.styles.min_width = 6

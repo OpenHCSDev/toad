@@ -9,15 +9,15 @@ from pathlib import Path
 
 from textual import work
 from textual.app import ComposeResult
-from textual.containers import ItemGrid, Vertical
-from textual.widgets import Static, TextArea
+from textual.containers import ItemGrid
+from textual.widgets import TextArea
 from textual.worker import Worker, get_current_worker
 
-from toad.widgets.acting_button import ActingButton
+from toad.widgets.acting_button import FillActingButton
 from toad.acp.log_records import ErrorsLogView, LogPage, LogView
 from toad.widgets.file_viewer import FileViewer
 from toad.widgets.sidebar_panel import AsyncPreviewPanel
-from toad.native_style import AutoHeight, Borderless, EllipsisMutedStatic, FillWidth, OneRow
+from toad.native_style import AutoHeight, Borderless, EllipsisMutedStatic, OneRow
 from textual.events import Mount
 from textual import on
 
@@ -38,7 +38,7 @@ class LogControls(AutoHeight, ItemGrid):
         self.styles.grid_rows = "3"
 
 
-class LogButton(FillWidth, ActingButton):
+class LogButton(FillActingButton):
     def apply_native_layout(self) -> None:
         super().apply_native_layout()
         self.styles.min_width = 0

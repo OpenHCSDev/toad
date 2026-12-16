@@ -157,7 +157,11 @@ class ThreadScopedSettings:
         return (scope, view.configuration_context.selected.context_channel)
 
 
-class ThreadTarget(ThreadScopedSettings, ConfigurationTarget, NavigationTarget):
+class ConfiguredNavigationTarget(ConfigurationTarget, NavigationTarget, declared_name=None):
+    """Navigation target that owns configuration."""
+
+
+class ThreadTarget(ThreadScopedSettings, ConfiguredNavigationTarget):
 
     def configuration_subjects(self, view):
         return view.thread_identity.configuration_targets()
@@ -204,7 +208,7 @@ class HistoryRoute:
     def for_name(cls, name: str) -> HistoryTarget: ...
 
 
-class HistoryTarget(ConfigurationTarget, HistoryRoute, NavigationTarget):
+class HistoryTarget(HistoryRoute, ConfiguredNavigationTarget):
 
     def configuration_subjects(self, view):
         return (view.conversation.retained_target(),)
@@ -250,8 +254,12 @@ class ChannelLike:
                               settings_context=navigation.settings_context)
 
 
+class HistoryChannelTarget(ChannelLike, HistoryRouted, declared_name=None):
+    """Channel-like target routed through history."""
+
+
 @dataclass(frozen=True)
-class FeedTarget(ChannelLike, HistoryRouted):
+class FeedTarget(HistoryChannelTarget):
     name: str = field(default=ALL_COMMS_TARGET, init=False)
     history_kind = IrcConversation
     expanded_by_default = True
@@ -260,7 +268,7 @@ class FeedTarget(ChannelLike, HistoryRouted):
     def for_name(cls, name: str):
         return cls()
 
-class ChannelTarget(ChannelLike, HistoryRouted):
+class ChannelTarget(HistoryChannelTarget):
     history_kind = ChannelConversation
 
     def catalog_context(self, view) -> SettingsScopeContext:

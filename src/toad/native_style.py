@@ -170,6 +170,10 @@ class ScreenOverlay(Widget):
         self.styles.overlay = "screen"
 
 
+class HiddenScreenOverlay(StartsHidden, ScreenOverlay):
+    """Screen overlay that starts hidden."""
+
+
 class HiddenOverflow(Widget):
     """Clips what exceeds it, with no scrollbars."""
 
@@ -360,6 +364,10 @@ class InlineRowAction(Activates, AutoWidth, ClickableRow):
 
 class FillAutoHeight(AutoHeight, FillWidth):
     """Fills container width while sizing height to its content."""
+
+
+class SpacedTerminalBlock(SpacedAround, FillAutoHeight):
+    """Auto-height terminal block with surrounding spacing."""
 
 
 class FlushPanel(Borderless, NoPadding):
