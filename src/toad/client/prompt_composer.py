@@ -313,16 +313,6 @@ class PromptComposer(InputBox, RebindableComposer):
         return ("\n\n" if current else "") + text
 
 
-class ComposerStatus:
-    """The status the info bar shows: why compose is held, else the thread's own status
-    from its owner (Core's configuration answer for a CLI thread, the context measurement
-    for a native agent)."""
-
-    thread_status: object = ""
-    composer_block: str = ""
-
-    def composed_status(self):
-        return self.composer_block or self.thread_status
 
 
 class ComposerOffer(ABC):

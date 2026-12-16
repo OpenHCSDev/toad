@@ -120,8 +120,5 @@ class QtPlan(PlanView, SessionPanel, QWidget):
 
 class PlanPanelDeferredSidebarPanel(DeferredSidebarPanel):
     @classmethod
-    def build(cls, pane) -> QtPlan:
-        panel = QtPlan(pane, renderer=pane.app.renderer)
-        panel.setVisible(False)
-        panel.bind(pane._view)
-        return panel
+    def create(cls, pane) -> QtPlan:
+        return QtPlan(pane, renderer=pane.app.renderer)

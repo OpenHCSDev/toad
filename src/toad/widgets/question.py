@@ -34,7 +34,6 @@ from toad.question_actions import (
     ChoiceQuestion,
     QuestionAction,
     SelectKindAction,
-    SelfQuestionContext,
 )
 from toad.question_presentation import QuestionPresentation
 from toad.widget_actions import StepsVerticalCursor, VisibleActions
@@ -234,7 +233,6 @@ class QuestionOptions(containers.VerticalGroup):
 class Question(
     VisibleActions,
     StepsVerticalCursor,
-    SelfQuestionContext,
     ChoiceQuestion,
     containers.VerticalGroup,
     actions=(QuestionAction,),

@@ -83,7 +83,18 @@ class DeferredSidebarPanel(
 
     @classmethod
     @abstractmethod
-    def build(cls, pane: ThreadSettingsPane) -> QWidget: ...
+    def create(cls, pane: ThreadSettingsPane) -> QWidget: ...
+
+    @classmethod
+    def bind_panel(cls, panel: QWidget, pane: ThreadSettingsPane) -> None:
+        panel.bind(pane._view)
+
+    @classmethod
+    def build(cls, pane: ThreadSettingsPane) -> QWidget:
+        panel = cls.create(pane)
+        panel.setVisible(False)
+        cls.bind_panel(panel, pane)
+        return panel
 
 
 class QtActionProperties(QtShownOnce, ActionPropertiesPanel, QtCommandForm):

@@ -174,8 +174,10 @@ class QtProjectPanel(ProjectView, ProjectTreeOwner, QtThreadSidebarPanelBody):
 
 class ProjectPanelDeferredSidebarPanel(DeferredSidebarPanel):
     @classmethod
-    def build(cls, pane) -> QtProjectPanel:
+    def bind_panel(cls, panel, pane) -> None:
+        pass
+
+    @classmethod
+    def create(cls, pane) -> QtProjectPanel:
         path = (pane._view.view_project() or pane.app.project_dir).path
-        panel = QtProjectPanel(path, parent=pane, app=pane.app)
-        panel.setVisible(False)
-        return panel
+        return QtProjectPanel(path, parent=pane, app=pane.app)

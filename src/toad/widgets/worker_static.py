@@ -223,13 +223,6 @@ class WorkerStatic(Static):
     async def wait_ready(self) -> None:
         await self._ready.wait()
 
-    @property
-    def paint_ready(self) -> bool:
-        """A placeholder or failed preview is not rendered source evidence."""
-        return (self._prepared is not None and self._ready_request is not None
-                and self._ready_request.generation == self._generation
-                and self._ready_request == self._wanted)
-
     @on(events.Unmount)
     def on_unmount(self) -> None:
         self._closed = True

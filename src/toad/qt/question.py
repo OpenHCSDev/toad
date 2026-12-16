@@ -22,13 +22,13 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QWidget
 
 from toad.answer import Answer, Ask
 from toad.client.input_attention import InputAttention
-from toad.question_actions import ChoiceQuestion, SelectKindAction, SelfQuestionContext
+from toad.question_actions import ChoiceQuestion, SelectKindAction
 from toad.widget_contracts import DismissibleContract
 from toad.qt.metrics import UiGap, delete_layout_widgets
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.qt_types import vbox, wrapped_label
 
-class QtQuestion(SelfQuestionContext, ChoiceQuestion, QFrame, DismissibleContract):
+class QtQuestion(ChoiceQuestion, QFrame, DismissibleContract):
     """Qt's inline question. A hidden panel at the bottom of the conversation view that fills
     with the title and option buttons when the conversation asks, and tucks itself away once
     the user picks or the question is retracted.

@@ -37,7 +37,7 @@ from agent_comms.ui_model.message_category import (
     MessageCategory,
     all_categories,
 )
-from metaclass_registry.mro_dispatch import MroDispatch, handles
+from metaclass_registry.mro_dispatch import handles
 
 from toad.client.fragment_parts import FragmentKey
 from toad.client.view_binding_protocols import BoundViewHost
@@ -159,7 +159,6 @@ from toad.widgets.message_divider import AgentActivityDivider, StickyHeader
 from toad.client.history_reads import NothingToRead, PaintedRead
 from toad.widgets.native_history import NativeHistory
 from toad.widgets.note import ErrorNote, Note
-from toad.status_thread import WorkingStatusOwner
 from toad.widgets.observed_thread_activity import ObservedThreadActivity
 from toad.widgets.prompt import Prompt
 from toad.widgets.session_details import OperationalSessionDetails, SessionDetails
@@ -174,7 +173,6 @@ from toad.widgets.transcript_history import JumpToLatest, TranscriptHistory
 from toad.widgets.user_input import UserInput
 from toad.widgets.agent_response import AgentResponse
 from toad.widgets.agent_thought import AgentThought
-from toad.turn_presentation import TurnPresentation
 
 
 
@@ -406,13 +404,10 @@ class Conversation(
     ConversationCommsHandlers,
     NativeMethodKeys,
     AgentBoundConversation,
-    MroDispatch,
     WorkspaceHosted,
-    WorkingStatusOwner,
     SubmissionView,
     AgentConversation,
     CategoryFilterView,
-    TurnPresentation,
     containers.Vertical,
     MenuConversation,
     ReadsCommandCatalog,

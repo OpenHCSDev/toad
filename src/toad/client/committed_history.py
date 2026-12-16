@@ -28,7 +28,7 @@ from toad.commit_claims import CommitClaim, SnapshotPresentation
 from toad.core.source_events import TranscriptCoverage
 from toad.entry_placement import EntryPlacement
 
-class TranscriptItemCoverage:
+class ItemCoverage:
     """Contract for a history or view binding that answers whether outgoing/input items are covered."""
 
     def covers_outgoing(self, message) -> bool:
@@ -38,7 +38,7 @@ class TranscriptItemCoverage:
         raise NotImplementedError
 
 
-class CommittedHistoryBase(TranscriptItemCoverage, SnapshotPresentation, ResumesSource, CoveredHistory[PreparedPageSource]):
+class CommittedHistoryBase(ItemCoverage, SnapshotPresentation, ResumesSource, CoveredHistory[PreparedPageSource]):
     """A saved source block that precedes the conversation's live tail. Behaviour-only
     base: both frontends pair this with their own pager/presentation base and let the
     MRO deliver the pager primitives (`call_after_refresh`, `request_preparation`,
