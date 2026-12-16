@@ -10,10 +10,9 @@ binding all come from `toad.client.model_selection`. Importing this module regis
 
 from __future__ import annotations
 
-from toad.qt.qt_types import wrapped_label
-
 import asyncio
 from collections.abc import Callable
+from functools import partial
 
 import shiboken6
 from agent_comms.execution.config_options import ModelConfigOption
@@ -30,7 +29,7 @@ from formbridge.forms.value_editing import ControlConstruction
 from pyqt_reactive.forms.declared_editors import QtValueEditor
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from PySide6.QtCore import QEvent, QObject, Qt
-from PySide6.QtWidgets import QDialog, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QDialog, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QWidget
 
 from toad.client.model_selection import (
     ThreadModelChoiceView,
@@ -38,7 +37,10 @@ from toad.client.model_selection import (
     ThreadModelSelection,
     ThreadModelState,
 )
+from toad.qt.lines import QtLineRenderer
+from toad.qt.metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
+from toad.qt.qt_types import vbox, wrapped_label
 from toad.no_worker import UnitTask
 from toad.qt.thread_view import DeferredModelPicker
 from toad.widget_contracts import DismissibleContract, DismissibleSubmitContract
@@ -90,13 +92,16 @@ class QtModelSelection(
         self.init_model_selection()
         self._recents_task: UnitTask | None = None
         self.search_input = QLineEdit(self)
+        self.search_input.setObjectName("toad-filter-input")
         self.search_input.setClearButtonEnabled(True)
         self.search_input.textChanged.connect(self._on_search_changed)
         self.search_input.returnPressed.connect(self.submit)
         self.search_input.installEventFilter(self)
 
         self.count_label = wrapped_label("", self)
+        self.count_label.setObjectName("toad-filter-footer")
         self.option_list = QListWidget(self)
+        self.option_list.setObjectName("toad-filter-list")
         self.option_list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.option_list.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         self.option_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -107,7 +112,7 @@ class QtModelSelection(
         self.connect_button = QPushButton("Connect a provider…", self)
         self.connect_button.clicked.connect(self.connect_provider)
 
-        layout = QVBoxLayout(self)
+        layout = vbox(self, margins=(0, 0, 0, 0), spacing=UiGap.normal)
         layout.addWidget(self.search_input)
         layout.addWidget(self.count_label)
         layout.addWidget(self.option_list, 1)
@@ -276,9 +281,12 @@ class QtModelChoiceDialog(PresentedWindow, DismissibleContract, metaclass=PyQtWi
         self._connect_task: asyncio.Task | None = None
         self.finished.connect(self._finish_connection)
         self.selection = selection_factory(self)
-        layout = QVBoxLayout(self)
+        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
         layout.addWidget(self.selection)
         self.resize(520, 480)
+
+    def bind_window_renderer(self, renderer: QtLineRenderer) -> None:
+        renderer.themed(self, partial(self.paint_filter_list_theme, renderer))
 
     @classmethod
     def for_catalog_field(cls, editor: QtCatalogField, parent: QWidget | None = None) -> QtModelChoiceDialog:
