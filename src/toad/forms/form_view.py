@@ -24,10 +24,12 @@ from ui_theme.scheme import (
     MutedColour,
 )
 
-from toad.form_family import FieldForm, FieldViews, GroupFields, ValueFields
+from toad.form_family import FieldForm, FieldViews, GroupFields
 from toad.forms.editors import ValueEditor
 from toad.forms.flash_surface import TextualFlashSurface
 from toad.native_style import StaticView, VerticalWidgetView
+from typing import ClassVar
+from formbridge.forms.form_following import FollowedValueView
 
 
 class FieldTitle(StaticView):
@@ -81,9 +83,10 @@ class FieldView(FieldViews, VerticalWidgetView):
         """The views below this one that hold a single value."""
 
 
-class ValueView(ValueFields, FieldView, shows=(ParameterInfo,)):
+class ValueView(FollowedValueView, FieldView, shows=(ParameterInfo,)):
     """A field with one value: its label, its help and the editor for its kind."""
 
+    CHANGED_MARK: ClassVar[str] = " ●"
     editor: ValueEditor
 
     def __init__(self, field: DeclaredField) -> None:
@@ -119,6 +122,25 @@ class ValueView(ValueFields, FieldView, shows=(ParameterInfo,)):
     def mark(self, changed: bool) -> None:
         """Say on the title whether the value differs from the saved one."""
         self.title.update(Content.assemble(self.field.label, (self.changed_mark(changed), "$text-warning")))
+
+    def editor_for(self, editors: type[ValueEditing]) -> ValueEditing:
+        """This field's editor from a frontend's editor family."""
+        return editors.declared_for(self.field)
+
+    @property
+    def accepts_text(self) -> str:
+        """The declared bounds as help: `accepts: >= 1`; empty when unbounded."""
+        bounds = self.field.bounds_text
+        return f"accepts: {bounds}" if bounds else ""
+
+    def changed_mark(self, changed: bool) -> str:
+        """What follows the label when the value differs from the saved one."""
+        return self.CHANGED_MARK if changed else ""
+
+    def filter(self, term: str) -> bool:
+        shown = term in self.field.search_text
+        self.show_field(shown)
+        return shown
 
 
 

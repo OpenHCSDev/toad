@@ -14,7 +14,6 @@ from typing import ClassVar
 from formbridge.forms.declared_fields import DeclaredField, DeclaredViews
 from formbridge.forms.form_following import FollowedFieldView, FollowedValueView, FollowingForm
 from formbridge.forms.parameter_form_service import ParameterFormService
-from formbridge.forms.value_editing import ValueEditing
 from objectstate import ObjectState
 from ui_theme.scheme import PrimaryColour, ThemeColour
 
@@ -87,29 +86,6 @@ class FieldViews(FollowedFieldView, DeclaredViews):
         """Show or hide this view natively."""
 
 
-class ValueFields(FollowedValueView, FieldViews):
-    """A field with one value: its label, its help and the editor for its kind."""
-
-    CHANGED_MARK: ClassVar[str] = " ●"
-
-    def editor_for(self, editors: type[ValueEditing]) -> ValueEditing:
-        """This field's editor from a frontend's editor family."""
-        return editors.declared_for(self.field)
-
-    @property
-    def accepts_text(self) -> str:
-        """The declared bounds as help: `accepts: >= 1`; empty when unbounded."""
-        bounds = self.field.bounds_text
-        return f"accepts: {bounds}" if bounds else ""
-
-    def changed_mark(self, changed: bool) -> str:
-        """What follows the label when the value differs from the saved one."""
-        return self.CHANGED_MARK if changed else ""
-
-    def filter(self, term: str) -> bool:
-        shown = term in self.field.search_text
-        self.show_field(shown)
-        return shown
 
 
 

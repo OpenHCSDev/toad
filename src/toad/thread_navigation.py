@@ -10,7 +10,7 @@ from agent_comms.errors import RelationViolationError
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.agent_settings_wire import SettingsScopeContext
 from toad.navigation_target import ThreadTarget
-from toad.client.session_scope import ProjectSessionOrigin
+from toad.client.session_scope import HomeSessionOrigin
 from toad.client.tab_identity.kinds import MailboxTab
 from toad.navigation_preparation import (
     OpenThread,
@@ -23,13 +23,13 @@ from toad.session_host import HostedThreadOrigin, NavigationHost
 
 @dataclass(frozen=True)
 class ThreadOrigin(HostedThreadOrigin):
-    source: ProjectSessionOrigin
+    source: HomeSessionOrigin
     standing: str
     root: str | None
     identity: str
 
     @classmethod
-    def capture(cls, app: NavigationHost, source: ProjectSessionOrigin) -> ThreadOrigin:
+    def capture(cls, app: NavigationHost, source: HomeSessionOrigin) -> ThreadOrigin:
         return cls(
             source,
             source.opening_standing(app.selected_mode),

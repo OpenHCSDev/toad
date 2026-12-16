@@ -37,7 +37,7 @@ class SessionOrigin(metaclass=AbstractHooksMeta):
     def transcript_scope(self) -> TranscriptScope: ...
 
     @abstractmethod
-    def require(self) -> ProjectSessionOrigin: ...
+    def require(self) -> HomeSessionOrigin: ...
 
 
 class NoSessionOrigin(SessionOrigin):
@@ -188,36 +188,9 @@ class SessionScope(WireScoped):
         keeps nothing beside the rows it shows has nothing to let go of."""
 
 
-class ProjectSessionOrigin(SessionOrigin, SessionScope, CheckoutRoot):
-    """A project source may navigate without an ACP session."""
-
-    async def prepare_history_origin(self) -> None:
-        """An agent view already has its thread; resident views acquire theirs."""
-
-    @property
-    def origin(self) -> SessionOrigin:
-        return self
-
-    def view_project(self) -> Checkout:
-        return self.project_path
-
-    def transcript_scope(self) -> TranscriptScope:
-        return self.thread_identity.transcript_scope()
-
-    def require(self) -> ProjectSessionOrigin:
-        return self
-
-    def agent_for_opening[Binding](self, default: Binding) -> Binding:
-        """A project origin with no launch of its own opens views with the app's binding."""
-        return default
-
-    def opening_standing(self, selected_mode: str) -> str:
-        """What must not change while a thread opened from here is prepared: a view opens
-        what it was asked for only while it is still the tab shown."""
-        return selected_mode
 
 
-class HomeSessionOrigin(NavigationOwner, ProjectSessionOrigin):
+class HomeSessionOrigin(NavigationOwner, SessionOrigin, SessionScope, CheckoutRoot):
     """Home, the welcome: every row and link opens from here whichever tab is shown
     (`TargetOpen`), so another tab being selected meanwhile, as a second tap's opening is,
     leaves its openings current. Textual's `WelcomeScreen` and Qt's `QtWelcomeOrigin`.
@@ -259,6 +232,23 @@ class HomeSessionOrigin(NavigationOwner, ProjectSessionOrigin):
         identity on the GUI thread instead)."""
         await self.prepare_history_origin()
         await super().open_sidebar_target(target)
+
+    @property
+    def origin(self) -> SessionOrigin:
+        return self
+
+    def view_project(self) -> Checkout:
+        return self.project_path
+
+    def transcript_scope(self) -> TranscriptScope:
+        return self.thread_identity.transcript_scope()
+
+    def require(self) -> HomeSessionOrigin:
+        return self
+
+    def agent_for_opening[Binding](self, default: Binding) -> Binding:
+        """A project origin with no launch of its own opens views with the app's binding."""
+        return default
 
 
 class NoConversationView(SessionScope):
