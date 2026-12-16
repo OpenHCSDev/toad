@@ -31,12 +31,13 @@ from agent_comms.transport.tools.checkout_tools import (
     CommsCheckoutActionTool,
     CommsCheckoutChangesTool,
 )
+from toad.client.application import ClientApplication
 
 
 class ChangesPanelView:
     """Shared state and Core RPC boundary for a checkout Changes & Diff panel."""
 
-    DIFF_SCOPES: tuple[type[DiffScope], ...] = (WorkingTreeDiffScope, BranchDiffScope)
+    app: ClientApplication
 
     def init_changes_view(self, checkout: Path) -> None:
         self._checkout: Path = Path(checkout)
@@ -93,23 +94,69 @@ class ChangesPanelView:
     def action_request(self, action: CheckoutAction) -> CommsCheckoutActionTool:
         return CommsCheckoutActionTool(checkout=str(self._checkout), action=action)
 
-    def commit_action(self, message: str) -> CommitCheckoutAction:
-        return CommitCheckoutAction(message=message)
+    def changes_core(self) -> CoreAccess:
+        raise NotImplementedError
 
-    def push_action(self) -> PushCheckoutAction:
-        return PushCheckoutAction()
+    def changes_run_thread(self) -> Callable:
+        return self.app.preparation.run_thread
 
-    def create_pr_action(self, title: str = "", body: str = "") -> CreatePullRequestCheckoutAction:
-        return CreatePullRequestCheckoutAction(title=title, body=body)
+    def run_changes_work(self, coro, *, group: str, exclusive: bool = False) -> None:
+        raise NotImplementedError
 
-    def save_snapshot_action(self, label: str = "") -> SaveSnapshotCheckoutAction:
-        return SaveSnapshotCheckoutAction(label=label)
+    def changes_input_text(self) -> str:
+        return ""
 
-    def restore_snapshot_action(self, ref: str) -> RestoreSnapshotCheckoutAction:
-        return RestoreSnapshotCheckoutAction(ref=ref)
+    def clear_changes_input(self) -> None:
+        pass
 
-    def remove_worktree_action(self) -> RemoveWorktreeCheckoutAction:
-        return RemoveWorktreeCheckoutAction()
+    def trigger_refresh(self) -> None:
+        self.run_changes_work(
+            self.load_changes(self.changes_core, self.changes_run_thread()),
+            group="changes-refresh",
+            exclusive=True,
+        )
+
+    def _run_changes_action(self, action: CheckoutAction) -> None:
+        self.run_changes_work(
+            self.execute_action(self.changes_core, self.changes_run_thread(), action),
+            group="changes-action",
+        )
+
+    def pick_diff_scope(self, scope: type[DiffScope]) -> None:
+        if self.set_diff_scope(scope):
+            self.trigger_refresh()
+
+    def pick_selected_file(self, path: str) -> None:
+        if self.set_selected_file(path):
+            self.trigger_refresh()
+
+    def trigger_commit(self) -> None:
+        message = self.changes_input_text().strip()
+        if not message:
+            self.present_changes_error("Enter a commit message first.")
+            return
+        self.clear_changes_input()
+        self._run_changes_action(CommitCheckoutAction(message=message))
+
+    def trigger_push(self) -> None:
+        self._run_changes_action(PushCheckoutAction())
+
+    def trigger_create_pr(self) -> None:
+        self._run_changes_action(CreatePullRequestCheckoutAction(title=self.changes_input_text().strip()))
+
+    def trigger_save_snapshot(self) -> None:
+        label = self.changes_input_text().strip() or "Manual snapshot"
+        self._run_changes_action(SaveSnapshotCheckoutAction(label=label))
+
+    def trigger_restore_latest(self) -> None:
+        changes = self.current_changes
+        if changes is None or not changes.snapshots:
+            self.present_changes_error("No saved snapshots for this checkout.")
+            return
+        self._run_changes_action(RestoreSnapshotCheckoutAction(ref=changes.snapshots[0].ref))
+
+    def trigger_remove_worktree(self) -> None:
+        self._run_changes_action(RemoveWorktreeCheckoutAction())
 
     @staticmethod
     def format_header(changes: CheckoutChanges) -> str:
@@ -207,8 +254,16 @@ class ChangesPanelView:
     ) -> None:
         """Render prepared changes strings and rows in the concrete frontend widget."""
 
+    def refresh_changes(self) -> None:
+        self.trigger_refresh()
+
+    def set_changes_status(self, message: str) -> None:
+        """Render a status, error, or action summary line in the concrete frontend widget."""
+
     def present_changes_error(self, message: str) -> None:
         """Surface a read or git action failure in the concrete frontend widget."""
+        self.set_changes_status(message)
 
     def present_changes_notice(self, message: str) -> None:
         """Surface a completed git action summary in the concrete frontend widget."""
+        self.set_changes_status(message)

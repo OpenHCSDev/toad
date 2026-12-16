@@ -20,11 +20,9 @@ from toad.widgets.comms_sidebar import ChannelHeaderRow, ChannelTree
 from toad.widgets.sidebar_chrome import SidebarSearch
 
 
-class ClosedChannelHeaderRow(OpensCollapsed, ChannelHeaderRow):
-    """A channel's header in a bar: one compact row until opened."""
 
 
-class SelectedChannelHeaderRow(ClosedChannelHeaderRow):
+class SelectedChannelHeaderRow(OpensCollapsed, ChannelHeaderRow):
     """The selected channel's header in its own bar: opening it shows its members instead of
     reopening the tab already open."""
 
@@ -57,6 +55,8 @@ class BarChannelTree(OneChannelTree, ChannelTree):
     """A bar's channel tree: its own expansion, selection and search. The All bar's are the app's,
     and selecting in one tree prunes the selection to that tree's rows."""
 
+    header_row = SelectedChannelHeaderRow
+
     def __init__(self, **kwargs) -> None:
         self.activity_state = SidebarState()
         self.filter = SidebarFilter()
@@ -76,7 +76,6 @@ class BarChannelTree(OneChannelTree, ChannelTree):
 
 
 class ChannelActivity(ConversationChannel, BarChannelTree):
-    header_row = SelectedChannelHeaderRow
     DEFAULT_CSS = """
     ChannelActivity {
         height: auto;
@@ -99,8 +98,6 @@ class ChannelActivity(ConversationChannel, BarChannelTree):
 
 class ThreadChannel(AutoHeight, OwnChannel, BarChannelTree):
     """A thread's own channel in the thread's bar: the All bar's tree, showing only it."""
-
-    header_row = ClosedChannelHeaderRow
 
     def __init__(self, strip: BranchView):
         self.strip = strip

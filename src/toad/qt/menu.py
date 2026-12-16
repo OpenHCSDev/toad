@@ -35,7 +35,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
-    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -56,6 +55,7 @@ from toad.client.menu_entry import MenuEntry, MenuRowDisplay
 from toad.qt.hints import QtSingleHintTarget
 from toad.qt.lines import QtLineRenderer
 from toad.qt.metrics import UiGap, delete_layout_widgets
+from toad.qt.scrolled_page import QtScrolledPage
 from toad.qt.widget_animation import WidgetTransition
 from toad.qt.qt_types import hbox
 from toad.settings_schema import ContextMenuSettings
@@ -276,16 +276,11 @@ class QtMenu(BlockMenu, QFrame):
         # The combo box whose choices the rows are (`show_choices`); the menu itself while
         # they are anything else.
         self._choices_of: QWidget = self
-        self._rows = QWidget()
+        self._scroll = QtScrolledPage(self)
+        self._rows = self._scroll.widget()
         self._rows.setObjectName("toad-menu-rows")
-        self._layout = QVBoxLayout(self._rows)
-        self._layout.setContentsMargins(0, 0, 0, 0)
+        self._layout = self._scroll.column
         self._layout.setSpacing(0)
-        self._scroll = QScrollArea(self)
-        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
-        self._scroll.setWidgetResizable(True)
-        self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self._scroll.setWidget(self._rows)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(1, 1, 1, 1)  # 1px: inside the border
         outer.setSpacing(0)
@@ -332,6 +327,17 @@ class QtMenu(BlockMenu, QFrame):
         self._stack.clear()
         self._present_entries(tuple(entries), anchor if anchor is not None else QRect())
 
+    def _show_surface(self, anchor: QRect, *, reveal: bool = False) -> None:
+        self._layout.invalidate()
+        self._layout.activate()
+        self._anchor = anchor
+        self.place()
+        self.show()
+        self.raise_()
+        if reveal:
+            self._reveal.start(self._target_geometry, from_bottom=self._opens_above)
+        QApplication.instance().installEventFilter(self)
+
     def _present_entries(self, entries: tuple[MenuEntry, ...], anchor: QRect) -> None:
         was_visible = self.isVisible()
         self._choices_of = self
@@ -341,15 +347,7 @@ class QtMenu(BlockMenu, QFrame):
             self._layout, entries, self, self._chose, self._rows,
             settings=self.menu_settings, show=True,
         )
-        self._layout.invalidate()
-        self._layout.activate()
-        self._anchor = anchor
-        self.place()
-        self.show()
-        self.raise_()
-        if not was_visible:
-            self._reveal.start(self._target_geometry, from_bottom=self._opens_above)
-        QApplication.instance().installEventFilter(self)
+        self._show_surface(anchor, reveal=not was_visible)
 
     def _pop_submenu(self) -> None:
         if not self._stack:
@@ -381,13 +379,7 @@ class QtMenu(BlockMenu, QFrame):
         content.setParent(self._rows)
         self._layout.addWidget(content)
         content.show()
-        self._layout.invalidate()
-        self._layout.activate()
-        self._anchor = anchor if anchor is not None else QRect()
-        self.place()
-        self.show()
-        self.raise_()
-        QApplication.instance().installEventFilter(self)
+        self._show_surface(anchor if anchor is not None else QRect())
 
     def show_choices(self, box: QComboBox, entries: Iterable[MenuEntry]) -> None:
         """List `box`'s choices as `entries`, under it."""

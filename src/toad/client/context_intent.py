@@ -121,7 +121,65 @@ class ContextInspectionReader(PanelSource):
         raise NotImplementedError
 
     def present_inspection(self, holding: HoldingInspection) -> None:
+        if self.intent.query:
+            self.start_search(holding, self.intent.query)
+            return
+        self.cancel_search_work()
+        self.start_groups_presentation(holding)
+
+    def present_results(self) -> None:
+        if (held := self.state.held()) is not None:
+            self.present_inspection(held)
+
+    def start_search(self, captured: HoldingInspection, query: str) -> None:
         raise NotImplementedError
+
+    def cancel_search_work(self) -> None:
+        raise NotImplementedError
+
+    def start_groups_presentation(self, captured: HoldingInspection) -> None:
+        raise NotImplementedError
+
+    def show_context_groups(
+        self, groups: tuple[tuple[str, tuple[ContextNode, ...], bool], ...]
+    ) -> None:
+        raise NotImplementedError
+
+    def show_search_results(
+        self, matches: tuple[ContextNode, ...], description: str, query: str
+    ) -> None:
+        raise NotImplementedError
+
+    def accepts_unfiltered(self, captured: HoldingInspection) -> bool:
+        return (
+            self.still_reading_identity(captured.thread_identity)
+            and self.state.presentation_current(captured)
+            and not self.intent.query
+        )
+
+    def accepts_search(
+        self, captured: HoldingInspection, query: str, selected: ContextNode | None
+    ) -> bool:
+        return (
+            self.still_reading_identity(captured.thread_identity)
+            and self.state.presentation_current(captured)
+            and self.intent.search_current(query, selected)
+        )
+
+    async def run_groups_presentation(self, captured: HoldingInspection, run_off_thread) -> None:
+        groups = await run_off_thread(captured.groups)
+        if self.accepts_unfiltered(captured):
+            self.show_context_groups(groups)
+
+    async def run_search(self, captured: HoldingInspection, query: str) -> None:
+        selected = self.intent.selected
+        description = self.intent.search_description()
+        self.set_status_text("Searching original public context…")
+        matches = await captured.find(query, selected)
+        if not self.accepts_search(captured, query, selected):
+            return
+        self.show_search_results(matches, description, query)
+        self.set_status_text(f"{len(matches)} matching sources · first 100 shown · {description}")
 
     def native_running(self) -> bool:
         raise NotImplementedError

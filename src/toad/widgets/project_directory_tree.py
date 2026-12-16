@@ -11,6 +11,7 @@ from textual.message import Message
 from textual.widgets import DirectoryTree
 from textual.widgets.directory_tree import DirEntry
 
+from toad.client.project_tree_intent import ProjectTreeOwner
 from toad.path_filter import PathFilter
 from toad.tone_paint import UntintedTonePaint
 from textual.events import Show
@@ -40,7 +41,7 @@ class InsertPathAction(ProjectTreeAction):
         tree.insert_selected()
 
 
-class ProjectDirectoryTree(NativeMethodKeys, UntintedTonePaint, DirectoryTree,
+class ProjectDirectoryTree(ProjectTreeOwner, NativeMethodKeys, UntintedTonePaint, DirectoryTree,
                            actions=(ProjectTreeAction,)):
     BINDING_GROUP_TITLE = "Tree view"
     HELP = """\

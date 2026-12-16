@@ -170,13 +170,13 @@ class SessionUpdateLogMessage(AgentNotification):
         return SessionContentLog(record).render(self.params.update)
 
 
-class MethodLogMessage(AgentNotification):
+
+
+class RequestLogMessage(AgentRequest, AgentNotification):
+    """The SDK request fields share notification display behavior."""
+
     def log_record(self, raw: str, source: type[LogSource]) -> LogRecord:
         return MethodLogRecord(raw, source, self.method, "")
-
-
-class RequestLogMessage(AgentRequest, MethodLogMessage):
-    """The SDK request fields share notification display behavior."""
 
 
 class ResultLogMessage(AgentResponseMessage):
@@ -185,7 +185,7 @@ class ResultLogMessage(AgentResponseMessage):
 
 
 LOG_MESSAGE = TypeAdapter(
-    ErrorLogMessage | SessionUpdateLogMessage | RequestLogMessage | MethodLogMessage | ResultLogMessage
+    ErrorLogMessage | SessionUpdateLogMessage | RequestLogMessage | RequestLogMessage | ResultLogMessage
 )
 
 

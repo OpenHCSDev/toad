@@ -502,7 +502,7 @@ class ContextExplorer(
         )
 
     def show_source_unavailable(self, text: str) -> None:
-        self.query_one(ContextStatus).update(text)
+        self.set_status_text(text)
 
     def still_reading_identity(self, identity: SessionIdentity) -> bool:
         return self._reading(identity)
@@ -513,9 +513,6 @@ class ContextExplorer(
 
     def set_status_text(self, text: str) -> None:
         self.query_one(ContextStatus).update(text)
-
-    def present_inspection(self, holding: HoldingInspection) -> None:
-        self._present(holding)
 
     def native_running(self) -> bool:
         return ContextNativeWork.running_on(self)
@@ -531,31 +528,30 @@ class ContextExplorer(
         await self._run_native_read(captured)
 
     def _show_placeholder(self, placeholder: str) -> None:
-        detail = self.query_one(ProcessTextArea)
-        detail.load_text_prepared(placeholder)
+        self.query_one(ProcessTextArea).load_text_prepared(placeholder)
+
+    def start_search(self, captured: HoldingInspection, query: str) -> None:
+        self._search(captured, query)
+
+    def cancel_search_work(self) -> None:
+        ContextSearchWork.cancel_all(self)
+
+    def start_groups_presentation(self, captured: HoldingInspection) -> None:
+        self._present(captured)
+
+    def show_context_groups(
+        self, groups: tuple[tuple[str, tuple[ContextNode, ...], bool], ...]
+    ) -> None:
+        self.query_one(ContextTree).present(groups)
+
+    def show_search_results(
+        self, matches: tuple[ContextNode, ...], description: str, query: str
+    ) -> None:
+        self.query_one(ContextTree).search_results(matches, description, query)
 
     @ContextPresentationWork.work
     async def _present(self, captured: HoldingInspection) -> None:
-        if self.intent.query:
-            self._search(captured, self.intent.query)
-            return
-        ContextSearchWork.cancel_all(self)
-        # The acquired inspection owns its source projection. Building all
-        # recorded segments and annotation relationships is preparation, not
-        # a native Tree operation; keep it off the application's input loop.
-        groups = await CoordinationWork.run_worker(captured.groups)
-        # Parking retains this tree and its workers. Publish valid preparation
-        # into that original tree even while hidden; unmount/identity changes
-        # and new source/native resources still revoke the captured content.
-        if self._accepts_unfiltered(captured):
-            self.query_one(ContextTree).present(groups)
-
-    def _accepts_unfiltered(self, captured) -> bool:
-        return (
-            self._reading(captured.thread_identity)
-            and self.state.presentation_current(captured)
-            and not self.intent.query
-        )
+        await self.run_groups_presentation(captured, CoordinationWork.run_worker)
 
     def cancel_page_work(self) -> None:
         ContextPresentationWork.cancel_all(self)
@@ -570,28 +566,9 @@ class ContextExplorer(
     def reload_page(self) -> None:
         self.read()
 
-    def present_results(self) -> None:
-        if (held := self.state.held()) is not None:
-            self._present(held)
-
     @ContextSearchWork.work
     async def _search(self, captured: HoldingInspection, query: str) -> None:
-        selected = self.intent.selected
-        description = self.intent.search_description()
-        status = self.query_one(ContextStatus)
-        status.update("Searching original public context…")
-        matches = await captured.find(query, selected)
-        if not self._searching(captured, query, selected):
-            return
-        self.query_one(ContextTree).search_results(matches, description, query)
-        status.update(f"{len(matches)} matching sources · first 100 shown · {description}")
-
-    def _searching(self, captured: HoldingInspection, query: str, selected):
-        return (
-            self._reading(captured.thread_identity)
-            and self.state.presentation_current(captured)
-            and self.intent.search_current(query, selected)
-        )
+        await self.run_search(captured, query)
 
     @on(Tree.NodeHighlighted)
     def node_highlighted(self, event: Tree.NodeHighlighted[ContextNode]) -> None:

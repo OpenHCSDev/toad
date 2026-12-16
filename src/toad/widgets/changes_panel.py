@@ -48,113 +48,68 @@ class ChangesPanel(ChangesPanelView, VerticalSidebarPanel):
             yield Button("Remove WT", id="changes-remove-wt")
         yield Static("", id="changes-status")
 
-    def _core(self) -> CoreAccess:
+    def changes_core(self) -> CoreAccess:
         return self.app.coordination_access.open_current().core
+
+    def run_changes_work(self, coro, *, group: str, exclusive: bool = False) -> None:
+        if self.is_mounted:
+            self.run_worker(coro, exclusive=exclusive, group=group)
+
+    def changes_input_text(self) -> str:
+        return self.query_one("#changes-commit-input", Input).value
+
+    def clear_changes_input(self) -> None:
+        self.query_one("#changes-commit-input", Input).value = ""
 
     @on(Show)
     def _on_show(self) -> None:
-        self.refresh_changes()
+        self.trigger_refresh()
 
     def show_checkout(self, path: Path) -> None:
         if self.set_checkout(path) and self.is_attached:
-            self.refresh_changes()
-
-    def refresh_changes(self) -> None:
-        if not self.is_mounted:
-            return
-        self.run_worker(
-            self.load_changes(self._core, self.app.preparation.run_thread),
-            exclusive=True,
-            group="changes-refresh",
-        )
+            self.trigger_refresh()
 
     @on(Button.Pressed, "#changes-scope-wt")
     def _pick_working_tree(self) -> None:
-        if self.set_diff_scope(WorkingTreeDiffScope):
-            self.refresh_changes()
+        self.pick_diff_scope(WorkingTreeDiffScope)
 
     @on(Button.Pressed, "#changes-scope-branch")
     def _pick_branch(self) -> None:
-        if self.set_diff_scope(BranchDiffScope):
-            self.refresh_changes()
+        self.pick_diff_scope(BranchDiffScope)
 
     @on(Button.Pressed, "#changes-refresh")
     def _on_refresh_pressed(self) -> None:
-        self.refresh_changes()
+        self.trigger_refresh()
 
     @on(OptionList.OptionSelected, "#changes-files")
     def _on_file_picked(self, event: OptionList.OptionSelected) -> None:
         idx = event.option_index
-        if 0 <= idx < len(self._file_paths) and self.set_selected_file(self._file_paths[idx]):
-            self.refresh_changes()
+        if 0 <= idx < len(self._file_paths):
+            self.pick_selected_file(self._file_paths[idx])
 
     @on(Button.Pressed, "#changes-commit")
     def _on_commit_pressed(self) -> None:
-        inp = self.query_one("#changes-commit-input", Input)
-        message = inp.value.strip()
-        if not message:
-            self.present_changes_error("Enter a commit message first.")
-            return
-        inp.value = ""
-        self.run_worker(
-            self.execute_action(
-                self._core, self.app.preparation.run_thread, self.commit_action(message)
-            ),
-            group="changes-action",
-        )
+        self.trigger_commit()
 
     @on(Button.Pressed, "#changes-push")
     def _on_push_pressed(self) -> None:
-        self.run_worker(
-            self.execute_action(
-                self._core, self.app.preparation.run_thread, self.push_action()
-            ),
-            group="changes-action",
-        )
+        self.trigger_push()
 
     @on(Button.Pressed, "#changes-pr")
     def _on_pr_pressed(self) -> None:
-        title = self.query_one("#changes-commit-input", Input).value.strip()
-        self.run_worker(
-            self.execute_action(
-                self._core, self.app.preparation.run_thread, self.create_pr_action(title=title)
-            ),
-            group="changes-action",
-        )
+        self.trigger_create_pr()
 
     @on(Button.Pressed, "#changes-snapshot")
     def _on_snapshot_pressed(self) -> None:
-        label = self.query_one("#changes-commit-input", Input).value.strip() or "Manual snapshot"
-        self.run_worker(
-            self.execute_action(
-                self._core, self.app.preparation.run_thread, self.save_snapshot_action(label)
-            ),
-            group="changes-action",
-        )
+        self.trigger_save_snapshot()
 
     @on(Button.Pressed, "#changes-restore")
     def _on_restore_pressed(self) -> None:
-        changes = self.current_changes
-        if changes is None or not changes.snapshots:
-            self.present_changes_error("No saved snapshots for this checkout.")
-            return
-        self.run_worker(
-            self.execute_action(
-                self._core,
-                self.app.preparation.run_thread,
-                self.restore_snapshot_action(changes.snapshots[0].ref),
-            ),
-            group="changes-action",
-        )
+        self.trigger_restore_latest()
 
     @on(Button.Pressed, "#changes-remove-wt")
     def _on_remove_wt_pressed(self) -> None:
-        self.run_worker(
-            self.execute_action(
-                self._core, self.app.preparation.run_thread, self.remove_worktree_action()
-            ),
-            group="changes-action",
-        )
+        self.trigger_remove_worktree()
 
     def apply_changes_presentation(
         self,
@@ -175,10 +130,6 @@ class ChangesPanel(ChangesPanelView, VerticalSidebarPanel):
             options.add_option(Option(label))
         self.query_one("#changes-diff", Static).update(diff_text)
 
-    def present_changes_error(self, message: str) -> None:
-        if self.is_mounted:
-            self.query_one("#changes-status", Static).update(message)
-
-    def present_changes_notice(self, message: str) -> None:
+    def set_changes_status(self, message: str) -> None:
         if self.is_mounted:
             self.query_one("#changes-status", Static).update(message)

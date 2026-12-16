@@ -34,7 +34,7 @@ from textual.widgets import Button, Static
 from textual.widget import Widget
 
 from textual.worker import Worker, WorkerFailed
-from toad.forms.editors import MultilineEditor, ValueEditor
+from toad.forms.editors import ValueEditor
 from toad.forms.form_view import InlineFormView
 from toad.native_style import (
     AutoHeight,
@@ -55,11 +55,40 @@ from toad.widgets.checkbox import Checkbox
 from toad.widgets.model_selection import ModelSelection
 from toad.worker_group import WorkerGroup
 from toad.widgets.provider_login import TextualProviderLoginPresentation
+from toad.forms.editors import ChangedValueEditor
+from toad.forms.presentation import FramedControl
+from formbridge.forms.value_editing import MultilineEditing
+from textual.geometry import Spacing
+from textual.widgets import TextArea
+from toad.tone_paint import UntintedTonePaint
 
 
 
-class CommandTextEditor(MultilineEditor, shows=(CommandText,)):
+class CommandTextEditor(
+    MultilineEditing,
+    ChangedValueEditor,
+    UntintedTonePaint,
+    FramedControl,
+    TextArea,
+    shows=(CommandText,),
+):
     height = Scalar.from_number(5)
+
+    padding = Spacing(0, 1, 0, 1)
+
+    change_message = TextArea.Changed
+
+    def control_arguments(self) -> dict[str, object]:
+        return {"text": str(self.field.value or "")}
+
+    def changed_value(self, message: TextArea.Changed) -> object:
+        return self.text
+
+    def paint(self) -> None:
+        value = str(self.field.value or "")
+        if self.text != value:
+            with self.prevent(TextArea.Changed):
+                self.load_text(value)
 
 
 class CatalogField(CatalogModelField, ValueEditor, Button, shows=(ModelConfigOption,)):
@@ -168,11 +197,9 @@ class CommandBox(ModalPanel):
         self.styles.padding = (1, 2)
 
 
-class CommandFormScroll(FillVerticalScroll):
-    """The form scrolls within the space left above its fixed command footer."""
 
 
-class InlineCommandFormScroll(AutoHeight, CommandFormScroll):
+class InlineCommandFormScroll(AutoHeight, FillVerticalScroll):
     """An embedded form takes its content height inside the existing panel."""
 
 
@@ -224,7 +251,7 @@ class CommandPreparation(WorkerGroup):
 class CommandForm(TextualProviderLoginPresentation, CommandFormCore, Confirms, DismissibleControl, Vertical, actions=(ApplyCommandAction,)):
     """One backend operation, embedded in a panel or presented as a dialog."""
 
-    scroll_type = CommandFormScroll
+    scroll_type = InlineCommandFormScroll
     buttons_type: type[Widget] = CommandButtons
 
     def __init__(self, definition: TargetAction, target: str, fields: tuple[TargetField, ...],

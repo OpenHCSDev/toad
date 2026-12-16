@@ -12,8 +12,10 @@ from agent_comms.transport.request import CoreAccess
 from functools import partial
 
 from agent_comms.projects.checkout_changes_wire import (
+    BranchDiffScope,
     CheckoutChanges,
     DiffScope,
+    WorkingTreeDiffScope,
 )
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QSyntaxHighlighter, QTextCharFormat
@@ -77,10 +79,12 @@ class QtChangesPanel(ChangesPanelView, QtThreadSidebarPanelBody):
 
     panel_type = ChangesSidebarPanel
     _FILE_ROLE = Qt.ItemDataRole.UserRole
+    DIFF_SCOPES: tuple[type[DiffScope], ...] = (WorkingTreeDiffScope, BranchDiffScope)
 
     def __init__(self, app, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowFlags(Qt.WindowType.Widget)
+        self.app = app
         self._app = app
         self._view = None
         self._tasks: set[asyncio.Task] = set()
@@ -132,34 +136,28 @@ class QtChangesPanel(ChangesPanelView, QtThreadSidebarPanelBody):
         self.commit_input = QLineEdit(self)
         self.commit_input.setObjectName("toad-changes-commit")
         self.commit_input.setPlaceholderText("Commit message…")
-        self.commit_input.returnPressed.connect(self._on_commit)
+        self.commit_input.returnPressed.connect(self.trigger_commit)
         self.commit_button = QPushButton("Commit", self)
-        self.commit_button.clicked.connect(self._on_commit)
+        self.commit_button.clicked.connect(self.trigger_commit)
         commit_bar.addWidget(self.commit_input, 1)
         commit_bar.addWidget(self.commit_button)
         outer.addLayout(commit_bar)
 
         actions_bar = hbox(spacing=UiGap.tight)
-        self.push_button = QPushButton("Push", self)
-        self.push_button.clicked.connect(self._on_push)
-        self.pr_button = QPushButton("Open PR", self)
-        self.pr_button.clicked.connect(self._on_create_pr)
-        self.snapshot_button = QPushButton("Snapshot", self)
-        self.snapshot_button.setToolTip("Save non-invasive working-tree snapshot")
-        self.snapshot_button.clicked.connect(self._on_save_snapshot)
-        self.restore_button = QPushButton("Restore", self)
-        self.restore_button.setToolTip("Restore latest saved snapshot (saves pre-restore backup)")
-        self.restore_button.setVisible(False)
-        self.restore_button.clicked.connect(self._on_restore_latest)
-        self.remove_wt_button = QPushButton("Remove WT", self)
-        self.remove_wt_button.setToolTip("Remove clean linked git worktree")
-        self.remove_wt_button.setVisible(False)
-        self.remove_wt_button.clicked.connect(self._on_remove_worktree)
-        actions_bar.addWidget(self.push_button)
-        actions_bar.addWidget(self.pr_button)
-        actions_bar.addWidget(self.snapshot_button)
-        actions_bar.addWidget(self.restore_button)
-        actions_bar.addWidget(self.remove_wt_button)
+        self.push_button = self._action_button(actions_bar, "Push", self.trigger_push)
+        self.pr_button = self._action_button(actions_bar, "Open PR", self.trigger_create_pr)
+        self.snapshot_button = self._action_button(
+            actions_bar, "Snapshot", self.trigger_save_snapshot,
+            tip="Save non-invasive working-tree snapshot",
+        )
+        self.restore_button = self._action_button(
+            actions_bar, "Restore", self.trigger_restore_latest,
+            tip="Restore latest saved snapshot (saves pre-restore backup)", hidden=True,
+        )
+        self.remove_wt_button = self._action_button(
+            actions_bar, "Remove WT", self.trigger_remove_worktree,
+            tip="Remove clean linked git worktree", hidden=True,
+        )
         actions_bar.addStretch(1)
         outer.addLayout(actions_bar)
 
@@ -170,6 +168,18 @@ class QtChangesPanel(ChangesPanelView, QtThreadSidebarPanelBody):
         outer.addWidget(self.status_label)
 
         app.renderer.themed(self, self._paint_theme)
+
+    def _action_button(
+        self, bar, label: str, slot, *, tip: str = "", hidden: bool = False
+    ) -> QPushButton:
+        btn = QPushButton(label, self)
+        if tip:
+            btn.setToolTip(tip)
+        if hidden:
+            btn.setVisible(False)
+        btn.clicked.connect(slot)
+        bar.addWidget(btn)
+        return btn
 
     def _paint_theme(self) -> None:
         self.setStyleSheet(
@@ -185,103 +195,46 @@ class QtChangesPanel(ChangesPanelView, QtThreadSidebarPanelBody):
         )
         self._highlighter.apply_theme()
 
-    def _core(self) -> CoreAccess:
+    def changes_core(self) -> CoreAccess:
         access = self._app.coordination_access
         if self._view is not None and self._view.coordination_root:
             return access.observing(self._view.coordination_root).core
         return access.open_current().core
 
-    def _spawn(self, coro) -> None:
+    def run_changes_work(self, coro, *, group: str, exclusive: bool = False) -> None:
         task = asyncio.ensure_future(coro)
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
+
+    def changes_input_text(self) -> str:
+        return self.commit_input.text()
+
+    def clear_changes_input(self) -> None:
+        self.commit_input.clear()
 
     def bind(self, view) -> None:
         self._view = view
         checkout = (view.view_project() or self._app.project_dir).path
         changed = self.set_checkout(checkout)
         if self.isVisible() and (changed or self.current_changes is None):
-            self.refresh_changes()
+            self.trigger_refresh()
 
     def showEvent(self, event) -> None:  # noqa: N802 - Qt virtual method name
         super().showEvent(event)
-        self.refresh_changes()
+        self.trigger_refresh()
 
     def present(self) -> None:
         if self.isVisible():
-            self.refresh_changes()
-
-    def refresh_changes(self) -> None:
-        self._spawn(self.load_changes(self._core, self._app.preparation.run_thread))
+            self.trigger_refresh()
 
     def _pick_scope(self, scope: type[DiffScope]) -> None:
         for member, button in self.scope_buttons.items():
             button.setChecked(member is scope)
-        if self.set_diff_scope(scope):
-            self.refresh_changes()
+        self.pick_diff_scope(scope)
 
     def _on_file_selected(self, current: QListWidgetItem | None, _prev) -> None:
-        if current is None:
-            return
-        path = str(current.data(self._FILE_ROLE) or "")
-        if self.set_selected_file(path):
-            self.refresh_changes()
-
-    def _on_commit(self) -> None:
-        message = self.commit_input.text().strip()
-        if not message:
-            self.present_changes_error("Enter a commit message first.")
-            return
-        self.commit_input.clear()
-        self._spawn(
-            self.execute_action(
-                self._core, self._app.preparation.run_thread, self.commit_action(message)
-            )
-        )
-
-    def _on_push(self) -> None:
-        self._spawn(
-            self.execute_action(
-                self._core, self._app.preparation.run_thread, self.push_action()
-            )
-        )
-
-    def _on_create_pr(self) -> None:
-        title = self.commit_input.text().strip()
-        self._spawn(
-            self.execute_action(
-                self._core, self._app.preparation.run_thread, self.create_pr_action(title=title)
-            )
-        )
-
-    def _on_save_snapshot(self) -> None:
-        label = self.commit_input.text().strip() or "Manual snapshot"
-        self._spawn(
-            self.execute_action(
-                self._core, self._app.preparation.run_thread, self.save_snapshot_action(label)
-            )
-        )
-
-    def _on_restore_latest(self) -> None:
-        changes = self.current_changes
-        if changes is None or not changes.snapshots:
-            self.present_changes_error("No saved snapshots for this checkout.")
-            return
-        latest = changes.snapshots[0]
-        self._spawn(
-            self.execute_action(
-                self._core,
-                self._app.preparation.run_thread,
-                self.restore_snapshot_action(latest.ref),
-            )
-        )
-
-    def _on_remove_worktree(self) -> None:
-        self._spawn(
-            self.execute_action(
-                self._core, self._app.preparation.run_thread, self.remove_worktree_action()
-            )
-        )
+        if current is not None:
+            self.pick_selected_file(str(current.data(self._FILE_ROLE) or ""))
 
     def apply_changes_presentation(
         self,
@@ -307,11 +260,7 @@ class QtChangesPanel(ChangesPanelView, QtThreadSidebarPanelBody):
         )
         self.diff_view.setPlainText(diff_text)
 
-    def present_changes_error(self, message: str) -> None:
-        self.status_label.setText(message)
-        self.status_label.setVisible(True)
-
-    def present_changes_notice(self, message: str) -> None:
+    def set_changes_status(self, message: str) -> None:
         self.status_label.setText(message)
         self.status_label.setVisible(True)
 

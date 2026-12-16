@@ -27,10 +27,7 @@ from pyqt_reactive.widgets.fitted_text import ElidedLine, WrappedText
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog,
-    QFrame,
     QDialogButtonBox,
-    QScrollArea,
-    QVBoxLayout,
     QWidget,
 )
 
@@ -141,8 +138,6 @@ class QtGoalBar(QtCoreObserver, GoalBarOwner, QWidget, metaclass=PyQtWidgetMeta)
     secondary rule on top (Textual's `GoalEdge`), the state line, the objective scrolled
     within a fifth of the window (Textual's `20vh` cap) and the action row."""
 
-    document_share = 0.2
-
     def __init__(self, app: ClientApplication, renderer: QtLineRenderer, peer: ThreadIncarnation,
                  *, root: str | None = None) -> None:
         super().__init__()
@@ -163,19 +158,10 @@ class QtGoalBar(QtCoreObserver, GoalBarOwner, QWidget, metaclass=PyQtWidgetMeta)
         self.progress = WrappedText()
         # Parent self so the document stays a child from creation, not a top-level QWindow
         # on Qt-for-Android (prevents the EGL deadlock protector shape PR #1885 fixed).
-        self.document = QScrollArea(self)
-        self.document.setWidgetResizable(True)
-        self.document.setFrameShape(QFrame.Shape.NoFrame)
-        self.document.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.document.viewport().setAutoFillBackground(False)
-        body = QWidget(self.document)
-        body.setAutoFillBackground(False)
-        document = QVBoxLayout(body)
-        document.setContentsMargins(0, 0, 0, 0)
-        document.addWidget(self.objective)
-        document.addWidget(self.progress)
-        document.addStretch(1)
-        self.document.setWidget(body)
+        self.document = QtScrolledPage(self)
+        self.document.column.addWidget(self.objective)
+        self.document.column.addWidget(self.progress)
+        self.document.column.addStretch(1)
         self.actions = tuple(QtGoalControl(interaction, self) for interaction in self.goal_interactions())
         controls = hbox(spacing=UiGap.frame)
         for control in self.actions:

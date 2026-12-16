@@ -86,17 +86,15 @@ class QtContextExplorer(ContextInspectionReader, RefreshingSessionPanel, QWidget
         self._older = QtPushButton("Older", self)
         self._older.setEnabled(False)
         self._older.clicked.connect(self.older_requests)
-        row.addWidget(self._older)
         self._newer = QtPushButton("Newer", self)
         self._newer.setEnabled(False)
         self._newer.clicked.connect(self.newer_requests)
-        row.addWidget(self._newer)
         self._refresh_btn = QtPushButton("Refresh", self)
-        self._refresh_btn.clicked.connect(self._on_refresh)
-        row.addWidget(self._refresh_btn)
+        self._refresh_btn.clicked.connect(self.reload_page)
         self._copy = QtPushButton("Copy", self)
         self._copy.clicked.connect(self._on_copy)
-        row.addWidget(self._copy)
+        for button in (self._older, self._newer, self._refresh_btn, self._copy):
+            row.addWidget(button)
         row.addStretch(1)
         column.addLayout(row)
         app.renderer.themed(self, self._paint_theme)
@@ -122,27 +120,17 @@ class QtContextExplorer(ContextInspectionReader, RefreshingSessionPanel, QWidget
         identity = self.thread_identity
         identity_changed = identity != previous_identity
         if identity_changed:
-            self._cancel_background()
+            self.cancel_page_work()
             self.inspect_identity(identity)
             self._search.setText(self.intent.query)
-            self._older.setEnabled(False)
-            self._newer.setEnabled(False)
-            self._tree.clear()
-            self._detail.setPlainText("No context selected.")
+            self.set_page_controls(older=False, newer=False)
+            self.clear_page_display("No context selected.")
         if self.isVisible():
             self.present(force=identity_changed)
 
     def showEvent(self, event) -> None:  # type: ignore[override]
         super().showEvent(event)
         self.present(force=False)
-
-    def _cancel_background(self) -> None:
-        if self._native_task is not None and not self._native_task.done():
-            self._native_task.cancel()
-        self._native_task = None
-        if self._search_task is not None and not self._search_task.done():
-            self._search_task.cancel()
-        self._search_task = None
 
     def present(self, *, force: bool = False) -> None:
         asyncio.ensure_future(self._refresh(force=force))
@@ -151,8 +139,7 @@ class QtContextExplorer(ContextInspectionReader, RefreshingSessionPanel, QWidget
 
     def show_detached_owner(self, text: str) -> None:
         self._status.setText(f"Context · {text}")
-        self._older.setEnabled(False)
-        self._newer.setEnabled(False)
+        self.set_page_controls(older=False, newer=False)
         self._tree.clear()
 
     async def _refresh_owner(self, identity, *, force: bool = False) -> None:
@@ -174,57 +161,37 @@ class QtContextExplorer(ContextInspectionReader, RefreshingSessionPanel, QWidget
     def set_status_text(self, text: str) -> None:
         self._status.setText(text)
 
-    def present_inspection(self, holding: HoldingInspection) -> None:
-        self._render_present(holding)
-
     def native_running(self) -> bool:
         return self._native_task is not None and not self._native_task.done()
 
     def cancel_native_read(self) -> None:
-        self._native_task.cancel()
+        if self._native_task is not None and not self._native_task.done():
+            self._native_task.cancel()
+        self._native_task = None
 
     def start_native_read(self, captured: HoldingInspection) -> None:
         self._native_task = asyncio.ensure_future(self._run_native_read(captured))
 
-    def _render_present(self, holding: HoldingInspection) -> None:
-        """Called by `InspectionState.present` once a HoldingInspection is ready. We
-        kick off search or the groups build off the UI loop (same as Textual) and then paint."""
-        if self.intent.query:
-            if self._search_task is not None and not self._search_task.done():
-                self._search_task.cancel()
-            selected = self.intent.selected
-            description = (
-                "Current public context" if selected is None else selected.search_description()
-            )
-            self._search_task = asyncio.ensure_future(
-                self._run_search(holding, self.intent.query, selected, description)
-            )
-            return
-        asyncio.ensure_future(self._paint_groups(holding))
+    def start_search(self, captured: HoldingInspection, query: str) -> None:
+        self.cancel_search_work()
+        self._search_task = asyncio.ensure_future(self.run_search(captured, query))
 
-    async def _run_search(
-        self,
-        holding: HoldingInspection,
-        query: str,
-        selected: ContextNode | None,
-        description: str,
+    def cancel_search_work(self) -> None:
+        if self._search_task is not None and not self._search_task.done():
+            self._search_task.cancel()
+        self._search_task = None
+
+    def start_groups_presentation(self, captured: HoldingInspection) -> None:
+        asyncio.ensure_future(
+            self.run_groups_presentation(captured, self._app.preparation.run_thread)
+        )
+
+    def show_search_results(
+        self, matches: tuple[ContextNode, ...], description: str, query: str
     ) -> None:
-        self._status.setText("Searching public context…")
-        matches = await holding.find(query, selected)
-        if holding.thread_identity != self.thread_identity or self.intent.query != query:
-            return
-        self._apply_groups(((f"{description} · {query} ({len(matches)})", tuple(matches), True),))
-        self._status.setText(f"{len(matches)} matching sources · {description}")
+        self.show_context_groups(((f"{description} · {query} ({len(matches)})", tuple(matches), True),))
 
-    async def _paint_groups(self, holding: HoldingInspection) -> None:
-        # `HoldingInspection.groups()` is the toolkit-neutral decode. We call it off
-        # the UI loop to match Textual's `CoordinationWork.run_worker(captured.groups)`.
-        groups = await self._app.preparation.run_thread(holding.groups)
-        if holding.thread_identity != self.thread_identity or self.intent.query:
-            return
-        self._apply_groups(groups)
-
-    def _apply_groups(
+    def show_context_groups(
         self, groups: tuple[tuple[str, tuple[ContextNode, ...], bool], ...]
     ) -> None:
         self._tree.clear()
@@ -274,14 +241,11 @@ class QtContextExplorer(ContextInspectionReader, RefreshingSessionPanel, QWidget
 
     def _on_search(self) -> None:
         self.intent.query = self._search.text().strip()
-        if (held := self.state.held()) is not None:
-            self._render_present(held)
-
-    def _on_refresh(self) -> None:
-        self.present(force=True)
+        self.present_results()
 
     def cancel_page_work(self) -> None:
-        self._cancel_background()
+        self.cancel_native_read()
+        self.cancel_search_work()
 
     def clear_page_display(self, placeholder: str) -> None:
         self._tree.clear()
