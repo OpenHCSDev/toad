@@ -18,16 +18,15 @@ from pathlib import Path
 from agent_comms.messaging.message_files import MAX_MESSAGE_FILE_BYTES
 from PySide6.QtCore import QBuffer, QByteArray, QFile, QFileInfo, QIODevice, Qt, QUrl
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import QFileDialog, QLineEdit, QListWidget, QWidget
+from PySide6.QtWidgets import QFileDialog, QListWidget, QWidget
 
 from toad.client.message_file_links import file_size
 from toad.client.message_files import FileSearch, MessagePromptComposer
 from toad.client.project_paths import ProjectPathSearch
 from toad.prompt_actions import AttachFileAction
 from toad.qt.composer import DeferredFilePickers
-from toad.qt.metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
-from toad.qt.qt_types import populate_list_widget, vbox
+from toad.qt.qt_types import populate_list_widget
 
 MAX_COMPRESSIBLE_IMAGE_BYTES = 4 * MAX_MESSAGE_FILE_BYTES
 """Maximum raw image size read when auto-compressing an oversized photo to fit a message."""
@@ -132,24 +131,16 @@ class QtPathSearch(PresentedWindow, ProjectPathSearch):
         self.setWindowTitle(AttachFileAction.title)
         self.chosen, self.run = chosen, run
         self.listing: list[str] = []
-        self.query = QLineEdit(self)
-        self.query.setObjectName("toad-filter-input")
-        self.query.setPlaceholderText(f"Search {root}")
-        self.query.installEventFilter(self)
-        self.results = QListWidget(self)
-        self.results.setObjectName("toad-filter-list")
+        _, self.query, self.results, _ = self.build_filter_list(
+            placeholder=f"Search {root}",
+            clear_button=False,
+        )
         self.results.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
-        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
-        layout.addWidget(self.query)
-        layout.addWidget(self.results, 1)
         self.query.textChanged.connect(self.search)
         self.query.returnPressed.connect(self.choose_current)
         self.results.itemActivated.connect(lambda item: self.choose(item.text()))
         self.finished.connect(self.deleteLater)
         run(FileSearch, self.list_project)
-
-    def filter_list_controls(self) -> tuple[QWidget, QListWidget]:
-        return self.query, self.results
 
     async def list_project(self) -> None:
         self.listing = self.spell_paths(await self.scan_paths(add_directories=False))

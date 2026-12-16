@@ -386,6 +386,28 @@ class QtLineRenderer(LineBlockPainter[str]):
         rgb = member.rgb(self.scheme)
         return f"rgba({rgb.red}, {rgb.green}, {rgb.blue}, {alpha})"
 
+    def form_controls_sheet(
+        self,
+        *,
+        button_padding: str = "3px 8px",
+        include_plain_text: bool = False,
+    ) -> str:
+        """Unified QSS for themed form controls (`QLabel`, checkboxes, radios, inputs, buttons)."""
+        fg = self.theme(ForegroundColour)
+        plain = ""
+        if include_plain_text:
+            plain = (
+                f"QPlainTextEdit {{ background: {self.theme(BackgroundColour)}; color: {fg};"
+                f" border: 1px solid {self.theme(RuleColour)}; border-radius: 4px; padding: 4px 6px; }}"
+                f"QPlainTextEdit:focus {{ border-color: {self.theme(AccentColour)}; }}"
+            )
+        return (
+            f"QLabel, QCheckBox, QRadioButton {{ color: {fg}; background: transparent; }}"
+            + plain
+            + self.line_input_sheet("QLineEdit")
+            + self.button_sheet(padding=button_padding)
+        )
+
     def bind_inline_dock(self, widget: QWidget, object_name: str) -> None:
         """Style an inline composer dock (question prompt, interactive dialog) with the
         theme's float tone, crisp 1px top divider, and themed child inputs/buttons."""
@@ -396,15 +418,8 @@ class QtLineRenderer(LineBlockPainter[str]):
             lambda: widget.setStyleSheet(
                 f"#{object_name} {{ background: {self.theme(FloatToneColour)};"
                 f" border: none; border-top: 1px solid {self.theme(RuleColour)}; }}"
-                f"QLabel, QCheckBox, QRadioButton {{ color: {self.theme(ForegroundColour)};"
-                f" background: transparent; }}"
                 f"QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; }}"
-                f"QPlainTextEdit {{ background: {self.theme(BackgroundColour)};"
-                f" color: {self.theme(ForegroundColour)};"
-                f" border: 1px solid {self.theme(RuleColour)}; border-radius: 4px; padding: 4px 6px; }}"
-                f"QPlainTextEdit:focus {{ border-color: {self.theme(AccentColour)}; }}"
-                + self.line_input_sheet("QLineEdit")
-                + self.button_sheet()
+                + self.form_controls_sheet(include_plain_text=True)
             ),
         )
 

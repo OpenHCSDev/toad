@@ -48,6 +48,7 @@ from toad.client.subscribers import CallbackSubscription
 from toad.client.team_board import BoardCommand, TeamBoardState, TeamHudChanged, TeamMemberBoard
 from toad.core.events import TeamHudFailed
 from toad.qt.disclosure_tree import QtDisclosureTree
+from toad.client.line_blocks import FailureRole, MutedRole
 from toad.qt.metrics import UiGap
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.presented_window import QtObservedDialog
@@ -74,11 +75,19 @@ class QtTeamBoardScreen(QtShownOnce, QtObservedDialog):
         layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
 
         self.error_label = wrapped_label("", self)
+        app.renderer.themed(
+            self.error_label,
+            lambda: self.error_label.setStyleSheet(app.renderer.color_style(FailureRole)),
+        )
         self.error_label.setVisible(False)
         layout.addWidget(self.error_label)
 
         self.empty_label = QLabel("Waiting for the team heartbeat.", self)
         self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        app.renderer.themed(
+            self.empty_label,
+            lambda: self.empty_label.setStyleSheet(app.renderer.color_style(MutedRole)),
+        )
         layout.addWidget(self.empty_label, 1)
 
         self.tabs = QTabWidget(self)
