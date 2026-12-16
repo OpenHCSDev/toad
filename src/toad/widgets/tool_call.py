@@ -23,7 +23,7 @@ from agent_comms.ui_model.message_category import MessageCategory
 from toad.commit_claims import SnapshotPresentation
 from toad.commit_claims import CAPTURED_CLAIM, CapturedClaim, ToolOutputClaim
 
-from toad.client.agent_activity import AgentActivityPresentation
+from toad.client.agent_activity import tool_has_details, tool_line_blocks
 from toad.widgets.line_markdown import LineMarkdown
 from toad.widgets.message_divider import ConversationLineBlock
 from toad.widgets.tool_content import ToolContent
@@ -217,11 +217,11 @@ class ToolCall(SnapshotPresentation, CategorizedBlockGroup, ToadNode):
 
     @property
     def has_details(self) -> bool:
-        return AgentActivityPresentation.tool_has_details(self.current_status, self.has_content)
+        return tool_has_details(self.current_status, self.has_content)
 
     @property
     def activity_rows(self):
-        return AgentActivityPresentation.tool(
+        return tool_line_blocks(
             self.current_status, has_details=self.has_details, details_open=self.expanded
         )
 

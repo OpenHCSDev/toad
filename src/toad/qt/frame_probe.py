@@ -19,7 +19,7 @@ naming what it was, so a stall in the summary has its cause beside it:
 
 - a **Qt event** delivered to a receiver (a tap, a key, a paint, a resize), timed over its
   whole delivery by `ProbedApplication.notify`, with the receiver's class and object name;
-- an **asyncio callback** (qasync runs them from Qt timer events), timed by `TimedHandles`,
+- an **asyncio callback** (qasync runs them from Qt timer events), timed by `install_timed_handles`,
   naming the task (an operation's task is named for its `OperationKind`) and its coroutine.
 
 A delivery that contains a slow callback, or a slow nested delivery, is written after it, so
@@ -92,7 +92,7 @@ class FrameProbe(QObject):
         gc.callbacks.append(self.collected)
         application.installEventFilter(self)
         ProbedApplication.probe = self
-        TimedHandles.install(self)
+        install_timed_handles(self)
         self.sampler = StackSampler(threading.get_ident())
         self.timer.start()
         self.sink.write(f"{time.time():.3f} probe started interval_ms={self.INTERVAL_MS} "
@@ -112,7 +112,7 @@ class FrameProbe(QObject):
         # The frames shown, by how much of the window the box around their paints covers:
         # each size's frames, their whole time and the time of their paints.
         self.frames = [[0, 0.0, 0.0] for _size in self.FRAME_SIZES]
-        # Each asyncio callback's runs and their time, by what it runs (`TimedHandles.runs`).
+        # Each asyncio callback's runs and their time, by what it runs (`_handle_runs`).
         self.callbacks: dict[object, list] = {}
         self.frame_box, self.frame_paint_ms, self.frame_window = QRect(), 0.0, 1
 
@@ -373,56 +373,53 @@ class ProbedApplication(ToadApplication):
                                  f"{'#' + name if name else ''} depth={ProbedApplication.depth}")
 
 
-class TimedHandles:
-    """Times every asyncio callback the loop runs, naming the slow ones by their task. qasync
-    runs callbacks from Qt timer events, so a slow coroutine step shows as a slow Timer event
-    to qasync's own object; this names the coroutine and the operation that started it."""
+_timed_handles_installed = False
 
-    installed = False
 
-    @classmethod
-    def install(cls, probe: FrameProbe) -> None:
-        if cls.installed:
+def install_timed_handles(probe: FrameProbe) -> None:
+    """Time every asyncio callback the GUI thread runs, naming slow ones by their task."""
+    global _timed_handles_installed
+    if _timed_handles_installed:
+        return
+    _timed_handles_installed = True
+    ui_thread = threading.get_ident()
+    run = asyncio.Handle._run
+
+    def timed_run(self: asyncio.Handle) -> None:
+        # Only time handles on the GUI thread where the probe lives; background
+        # asyncio loops (such as the remote observation peer) otherwise pollute
+        # `loop` timings and mutate `probe.callbacks` concurrently without a lock.
+        if threading.get_ident() != ui_thread:
+            run(self)
             return
-        cls.installed = True
-        ui_thread = threading.get_ident()
-        run = asyncio.Handle._run
+        started = time.perf_counter()
+        try:
+            run(self)
+        finally:
+            took = (time.perf_counter() - started) * 1000.0
+            probe.ran(_handle_runs(self), took)
+            if took > probe.SLOW_MS:
+                probe.slow(took, _describe_handle(self))
 
-        def timed_run(self: asyncio.Handle) -> None:
-            # Only time handles on the GUI thread where the probe lives; background
-            # asyncio loops (such as the remote observation peer) otherwise pollute
-            # `loop` timings and mutate `probe.callbacks` concurrently without a lock.
-            if threading.get_ident() != ui_thread:
-                run(self)
-                return
-            started = time.perf_counter()
-            try:
-                run(self)
-            finally:
-                took = (time.perf_counter() - started) * 1000.0
-                probe.ran(cls.runs(self), took)
-                if took > probe.SLOW_MS:
-                    probe.slow(took, cls.describe(self))
+    asyncio.Handle._run = timed_run  # type: ignore[method-assign]
 
-        asyncio.Handle._run = timed_run  # type: ignore[method-assign]
 
-    @staticmethod
-    def runs(handle: asyncio.Handle) -> object:
-        """What a handle runs, as one thing to count by: a task's step is its coroutine's
-        code (every task running the same coroutine function counts together), any other
-        callback is its function."""
-        callback = handle._callback  # the handle's own record of what it runs
-        task = getattr(callback, "__self__", None)
-        if isinstance(task, asyncio.Task):
-            coro = task.get_coro()
-            return coro.cr_code if isinstance(coro, types.CoroutineType) else task
-        return getattr(callback, "__func__", callback)
+def _handle_runs(handle: asyncio.Handle) -> object:
+    """What a handle runs, as one thing to count by: a task's step is its coroutine's
+    code (every task running the same coroutine function counts together), any other
+    callback is its function."""
+    callback = handle._callback  # the handle's own record of what it runs
+    task = getattr(callback, "__self__", None)
+    if isinstance(task, asyncio.Task):
+        coro = task.get_coro()
+        return coro.cr_code if isinstance(coro, types.CoroutineType) else task
+    return getattr(callback, "__func__", callback)
 
-    @staticmethod
-    def describe(handle: asyncio.Handle) -> str:
-        callback = handle._callback  # the handle's own record of what it runs
-        task = getattr(callback, "__self__", None)
-        if isinstance(task, asyncio.Task):
-            coroutine = task.get_coro()
-            return f"task={task.get_name()} coroutine={getattr(coroutine, '__qualname__', coroutine)}"
-        return f"callback={getattr(callback, '__qualname__', repr(callback))}"
+
+def _describe_handle(handle: asyncio.Handle) -> str:
+    callback = handle._callback  # the handle's own record of what it runs
+    task = getattr(callback, "__self__", None)
+    if isinstance(task, asyncio.Task):
+        coroutine = task.get_coro()
+        return f"task={task.get_name()} coroutine={getattr(coroutine, '__qualname__', coroutine)}"
+    return f"callback={getattr(callback, '__qualname__', repr(callback))}"

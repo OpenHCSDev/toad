@@ -13,9 +13,9 @@ from agent_comms.execution.pi_payloads import (
 from agent_comms.execution.turn_context import UnattributedProvenance
 from agent_comms.messaging.messages import InfoKind, Message
 from agent_comms.nominal.field_codec import ToolCallId
-from agent_comms.transcript.transcript_events import AgentTextTranscript, ThinkingTranscript
+from agent_comms.transcript.transcript_events import AgentTextTranscript
 
-from toad.client.agent_activity import AgentActivityPresentation
+from toad.client.agent_activity import thinking_line_blocks
 from toad.client.fragment_parts import OnlyPart
 from toad.client.line_blocks import MarkdownBody, MutedRole, Summary, ThinkingRole
 from toad.client.structured_context import (
@@ -131,7 +131,7 @@ def test_transcript_and_wire_message_render_structured_blocks_without_raw_xml():
     assert any(isinstance(block, MarkdownBody) and block.text == "Final answer." for block in consumer.blocks)
     assert all("<think>" not in getattr(block, "text", "") for block in consumer.blocks)
 
-    thinking_blocks = AgentActivityPresentation.thinking(
+    thinking_blocks = thinking_line_blocks(
         "Certainty:\n- DEDUCED: grounded. Basis: live stdout\nConfidence: 0.99"
     )
     assert isinstance(thinking_blocks[0], Summary)

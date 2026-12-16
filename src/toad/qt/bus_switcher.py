@@ -5,7 +5,7 @@ already draws under its Buses section — no second rendering path.
 
 Inherits the shared `BusListing` contract so the rows (held buses merged with
 discovered peers via `PickerRow.with_found`), the ask-tailnet-again-on-open
-behavior, the prompt text template (`BusSwitcherPrompt`), and PickerRow
+behavior, the prompt text template, and PickerRow
 dispatch all live in one place. The Qt layer here is layout + show/hide, not
 logic.
 
@@ -31,10 +31,12 @@ from PySide6.QtWidgets import (
 
 from toad.client.application import ClientApplication
 from toad.client.bus_selection import (
+    BUS_SWITCHER_INITIAL_PROMPT,
     BusListing,
     BusPickerHost,
-    BusSwitcherPrompt,
     PickerRow,
+    bus_switcher_discovery_prompt,
+    bus_switcher_failure_prompt,
 )
 from toad.qt.bus_address import BusAddress
 from toad.qt.metrics import UiGap
@@ -60,7 +62,7 @@ class QtBusSwitcher(BusListing, QFrame):
 
         outer = vbox(self, margins=(UiGap.frame, UiGap.loose, UiGap.frame, UiGap.loose), spacing=UiGap.loose)
 
-        self._prompt = QLabel(BusSwitcherPrompt.initial(), self)
+        self._prompt = QLabel(BUS_SWITCHER_INITIAL_PROMPT, self)
         self._prompt.setWordWrap(True)
         outer.addWidget(self._prompt)
 
@@ -102,11 +104,10 @@ class QtBusSwitcher(BusListing, QFrame):
             self._tree.topLevelItem(index).setExpanded(True)
 
     def say_discovery(self, found: int) -> None:
-        """Shared text (`BusSwitcherPrompt.discovery`) so Qt matches Textual."""
-        self._prompt.setText(BusSwitcherPrompt.discovery(found))
+        self._prompt.setText(bus_switcher_discovery_prompt(found))
 
     def say_failure(self, reason: str) -> None:
-        self._prompt.setText(BusSwitcherPrompt.failure(reason))
+        self._prompt.setText(bus_switcher_failure_prompt(reason))
 
     # ---- Qt show/hide lifecycle ----
 
@@ -115,7 +116,7 @@ class QtBusSwitcher(BusListing, QFrame):
         to choose a bus, so ask the tailnet again, and relist with what we already
         know meanwhile. Registers as a listing so `QtToadApp.tailnet_answered`
         routes answers here too."""
-        self._prompt.setText(BusSwitcherPrompt.initial())
+        self._prompt.setText(BUS_SWITCHER_INITIAL_PROMPT)
         self.relist()
         self._host.register_bus_listing(self)
         self._host.discover_buses()

@@ -17,7 +17,7 @@ from textual.style import Style
 from textual.text_format import TextFormat
 from textual.visual import RenderOptions, Visual
 from textual.widgets import Static
-from toad.client.agent_activity import AgentActivityPresentation
+from toad.client.agent_activity import thinking_line_blocks
 from toad.client.agent_bound import AgentBoundConversation
 from toad.client.prompt_stack import ReadsBusy, SweepEffect
 from toad.client.queue_inspection import QueueInspectionOwner
@@ -311,7 +311,7 @@ class AgentThought(
         super().__init__(thought)
 
     def line_blocks(self, text: str) -> tuple[LineBlock, ...]:
-        return AgentActivityPresentation.thinking(text)
+        return thinking_line_blocks(text)
 
     @on(Click)
     def on_click(self) -> None:

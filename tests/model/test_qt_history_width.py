@@ -218,7 +218,7 @@ def test_intrinsic_tool_output_gives_the_shared_history_a_horizontal_range(monke
 def test_qt_summary_expands_to_fill_wider_viewport_and_thinking_is_not_capped_at_56(monkeypatch) -> None:
     """Inline Summary rows (tool calls and collapsed thinking) fit exact Qt font pixel widths
     and expand as the viewport widens without leaving a wide dead gap on the right."""
-    from toad.client.agent_activity import AgentActivityPresentation
+    from toad.client.agent_activity import collapsible_thinking_blocks
     from toad.qt.glyph_fonts import install_glyph_fonts
 
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
@@ -235,7 +235,7 @@ def test_qt_summary_expands_to_fill_wider_viewport_and_thinking_is_not_capped_at
         (Span("· 🔧 ", MutedRole), Span("Run", ToolVerbRole), Span(long_arg, ToolArgumentRole)),
         kept=(Span(" · running", MutedRole),),
     )
-    thinking_blocks = AgentActivityPresentation.thinking_blocks(
+    thinking_blocks = collapsible_thinking_blocks(
         "Investigating why long thinking previews stopped expanding once the window widened " * 4,
         details_open=False,
     )

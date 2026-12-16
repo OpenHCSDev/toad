@@ -24,7 +24,14 @@ from toad.client.sidebar_lines import BusChoiceLine
 from ui_theme.scheme import PrimaryColour
 
 from toad.client.bus_selection import (
-    BusAddressEntry, BusListing, BusPickerHost, BusSwitcherPrompt, PickerRow, TailnetAnswer,
+    BUS_SWITCHER_INITIAL_PROMPT,
+    BusAddressEntry,
+    BusListing,
+    BusPickerHost,
+    PickerRow,
+    TailnetAnswer,
+    bus_switcher_discovery_prompt,
+    bus_switcher_failure_prompt,
 )
 from toad.native_style import AutoHeight, FillInput
 from toad.screens.modal import CenteredDismissibleScreen, SurfacePanel
@@ -176,7 +183,7 @@ class BusChoices(
 
     def compose(self) -> ComposeResult:
         with BusPanel():
-            yield BusPrompt(BusSwitcherPrompt.initial())
+            yield BusPrompt(BUS_SWITCHER_INITIAL_PROMPT)
             yield self.bus_rows()
             yield BusAddress()
 
@@ -186,10 +193,10 @@ class BusChoices(
         self.app.discover_buses()
 
     def say_discovery(self, found: int) -> None:
-        self.query_one(BusPrompt).update(BusSwitcherPrompt.discovery(found))
+        self.query_one(BusPrompt).update(bus_switcher_discovery_prompt(found))
 
     def say_failure(self, reason: str) -> None:
-        self.query_one(BusPrompt).update(BusSwitcherPrompt.failure(reason))
+        self.query_one(BusPrompt).update(bus_switcher_failure_prompt(reason))
 
     def chose(self, option: BusOption) -> None:
         """The dialog answers its caller rather than acting itself, so one place decides
