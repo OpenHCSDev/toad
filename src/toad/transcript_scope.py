@@ -39,7 +39,7 @@ from toad.client.submission import (
 from toad.client.connection import CoordinationAccess, Observing
 from toad.client.conversation import DmConversation
 from toad.core.events import ThreadRowsChanged
-from toad.client.subscribers import CoreObserver, ThreadCallbackSubscription
+from toad.client.subscribers import CoreObserver
 from toad.client.input_decision import InputAccepted, InputDecision, TranscriptNotReady
 from toad.owner_preparation import ExistingOwnerPlan
 from toad.client.resource_release import ResourceRelease
@@ -167,8 +167,11 @@ class KnownTranscript(TranscriptScope):
         registry = access.observing(self.root).registry_for(self.name, session_name)
         return registry.canonical_name(session_name) == registry.require(self.name).name
 
+    def current_name(self, access: CoordinationAccess) -> str:
+        return access.observation.known_thread_name(self.root, self.incarnation)
+
     def status_thread(self, access: CoordinationAccess) -> StatusThread:
-        return StatusThread.for_root(Path(self.root), self.name, access)
+        return StatusThread.for_root(Path(self.root), self.current_name(access), access)
 
     def observe(
         self,
@@ -176,19 +179,7 @@ class KnownTranscript(TranscriptScope):
         access: CoordinationAccess,
         resume: Callable[[ThreadRowsChanged], object],
     ) -> ResourceRelease:
-        release = ResourceRelease()
-        release.callback(
-            view.retire_core,
-            view.observe_core_callback(
-                access.events,
-                ThreadRowsChanged,
-                resume,
-                factory=partial(
-                    ThreadCallbackSubscription, scope=(self.root, self.name)
-                ),
-            ),
-        )
-        return release
+        return access.observe_incarnation_rows(view, self.root, self.incarnation, resume)
 
     def snapshot_request(
         self,

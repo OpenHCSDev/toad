@@ -226,7 +226,10 @@ class CommsChatView(WireView, Conversation):  # type: ignore[override]
     @handles(CurrentDisplayReferences)
     def referenced_identity(self, references) -> object:
         # Composer commands read these references (command_target_context).
-        self.agent_info = Content(self.conversation.label(references))
+        label = self.app.coordination_access.observation.conversation_label(
+            references.root, self.conversation, references
+        )
+        self.agent_info = Content(label)
         self.refresh_thread_status()
         self.update_slash_commands()
         return self.DISCARD

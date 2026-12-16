@@ -68,6 +68,7 @@ from agent_comms.messaging.display_references import (
     PendingReferences,
     ReferenceContext,
     RegistryReferenceSource,
+    ThreadNames,
     UnavailableReferences,
 )
 from agent_comms.messaging.historical_wire import HistoricalSenders, HistoricalThread
@@ -132,7 +133,14 @@ from toad.client.transcript_reader import CoordinationTranscriptReader
 from toad.client.bus_selection import BusChoice, ProfileArgument, hold_ui_profile, release_ui_grant
 from toad.client.host import CommsHost
 from toad.sidebar_changes import AllSidebarRows
-from toad.client.subscribers import NotificationSubscriber, SidebarSubscriber
+from formbridge.publications import Subscription
+from toad.client.subscribers import (
+    CallbackSubscription,
+    CoreObserver,
+    NotificationSubscriber,
+    SidebarSubscriber,
+    ThreadCallbackSubscription,
+)
 from toad.client.context_reads import ContextReads
 from toad.core.events import (
     CoordinationObserved,
@@ -531,6 +539,12 @@ class Observation(ABC):
 
     def known_thread_name(self, root: str, incarnation: ThreadIncarnation) -> str:
         return incarnation.name
+
+    def known_thread_title(self, root: str, incarnation: ThreadIncarnation) -> str:
+        return incarnation.name
+
+    def conversation_label(self, root: str, conversation, references: ThreadNames) -> str:
+        return conversation.label(references)
     async def current_references(self, access: CoordinationAccess, root: str):
         return access.reference_context(root)
 
@@ -913,6 +927,20 @@ class Observing(Observation, ReferencedCore, RegistryReferenceSource, Relationsh
             self.sidebar.observation.thread_names().known_thread_name(incarnation)
             if self.observes(root)
             else incarnation.name
+        )
+
+    def known_thread_title(self, root: str, incarnation: ThreadIncarnation) -> str:
+        return (
+            self.sidebar.thread_title(incarnation)
+            if self.observes(root)
+            else incarnation.name
+        )
+
+    def conversation_label(self, root: str, conversation, references: ThreadNames) -> str:
+        return (
+            conversation.presented_label(references, self.sidebar)
+            if self.observes(root)
+            else conversation.label(references)
         )
 
     def queue_observing(self) -> Observing:
@@ -1394,6 +1422,19 @@ class CoordinationAccess(MroDispatch):
             view.present()
         self.events.publish(SidebarPresented())
 
+    def observe_incarnation_rows(
+        self,
+        view: CoreObserver,
+        root: str,
+        incarnation: ThreadIncarnation,
+        callback: Callable[[ThreadRowsChanged], object],
+    ) -> ResourceRelease:
+        """Follow one thread incarnation's row updates, rebinding automatically on live rename."""
+        observer = _IncarnationRowsObserver(view, self, root, incarnation, callback)
+        release = ResourceRelease()
+        release.callback(observer.close)
+        return release
+
     def relist_sidebar(self) -> None:
         """A channel's filters changed: every channel lists its threads again from the rows
         already held."""
@@ -1678,3 +1719,48 @@ class CoordinationAccess(MroDispatch):
         # store refuses a write an install holds, inside its own write transaction.
         self.confirm(selected)
         return operation(*args, **kwargs)
+
+
+class _IncarnationRowsObserver:
+    """Follow one thread incarnation's ``ThreadRowsChanged`` events across live renames."""
+
+    def __init__(
+        self,
+        view: CoreObserver,
+        access: CoordinationAccess,
+        root: str,
+        incarnation: ThreadIncarnation,
+        callback: Callable[[ThreadRowsChanged], object],
+    ) -> None:
+        self._view = view
+        self._access = access
+        self._root = root
+        self._incarnation = incarnation
+        self._callback = callback
+        self._name = access.observation.known_thread_name(root, incarnation)
+        self._rows = self._subscribe_rows()
+        self._sidebar = view.observe_core_callback(
+            access.events, SidebarPresented, self._sidebar_presented,
+            factory=CallbackSubscription,
+        )
+
+    def _subscribe_rows(self) -> Subscription:
+        return self._view.observe_core_callback(
+            self._access.events,
+            ThreadRowsChanged,
+            self._callback,
+            factory=partial(ThreadCallbackSubscription, scope=(self._root, self._name)),
+        )
+
+    def _sidebar_presented(self, _event: SidebarPresented) -> None:
+        current = self._access.observation.known_thread_name(self._root, self._incarnation)
+        if current == self._name:
+            return
+        self._view.retire_core(self._rows)
+        self._name = current
+        self._rows = self._subscribe_rows()
+        self._callback(ThreadRowsChanged(frozenset((current,)), self._root))
+
+    def close(self) -> None:
+        self._view.retire_core(self._rows)
+        self._view.retire_core(self._sidebar)

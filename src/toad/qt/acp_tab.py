@@ -179,7 +179,9 @@ class QtAcpSessionView(
 
     @property
     def composer_label(self) -> str:
-        return self._composer_label
+        return self.thread_identity.observed_title(
+            self.app.coordination_access.observation, self._composer_label
+        )
 
     @property
     def mode(self) -> str:

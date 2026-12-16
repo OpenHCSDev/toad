@@ -19,7 +19,7 @@ from toad.client.menu_entry import MenuEntry
 from toad.client.question_form import AskedForm, QuestionForm
 from toad.client.subscribers import CallbackSubscription
 from toad.client.thread_branch import BranchObservation
-from toad.core.events import CoordinationObserved
+from toad.core.events import CoordinationObserved, SidebarPresented
 from toad.status_thread import ObservedActivity, StatusThread
 
 
@@ -54,7 +54,7 @@ class BranchView(OwnChannel, ObservedActivity):
     @property
     def head_name(self) -> str:
         """The thread as its bar names it."""
-        return self.row.name
+        return self.row.title
 
     def head_entries(self) -> tuple[MenuEntry, ...]:
         """What the head's menu offers (a held finger, or a right click): what the bar's view does
@@ -86,11 +86,19 @@ class BranchView(OwnChannel, ObservedActivity):
             self.sync()
 
     def observe_stores(self) -> None:
-        """Follow the bus's stores: what the branch holds can change with no change of the thread's
-        own row (a run started, a subagent ended)."""
+        """Follow the bus's stores and sidebar updates: branch nodes can change without the
+        thread's own row moving, and a sidebar refresh can rename or retitle this thread."""
         self.observe_core_callback(
             self.coordination.events, CoordinationObserved, self.stores_changed,
             factory=CallbackSubscription)
+        self.observe_core_callback(
+            self.coordination.events, SidebarPresented, self.sidebar_presented,
+            factory=CallbackSubscription)
+
+    def sidebar_presented(self, event: SidebarPresented) -> None:
+        """Rebind the status thread on live rename/retitle and redraw the bar."""
+        self.form_view.refresh_thread_status()
+        self.sync()
 
     def refresh_branch_for(self, revision: ReadState) -> None:
         if revision.changed_since(ThreadBranchView(), self._branch_revision):

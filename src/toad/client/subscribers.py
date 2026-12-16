@@ -72,9 +72,14 @@ class CoreObserver:
         """The streams this view observes, with the subscription per consumed event type."""
         return {}
 
-    def observe_core_callback(self, stream: CoreEventStream,
-                              event_type: type[CoreEvent], callback: Callable[[CoreEvent], object], *,
-                              factory: Callable[..., Subscription] = CallbackSubscription) -> Subscription:
+    def observe_core_callback[E: CoreEvent](
+        self,
+        stream: CoreEventStream,
+        event_type: type[E],
+        callback: Callable[[E], object],
+        *,
+        factory: Callable[..., Subscription] = CallbackSubscription,
+    ) -> Subscription:
         """An original deferred operation receives relief inside its native loop."""
         subscription = stream.subscribe(
             event_type, self.post_core_callback, factory=partial(factory, callback=callback))

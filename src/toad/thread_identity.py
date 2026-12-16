@@ -20,7 +20,7 @@ from toad.format_path import format_path
 from toad.message_rows import Speaker, ThreadSpeaker, UnboundSpeaker
 from toad.transcript_scope import KnownTranscript, NoTranscript, TranscriptScope
 from toad.client.history_state import UnboundTranscript, UnreadTranscript
-from toad.client.connection import CoordinationAccess, Observing
+from toad.client.connection import CoordinationAccess, Observation, Observing
 from toad.client.session_tracker import SessionDetails
 from agent_comms.nominal.field_codec import AcpSessionId
 
@@ -92,6 +92,10 @@ class SessionIdentity(ABC):
 
     def detached_status(self) -> str:
         return f"{self.display_thread()} · {self.display_root()}"
+
+    def observed_title(self, observation: Observation, fallback: str) -> str:
+        """This session's display title when backed by a thread, else ``fallback``."""
+        return fallback
 
     def bound_owner(self) -> ThreadIdentity | None:
         """The managed thread identity when bound, else None."""
@@ -185,6 +189,10 @@ class ThreadIdentity(BoundBusIdentity, NamedThreadIdentity):
 
     def configuration_targets(self):
         return (IncarnationThreadTarget(self.owner),)
+
+    def observed_title(self, observation: Observation, fallback: str) -> str:
+        del fallback
+        return observation.known_thread_title(self.root, self.owner)
 
     def thread_incarnation(self) -> ThreadIncarnation:
         return self.owner
