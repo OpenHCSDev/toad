@@ -20,7 +20,10 @@ from PySide6.QtWidgets import QFrame, QWidget
 from rich.cells import cell_len
 from rich.style import Style
 from rich.syntax import ANSI_DARK, ANSI_LIGHT
+from toad.client import platform as toad_platform
 from toad.client.rich_text_body import RichTextBody, palette_colour
+from toad.client.theme_tones import ScrollbarTones
+from toad.qt.metrics import scaled_px
 from ui_theme.colour import require_terminal_palette
 from ui_theme.scheme import (
     AccentColour,
@@ -387,30 +390,88 @@ class QtLineRenderer(LineBlockPainter[str]):
         """Bind `widget`'s foreground colour stylesheet to `role` across theme changes."""
         self.themed(widget, lambda: widget.setStyleSheet(self.color_style(role)))
 
+    def scrollbar_sheet(
+        self,
+        *,
+        selector: str = "QScrollBar",
+        scale: int = 100,
+        fixed_thickness: bool = True,
+    ) -> str:
+        """Shared scrollbar stylesheet matching Textual's `$scrollbar-*` tokens across Qt."""
+        track = self.theme(ScrollbarTones.track_colour)
+        thumb = self.theme(ScrollbarTones.thumb_colour)
+        hover = self.theme(ScrollbarTones.hover_colour)
+        active = self.theme(ScrollbarTones.active_colour)
+        cfg = self.overlays
+        min_thumb = scaled_px(cfg.scrollbar_min_thumb, scale)
+        radius = scaled_px(cfg.scrollbar_radius, scale, minimum=0) if cfg.scrollbar_radius > 0 else 0
+        size_qss = ""
+        if fixed_thickness:
+            thick = scaled_px(cfg.scrollbar_thickness, scale)
+            size_qss = (
+                f"{selector}:vertical {{ width: {thick}px; }}"
+                f"{selector}:horizontal {{ height: {thick}px; }}"
+            )
+        modality = toad_platform.host.input_modality
+        return (
+            f"{selector}:vertical, {selector}:horizontal {{"
+            f" background-color: {track}; border: none; margin: 0px; }}"
+            + size_qss
+            + f"{selector}::handle:vertical, {selector}::handle:horizontal {{"
+            f" background-color: {thumb}; border: none; border-radius: {radius}px;"
+            f" min-width: {min_thumb}px; min-height: {min_thumb}px; }}"
+            + modality.hover_rule(
+                f"{selector}::handle:vertical:hover, {selector}::handle:horizontal:hover {{"
+                f" background-color: {hover}; }}"
+            )
+            + f"{selector}::handle:vertical:pressed, {selector}::handle:horizontal:pressed {{"
+            f" background-color: {active}; }}"
+            f"{selector}::add-line:vertical, {selector}::sub-line:vertical,"
+            f"{selector}::add-line:horizontal, {selector}::sub-line:horizontal {{"
+            f" width: 0px; height: 0px; background-color: {track}; border: none; }}"
+            f"{selector}::add-page:vertical, {selector}::sub-page:vertical,"
+            f"{selector}::add-page:horizontal, {selector}::sub-page:horizontal {{"
+            f" background-color: {track}; border: none; }}"
+            f"QAbstractScrollArea::corner {{ background-color: {track}; }}"
+        )
+
     def form_controls_sheet(
         self,
         *,
         button_padding: str = "3px 8px",
         include_plain_text: bool = False,
     ) -> str:
-        """Unified QSS for themed form controls (`QLabel`, checkboxes, radios, inputs, buttons)."""
+        """Unified QSS for themed form controls (`QLabel`, checkboxes, radios, inputs, buttons, scrollbars)."""
         fg = self.theme(ForegroundColour)
+        bg = self.theme(BackgroundColour)
+        rule = self.theme(RuleColour)
+        accent = self.theme(AccentColour)
         radius = self.list_chrome.border_radius
         plain = ""
         if include_plain_text:
             plain = (
-                f"QPlainTextEdit {{ background: {self.theme(BackgroundColour)}; color: {fg};"
-                f" border: 1px solid {self.theme(RuleColour)}; border-radius: {radius}px; padding: 4px 6px; }}"
-                f"QPlainTextEdit:focus {{ border-color: {self.theme(AccentColour)}; }}"
+                f"QPlainTextEdit {{ background: {bg}; color: {fg};"
+                f" border: 1px solid {rule}; border-radius: {radius}px; padding: 4px 6px; }}"
+                f"QPlainTextEdit:focus {{ border-color: {accent}; }}"
             )
+        radio = (
+            f"QRadioButton {{ spacing: 6px; }}"
+            f"QRadioButton::indicator {{ width: 13px; height: 13px; border-radius: 7px;"
+            f" border: 1px solid {rule}; background: {bg}; }}"
+            f"QRadioButton::indicator:checked {{ width: 7px; height: 7px; border-radius: 7px;"
+            f" border: 4px solid {accent}; background: {bg}; }}"
+            f"QRadioButton::indicator:hover {{ border-color: {accent}; }}"
+        )
         return (
             f"QLabel, QCheckBox, QRadioButton {{ color: {fg}; background: transparent; }}"
+            + radio
             + plain
             + self.line_input_sheet("QLineEdit")
             + self.line_input_sheet("QSpinBox")
             + self.line_input_sheet("QDoubleSpinBox")
             + f"QSpinBox QLineEdit, QDoubleSpinBox QLineEdit {{ background: transparent; color: {fg}; border: none; padding: 0; }}"
             + self.button_sheet(padding=button_padding)
+            + self.scrollbar_sheet()
         )
 
     def bind_inline_dock(self, widget: QFrame, object_name: str) -> None:

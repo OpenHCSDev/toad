@@ -71,7 +71,7 @@ from toad.client.sidebar_state import SidebarStateMachine
 from toad.client.theme_tones import WorkspaceTabTones
 from toad.navigation_target import KnownThreadTarget, NavigationTarget, channel_target
 from toad.qt.channel_sort import QtChannelSortControl
-from toad.qt.disclosure_tree import QtDisclosureTree, _scrollbar_qss
+from toad.qt.disclosure_tree import QtDisclosureTree
 from toad.qt.hints import QtCallbackHintTarget
 from toad.qt.lines import QtLineRenderer
 from toad.qt.menu import QtMenu
@@ -811,7 +811,7 @@ class ConversationRows(QtWaveHintView, LineMenuTree, QtDisclosureTree):
             f" border: none; border-radius: 3px; selection-background-color: {selection_bg}; }}"
             + modality.hover_rule(f"QTreeWidget::item:hover {{ background-color: {hover_bg}; }}")
             + f"QTreeWidget::item:selected {{ background-color: {selection_bg}; color: {selection_ink}; }}"
-            + _scrollbar_qss(renderer, fixed_thickness=False)
+            + renderer.scrollbar_sheet(fixed_thickness=False)
             + f"QScrollBar:vertical {{ width: {bar}px; }}"
             f"QScrollBar:horizontal {{ height: {bar}px; }}",
         )

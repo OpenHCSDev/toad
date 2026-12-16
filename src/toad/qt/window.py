@@ -31,7 +31,6 @@ from toad.qt.composer_editor import ComposerEditor
 from toad.qt.keymap_screen import QtKeymapScreen
 from toad.qt.page import Page, QtNonTranscriptWidget
 from toad.qt.metrics import UiGap, scaled_px
-from toad.qt.disclosure_tree import _scrollbar_qss
 from toad.no_worker import UnitFuture, UnitTask
 from toad.qt.sidebar_panels import (
     ChannelActivitySidebar,
@@ -1331,7 +1330,7 @@ class QtToadApp(
         nav_hover_bg = renderer.theme(WorkspaceTabTones.header_button_hover_bg)
         nav_hover_fg = renderer.theme(WorkspaceTabTones.header_button_hover_fg)
         nav_disabled_fg = renderer.theme(WorkspaceTabTones.header_button_disabled_fg)
-        scrollbar_qss = _scrollbar_qss(renderer, scale=scale)
+        scrollbar_qss = renderer.scrollbar_sheet(scale=scale)
         placeholder_hex = renderer.theme(InputPlaceholderToneColour)
         QtLineRenderer.apply_sheet(
             self,
@@ -1344,7 +1343,7 @@ class QtToadApp(
         self.thread_pane.paint_theme(renderer, scale=scale)
         QtLineRenderer.apply_sheet(
             self.tab_scrollbar,
-            _scrollbar_qss(renderer, selector="#toad-tab-scrollbar", scale=scale, fixed_thickness=False),
+            renderer.scrollbar_sheet(selector="#toad-tab-scrollbar", scale=scale, fixed_thickness=False),
         )
         QtLineRenderer.apply_sheet(self.tab_column, f"#toad-tab-column {{ background-color: {bar_bg}; }}")
         QtLineRenderer.apply_sheet(

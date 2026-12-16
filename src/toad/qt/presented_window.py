@@ -208,11 +208,6 @@ class PresentedWindow(QDialog):
             self._present_on_host(host)
         super().setVisible(visible)
 
-    def position_on_show(self) -> None:
-        """OpenHCS's managed windows go near the cursor once shown; a presented window
-        goes where its presentation places it over the app window."""
-        self._presentation.place(self, self._presentation_host)
-
     _filter_controls: tuple[QWidget, QListWidget] | None = None
 
     def filter_list_controls(self) -> tuple[QWidget, QListWidget] | None:
