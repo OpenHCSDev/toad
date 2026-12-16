@@ -1,3 +1,4 @@
+from __future__ import annotations
 import asyncio
 import json
 import os
@@ -6,6 +7,7 @@ import sys
 from abc import abstractmethod
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from functools import cached_property, partial
 from inspect import isabstract
 from pathlib import Path
@@ -26,6 +28,10 @@ from pyperclip import PyperclipException
 from rich.console import RenderableType
 from textual import events, on
 from textual._clipboard import ClipboardContent
+from textual._context import active_message_pump
+from textual.worker import active_worker
+from toad.render_backend import PreparedRenderer, Renderer
+from toad.render_processes import RenderProcessPool
 from textual.app import App
 from textual.await_complete import AwaitComplete
 from textual.notifications import Notify
@@ -57,7 +63,6 @@ from toad.launch_binding import AgentBinding
 from toad.launch_opening import LaunchOpening, NoLaunchOpening
 from toad.native_style import TransparentBackground
 from toad.render_backend import RenderTask
-from toad.textual_renderers import TextualPreparedRenderer, TextualRenderProcessPool
 from toad.application_lifetime import TerminalApplicationLifetime
 from toad.client.application import ClientApplication
 from toad.client.resource_release import AsyncResourceRelease
@@ -81,6 +86,19 @@ from toad.workspace_chrome import WorkspaceChrome
 from toad.comms_host import CommsHost
 from toad.client.connection import Observing
 from toad.workspace_sessions import WorkspaceSessions
+
+
+class TextualOwners(Renderer):
+    """A Textual consumer owns its message pump and Worker; detached work never borrows them."""
+
+    def native_owners(self) -> tuple[ContextVar, ...]:
+        return (active_message_pump, active_worker)
+
+class TextualRenderProcessPool(TextualOwners, RenderProcessPool):
+    """The render process pool, run under a Textual app."""
+
+class TextualPreparedRenderer(TextualOwners, PreparedRenderer):
+    """Shared preparation, run under a Textual app."""
 
 class Clipboard(DeclaredFamily, affix="Clipboard"):
     @classmethod
