@@ -439,21 +439,18 @@ class QtLineRenderer(LineBlockPainter[str]):
         self,
         *,
         button_padding: str = "3px 8px",
-        include_plain_text: bool = False,
     ) -> str:
-        """Unified QSS for themed form controls (`QLabel`, checkboxes, radios, inputs, buttons, scrollbars)."""
+        """Unified QSS for themed form controls (`QLabel`, checkboxes, radios, inputs, combos, text areas, buttons, scrollbars)."""
         fg = self.theme(ForegroundColour)
         bg = self.theme(BackgroundColour)
         rule = self.theme(RuleColour)
         accent = self.theme(AccentColour)
         radius = self.list_chrome.border_radius
-        plain = ""
-        if include_plain_text:
-            plain = (
-                f"QPlainTextEdit {{ background: {bg}; color: {fg};"
-                f" border: 1px solid {rule}; border-radius: {radius}px; padding: 4px 6px; }}"
-                f"QPlainTextEdit:focus {{ border-color: {accent}; }}"
-            )
+        plain = (
+            f"QPlainTextEdit, QTextEdit {{ background: {bg}; color: {fg};"
+            f" border: 1px solid {rule}; border-radius: {radius}px; padding: 4px 6px; }}"
+            f"QPlainTextEdit:focus, QTextEdit:focus {{ border-color: {accent}; }}"
+        )
         radio = (
             f"QRadioButton {{ spacing: 6px; }}"
             f"QRadioButton::indicator {{ width: 13px; height: 13px; border-radius: 7px;"
@@ -466,6 +463,7 @@ class QtLineRenderer(LineBlockPainter[str]):
             f"QLabel, QCheckBox, QRadioButton {{ color: {fg}; background: transparent; }}"
             + radio
             + plain
+            + self.combo_box_sheet("QComboBox", bg=bg, fg=fg, border=rule, focus_border=accent)
             + self.line_input_sheet("QLineEdit")
             + self.line_input_sheet("QSpinBox")
             + self.line_input_sheet("QDoubleSpinBox")
@@ -487,7 +485,7 @@ class QtLineRenderer(LineBlockPainter[str]):
                 f"#{object_name} {{ background: {self.theme(FloatToneColour)};"
                 f" border: none; border-top: 1px solid {self.theme(RuleColour)}; }}"
                 f"QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; }}"
-                + self.form_controls_sheet(include_plain_text=True)
+                + self.form_controls_sheet()
             ),
         )
         widget.hide()

@@ -133,6 +133,8 @@ QT_ONLY = {
     'toad.qt.frame_probe.ToadApplication': "QApplication subclass intercepting QEvent.Quit directly on QApplication.event so shared asyncio shutdown runs before qasync exits without an application-wide eventFilter; Textual closes its client while its own asyncio loop still runs",
     'toad.qt.frame_probe.ProbedApplication': "a ToadApplication whose notify times every Qt event's delivery to its receiver; only a probed run makes it, and Textual has no Qt events",
     'toad.qt.frame_probe.FrameProbe': "measures Qt's own event loop: a QTimer's lateness and Qt key-to-paint latency on the GUI thread; Textual's loop is asyncio's and has no Qt events",
+    'toad.qt.frame_probe.FrameWork': "counts Qt GUI-thread frame work inside FrameProbe; Textual has no Qt paint/frame loop",
+    'toad.qt.frame_probe.StackSampler': "samples the Qt GUI thread for FrameProbe hot stacks; Textual has no Qt GUI thread",
     'toad.qt.client_start.CoalescedQEventLoop': "qasync QEventLoop subclass coalescing zero-delay call_soon callbacks onto one QTimer; Textual runs Python's native asyncio loop",
     'toad.qt.tap_highlight.TapHighlight': "Qt QTextDocument PaintContext.selections tap-inversion family; Textual has no QTextDocument selection pass",
     'toad.qt.tap_highlight.NoTapHighlight': "absent member of TapHighlight (no active Qt QTextDocument selection inversion)",

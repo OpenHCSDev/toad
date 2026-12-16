@@ -212,6 +212,7 @@ class QtCommandWindow(QtDismissibleWindow, metaclass=PyQtWidgetMeta):
     def __init__(self, window: QWidget | None, title: str) -> None:
         super().__init__(window)
         self.setWindowTitle(title)
+        self.resize(560, 560)
         vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
 
 
@@ -223,8 +224,9 @@ class QtCommandDialog(QtCommandForm):
     def __init__(self, host: CommsHost, window: QWidget | None, definition: TargetAction, target: str,
                  fields: tuple[TargetField, ...], core: CoreAccess) -> None:
         self.answer: asyncio.Future[dict[str, object] | None] = asyncio.get_running_loop().create_future()
-        self.dialog = QtCommandWindow(window, definition.label)
+        self.dialog = QtCommandWindow(window, f"{definition.label} — {target}")
         super().__init__(host, definition, target, fields, core, self.dialog)
+        self.title.hide()
         self.dialog.layout().addWidget(self)
         self.dialog.finished.connect(self.closed)
 
