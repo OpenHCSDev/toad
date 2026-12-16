@@ -235,7 +235,7 @@ class AutoDiff(TitledChoice, DiffMode):
         return SPLIT_ROWS if width >= required else UNIFIED_ROWS
 
 
-class WrapMode(DeclaredChoice, affix="Mode"):
+class WrapMode(TitledChoice, DeclaredChoice, affix="Mode"):
     """Whether a line of source that reaches the row's edge folds there, and how each
     frontend spells that: Qt's rich text by CSS, a terminal's by Rich's overflow."""
 
@@ -248,11 +248,11 @@ class WrapMode(DeclaredChoice, affix="Mode"):
         return max(available, content)
 
 
-class NoWrapMode(TitledChoice, WrapMode, declared_name="no-wrap"):
+class NoWrapMode(WrapMode, declared_name="no-wrap"):
     title = "Don't wrap"
 
 
-class WrapModeEnabled(TitledChoice, WrapMode, declared_name="wrap"):
+class WrapModeEnabled(WrapMode, declared_name="wrap"):
     title = "Wrap long lines"
     enabled = True
     css_white_space = "pre-wrap"

@@ -49,7 +49,14 @@ class NoProjectionOverlay:
         return ()
 
 
-class FilterState(DeclaredFamily, affix="Filter"):
+class ProjectionOwner:
+    """An owner that answers whether a given projection still belongs to it."""
+
+    def owns_projection(self, projection) -> bool:
+        return False
+
+
+class FilterState(ProjectionOwner, DeclaredFamily, affix="Filter"):
     older_visible = False
     has_older = False
     scan_available = False
@@ -186,7 +193,11 @@ class ActiveFilter(FilterState, declared_name=None):
         self.check_edges()
 
 
-class EmptyFilter(ActiveFilter, NoFilter):
+class InactiveActiveFilter(ActiveFilter, NoFilter, declared_name=None):
+    """Active filter with no mounted projection yet."""
+
+
+class EmptyFilter(InactiveActiveFilter):
     """No category can match; no history read is needed."""
     older_visible = False
     has_older = False
@@ -197,7 +208,7 @@ class DrawnFilter(NoFilter):
     selected categories' rows (Qt's `QtPage.shown_fragments`): nothing scans for a projection."""
 
 
-class SeekingFilter(ActiveFilter, NoFilter):
+class SeekingFilter(InactiveActiveFilter):
     """A restricted selection awaiting its first prepared projection."""
 
     @property

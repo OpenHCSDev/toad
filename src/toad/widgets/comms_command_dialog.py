@@ -201,7 +201,11 @@ class ApplyCommandButton(ConfirmButton, CommandButton):
     """Applies the confirmed command."""
 
 
-class CancelCommandButton(DismissButton, CommandButton):
+class DismissCommandButton(DismissButton, CommandButton):
+    """Command dialog dismiss button."""
+
+
+class CancelCommandButton(DismissCommandButton):
     """Closes the dialog without applying."""
 
 

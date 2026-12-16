@@ -27,7 +27,7 @@ from toad.client.line_blocks import Divider, Gap, LineBlock
 from toad.commit_claims import CommitParticipant
 from toad.frame_presentation import Animated
 from toad.message_rows import LiveMessageClock, MessageClock
-from toad.native_style import FillAutoHeight, ScreenOverlay, StartsHidden
+from toad.native_style import FillAutoHeight, HiddenScreenOverlay
 from toad.widgets.line_markdown import BodyStyle, LineMarkdown
 from toad.widgets.linked_rows import LinkedRows
 from toad.widgets.rich_line_renderer import (
@@ -96,7 +96,7 @@ class ConversationLineBlock(BlockContent, LineBlockRow):
         return selection.extract(self.block.selection_text), "\n"
 
 
-class StickyHeader(HeaderPin, StartsHidden, ScreenOverlay, LineBlockRow):
+class StickyHeader(HeaderPin, HiddenScreenOverlay, LineBlockRow):
     """`HeaderPin` as line blocks docked over the window's top row, drawn as the flow draws the
     message's own header block."""
 

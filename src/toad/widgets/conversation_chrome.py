@@ -12,7 +12,7 @@ from textual.layout import WidgetPlacement
 from textual.layouts.grid import GridLayout
 from textual.view import AUTO, FILL
 from textual.widgets import Static
-from toad.native_style import AutoVertical
+from toad.native_style import AutoVertical, HiddenScreenOverlay
 from toad.block_navigation import SeparatedBlock, require_blocks
 from toad.category_filter import CategoryFilterView
 from toad.client.history_notifications import SourceNotifications
@@ -26,8 +26,6 @@ from toad.native_style import (
     DockedBottom,
     FillWidth,
     PrimaryText,
-    ScreenOverlay,
-    StartsHidden,
 )
 from toad.view_actions import LatestJumpBar
 from toad.widgets.history_anchor import HistoryWindow
@@ -182,8 +180,7 @@ class ContentsGrid(AutoHeight, containers.Grid):
 
 class JumpBar(
     LatestJumpBar,
-    StartsHidden,
-    ScreenOverlay,
+    HiddenScreenOverlay,
     DockedBottom,
     FillWidth,
     CenteredChildren,

@@ -81,7 +81,7 @@ from ui_theme.scheme import BackgroundColour, ForegroundColour
 from toad import about, messages, paths
 from toad.acp.attachment_presentation import CursorPresentation
 from toad.agent import AgentBase
-from toad.agent_binding import AgentConnection, NoAgentConnection, CompactsContext, SetsAgentMode
+from toad.agent_binding import AgentConnection, AgentSessionControl, NoAgentConnection
 from toad.answer import Answer
 from toad.block_navigation import (
     AbsentEntry,
@@ -447,15 +447,6 @@ class ConversationSessionBinding(
         self._unpublished_presentation = presentation
         return self.DISCARD
 
-    def _store_agent_binding(self, agent: AgentConnection) -> None:
-        self.agent_binding = agent
-
-    @property
-    def bound_agent(self) -> AgentConnection:
-        """The reactive `agent_binding`: `NoAgentConnection` until a live agent binds, as
-        `AgentBoundConversation.bound_agent` answers."""
-        return self.agent_binding
-
     def apply_bound_agent(self, agent: AgentBase) -> None:
         self._update_model_info()
         self.thread_status = agent.status_text()
@@ -731,8 +722,7 @@ class SourcesScope(DOMNode):
 
 
 class Conversation(
-    CompactsContext,
-    SetsAgentMode,
+    AgentSessionControl,
     TextualProviderLoginPresentation,
     AgentTurnEvents,
     FirstPromptTitle,

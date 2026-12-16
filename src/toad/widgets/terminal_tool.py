@@ -18,7 +18,7 @@ from toad.terminal_execution import (
     TerminalExecution, TerminalCompletion, FailedTerminalOutcome,
     RunningTerminalOutcome, UnstartedTerminalOutcome, RetiredTerminalOutcome,
 )
-from toad.native_style import FillAutoHeight, SpacedAround
+from toad.native_style import SpacedTerminalBlock
 from toad.widgets.terminal import ExecutionTerminal
 from textual.events import Mount
 from textual import on
@@ -61,7 +61,7 @@ class FailedTerminalLook(FinishedTerminalLook):
     tone = ErrorColour
 
 
-class TerminalTool(SpacedAround, FillAutoHeight, ExecutionTerminal, MroDispatch):
+class TerminalTool(SpacedTerminalBlock, ExecutionTerminal, MroDispatch):
     class Projection(Message):
         """A native render request borrows its original acquired resources."""
 

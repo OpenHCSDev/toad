@@ -85,8 +85,15 @@ from toad.client.reader_position import LatestPosition, TailPosition
 from toad.client.view_binding_protocols import BoundViewHost
 
 
+class RefreshTarget:
+    """A publication frame or placeholder that can schedule a callback after a refresh."""
+
+    def after_refresh(self, callback: Callable[[], object]) -> None:
+        raise NotImplementedError
+
+
 @dataclass(frozen=True)
-class BoundFrame:
+class BoundFrame(RefreshTarget):
     binding: BoundView
     owner: TranscriptPresentation
     generation: int
@@ -315,7 +322,7 @@ class ObservedSourcePublication(CanonicalSourcePublication):
         return True
 
 
-class Uncaptured:
+class Uncaptured(RefreshTarget):
     """What a view that cannot publish captures: never current, never ready to commit, no reader."""
 
     def current(self) -> bool:

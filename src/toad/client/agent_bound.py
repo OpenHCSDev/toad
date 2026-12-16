@@ -29,20 +29,22 @@ class AgentBoundConversation:
     Plain class (not an ABC) so both Qt's Shiboken metaclass and Textual's `_MessagePumpMeta`
     can inherit it directly without metaclass conflicts."""
 
+    agent_binding: AgentConnection
+
     def bind_agent(self, agent: AgentConnection) -> None:
         """Attach this view to an agent connection as its presenter."""
         self._store_agent_binding(agent)
         agent.attach_view(self)
 
     @property
-    @abstractmethod
     def bound_agent(self) -> AgentConnection:
         """The agent on this view: its live connection, or `NoAgentConnection` before one
         is bound."""
+        return self.agent_binding
 
-    @abstractmethod
     def _store_agent_binding(self, agent: AgentConnection) -> None:
-        """Persist the agent reference on the view; backends use their own storage."""
+        """Persist the agent reference on the view; backends declare `agent_binding`."""
+        self.agent_binding = agent
 
     @abstractmethod
     def apply_bound_agent(self, agent: AgentConnection) -> None:
@@ -61,16 +63,8 @@ class ObservedAgentBinding(AgentBoundConversation):
     inherit this mixin yet.
     """
 
-    agent_binding: ObservedField[AgentConnection]
+    agent_binding: ObservedField[AgentConnection]  # type: ignore[assignment]
     """Override on each subclass — placeholder for the ObservedField descriptor."""
-
-    def _store_agent_binding(self, agent: AgentConnection) -> None:
-        self.agent_binding = agent  # type: ignore[assignment]
-
-    @property
-    def bound_agent(self) -> AgentConnection:
-        """The stored `agent_binding`: `NoAgentConnection` until a live agent binds."""
-        return self.agent_binding
 
     def on_agent_binding_change(
         self, callback: Callable[[AgentConnection, AgentConnection], None]

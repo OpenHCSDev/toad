@@ -360,9 +360,7 @@ class NativeMessagesNode(NativeSegmentNode):
 
 
 @dataclass(frozen=True)
-class NativeMessageRange(ContextNode):
-    segment: NativeMessages
-    read_source: Callable[[Provenance], Awaitable[ContextSourceText]]
+class NativeMessageRange(ReadableSegmentNode[NativeMessages]):
     start: int
     stop: int
 

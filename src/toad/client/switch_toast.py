@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from ui_theme.effects import Amount, Motion
+from toad.geometry import Region
 from ui_theme.scheme import (
     AccentColour,
     BackgroundColour,
@@ -148,15 +149,11 @@ class ToastRun:
 
 
 @dataclass(frozen=True, slots=True)
-class PlacedToastRun:
+class PlacedToastRun(Region):
     """One measured and positioned text run inside a pixel-coordinate card."""
 
-    x: int
-    y: int
-    width: int
-    height: int
-    label: ToastLabel
-    role: type[ToastRunRole]
+    label: ToastLabel = ToastLabel("")
+    role: type[ToastRunRole] = CurrentToastRun
 
 
 @dataclass(frozen=True, slots=True)

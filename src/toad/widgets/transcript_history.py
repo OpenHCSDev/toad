@@ -56,7 +56,7 @@ from toad.message_rows import RecordedMessageClock
 from toad.native_style import ClickableRow, MutedText, SecondaryText
 from toad.no_worker import NoWorker
 from toad.session_scope import SessionScope
-from toad.transcript_filter import Filtered, FilterState, SeekingFilter
+from toad.transcript_filter import Filtered, FilterState, ProjectionOwner, SeekingFilter
 from toad.transcript_preparation import SavedTranscript
 from toad.client.prepared_pages import (
     ClosedHistory,
@@ -575,7 +575,7 @@ class TranscriptPageView(
                 return self.prepared.replace_range(self, selected, current)
 
 
-class LineHistory(SourceNotifications, OpensLinks, TranscriptSourcePreparation, ConversationEntry, LineTarget, VerticalGroup, NativePager):
+class LineHistory(ProjectionOwner, SourceNotifications, OpensLinks, TranscriptSourcePreparation, ConversationEntry, LineTarget, VerticalGroup, NativePager):
     """History drawn as lines, a bounded range of pages at a time.
 
     It owns paging in both directions, lookahead, trimming, the jump to the newest page and the reader's position.
@@ -997,11 +997,8 @@ class TranscriptHistory[ViewT](CommittedHistory, ConversationHistory[ViewT], Rep
             await self.remove_children(retired)
             self.acquire_document()
 
-class NoProjectionOwner:
+class NoProjectionOwner(ProjectionOwner):
     """The source view a projection outlived: it owns and draws no projection."""
-
-    def owns_projection(self, projection: ProjectedTranscriptHistory) -> bool:
-        return False
 
     def draws_projection(self, projection: ProjectedTranscriptHistory) -> bool:
         return False

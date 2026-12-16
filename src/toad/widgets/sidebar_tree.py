@@ -21,6 +21,7 @@ from textual.events import (
 from textual.layout import WidgetPlacement
 from toad.widgets.sidebar_panel import PreservesSidebarReader
 from toad.sidebar_contracts import (
+    ExpandableMemberRow,
     MemberRows,
     TargetRows,
 )
@@ -173,7 +174,7 @@ class PointerDetailedRow(DetailedRow, NoPadding, PointerCursor):
     """A two-line detailed row with zero inner padding and a pointer cursor."""
 
 
-class GroupHeaderLine(HeaderLine, PointerCursor, Static):
+class GroupHeaderLine(ExpandableMemberRow, HeaderLine, PointerCursor, Static):
     """A group's whole header line as one widget: its segments around the row's title.
 
     The line is the group's row, so a disclosure, a badge or a control costs a
@@ -703,7 +704,7 @@ class TargetTree(PreservesSidebarReader, LineMenuTree, RowTree, HiddenActions, V
 
 
 class CommsRow(
-    ClickFocusable, TargetLine, TargetTreeMember, OpensSelected, PrimaryActivation, ContextActivation, CoreEventReceiver, HoverSelection, ViewLabel,
+    ExpandableMemberRow, ClickFocusable, TargetLine, TargetTreeMember, OpensSelected, PrimaryActivation, ContextActivation, CoreEventReceiver, HoverSelection, ViewLabel,
     scopes={HiddenActions: (OpenSelectedAction,)},
 ):
     """One interactive row: a channel or a thread."""
@@ -754,9 +755,6 @@ class CommsRow(
 
     def set_label(self, label: str) -> None:
         self.update(Content(label))
-
-    def expand_members(self, expanded: bool) -> None:
-        """A member row lists nobody; a group's header line overrides this."""
 
     @property
     def primary_activation(self):

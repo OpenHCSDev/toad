@@ -6,6 +6,7 @@ from textual import on
 from textual.dom import DOMNode
 from textual.widgets import Button
 
+from toad.native_style import FillWidth
 from toad.widget_actions import DismissibleControl
 
 
@@ -26,6 +27,10 @@ class ActingButton(Button):
     async def pressed(self, event: Button.Pressed) -> None:
         event.stop()
         await self.act()
+
+
+class FillActingButton(FillWidth, ActingButton):
+    """Full-width acting button."""
 
 
 class DismissButton(ActingButton):

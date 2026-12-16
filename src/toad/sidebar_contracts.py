@@ -28,6 +28,13 @@ class ChannelSidebar(Protocol):
     ) -> Mapping[str, float]: ...
 
 
+class ExpandableMemberRow:
+    """A sidebar or branch tree row that responds to member expand/collapse gestures."""
+
+    def expand_members(self, expanded: bool) -> None:
+        """A row that heads nothing has no members to show; group headers override this."""
+
+
 class TargetRows[Row](metaclass=AbstractHooksMeta):
     """A group supplies the native rows displaying one destination name."""
 

@@ -3,13 +3,13 @@ from agent_comms.nominal.declared_choice import DeclaredChoice, TitledChoice
 from formbridge.hint_keys import FullKeyHints, HintLabelStyle, NextLetterHints
 
 
-class HintLabels(DeclaredChoice, HintLabelStyle, affix="HintLabels"):
+class HintLabels(TitledChoice, DeclaredChoice, HintLabelStyle, affix="HintLabels"):
     """The native caption behavior is also the saved settings choice."""
 
 
-class NextLetterHintLabels(TitledChoice, NextLetterHints, HintLabels):
+class NextLetterHintLabels(NextLetterHints, HintLabels):
     title = "Next letter"
 
 
-class FullKeyHintLabels(TitledChoice, FullKeyHints, HintLabels):
+class FullKeyHintLabels(FullKeyHints, HintLabels):
     title = "Full key"

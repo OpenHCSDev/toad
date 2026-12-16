@@ -81,7 +81,11 @@ class SetsAgentMode:
         raise NotImplementedError
 
 
-class AgentConnection(CompactsContext, SetsAgentMode, GoalSource):
+class AgentSessionControl(CompactsContext, SetsAgentMode):
+    """Agent session controls for context compaction and mode changes."""
+
+
+class AgentConnection(AgentSessionControl, GoalSource):
     events: CoreEventStream
     configuration: object
     presentation: AgentPresentation
