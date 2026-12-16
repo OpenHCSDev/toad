@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
-from functools import cache, partial
+from functools import cache
 from pathlib import Path
 
 from agent_comms.execution.acp_extension import (
@@ -17,12 +17,14 @@ from rich.text import Text as RichText
 from agent_comms.messaging.sent_message import AssignedSourceIdentity
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, GoalId
 from agent_comms.planning.goal_actions import GoalAction
+from agent_comms.planning.goal_control import GoalControlSource
 from agent_comms.planning.goal_history import RecordedGoalHistory
 from agent_comms.planning.goal_presentation import GoalSnapshot
 from agent_comms.planning.goal_scope import OneGoal
 from agent_comms.planning.goals import (
     Goal,
     GoalDeclaration,
+    GoalReply,
 )
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import ThreadIncarnation
@@ -30,11 +32,15 @@ from agent_comms.registry.thread_presentation import (
     ExistingSessionLoadPlan,
     ThreadPresentation,
 )
+from agent_comms.transport.owner_connection import CapturedOwner
 from agent_comms.transport.runtime_request import AttachedRuntimeRequest
 from agent_comms.transport.runtime_requests import (
     DismissHistoricalInputsRuntimeRequest,
     EditGoalRuntimeRequest,
     GoalHistoryRuntimeRequest,
+    RetryGoalRuntimeRequest,
+    SetGoalRuntimeRequest,
+    UpdateGoalRuntimeRequest,
 )
 from agent_comms.transport.tools.reads import InputDeliveryRead
 from agent_comms.transport.tools.sidebar import (
@@ -50,17 +56,45 @@ from pydantic import JsonValue
 from toad.acp.agent_controller import AgentController
 from toad.acp.client_session import ClientSessionRequest, OwnerRequest
 from toad.acp.comms_updates import PendingThreadRead
-from toad.acp.goal_control import ClientGoalControls
 from toad.acp.session_binding import SourceIdentity
 from toad.agent import AgentBase
 from toad.core import events as core_events
 
 
-class SessionAgent(AgentBase, SourceIdentity, ClientGoalControls):
+class SessionAgent(
+    AgentBase,
+    SourceIdentity,
+    GoalControlSource[OwnerRequest, GoalAction[GoalDeclaration], Goal, GoalDeclaration],
+):
     """Operational resources stay on the same agent through SDK source selection."""
 
     controller: AgentController
     supports_queue = False
+
+    async def change_goal_control(
+        self, authority: OwnerRequest, action: type[GoalAction[GoalDeclaration]], goal: Goal,
+    ) -> GoalDeclaration:
+        thread = authority.coordination.thread
+        reply = await self.request_owner(authority, UpdateGoalRuntimeRequest(
+            thread=thread.name, captured=CapturedOwner(thread), status=action,
+            goal_id=goal.id, expected_revision=goal.revision,
+        ))
+        return FieldCodec.decode(GoalSnapshotReply, reply).goal
+
+    async def set_goal_control(self, authority: OwnerRequest, text: str) -> GoalDeclaration:
+        thread = authority.coordination.thread
+        reply = await self.request_owner(authority, SetGoalRuntimeRequest(
+            thread=thread.name, captured=CapturedOwner(thread), text=text,
+        ))
+        return FieldCodec.decode(GoalReply, reply).goal
+
+    async def retry_goal_control(self, authority: OwnerRequest, goal: Goal) -> GoalDeclaration:
+        thread = authority.coordination.thread
+        reply = await self.request_owner(authority, RetryGoalRuntimeRequest(
+            thread=thread.name, captured=CapturedOwner(thread),
+            goal_id=goal.id, expected_revision=goal.revision,
+        ))
+        return FieldCodec.decode(GoalReply, reply).goal
 
     @property
     def source_title(self) -> str:

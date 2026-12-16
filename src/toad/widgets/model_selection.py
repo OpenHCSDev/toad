@@ -5,7 +5,6 @@ from toad.client.model_picker_core import (
     KeepsHighlight,
     ModelSelectionCore,
     RankedModel,
-    ResetsHighlight,
     RowPresenter,
 )
 
@@ -194,19 +193,11 @@ class ModelSelection(
             self.filter_models(KeepsHighlight())
 
     def focus_content(self, scroll_visible: bool) -> None:
-        self._open_generation += 1
-        self.refilter = ResetsHighlight()
-        self.recent_ids = []
-        with self.search_input.prevent(Input.Changed):
-            self.search_input.value = ""
-        self.filter_models(self.refilter)
-        self.search_input.focus(scroll_visible=False)
-        self.load_recents(self._open_generation, self.history_scope)
+        self.begin_selection_open()
 
     @work(exclusive=True)
-    async def load_recents(self, generation: int, scope: str) -> None:
-        recent = await self.recent_choices(scope)
-        self.apply_recents(generation, scope, recent)
+    async def start_recents(self, generation: int, scope: str) -> None:
+        await self.load_recent_choices(generation, scope)
 
     def search_query(self) -> str:
         return self.search_input.value

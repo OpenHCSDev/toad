@@ -118,22 +118,6 @@ class SessionTarget(NavigationTarget):
         return app.selected_mode
 
 
-class ConfigurationTarget:
-    """Named thread and history destinations borrow Core's configuration membership."""
-
-    @abstractmethod
-    def configuration_subjects(self, view): ...
-
-    def configuration_contexts(self, view):
-        targets = self.configuration_subjects(view)
-        navigation = view.navigation_context
-        return tuple(TargetContext(view.app,
-                                   view.app.coordination_access.observing(view.coordination_root),
-                                   subject, navigation.actor, navigation.project_path, navigation.owner_mode,
-                                   settings_context=navigation.settings_context)
-                     for subject in targets)
-
-
 class ThreadScopedSettings:
     """Thread and DM destinations resolve Core agent settings at their thread scope."""
 
@@ -157,8 +141,20 @@ class ThreadScopedSettings:
         return (scope, view.configuration_context.selected.context_channel)
 
 
-class ConfiguredNavigationTarget(ConfigurationTarget, NavigationTarget, declared_name=None):
+class ConfiguredNavigationTarget(NavigationTarget, declared_name=None):
     """Navigation target that owns configuration."""
+
+    @abstractmethod
+    def configuration_subjects(self, view): ...
+
+    def configuration_contexts(self, view):
+        targets = self.configuration_subjects(view)
+        navigation = view.navigation_context
+        return tuple(TargetContext(view.app,
+                                   view.app.coordination_access.observing(view.coordination_root),
+                                   subject, navigation.actor, navigation.project_path, navigation.owner_mode,
+                                   settings_context=navigation.settings_context)
+                     for subject in targets)
 
 
 class ThreadTarget(ThreadScopedSettings, ConfiguredNavigationTarget):
@@ -200,15 +196,7 @@ class KnownThreadTarget(ThreadTarget):
         return self.incarnation, LIVE_REGISTRY_READ
 
 
-class HistoryRoute:
-    """A route declaration serves one conversation kind through `NavigationTarget`'s family."""
-
-    @classmethod
-    @abstractmethod
-    def for_name(cls, name: str) -> HistoryTarget: ...
-
-
-class HistoryTarget(HistoryRoute, ConfiguredNavigationTarget):
+class HistoryTarget(ConfiguredNavigationTarget):
 
     def configuration_subjects(self, view):
         return (view.conversation.retained_target(),)
@@ -244,17 +232,12 @@ class HistoryRouted(HistoryTarget, declared_name=None):
         )
 
 
-class ChannelLike:
-    """Shared channel-row capability; consumers never enumerate row kinds."""
-
+class HistoryChannelTarget(HistoryRouted, declared_name=None):
     def menu_context(self, sidebar, **kwargs):
         navigation = sidebar.app.workspace_sessions.navigation_owner().navigation_context
         return TargetContext(sidebar.app, sidebar.model_state.observed, CommandTarget.named(self.name),
                               navigation.actor, sidebar.app.project_dir,
                               settings_context=navigation.settings_context)
-
-
-class HistoryChannelTarget(ChannelLike, HistoryRouted, declared_name=None):
     """Channel-like target routed through history."""
 
 

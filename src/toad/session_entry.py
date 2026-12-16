@@ -11,19 +11,17 @@ from agent_comms.projects.checkouts import Checkout
 from toad.acp.agent_log import AgentLog
 from toad.client.history_entry import HistorySessionEntry
 from toad.client.session_entry import (
-    AcpLogSessionEntry,
     NativeSessionEntry,
     PreviewSessionEntry,
 )
 from toad.client.tab_identity import SessionTabIdentity
-from toad.client.tab_identity.kinds import CommsTab, PreviewTab
+from toad.client.tab_identity.kinds import CommsTab
 from toad.launch_binding import AgentBinding
 from toad.screens.comms import CommsScreen
 from toad.screens.file_preview import FilePreviewScreen
 from toad.screens.main import MainScreen
 from toad.session_host import SessionEntries, SessionNavigator
 from toad.widgets.acp_log import AcpLogPreview
-from toad.widgets.project_panel import FilePreview
 
 
 class TextualSessionEntry(SessionEntries):
@@ -60,21 +58,23 @@ class TextualHistorySessionEntry(TextualSessionEntry, HistorySessionEntry, shows
         )
 
 
-class TextualPreviewSessionEntry(TextualSessionEntry, PreviewSessionEntry, shows=(PreviewTab,)):
-    """A read-only file, viewed in a Textual FilePreviewScreen."""
-
-    def __call__(self, sessions: SessionNavigator):
-
-        return FilePreviewScreen(self.path, self.content)
-
-    def content(self):
-
-        return FilePreview(self.path)
 
 
-class TextualAcpLogSessionEntry(TextualPreviewSessionEntry, AcpLogSessionEntry, shows=(AgentLog,)):
+class TextualAcpLogSessionEntry(
+    TextualSessionEntry,
+    PreviewSessionEntry,
+    shows=(AgentLog,),
+):
     """An agent's ACP log, viewed in a Textual FilePreviewScreen."""
 
     def content(self):
 
         return AcpLogPreview(self.path)
+
+    def __call__(self, sessions: SessionNavigator):
+
+        return FilePreviewScreen(self.path, self.content)
+
+    @property
+    def title(self) -> str:
+        return f"ACP log · {self.path.stem}"

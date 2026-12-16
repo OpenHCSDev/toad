@@ -266,16 +266,6 @@ class PreparationWork(ABC, Generic[ResultT]):
 class ReusableWork(ReusableStorage[ResultT], PreparationWork[ResultT]):
     """Mixin for results whose declared identity fully describes their inputs."""
 
-class ScopedWork(PreparationWork[ResultT]):
-    @property
-    @abstractmethod
-    def work_key(self) -> WorkKey:
-        """An owner-declared snapshot key, without retaining that owner."""
-
-    async def identity(self, runtime: PreparationRuntime) -> WorkKey:
-        return self.work_key
-
-
 class WorkRenderer(ABC):
     """The renderer boundary PreparationRuntime submits work through and shuts down."""
 

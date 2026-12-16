@@ -20,7 +20,6 @@ from toad.client.model_picker_core import (
     CatalogModelField,
     ModelSelectionCore,
     RankedModel,
-    ResetsHighlight,
     RowPresenter,
 )
 
@@ -119,29 +118,16 @@ class QtModelSelection(
         return shiboken6.isValid(self) and self.isVisible()
 
     def open_selection(self) -> None:
-        """Reset search state, rank choices immediately, and load recents asynchronously."""
-        self._open_generation += 1
-        self.refilter = ResetsHighlight()
-        self.recent_ids = []
-        self.search_input.blockSignals(True)
-        self.search_input.clear()
-        self.search_input.blockSignals(False)
-        self.filter_models(self.refilter)
-        self.search_input.setFocus()
-        self._start_recents(self._open_generation, self.history_scope)
+        self.begin_selection_open()
 
-    def _start_recents(self, generation: int, scope: str) -> None:
+    def start_recents(self, generation: int, scope: str) -> None:
         if self._recents_task is not None and not self._recents_task.done():
             self._recents_task.cancel()
         try:
             asyncio.get_running_loop()
         except RuntimeError:
             return
-        self._recents_task = asyncio.ensure_future(self._load_recents(generation, scope))
-
-    async def _load_recents(self, generation: int, scope: str) -> None:
-        recent = await self.recent_choices(scope)
-        self.apply_recents(generation, scope, recent)
+        self._recents_task = asyncio.ensure_future(self.load_recent_choices(generation, scope))
 
     def search_query(self) -> str:
         return self.search_input.text()

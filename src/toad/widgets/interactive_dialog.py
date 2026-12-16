@@ -97,17 +97,14 @@ class PromptDialog(
         super().__init__()
         self.init_dialog_owner()
         self._error_widgets: dict[str, DialogErrorLabel] = {}
-        self._other_multi_previous: dict[str, str] = {}
 
     def present_dialog(self, spec: DialogSpec) -> None:
         self._error_widgets.clear()
-        self._other_multi_previous.clear()
         self.display = True
         self.refresh(recompose=True, layout=True)
 
     def clear_dialog(self) -> None:
         self._error_widgets.clear()
-        self._other_multi_previous.clear()
         self.display = False
         self.refresh(recompose=True, layout=True)
 
@@ -148,21 +145,14 @@ class PromptDialog(
         self, field: SingleSelectDialogField, quick: bool,
     ) -> tuple[Widget, ...]:
         if quick:
-            options = [
-                Option(
-                    f"{option.label} — {option.description}" if option.description else option.label,
-                    id=option.value,
-                )
-                for option in field.options
-            ]
+            options = [Option(option.display_label, id=option.value) for option in field.options]
             option_list = widgets.OptionList(*options, name=field.name, classes="dialog-quick-select")
             return (option_list,)
         initial = self.dialog_values.get(field.name)
-        buttons: list[widgets.RadioButton] = []
-        for option in field.options:
-            label = f"{option.label} — {option.description}" if option.description else option.label
-            radio = widgets.RadioButton(label, value=(initial == option.value), name=option.value)
-            buttons.append(radio)
+        buttons = [
+            widgets.RadioButton(option.display_label, value=(initial == option.value), name=option.value)
+            for option in field.options
+        ]
         radio_set = widgets.RadioSet(*buttons, name=field.name)
         controls: list[Widget] = [radio_set]
         if field.allow_other:
@@ -179,11 +169,7 @@ class PromptDialog(
     ) -> tuple[Widget, ...]:
         selected = set(field.coerce(self.dialog_values.get(field.name)))
         selections = [
-            Selection(
-                f"{option.label} — {option.description}" if option.description else option.label,
-                option.value,
-                option.value in selected,
-            )
+            Selection(option.display_label, option.value, option.value in selected)
             for option in field.options
         ]
         controls: list[Widget] = [widgets.SelectionList(*selections, name=field.name)]
@@ -201,16 +187,14 @@ class PromptDialog(
 
     @handles(TextDialogField)
     def compose_text(self, field: TextDialogField, quick: bool) -> tuple[Widget, ...]:
-        initial = str(self.dialog_values.get(field.name) or "")
+        initial = self.text_value(field)
         if field.multiline:
             return (widgets.TextArea(initial, name=field.name),)
         return (widgets.Input(value=initial, placeholder=field.placeholder, name=field.name),)
 
     @handles(NumberDialogField)
     def compose_number(self, field: NumberDialogField, quick: bool) -> tuple[Widget, ...]:
-        initial = str(self.dialog_values.get(field.name) or "")
-        placeholder = "Whole number" if field.integer else "Number"
-        return (widgets.Input(value=initial, placeholder=placeholder, name=field.name),)
+        return (widgets.Input(value=self.text_value(field), placeholder=field.placeholder, name=field.name),)
 
     @on(widgets.OptionList.OptionSelected, ".dialog-quick-select")
     def on_quick_selected(self, event: widgets.OptionList.OptionSelected) -> None:
@@ -229,7 +213,7 @@ class PromptDialog(
         event.stop()
         if event.selection_list.name:
             chosen = list(event.selection_list.selected)
-            other = self._other_multi_previous.get(event.selection_list.name)
+            other = self._dialog_multi_other.get(event.selection_list.name)
             if other and other not in chosen:
                 chosen.append(other)
             self.set_dialog_value(event.selection_list.name, chosen)
@@ -247,13 +231,7 @@ class PromptDialog(
         if not name:
             return
         if event.input.has_class("dialog-other-multi"):
-            previous = self._other_multi_previous.get(name, "")
-            if previous:
-                self.toggle_dialog_option(name, previous, False)
-            cleaned = event.value.strip()
-            self._other_multi_previous[name] = cleaned
-            if cleaned:
-                self.toggle_dialog_option(name, cleaned, True)
+            self.update_multi_other(name, event.value)
             return
         if event.input.has_class("dialog-other-single"):
             if event.value.strip():

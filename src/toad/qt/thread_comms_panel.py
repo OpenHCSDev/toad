@@ -187,7 +187,7 @@ class QtRelationshipItem(OpensCollapsed, RelationshipLine, ConversationRow):
     def _apply_detail(self, entry: RelationshipEntry) -> None:
         if entry.detail:
             badge, label, summary, _tooltip = self.drawn
-            self.draw(badge, label, summary, f"{entry.target}\n{entry.detail}")
+            self.draw(badge, label, summary, self.entry_tooltip(entry))
 
 
 class QtRelationshipThreadItem(QtRelationshipItem, ThreadLine):
@@ -238,8 +238,7 @@ class QtRelationshipTargetItem(QtRelationshipItem):
             self.draw("?", entry.target, "Unavailable · right-click copies name", entry.target)
         else:
             summary = entry.detail.splitlines()[0] if entry.detail else ""
-            tooltip = f"{entry.target}\n{entry.detail}" if entry.detail else entry.target
-            self.draw("", entry.target, summary, tooltip)
+            self.draw("", entry.target, summary, self.entry_tooltip(entry))
 
 
 class QtRelationshipTree(RowFittedTree):
@@ -564,18 +563,14 @@ class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QtScrolledPa
         )
 
     def _open_shadow_picker(self) -> None:
-        asyncio.ensure_future(self._offer_shadow_picker())
-
-    async def _offer_shadow_picker(self) -> None:
-        entries = await self.read_shadow_picker(
-            self._app.coordination_access,
-            self._app.preparation,
-            self._run_shadow_toggle,
+        asyncio.ensure_future(
+            self.offer_shadow_picker(
+                self._app.coordination_access,
+                self._app.preparation,
+                self._run_shadow_toggle,
+                self._app.offer_entries,
+            )
         )
-        if not entries:
-            self.notify_comms_warning("No other agent threads available to shadow.")
-            return
-        self._app.offer_entries(entries)
 
     def notify_comms_warning(self, message: str) -> None:
         self._app.show_warning(message, "Comms")

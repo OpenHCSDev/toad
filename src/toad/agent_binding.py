@@ -74,15 +74,11 @@ class CompactsContext:
         raise NotImplementedError
 
 
-class SetsAgentMode:
-    """Contract for an agent connection or conversation that can switch its active mode."""
+class AgentSessionControl(CompactsContext):
+    """Agent session controls for context compaction and mode changes."""
 
     async def set_mode(self, mode_id: str) -> str:
         raise NotImplementedError
-
-
-class AgentSessionControl(CompactsContext, SetsAgentMode):
-    """Agent session controls for context compaction and mode changes."""
 
 
 class AgentConnection(AgentSessionControl, GoalSource):

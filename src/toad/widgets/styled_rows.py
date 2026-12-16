@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 from abc import abstractmethod
-from functools import partial
 
 from rich.segment import Segment
 from rich.style import Style
@@ -16,13 +15,13 @@ from textual.strip import Strip
 from textual.widget import Widget
 from textual.worker import Worker
 
+from textual.selection import Selection
 from toad.app_node import ToadNode
-from toad.block_content import SelectsSource
 from toad.block_navigation import AtomicBlock
 from toad.client.line_blocks import LineBlock
 from toad.markdown_links import LinkContext
 from toad.no_worker import NoWorker
-from toad.widgets.linked_rows import AutoReferenceRendering, LinkedRows, RestylesOnTheme
+from toad.widgets.linked_rows import AutoReferenceRendering, LinkedRows
 from toad.widgets.rich_line_renderer import (
     Lines,
     PreparedLines,
@@ -35,8 +34,8 @@ from toad.widgets.transcript_lines import (
 )
 
 
-class StyledRows(RestylesOnTheme, LinkedRows, ToadNode, Widget):
-    """Rows the render worker styled from `styled_blocks()`, wrapped locally to the width.
+class StyledAtomicRows(AtomicBlock, AutoReferenceRendering, LinkedRows, ToadNode, Widget):
+    """Atomic source-selectable styled line-block widget with auto height.
 
     Styled lines are the block's only height, as they are a transcript fragment's. The worker's
     styled source is independent of width; every reader wraps it at the width it is asked about
@@ -167,6 +166,5 @@ class StyledRows(RestylesOnTheme, LinkedRows, ToadNode, Widget):
         strip = self._apply_link_hover(strip)
         return self.painted_row(strip, y)
 
-
-class StyledAtomicRows(SelectsSource, AtomicBlock, AutoReferenceRendering, StyledRows):
-    """Atomic source-selectable styled line-block widget with auto height."""
+    def get_selection(self, selection: Selection) -> tuple[str, str]:
+        return selection.extract(self.get_clipboard_text()), "\n"

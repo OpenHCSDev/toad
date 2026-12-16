@@ -12,7 +12,7 @@ import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from difflib import unified_diff
-from functools import cached_property, partial
+from functools import cached_property
 from pathlib import PurePath
 
 from agent_comms.execution.tool_results import SENT_MESSAGE_MIME, ToolDiff, ToolText
@@ -37,16 +37,12 @@ from toad.message_rows import MessageRow
 from toad.patch import parse_numbered_patch, parse_patch
 
 
-class ToolDetails(ABC):
-    """A tool output part's only rendered details contract."""
+class ToolOutputPart(DeclaredFamily, ABC, affix="ToolOutputPart"):
+    """A captured output value; each case owns its semantic detail blocks."""
 
     @property
     @abstractmethod
     def line_blocks(self) -> tuple[LineBlock, ...]: ...
-
-
-class ToolOutputPart(ToolDetails, DeclaredFamily, affix="ToolOutputPart"):
-    """A captured output value; each case owns its semantic detail blocks."""
 
     @property
     def has_details(self) -> bool:

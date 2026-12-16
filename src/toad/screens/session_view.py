@@ -183,12 +183,13 @@ class SessionContents(FollowsLayoutPreferences, FillToadWidgetView, Vertical):
         self.refresh(layout=True)
 
 
-class SidebarSessionView[SidebarT: ThreadSidebar](ConfiguredView, FillWidgetView, NavigationOwner, SessionView):
-    """One session-owned sidebar survives construction, mounting and retirement.
+class ManagedSessionScreen[SidebarT: ThreadSidebar](
+    TogglesIrc, CyclesSessions, ConfiguredView, FillWidgetView, NavigationOwner, SessionView,
+):
+    """Sidebar session view with IRC/Markdown toggle and session cycling.
 
-    Composition mounts this resource; it does not create its identity. Chrome
-    may ask for membership before the native tree exists, and close still owns
-    the same resource after it has left that tree.
+    One session-owned sidebar survives construction, mounting and retirement: composition
+    mounts this resource without creating its identity.
     """
 
     layer_order = ("sidebar", "screen", "base")
@@ -200,12 +201,6 @@ class SidebarSessionView[SidebarT: ThreadSidebar](ConfiguredView, FillWidgetView
     @property
     def paint_background(self) -> Color:
         return self.app.color_system.color(BackgroundColour.name)
-
-
-class ManagedSessionScreen[SidebarT: ThreadSidebar](
-    TogglesIrc, CyclesSessions, SidebarSessionView[SidebarT],
-):
-    """Sidebar session view with IRC/Markdown toggle and session cycling."""
 
 
 

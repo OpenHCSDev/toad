@@ -185,8 +185,7 @@ class QtInteractiveDialog(
         layout = vbox(holder, spacing=UiGap.tight)
         if quick:
             for option in field.options:
-                label = f"{option.label} — {option.description}" if option.description else option.label
-                button = QPushButton(label, holder)
+                button = QPushButton(option.display_label, holder)
                 button.setCursor(Qt.CursorShape.PointingHandCursor)
                 button.clicked.connect(
                     lambda _checked=False, n=field.name, v=option.value: self.pick_quick_option(n, v)
@@ -201,8 +200,7 @@ class QtInteractiveDialog(
         initial = self.dialog_values.get(field.name)
         other_edit: QLineEdit | None = None
         for option in field.options:
-            label = f"{option.label} — {option.description}" if option.description else option.label
-            radio = QRadioButton(label, holder)
+            radio = QRadioButton(option.display_label, holder)
             radio.setChecked(initial == option.value)
             radio.toggled.connect(
                 lambda checked, n=field.name, v=option.value: checked and self.set_dialog_value(n, v)
@@ -241,10 +239,8 @@ class QtInteractiveDialog(
         holder = QWidget(parent)
         layout = vbox(holder, spacing=UiGap.tight)
         selected = set(field.coerce(self.dialog_values.get(field.name)))
-        other_state = {"previous": ""}
         for option in field.options:
-            label = f"{option.label} — {option.description}" if option.description else option.label
-            box = ThemedCheckBox(label, holder)
+            box = ThemedCheckBox(option.display_label, holder)
             box.setChecked(option.value in selected)
             box.toggled.connect(
                 lambda checked, n=field.name, v=option.value: self.toggle_dialog_option(n, v, checked)
@@ -254,17 +250,7 @@ class QtInteractiveDialog(
         if field.allow_other:
             other_edit = QLineEdit(holder)
             other_edit.setPlaceholderText("Other (optional)...")
-
-            def _other_changed(text: str, n: str = field.name) -> None:
-                prev = other_state["previous"]
-                if prev:
-                    self.toggle_dialog_option(n, prev, False)
-                cleaned = text.strip()
-                other_state["previous"] = cleaned
-                if cleaned:
-                    self.toggle_dialog_option(n, cleaned, True)
-
-            other_edit.textChanged.connect(_other_changed)
+            other_edit.textChanged.connect(partial(self.update_multi_other, field.name))
             layout.addWidget(other_edit)
             self._remember_focus(other_edit)
         return holder
@@ -286,14 +272,17 @@ class QtInteractiveDialog(
         if field.multiline:
             edit = QPlainTextEdit(parent)
             edit.setPlaceholderText(field.placeholder)
-            edit.setPlainText(str(self.dialog_values.get(field.name) or ""))
+            edit.setPlainText(self.text_value(field))
             edit.setFixedHeight(edit.fontMetrics().lineSpacing() * 4)
             edit.textChanged.connect(lambda e=edit, n=field.name: self.set_dialog_value(n, e.toPlainText()))
             self._remember_focus(edit)
             return edit
+        return self._build_line_input(field, field.placeholder, parent)
+
+    def _build_line_input(self, field: DialogField, placeholder: str, parent: QWidget) -> QLineEdit:
         line = QLineEdit(parent)
-        line.setPlaceholderText(field.placeholder)
-        line.setText(str(self.dialog_values.get(field.name) or ""))
+        line.setPlaceholderText(placeholder)
+        line.setText(self.text_value(field))
         line.textChanged.connect(lambda text, n=field.name: self.set_dialog_value(n, text))
         line.returnPressed.connect(self.commit_dialog)
         self._remember_focus(line)
@@ -303,10 +292,4 @@ class QtInteractiveDialog(
     def build_number(
         self, field: NumberDialogField, parent: QWidget, quick: bool,
     ) -> QWidget:
-        line = QLineEdit(parent)
-        line.setPlaceholderText("Whole number" if field.integer else "Number")
-        line.setText(str(self.dialog_values.get(field.name) or ""))
-        line.textChanged.connect(lambda text, n=field.name: self.set_dialog_value(n, text))
-        line.returnPressed.connect(self.commit_dialog)
-        self._remember_focus(line)
-        return line
+        return self._build_line_input(field, field.placeholder, parent)

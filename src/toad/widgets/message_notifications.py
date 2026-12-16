@@ -10,14 +10,12 @@ from textual.app import ComposeResult
 from textual.content import Content
 from textual.css.native import NativeDeclaration, Variable
 from textual.css.styles import Styles
-from textual.events import Click, Hide, Mount, Show, Unmount
+from textual.events import Click
 from textual.widgets import Collapsible
 from textual.widgets._collapsible import CollapsibleTitle
 from textual.worker import Worker
 
 from toad.app_node import ToadNode
-from toad.client.history_notifications import HistoryNotifications
-from toad.messages import QueueEvidenceOwner
 from toad.native_style import (
     EllipsisLine,
     FillRow,
@@ -31,7 +29,6 @@ from toad.client.notification_status import (
     NotificationStatus,
     UncheckedNotifications,
 )
-from toad.project_path_owner import ProjectPathOwner
 from toad.widgets.tool_content import ToolContent
 
 from toad.client.history_reads import ReadMarking
@@ -114,42 +111,4 @@ class VisibleReadMarking(ReadMarking, ToadNode):
 
     def read_postponed(self, error: MaintenanceHeldError) -> None:
         self.log.debug("Read marking postponed during maintenance", error)
-
-
-class VisibleHistoryNotifications(HistoryNotifications):
-    """Textual subscribes while the view is mounted and shown, and runs each answer as a widget worker."""
-
-    NOTIFICATION_GROUP = "message-notifications"
-
-    @property
-    def notification_root(self):
-        root = ProjectPathOwner.containing(self).coordination_root
-        if root is None:
-            raise ValueError("Notification observation requires a bound thread root")
-        return root
-
-    def report_queue_evidence(self) -> None:
-        self.query_ancestor(QueueEvidenceOwner).queue_evidence_changed()
-
-    def run_notification_work(self, work: Awaitable[None]) -> None:
-        self.run_worker(work, group=self.NOTIFICATION_GROUP, exclusive=True)
-
-    def check_notifications_after_refresh(self) -> None:
-        self.call_after_refresh(self.check_notifications)
-
-    @on(Mount)
-    def on_mount(self) -> None:
-        self.call_after_refresh(self.check_notifications)
-
-    @on(Unmount)
-    def on_unmount(self) -> None:
-        self.stop_history_notifications()
-
-    @on(Hide)
-    def on_hide(self) -> None:
-        self.stop_history_notifications()
-
-    @on(Show)
-    def on_show(self) -> None:
-        self.call_after_refresh(self.check_notifications)
 

@@ -41,26 +41,6 @@ from textual.events import Mount
 from textual import on
 
 
-class DetailAction(InlineSelection, InlineActionStatic, can_focus=True):
-    """An inline detail action owns keyboard, pointer and activation behavior."""
-
-    highlighted_text_style = RichStyle(bold=True, reverse=True)
-
-    native_theme = (NativeDeclaration.of(Styles.color, TextVariable(AccentColour.name)),)
-
-    def apply_native_layout(self) -> None:
-        super().apply_native_layout()
-        self.styles.margin = (0, 0, 0, 1)
-        self.styles.text_style = "underline"
-
-    @abstractmethod
-    async def act(self) -> None: ...
-
-    def activate(self) -> None:
-        if not self.disabled:
-            self.call_next(self.act)
-
-
 
 
 
@@ -148,7 +128,22 @@ class DetailsHistoricalSummary(MutedText, DetailsText):
     """Its look is its bases."""
 
 
-class DetailsAction(DetailsRow, DetailAction):
+class DetailsAction(DetailsRow, InlineSelection, InlineActionStatic, can_focus=True):
+    """An inline detail action owns keyboard, pointer and activation behavior."""
+
+    highlighted_text_style = RichStyle(bold=True, reverse=True)
+
+    native_theme = (NativeDeclaration.of(Styles.color, TextVariable(AccentColour.name)),)
+
+    def apply_native_layout(self) -> None:
+        super().apply_native_layout()
+        self.styles.margin = (0, 0, 0, 1)
+        self.styles.text_style = "underline"
+
+    def activate(self) -> None:
+        if not self.disabled:
+            self.call_next(self.act)
+
     async def act(self) -> None:
         await self.act_on(self.query_ancestor(InputDeliveryDetails))
 

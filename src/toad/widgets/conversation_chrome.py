@@ -1,13 +1,14 @@
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Awaitable, Callable
 
 from agent_comms.ui_model.message_category import MessageCategory, all_categories
 from rich.style import Style
-from textual import containers
+from textual import containers, on
 from textual._measurement import INDEPENDENT_HEIGHT, height_dependency
 from textual.css.native import NativeDeclaration, Variable
 from textual.css.styles import Styles
+from textual.events import Hide, Mount, Show, Unmount
 from textual.layout import WidgetPlacement
 from textual.layouts.grid import GridLayout
 from textual.view import AUTO, FILL
@@ -15,8 +16,9 @@ from textual.widgets import Static
 from toad.native_style import AutoVertical, HiddenScreenOverlay
 from toad.block_navigation import SeparatedBlock, require_blocks
 from toad.category_filter import CategoryFilterView
-from toad.client.history_notifications import SourceNotifications
+from toad.client.history_notifications import HistoryNotifications, SourceNotifications
 from toad.layout import trim_trailing_margin
+from toad.messages import QueueEvidenceOwner
 from toad.native_style import (
     AutoHeight,
     AutoSidePadding,
@@ -27,9 +29,9 @@ from toad.native_style import (
     FillWidth,
     PrimaryText,
 )
+from toad.project_path_owner import ProjectPathOwner
 from toad.view_actions import LatestJumpBar
 from toad.widgets.history_anchor import HistoryWindow
-from toad.widgets.message_notifications import VisibleHistoryNotifications
 from toad.widgets.transcript_history import JumpToLatest, LineHistory
 from toad.widgets.transcript_lines import LineTarget
 from ui_theme.scheme import SurfaceHoverColour
@@ -39,11 +41,42 @@ class Loading(PrimaryText, SeparatedBlock, Static):
     """A transient notice inherits native outside-border separation."""
 
 
-
-
-class Contents(VisibleHistoryNotifications, LineTarget, containers.VerticalGroup, can_focus=False):
+class Contents(HistoryNotifications, LineTarget, containers.VerticalGroup, can_focus=False):
     CACHE_SUBTREE_GEOMETRY = True
     BLANK = True
+    NOTIFICATION_GROUP = "message-notifications"
+
+    @property
+    def notification_root(self):
+        root = ProjectPathOwner.containing(self).coordination_root
+        if root is None:
+            raise ValueError("Notification observation requires a bound thread root")
+        return root
+
+    def report_queue_evidence(self) -> None:
+        self.query_ancestor(QueueEvidenceOwner).queue_evidence_changed()
+
+    def run_notification_work(self, work: Awaitable[None]) -> None:
+        self.run_worker(work, group=self.NOTIFICATION_GROUP, exclusive=True)
+
+    def check_notifications_after_refresh(self) -> None:
+        self.call_after_refresh(self.check_notifications)
+
+    @on(Mount)
+    def on_mount(self) -> None:
+        self.call_after_refresh(self.check_notifications)
+
+    @on(Unmount)
+    def on_unmount(self) -> None:
+        self.stop_history_notifications()
+
+    @on(Hide)
+    def on_hide(self) -> None:
+        self.stop_history_notifications()
+
+    @on(Show)
+    def on_show(self) -> None:
+        self.call_after_refresh(self.check_notifications)
 
     def line_histories(self):
         """Visit history containers without entering their rich bodies."""

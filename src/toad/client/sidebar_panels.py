@@ -25,7 +25,6 @@ from metaclass_registry.mro_dispatch import handles
 from toad.client.panel_spec import PanelSpec
 from ui_theme.scheme import ForegroundColour, SidebarToneColour, ThemeColour
 
-from toad.client.lazy_pages import LazyPages
 from toad.client.menu_entry import MenuEntry, MenuRowDisplay
 from toad.client.session_tracker import SidebarState
 from toad.client.subscribers import CoreObserverDispatch
@@ -57,7 +56,7 @@ class PanelEntries[Entry]:
         return entry  # type: ignore[return-value]
 
 
-class PanelMenuModel[Entry, Page: SidebarPanelPage](PanelEntries[Entry], LazyPages[Entry, Page]):
+class PanelMenuModel[Entry, Page: SidebarPanelPage](PanelEntries[Entry]):
     """A sidebar whose panels are shown one at a time, picked from a list: Textual's
     `PanelMenu` and Qt's `QtPanelMenu` both inherit this. The entries come from the viewed
     object in its order; the pick opens on the entry the sidebar's `SidebarState` last
@@ -65,6 +64,13 @@ class PanelMenuModel[Entry, Page: SidebarPanelPage](PanelEntries[Entry], LazyPag
 
     entries: tuple[Entry, ...]
     navigation: SidebarState
+    pages: dict
+
+    def page(self, key: Entry) -> Page:
+        """This key's page, built the first time it is shown and never when it is only listed."""
+        if key not in self.pages:
+            self.pages[key] = self.realize_page(key)
+        return self.pages[key]
 
     @abstractmethod
     def realize_page(self, entry: Entry) -> Page:
