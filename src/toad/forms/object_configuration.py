@@ -182,6 +182,7 @@ class ObjectGroupView(
         on_reset: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(field)
+        self.build_parts()
         self._on_reset = on_reset
 
     def compose(self) -> ComposeResult:

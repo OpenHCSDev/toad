@@ -108,7 +108,11 @@ from typing import Literal
 from textual.navigation import MovesHorizontalCursor
 
 
-class ViewportHeader(FullWidth, OneRowHorizontalGroup):
+class SidebarHeader(FullWidth, OneRowHorizontalGroup):
+    """Shared one-row header presentation, valid with or without a sidebar scrollport."""
+
+
+class ViewportHeader(SidebarHeader):
     """A panel header whose width and horizontal position belong to its scrollport."""
 
     def _get_box_model(

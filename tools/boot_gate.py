@@ -54,6 +54,8 @@ from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.planning.goals import ActiveGoal, Goal
 from toad.qt.theme import offered_schemes
 from toad.qt.window import QtToadApp
+from toad.forms.object_configuration import ObjectGroupView
+from toad.screens.settings import SettingsScreen
 from toad.screens.workspace import WorkspaceFrame as TextualWorkspaceFrame
 from toad.session_presentation import OperationalSessionPresentation, SessionViewState
 from toad.settings_schema import ToadSettings
@@ -205,6 +207,15 @@ class HeadlessTuiBootCheck(BootCheck):
                 assert is_act is True or is_act is False, f"is_active must be bool, got {is_act!r}"
                 svg = app.export_screenshot()
                 assert len(svg) > 1000, f"rendered SVG unexpectedly tiny: {len(svg)} bytes"
+                settings_screen = SettingsScreen()
+                await app.push_screen(settings_screen)
+                await pilot.pause(0.3)
+                groups = list(settings_screen.query(ObjectGroupView))
+                assert groups and all(g.parts for g in groups), (
+                    f"SettingsScreen ObjectGroupView.parts missing: {groups!r}"
+                )
+                await app.pop_screen()
+                await pilot.pause(0.1)
                 worker_errors = [
                     f"{w.name}: {w.error!r}"
                     for w in app.workers
@@ -214,7 +225,7 @@ class HeadlessTuiBootCheck(BootCheck):
                 return (
                     f"HEADLESS_TUI_BOOT_OK: screen={type(scr).__name__} "
                     f"history_windows={len(hw)} is_current={is_cur} is_active={is_act} "
-                    f"svg_bytes={len(svg)} worker_errors=0"
+                    f"settings_groups={len(groups)} svg_bytes={len(svg)} worker_errors=0"
                 )
 
         return asyncio.run(_boot())

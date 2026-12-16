@@ -110,7 +110,7 @@ class BoundFrame(RefreshTarget):
         )
 
     async def read_page(self, scope, *, position: PagePosition, limit: PageLimit) -> TranscriptPage:
-        return await self.binding.reader.page(scope, position=position, limit=limit)
+        return await scope.read_page(self.binding.reader, position=position, limit=limit)
 
     async def page_files(self, page: TranscriptPage, classes: FragmentClasses) -> PageFiles:
         return await self.binding.reader.page_files(page, partial(
@@ -968,7 +968,7 @@ class TranscriptPresentation(TranscriptPages, EntryPlacement):
         scope = self.binding.thread_scope
         page = await frame.read_page(scope, position=position, limit=limit)
         if self.binding.thread_scope != scope:
-            raise ValueError("Thread source changed while reading transcript")
+            raise ReadAgain()
         return page
 
     async def page_files(self, page: TranscriptPage, classes: FragmentClasses) -> PageFiles:
