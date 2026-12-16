@@ -32,6 +32,7 @@ from ui_theme.scheme import (
     AccentColour,
     BackgroundColour,
     ErrorColour,
+    FloatHoverToneColour,
     FloatToneColour,
     ForegroundColour,
     MutedColour,
@@ -135,6 +136,7 @@ class QtChangesPanel(ThreadSidebarPanelBody, ChangesPanelView, QWidget):
 
         commit_bar = hbox(spacing=UiGap.tight)
         self.commit_input = QLineEdit(self)
+        self.commit_input.setObjectName("toad-changes-commit")
         self.commit_input.setPlaceholderText("Commit message…")
         self.commit_input.returnPressed.connect(self._on_commit)
         self.commit_button = QPushButton("Commit", self)
@@ -181,15 +183,26 @@ class QtChangesPanel(ThreadSidebarPanelBody, ChangesPanelView, QWidget):
         muted = r.theme(MutedColour)
         bg = r.theme(BackgroundColour)
         surface = r.theme(FloatToneColour)
+        hover = r.theme(FloatHoverToneColour)
         rule = r.theme(RuleColour)
+        row_rule = r.theme_rgba(RuleColour, 90)
         accent = r.theme(AccentColour)
         self.setStyleSheet(
             f"#toad-changes-header {{ color: {fg}; font-weight: bold; }}"
             f"#toad-changes-status {{ color: {muted}; }}"
             f"#toad-changes-files, #toad-changes-diff {{ background: {bg}; color: {fg};"
-            f" border: 1px solid {rule}; border-radius: 4px; }}"
+            f" border: 1px solid {rule}; border-radius: 4px; outline: 0; }}"
+            f"#toad-changes-files {{ padding: 0; }}"
+            f"#toad-changes-files::item {{ padding: 3px 6px; border-bottom: 1px solid {row_rule}; }}"
+            f"#toad-changes-files::item:hover {{ background: {hover}; }}"
+            f"#toad-changes-files::item:selected {{ background: {hover}; color: {fg};"
+            f" border-left: 2px solid {accent}; }}"
+            f"#toad-changes-commit {{ background: {bg}; color: {fg}; placeholder-text-color: {muted};"
+            f" border: 1px solid {rule}; border-radius: 4px; padding: 4px 8px; }}"
+            f"#toad-changes-commit:focus {{ border-color: {accent}; }}"
             f"QPushButton {{ background: {surface}; color: {fg}; border: 1px solid {rule};"
             f" border-radius: 4px; padding: 3px 8px; }}"
+            f"QPushButton:hover, QPushButton:pressed {{ background: {hover}; }}"
             f"QPushButton:checked {{ border-color: {accent}; color: {accent}; }}"
         )
         self._highlighter.apply_theme()

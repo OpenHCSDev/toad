@@ -12,7 +12,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QBrush, QColor, QPalette
 from PySide6.QtWidgets import (
     QCheckBox,
-    QDialog,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -26,6 +25,7 @@ from ui_theme.scheme import (
     BlockCursorBackgroundColour,
     BlockCursorForegroundColour,
     ErrorColour,
+    FloatHoverToneColour,
     MutedColour,
     PrimaryColour,
     RuleColour,
@@ -50,7 +50,7 @@ class QtKeymapScreen(PresentedWindow, KeymapBrowsing):
         self.setWindowTitle("Keyboard shortcuts")
         self.begin_browsing(app, focused)
 
-        layout = vbox(self, margins=(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog), spacing=UiGap.loose)
+        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
         layout.addWidget(QLabel(self.heading))
         self.search = QLineEdit(self)
         self.search.setPlaceholderText(self.search_placeholder)
@@ -97,10 +97,12 @@ class QtKeymapScreen(PresentedWindow, KeymapBrowsing):
         renderer = self.app.renderer
         bg = renderer.theme(BackgroundColour)
         surface = renderer.theme(FloatToneColour)
+        hover = renderer.theme(FloatHoverToneColour)
         ink = renderer.theme(WorkspaceTabTones.active_text_colour)
         muted = renderer.theme(MutedColour)
         placeholder = renderer.theme(InputPlaceholderToneColour)
         border = renderer.theme(RuleColour)
+        grid_rule = renderer.theme_rgba(RuleColour, 90)
         primary = renderer.theme(PrimaryColour)
         sel_bg = renderer.theme(BlockCursorBackgroundColour)
         sel_fg = renderer.theme(BlockCursorForegroundColour)
@@ -114,13 +116,14 @@ class QtKeymapScreen(PresentedWindow, KeymapBrowsing):
             f" placeholder-text-color: {placeholder}; border: 1px solid {border};"
             f" border-radius: 3px; padding: 4px 8px; }}"
             f"QLineEdit:focus {{ border-color: {primary}; }}"
-            f"QTableWidget {{ background-color: {surface}; color: {ink}; gridline-color: {border};"
+            f"QTableWidget {{ background-color: {surface}; color: {ink}; gridline-color: {grid_rule};"
             f" border: 1px solid {border}; selection-background-color: {sel_bg};"
             f" selection-color: {sel_fg}; }}"
             f"QHeaderView::section {{ background-color: {bg}; color: {muted};"
             f" border: none; border-bottom: 1px solid {border}; padding: 4px 6px; font-weight: bold; }}"
             f"QPushButton {{ background-color: {surface}; color: {ink};"
             f" border: 1px solid {border}; border-radius: 3px; padding: 4px 10px; }}"
+            f"QPushButton:hover, QPushButton:pressed {{ background-color: {hover}; }}"
             f"QPushButton:focus {{ border-color: {primary}; }}",
         )
 

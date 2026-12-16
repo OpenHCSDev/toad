@@ -9,7 +9,7 @@ object scope.
 from __future__ import annotations
 
 from agent_comms.registry.agent_settings_wire import GlobalSettingsScope
-from PySide6.QtWidgets import QDialog, QHBoxLayout
+from PySide6.QtWidgets import QHBoxLayout
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from ui_theme.scheme import BackgroundColour, ForegroundColour
 
@@ -28,7 +28,7 @@ class QtGlobalSettingsWindow(PresentedWindow, metaclass=PyQtWidgetMeta):
         self.app = app
         self.setWindowTitle("Global Settings")
 
-        layout = vbox(self, margins=(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog), spacing=UiGap.loose)
+        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
 
         self.settings_panel = QtSettingsProperties(
             app,
