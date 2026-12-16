@@ -14,15 +14,15 @@ from abc import abstractmethod
 from collections.abc import Awaitable, Callable, Iterable, Sequence
 from typing import ClassVar
 
-from agent_comms.execution.transcript_sources import DraftFold, TranscriptCursor
+from agent_comms.execution.transcript_sources import DraftFold
 from agent_comms.transcript.transcript_drafts import NoDraft
 from agent_comms.transcript.transcript_wire import TranscriptReadIdentity
 from metaclass_registry.mro_dispatch import handles
 
+from toad.client.history_pager import HistoryPager
 from toad.client.prepared_page import PreparedTranscriptPage
 from toad.client.prepared_pages import PreparedPageSource
 from toad.client.session_scope import SessionScope
-from toad.client.transcript_history_contract import TranscriptHistoryContract
 from toad.core.events import ThreadRowsChanged
 from toad.core.link_context_changed import Publication
 from toad.core.source_events import TranscriptCoverage, TranscriptSourceWorkFinished
@@ -74,7 +74,7 @@ class BoundViewHost:
 
     @property
     @abstractmethod
-    def transcript_history(self) -> TranscriptHistoryContract:
+    def transcript_history(self) -> HistoryPager:
         """The single transcript-page-producing child `BoundView` drives."""
 
     @abstractmethod
@@ -119,23 +119,23 @@ class BoundViewHost:
         """Draw the thread's in-progress CLI draft after the history, or clear it."""
 
     @abstractmethod
-    def empty_history(self) -> TranscriptHistoryContract:
+    def empty_history(self) -> HistoryPager:
         """A new history with no source pages yet, for a replaced source."""
 
     @abstractmethod
     def later_history(
         self, page: PreparedTranscriptPage, source: PreparedPageSource, conversation_order: int
-    ) -> TranscriptHistoryContract:
+    ) -> HistoryPager:
         """A history continuing after an entry placed into this one."""
 
     @abstractmethod
     def mount_history(
-        self, history: TranscriptHistoryContract, *, before: TranscriptHistoryContract | None = None
+        self, history: HistoryPager, *, before: HistoryPager | None = None
     ) -> Awaitable[None]:
         """Draw this history among the blocks (after them, or before `before`)."""
 
     @abstractmethod
-    def remove_history(self, history: TranscriptHistoryContract) -> Awaitable[None]:
+    def remove_history(self, history: HistoryPager) -> Awaitable[None]:
         """Stop drawing a replaced history."""
 
     # ---- the native loop ----

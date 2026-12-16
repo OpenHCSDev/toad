@@ -32,7 +32,7 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.ui_model.delivery import DeliveryView
 from toad.command_catalog import AddressesItsThread
 from toad.client.draft_fragments import DRAFT_FRAGMENTS
-from toad.client.transcript_history_contract import TranscriptHistoryContract
+from toad.client.history_pager import HistoryPager
 from toad.navigation_target import ThreadViewNavigation
 from toad.qt.composer import Composer
 from toad.qt.conversation import QtNavigationConversation
@@ -301,7 +301,7 @@ class QtThreadView(QtProviderLoginPresentation,
     """Every refresh attempts commit; `CommitEvidence` retires only live blocks covered by saved history."""
 
     @property
-    def transcript_history(self) -> TranscriptHistoryContract:
+    def transcript_history(self) -> HistoryPager:
         """`BoundViewHost.transcript_history`: the single transcript-page-producing
         child `BoundView` drives. `QtTranscriptHistory` satisfies the contract
         through the shared `CommittedHistoryBase` + `ReportsCoveredPages` bases."""
