@@ -181,52 +181,42 @@ def _plain_spans(line: str, width: int) -> range:
     return range(0, max(1, len(line)), width)
 
 
-class PatchLayout:
-    """Diff geometry used by the native row painter."""
+class PatchPainter(PatchRowPainter[list[Text]]):
+    """Paint one diff row: a numbered line with its gutter, or a blank pane where a side has no line."""
 
-    def __init__(self, patch: Patch, width: int, settings: DiffSettings) -> None:
-        self.patch, self.settings = patch, settings
+    def __init__(self, patch: Patch, width: int, theme: LineTheme) -> None:
+        self.patch, self.theme, self.settings = patch, theme, theme.diff
         self.number_width = patch.number_width
         longest = max(
             (cell_len(line.expandtabs(4)) for line in (*patch.before.values(), *patch.after.values())), default=0
         )
-        self.rows = settings.view.rows_at(width, 2 * (longest + self.number_width + 4) + 3)
-        self.pane_width = self.rows.pane_width(width)
-        self.prefix_width = self.rows.number_columns(self.number_width) + settings.marks.width
-        self.pane_width = settings.wrap.fitted_width(self.pane_width, longest + self.prefix_width)
+        self.rows = self.settings.view.rows_at(width, 2 * (longest + self.number_width + 4) + 3)
+        pane_width = self.rows.pane_width(width)
+        self.prefix_width = self.rows.number_columns(self.number_width) + self.settings.marks.width
+        self.pane_width = self.settings.wrap.fitted_width(pane_width, longest + self.prefix_width)
         self.code_width = max(1, self.pane_width - self.prefix_width)
 
-    def breaks(self, text: str) -> list[int]:
-        return divide_line(text, self.code_width, fold=True) if self.settings.wrap.enabled else []
-
-
-class PatchPainter(PatchRowPainter[list[Text]]):
-    """Paint one diff row: a numbered line with its gutter, or a blank pane where a side has no line."""
-
-    def __init__(self, layout: PatchLayout, theme: LineTheme) -> None:
-        self.layout, self.theme, self.patch = layout, theme, layout.patch
-
     def paired(self, left: list[Text], right: list[Text]) -> list[Text]:
-        blank, divider = Text(" " * self.layout.pane_width), Text(" │ ", style=self.theme.style(MutedRole))
+        blank, divider = Text(" " * self.pane_width), Text(" │ ", style=self.theme.style(MutedRole))
         return [a + divider + b for a, b in zip_longest(left, right, fillvalue=blank)]
 
     @handles(PatchCell)
     def line(self, cell: PatchCell, prefix: str) -> list[Text]:
-        layout = self.layout
         tint = Style(bgcolor=self.theme.style(cell.role).bgcolor)
-        prefix += layout.settings.marks.prefix(cell.role)
+        prefix += self.settings.marks.prefix(cell.role)
         gutter_style = self.theme.style(cell.role.gutter())
         text = cell.rich_text()
+        breaks = divide_line(text.plain, self.code_width, fold=True) if self.settings.wrap.enabled else []
         rows = []
-        for index, chunk in enumerate(text.divide(layout.breaks(text.plain))):
-            chunk.truncate(layout.code_width, overflow="crop", pad=True)
+        for index, chunk in enumerate(text.divide(breaks)):
+            chunk.truncate(self.code_width, overflow="crop", pad=True)
             chunk.stylize(tint)
-            rows.append(Text(prefix if index == 0 else " " * layout.prefix_width, style=gutter_style) + chunk)
+            rows.append(Text(prefix if index == 0 else " " * self.prefix_width, style=gutter_style) + chunk)
         return rows
 
     @handles(NoPatchCell)
     def absent(self, cell: NoPatchCell, prefix: str) -> list[Text]:
-        return [Text(" " * self.layout.pane_width)]
+        return [Text(" " * self.pane_width)]
 
 
 class Lines(ABC):
@@ -399,15 +389,14 @@ class RichLineRenderer(LineBlockPainter[None]):
 
     @handles(Patch)
     def patch(self, patch: Patch) -> None:
-        layout = PatchLayout(patch, self.width, self.theme.diff)
-        painter = PatchPainter(layout, self.theme)
+        painter = PatchPainter(patch, self.width, self.theme)
         console, muted = self.console, self.theme.style(MutedRole)
         self.output.append((Segment(_fit(patch.title, self.width), muted),))
-        for group_index, group in enumerate(patch.row_groups(layout.rows)):
+        for group_index, group in enumerate(patch.row_groups(painter.rows)):
             if group_index:
                 self.output.append((Segment("…", muted),))
             for old, new in group:
-                self.output.extend(tuple(row.render(console)) for row in painter.row(layout.rows, old, new))
+                self.output.extend(tuple(row.render(console)) for row in painter.row(painter.rows, old, new))
 
     @handles(RichTextBody)
     def rich_text(self, block: RichTextBody) -> None:

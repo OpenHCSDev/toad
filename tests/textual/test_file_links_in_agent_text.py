@@ -2,7 +2,7 @@
 
 from unittest.mock import patch
 
-from toad.clipboard import TerminalClipboard
+from toad.app import TerminalClipboard
 from toad.client.line_blocks import LineLink
 from toad.widgets.comms_menu import ContextMenu
 from toad.widgets.agent_response import AgentResponse

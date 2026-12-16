@@ -708,7 +708,7 @@ def test_surface_settings_goal_workspace_and_history_sequences_live_on_their_sha
     from toad.client.view_settings import ViewSettingsOwner
     from toad.configured_view import ConfiguredView
     from toad.goal_controls import GoalControlsSession
-    from toad.goal_interaction import GoalSession
+    from toad.widgets.conversation import GoalSession
     from toad.qt.agent_surface import QtSurfaceBinding
     from toad.qt.conversation import QtConversation
     from toad.qt.goal import QtGoalSession

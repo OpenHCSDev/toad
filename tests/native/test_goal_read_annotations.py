@@ -6,9 +6,8 @@ import pytest
 
 from toad.acp.comms_updates import PendingThreadRead
 from toad.acp.session_agent import CoordinatedSessionAgent
-from toad.goal_interaction import GoalSession
 from toad.target_commands import TargetContext
-from toad.widgets.conversation import Conversation
+from toad.widgets.conversation import Conversation, GoalSession
 
 
 @pytest.mark.parametrize("callback", (CoordinatedSessionAgent.owner_read, CoordinatedSessionAgent.thread_read))
