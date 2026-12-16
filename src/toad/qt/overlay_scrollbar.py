@@ -69,7 +69,7 @@ class OverlayScrollBar(QScrollBar):
         self.setMouseTracking(True)
         self._last_thumb = QRect()
         self._last_moved = 0.0
-        self.still = single_shot_timer(self.fade_out, self.STILL_MS, self)
+        self.still = single_shot_timer(self.fade_out, self.renderer.overlays.scrollbar_still_ms, self)
         self.source.rangeChanged.connect(self.setRange)
         self.setRange(self.source.minimum(), self.source.maximum())
         self.source.valueChanged.connect(self.moved)
@@ -223,16 +223,17 @@ class OverlayScrollBar(QScrollBar):
             self.show()
             self.raise_()
         if not self.still.isActive():
-            self.still.start(self.STILL_MS)
+            self.still.start(self.renderer.overlays.scrollbar_still_ms)
 
     def fade_out(self) -> None:
         """Still long enough: fade, unless the reader is holding or pointing at the bar."""
-        remaining_ms = round(self.STILL_MS - (monotonic() - self._last_moved) * 1000)
+        still_ms = self.renderer.overlays.scrollbar_still_ms
+        remaining_ms = round(still_ms - (monotonic() - self._last_moved) * 1000)
         if remaining_ms > 20:
             self.still.start(remaining_ms)
             return
         if self.isSliderDown() or (toad_platform.host.input_modality.hover_highlights and self.underMouse()):
-            self.still.start(self.STILL_MS)
+            self.still.start(still_ms)
             return
         if self.clock.enabled:
             self.fade = ScrollbarFade(self, self.clock)

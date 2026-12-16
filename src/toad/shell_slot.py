@@ -8,14 +8,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from toad.core.link_context_changed import CoreEventStream
-from toad.neovim_hosting import NeovimEngine
+from toad.neovim_hosting import AsyncClosable
 from toad.shell import Shell
 from toad.surface_binding import SurfaceBinding
 
 type ShellSurface = Callable[[CoreEventStream], SurfaceBinding]
 
 
-class ShellSlot(NeovimEngine):
+class ShellSlot(AsyncClosable):
     """A view's shell: none started yet, or one it holds."""
 
     @abstractmethod

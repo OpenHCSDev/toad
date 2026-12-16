@@ -214,6 +214,12 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost, Core
     def follow_list_chrome(self) -> None:
         """Apply `ui.list_chrome` preferences (list/tree row dividers, padding, selection rail)."""
 
+    def follow_overlays(self) -> None:
+        """Apply `ui.overlays` preferences (scrollbar fade delay, notice cards, tab-switch toast)."""
+
+    def follow_sidebar_chrome(self) -> None:
+        """Apply `ui.sidebar_chrome` preferences (sidebar search, header padding, picker density)."""
+
     @abstractmethod
     def follow_theme(self) -> None:
         """Draw everything in the `ui.theme` scheme now named."""

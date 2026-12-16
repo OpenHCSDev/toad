@@ -57,9 +57,9 @@ from toad.qt.core_events import QtCoreObserver
 from toad.qt.lines import QtLineRenderer
 from toad.session_observation import GoalObservation
 from toad.core.events import ThreadRowsChanged
-from toad.widget_contracts import DismissibleContract, DismissibleSubmitContract
+from toad.widget_contracts import DismissibleSubmitContract
 from toad.qt.metrics import UiGap
-from toad.qt.presented_window import PresentedWindow
+from toad.qt.presented_window import PresentedWindow, QtDismissibleWindow
 from toad.qt.tap_flash import QtTextButton
 from toad.qt.qt_types import hbox, vbox
 from ui_theme.scheme import SecondaryColour
@@ -170,7 +170,9 @@ class QtGoalBar(QtCoreObserver, GoalBarOwner, QWidget, metaclass=PyQtWidgetMeta)
         self.document.setWidgetResizable(True)
         self.document.setFrameShape(QFrame.Shape.NoFrame)
         self.document.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.document.viewport().setAutoFillBackground(False)
         body = QWidget(self.document)
+        body.setAutoFillBackground(False)
         document = QVBoxLayout(body)
         document.setContentsMargins(0, 0, 0, 0)
         document.addWidget(self.objective)
@@ -202,7 +204,10 @@ class QtGoalBar(QtCoreObserver, GoalBarOwner, QWidget, metaclass=PyQtWidgetMeta)
         self.progress.setStyleSheet(muted)
         for control in self.actions:
             control.apply_text_style(renderer, SecondaryColour)
-        self.setStyleSheet(f"#goal-bar {{ border-top: 1px solid {secondary} }}")
+        self.setStyleSheet(
+            f"#goal-bar {{ border-top: 1px solid {secondary}; }}"
+            "QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; border: none; }"
+        )
 
     # What GoalObservation reads into and publishes, as it does for the TUI's conversation
 
@@ -305,7 +310,7 @@ class QtGoalBar(QtCoreObserver, GoalBarOwner, QWidget, metaclass=PyQtWidgetMeta)
         self.standby.setText(text)
 
 
-class QtGoalHistory(PresentedWindow, DismissibleContract):
+class QtGoalHistory(QtDismissibleWindow):
     """The goal's revisions and failed attempts, listed as the TUI's GoalDetails lists them."""
 
     dismiss_control = QDialog.reject

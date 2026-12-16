@@ -739,8 +739,14 @@ class QtToadApp(
         self.input_attention = QtWindowAttention(self)
         self.action_keys = ActionKeys(lambda: self.settings)
         # Until a conversation reads Core's display references, bodies link the project's files.
-        self.renderer = QtLineRenderer(scheme, LinkContext(project.path.resolve(), ProjectReferences()),
-                                       self.settings.diff, self.settings.ui.list_chrome)
+        self.renderer = QtLineRenderer(
+            scheme,
+            LinkContext(project.path.resolve(), ProjectReferences()),
+            self.settings.diff,
+            self.settings.ui.list_chrome,
+            self.settings.ui.overlays,
+            self.settings.ui.sidebar_chrome,
+        )
         self.row_pictures = RowPictures(self.preparation.max_bytes)
         """The rows every open history has drawn, kept as pictures within the app's limit."""
         # The one animation clock every effect's frames come from (ui_theme's
@@ -1485,6 +1491,12 @@ class QtToadApp(
 
     def follow_list_chrome(self) -> None:
         self.renderer.follow_list_chrome(self.settings.ui.list_chrome)
+
+    def follow_overlays(self) -> None:
+        self.renderer.follow_overlays(self.settings.ui.overlays)
+
+    def follow_sidebar_chrome(self) -> None:
+        self.renderer.follow_sidebar_chrome(self.settings.ui.sidebar_chrome)
 
     def follow_key_mode(self) -> None:
         for editor in capability_widgets(self, ComposerEditor):

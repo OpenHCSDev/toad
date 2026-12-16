@@ -17,7 +17,7 @@ from pathlib import Path
 from PySide6.QtCore import QModelIndex, Qt, QTimer
 from PySide6.QtWidgets import QFileSystemModel, QTreeView, QWidget
 
-from toad.thread_sidebar_declarations import ProjectSidebarPanel, ThreadSidebarPanelBody
+from toad.thread_sidebar_declarations import ProjectSidebarPanel
 from toad.client.project_tree_intent import (
     NO_TREE_INTENT,
     ProjectTreeIntent,
@@ -25,10 +25,10 @@ from toad.client.project_tree_intent import (
 )
 from toad.client.project_view import ProjectView
 from toad.qt.placement import DeferredSidebarPanel
-from toad.qt.qt_types import vbox
+from toad.qt.qt_types import QtThreadSidebarPanelBody, vbox
 
 
-class QtProjectPanel(ThreadSidebarPanelBody, ProjectView, QWidget):
+class QtProjectPanel(ProjectView, QtThreadSidebarPanelBody):
     panel_type = ProjectSidebarPanel
 
     """The Qt sidebar's project tree. `ProjectView` is the toolkit-neutral base

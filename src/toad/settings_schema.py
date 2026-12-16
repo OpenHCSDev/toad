@@ -271,6 +271,130 @@ class ListChromeSettings(SettingsDeclaration):
 
 
 @dataclass(frozen=True)
+class OverlayChromeSettings(SettingsDeclaration):
+    scrollbar_still_ms: Annotated[
+        int,
+        FieldLabel("Overlay scrollbar idle delay (ms)"),
+        Ge(200),
+        Le(5000),
+        effects.overlays,
+        WireName("scrollbar-still-ms"),
+    ] = 1000
+    """How long a scroll area stays still before its overlay scrollbar fades out."""
+
+    max_notices: Annotated[
+        int,
+        FieldLabel("Max stacked notices"),
+        Ge(1),
+        Le(10),
+        effects.overlays,
+        WireName("max-notices"),
+    ] = 3
+    """Maximum floating notice cards shown at once; older notices give way to newer ones."""
+
+    notice_border_opacity: Annotated[
+        int,
+        FieldLabel("Notice border opacity (%)"),
+        Ge(0),
+        Le(100),
+        effects.overlays,
+        WireName("notice-border-opacity"),
+    ] = 45
+    """Opacity of the outer border on floating notice and pending-work cards (0–100%)."""
+
+    notice_radius: Annotated[
+        int,
+        FieldLabel("Notice corner radius (px)"),
+        Ge(0),
+        Le(16),
+        effects.overlays,
+        WireName("notice-radius"),
+    ] = 4
+    """Corner radius of floating notice and pending-work cards."""
+
+    toast_radius: Annotated[
+        int,
+        FieldLabel("Tab-switch toast corner radius (px)"),
+        Ge(0),
+        Le(24),
+        effects.overlays,
+        WireName("toast-radius"),
+    ] = 10
+    """Corner radius of the floating tab-switch name overlay."""
+
+    toast_padding_x: Annotated[
+        int,
+        FieldLabel("Tab-switch toast horizontal padding (px)"),
+        Ge(4),
+        Le(40),
+        effects.overlays,
+        WireName("toast-padding-x"),
+    ] = 18
+    """Horizontal padding inside the floating tab-switch name overlay."""
+
+    toast_padding_y: Annotated[
+        int,
+        FieldLabel("Tab-switch toast vertical padding (px)"),
+        Ge(2),
+        Le(32),
+        effects.overlays,
+        WireName("toast-padding-y"),
+    ] = 12
+    """Vertical padding inside the floating tab-switch name overlay."""
+
+
+@dataclass(frozen=True)
+class SidebarChromeSettings(SettingsDeclaration):
+    panel_header_padding: Annotated[
+        int,
+        FieldLabel("Panel header vertical padding (px)"),
+        Ge(0),
+        Le(16),
+        effects.sidebar_chrome,
+        WireName("panel-header-padding"),
+    ] = 4
+    """Vertical padding above and below each collapsible sidebar panel header."""
+
+    search_padding_y: Annotated[
+        int,
+        FieldLabel("Search input vertical padding (px)"),
+        Ge(0),
+        Le(12),
+        effects.sidebar_chrome,
+        WireName("search-padding-y"),
+    ] = 3
+    """Vertical padding inside sidebar search inputs."""
+
+    search_radius: Annotated[
+        int,
+        FieldLabel("Search input corner radius (px)"),
+        Ge(0),
+        Le(12),
+        effects.sidebar_chrome,
+        WireName("search-radius"),
+    ] = 2
+    """Corner radius of sidebar search inputs."""
+
+    show_search_divider: Annotated[
+        bool,
+        FieldLabel("Show search bar divider"),
+        effects.sidebar_chrome,
+        WireName("show-search-divider"),
+    ] = True
+    """Draw a 1px divider below the sidebar search bar."""
+
+    picker_padding_y: Annotated[
+        int,
+        FieldLabel("Panel picker vertical padding (px)"),
+        Ge(0),
+        Le(12),
+        effects.sidebar_chrome,
+        WireName("picker-padding-y"),
+    ] = 4
+    """Vertical padding inside the thread sidebar's panel picker combo box."""
+
+
+@dataclass(frozen=True)
 class UiSettings(ConversationUiSettings):
     navigation_bar: Annotated[
         type[NavigationBarPosition], FieldLabel("Navigation bar"),
@@ -302,6 +426,16 @@ class UiSettings(ConversationUiSettings):
         ListChromeSettings, FieldLabel("Lists & dialogs"), WireName("list-chrome"),
     ] = field(default_factory=ListChromeSettings)
     """Row separators, vertical density, and selection rail for Qt filter dialogs and sidebar lists."""
+
+    overlays: Annotated[
+        OverlayChromeSettings, FieldLabel("Overlays & notices"), WireName("overlays"),
+    ] = field(default_factory=OverlayChromeSettings)
+    """Overlay scrollbar fade timing, floating notice cards, and tab-switch toast appearance."""
+
+    sidebar_chrome: Annotated[
+        SidebarChromeSettings, FieldLabel("Sidebar layout"), WireName("sidebar-chrome"),
+    ] = field(default_factory=SidebarChromeSettings)
+    """Spacing, corner radius, and dividers for sidebar search bars, headers, and panel pickers."""
 
     theme: Annotated[str, SchemeName(), effects.theme] = "wal"
     """wal follows pywal's palette in true colour. ANSI themes inherit your terminal palette."""

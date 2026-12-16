@@ -22,7 +22,6 @@ from toad.client.menu_entry import MenuEntry
 from toad.client.prompt_stack import ReadsBusy, SessionStatusTitle
 from toad.client.question_form import QuestionForm
 from toad.client.session_history_details import SessionHistoryDetails
-from toad.client.sidebar_lines import StripHeadLine
 from toad.client.connection import FailedObservation, Observing
 from toad.client.sidebar_state import EMPTY
 from toad.client.subscribers import CallbackSubscription, SidebarSubscriber
@@ -37,12 +36,13 @@ from toad.qt.sidebar_tree import (
     GroupItem,
     HeldRowMenu,
     KeptLines,
+    QtStripHeadLine,
     SidebarItem,
     WavingItem,
 )
 
 
-class ThreadHeadLine(StripHeadLine, GroupItem, WavingItem):
+class ThreadHeadLine(QtStripHeadLine, WavingItem):
     """The thread heading its bar: its name over its status, waving while it works. A held
     finger offers what the bar's view does with its thread."""
 

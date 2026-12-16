@@ -10,12 +10,7 @@ nested event loop, so every other task keeps running while it is up.
 
 from __future__ import annotations
 
-from functools import partial
 
-from toad.client.provider_login import (
-    NativeProviderLoginCommand,
-)
-from toad.terminal_execution import TerminalExecution, TerminalOutput
 from toad.qt.provider_login import QtProviderLoginPresentation
 
 import asyncio
@@ -24,7 +19,6 @@ from collections.abc import Coroutine
 from agent_comms.cli_verbs.cli_command import TargetAction
 from agent_comms.cli_verbs.target_fields import TargetField
 from agent_comms.transport.request import CoreAccess
-from formbridge.operations import OperationKind
 from objectstate import DottedFieldPath
 from pyqt_reactive.forms.declared_form import DeclaredForm
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
@@ -44,14 +38,17 @@ from toad.client.host import CommandOrigin, CommsHost
 from toad.qt.metrics import UiGap
 from toad.qt.qt_types import vbox
 from toad.qt.thread_view import DeferredModelPicker
-from toad.widget_contracts import DismissibleContract, DismissibleSubmitContract
-from toad.qt.presented_window import PresentedWindow
+from toad.qt.presented_window import QtDismissibleSubmitWidget, QtDismissibleWindow
 from toad.no_worker import UnitFuture
 from toad.qt.scrolled_page import QtScrolledPage
 
 
-class QtCommandForm(QtProviderLoginPresentation, CommandFormCore, QWidget, DismissibleSubmitContract,
-                        metaclass=PyQtWidgetMeta):
+class QtCommandForm(
+    QtProviderLoginPresentation,
+    CommandFormCore,
+    QtDismissibleSubmitWidget,
+    metaclass=PyQtWidgetMeta,
+):
     """One backend operation's form, embedded in a panel or presented in a dialog: Qt's
     sibling of Textual's `CommandForm`, over the same `CommandFormCore` Apply flow. Where the
     arguments go (a dialog's answer, the view's settings pane submitting them) and what
@@ -202,7 +199,7 @@ class QtCommandForm(QtProviderLoginPresentation, CommandFormCore, QWidget, Dismi
         self.form.editor(DottedFieldPath(name)).paint()
 
 
-class QtCommandWindow(PresentedWindow, DismissibleContract, metaclass=PyQtWidgetMeta):
+class QtCommandWindow(QtDismissibleWindow, metaclass=PyQtWidgetMeta):
     """The window a command dialog's form is presented in, over the window it started on;
     dismissing it (Escape, Back, Cancel) closes the dialog unanswered, as Textual's
     `CommandDialog` screen dismisses."""

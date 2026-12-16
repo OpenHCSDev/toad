@@ -16,17 +16,14 @@ from live_surfaces.terminal.ansi import TerminalDamage, WholeTerminal
 from toad.client.terminal_panel import TerminalPanelView
 from toad.qt.metrics import UiGap
 from toad.qt.terminal_view import QtTerminalView
-from toad.thread_sidebar_declarations import (
-    TerminalSidebarPanel,
-    ThreadSidebarPanelBody,
-)
+from toad.thread_sidebar_declarations import TerminalSidebarPanel
 from ui_theme.scheme import (
     AccentColour,
     BackgroundColour,
     ForegroundColour,
     RuleColour,
 )
-from toad.qt.qt_types import hbox, vbox
+from toad.qt.qt_types import QtThreadSidebarPanelBody, hbox, vbox
 
 _SPECIAL_KEYS: dict[Qt.Key, str] = {
     Qt.Key.Key_Return: "\r",
@@ -41,7 +38,7 @@ _SPECIAL_KEYS: dict[Qt.Key, str] = {
 }
 
 
-class QtTerminalPanel(ThreadSidebarPanelBody, TerminalPanelView, QWidget):
+class QtTerminalPanel(TerminalPanelView, QtThreadSidebarPanelBody):
     """Qt right-sidebar interactive PTY shell inheriting shared ``TerminalPanelView``."""
 
     panel_type = TerminalSidebarPanel

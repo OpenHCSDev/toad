@@ -110,12 +110,13 @@ class QtSwitchToast(TabSwitchToast, QWidget):
         sep_metrics = QFontMetrics(self._font_for(SeparatorToastRun))
         max_width = max(48, vp_rect.width() - 2 * self._MARGIN_X)
         max_height = max(24, vp_rect.height() - 16)
+        cfg = self.app.renderer.overlays
         width, height, placements = self.toast_layout().arrange_card(
             self.card,
             max_width=max_width,
             max_height=max_height,
-            pad_x=self._PAD_X,
-            pad_y=self._PAD_Y,
+            pad_x=cfg.toast_padding_x,
+            pad_y=cfg.toast_padding_y,
             gap_x=self._GAP_X,
             gap_y=self._GAP_Y,
             cur_w=self._measure_text(cur_metrics, self.card.current),
@@ -196,9 +197,10 @@ class QtSwitchToast(TabSwitchToast, QWidget):
         alpha-blits a cached image instead of rebuilding `QPainterPath`, `QFontMetrics`,
         elided strings, and antialiased glyphs on every tick."""
         renderer = self.app.renderer
+        cfg = renderer.overlays
         width = max(1, self.width())
         height = max(1, self.height())
-        key = (id(renderer.scheme), width, height, dpr)
+        key = (id(renderer.scheme), width, height, dpr, cfg.toast_radius)
         cached = self._card_cache
         if cached is not None and cached[0] == key:
             return cached[1]
@@ -217,7 +219,8 @@ class QtSwitchToast(TabSwitchToast, QWidget):
         border = QColor(renderer.theme(self.border_colour))
         rect = QRectF(0.0, 0.0, float(width), float(height)).adjusted(1.0, 1.0, -1.0, -1.0)
         path = QPainterPath()
-        path.addRoundedRect(rect, self._RADIUS, self._RADIUS)
+        radius = float(cfg.toast_radius)
+        path.addRoundedRect(rect, radius, radius)
         drawing.fillPath(path, bg)
         drawing.setPen(QPen(border, 1.5))
         drawing.drawPath(path)

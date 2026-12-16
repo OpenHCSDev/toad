@@ -135,7 +135,7 @@ class QtStatusLine(OpensStatus, QtSettingVisibility, ElidedLine, setting="ui.sta
         self._info_bar = info_bar
         self.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        renderer.themed(self, lambda: self.setStyleSheet(f"color: {renderer.theme(SecondaryColour)}"))
+        renderer.themed(self, lambda: self.setStyleSheet(renderer.colour_style(SecondaryColour)))
 
     @property
     def status_owner(self) -> ConversationCommands:
@@ -198,7 +198,7 @@ class QtInfoBar(QtSettingVisibility, QWidget, setting="ui.info_bar", metaclass=P
         super().__init__(parent)
         self.configuration_scope = scope
         self.path = ElidedLine()
-        renderer.themed(self.path, lambda: self.path.setStyleSheet(f"color: {renderer.theme(SecondaryColour)}"))
+        renderer.themed(self.path, lambda: self.path.setStyleSheet(renderer.colour_style(SecondaryColour)))
         self.path.hide()
         self.status = QtStatusLine(scope, renderer, self)
         self.row_layout = layout = QHBoxLayout(self)

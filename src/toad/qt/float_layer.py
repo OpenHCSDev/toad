@@ -9,13 +9,12 @@ or a wait never moves the content under it.
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QObject, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QLabel, QSizePolicy, QVBoxLayout, QWidget
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.theming import ColorScheme, StatusColorRole
 from pyqt_reactive.widgets.status_line import NoticeLine
 from ui_theme.clock import AnimationClock
-from ui_theme.scheme import RuleColour
 
 from toad.client.pending import PendingWork, ShowsPending
 from toad.client.theme_tones import FloatSurfaceTones
@@ -25,7 +24,11 @@ from toad.qt.metrics import UiGap
 from toad.qt.qt_types import single_shot_timer, vbox
 
 
-class QtPendingIndicator(ShowsPending, QWidget, metaclass=PyQtWidgetMeta):
+class QtShowsPendingWidget(ShowsPending, QWidget, metaclass=PyQtWidgetMeta):
+    """Composes ShowsPending, QWidget."""
+
+
+class QtPendingIndicator(QtShowsPendingWidget):
     """The work the reader waits on, in words, with Toad's activity sweep under them so the
     reader sees the UI is alive. Hidden until the shared delay passes; cleared when the last
     work it shows ends."""
@@ -34,6 +37,8 @@ class QtPendingIndicator(ShowsPending, QWidget, metaclass=PyQtWidgetMeta):
                  parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowFlags(Qt.WindowType.Widget)
+        self.setObjectName("pending")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.waiting: list[type[PendingWork]] = []
         layout = vbox(self, margins=(UiGap.dialog, UiGap.tight, UiGap.dialog, UiGap.tight), spacing=UiGap.tight)
         self.label = QLabel(self)
@@ -66,24 +71,24 @@ class QtNoticeCard(QFrame):
     """One notice floating over the page, in its severity's colour, put away after the
     host's notice seconds or by a tap, as a Textual toast is."""
 
-    def __init__(self, scheme: ColorScheme, background_hex: str, border_rgba: str, text: str,
-                 role: StatusColorRole, seconds: float, parent: QWidget) -> None:
+    def __init__(self, scheme: ColorScheme, renderer: QtLineRenderer, background_hex: str,
+                 text: str, role: StatusColorRole, seconds: float, parent: QWidget) -> None:
         super().__init__(parent)
         self.setWindowFlags(Qt.WindowType.Widget)
         self.text = text
         self.setObjectName("notice")
-        self.setStyleSheet(
-            f"#notice {{ background: {background_hex}; border: 1px solid {border_rgba};"
-            f" border-left: 3px solid {role.color_hex(scheme)}; border-radius: 4px; }}")
+        self.setStyleSheet(renderer.notice_card_sheet(background_hex, role.color_hex(scheme)))
         layout = QVBoxLayout(self)
         layout.setContentsMargins(UiGap.frame, UiGap.normal, UiGap.frame, UiGap.normal)
         line = NoticeLine(scheme)
         line.setParent(self)
+        line.setAutoFillBackground(False)
         line.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         policy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         policy.setHeightForWidth(True)
         line.setSizePolicy(policy)
         line.show_status(text, role)
+        line.setStyleSheet(f"color: {role.color_hex(scheme)}; background: transparent; border: none;")
         layout.addWidget(line)
         card_policy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         card_policy.setHeightForWidth(True)
@@ -102,14 +107,11 @@ class QtNoticeCard(QFrame):
         self.dismiss()
 
 
-class QtFloatLayer(ShowsPending, QWidget, metaclass=PyQtWidgetMeta):
+class QtFloatLayer(QtShowsPendingWidget):
     """The window's floating layer: notices stacked newest last, then the wait the reader
     is on, over the top of the pages. It follows the window's size and sits above every
     page; empty, it is hidden so it takes no taps. The waits it shows are the operations
     the host runs (`PendingWork.for_operation`)."""
-
-    #: The most notices shown at once; an older one gives way to a newer one.
-    MOST = 3
 
     def __init__(self, scheme: ColorScheme, renderer: QtLineRenderer,
                  clock: AnimationClock, window: QWidget) -> None:
@@ -122,18 +124,16 @@ class QtFloatLayer(ShowsPending, QWidget, metaclass=PyQtWidgetMeta):
         layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.tight)
         layout.addLayout(self.notices)
         self.pending = QtPendingIndicator(renderer, clock, self)
-        self.pending.setAutoFillBackground(True)
         layout.addWidget(self.pending)
         self.follow_scheme(scheme)
+        renderer.follows_theme(self, lambda: self.follow_scheme(self.scheme))
         self.hide()
 
     def follow_scheme(self, scheme: ColorScheme) -> None:
-        """Draw what floats in `scheme` from now on; a notice already shown keeps its colours
-        until it goes."""
+        """Draw what floats in `scheme` and `ui.overlays` from now on."""
         self.scheme = scheme
         float_bg = self.renderer.theme(FloatSurfaceTones.background_tone)
-        border_rgba = self.renderer.theme_rgba(RuleColour, 115)
-        self.pending.setStyleSheet(f"background: {float_bg}; border: 1px solid {border_rgba}; border-radius: 4px;")
+        self.pending.setStyleSheet(self.renderer.pending_card_sheet(float_bg))
 
     def _notice_cards(self) -> list[QtNoticeCard]:
         """Direct child notice cards in insertion order, without touching ``QLayout.itemAt``
@@ -142,13 +142,13 @@ class QtFloatLayer(ShowsPending, QWidget, metaclass=PyQtWidgetMeta):
 
     def post(self, text: str, role: StatusColorRole, seconds: float) -> None:
         cards = self._notice_cards()
-        for stale in cards[: max(0, len(cards) - self.MOST + 1)]:
+        limit = self.renderer.overlays.max_notices
+        for stale in cards[: max(0, len(cards) - limit + 1)]:
             self.notices.removeWidget(stale)
             stale.setParent(None)
             stale.deleteLater()
         float_bg = self.renderer.theme(FloatSurfaceTones.background_tone)
-        border_rgba = self.renderer.theme_rgba(RuleColour, 115)
-        card = QtNoticeCard(self.scheme, float_bg, border_rgba, text, role, seconds, self)
+        card = QtNoticeCard(self.scheme, self.renderer, float_bg, text, role, seconds, self)
         card.destroyed.connect(self.follow_content)
         self.notices.addWidget(card)
         card.show()

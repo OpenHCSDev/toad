@@ -67,7 +67,11 @@ from toad.patch import (
     PatchRows,
     PlainLexer,
 )
-from toad.settings_schema import ListChromeSettings
+from toad.settings_schema import (
+    ListChromeSettings,
+    OverlayChromeSettings,
+    SidebarChromeSettings,
+)
 
 
 @lru_cache(maxsize=128)
@@ -102,9 +106,13 @@ class QtLineRenderer(LineBlockPainter[str]):
         links: LinkContext,
         diff: DiffSettings,
         list_chrome: ListChromeSettings = ListChromeSettings(),
+        overlays: OverlayChromeSettings = OverlayChromeSettings(),
+        sidebar_chrome: SidebarChromeSettings = SidebarChromeSettings(),
     ) -> None:
         self.links = links
         self.list_chrome = list_chrome
+        self.overlays = overlays
+        self.sidebar_chrome = sidebar_chrome
         self.followers: list[Callable[[], None]] = []
         """What repaints when this renderer's scheme, diff marks, or list chrome change (`follows_theme`)."""
         # HTML emission only; MessageMarkdownParser owns token parsing and linkify, so
@@ -139,6 +147,22 @@ class QtLineRenderer(LineBlockPainter[str]):
         if list_chrome == self.list_chrome:
             return
         self.list_chrome = list_chrome
+        for repaint in tuple(self.followers):
+            repaint()
+
+    def follow_overlays(self, overlays: OverlayChromeSettings) -> None:
+        """Update `ui.overlays` settings and repaint every subscribed Qt widget live."""
+        if overlays == self.overlays:
+            return
+        self.overlays = overlays
+        for repaint in tuple(self.followers):
+            repaint()
+
+    def follow_sidebar_chrome(self, sidebar_chrome: SidebarChromeSettings) -> None:
+        """Update `ui.sidebar_chrome` settings and repaint every subscribed Qt widget live."""
+        if sidebar_chrome == self.sidebar_chrome:
+            return
+        self.sidebar_chrome = sidebar_chrome
         for repaint in tuple(self.followers):
             repaint()
 
@@ -186,7 +210,14 @@ class QtLineRenderer(LineBlockPainter[str]):
         Constructing it from declarations instead of copying the live renderer keeps
         followers, widgets and Markdown parser state out of the process boundary.
         """
-        bound = type(self)(self.scheme, self.links, self.diff, self.list_chrome)
+        bound = type(self)(
+            self.scheme,
+            self.links,
+            self.diff,
+            self.list_chrome,
+            self.overlays,
+            self.sidebar_chrome,
+        )
         bound.__dict__.update(fields)
         return bound
 
@@ -197,6 +228,8 @@ class QtLineRenderer(LineBlockPainter[str]):
         view = object.__new__(type(self))
         view.links = self.links
         view.list_chrome = self.list_chrome
+        view.overlays = self.overlays
+        view.sidebar_chrome = self.sidebar_chrome
         view.followers = []
         view.markdown = self.markdown
         view.scheme = self.scheme
@@ -288,6 +321,54 @@ class QtLineRenderer(LineBlockPainter[str]):
     def color_style(self, role: type[LineRole]) -> str:
         """The QSS color declaration for a role, as Qt consumers set it on a widget."""
         return f"color: {self.colour(role)}"
+
+    def colour_style(self, member: type[ThemeColour]) -> str:
+        """The QSS color declaration for a `ThemeColour` token."""
+        return f"color: {self.theme(member)}"
+
+    def notice_card_sheet(self, background_hex: str, accent_hex: str) -> str:
+        """Unified QSS for floating notice cards (`#notice`), driven by `ui.overlays`."""
+        cfg = self.overlays
+        alpha = round(cfg.notice_border_opacity * 255 / 100)
+        border = self.theme_rgba(RuleColour, alpha)
+        return (
+            f"#notice {{ background: {background_hex}; border: 1px solid {border};"
+            f" border-left: 3px solid {accent_hex}; border-radius: {cfg.notice_radius}px; }}"
+            f"#notice QLabel {{ background: transparent; border: none; }}"
+        )
+
+    def pending_card_sheet(self, background_hex: str) -> str:
+        """Unified QSS for the floating pending-work card (`#pending`), driven by `ui.overlays`."""
+        cfg = self.overlays
+        alpha = round(cfg.notice_border_opacity * 255 / 100)
+        border = self.theme_rgba(RuleColour, alpha)
+        fg = self.theme(ForegroundColour)
+        return (
+            f"#pending {{ background: {background_hex}; color: {fg};"
+            f" border: 1px solid {border}; border-radius: {cfg.notice_radius}px; }}"
+            f"#pending QLabel {{ color: {fg}; background: transparent; border: none; }}"
+        )
+
+    def combo_box_sheet(
+        self,
+        selector: str,
+        *,
+        bg: str,
+        fg: str,
+        border: str,
+        focus_border: str,
+        pad_y: int = 4,
+        pad_x: int = 8,
+        border_w: int = 1,
+    ) -> str:
+        """Unified QSS for a themed `QComboBox` including its dark popup item list."""
+        return (
+            f"{selector} {{ background-color: {bg}; color: {fg};"
+            f" border: {border_w}px solid {border}; border-radius: 2px;"
+            f" padding: {pad_y}px {pad_x}px; }}"
+            f"{selector}:focus {{ border: {border_w}px solid {focus_border}; }}"
+            + self.item_list_sheet(f"{selector} QAbstractItemView")
+        )
 
     def theme(self, member: type[ThemeColour]) -> str:
         """A theme colour under this scheme, as Toad resolves it."""

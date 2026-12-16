@@ -6,12 +6,16 @@ from abc import ABC, abstractmethod
 from functools import cached_property
 
 
-class NeovimEngine(ABC):
-    """The embedded Neovim an application hosts and every editor's buffer shares."""
+class AsyncClosable(ABC):
+    """A resource whose shutdown runs asynchronously."""
 
     @abstractmethod
     async def close(self) -> None:
-        """Stop the engine cleanly during application shutdown."""
+        """Stop the resource cleanly during shutdown."""
+
+
+class NeovimEngine(AsyncClosable):
+    """The embedded Neovim an application hosts and every editor's buffer shares."""
 
 
 class HostsNeovim:
