@@ -6,7 +6,6 @@ from pathlib import Path
 from textual import work
 from textual.reactive import reactive
 from textual.app import ComposeResult
-from toad.widget_actions import ActivationKeys
 from toad.widgets.side_bar import SidebarPanelHost
 from textual.containers import Vertical, VerticalScroll
 from textual.message import Message
@@ -15,17 +14,16 @@ from textual.widgets import Static
 from toad.client.project_view import NO_PROJECT_VIEW, ProjectView  # re-exported below
 from toad.widgets.project_directory_tree import ProjectDirectoryTree
 from toad.widgets.project_tree_intent import NO_TREE_INTENT, ProjectTreeIntent, TreeIntent
-from toad.widgets.sidebar_panel import SidebarPanelWidget
+from toad.widgets.sidebar_panel import AsyncPreviewPanel, SidebarPanelWidget
 
 __all__ = ["NO_PROJECT_VIEW", "ProjectView"]
-from toad.widgets.selection import HoverSelection
+from toad.widgets.selection import HoverActionStatic
 from rich.style import Style as RichStyle
 from textual.css.native import Keyword, NativeDeclaration, Variable
 from textual.css.styles import Styles
 from ui_theme.scheme import ForegroundColour, PanelColour, SurfaceHoverColour
 
 from toad.native_style import (
-    ClickableRow,
     FillHeight,
     FillWidth,
     MutedText,
@@ -36,7 +34,6 @@ from toad.native_style import (
 from toad.worker_group import WorkerGroup
 from textual.events import Mount
 from textual import on
-from textual.events import Unmount
 from textual.events import Show
 
 
@@ -46,14 +43,7 @@ class ProjectTreeMount(WorkerGroup):
 
 
 
-class ProjectSearchButton(
-    MutedText,
-    ClickableRow,
-    HoverSelection,
-    ActivationKeys,
-    Static,
-    can_focus=True,
-):
+class ProjectSearchButton(HoverActionStatic, can_focus=True):
     highlight_foreground = ForegroundColour
     highlight_background = SurfaceHoverColour
     highlighted_text_style = RichStyle(bold=True)
@@ -145,7 +135,7 @@ class PreviewPath(MutedText, SpacedBelow, PreviewLine):
 
 
 
-class FilePreview(SidePadding, Vertical):
+class FilePreview(SidePadding, AsyncPreviewPanel):
     """Bounded, read-only preview for one project file."""
 
 
@@ -164,13 +154,6 @@ class FilePreview(SidePadding, Vertical):
     @on(Mount)
     def on_mount(self) -> None:
         self._load_preview()
-
-    async def wait_ready(self) -> None:
-        await self._ready.wait()
-
-    @on(Unmount)
-    def on_unmount(self) -> None:
-        self._ready.set()
 
     async def reveal(self, position):
         await self.wait_ready()

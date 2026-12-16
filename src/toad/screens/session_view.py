@@ -2,8 +2,8 @@
 
 from collections.abc import Callable
 from textual.containers import Center, Vertical
-from textual.view import FILL, WidgetView
-from toad.native_style import FillHeight, FillWidth
+from textual.view import WidgetView
+from toad.native_style import FillHeight, FillView, FillWidth
 from textual.color import Color
 from textual.layout import Layout
 from toad.configured_view import ConfiguredView
@@ -25,7 +25,7 @@ from toad.navigation_context import NavigationOwner
 from toad.navigation_target import NavigationTarget, NoTarget
 from toad.app_node import ToadNode
 from toad.widgets.side_bar import SideBar, SideBarCollapsible, ThreadSidebar
-from toad.widget_actions import DeclaredWidgetActions
+from toad.widget_actions import CyclesSessions, DeclaredWidgetActions, TogglesIrc
 from toad.widgets.message_notifications import VisibleReadMarking
 from toad.client.history_reads import NothingToRead, PaintedRead
 from textual.events import Mount
@@ -158,10 +158,9 @@ class SessionView(
         return ()
 
 
-class SessionBody(WidgetView, ToadNode, Center):
+class SessionBody(FillView, WidgetView, ToadNode, Center):
     """The shared sidebar/content layout reads its owner directly."""
 
-    width = height = FILL
     align_horizontal = "center"
 
     @property
@@ -169,10 +168,8 @@ class SessionBody(WidgetView, ToadNode, Center):
         return self.app.workspace_chrome
 
 
-class SessionContents(WidgetView, FollowsLayoutPreferences, ToadNode, Vertical):
+class SessionContents(FillView, WidgetView, FollowsLayoutPreferences, ToadNode, Vertical):
     """The conversation fills the space beside the retained sidebar."""
-
-    width = height = FILL
 
     @on(Mount)
     def on_mount(self) -> None:
@@ -184,7 +181,7 @@ class SessionContents(WidgetView, FollowsLayoutPreferences, ToadNode, Vertical):
         self.refresh(layout=True)
 
 
-class SidebarSessionView[SidebarT: ThreadSidebar](ConfiguredView, WidgetView, NavigationOwner, SessionView):
+class SidebarSessionView[SidebarT: ThreadSidebar](FillView, ConfiguredView, WidgetView, NavigationOwner, SessionView):
     """One session-owned sidebar survives construction, mounting and retirement.
 
     Composition mounts this resource; it does not create its identity. Chrome
@@ -192,7 +189,6 @@ class SidebarSessionView[SidebarT: ThreadSidebar](ConfiguredView, WidgetView, Na
     the same resource after it has left that tree.
     """
 
-    width = height = FILL
     layer_order = ("sidebar", "screen", "base")
 
     async def configuration_action_declarations(self):
@@ -202,6 +198,12 @@ class SidebarSessionView[SidebarT: ThreadSidebar](ConfiguredView, WidgetView, Na
     @property
     def paint_background(self) -> Color:
         return self.app.color_system.color(BackgroundColour.name)
+
+
+class ManagedSessionScreen[SidebarT: ThreadSidebar](
+    TogglesIrc, CyclesSessions, SidebarSessionView[SidebarT],
+):
+    """Sidebar session view with IRC/Markdown toggle and session cycling."""
 
 
 

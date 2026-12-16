@@ -83,7 +83,13 @@ from toad.native_style import (
 
 from toad.workspace_frame import WorkspaceHosted
 from toad.tone_paint import TonePaint
-from toad.widgets.selection import ColourSelection, HoverSelection
+from toad.widgets.selection import (
+    ClickFocusable,
+    ClickableMutedStatic,
+    ColourSelection,
+    HoverMutedStatic,
+    HoverSelection,
+)
 from toad.client.session_tracker import SidebarState
 from toad.client.sidebar_panels import (
     ActionPropertiesPanel,
@@ -492,14 +498,13 @@ class SidebarEdgeGrip(SidebarResizeGrip, CapturedDrag):
 
 
 class SideBarToggle(
+    ClickFocusable,
     SidebarToggleFace,
     SidebarEdgeGrip,
-    MutedText,
     CenteredContent,
-    HoverSelection,
     DeclaredWidgetActions,
     PrimaryActivation,
-    widgets.Static,
+    HoverMutedStatic,
     actions=(ToggleSidebarAction,),
 ):
     """Collapse target spanning the conversation-facing resize edge."""
@@ -518,8 +523,6 @@ class SideBarToggle(
     def paint_highlighted(self):
         bar = self.query_ancestor(SideBar)
         return super().paint_highlighted or (bar.collapsed and bar.mouse_hover)
-
-    can_focus = True
 
     class Pressed(Message):
         def __init__(self, *, focus: bool = True) -> None:
@@ -565,25 +568,21 @@ class SideBarToggle(
             event.prevent_default()
             self.query_ancestor(SideBar).reveal_or_toggle_controls()
 
-    def focus_on_click(self) -> bool:
-        # Pointer activation is a visibility change. Focusing this handle first
-        # rebuilds bindings, only to move focus again when the sidebar toggles.
-        # It remains keyboard-focusable through normal Tab navigation.
-        return False
-
 
 class HorizontalSidebarHandle(VisibleActions, StepsHorizontalCursor, ColourSelection):
     """A focusable sidebar handle whose horizontal arrows resize and whose ink follows hover."""
 
 
+class SidebarHandleStatic(NoPadding, HorizontalSidebarHandle, widgets.Static, ToadNode):
+    """Flush horizontal sidebar handle static control bound to the Toad app node."""
+
+
 class SidebarSlider(
     SidebarExtentTrack,
-    MutedText,
-    ClickableRow,
     FillWidth,
     HorizontalSidebarHandle,
     CapturedDrag,
-    widgets.Static,
+    ClickableMutedStatic,
     can_focus=True,
 ):
     """A bottom-row pointer/keyboard slider; no polling or source snapshots."""
@@ -638,11 +637,8 @@ class SidebarSlider(
 
 class SidebarResizeHandle(
     SidebarEdgeGrip,
-    NoPadding,
-    HorizontalSidebarHandle,
     StepsVerticalCursor,
-    widgets.Static,
-    ToadNode,
+    SidebarHandleStatic,
     can_focus=True,
 ):
     """Drag the conversation-facing edge; the placement model owns the extent."""
@@ -679,11 +675,8 @@ class SidebarResizeHandle(
 
 
 class BandSplitHandle(
-    NoPadding,
-    HorizontalSidebarHandle,
     CapturedDrag,
-    widgets.Static,
-    ToadNode,
+    SidebarHandleStatic,
     can_focus=True,
 ):
     """Drag the line between two bars sharing a top or bottom band; the layout owns the split."""
@@ -785,6 +778,23 @@ class SideBar(
 
         widget: SidebarPanelWidget = None  # type: ignore[assignment]
         header_control: Widget | None = None
+
+        @classmethod
+        def from_spec(
+            cls,
+            spec: PanelSpec,
+            widget: SidebarPanelWidget,
+            *,
+            header_control: Widget | None = None,
+        ) -> SideBar.Panel:
+            return cls(
+                title=spec.title,
+                flex=spec.flex,
+                collapsed=spec.collapsed,
+                id=spec.id,
+                widget=widget,
+                header_control=header_control,
+            )
 
         def page_children(self) -> tuple[Widget, ...]:
             return (self.widget,) if self.header_control is None else (self.header_control, self.widget)

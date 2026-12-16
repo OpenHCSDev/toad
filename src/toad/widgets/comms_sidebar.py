@@ -45,7 +45,7 @@ from toad.navigation_target import (
     channel_target,
 )
 from toad.client.session_tracker import SidebarSelection, SidebarState
-from toad.widgets.selection import HoverSelection
+from toad.widgets.selection import HoverActionStatic, HoverSelection
 from toad.client.application_actions import NewSessionControl
 from toad.widget_actions import OpensSelected
 from toad.client.sort_control import ThreadSortForm
@@ -294,14 +294,10 @@ class ThreadRow(ThreadStatusRow):
 
 class NewSessionButton(
     NewSessionControl,
-    MutedText,
     FillWidth,
-    ClickableRow,
     NoPadding,
-    HoverSelection,
-    ActivationKeys,
     TargetTreeMember,
-    Static,
+    HoverActionStatic,
 ):
     """Create another agent session for the current project."""
 

@@ -13,7 +13,8 @@ from textual.content import Content
 from textual.strip import Strip
 from textual.visual import VisualType, visualize
 from textual.widgets import ListItem, ListView, OptionList, Static
-from toad.native_style import SecondaryText
+from toad.native_style import ClickableRow, MutedText, SecondaryText
+from toad.widget_actions import ActivationKeys
 from ui_theme.effects import NEW_TEXT, Band, Frame
 from ui_theme.scheme import (
     BlockCursorBackgroundColour,
@@ -184,6 +185,27 @@ class ColourSelection(HoverSelection):
     """A handle changes only its ink, keeping its declared surface and text."""
 
     highlight_background = None
+
+
+class ClickFocusable:
+    """Keyboard-focusable widget whose pointer clicks act without taking focus."""
+
+    can_focus = True
+
+    def focus_on_click(self) -> bool:
+        return False
+
+
+class HoverMutedStatic(MutedText, HoverSelection, Static):
+    """Muted static control with hover highlight."""
+
+
+class ClickableMutedStatic(MutedText, ClickableRow, Static):
+    """Muted static control styled as a clickable row."""
+
+
+class HoverActionStatic(ClickableRow, ActivationKeys, HoverMutedStatic):
+    """Clickable, hover-highlighted, keyboard-activatable muted static control."""
 
 
 class SelectionOptionList(OptionList):

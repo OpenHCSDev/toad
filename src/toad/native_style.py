@@ -40,6 +40,12 @@ class FillWidth(Widget):
         self.styles.width = FILL
 
 
+class FillView:
+    """WidgetView mixin filling both axes of its container."""
+
+    width = height = FILL
+
+
 class FillHeight(Widget):
     """Takes the height its container has left."""
 

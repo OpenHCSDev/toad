@@ -8,9 +8,9 @@ from textual import events, on
 from textual._callback import invoke
 from textual.view import (
     AUTO,
-    FILL,
     WidgetView,
 )
+from toad.native_style import FillView
 from toad.widget_actions import HiddenActions
 from textual.color import TRANSPARENT
 from textual.css._style_properties import Edges
@@ -19,7 +19,6 @@ from textual.widgets import OptionList
 from textual.widgets.option_list import Option
 from ui_theme.scheme import BackgroundColour, ForegroundColour, PrimaryColour
 from toad.screens.modal import DismissibleScreen
-from textual import on
 
 
 class ContextMenuItem[Choice](Option):
@@ -66,10 +65,9 @@ class ContextMenuOptions[Choice](ScreenOverlayBox, WidgetView, OptionList):
         return self.app.colours.colour(BackgroundColour)
 
 
-class ContextMenu[Choice](HiddenActions, WidgetView, DismissibleScreen[Choice]):
+class ContextMenu[Choice](FillView, HiddenActions, WidgetView, DismissibleScreen[Choice]):
     """Native dismissal owns Escape, selection, results and focus restoration."""
 
-    width = height = FILL
     paint_background = TRANSPARENT
 
     def __init__(self, anchor: Region, title: str, items) -> None:

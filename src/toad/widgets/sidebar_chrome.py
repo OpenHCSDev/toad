@@ -11,7 +11,7 @@ from textual.events import Click
 from textual.message import Message
 from toad.client.sidebar_filter import SidebarSearchField
 from toad.core.projection import MroProjection
-from toad.native_style import AutoHeight, FillAutoHeight, HiddenOverflow, InlineRowAction, MutedText, SidePadding
+from toad.native_style import AutoHeight, FillAutoHeight, HiddenOverflow, InlineRowAction, SidePadding
 from toad.geometry import Offset
 from toad.pointer_gesture import NO_GESTURE, Gesture, GestureControl, PressedGesture
 from toad.search_actions import ClearSidebarSearchAction
@@ -24,7 +24,7 @@ from toad.sidebar_layout import (
 )
 from toad.sidebar_placement import SidebarEdge, SidebarPlacement
 from toad.widget_actions import DeclaredWidgetActions
-from toad.widgets.selection import HoverSelection
+from toad.widgets.selection import HoverMutedStatic
 
 
 @dataclass(frozen=True)
@@ -139,13 +139,11 @@ class CapturedDrag(GestureControl):
 
 
 class SidebarAction(
-    MutedText,
     InlineRowAction,
     SidePadding,
     MroProjection[None],
-    HoverSelection,
     PlacementControl,
-    widgets.Static,
+    HoverMutedStatic,
     can_focus=True,
 ):
     """One spatial arrow or float/push action; the action's kind owns its cell. It is the

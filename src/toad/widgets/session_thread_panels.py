@@ -53,10 +53,9 @@ class SessionPanel[W: SidebarPanelWidget](ThreadSidebarPanelBody, DeclaredFamily
         return None
 
     def compose_panel(self, screen) -> SideBar.Panel:
-        panel = self.panel_spec()
-        return SideBar.Panel(title=panel.title, widget=self.make_widget(screen),
-                             flex=panel.flex, collapsed=panel.collapsed, id=panel.id,
-                             header_control=self.make_header())
+        return SideBar.Panel.from_spec(
+            self.panel_spec(), self.make_widget(screen), header_control=self.make_header(),
+        )
 
     def capture(self, widget: W) -> None:
         """Stateless projections have no independent state to retain."""

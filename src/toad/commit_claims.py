@@ -106,8 +106,15 @@ class CommitClaim(ABC):
     def repeats_sent(self, reference: OutgoingMessageReference) -> bool:
         return False
 
+class RepeatsNativeClaim(CommitClaim):
+    """A claim whose snapshot captured the native output its saved records hold."""
+
+    def repeats_native(self, events: tuple[TranscriptEvent, ...]) -> bool:
+        return True
+
+
 @dataclass(kw_only=True)
-class CapturedClaim(CommitClaim):
+class CapturedClaim(RepeatsNativeClaim):
     """A captured block, sealed by its original append or a settled turn."""
 
     source: CommitSource = field(default_factory=CommitSource)
@@ -126,10 +133,6 @@ class CapturedClaim(CommitClaim):
         return (widget in evidence.captured - evidence.retained
                 and self.source.covered(evidence))
 
-    def repeats_native(self, events: tuple[TranscriptEvent, ...]) -> bool:
-        # The snapshot captured the native output its saved records hold.
-        return True
-
 @dataclass
 class ToolOutputClaim(CapturedClaim):
     """A compact tool cannot retire before its separate bodies are supplied."""
@@ -142,15 +145,8 @@ class ToolOutputClaim(CapturedClaim):
     def repeats_sent(self, reference: OutgoingMessageReference) -> bool:
         return reference in self.outgoing
 
-class RetainedSourceClaim(CapturedClaim):
+class RetainedSourceClaim(RepeatsNativeClaim):
     """An original saved source is transferable independently of live output."""
-
-    def capture(self, settled: bool) -> bool:
-        return True
-
-    def accepts_native[Block](self, widget: Block, captured: frozenset[Block],
-                       identity: TranscriptReadIdentity) -> bool:
-        return True
 
     def covered[Block](self, widget: Block, evidence: CommitEvidence[Block]) -> bool:
         return widget not in evidence.retained

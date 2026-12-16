@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Iterable, Self
+from typing import Iterable, Self
 
 from textual import on
 from textual.app import ComposeResult

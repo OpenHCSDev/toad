@@ -51,7 +51,7 @@ from toad.navigation_target import (
     ThreadTarget,
 )
 from toad.screens.mcp_inventory import MCPInventoryScreen
-from toad.screens.session_view import SessionBody, SessionContents, SidebarSessionView
+from toad.screens.session_view import ManagedSessionScreen, SessionBody, SessionContents
 from toad.widgets.future_text import FutureText
 from toad.session_presentation import (
     MailboxSessionSources,
@@ -304,7 +304,7 @@ class GoHomeAction(MainAction):
         await context.app.select_session(context.app.tab_order.home)
 
 
-class MainScreen(ThreadViewNavigation, NamedBoundSources, CommandTargetScope, NativeMethodKeys, HiddenActions, TogglesIrc, CyclesSessions, SourcesScope, SidebarSessionView[SessionThreadSidebar], actions=(MainAction,), scopes={HiddenActions: (SessionNavigationAction,)}, can_focus=False):
+class MainScreen(ThreadViewNavigation, NamedBoundSources, CommandTargetScope, NativeMethodKeys, HiddenActions, SourcesScope, ManagedSessionScreen[SessionThreadSidebar], actions=(MainAction,), scopes={HiddenActions: (SessionNavigationAction,)}, can_focus=False):
     presentation: OperationalSessionPresentation
 
     @property
