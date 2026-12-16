@@ -93,13 +93,7 @@ from toad.prompt_actions import (
     SubmitInputAction,
     SubmitNowAction,
 )
-from toad.prompt_cursor import (
-    CommandText,
-    HistoryCursor,
-    NextHistoryCursor,
-    PreviousHistoryCursor,
-    PromptCursor,
-)
+from toad.prompt_cursor import CommandText, HistoryCursor, NextHistoryCursor, PreviousHistoryCursor
 from toad.client.prompt_composer import PromptSettingEffects
 from toad.setting_widget import SettingVisibility
 from toad.slash_command import SlashCommand
@@ -127,6 +121,8 @@ import os.path
 from textual.reactive import reactive
 
 from formbridge.key_declarations import TextEntryMode
+from toad.cursor_movement import CursorMovement
+from weakref import ref
 
 
 class PaddedRowActionLabel(InlineRowAction, SidePadding, Label):
@@ -569,7 +565,7 @@ See on-screen instructions for details.
     slash_commands: var[list[SlashCommand]] = var([])
 
     def __init__(self, *, prompt: Prompt) -> None:
-        self.input_cursor = PromptCursor(self)
+        self._editor = ref(self)
         super().__init__()
         # The composer that built this editor owns its turns, popups and modes.
         self.prompt = prompt
@@ -810,7 +806,24 @@ See on-screen instructions for details.
         self, previous_selection: Selection, selection: Selection
     ) -> None:
         if self.is_mounted:
-            self.input_cursor.changed(previous_selection, selection)
+            self.changed(previous_selection, selection)
+
+    def changed(self, previous: Selection, current: Selection) -> None:
+
+        editor = self._editor()
+        if editor is None:
+            return
+        if previous != current:
+            editor.clear_suggestions()
+        if not editor.editing_mode.accepts_text:
+            return
+        movement = CursorMovement(previous, current)
+        prompt = editor.prompt
+        if prompt.supports_completion and movement.moved_cursor:
+            CompletionPopup.cursor_changed_in(prompt, movement)
+            if current.end[0] == 0:
+                line = editor.document.get_line(0)
+                CommandText.decode_input(line, editor.slash_commands).retreat(editor, movement)
 
 
 class MessageTextArea(PromptTextArea, actions=(MessageAction,)):

@@ -16,6 +16,7 @@ from typing import Callable, Never, TypeVar
 
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.root_runtime import RootRuntime
+from agent_comms.messaging.message_search_wire import MessageSearchHit
 from agent_comms.nominal.field_codec import (
     AcpSessionId,
     NoAcpSessionId,
@@ -29,16 +30,26 @@ from rich.console import RenderableType
 from textual import events, on
 from textual._clipboard import ClipboardContent
 from textual._context import active_message_pump
+from textual.containers import Vertical
+from textual.screen import ModalScreen
+from textual.widgets.option_list import Option
 from textual.worker import active_worker
+from toad.acp.agent_log import AgentLog
+from toad.client.history_entry import HistorySessionEntry
+from toad.client.message_search import MessageSearchView
+from toad.client.session_entry import NativeSessionEntry, PreviewSessionEntry
+from toad.client.tab_identity.kinds import CommsTab
+from toad.column_layout import ColumnLayout
+from toad.configured_view import ConfiguredView
 from toad.render_backend import PreparedRenderer, Renderer
 from toad.render_processes import RenderProcessPool
-from textual.app import App
+from textual.app import App, ComposeResult
 from textual.await_complete import AwaitComplete
 from textual.notifications import Notify
 from textual.reactive import Required, var
 from textual.signal import Signal
 from textual.widget import Widget
-from textual.widgets import LoadingIndicator
+from textual.widgets import Input, LoadingIndicator, OptionList, Static
 from textual.widgets._footer import KeyGroup
 from textual.widgets.markdown import Markdown
 
@@ -54,10 +65,16 @@ from toad.client.local_connection import select_connection
 from toad.core import events as core_events
 from toad.core import input_events
 from toad.screens.bus_choice import BusChoices
+from toad.screens.comms import CommsScreen
 from toad.screens.keymap import KeymapScreen
 from toad.screens.main import MainScreen
+from toad.screens.modal import DismissibleShadedScreen, ModalPanel
+from toad.screens.session_view import SessionBody, SessionContents, SessionView
 from toad.screens.settings import SettingsScreen
 from toad.screens.team import TeamPage
+from toad.session_actions import ReturnToViewAction
+from toad.session_host import SessionEntries, SessionNavigator
+from toad.widgets.acp_log import AcpLogPreview
 from toad.widgets.file_viewer import ImageViewer
 from toad.launch_binding import AgentBinding
 from toad.launch_opening import LaunchOpening, NoLaunchOpening
@@ -67,11 +84,9 @@ from toad.application_lifetime import TerminalApplicationLifetime
 from toad.client.application import ClientApplication
 from toad.client.resource_release import AsyncResourceRelease
 from toad.screens import comms, main  # noqa: F401 - register widget classes
-from toad.screens.message_search import MessageSearchScreen
 from toad.screens.workspace import WorkspaceScreen
-from toad.session_entry import TextualSessionEntry
 from toad.session_scope import SessionScope
-from toad.client.tab_identity import TabIdentity
+from toad.client.tab_identity import SessionTabIdentity, TabIdentity
 from toad.terminal_attention import TerminalAttention
 from toad.widgets.comms_command_dialog import ScreenCommandOrigin
 from toad.widgets.comms_sidebar import CommsSidebar
@@ -86,6 +101,139 @@ from toad.workspace_chrome import WorkspaceChrome
 from toad.comms_host import CommsHost
 from toad.client.connection import Observing
 from toad.workspace_sessions import WorkspaceSessions
+
+
+class MessageSearchScreen(MessageSearchView, DismissibleShadedScreen, ModalScreen[None]):
+    """Modal full-text message search across bus conversations for Textual."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.init_message_search("#any")
+        self._shown_hits: list[MessageSearchHit] = []
+
+    def compose(self) -> ComposeResult:
+        with ModalPanel():
+            with Vertical():
+                yield Input(placeholder=self.SEARCH_PLACEHOLDER, id="msg-search-input")
+                yield OptionList(id="msg-search-results")
+                yield Static(self.SEARCH_IDLE_STATUS, id="msg-search-status")
+
+    def on_mount(self) -> None:
+        self.query_one("#msg-search-input", Input).focus()
+
+    @on(Input.Submitted, "#msg-search-input")
+    def _on_submitted(self, event: Input.Submitted) -> None:
+        self.run_worker(
+            self.execute_search(
+                event.value,
+                lambda: self.active_core(self.app),
+                self.app.preparation.run_thread,
+            ),
+            exclusive=True,
+            group="message-search",
+        )
+
+    @on(OptionList.OptionSelected, "#msg-search-results")
+    def _on_hit_selected(self, event: OptionList.OptionSelected) -> None:
+        idx = event.option_index
+        if 0 <= idx < len(self._shown_hits):
+            hit = self._shown_hits[idx]
+            self.dismiss(None)
+            self.invoke_hit_navigation(self.app, hit)
+
+    def apply_search_results(
+        self,
+        rows: tuple[tuple[MessageSearchHit, str], ...],
+        summary: str,
+    ) -> None:
+        options = self.query_one("#msg-search-results", OptionList)
+        options.clear_options()
+        self._shown_hits = [hit for hit, _label in rows]
+        for _hit, label in rows:
+            options.add_option(Option(label))
+        self.query_one("#msg-search-status", Static).update(summary)
+
+    def present_search_error(self, message: str) -> None:
+        self.query_one("#msg-search-status", Static).update(message)
+
+
+class FileContents(ColumnLayout, SessionContents):
+    def apply_layout_preferences(self):
+        super().apply_layout_preferences()
+        self.apply_column_layout()
+
+
+class FilePreviewScreen(ConfiguredView, SessionView, can_focus=False, actions=(ReturnToViewAction,)):
+    # FilePreview scrolls in its body (1325acc3), so the body takes focus and the close key.
+    AUTO_FOCUS = "TextArea, FilePreview > VerticalScroll"
+    def __init__(self, path: Path, content: Callable[[], Widget]) -> None:
+        super().__init__(name=path.name)
+        self.project_path = path.parent
+        self.preview = content()
+
+    @property
+    def project_root(self) -> Path:
+        return self.project_path
+
+    def compose(self) -> ComposeResult:
+        with SessionBody():
+            yield self.thread_sidebar
+            with FileContents():
+                yield self.preview
+
+
+class TextualSessionEntry(SessionEntries):
+    """The Textual app's entry family."""
+
+
+class TextualNativeSessionEntry(TextualSessionEntry, NativeSessionEntry, shows=(SessionTabIdentity,)):
+    """An agent or mailbox session, viewed in a Textual MainScreen."""
+
+    @staticmethod
+    def session_view(
+        app,
+        project: Checkout,
+        binding: AgentBinding,
+        *,
+        session_pk: int,
+        initial_prompt: str | None = None,
+    ) -> MainScreen:
+        return MainScreen(project, binding, session_pk=session_pk, initial_prompt=initial_prompt)
+
+
+class TextualHistorySessionEntry(TextualSessionEntry, HistorySessionEntry, shows=(CommsTab,)):
+    """The shared conversation entry, viewed in a Textual CommsScreen."""
+
+    def __call__(self, sessions: SessionNavigator):
+
+        key = self.key
+        return CommsScreen(
+            project_path=self.project,
+            identity=self.viewer_identity,
+            conversation=key.conversation,
+            wire_root=key.root,
+            settings_context=self.initial_settings_context,
+        )
+
+
+class TextualAcpLogSessionEntry(
+    TextualSessionEntry,
+    PreviewSessionEntry,
+    shows=(AgentLog,),
+):
+    """An agent's ACP log, viewed in a Textual FilePreviewScreen."""
+
+    def content(self):
+
+        return AcpLogPreview(self.path)
+
+    def __call__(self, sessions: SessionNavigator):
+
+        return FilePreviewScreen(self.path, self.content)
+
+    @property
+    def title(self) -> str:
+        return f"ACP log · {self.path.stem}"
 
 
 class TextualOwners(Renderer):

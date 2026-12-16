@@ -4,7 +4,6 @@ from __future__ import annotations
 from abc import abstractmethod
 from types import FunctionType
 from typing import ClassVar
-from weakref import ref
 
 from metaclass_registry.declared_family import DeclaredFamily
 from textual.document._editing import EditingMode
@@ -15,7 +14,6 @@ from toad.client.line_blocks import Span
 from toad.core.input_events import HistoryMove
 from toad.cursor_movement import CursorMovement
 from toad.slash_command import SlashCommand
-from toad.widgets.prompt_popup import CompletionPopup
 
 
 class CommandText(DeclaredFamily, affix="Text"):
@@ -107,23 +105,3 @@ class NextHistoryCursor(HistoryCursor):
         return editor.navigator.is_last_wrapped_line(editor.cursor_location)
 
 
-class PromptCursor:
-    def __init__(self, editor):
-        self._editor = ref(editor)
-
-    def changed(self, previous: Selection, current: Selection) -> None:
-
-        editor = self._editor()
-        if editor is None:
-            return
-        if previous != current:
-            editor.clear_suggestions()
-        if not editor.editing_mode.accepts_text:
-            return
-        movement = CursorMovement(previous, current)
-        prompt = editor.prompt
-        if prompt.supports_completion and movement.moved_cursor:
-            CompletionPopup.cursor_changed_in(prompt, movement)
-            if current.end[0] == 0:
-                line = editor.document.get_line(0)
-                CommandText.decode_input(line, editor.slash_commands).retreat(editor, movement)

@@ -24,7 +24,7 @@ from live_surfaces.terminal.ansi import TerminalDamage, WholeTerminal
 from textual.css.native import DeclaresTheme, Keyword, NativeDeclaration, Percent, TextVariable, Variable
 from textual.css.styles import Styles
 from ui_theme.scheme import ErrorColour, PrimaryColour, SuccessColour
-from toad.terminal_environment import TerminalEnvironment
+from toad.terminal_environment import login_shell
 from toad.widgets.terminal import ExecutionTerminal
 from textual.events import Unmount
 
@@ -100,7 +100,7 @@ if __name__ == "__main__":
     from textual.app import App, ComposeResult
     from textual.content import Content
 
-    COMMAND = TerminalEnvironment.login_shell(os.environ)
+    COMMAND = login_shell(os.environ)
     # COMMAND = "python test_input.py"
 
     # COMMAND = "htop"
