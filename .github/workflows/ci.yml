@@ -22,7 +22,7 @@ concurrency:
 jobs:
   nra-gate:
     name: NRA gate
-    timeout-minutes: 5
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -35,6 +35,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
+      - name: Restore Toad checker environment
+        uses: actions/cache/restore@v4
+        with:
+          path: .venv
+          key: toad-venv-${{ runner.os }}-${{ hashFiles('uv.lock', 'pyproject.toml') }}
+          restore-keys: |
+            toad-venv-${{ runner.os }}-
       - uses: ./.github/actions/core-from-main
         with:
           path: .core-gate
@@ -46,6 +53,15 @@ jobs:
           subprocess.run(['uv', 'pip', 'install', '--python', '.venv/bin/python',
                           *source['project']['optional-dependencies']['dev']], check=True)
           PY
+      - name: Restore NRA and audit caches from main
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cache/agent-comms
+            ~/.cache/nominal-refactor-advisor
+          key: toad-nra-gate-${{ github.event.pull_request.base.sha || inputs.base }}
+          restore-keys: |
+            toad-nra-gate-
       - name: Compare production source
         id: gate
         env:
