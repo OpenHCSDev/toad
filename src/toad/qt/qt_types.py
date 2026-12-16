@@ -7,6 +7,11 @@ from collections.abc import Callable
 from PySide6.QtCore import QObject, QTimer
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget, QLabel
+from toad.thread_sidebar_declarations import ThreadSidebarPanelBody
+
+
+class QtThreadSidebarPanelBody(ThreadSidebarPanelBody, QWidget):
+    """Composes ThreadSidebarPanelBody, QWidget."""
 
 
 def as_qwidget(value: object) -> QWidget | None:

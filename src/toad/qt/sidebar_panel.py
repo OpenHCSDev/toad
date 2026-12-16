@@ -87,7 +87,7 @@ class QtSidebarPanelFrame(SidebarPanelCollapse, QFrame, metaclass=PyQtWidgetMeta
         # One text line square, as Textual's `▼` takes one cell: the title keeps the width.
         line = self.fontMetrics().lineSpacing()
         self._chevron.setFixedSize(line, line)
-        self._chevron.setStyleSheet("QToolButton { padding: 0px; border: none; }")
+        self._chevron.setObjectName("QtSidebarPanelChevron")
         # The title elides before the header's control, as every sidebar text does.
         self._title = ElidedLine(spec.title)
         self._title.setParent(self._header)
@@ -167,17 +167,24 @@ class QtSidebarPanelFrame(SidebarPanelCollapse, QFrame, metaclass=PyQtWidgetMeta
         )
 
     def paint_theme(self, renderer: QtLineRenderer, *, scale: int = 100) -> None:
-        """Apply `SidebarPanelCollapse` surface/ink roles and scale the header chevron."""
+        """Apply `SidebarPanelCollapse` surface/ink roles, chevron contrast, and `ui.sidebar_chrome`."""
         surface = renderer.theme(self.panel_surface_colour)
         ink = renderer.theme(self.panel_foreground_colour)
-        self.setStyleSheet(
-            f"QFrame#QtSidebarPanelFrame, QWidget#QtSidebarPanelHeader {{"
+        border = renderer.theme(SidebarSearchField.search_border_colour)
+        QtLineRenderer.apply_sheet(
+            self,
+            f"QFrame#QtSidebarPanelFrame {{"
             f" background-color: {surface}; color: {ink}; border: none; }}"
-            f"QLabel#QtSidebarPanelTitle {{ color: {ink}; background: transparent; }}"
+            f"QWidget#QtSidebarPanelHeader {{"
+            f" background-color: {surface}; color: {ink}; border: none;"
+            f" border-top: 1px solid {border}; }}"
+            f"QLabel {{ color: {ink}; background: transparent; }}"
+            f"QToolButton#QtSidebarPanelChevron {{"
+            f" color: {ink}; background: transparent; padding: 0px; border: none; }}",
         )
         line = max(scaled_px(14, scale), self.fontMetrics().lineSpacing())
         self._chevron.setFixedSize(line, line)
-        pad_y = UiGap.tight.scaled(scale)
+        pad_y = scaled_px(renderer.sidebar_chrome.panel_header_padding, scale)
         self._header_row.setContentsMargins(0, pad_y, 0, pad_y)
 
 
@@ -203,12 +210,13 @@ class QtSidebarSearch(SidebarSearchField, QtFocusHintSource, QLineEdit, metaclas
         scale: int = 100,
     ) -> None:
         """Apply the shared `SidebarSearchField` colour roles to any themed search `QLineEdit`."""
+        cfg = renderer.sidebar_chrome
         bg = renderer.theme(cls.search_background_colour)
         fg = renderer.theme(cls.search_foreground_colour)
         placeholder = renderer.theme(cls.search_placeholder_colour)
         border = renderer.theme(cls.search_border_colour)
         focus_border = renderer.theme(cls.search_focus_border_colour)
-        pad_y = scaled_px(3, scale)
+        pad_y = scaled_px(cfg.search_padding_y, scale)
         pad_x = scaled_px(6, scale)
         border_w = scaled_px(1, scale)
         QtLineRenderer.apply_palette(widget, {QPalette.ColorRole.PlaceholderText: placeholder})
@@ -216,7 +224,7 @@ class QtSidebarSearch(SidebarSearchField, QtFocusHintSource, QLineEdit, metaclas
             widget,
             f"QLineEdit#{object_name} {{"
             f" background-color: {bg}; color: {fg}; placeholder-text-color: {placeholder};"
-            f" border: {border_w}px solid {border}; border-radius: 2px;"
+            f" border: {border_w}px solid {border}; border-radius: {cfg.search_radius}px;"
             f" padding: {pad_y}px {pad_x}px; }}"
             f"QLineEdit#{object_name}:focus {{"
             f" border: {border_w}px solid {focus_border}; }}",
@@ -278,16 +286,17 @@ class QtSidebarShell(QWidget):
         layout.addWidget(body, 1)
 
     def paint_theme(self, renderer: QtLineRenderer, *, scale: int = 100) -> None:
-        """Apply inherited sidebar search & panel colours and scaled spacing."""
+        """Apply inherited sidebar search & panel colours and `ui.sidebar_chrome`."""
         pad = UiGap.tight.scaled(scale)
         self._search_row.setContentsMargins(pad, pad, pad, pad)
         self._search_row.setSpacing(pad)
         header_bg = renderer.theme(SidebarSearchField.search_header_tone)
         header_border = renderer.theme(SidebarSearchField.search_border_colour)
-        self._search_bar.setStyleSheet(
+        divider = f" border-bottom: 1px solid {header_border};" if renderer.sidebar_chrome.show_search_divider else " border-bottom: none;"
+        QtLineRenderer.apply_sheet(
+            self._search_bar,
             f"QWidget#SidebarSearchBar {{"
-            f" background-color: {header_bg};"
-            f" border-bottom: 1px solid {header_border}; }}"
+            f" background-color: {header_bg};{divider} }}",
         )
         self.search_input.paint_theme(renderer, scale=scale)
         self.body.paint_theme(renderer, scale=scale)
@@ -404,6 +413,8 @@ class QtPanelPage(SidebarPanelPage[QtPanelEntry], QWidget, metaclass=PyQtWidgetM
         super().__init__(parent)
         self.init_panel_page(entry)
         self.setWindowFlags(Qt.WindowType.Widget)
+        self.setObjectName(QtPanelPage.__name__)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.column = QVBoxLayout(self)
         self.column.setContentsMargins(0, 0, 0, 0)
         self.column.setSpacing(0)
@@ -418,6 +429,7 @@ class QtPanelMenu(QtPanelEntries, PanelMenuModel[QtPanelEntry, QtPanelPage], QWi
         super().__init__(parent)
         self.setWindowFlags(Qt.WindowType.Widget)
         self.setObjectName(QtPanelMenu.__name__)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.navigation = navigation
         self.entries = ()
         self.pages = {}
@@ -431,28 +443,37 @@ class QtPanelMenu(QtPanelEntries, PanelMenuModel[QtPanelEntry, QtPanelPage], QWi
         header.addWidget(self.picker, 1)
         header.addLayout(self._controls_row)
         self.stack = QStackedWidget(self)
+        self.stack.setObjectName("QtPanelMenuStack")
+        self.stack.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         layout = vbox(self)
         layout.addLayout(header)
         layout.addWidget(self.stack, 1)
 
     def paint_theme(self, renderer: QtLineRenderer, *, scale: int = 100) -> None:
-        """Paint the panel picker and stacked host from inherited sidebar roles."""
+        """Paint the panel picker, popup list, and stacked host from inherited sidebar roles."""
         surface = renderer.theme(SidebarPanelCollapse.panel_surface_colour)
         ink = renderer.theme(SidebarPanelCollapse.panel_foreground_colour)
         bg = renderer.theme(SidebarSearchField.search_background_colour)
         border = renderer.theme(SidebarSearchField.search_border_colour)
         focus_border = renderer.theme(SidebarSearchField.search_focus_border_colour)
-        pad_y = scaled_px(4, scale)
+        pad_y = scaled_px(renderer.sidebar_chrome.picker_padding_y, scale)
         pad_x = scaled_px(8, scale)
         border_w = scaled_px(1, scale)
-        self.setStyleSheet(
-            f"QWidget#{QtPanelMenu.__name__} {{ background-color: {surface}; color: {ink}; }}"
-            f"QComboBox#QtPanelMenuPicker {{"
-            f" background-color: {bg}; color: {ink};"
-            f" border: {border_w}px solid {border}; border-radius: 0px;"
-            f" padding: {pad_y}px {pad_x}px; }}"
-            f"QComboBox#QtPanelMenuPicker:focus {{"
-            f" border: {border_w}px solid {focus_border}; }}"
+        QtLineRenderer.apply_sheet(
+            self,
+            f"QWidget#{QtPanelMenu.__name__}, QStackedWidget#QtPanelMenuStack, QWidget#{QtPanelPage.__name__} {{"
+            f" background-color: {surface}; color: {ink}; border: none; }}"
+            f"QLabel {{ color: {ink}; background: transparent; }}"
+            + renderer.combo_box_sheet(
+                "QComboBox#QtPanelMenuPicker",
+                bg=bg,
+                fg=ink,
+                border=border,
+                focus_border=focus_border,
+                pad_y=pad_y,
+                pad_x=pad_x,
+                border_w=border_w,
+            ),
         )
 
     def entry_identity(self, entry: QtPanelEntry) -> object:

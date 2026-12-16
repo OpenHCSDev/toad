@@ -38,6 +38,16 @@ def list_chrome(app, field: DeclaredField) -> None:
 
 
 @Effect
+def overlays(app, field: DeclaredField) -> None:
+    app.follow_overlays()
+
+
+@Effect
+def sidebar_chrome(app, field: DeclaredField) -> None:
+    app.follow_sidebar_chrome()
+
+
+@Effect
 def history_buffer_viewports(app, field: DeclaredField) -> None:
     for window in Effect.open_widgets(app, PagingWindow):
         window.apply_buffer_viewports()

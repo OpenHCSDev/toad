@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QWidget,
 )
+from toad.widget_contracts import DismissibleContract, DismissibleSubmitContract
 from ui_theme.scheme import (
     FloatHoverToneColour,
     FloatToneColour,
@@ -43,6 +44,11 @@ from toad.qt.metrics import UiGap
 from toad.qt.tap_flash import QtTextButton
 from toad.screen_width import ScreenWidth
 from toad.window_presentation import BesideApp, FillsApp, WindowPresentation
+
+
+class QtDismissibleSubmitWidget(QWidget, DismissibleSubmitContract):
+    """Composes DismissibleSubmitContract, QWidget."""
+
 
 def window_width(host: QWidget) -> ScreenWidth:
     """The width class of the window `host`: its width in columns of its font's text."""
@@ -255,3 +261,7 @@ class PresentedWindow(QDialog):
             self.close()
             return
         super().keyPressEvent(event)
+
+
+class QtDismissibleWindow(PresentedWindow, DismissibleContract):
+    """Composes DismissibleContract, PresentedWindow."""

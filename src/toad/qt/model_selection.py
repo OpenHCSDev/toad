@@ -39,11 +39,10 @@ from toad.client.model_selection import (
 )
 from toad.qt.lines import QtLineRenderer
 from toad.qt.metrics import UiGap
-from toad.qt.presented_window import PresentedWindow
+from toad.qt.presented_window import QtDismissibleSubmitWidget, QtDismissibleWindow
 from toad.qt.qt_types import vbox, wrapped_label
 from toad.no_worker import UnitTask
 from toad.qt.thread_view import DeferredModelPicker
-from toad.widget_contracts import DismissibleContract, DismissibleSubmitContract
 
 class ModelListRows(RowPresenter):
     """A picker's rows as list items: a model row picks its model, a heading picks nothing."""
@@ -69,8 +68,7 @@ class ModelListRows(RowPresenter):
 
 class QtModelSelection(
     ModelSelectionCore,
-    QWidget,
-    DismissibleSubmitContract,
+    QtDismissibleSubmitWidget,
     metaclass=PyQtWidgetMeta,
 ):
     """Searchable, recently-used-first model picker widget on Qt."""
@@ -265,7 +263,7 @@ class QtThreadModelSelection(ThreadModelSelection, QtModelSelection):
     def choose_pick(self, pick: ThreadModelPick) -> None:
         self._on_picked(pick)
 
-class QtModelChoiceDialog(PresentedWindow, DismissibleContract, metaclass=PyQtWidgetMeta):
+class QtModelChoiceDialog(QtDismissibleWindow, metaclass=PyQtWidgetMeta):
     """Modal `PresentedWindow` hosting a `QtModelSelection` without a nested event loop."""
 
     dismiss_control = QDialog.reject

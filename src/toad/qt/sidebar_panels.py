@@ -8,15 +8,15 @@ from toad.client.bus_selection import BusListing, BusPickerHost, PickerRow
 from toad.client.channel_scope import ConversationChannel
 from toad.client.conversation import ConversationKind
 from toad.client.menu_entry import MenuEntry
-from toad.client.sidebar_lines import BusChoiceLine, FittedRowTree, StripHeadLine
+from toad.client.sidebar_lines import BusChoiceLine, FittedRowTree
 from toad.qt.sidebar_tree import (
     ChannelLine,
     ChannelTreeSidebar,
     ConversationRows,
-    GroupItem,
     HeldRowMenu,
     KeptLines,
     OpensExpandedItem,
+    QtStripHeadLine,
     SidebarItem,
     SidebarSection,
 )
@@ -46,7 +46,7 @@ class OpenSection(SidebarSection, OpensExpandedItem):
         self.sidebar_state.set_welcome_section_open(self.section_title, self.members_open)
 
 
-class SelectedChannelLine(StripHeadLine, GroupItem, ChannelLine):
+class SelectedChannelLine(QtStripHeadLine, ChannelLine):
     """The selected channel's row, heading the bar under its composer."""
 
     def expansion_changed(self, expanded: bool) -> None:

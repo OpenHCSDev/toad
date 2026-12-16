@@ -64,6 +64,7 @@ from toad.client.sidebar_lines import (
     LineMenuTree,
     MemberGroupLine,
     SidebarStatusLine,
+    StripHeadLine,
     TargetLine,
 )
 from toad.client.sidebar_models import UnpaintedChannel
@@ -255,6 +256,10 @@ class GroupItem(MemberGroupLine, SidebarItem):
 
     def toggle_disclosure(self) -> None:
         self.toggle_members()
+
+
+class QtStripHeadLine(StripHeadLine, GroupItem):
+    """Composes GroupItem, StripHeadLine."""
 
 
 class SidebarSection(GroupItem):
