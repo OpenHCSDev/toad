@@ -531,7 +531,7 @@ def test_home_reads_who_the_reader_is_off_the_loop_once_before_it_opens_a_target
     from toad.client.session_scope import HomeSessionOrigin, SessionScope
     from toad.navigation_context import HomeNavigation, NavigationDestination
     from toad.qt.window import QtWelcomeOrigin
-    from toad.screens.welcome import WelcomeScreen
+    from toad.workspace_sessions import WelcomeScreen
     from toad.thread_identity import NoThreadIdentity
 
     for home in (QtWelcomeOrigin, WelcomeScreen):
@@ -1205,7 +1205,7 @@ def test_qt_conversation_shares_block_menu_and_line_link_dispatch_across_all_vie
     from toad.menus import CopyClipboardCommand, CopyPromptCommand, MenuConversation
     from toad.qt.acp_tab import QtAcpSessionView
     from toad.qt.conversation import QtConversation
-    from toad.qt.history import QtToolTranscriptFragment, QtWireFragment
+    from toad.qt.history import QtWireFragment
     from toad.client.transcript_fragments import TranscriptFragment
     from toad.qt.live_turn import QtLiveFragment
     from toad.qt.mailbox_view import QtMailboxView

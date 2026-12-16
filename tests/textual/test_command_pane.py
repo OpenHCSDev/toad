@@ -8,7 +8,7 @@ from textual.widgets import Static
 
 from toad.terminal_execution import Command, TerminalExecution
 from toad.textual_colours import ThemedApp
-from toad.widgets.command_pane import CommandPane
+from toad.screens.action_modal import CommandPane
 
 
 class MountedApp(ThemedApp, App):

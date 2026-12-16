@@ -7,7 +7,7 @@ import pytest
 
 from support.clipboard import ClipboardProcess
 from toad import clipboard_image
-from toad.acp.prompt import build
+from toad.acp.agent_controller import build
 from toad.prompt.extract import extract_paths_from_prompt
 
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aDqkAAAAASUVORK5CYII=")

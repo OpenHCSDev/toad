@@ -25,7 +25,6 @@ from toad.client.reader_position import (
 
 
 from toad.client.line_blocks import Divider
-from toad.client.transcript_fragments import TranscriptFragment
 
 
 class TopPage:
@@ -62,25 +61,11 @@ class PageUnderTop(PageBelowTop):
     def pinned_header(self, window: ReaderWindow) -> PinnedHeader:
         span = self.span(window)
         row = int(window.scroll_y - self.first)
-        return FragmentRowUnderTop(span.fragment, span.index, row - span.first,
-                                   self.page.content_region.x - window.content_region.x,
-                                   self.page.size.width).pinned_header()
-
-
-@dataclass(frozen=True)
-class FragmentRowUnderTop:
-    """Row `row` of block `block` of `fragment` is on a window's top row, and the fragment is
-    drawn in the column at `x` (from the window's content edge) `width` wide. Every frontend
-    measures this in its own unit; the fragment alone decides which header that pins."""
-
-    fragment: TranscriptFragment
-    block: int
-    row: int
-    x: int
-    width: int
-
-    def pinned_header(self) -> PinnedHeader:
-        return PinnedHeader(self.fragment.sticky_header(self.block, self.row), self.x, self.width)
+        return PinnedHeader(
+            span.fragment.sticky_header(span.index, row - span.first),
+            self.page.content_region.x - window.content_region.x,
+            self.page.size.width,
+        )
 
 
 @dataclass(frozen=True)
@@ -124,7 +109,7 @@ class HeaderPin:
 class PinsMessageHeader:
     """A history window that pins the header of the message on its top row. Both frontends
     answer which header that is through this one method: the top row's fragment decides
-    (`FragmentRowUnderTop`), and with no drawn fragment there the live message does
+    (`PinnedHeader`), and with no drawn fragment there the live message does
     (`TopPage.pinned_header`). Listed after the window's own toolkit class, so the window's
     `top_page` and `live_message_header` answer."""
 
