@@ -1,0 +1,72 @@
+name: NRA gate cache
+
+# Pull requests restore only caches saved on their own ref or on main. Warming the venv,
+# uv wheel cache, and NRA/audit content-addressed caches on each push to main lets PR runs
+# restore warm baselines instead of rebuilding from scratch.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: toad-nra-gate-cache
+  cancel-in-progress: true
+
+jobs:
+  warm:
+    name: warm-nra-cache
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Cache Toad checker environment
+        uses: actions/cache@v4
+        with:
+          path: .venv
+          key: toad-venv-${{ runner.os }}-${{ hashFiles('uv.lock', 'pyproject.toml') }}
+          restore-keys: |
+            toad-venv-${{ runner.os }}-
+      - uses: ./.github/actions/core-from-main
+        with:
+          path: .core-gate
+      - name: Install Core's declared checker dependencies
+        run: |
+          python - <<'PY'
+          import pathlib, subprocess, tomllib
+          source = tomllib.loads(pathlib.Path('.core-gate/pyproject.toml').read_text())
+          subprocess.run(['uv', 'pip', 'install', '--python', '.venv/bin/python',
+                          *source['project']['optional-dependencies']['dev']], check=True)
+          PY
+      - name: Restore previous NRA and audit caches
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cache/agent-comms
+            ~/.cache/nominal-refactor-advisor
+          key: toad-nra-gate-${{ github.sha }}
+          restore-keys: |
+            toad-nra-gate-
+      - name: Warm main NRA baseline against its parent
+        run: |
+          PYTHONPATH="$PWD/.core-gate/src" PATH="$PWD/.venv/bin:$PATH" \
+            .venv/bin/python .core-gate/tools/nra_client_gate.py \
+            --root src/toad --base HEAD^1 --head HEAD || true
+      - name: Prune ephemeral NRA heavy-server runtime files before cache save
+        run: |
+          rm -rf ~/.cache/nominal-refactor-advisor/.heavy-run-server \
+            ~/.cache/nominal-refactor-advisor/heavy-run.lock \
+            ~/.cache/nominal-refactor-advisor/heavy-run-server.log
+      - name: Save NRA and audit caches for main
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cache/agent-comms
+            ~/.cache/nominal-refactor-advisor
+          key: toad-nra-gate-${{ github.sha }}
