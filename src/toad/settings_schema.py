@@ -103,6 +103,18 @@ class InputSettings(SettingsDeclaration, scopes=(AgentSettingsScope,)):
     ] = True
     """The rows above the prompt that list messages still submitting, queued or held at their recipients, with Send now. Disable to keep the history its full height: the info bar then shows only how many are held, and selecting it opens the queue."""
 
+    queue_summary_lines: Annotated[
+        int, FieldLabel("Max delivery preview lines"), Ge(1), Le(8),
+        PromptSettingEffects.apply_delivery_preview, WireName("queue-summary-lines"),
+    ] = 3
+    """Maximum wrapped lines shown by the delivery preview strip above the prompt."""
+
+    goal_bar_max_percent: Annotated[
+        int, FieldLabel("Max goal bar height (%)"), Ge(10), Le(50),
+        effects.conversation_layout, WireName("goal-bar-max-percent"),
+    ] = 20
+    """Maximum share of window height the peer goal bar may occupy (10–50%)."""
+
 
 @dataclass(frozen=True)
 class ViewUiSettings(SettingsDeclaration, scopes=(AgentSettingsScope,)):
@@ -281,6 +293,36 @@ class OverlayChromeSettings(SettingsDeclaration):
         WireName("scrollbar-still-ms"),
     ] = 1000
     """How long a scroll area stays still before its overlay scrollbar fades out."""
+
+    scrollbar_thickness: Annotated[
+        int,
+        FieldLabel("Scrollbar thickness (px)"),
+        Ge(4),
+        Le(24),
+        effects.overlays,
+        WireName("scrollbar-thickness"),
+    ] = 12
+    """Width of vertical scrollbars and height of horizontal scrollbars at 100% zoom."""
+
+    scrollbar_radius: Annotated[
+        int,
+        FieldLabel("Scrollbar handle corner radius (px)"),
+        Ge(0),
+        Le(12),
+        effects.overlays,
+        WireName("scrollbar-radius"),
+    ] = 2
+    """Corner radius of scrollbar thumbs across sidebar trees and overlay scrollbars."""
+
+    scrollbar_min_thumb: Annotated[
+        int,
+        FieldLabel("Scrollbar minimum thumb size (px)"),
+        Ge(12),
+        Le(64),
+        effects.overlays,
+        WireName("scrollbar-min-thumb"),
+    ] = 24
+    """Minimum length of a scrollbar handle so long histories remain easy to grab."""
 
     max_notices: Annotated[
         int,

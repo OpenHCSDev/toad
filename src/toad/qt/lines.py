@@ -97,6 +97,13 @@ class QtLinkMarkup(LinkPresentation[tuple[str, str]]):
 QT_LINK_MARKUP = QtLinkMarkup()
 
 
+class ScaledThemeSurface:
+    """A Qt chrome surface painted from `QtLineRenderer` at UI zoom ``scale``."""
+
+    def paint_theme(self, renderer: QtLineRenderer, *, scale: int = 100) -> None:
+        raise NotImplementedError
+
+
 class QtLineRenderer(LineBlockPainter[str]):
     """Each shared block as a fragment of Qt rich text; Markdown through the shared parser."""
 

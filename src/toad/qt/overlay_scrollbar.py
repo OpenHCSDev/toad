@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from time import monotonic
 
-from PySide6.QtCore import QEvent, QObject, QRect, Qt
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtCore import QEvent, QObject, QRect, QRectF, Qt
+from PySide6.QtGui import QColor, QPainter, QPainterPath
 from PySide6.QtWidgets import QAbstractScrollArea, QAbstractSlider, QScrollBar
 from ui_theme.clock import AnimationClock
 
@@ -88,7 +88,8 @@ class OverlayScrollBar(QScrollBar):
         if span <= 0 or height <= 0 or width <= 0:
             return QRect()
         page = max(1, self.pageStep())
-        thumb_h = max(24, min(height, round(height * page / (span + page))))
+        min_thumb = self.renderer.overlays.scrollbar_min_thumb
+        thumb_h = max(min_thumb, min(height, round(height * page / (span + page))))
         top = round((self.value() - self.minimum()) / span * (height - thumb_h))
         return QRect(0, top, width, thumb_h)
 
@@ -158,7 +159,14 @@ class OverlayScrollBar(QScrollBar):
                     if (toad_platform.host.input_modality.hover_highlights and self.underMouse())
                     else self._handle_color
                 )
-                painter.fillRect(thumb, brush)
+                radius = min(float(self.renderer.overlays.scrollbar_radius), thumb.width() / 2.0)
+                if radius > 0.0:
+                    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+                    path = QPainterPath()
+                    path.addRoundedRect(QRectF(thumb), radius, radius)
+                    painter.fillPath(path, brush)
+                else:
+                    painter.fillRect(thumb, brush)
         painter.end()
 
     @classmethod

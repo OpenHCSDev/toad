@@ -107,6 +107,7 @@ NOT_SIBLINGS = {
 QT_ONLY = {
     "toad.qt.qt_types.QtShownOnce": "Qt-only pure Python showEvent one-shot mixin (never inherits QWidget to avoid Shiboken6 C++ base conflict); Textual runs on_mount once natively",
     "toad.qt.page.QtNonTranscriptWidget": "Qt-only QWidget composite for NonTranscriptPage (Welcome, QtOpeningSessionView); Textual screens are not QWidgets",
+    "toad.qt.lines.ScaledThemeSurface": "Qt-only paint_theme(renderer, scale) contract for scaled Qt chrome widgets; Textual renders via CSS tokens without pixel scaling",
     "toad.qt.hints.QtHintOverlay": "Qt child-widget Vimium hint overlay painting reverse-video QPainter labels over the window without a top-level QWindow (Android EGL safety); Textual overlays hints in its compositor",
     "toad.qt.live_turn.LiveTurnHistoryHost": "Qt-only ABC contract breaking live_turn <-> qt.history import cycle",
     'toad.qt.presented_window.PresentedWindow': "applies the shared WindowPresentation as a Qt window is shown: Qt opens a "

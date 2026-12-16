@@ -47,15 +47,14 @@ from toad.client.application import ClientApplication
 from toad.client.subscribers import CallbackSubscription
 from toad.client.team_board import BoardCommand, TeamBoardState, TeamHudChanged, TeamMemberBoard
 from toad.core.events import TeamHudFailed
-from toad.qt.core_events import QtCoreObserver
 from toad.qt.disclosure_tree import QtDisclosureTree
 from toad.qt.metrics import UiGap
 from toad.qt.tap_flash import QtPushButton
-from toad.qt.presented_window import PresentedWindow
+from toad.qt.presented_window import QtObservedDialog
 from toad.qt.qt_types import QtShownOnce, vbox, wrapped_label
 
 
-class QtTeamBoardScreen(QtShownOnce, PresentedWindow, QtCoreObserver):
+class QtTeamBoardScreen(QtShownOnce, QtObservedDialog):
     """Modal team board dialog.
 
     `team_name` restricts the view to a single teammate (empty = show all),

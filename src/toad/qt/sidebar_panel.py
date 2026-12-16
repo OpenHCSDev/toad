@@ -49,7 +49,7 @@ from toad.client.sidebar_panels import (
 )
 from toad.qt.action_shortcuts import ActionKeys
 from toad.qt.hints import QtFocusHintSource
-from toad.qt.lines import QtLineRenderer
+from toad.qt.lines import QtLineRenderer, ScaledThemeSurface
 from toad.qt.menu import QtChoiceBox
 from toad.qt.metrics import UiGap, scaled_px
 from toad.qt.tap_flash import QtTextButton
@@ -57,7 +57,7 @@ from toad.search_actions import ClearSidebarSearchAction
 from toad.qt.qt_types import hbox, vbox
 
 
-class QtSidebarPanelFrame(SidebarPanelCollapse, QFrame, metaclass=PyQtWidgetMeta):
+class QtSidebarPanelFrame(ScaledThemeSurface, SidebarPanelCollapse, QFrame, metaclass=PyQtWidgetMeta):
     """A collapsible panel: header row + body container. The body visibility follows
     the shared `SidebarState.is_panel_collapsed(spec.title)` answer; a header tap
     toggles it through `set_panel_collapsed`. The frame itself holds no collapse
@@ -188,7 +188,7 @@ class QtSidebarPanelFrame(SidebarPanelCollapse, QFrame, metaclass=PyQtWidgetMeta
         self._header_row.setContentsMargins(0, pad_y, 0, pad_y)
 
 
-class QtSidebarSearch(SidebarSearchField, QtFocusHintSource, QLineEdit, metaclass=PyQtWidgetMeta):
+class QtSidebarSearch(ScaledThemeSurface, SidebarSearchField, QtFocusHintSource, QLineEdit, metaclass=PyQtWidgetMeta):
     """The sidebar's search input, as Textual's `SidebarSearch`: its text is the sidebar's
     `SidebarFilter` text, Escape clears it, and its colours come from `SidebarSearchField`."""
 
@@ -248,7 +248,7 @@ class QtSidebarSearch(SidebarSearchField, QtFocusHintSource, QLineEdit, metaclas
         keys.bind(self, action, lambda: action.apply(self), context=self)
 
 
-class QtSidebarShell(QWidget):
+class QtSidebarShell(ScaledThemeSurface, QWidget):
     """A sidebar's content, as Textual's `SideBar._compose_shell`: the search input over the
     sidebar's panels. The search writes the sidebar's `SidebarFilter`, which its panels match
     rows against. The channels sidebar's panels are a column of collapsibles
@@ -309,7 +309,7 @@ class QtPanelEntries(PanelEntries["QtPanelEntry"]):
         return entry.spec
 
 
-class QtSidebarPanels(QtPanelEntries, SidebarPanelColumn["QtPanelEntry"], QScrollArea, metaclass=PyQtWidgetMeta):
+class QtSidebarPanels(ScaledThemeSurface, QtPanelEntries, SidebarPanelColumn["QtPanelEntry"], QScrollArea, metaclass=PyQtWidgetMeta):
     """A scrolling column of collapsible panels, as Textual's `SidebarViewport` of
     `SideBarCollapsible`s, composed by the shared `SidebarPanelColumn`; each panel's open
     state is the sidebar's `SidebarState`."""
@@ -420,7 +420,7 @@ class QtPanelPage(SidebarPanelPage[QtPanelEntry], QWidget, metaclass=PyQtWidgetM
         self.column.setSpacing(0)
 
 
-class QtPanelMenu(QtPanelEntries, PanelMenuModel[QtPanelEntry, QtPanelPage], QWidget, metaclass=PyQtWidgetMeta):
+class QtPanelMenu(ScaledThemeSurface, QtPanelEntries, PanelMenuModel[QtPanelEntry, QtPanelPage], QWidget, metaclass=PyQtWidgetMeta):
     """The thread sidebar's panels, one shown at a time and picked from a compact list, as
     Textual's `PanelMenu`: the entries are the viewed object's, the pick opens on the entry
     the sidebar's `SidebarState` remembers, and each page holds its controls over its panel."""

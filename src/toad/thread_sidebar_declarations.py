@@ -92,7 +92,15 @@ class ContextSidebarPanel(ThreadSidebarPanel):
     heading = "Context"
 
 
-class ThreadSidebarPanelBody:
+class BindsConversationView:
+    """A sidebar pane or panel that rebinds to the active conversation view."""
+
+    def bind(self, view) -> None:
+        """Follow ``view``."""
+        raise NotImplementedError
+
+
+class ThreadSidebarPanelBody(BindsConversationView):
     """One thread-sidebar panel as a frontend renders it: Textual's `SessionPanel` family and
     each Qt panel widget inherit this. The class names its `ThreadSidebarPanel` member by
     `panel_type`, and that member owns the heading, id, collapsed and flex defaults both read."""
