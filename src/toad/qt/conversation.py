@@ -40,7 +40,7 @@ from toad.client.bus_submission import ConversationSubmission, SubmissionView
 from toad.client.composer_host import ComposerHost
 from toad.client.history_notifications import HistoryNotifications, SourceNotifications
 from toad.qt.metrics import UiGap
-from toad.qt.qt_types import single_shot_timer
+from toad.qt.qt_types import single_shot_timer, visible_layout_widgets
 from toad.no_worker import NoTask
 from toad.client.category_selection import CategorySelection
 from toad.client.composer_pool import ComposerDraft
@@ -408,20 +408,12 @@ class QtConversation(
             return page_h
         margins = layout.contentsMargins()
         spacing = max(0, layout.spacing())
-        other_height = margins.top() + margins.bottom()
-        visible_siblings = 0
-        for index in range(layout.count()):
-            widget = layout.itemAt(index).widget()
-            if widget is None or widget.isHidden():
-                continue
-            if widget is self.composer or widget is self.messages:
-                continue
-            other_height += min(
-                widget.maximumHeight(),
-                max(widget.minimumHeight(), widget.sizeHint().height()),
-            )
-            visible_siblings += 1
-        other_height += spacing * (visible_siblings + 1)
+        siblings = visible_layout_widgets(layout, exclude=(self.composer, self.messages))
+        other_height = (
+            margins.top() + margins.bottom()
+            + sum(min(w.maximumHeight(), max(w.minimumHeight(), w.sizeHint().height())) for w in siblings)
+            + spacing * (len(siblings) + 1)
+        )
         min_history = min(2 * self.fontMetrics().lineSpacing(), page_h // 4)
         return max(1, page_h - other_height - min_history)
 

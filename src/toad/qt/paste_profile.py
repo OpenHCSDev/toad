@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QFrame,
     QPlainTextEdit,
@@ -33,14 +32,11 @@ class QtProfilePastePanel(QFrame):
         self,
         parent: QWidget | None = None,
         *,
-        renderer: QtLineRenderer | None = None,
+        renderer: QtLineRenderer,
     ) -> None:
         super().__init__(parent)
-        self.setWindowFlags(Qt.WindowType.Widget)
-        self.setFrameShape(QFrame.Shape.NoFrame)
         self._submit: Callable[[str], object] | None = None
-        if renderer is not None:
-            renderer.bind_inline_dock(self, "toad-profile-paste")
+        renderer.bind_inline_dock(self, "toad-profile-paste")
         layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
         self._prompt = wrapped_label(
             "Paste the profile JSON the bus owner handed over "
@@ -62,7 +58,6 @@ class QtProfilePastePanel(QFrame):
         submit.clicked.connect(self._fire)
         buttons.addWidget(submit)
         layout.addLayout(buttons)
-        self.hide()
 
     def open_for(self, submit: Callable[[str], object]) -> None:
         """Reveal the panel and bind the callback a submit will invoke with the pasted

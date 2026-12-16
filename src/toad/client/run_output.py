@@ -1,9 +1,8 @@
 """Borrowed execution readers share Core delivery, never a process or a GUI byte queue."""
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from functools import cached_property
 from agent_comms.storage.file_append import FileAppendCursor, FileAppendStart, FileCutLost
-from agent_comms.ui_model.observation import ObservationRequest
 from agent_comms.ui_model.surface_observation import (
     RunOutputInterest,
     RunOutputObserved,
@@ -12,11 +11,6 @@ from live_surfaces.projection import SurfaceRepaint
 from live_surfaces.terminal.ansi import TerminalState
 
 
-class RunOutputPeer(ABC):
-    """The existing observation owns request delivery."""
-
-    @abstractmethod
-    def tell(self, wanted: ObservationRequest) -> None: ...
 
 
 class TerminalOutputReader(SurfaceRepaint):

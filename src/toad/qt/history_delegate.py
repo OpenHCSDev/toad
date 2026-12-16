@@ -240,9 +240,6 @@ class HistoryRowDelegate(HoldsRows):
     def row_text(self, fragment: HistoryFragment) -> str:
         return fragment.row_text
 
-    def preparation_key_for(self, fragment: HistoryFragment, font: QFont, width: int):
-        return self.fragment_key(fragment, font, width)
-
     def row_preparer(self) -> AskedRowPreparer:
         """History rows are prepared in the app's render processes and nowhere else: Python
         on a thread of this process takes turns with the frame for the interpreter."""
@@ -417,7 +414,7 @@ class HistoryRowDelegate(HoldsRows):
         """Laid-out document for `fragment` at `width`. While a new look of a previously drawn
         row is still being prepared on the worker, returns the previous look's document cached
         under its own key so the new key's document and height caches are never polluted."""
-        key = self.preparation_key_for(fragment, font, width)
+        key = self.fragment_key(fragment, font, width)
         cache_key = (key, width)
         document = self._documents.get(cache_key)
         if document is not None:
@@ -860,7 +857,7 @@ class HistoryRowDelegate(HoldsRows):
             return True
         if monotonic() >= deadline:
             return False
-        key = self.preparation_key_for(fragment, font, width)
+        key = self.fragment_key(fragment, font, width)
         if allow_layout:
             document = self.final_document_for(fragment, font, width)
         else:
@@ -1083,7 +1080,7 @@ class HistoryRowDelegate(HoldsRows):
         row_id = (
             id(document)
             if document is not None
-            else (id(self), self.preparation_key_for(fragment, font, width))
+            else (id(self), self.fragment_key(fragment, font, width))
         )
         already_unscaled = self._frame_unscaled and painter is self._frame_painter
         needs_scale = ratio != 1.0 and not already_unscaled
@@ -1528,7 +1525,7 @@ class HistoryRowDelegate(HoldsRows):
         kept = self.kept_row(row, measured=not allow_estimate)
         if kept is not None and (_found := kept.measured_metrics(width, self)) is not None:
             return _found
-        key = self.preparation_key_for(fragment, font, width)
+        key = self.fragment_key(fragment, font, width)
         size = self.measured_size_for(key, width)
         if size is not None:
             self.keep_row_size(row, key, size, font, estimated=False)

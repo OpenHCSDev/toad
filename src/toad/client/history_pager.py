@@ -123,30 +123,9 @@ class ReadAheadRequest:
         return abs(other.local_boundary - self.local_boundary) < max(1, local_budget // 2)
 
 
-class DrawsBusMessages:
-    """The fragments the loaded pages draw, and whether the window shows a bus message."""
-
-    pages: deque[DrawnPage]
-
-    @property
-    def fragments_in_range(self) -> tuple[HistoryFragment, ...]:
-        return tuple(fragment for page in self.pages for fragment in page.prepared.fragments_in_range)
-
-    def draws(self, reference: MessageReference) -> bool:
-        """Whether the window shows the bus message `reference` names: its first row is laid
-        out and starts above the window's bottom edge. A message only paged into range, or laid
-        out below the edge in the frame before a following window scrolls to it, is not shown
-        yet, so the delivery preview keeps it for that frame (it went for one frame before the
-        message came into view). `message_top` and `viewport_rows` are the window's unit."""
-        window = self.window
-        for fragment in reversed(self.fragments_in_range):
-            if fragment.draws(reference):
-                top = window.message_top(fragment.key)
-                return top is not None and top < window.scroll_y + window.viewport_rows
-        return False
 
 
-class HistoryPager(DrawsBusMessages, ResumesSource, MeasuresFragments):
+class HistoryPager(ResumesSource, MeasuresFragments):
     """One history's pages of one source, within a reader window.
 
     The frontend's history answers the hooks below with its widgets: which window holds
@@ -1012,6 +991,23 @@ class HistoryPager(DrawsBusMessages, ResumesSource, MeasuresFragments):
                     total_fragments -= trimmed
             self.filter.canonical_moved(previous_start, overlay_visible)
             self._update_edges()
+
+    @property
+    def fragments_in_range(self) -> tuple[HistoryFragment, ...]:
+        return tuple(fragment for page in self.pages for fragment in page.prepared.fragments_in_range)
+
+    def draws(self, reference: MessageReference) -> bool:
+        """Whether the window shows the bus message `reference` names: its first row is laid
+        out and starts above the window's bottom edge. A message only paged into range, or laid
+        out below the edge in the frame before a following window scrolls to it, is not shown
+        yet, so the delivery preview keeps it for that frame (it went for one frame before the
+        message came into view). `message_top` and `viewport_rows` are the window's unit."""
+        window = self.window
+        for fragment in reversed(self.fragments_in_range):
+            if fragment.draws(reference):
+                top = window.message_top(fragment.key)
+                return top is not None and top < window.scroll_y + window.viewport_rows
+        return False
 
 
 class ConversationPager(HistoryPager):

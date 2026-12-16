@@ -7,14 +7,10 @@ from pyqt_reactive.theming import ColorScheme
 from PySide6.QtWidgets import QDialogButtonBox, QWidget
 
 from toad.client.connection import CapturedSource
-from toad.client.line_blocks import FailureRole
 from toad.client.transfer_forms import ThreadImportForm, TransferForm, WireExportForm
 from toad.client.transfers import Transfer, TransferHost
 from toad.qt.menu import QtMenu
-from toad.qt.metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
-from toad.qt.scrolled_page import QtScrolledPage
-from toad.qt.qt_types import vbox, wrapped_label
 
 class QtTransferDialog(PresentedWindow, TransferForm):
     """The native frame around a transfer's declared fields and submit/cancel actions."""
@@ -23,23 +19,17 @@ class QtTransferDialog(PresentedWindow, TransferForm):
         super().__init__(parent)
         self._host = host
         self.begin(selected)
-        self.setWindowTitle(self.heading)
         self.setModal(True)
         self.resize(560, 540)
 
-        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
-        header = wrapped_label(self.heading, self)
-        header.setStyleSheet("font-weight: bold;")
-        layout.addWidget(header)
         renderer = QtMenu.of(self.presentation_host()).renderer
+        layout, scroll, error = self.build_scrolled_page(
+            self.heading, heading=self.heading, error_renderer=renderer,
+        )
+        assert error is not None
+        self._error = error
         self.form: DeclaredForm = DeclaredForm(self.state, ColorScheme.from_theme(renderer.scheme), self)
-        scroll = QtScrolledPage(self)
         scroll.column.addWidget(self.form)
-        layout.addWidget(scroll, 1)
-        self._error = wrapped_label("", self)
-        renderer.bind_role_color(self._error, FailureRole)
-        self._error.hide()
-        layout.addWidget(self._error)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok)
         ok = buttons.button(QDialogButtonBox.StandardButton.Ok)
         ok.setText(self.submit_label)

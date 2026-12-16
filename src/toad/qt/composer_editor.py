@@ -63,6 +63,7 @@ from toad.client.line_blocks import FailureRole, LineRole
 from toad.client.mention_completion import MentionCompletion, MentionEditor
 from toad.client.prompt_composer import ComposerOffer, InputBox
 from toad.clipboard_image import save_clipboard_png
+from toad.qt.qt_types import visible_layout_widgets
 from toad.key_mode_editing import KeyModeEditing, StandardEditing
 from toad.neovim_editing import NeovimEditing, NeovimEditorSurface
 from toad.prompt_actions import (
@@ -886,14 +887,9 @@ class DraftComposer(InputBox, MentionEditor, DismissibleContract, QWidget, metac
         if layout is not None:
             layout_m = layout.contentsMargins()
             overhead += layout_m.top() + layout_m.bottom()
-            for index in range(layout.count()):
-                widget = layout.itemAt(index).widget()
-                if widget is not None and not widget.isHidden():
-                    overhead += widget.sizeHint().height()
-        for index in range(self.frame_layout.count()):
-            widget = self.frame_layout.itemAt(index).widget()
-            if widget is not None and not widget.isHidden():
-                overhead += widget.sizeHint().height() + self.frame_layout.spacing()
+            overhead += sum(widget.sizeHint().height() for widget in visible_layout_widgets(layout))
+        spacing = self.frame_layout.spacing()
+        overhead += sum(widget.sizeHint().height() + spacing for widget in visible_layout_widgets(self.frame_layout))
         return overhead
 
     def fit_height(self) -> None:

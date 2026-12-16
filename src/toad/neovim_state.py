@@ -346,13 +346,6 @@ class BlockVisualState(VisualState):
     mode_name = "VISUAL BLOCK"
 
 
-class HoldsBuffer(ABC):
-    """Whose buffer a request acts on. A key typed before the buffer is open is queued, so the
-    request reads the number when it is sent, not when it is made."""
-
-    @property
-    @abstractmethod
-    def buffer(self) -> int: ...
 
 
 class NeovimChange(ABC):

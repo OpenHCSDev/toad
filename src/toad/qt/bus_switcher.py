@@ -54,8 +54,6 @@ class QtBusSwitcher(BusListing, QFrame):
 
     def __init__(self, window: ClientApplication) -> None:
         super().__init__(window)
-        self.setWindowFlags(Qt.WindowType.Widget)
-        self.setFrameShape(QFrame.Shape.NoFrame)
         self._host = window
         self._rows: tuple[PickerRow, ...] = ()
         window.renderer.bind_inline_dock(self, "toad-bus-switcher")
@@ -84,8 +82,6 @@ class QtBusSwitcher(BusListing, QFrame):
         self._close.clicked.connect(self.hide_switcher)
         close_row.addWidget(self._close)
         outer.addLayout(close_row)
-
-        self.hide()
 
     # ---- BusListing shared contract ----
 

@@ -14,7 +14,6 @@ from textual.view import AUTO, FILL, WidgetView
 from toad.app_node import ToadNode
 from toad.comms_host import CommsHost
 from toad.client.settings_panel import SettingsPanel
-from toad.form_family import ObjectValueFields
 from toad.forms.editors import SelectEditor
 from toad.forms.form_view import (
     FieldHelp,
@@ -35,6 +34,8 @@ from ui_theme.scheme import ForegroundColour
 from toad.form_family import GroupFields
 from ui_theme.scheme import SecondaryColour
 from textual.geometry import Spacing
+from typing import ClassVar
+from formbridge.utils.styling_utils import RESET_BUTTON_SYMBOL
 
 
 class SchemeEditor(SelectEditor, ToadNode, shows=(SchemeName,)):
@@ -76,7 +77,7 @@ class ResetSettingButton(ActingButton):
     """
 
     def __init__(self):
-        super().__init__(ObjectValueFields.reset_label, compact=True)
+        super().__init__(ObjectValueView.reset_label, compact=True)
         self.tooltip = RESET_BUTTON_TOOLTIP
 
     async def act(self):
@@ -110,7 +111,8 @@ class FieldControls(WidgetView, containers.Grid):
     grid_columns = (FILL, AUTO)
 
 
-class ObjectValueView(ObjectValueFields, ValueView, ObjectFieldView, shows=(ParameterInfo,)):
+class ObjectValueView(ValueView, ObjectFieldView, shows=(ParameterInfo,)):
+    reset_label: ClassVar[str] = RESET_BUTTON_SYMBOL
     def __init__(self, field):
         super().__init__(field)
         self.reset = ResetSettingButton()
@@ -130,6 +132,22 @@ class ObjectValueView(ObjectValueFields, ValueView, ObjectFieldView, shows=(Para
         if self.editor.is_mounted:
             self.editor.paint_value()
         self.title.tooltip = self.source_text() if overridden else f"{self.source_text()} ({self.source_detail()})"
+
+    def overridden(self) -> bool:
+        """This scope holds its own value, where the setting admits one."""
+        return self.field.overridden
+
+    def source_text(self) -> str:
+        return self.field.source_text
+
+    def source_detail(self) -> str:
+        """Which declaration and scope the shown value comes from."""
+        return self.field.source_detail
+
+    def reset_field(self) -> None:
+        """Back to the parameter's own signature default, refusal cleared."""
+        self.field.reset()
+        self.editor.clear_feedback()
 
 
 class ObjectGroupView(

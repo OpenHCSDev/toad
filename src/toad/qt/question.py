@@ -36,7 +36,6 @@ class QtQuestion(ChoiceQuestion, QFrame, DismissibleContract):
 
     def __init__(self, app, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setFrameShape(QFrame.Shape.NoFrame)
         self._ask: Ask | None = None
         # An open question requires input: the window title blinks while one waits, as
         # Textual's prompt question blinks the terminal title (`InputAttention`).
@@ -57,7 +56,6 @@ class QtQuestion(ChoiceQuestion, QFrame, DismissibleContract):
         app.renderer.bind_inline_dock(self, "toad-inline-question")
         self._buttons: list[QPushButton] = []
         self._shortcuts: list[QShortcut] = []
-        self.hide()
 
     @property
     def options(self) -> tuple[Answer, ...]:
