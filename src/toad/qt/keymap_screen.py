@@ -12,9 +12,9 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
     QCheckBox,
+    QDialog,
     QHBoxLayout,
     QHeaderView,
-    QLabel,
     QLineEdit,
     QTableWidget,
     QTableWidgetItem,
@@ -29,24 +29,26 @@ from toad.client.keymap_browser import KeymapBrowsing, KeymapSave
 from toad.client.line_blocks import MutedRole
 from toad.keymap import KeyInvocationId
 from toad.qt.metrics import UiGap
-from toad.qt.presented_window import PresentedWindow
+from toad.qt.presented_window import QtDismissibleWindow
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.qt_types import vbox, wrapped_label
 
-class QtKeymapScreen(PresentedWindow, KeymapBrowsing):
-    """Modal keymap browser: heading, search, focus filter, the action × mode table,
-    the selection's summary, the keys field with Apply/Reset/Close, and a status line."""
+class QtKeymapScreen(QtDismissibleWindow, KeymapBrowsing):
+    """Modal keymap browser: hint, search, focus filter, the action × mode table,
+    the selection's summary, the keys field with Apply/Reset, and a status line."""
+
+    dismiss_control = QDialog.accept
 
     def __init__(self, app: ClientApplication, focused: frozenset[KeyInvocationId]) -> None:
         super().__init__(app)
         self.app = app
-        self.setWindowTitle("Keyboard shortcuts")
+        self.setWindowTitle(self.title)
         self.begin_browsing(app, focused)
 
         layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
-        heading = QLabel(self.heading, self)
-        heading.setStyleSheet("font-weight: bold;")
-        layout.addWidget(heading)
+        hint = wrapped_label(self.hint, self)
+        app.renderer.bind_role_color(hint, MutedRole)
+        layout.addWidget(hint)
         self.search = QLineEdit(self)
         self.search.setPlaceholderText(self.search_placeholder)
         self.search.setClearButtonEnabled(True)
@@ -64,8 +66,7 @@ class QtKeymapScreen(PresentedWindow, KeymapBrowsing):
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectItems)
         self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         header = self.table.horizontalHeader()
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for col in range(1, self.table.columnCount()):
+        for col in range(self.table.columnCount()):
             header.setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
         self.table.cellClicked.connect(self.selection_changed)
         layout.addWidget(self.table, 1)
@@ -82,9 +83,6 @@ class QtKeymapScreen(PresentedWindow, KeymapBrowsing):
             button = QtPushButton(label, self)
             button.clicked.connect(lambda _checked=False, act=act: self.app.run_operation(KeymapSave, act))
             controls.addWidget(button)
-        close = QtPushButton("Close", self)
-        close.clicked.connect(self.accept)
-        controls.addWidget(close)
         layout.addLayout(controls)
         self.status = wrapped_label("", self)
         app.renderer.bind_role_color(self.status, MutedRole)
@@ -92,6 +90,19 @@ class QtKeymapScreen(PresentedWindow, KeymapBrowsing):
 
         self.resize(680, 540)
         self.refresh_rows()
+
+    def _fit_columns(self) -> None:
+        """Keep Action readable on narrow viewports and stretch it to fill wide ones."""
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        self.table.resizeColumnsToContents()
+        total = sum(self.table.columnWidth(c) for c in range(self.table.columnCount()))
+        if total < self.table.viewport().width():
+            header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 (Qt override)
+        super().resizeEvent(event)
+        self._fit_columns()
 
     # The native reads and writes `KeymapBrowsing` asks for.
 
@@ -124,6 +135,7 @@ class QtKeymapScreen(PresentedWindow, KeymapBrowsing):
                 if cell.conflict:
                     item.setForeground(conflict)
                 self.table.setItem(row_index, column_index, item)
+        self._fit_columns()
 
     def show_selection(self, keys: str, summary: str, conflicts: str) -> None:
         self.keys.setText(keys)

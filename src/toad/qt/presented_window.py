@@ -42,7 +42,6 @@ from ui_theme.scheme import (
 )
 
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
-from pyqt_reactive.widgets.fitted_text import WrappedText
 from toad.client.line_blocks import FailureRole
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.lines import QtLineRenderer
@@ -258,16 +257,11 @@ class PresentedWindow(QDialog):
         self,
         title: str,
         *,
-        heading: str | None = None,
         error_renderer: QtLineRenderer | None = None,
     ) -> tuple[QVBoxLayout, QtScrolledPage, QLabel | None]:
-        """Standard scrolled dialog frame: optional bold heading, `QtScrolledPage`, optional error label."""
+        """Standard scrolled dialog frame: `QtScrolledPage` and optional error label."""
         self.setWindowTitle(title)
         layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
-        if heading is not None:
-            title_label = WrappedText(heading)
-            title_label.setStyleSheet("font-weight: bold;")
-            layout.addWidget(title_label)
         scroll = QtScrolledPage(self)
         scroll.column.setSpacing(UiGap.tight)
         layout.addWidget(scroll, 1)
@@ -279,9 +273,9 @@ class PresentedWindow(QDialog):
             layout.addWidget(error)
         return layout, scroll, error
 
-    def build_scrolled_close_page(self, title: str, *, heading: str | None = None) -> QtScrolledPage:
-        """Standard scrolled read-only dialog: optional bold heading, `QtScrolledPage`, Close button."""
-        layout, scroll, _ = self.build_scrolled_page(title, heading=heading)
+    def build_scrolled_close_page(self, title: str) -> QtScrolledPage:
+        """Standard scrolled read-only dialog: `QtScrolledPage` and Close button."""
+        layout, scroll, _ = self.build_scrolled_page(title)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, parent=self)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
