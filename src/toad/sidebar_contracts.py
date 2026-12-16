@@ -4,28 +4,9 @@ from abc import abstractmethod
 from collections.abc import Iterable, Mapping
 from contextlib import AbstractContextManager
 from types import MappingProxyType
-from typing import Protocol
 
-from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel
+from agent_comms.ui_model.sidebar import ChannelRowModel
 from metaclass_registry import AbstractHooksMeta
-
-
-class SidebarModelHolder(Protocol):
-    """Observed sidebar model state read by a channel group."""
-
-    @property
-    def shown(self) -> SidebarModel: ...
-    def current_model(self) -> SidebarModel | None: ...
-
-
-class ChannelSidebar(Protocol):
-    """Sidebar owner exposing model state and resolved per-channel member sort times."""
-
-    model_state: SidebarModelHolder
-
-    def channel_member_times(
-        self, model: SidebarModel, channel: ChannelRowModel
-    ) -> Mapping[str, float]: ...
 
 
 class ExpandableMemberRow:
@@ -59,7 +40,7 @@ class ChannelGroupRows(MemberRows[str]):
     `channel` is the model row the group last presented: an `UnpaintedChannel` until the
     first, in both frontends (Qt's group held `None` there and asked whether it had one)."""
 
-    sidebar: ChannelSidebar
+    sidebar: object
     channel: ChannelRowModel
     _shown_member_times: Mapping[str, float] = MappingProxyType({})
 

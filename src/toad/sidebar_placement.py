@@ -7,23 +7,11 @@ from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from itertools import accumulate
 from operator import attrgetter
-from typing import ClassVar, Literal, Protocol, Self
+from typing import ClassVar, Literal, Self
 
 
 from metaclass_registry.declared_family import DeclaredFamily
 from toad.geometry import Offset, Region, Size, Spacing
-
-
-class _ControlStyles(Protocol):
-    width: int | str
-    height: int | str
-    pointer: str
-
-
-class StyledControl(Protocol):
-    """A Textual toggle or resize handle whose layout styles an edge sizes."""
-
-    styles: _ControlStyles
 
 
 class SidebarEdge(DeclaredFamily, affix="SidebarEdge"):
@@ -105,11 +93,11 @@ class SidebarEdge(DeclaredFamily, affix="SidebarEdge"):
 
     @classmethod
     @abstractmethod
-    def size_toggle(cls, toggle: StyledControl) -> None: ...
+    def size_toggle(cls, toggle) -> None: ...
 
     @classmethod
     @abstractmethod
-    def size_handle(cls, handle: StyledControl) -> None: ...
+    def size_handle(cls, handle) -> None: ...
 
     @classmethod
     @abstractmethod
@@ -226,11 +214,11 @@ class WidthSidebarEdge(SidebarEdge):
         return cls.opposite()
 
     @classmethod
-    def size_toggle(cls, toggle: StyledControl) -> None:
+    def size_toggle(cls, toggle) -> None:
         toggle.styles.width, toggle.styles.height = cls.collapsed_extent, "1fr"
 
     @classmethod
-    def size_handle(cls, handle: StyledControl) -> None:
+    def size_handle(cls, handle) -> None:
         handle.styles.width, handle.styles.height = 1, "1fr"
         handle.styles.pointer = "ew-resize"
 
@@ -319,11 +307,11 @@ class HeightSidebarEdge(SidebarEdge):
         return RightSidebarEdge
 
     @classmethod
-    def size_toggle(cls, toggle: StyledControl) -> None:
+    def size_toggle(cls, toggle) -> None:
         toggle.styles.width, toggle.styles.height = "1fr", cls.collapsed_extent
 
     @classmethod
-    def size_handle(cls, handle: StyledControl) -> None:
+    def size_handle(cls, handle) -> None:
         handle.styles.width, handle.styles.height = "1fr", 1
         handle.styles.pointer = "ns-resize"
 

@@ -4,7 +4,7 @@ from abc import abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from operator import attrgetter
-from typing import ClassVar, Protocol
+from typing import ClassVar
 
 from metaclass_registry import AbstractHooksMeta
 from metaclass_registry.declared_family import DeclaredFamily
@@ -20,19 +20,6 @@ from toad.sidebar_placement import (
     SidebarPlacement,
 )
 from toad.terminal_origin import TerminalLayout, TerminalOrigin
-
-
-class ArrangementStore(Protocol):
-    """Where a terminal's saved sidebar arrangement lives. The one Toad setting owns it on
-    the desktop (SavedSettings over toad.json); a frontend that keeps no settings file holds
-    the arrangement for its own session. SidebarLayout reads and writes only through this, so
-    the move and float policy is the one owner over whichever store a frontend brings."""
-
-    def current_terminals(self) -> tuple[TerminalLayout, ...]:
-        """Every terminal origin's saved arrangement."""
-
-    def store_terminals(self, terminals: tuple[TerminalLayout, ...]) -> None:
-        """Replace the saved arrangements; the store decides whether and when to persist."""
 
 
 class SidebarShift(DeclaredFamily, affix="SidebarShift"):
@@ -167,7 +154,7 @@ class SidebarLayout:
     # A grip or the slider held below this folds the pane when released.
     fold_percent = minimum_percent // 2
 
-    def __init__(self, settings: ArrangementStore, origin: type[TerminalOrigin],
+    def __init__(self, settings, origin: type[TerminalOrigin],
                  alone: Callable[[], bool] = lambda: False) -> None:
         self.settings, self.origin = settings, origin
         # Whether no tab is shown: the application answers it from the selected view (the

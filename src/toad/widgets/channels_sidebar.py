@@ -19,7 +19,7 @@ from toad.client.application_actions import NewSessionAction
 from toad.client.welcome import WelcomeLocation
 from toad.constants import WELCOME
 from toad.format_path import format_path
-from toad.native_style import AutoHeight, MutedStatic, NoWrap, SpacedAbove, StartsHidden
+from toad.native_style import AutoHeight, MutedStatic, NoWrap, SpacedAbove
 from toad.screens.bus_choice import ListsBuses
 from toad.sidebar_placement import ChannelsSidebarPlacement
 from toad.welcome_banner import WelcomeBanner
@@ -178,7 +178,3 @@ class ChannelsSidebar(SideBar, actions=(SoleNewSessionAction, SoleIrcAction)):
             self.banner.play()
         else:
             self.banner.stop_effect()
-
-
-class ChannelsSlot(StartsHidden):
-    """A tab declares where shared navigation belongs; it owns no channel rows."""

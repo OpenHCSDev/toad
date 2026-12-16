@@ -26,6 +26,8 @@ from toad.core import input_events
 from toad.core_event_carrier import CoreEventReceiver
 from toad.native_style import (
     AutoSpaced,
+    AutoWidth,
+    ClickableRow,
     ComposedWhenShown,
     DismissibleOverlay,
     EllipsisLine,
@@ -48,7 +50,8 @@ class ModeSwitcher(
     AutoSpaced,
     DismissibleOverlay,
     CoreEventReceiver,
-    InlineRowAction,
+    AutoWidth,
+    ClickableRow,
     StartsHidden,
     HiddenOverflow,
     PaddedOptionRows,

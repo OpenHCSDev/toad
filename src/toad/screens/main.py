@@ -6,7 +6,6 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
-from typing import Literal
 
 from agent_comms.coordination.errors import DMScopeChanged, Refused
 from agent_comms.execution.acp_extension import CoordinationChangedUpdate
@@ -38,18 +37,16 @@ from toad.command_target_scope import CommandTargetScope
 from toad.core import events as core_events
 from toad.no_worker import UnitFuture
 from toad.session_titles import NamedBoundSources
-from toad.core import input_events, session_requests
+from toad.core import input_events
 from toad.core.events import SessionChangedEvent
 from toad.format_path import format_path
 from toad.launch_binding import AgentBinding, NoAgent
-from toad.navigation_context import NavigationContext
 from toad.navigation_target import ThreadViewNavigation
 from toad.navigation_target import (
     FeedTarget,
-    NavigationTarget,
     SelectTarget,
-    ThreadTarget,
 )
+from toad.project_path_owner import CheckoutRoot
 from toad.screens.mcp_inventory import MCPInventoryScreen
 from toad.screens.session_view import ManagedSessionScreen, SessionBody, SessionContents
 from toad.widgets.future_text import FutureText
@@ -61,12 +58,10 @@ from toad.session_presentation import (
 from toad.client.session_tracker import SessionDetails
 from toad.thread_identity import NoThreadIdentity, ThreadIdentity
 from toad.widget_actions import (
-    CyclesSessions,
     DeclaredWidgetActions,
     HiddenActions,
     NativeMethodKeys,
     SessionNavigationAction,
-    TogglesIrc,
     WidgetAction,
 )
 from toad.widgets.channels_sidebar import ChannelsSidebar
@@ -304,7 +299,7 @@ class GoHomeAction(MainAction):
         await context.app.select_session(context.app.tab_order.home)
 
 
-class MainScreen(ThreadViewNavigation, NamedBoundSources, CommandTargetScope, NativeMethodKeys, HiddenActions, SourcesScope, ManagedSessionScreen[SessionThreadSidebar], actions=(MainAction,), scopes={HiddenActions: (SessionNavigationAction,)}, can_focus=False):
+class MainScreen(ThreadViewNavigation, NamedBoundSources, CommandTargetScope, NativeMethodKeys, HiddenActions, SourcesScope, CheckoutRoot, ManagedSessionScreen[SessionThreadSidebar], actions=(MainAction,), scopes={HiddenActions: (SessionNavigationAction,)}, can_focus=False):
     presentation: OperationalSessionPresentation
 
     @property
