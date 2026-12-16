@@ -67,6 +67,7 @@ from toad.patch import (
     PatchRows,
     PlainLexer,
 )
+from toad.settings_schema import ListChromeSettings
 
 
 @lru_cache(maxsize=128)
@@ -95,10 +96,17 @@ QT_LINK_MARKUP = QtLinkMarkup()
 class QtLineRenderer(LineBlockPainter[str]):
     """Each shared block as a fragment of Qt rich text; Markdown through the shared parser."""
 
-    def __init__(self, scheme: ColourScheme, links: LinkContext, diff: DiffSettings) -> None:
+    def __init__(
+        self,
+        scheme: ColourScheme,
+        links: LinkContext,
+        diff: DiffSettings,
+        list_chrome: ListChromeSettings = ListChromeSettings(),
+    ) -> None:
         self.links = links
+        self.list_chrome = list_chrome
         self.followers: list[Callable[[], None]] = []
-        """What repaints when this renderer's scheme or diff marks change (`follows_theme`)."""
+        """What repaints when this renderer's scheme, diff marks, or list chrome change (`follows_theme`)."""
         # HTML emission only; MessageMarkdownParser owns token parsing and linkify, so
         # skip eager LinkifyIt regex compilation inside this emission-only renderer.
         self.markdown = MarkdownIt("gfm-like", {"breaks": True, "linkify": False, "highlight": self.highlight})
@@ -123,6 +131,14 @@ class QtLineRenderer(LineBlockPainter[str]):
         if scheme == self.scheme and diff == self.diff:
             return
         self._bind_palette(scheme, diff)
+        for repaint in tuple(self.followers):
+            repaint()
+
+    def follow_list_chrome(self, list_chrome: ListChromeSettings) -> None:
+        """Update `ui.list_chrome` settings and repaint every subscribed Qt widget live."""
+        if list_chrome == self.list_chrome:
+            return
+        self.list_chrome = list_chrome
         for repaint in tuple(self.followers):
             repaint()
 
@@ -170,7 +186,7 @@ class QtLineRenderer(LineBlockPainter[str]):
         Constructing it from declarations instead of copying the live renderer keeps
         followers, widgets and Markdown parser state out of the process boundary.
         """
-        bound = type(self)(self.scheme, self.links, self.diff)
+        bound = type(self)(self.scheme, self.links, self.diff, self.list_chrome)
         bound.__dict__.update(fields)
         return bound
 
@@ -180,6 +196,7 @@ class QtLineRenderer(LineBlockPainter[str]):
         recompiling parser state."""
         view = object.__new__(type(self))
         view.links = self.links
+        view.list_chrome = self.list_chrome
         view.followers = []
         view.markdown = self.markdown
         view.scheme = self.scheme
@@ -283,7 +300,7 @@ class QtLineRenderer(LineBlockPainter[str]):
 
     def bind_inline_dock(self, widget: QWidget, object_name: str) -> None:
         """Style an inline composer dock (question prompt, interactive dialog) with the
-        theme's float tone and a crisp 1px top divider."""
+        theme's float tone, crisp 1px top divider, and themed child inputs/buttons."""
         widget.setObjectName(object_name)
         widget.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.themed(
@@ -291,6 +308,15 @@ class QtLineRenderer(LineBlockPainter[str]):
             lambda: widget.setStyleSheet(
                 f"#{object_name} {{ background: {self.theme(FloatToneColour)};"
                 f" border: none; border-top: 1px solid {self.theme(RuleColour)}; }}"
+                f"QLabel, QCheckBox, QRadioButton {{ color: {self.theme(ForegroundColour)};"
+                f" background: transparent; }}"
+                f"QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; }}"
+                f"QPlainTextEdit {{ background: {self.theme(BackgroundColour)};"
+                f" color: {self.theme(ForegroundColour)};"
+                f" border: 1px solid {self.theme(RuleColour)}; border-radius: 4px; padding: 4px 6px; }}"
+                f"QPlainTextEdit:focus {{ border-color: {self.theme(AccentColour)}; }}"
+                + self.line_input_sheet("QLineEdit")
+                + self.button_sheet()
             ),
         )
 
@@ -322,23 +348,25 @@ class QtLineRenderer(LineBlockPainter[str]):
             f"QPushButton:disabled {{ color: {muted}; }}"
         )
 
-    def item_list_sheet(self, selector: str, *, item_padding: str = "4px 8px") -> str:
-        """Unified QSS for themed item lists and trees: dark background, subtle 1px
-        `RuleColour` row dividers, `FloatHoverToneColour` hover/selection, and a 2px
-        `AccentColour` selection rail."""
+    def item_list_sheet(self, selector: str, *, item_padding: str | None = None) -> str:
+        """Unified QSS for themed item lists and trees driven by `ui.list_chrome`."""
+        cfg = self.list_chrome
         bg = self.theme(BackgroundColour)
         fg = self.theme(ForegroundColour)
         hover = self.theme(FloatHoverToneColour)
         rule = self.theme(RuleColour)
-        row_rule = self.theme_rgba(RuleColour, 90)
+        alpha = round(cfg.separator_opacity * 255 / 100)
+        row_rule = self.theme_rgba(RuleColour, alpha)
         accent = self.theme(AccentColour)
+        pad = item_padding if item_padding is not None else f"{cfg.row_padding}px 8px"
+        sep = f" border-bottom: 1px solid {row_rule};" if cfg.row_separators and alpha > 0 else ""
+        rail = f" border-left: 2px solid {accent};" if cfg.selection_rail else ""
         return (
             f"{selector} {{ background: {bg}; color: {fg};"
             f" border: 1px solid {rule}; border-radius: 4px; padding: 0; outline: 0; }}"
-            f"{selector}::item {{ padding: {item_padding}; border-bottom: 1px solid {row_rule}; }}"
+            f"{selector}::item {{ padding: {pad};{sep} }}"
             f"{selector}::item:hover {{ background: {hover}; }}"
-            f"{selector}::item:selected {{ background: {hover}; color: {fg};"
-            f" border-left: 2px solid {accent}; }}"
+            f"{selector}::item:selected {{ background: {hover}; color: {fg};{rail} }}"
         )
 
     def styled(self, text: str, role: type[LineRole]) -> str:
