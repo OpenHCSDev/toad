@@ -10,15 +10,13 @@ from abc import abstractmethod
 from collections.abc import Iterator
 from typing import ClassVar
 
-from toad.sourced_state import ObjectSettingField
 
 from formbridge.forms.declared_fields import DeclaredField, DeclaredViews
 from formbridge.forms.form_following import FollowedFieldView, FollowedValueView, FollowingForm
 from formbridge.forms.parameter_form_service import ParameterFormService
-from formbridge.forms.value_editing import ControlConstruction, LineEditing, SelectEditing, ValueEditing
+from formbridge.forms.value_editing import ValueEditing
 from formbridge.utils.styling_utils import RESET_BUTTON_SYMBOL
 from objectstate import ObjectState
-from python_introspect import resolve_annotated
 from ui_theme.scheme import PrimaryColour, ThemeColour
 
 from toad.forms.flash_surface import TextualFlashSurface
@@ -26,53 +24,10 @@ from toad.forms.flash_surface import TextualFlashSurface
 
 # The editors.
 
-class FieldEditing(ControlConstruction):
-    """An editor bound to one declared field, painted from the field's state.
-
-    A field that holds no value of its own but resolves one (an inherited default) is
-    previewed: the editor shows that value muted and an edit replaces it.
-    """
-
-    @property
-    def previewing(self) -> bool:
-        return self.field.state.parameters[self.field.path.value] is None and self.field.value is not None
-
-    @abstractmethod
-    def paint(self) -> None:
-        """Paint the native control from the field's state, without echoing a change."""
 
 
-class LineFieldEditing(LineEditing, FieldEditing):
-    """One line of text, read as the field's type when the user finishes with it."""
-
-    def current_text(self) -> str:
-        return "" if self.previewing else self.value_text(self.field.value)
-
-    def placeholder_text(self) -> str:
-        return self.value_text(self.field.value) if self.previewing else self.field.placeholder
-
-    def read(self, text: str) -> object:
-        return resolve_annotated(self.field.annotation)(text)  # type: ignore[operator]
-
-    def commit(self, text: str) -> None:
-        """Send the typed text as the field's value; an unchanged text sends nothing."""
-        if text == self.current_text():
-            self.clear_feedback()
-            return
-        try:
-            value = self.read(text)
-        except ValueError as error:
-            self.refuse(error)
-        else:
-            self.send(value)
 
 
-class SelectFieldEditing(SelectEditing, FieldEditing):
-    """One of a list of values; a value not on the list shows as its own text."""
-
-    def shows_choice(self, value: object) -> bool:
-        """Whether the native select shows this value as its chosen option."""
-        return not self.previewing and self.lists(value)
 
 
 # The field views.
@@ -158,20 +113,6 @@ class ValueFields(FollowedValueView, FieldViews):
         return shown
 
 
-class ObjectFieldViews(FieldViews):
-    """Field views bound to a scoped configuration state (`ScopeSettings` or
-    `AgentScopeState`), delegating field construction to the state itself so each state
-    supplies its own `ObjectSettingField` subtype with its own provenance and persistence."""
-
-    field_type = ObjectSettingField
-
-    @classmethod
-    def field_for(cls, state: ObjectState, path) -> DeclaredField:
-        return state.field(path.value)
-
-    @classmethod
-    def admits(cls, field: DeclaredField) -> bool:
-        return super().admits(field) and field.allows_override
 
 
 class ObjectValueFields(ValueFields):

@@ -25,7 +25,7 @@ from support.native import ControlledProvider, native_session
 from support.native_steps import channel_message_feedback, direct_reply_feedback
 from support.textual_steps import request_target_command
 
-from toad.agent import AgentBase
+from toad.acp.session_agent import SessionAgent
 from toad.clipboard_image import save_clipboard_png
 from toad.navigation_preparation import ThreadNavigationRequest
 from toad.widgets.agent_response import AgentResponse
@@ -344,7 +344,7 @@ async def test_a_second_thread_opened_from_the_app_answers_its_first_message(wor
         assert opened != owner_tab and ui.selected_tab == opened
         assert [tab.identity for tab in ui.tabs()] == [owner_tab, opened]
         view = ui.conversation
-        await ui.until(lambda: isinstance(view.agent_binding, AgentBase)
+        await ui.until(lambda: isinstance(view.agent_binding, SessionAgent)
                        and view.agent_binding is not native.agent, seconds=20,
                        why="the second thread's agent")
         await ui.until_agent_ready()

@@ -29,7 +29,6 @@ from textual.widgets._input import InputType
 from ui_theme.scheme import MutedColour
 
 from toad.native_style import VerticalWidgetView
-from toad.form_family import FieldEditing, LineFieldEditing, SelectFieldEditing
 from toad.forms.presentation import (
     FormCheckbox,
     FormInput,
@@ -37,9 +36,13 @@ from toad.forms.presentation import (
 )
 import json
 from agent_comms.nominal.field_codec import FieldCodec
+from formbridge.forms.value_editing import LineEditing
+from python_introspect import resolve_annotated
+from formbridge.forms.value_editing import SelectEditing
+from formbridge.forms.value_editing import ControlConstruction
 
 
-class ValueEditor(FieldEditing, Widget):
+class ValueEditor(ControlConstruction, Widget):
     """A control that shows one field's value and sends the user's edits to the state.
 
     The value lives in the ObjectState: the control is painted from it. Only
@@ -81,6 +84,14 @@ class ValueEditor(FieldEditing, Widget):
     def watch_feedback(self, text: str) -> None:
         self.post_message(self.Feedback(text))
 
+    @property
+    def previewing(self) -> bool:
+        return self.field.state.parameters[self.field.path.value] is None and self.field.value is not None
+
+    @abstractmethod
+    def paint(self) -> None:
+        """Paint the native control from the field's state, without echoing a change."""
+
 
 _NO_CHANGE = object()
 
@@ -114,7 +125,7 @@ class BoolEditor(ChangedValueEditor, FormCheckbox, shows=(bool,)):
             self.value = bool(self.field.value)
 
 
-class LineEditor(LineFieldEditing, ValueEditor, FormInput):
+class LineEditor(LineEditing, ValueEditor, FormInput):
     """One line of text, read as the field's type when the user leaves it or presses enter."""
 
     accepts: ClassVar[InputType]
@@ -145,6 +156,27 @@ class LineEditor(LineFieldEditing, ValueEditor, FormInput):
         self.value = self.current_text()
         self.validate(self.value)
 
+    def current_text(self) -> str:
+        return "" if self.previewing else self.value_text(self.field.value)
+
+    def placeholder_text(self) -> str:
+        return self.value_text(self.field.value) if self.previewing else self.field.placeholder
+
+    def read(self, text: str) -> object:
+        return resolve_annotated(self.field.annotation)(text)  # type: ignore[operator]
+
+    def commit(self, text: str) -> None:
+        """Send the typed text as the field's value; an unchanged text sends nothing."""
+        if text == self.current_text():
+            self.clear_feedback()
+            return
+        try:
+            value = self.read(text)
+        except ValueError as error:
+            self.refuse(error)
+        else:
+            self.send(value)
+
 
 class IntEditor(LineEditor, shows=(int,)):
     accepts = "integer"
@@ -171,7 +203,12 @@ class StructuredEditor(LineEditor, shows=(tuple, list, dict)):
 
 
 
-class SelectEditor(SelectFieldEditing, ChangedValueEditor, WidgetView, NoBlankChoiceSelect[object]):
+class SelectEditor(
+    SelectEditing,
+    ChangedValueEditor,
+    WidgetView,
+    NoBlankChoiceSelect[object],
+):
     """One of a list of values. A value that is not on the list shows as its own text, and
     the drop-down offers that text as a row only while it is the value shown."""
 
@@ -206,6 +243,10 @@ class SelectEditor(SelectFieldEditing, ChangedValueEditor, WidgetView, NoBlankCh
         with self.prevent(Select.Changed):
             self.prompt = self.value_text(value)
             self.value = value if self.shows_choice(value) else Select.NULL
+
+    def shows_choice(self, value: object) -> bool:
+        """Whether the native select shows this value as its chosen option."""
+        return not self.previewing and self.lists(value)
 
 
 class ChoicesEditor(ChoicesEditing, SelectEditor, shows=(AnnotationChoices,)):

@@ -57,12 +57,23 @@ from toad.acp.agent_controller import AgentController
 from toad.acp.client_session import ClientSessionRequest, OwnerRequest
 from toad.acp.comms_updates import PendingThreadRead
 from toad.acp.session_binding import SourceIdentity
-from toad.agent import AgentBase
 from toad.core import events as core_events
+from toad.acp.agent_configuration import AgentConfiguration
+from toad.agent_binding import AgentConnection
+from toad.core.link_context_changed import CoreEventStream
+from toad.client.db import DB
+from toad.agent_presentation import LocalAgentPresentation
+from toad.conversation_turn import NoTurn
+from toad.submission_queue import QueueSource
+from toad.core.events import SessionAgentAttached
+from toad.acp.status import StopReason
+from toad.surface_binding import SurfaceBinding
+from toad.conversation_turn import TurnOwner
+from abc import abstractmethod
 
 
 class SessionAgent(
-    AgentBase,
+    AgentConnection,
     SourceIdentity,
     GoalControlSource[OwnerRequest, GoalAction[GoalDeclaration], Goal, GoalDeclaration],
 ):
@@ -191,6 +202,129 @@ class SessionAgent(
         result = await action.submit_control(self, request, text)
         request.require()
         return result
+
+    def __init__(self, project_root: Path) -> None:
+        self.project_root_path = project_root
+        self.events = CoreEventStream(self)
+        self.presentation = LocalAgentPresentation(self)
+
+        self.configuration = AgentConfiguration(self)
+
+    def attach_view(self, view) -> None:
+
+        self.attach_surface(view.agent_surface(self.events))
+        view.publish_core(SessionAgentAttached())
+
+    def matches_agent(self, agent) -> bool:
+        return self is agent
+
+    def cancel_allowed(self, turn: TurnOwner):
+        return turn.can_cancel
+
+    def matches_session(self, session_id):
+        return self.session_id == session_id
+
+    def borrowed_processes(self):
+        return (self.process,)
+
+    async def reconnect_session(
+        self, source, plan: ExistingSessionLoadPlan
+    ) -> None:
+        await self.session.reconnect(plan)
+
+    async def change_project(self, view, path: Path) -> None:
+        project = await self.update_project(str(path))
+        view.flash_success(f"Project changed to {project}")
+
+    def request_compaction(self, view, instructions) -> None:
+        view.compact_context(instructions)
+
+    def begin_submission(self, owner, submission):
+        return owner.start(submission, self)
+
+    def accepts_failed_input(self, message):
+        if message.publisher is not self or message.event.session_id != self.session_id:
+            return False
+        return (
+            self.queue_attachment.accepts_request(message.event.queue_scope)
+            if message.event.recover_draft
+            else True
+        )
+
+    async def project_changed(self, path: Path) -> None:
+
+        self.project_root_path = path
+        if (session_pk := self.session.pk) is not None:
+            await DB().session_update_project(session_pk, path)
+
+    def status_text(self):
+        """The thread's status line: an agent with no thread shows its context use."""
+        return self.context_measurement.status()
+
+    def refresh_context(self, view) -> None:
+        view.thread_status = self.status_text()
+
+    async def compact_context(self, instructions) -> None:
+        await self.controller.compact_context(instructions)
+
+    async def cancel_turn(self, view) -> None:
+        await view.cancel_bound_turn(self)
+
+    def accepts_message(self, message) -> bool:
+        return message.publisher is self and message.event.session_id == self.session_id
+
+    def refresh_projection(self, view) -> None:
+        view.thread_status = self.status_text()
+        view.turns.bound()
+        view.submissions.publish_pending()
+        view.delivery_observation.invalidate()
+
+    def start_session(self, view) -> None:
+        if self.ready:
+            view.session_ready()
+
+    def start_agent(
+        self, sources: QueueSource, view
+    ) -> None:
+        """A connected agent is not created a second time."""
+
+    def update_view(self, view) -> None:
+        view.apply_bound_agent(self)
+
+    def connected(self, view) -> None:
+        view.agent_connected(self)
+
+    @property
+    def session_disposition(self):
+        return self.session.disposition
+
+    @property
+    def current_turn(self):
+        return NoTurn()
+
+    def attach_surface(self, binding: SurfaceBinding) -> None:
+        binding.close()
+
+    async def retire_surface(self, surface) -> None:
+        await self.stop()
+
+    @abstractmethod
+    async def send_prompt(self, prompt: str) -> type[StopReason]:
+        """Send a prompt; return its stop reason."""
+
+    @property
+    def available_modes(self):
+        return ()
+
+    @property
+    def current_mode(self):
+        return None
+
+    async def set_mode(self, mode_id: str) -> str | None:
+        return "This agent does not support mode selection"
+
+    async def set_model(self, model_id: str) -> str | None:
+        return "This agent does not support model selection"
 
 
 

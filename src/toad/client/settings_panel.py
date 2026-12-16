@@ -45,8 +45,6 @@ from toad.client.agent_settings_state import (
 )
 from toad.client.connection import Observing
 from toad.client.session_tracker import SidebarState
-from toad.client.sidebar_panels import SettingsPanelMeta
-from toad.client.view_settings import ConfigurationEditor
 from toad.setting_declarations import SectionDrawing, SectionPart
 from toad.sourced_state import SourcedState
 
@@ -69,7 +67,7 @@ class SettingsSection:
     parts: tuple[SectionPart, ...]
 
 
-class SettingsPanel(SettingsPanelMeta, SectionDrawing, ConfigurationEditor):
+class SettingsPanel(SectionDrawing):
     """The one Settings page for both frontends, at Global or view scope: scope header, live
     search across every section, collapsible sections with Reset All, and Core's agent settings."""
 
@@ -451,3 +449,7 @@ class SettingsPanel(SettingsPanelMeta, SectionDrawing, ConfigurationEditor):
     @abstractmethod
     def finish(self) -> None:
         """Commit what the user is still typing into the page's forms."""
+
+    panel_spec: ClassVar[PanelSpec] = PanelSpec(title="Settings", flex=True, id="settings")
+
+    panel_identity: ClassVar[object] = "settings"

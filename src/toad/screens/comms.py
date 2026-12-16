@@ -1,6 +1,5 @@
 import asyncio
 from functools import partial
-from typing import Literal
 
 from agent_comms.messaging.historical_wire import AllHistoricalSenders, NamedHistoricalSender
 from agent_comms.projects.checkouts import Checkout
@@ -17,14 +16,11 @@ from textual.worker import WorkerCancelled
 from toad.constants import WELCOME
 from toad.client.conversation_capabilities import ConversationNavigation
 from toad.client.conversation import ConversationKind
-from toad.core import session_requests
 from toad.core.input_events import SelectHistoricalIdentity
 from toad.core_event_carrier import CoreEventMessage
-from toad.navigation_context import NavigationContext
 from toad.navigation_target import ConversationViewNavigation
 from toad.navigation_target import (
     FeedTarget,
-    HistoryTarget,
     NavigationTarget,
     SelectTarget,
 )

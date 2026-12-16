@@ -6,27 +6,22 @@ from abc import abstractmethod
 from collections.abc import Iterator
 
 from formbridge.forms.declared_fields import DeclaredField
-from formbridge.forms.parameter_info_types import DirectDataclassInfo, ParameterInfo
+from formbridge.forms.parameter_info_types import ParameterInfo
 from formbridge.forms.value_editing import ValueEditing
 from objectstate import ObjectState
 from rich.style import Style
 from textual import containers, events, lazy, on
 from textual.app import ComposeResult
 from textual.content import Content
-from textual.css._style_properties import Edges
 from textual.geometry import Spacing
 from textual.layouts.stream import StreamLayout
 from textual.view import (
     AUTO,
-    FocusWithinView,
     WidgetView,
 )
 from ui_theme.scheme import (
-    BackgroundColour,
     ErrorColour,
-    ForegroundColour,
     MutedColour,
-    SecondaryColour,
 )
 
 from toad.form_family import FieldForm, FieldViews, GroupFields, ValueFields
@@ -126,45 +121,20 @@ class ValueView(ValueFields, FieldView, shows=(ParameterInfo,)):
         self.title.update(Content.assemble(self.field.label, (self.changed_mark(changed), "$text-warning")))
 
 
-class GroupView(GroupFields, FocusWithinView, FieldView, shows=(DirectDataclassInfo,)):
-    """A nested dataclass: a heading and the views of its fields."""
 
-    padding = Spacing(0, 1, 0, 1)
 
-    @property
-    def border(self) -> Edges:
-        colours = self.app.colours
-        colour = (colours.colour(SecondaryColour) if self.has_focus_within else
-                  colours.mixed(BackgroundColour, SecondaryColour, 0.3) if colours.scheme.dark else
-                  colours.colour(ForegroundColour).multiply_alpha(0.2))
-        return Edges(*(("tall", colour),) * 4)
+
+class InlineFormView(FieldForm, WidgetView, containers.VerticalScroll):
+    """An intrinsically sized form; its containing panel owns scrolling."""
+
+    height = AUTO
+    overflow_y = "hidden"
 
     field_family = FieldView
 
-    def __init__(self, field: DeclaredField) -> None:
-        super().__init__(field)
-        self.build_parts()
-
-    def compose(self) -> ComposeResult:
-        yield GroupTitle(self.field.label)
-        yield FieldHelp(Content.from_markup(self.field.help))
-        yield from self.parts
-
-
-class FormView(FieldForm, WidgetView, containers.VerticalScroll, can_focus=False):
-    """Every field of the object an ObjectState holds, edited in place.
-
-    The form holds no values. An edit goes to the state; the state says which
-    fields changed and the form repaints those, and marks the ones that differ
-    from what was last saved. Subscription and change algorithms are inherited
-    from FollowingForm; native mounting and painting stay here.
-    """
-
-    field_family = FieldView
     parts: list[FieldView]
+
     DEFAULT_LAYOUT = StreamLayout
-    height = None
-    overflow_y = "scroll"
 
     def __init__(self, state: ObjectState, parts: list[FieldView]) -> None:
         super().__init__()
@@ -187,9 +157,3 @@ class FormView(FieldForm, WidgetView, containers.VerticalScroll, can_focus=False
         ve: ValueEditor = editor  # type: ignore[assignment]
         if ve.is_mounted:
             ve.paint_value()
-
-class InlineFormView(FormView):
-    """An intrinsically sized form; its containing panel owns scrolling."""
-
-    height = AUTO
-    overflow_y = "hidden"

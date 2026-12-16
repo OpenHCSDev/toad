@@ -4,7 +4,7 @@ from agent_comms.planning.goal_history import RecordedGoalHistory
 from textual.app import ComposeResult
 from toad.widgets.acting_button import DismissButton
 from toad.native_style import AutoSpacedBelow, DockedBottom, SpacedAbove, StableVerticalScroll
-from toad.screens.modal import CenteredScreen, ModalPanel, ShadedScreen
+from toad.screens.modal import ModalPanel
 from toad.screens.source_modal import SourceModal
 
 from textual.widgets import Static

@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 import re
-from functools import partial
 from pathlib import Path
 
 from agent_comms.messaging.display_references import (
     CurrentDisplayReferences,
     ReferenceContext,
 )
-from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import ThreadIncarnation
@@ -18,15 +16,11 @@ from metaclass_registry.mro_dispatch import handles
 from textual.app import ComposeResult
 from textual.content import Content
 
-from toad.client.submission import SubmissionStart
 from toad.client.conversation import ConversationKind
 from toad.client.wire_pages import WireSource
-from toad.conversation_submission import AgentInputSubmission, ConversationSubmissions
 from toad.core import events as core_events
-from toad.client.referenced_core import ReferencedCore
 from toad.core.link_context_changed import LinkContextChanged
 from toad.session_scope import SessionScope
-from toad.status_thread import StatusThread
 from toad.submission_queue import NoQueueSource, QueueSource
 from toad.transcript_publication import ViewBinding
 from toad.transcript_scope import NoTranscript

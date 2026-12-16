@@ -9,7 +9,7 @@ from agent_comms.messaging.channel_targets import CommandTarget, ThreadTarget
 from support.journals import assistant_entry, write_journal
 from support.native import MODEL, ControlledProvider, comms_agent, configure_provider
 
-from toad.agent import AgentBase
+from toad.acp.session_agent import SessionAgent
 from toad.launch_binding import AgentAttached
 from toad.target_commands import TargetContext
 from toad.thread_actions import ThreadAction
@@ -40,7 +40,7 @@ async def test_start_attaches_stopped_saved_tab_and_receives_dm(workspace, nativ
                 definition = next(action for action in ctx.available_actions()
                                   if action.declaration is StartCliCommand)
                 ThreadAction.collect(ctx, definition)
-                await ui.until(lambda: isinstance(view.agent_binding, AgentBase)
+                await ui.until(lambda: isinstance(view.agent_binding, SessionAgent)
                                and view.agent_binding.ready, seconds=45,
                                why='Start to attach the saved tab')
                 assert ui.conversation is view

@@ -53,7 +53,7 @@ from textual.worker import Worker
 from textual.widgets import Static
 
 from toad.core.events import SessionSelected
-from toad.native_style import EllipsisLine, NoPadding, PointerCursor, TwoRows
+from toad.native_style import EllipsisLine, NoPadding, PointerCursor
 from toad.no_worker import NoWorker
 from toad.widgets.side_bar import SideBar, SidebarVisibilityObserver
 from toad.client.sidebar_filter import SidebarFilter
@@ -152,7 +152,7 @@ class TitleSegment(HeaderSegment):
 TITLE = TitleSegment()
 
 
-class DetailedRow(DetailedLine, TwoRows, EllipsisLine):
+class DetailedRow(DetailedLine, EllipsisLine):
     """A sidebar row whose second line is its own quieter detail, indented under the title
     (the shared `DetailedLine`, which Qt's `SidebarItem` draws too).
 
@@ -168,6 +168,10 @@ class DetailedRow(DetailedLine, TwoRows, EllipsisLine):
     def with_detail(self, title: Content) -> Content:
         return Content.assemble(title, Content.styled(
             f"\n{self.detail_text(self.detail())}", self.app.colours.style(MutedRole)))
+
+    def apply_native_layout(self) -> None:
+        super().apply_native_layout()
+        self.styles.height = 2
 
 
 class PointerDetailedRow(DetailedRow, NoPadding, PointerCursor):

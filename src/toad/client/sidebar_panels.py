@@ -32,12 +32,6 @@ from toad.core.events import CoordinationObserved, OpenTabsChanged
 from toad.thread_actions import ThreadAction
 
 
-class SettingsPanelMeta:
-    """Identity and layout spec of the Settings sidebar page, declared once so deferred
-    Qt sidebar builders do not import ``agent_settings`` or ``formbridge`` at startup."""
-
-    panel_spec: ClassVar[PanelSpec] = PanelSpec(title="Settings", flex=True, id="settings")
-    panel_identity: ClassVar[object] = "settings"
 
 
 class SidebarPanelPage[Entry]:

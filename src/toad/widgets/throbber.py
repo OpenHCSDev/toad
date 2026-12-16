@@ -9,8 +9,7 @@ from textual.strip import Strip
 from textual.style import Style
 from textual.text_format import TextFormat
 from textual.visual import RenderOptions, Visual
-from ui_theme.effects import ACTIVITY_SWEEP, Ribbon
-from ui_theme.scheme import BackgroundColour
+from ui_theme.effects import Ribbon
 
 from toad.client.prompt_stack import ReadsBusy, SweepEffect
 from toad.frame_presentation import AnimatedContent

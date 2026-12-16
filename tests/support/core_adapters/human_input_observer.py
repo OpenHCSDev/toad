@@ -23,7 +23,7 @@ from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.messaging.retained_task_facts import HumanInputTaskFact
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
 
-from toad.agent import AgentBase
+from toad.acp.session_agent import SessionAgent
 from toad.client.agent_schema import AgentDefinition
 from toad.app import ToadApp
 from toad.client.local_connection import LocalCoreConnection
@@ -190,7 +190,7 @@ async def _open_actual_s2_ingress(owner, subject, output):
             await until(pilot, lambda: app.selected_session is not None)
             await app.selected_session.wait_content_ready()
             view = app.selected_session.conversation
-            await until(pilot, lambda: isinstance(view.agent_binding, AgentBase))
+            await until(pilot, lambda: isinstance(view.agent_binding, SessionAgent))
             phase('actual_original_view_before_acp_attachment_settlement')
             await until(pilot, view.agent_binding.session.settled.is_set)
             assert view.agent_binding.session.connected

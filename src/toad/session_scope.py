@@ -7,15 +7,13 @@ from collections.abc import Awaitable
 from pathlib import Path
 from typing import ClassVar
 
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
 
 from textual.command import Provider
 from textual.dom import DOMNode
 
 from toad.app_node import ToadNode
-from toad.client.session_scope import ProjectSessionOrigin, SessionOrigin
+from toad.client.session_scope import SessionOrigin
 from toad.client.session_scope import SessionScope as SharedSessionScope
-from toad.launch_binding import AgentBinding, AgentOrigin, NoAgent
 from toad.navigation_context import NavigationOwner, NavigationScope, NoNavigationOwner
 from toad.navigation_target import NavigationTarget
 from toad.project_path_owner import ProjectPathOwner

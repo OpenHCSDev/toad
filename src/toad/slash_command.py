@@ -19,17 +19,7 @@ from agent_comms.planning.goal_actions import (
 )
 
 from metaclass_registry.declared_family import DeclaredFamily
-from toad.client.commands import (
-    AgentConversationCommands,
-    CommandContext,
-    CommandRefused,
-    ConversationCommands,
-    LocalCommand,
-    ThreadConversationCommands,
-    ThreadLocalCommand,
-    TranscriptConversationCommands,
-    TranscriptLocalCommand,
-)
+from toad.client.commands import AgentConversationCommands, CommandContext, CommandRefused, ConversationCommands, LocalCommand, ThreadConversationCommands, ThreadLocalCommand, TranscriptLocalCommand
 from toad.client.line_blocks import CommandRole, MutedRole, Span
 from toad.twitter import tweet_intent_url
 
@@ -138,7 +128,7 @@ class TeamCommand(SlashCommand, TranscriptLocalCommand):
             raise CommandRefused("Use /team [teammate].")
         return cls(*names)
 
-    async def apply(self, conversation: TranscriptConversationCommands) -> bool:
+    async def apply(self, conversation: AgentConversationCommands) -> bool:
         conversation.open_team(self.teammate)
         return True
 
@@ -256,7 +246,7 @@ class ModelCommand(NoArgumentsCommand, ThreadLocalCommand):
 class AboutCommand(NoArgumentsCommand, TranscriptLocalCommand, declared_name="toad:about"):
     help = "About Toad"
 
-    async def apply(self, conversation: TranscriptConversationCommands) -> bool:
+    async def apply(self, conversation: AgentConversationCommands) -> bool:
         markdown = conversation.about_markdown()
         await conversation.post_markdown(markdown)
         conversation.app.copy_to_clipboard(markdown)
@@ -277,7 +267,7 @@ class ClearCommand(SlashCommand, TranscriptLocalCommand, declared_name="toad:cle
         except ValueError:
             raise CommandRefused("Unable to clear—a number was expected") from None
 
-    async def apply(self, conversation: TranscriptConversationCommands) -> bool:
+    async def apply(self, conversation: AgentConversationCommands) -> bool:
         await conversation.prune_window(self.line_count, self.line_count)
         return True
 

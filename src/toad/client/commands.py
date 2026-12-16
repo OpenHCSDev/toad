@@ -168,7 +168,7 @@ class OpensStatus:
 class ThreadConversationCommands(ConversationCommands):
     """A conversation bound to one thread runs the commands that act on that thread."""
 
-    local_commands = ThreadLocalCommand
+    local_commands: ClassVar[type[LocalCommand]] = ThreadLocalCommand
 
     def open_status(self) -> None:
         """The status line names the thread's model: a click on it opens the model picker."""
@@ -179,29 +179,9 @@ class ThreadConversationCommands(ConversationCommands):
         """Open this thread's model picker."""
 
 
-class TranscriptConversationCommands(ThreadConversationCommands):
-    """A conversation that draws its own transcript, so it can add notes to it and clear
-    it, and that can open the team view."""
-
-    local_commands = TranscriptLocalCommand
-
-    @abstractmethod
-    def open_team(self, teammate: str) -> None:
-        """Open the live team view, on one teammate when named."""
-
-    @abstractmethod
-    def about_markdown(self) -> str:
-        """The /toad:about report for this installation and its Core."""
-
-    @abstractmethod
-    async def post_markdown(self, markdown: str) -> None:
-        """Add a Markdown note to the conversation."""
-
-    @abstractmethod
-    async def prune_window(self, low_mark: int, high_mark: int) -> None: ...
 
 
-class AgentConversationCommands(TranscriptConversationCommands):
+class AgentConversationCommands(ThreadConversationCommands):
     """A conversation with an agent session behind it, which also runs the commands
     that act on that agent and its session."""
 
@@ -257,6 +237,21 @@ class AgentConversationCommands(TranscriptConversationCommands):
     def default_testimonial_text(self):
         """Build the default testimonial message using the active agent title when present."""
         return f"I'm running {self.agent_title} in the terminal with Toad." if self.agent_title is not None else 'Try Toad, the universal interface for AI in your terminal'
+
+    @abstractmethod
+    def open_team(self, teammate: str) -> None:
+        """Open the live team view, on one teammate when named."""
+
+    @abstractmethod
+    def about_markdown(self) -> str:
+        """The /toad:about report for this installation and its Core."""
+
+    @abstractmethod
+    async def post_markdown(self, markdown: str) -> None:
+        """Add a Markdown note to the conversation."""
+
+    @abstractmethod
+    async def prune_window(self, low_mark: int, high_mark: int) -> None: ...
 
 
 class SharedContextualCommand(ABC):

@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import pickle
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Awaitable, Callable
 from contextvars import Context, ContextVar, copy_context
 from dataclasses import dataclass
 from functools import cached_property
 from hashlib import sha256
 from types import get_original_bases
-from typing import ClassVar, Generic, TypeVar, cast, get_args, get_origin
+from typing import ClassVar, TypeVar, cast, get_args, get_origin
 
 
 from metaclass_registry.declared_family import DeclaredFamily

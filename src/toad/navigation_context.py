@@ -7,7 +7,6 @@ from dataclasses import dataclass, field
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.agent_settings_wire import SettingsScopeContext
 
-from toad.constants import WELCOME
 
 
 @dataclass(frozen=True)
@@ -116,19 +115,3 @@ class NoNavigationOwner(NavigationOwner):
         return None
 
 
-class HomeNavigation(NavigationOwner):
-    """Home (the welcome, while no tab is open) navigates as the reader at home: the
-    welcome's mode, its project and the reader's own thread. Textual's `WelcomeScreen` and
-    Qt's `QtWelcomeOrigin`."""
-
-    @property
-    def navigation_context(self) -> NavigationContext:
-        return NavigationContext(self.app, WELCOME, self.project_path, self.thread_identity.thread_name())
-
-    async def open_sidebar_target(self, target: NavigationDestination) -> None:
-        """Home reads who the reader is, off the loop, before it opens anything
-        (`HomeSessionOrigin.prepare_history_origin`, which every class of this family also
-        inherits: Textual's `WelcomeScreen` wrote this and Qt's origin did not, and read the
-        identity on the GUI thread instead)."""
-        await self.prepare_history_origin()
-        await super().open_sidebar_target(target)

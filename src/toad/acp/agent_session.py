@@ -3,9 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import os
-from collections.abc import Callable
-from dataclasses import dataclass, replace
-from typing import ClassVar
+from dataclasses import replace
 
 from acp import schema
 from acp.exceptions import RequestError
@@ -19,7 +17,6 @@ from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, NoAcpSessi
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_presentation import (
     EnsuringSessionLoadPlan,
-    ExistingSessionLoadPlan,
     FailedSessionLoadPlan,
     SessionLoadPlan,
 )
@@ -29,14 +26,10 @@ from toad import constants
 from toad.acp.client_session import ClientSessionRequest
 from toad.client.session_disposition import (
     ActiveSessionDisposition,
-    ClosedSessionDisposition,
     FailedSessionDisposition,
     HistoryOnlySessionDisposition,
     RefusedSessionDisposition,
     SessionDisposition,
-    UnavailableSessionDisposition,
-    UnheldSessionDisposition,
-    UnopenedSessionDisposition,
 )
 from toad.core import events as core_events
 from toad.core.events import (

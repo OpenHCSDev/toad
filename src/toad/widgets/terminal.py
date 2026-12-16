@@ -1,6 +1,5 @@
 from toad.terminal_execution import ExecutionPresenter, ResizableTerminal
 from toad.block_navigation import ConversationBlock
-from toad.native_style import NoScrollbars
 from toad.widgets.terminal_projection import TerminalStateProjection
 from dataclasses import dataclass
 
@@ -31,7 +30,15 @@ from live_surfaces.terminal import ansi
 ESCAPE_TAP_DURATION = 400 / 1000
 
 
-class Terminal(ExecutionPresenter, ResizableTerminal, NoScrollbars, NativeTextKeys, ConversationBlock, TerminalStateProjection, ScrollView, can_focus=True):
+class Terminal(
+    ExecutionPresenter,
+    ResizableTerminal,
+    NativeTextKeys,
+    ConversationBlock,
+    TerminalStateProjection,
+    ScrollView,
+    can_focus=True,
+):
     BINDING_GROUP_TITLE = "Terminal"
     HELP = """\
 ## Terminal
@@ -445,6 +452,10 @@ Tap escape *twice* to exit.
     async def write_process_stdin(self, input: str) -> None:
         if self._write_to_stdin is not None:
             await self._write_to_stdin(input)
+
+    def apply_native_layout(self) -> None:
+        super().apply_native_layout()
+        self.styles.scrollbar_size_vertical = self.styles.scrollbar_size_horizontal = 0
 
 
 class ExecutionTerminal(Terminal):

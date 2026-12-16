@@ -33,9 +33,7 @@ from metaclass_registry.mro_dispatch import handles
 from ui_theme.effects import ACTIVITY_SWEEP, Ribbon
 from ui_theme.scheme import (
     BackgroundColour,
-    ForegroundColour,
     MutedColour,
-    PromptToneColour,
     SidebarToneColour,
     ThemeColour,
 )

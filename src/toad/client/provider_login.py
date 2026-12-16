@@ -70,20 +70,6 @@ class ProviderLoginPresentation:
                 await execution.close()
 
 
-class ProviderLoginHost:
-    """Local Core runs login locally; a remote connection overrides the hosting choice."""
-
-    async def connect_provider(
-        self,
-        presentation: ProviderLoginPresentation,
-        *,
-        provider: str = "",
-        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
-        action: str = "login",
-    ) -> int:
-        return await presentation.run_provider_login(
-            provider=provider, account=account, action=action,
-        )
 
 
 class ProviderLoginTerminalView(TerminalPanelView):

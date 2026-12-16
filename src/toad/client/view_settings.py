@@ -26,6 +26,7 @@ from toad.command_catalog import CommandCatalog
 from toad.setting_declarations import Effect
 from toad.sourced_state import ScopeLayerListener, SourcedState
 from toad.thread_sidebar_declarations import CommsSidebarPanel
+from toad.client.settings_panel import SettingsPanel
 
 
 class SettingsReading:
@@ -48,16 +49,6 @@ class SettingsReading:
         return self.configuration_state.fields
 
 
-class ConfigurationEditor:
-    """A retained editor follows its view's read-graph lifetime."""
-
-    @abstractmethod
-    def prepare_configuration_rebind(self) -> None:
-        """Flush editing before the old graph is released."""
-
-    @abstractmethod
-    def configuration_rebound(self) -> None:
-        """Rebuild from the view's new graph after its identity or parent changes."""
 
 
 class ViewSettingsOwner(SessionScope, ScopeLayerListener):
@@ -159,7 +150,7 @@ class ViewSettingsOwner(SessionScope, ScopeLayerListener):
             self.apply_settings_changes(set(self.read_configuration_state.parameters))
 
     @cached_property
-    def configuration_editors(self) -> WeakSet[ConfigurationEditor]:
+    def configuration_editors(self) -> WeakSet[SettingsPanel]:
         """The view does not retain closed editor widgets."""
         return WeakSet()
 

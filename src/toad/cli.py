@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
-import shlex
 import sys
 import time
 
@@ -16,7 +15,6 @@ import __main__
 from toad import about, get_version
 from toad.client.agent_schema import AgentDefinition
 from toad.app import ToadApp
-from toad.application_lifetime import TerminalApplicationLifetime
 from toad.client.connection import CoreConnection
 from toad.client.local_connection import ClientLaunch
 from toad.launch_binding import AgentAttached, AgentBinding, LaunchAgentRefused

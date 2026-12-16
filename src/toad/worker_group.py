@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 
-from formbridge.operations import ExclusiveKind, OperationKind
+from formbridge.operations import OperationKind
 from textual import work
 from textual.dom import DOMNode
 from textual.worker import Worker, WorkType

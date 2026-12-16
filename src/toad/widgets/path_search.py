@@ -20,7 +20,7 @@ from textual.app import ComposeResult
 
 from textual.navigation import MovesCursor
 from toad.core.link_context_changed import LinkContextChanged
-from toad.widget_actions import ForwardsCursor, WidgetAction, HiddenActions, DismissAction, SubmitAction
+from toad.widget_actions import WidgetAction, HiddenActions, DismissAction, SubmitAction
 from textual import work
 from textual import getters
 from textual import containers
@@ -35,7 +35,6 @@ from textual.css.styles import Styles
 from textual._paint_state import PaintState
 from textual.strip import Strip
 from textual.style import Style
-from textual import widgets
 from textual.text_format import TextFormat, TextFormatSnapshot
 from textual.visual import RenderOptions
 from textual.widgets import OptionList, Input, DirectoryTree
@@ -52,7 +51,7 @@ from toad.client.project_paths import ProjectPathSearch
 from toad.messages import Dismiss, InsertPath, PromptSuggestion
 from ui_theme.scheme import ForegroundColour
 
-from toad.native_style import PaddedMutedStatic, SideMargin, SidePadding
+from toad.native_style import PaddedMutedStatic, SideMargin
 from toad.widgets.project_directory_tree import ProjectDirectoryTree
 from toad.widgets.prompt_popup import (
     AlwaysOpenPromptPopup,

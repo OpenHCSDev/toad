@@ -14,15 +14,11 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import ClassVar
 
-from ui_theme.effects import TAB_WIPE, Band, Effect
+from ui_theme.effects import Band, Effect
 
 from toad.motion import NAME_WAVE, TAB_MARQUEE, CirculatingBand, MarqueeSweep
 
 
-class PaintedRowTone:
-    """Nominal carrier for a sidebar row's cached alternating background RGBA."""
-
-    _painted_rgba: int = 0
 
 
 class BandCells:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
-from textual import containers, events
+from textual import events
 from textual.app import ComposeResult
 from textual.css.native import Keyword, NativeDeclaration, Variable
 from textual.css.styles import Styles

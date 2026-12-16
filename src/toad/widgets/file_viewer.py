@@ -16,7 +16,6 @@ from textual.widgets import Static
 from toad.file_kind import FileKind, ImageFileKind, MarkdownFileKind
 from toad.widgets.line_markdown import LineMarkdown
 from toad.widgets.process_text_area import ProcessTextArea
-from toad.widgets.worker_static import WorkerStatic
 
 
 class FileViewer(DeclaredViews):

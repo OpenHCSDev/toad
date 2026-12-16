@@ -3,7 +3,6 @@ from typing import Iterable, Self
 
 from textual import on
 from textual.app import ComposeResult
-from toad.widget_actions import ForwardsCursor
 
 from textual import getters
 from textual.message import Message

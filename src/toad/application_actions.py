@@ -9,17 +9,13 @@ from toad.settings_schema import SETTINGS
 from formbridge.key_declarations import TextEntryMode
 
 from functools import partial
-from collections.abc import Iterator
-from typing import Self
 from textual.command import DiscoveryHit, Hit, Hits, Provider
-from agent_comms.nominal.field_codec import FieldCodec
 from toad.client.application_actions import (
     WorkspaceKeyAction,
     ReplacesFrameworkAction,
     SystemApplicationAction,
     ViewMenuAction,
 )
-from toad.widgets.comms_transfer import Transfer
 from toad.client.command_palette import (
     CommandPaletteState,
     CommandPaletteView,

@@ -12,17 +12,13 @@ from ui_theme.scheme import ForegroundColour
 
 from abc import abstractmethod
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
 from functools import partial
-from typing import ClassVar
 
-from toad.client.sort_control import ChannelListOrder, ChannelSortForm, CommsSortWrite, SortControlBase, ThreadSortForm
+from toad.client.sort_control import ChannelListOrder, ChannelSortForm, CommsSortWrite, SortControlBase
 from textual.geometry import Region
 from textual.widget import Widget
-from textual.widgets import Static
 
 from toad.widgets.comms_menu import ContextMenu
-from formbridge.forms.declared_fields import FieldPath
 from textual.events import Mount
 from textual import on
 

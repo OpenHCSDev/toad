@@ -5,8 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from textual.document._document import DocumentBase
 from textual.document._wrapped_document import WrappedDocument
-from textual.selection import Selection
-from textual.style import Style
 
 from toad.render_backend import ReusableRenderTask
 
@@ -17,9 +15,7 @@ from toad.rich_preparation import (
 )
 
 from toad.work_preparation import (
-    PreparationRuntime,
     RetainedBytesStorage,
-    WorkKey,
 )
 from ui_theme.effects import PlayedText
 from ui_theme.scheme import ColourScheme
