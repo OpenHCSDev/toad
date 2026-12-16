@@ -47,6 +47,7 @@ class QtProjectPanel(ThreadSidebarPanelBody, ProjectView, QWidget):
         self._model = QFileSystemModel(self)
         self._model.setRootPath(str(self._root))
         self._tree = QTreeView(self)
+        self._tree.setObjectName("toad-project-tree")
         self._tree.setModel(self._model)
         self._tree.setRootIndex(self._model.index(str(self._root)))
         self._tree.setHeaderHidden(True)
@@ -59,6 +60,11 @@ class QtProjectPanel(ThreadSidebarPanelBody, ProjectView, QWidget):
             self._tree.hideColumn(column)
         outer = vbox(self)
         outer.addWidget(self._tree, 1)
+        if app is not None:
+            app.renderer.themed(
+                self,
+                lambda: self.setStyleSheet(app.renderer.item_list_sheet("#toad-project-tree", item_padding="2px 6px")),
+            )
         self._ready = asyncio.Event()
         # QFileSystemModel loads the root directory asynchronously; mark ready
         # on its directoryLoaded(rootPath) signal so restores wait for the

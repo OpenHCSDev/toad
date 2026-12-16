@@ -23,7 +23,16 @@ from rich.style import Style
 from rich.syntax import ANSI_DARK, ANSI_LIGHT
 from toad.client.rich_text_body import RichTextBody, palette_colour
 from ui_theme.colour import require_terminal_palette
-from ui_theme.scheme import ColourScheme, FloatToneColour, RuleColour, ThemeColour
+from ui_theme.scheme import (
+    AccentColour,
+    BackgroundColour,
+    ColourScheme,
+    FloatHoverToneColour,
+    FloatToneColour,
+    ForegroundColour,
+    RuleColour,
+    ThemeColour,
+)
 
 from toad.client.line_blocks import (
     Body,
@@ -282,6 +291,25 @@ class QtLineRenderer(LineBlockPainter[str]):
                 f"#{object_name} {{ background: {self.theme(FloatToneColour)};"
                 f" border: none; border-top: 1px solid {self.theme(RuleColour)}; }}"
             ),
+        )
+
+    def item_list_sheet(self, selector: str, *, item_padding: str = "4px 8px") -> str:
+        """Unified QSS for themed item lists and trees: dark background, subtle 1px
+        `RuleColour` row dividers, `FloatHoverToneColour` hover/selection, and a 2px
+        `AccentColour` selection rail."""
+        bg = self.theme(BackgroundColour)
+        fg = self.theme(ForegroundColour)
+        hover = self.theme(FloatHoverToneColour)
+        rule = self.theme(RuleColour)
+        row_rule = self.theme_rgba(RuleColour, 90)
+        accent = self.theme(AccentColour)
+        return (
+            f"{selector} {{ background: {bg}; color: {fg};"
+            f" border: 1px solid {rule}; border-radius: 4px; padding: 0; outline: 0; }}"
+            f"{selector}::item {{ padding: {item_padding}; border-bottom: 1px solid {row_rule}; }}"
+            f"{selector}::item:hover {{ background: {hover}; }}"
+            f"{selector}::item:selected {{ background: {hover}; color: {fg};"
+            f" border-left: 2px solid {accent}; }}"
         )
 
     def styled(self, text: str, role: type[LineRole]) -> str:
