@@ -29,11 +29,8 @@ from PySide6.QtWidgets import (
 )
 from ui_theme.scheme import (
     AccentColour,
-    BackgroundColour,
     ErrorColour,
-    ForegroundColour,
     MutedColour,
-    RuleColour,
     SuccessColour,
 )
 
@@ -41,7 +38,7 @@ from toad.client.changes_panel import ChangesPanelView
 from toad.qt.metrics import UiGap
 from toad.qt.placement import DeferredSidebarPanel
 from toad.thread_sidebar_declarations import ChangesSidebarPanel
-from toad.qt.qt_types import QtThreadSidebarPanelBody, hbox, vbox
+from toad.qt.qt_types import QtThreadSidebarPanelBody, hbox, populate_list_widget, vbox
 
 
 class _UnifiedDiffHighlighter(QSyntaxHighlighter):
@@ -175,21 +172,16 @@ class QtChangesPanel(ChangesPanelView, QtThreadSidebarPanelBody):
         app.renderer.themed(self, self._paint_theme)
 
     def _paint_theme(self) -> None:
-        r = self._app.renderer
-        fg = r.theme(ForegroundColour)
-        muted = r.theme(MutedColour)
-        bg = r.theme(BackgroundColour)
-        rule = r.theme(RuleColour)
-        accent = r.theme(AccentColour)
         self.setStyleSheet(
-            f"#toad-changes-header {{ color: {fg}; font-weight: bold; }}"
-            f"#toad-changes-status {{ color: {muted}; }}"
-            + r.item_list_sheet("#toad-changes-files", item_padding="3px 6px")
-            + f"#toad-changes-diff {{ background: {bg}; color: {fg};"
-            f" border: 1px solid {rule}; border-radius: 4px; outline: 0; }}"
-            + r.line_input_sheet("#toad-changes-commit")
-            + r.button_sheet()
-            + f"QPushButton:checked {{ border-color: {accent}; color: {accent}; }}"
+            self._app.renderer.sidebar_panel_sheet(
+                header_selector="#toad-changes-header",
+                status_selector="#toad-changes-status",
+                list_selector="#toad-changes-files",
+                list_padding="3px 6px",
+                text_selector="#toad-changes-diff",
+                input_selector="#toad-changes-commit",
+                checkable_buttons=True,
+            )
         )
         self._highlighter.apply_theme()
 
@@ -306,16 +298,13 @@ class QtChangesPanel(ChangesPanelView, QtThreadSidebarPanelBody):
             latest = changes.snapshots[0]
             self.restore_button.setToolTip(f"Restore snapshot {latest.commit}: {latest.label}")
         self.remove_wt_button.setVisible(changes.is_worktree)
-        self.file_list.blockSignals(True)
-        try:
-            self.file_list.clear()
-            for path, label in file_rows:
-                item = QListWidgetItem(label)
-                item.setData(self._FILE_ROLE, path)
-                self.file_list.addItem(item)
-            self.file_list.setCurrentRow(selected_row)
-        finally:
-            self.file_list.blockSignals(False)
+        populate_list_widget(
+            self.file_list,
+            ((label, path, "") for path, label in file_rows),
+            role=int(self._FILE_ROLE),
+            selected_row=selected_row,
+            block_signals=True,
+        )
         self.diff_view.setPlainText(diff_text)
 
     def present_changes_error(self, message: str) -> None:

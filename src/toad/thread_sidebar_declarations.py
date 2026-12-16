@@ -125,6 +125,9 @@ class ThreadSidebarPanelBody(BindsConversationView):
     def present(self) -> None:
         """Refresh this panel's visible contents when the sidebar presents."""
 
+    def _paint_theme(self) -> None:
+        """Apply the active theme stylesheet to this sidebar panel."""
+
     def retire(self) -> None:
         """Stop live animations or timers owned by this panel before window teardown."""
 

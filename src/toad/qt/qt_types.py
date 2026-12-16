@@ -2,16 +2,50 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
 from PySide6.QtCore import QObject, QRect, QRectF, QTimer, Qt
 from PySide6.QtGui import QBrush, QColor, QImage, QPainter, QPen
-from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget, QLabel
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QListWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
 from toad.thread_sidebar_declarations import ThreadSidebarPanelBody
 
 
 class QtThreadSidebarPanelBody(ThreadSidebarPanelBody, QWidget):
     """Composes ThreadSidebarPanelBody, QWidget."""
+
+
+def populate_list_widget(
+    widget: QListWidget,
+    rows: Iterable[tuple[str, object, str]],
+    *,
+    role: int = int(Qt.ItemDataRole.UserRole),
+    selected_row: int = 0,
+    block_signals: bool = False,
+) -> None:
+    """Replace ``widget``'s rows from ``(label, data, tooltip)`` tuples and select ``selected_row``."""
+    if block_signals:
+        widget.blockSignals(True)
+    try:
+        widget.clear()
+        for label, data, tooltip in rows:
+            item = QListWidgetItem(label)
+            item.setData(role, data)
+            if tooltip:
+                item.setToolTip(tooltip)
+            widget.addItem(item)
+        if widget.count():
+            widget.setCurrentRow(min(max(selected_row, 0), widget.count() - 1))
+    finally:
+        if block_signals:
+            widget.blockSignals(False)
 
 
 def as_qwidget(value: object) -> QWidget | None:

@@ -302,14 +302,14 @@ class QtSidebarShell(ScaledThemeSurface, QWidget):
         self.body.paint_theme(renderer, scale=scale)
 
 
-class QtPanelEntries(PanelEntries["QtPanelEntry"]):
-    """Qt sidebar entries carry their declared `PanelSpec` on `.spec`."""
+class QtPanelEntries(ScaledThemeSurface, PanelEntries["QtPanelEntry"]):
+    """Qt sidebar entries carry their declared `PanelSpec` on `.spec` and paint themed."""
 
     def entry_panel(self, entry: QtPanelEntry) -> PanelSpec:
         return entry.spec
 
 
-class QtSidebarPanels(ScaledThemeSurface, QtPanelEntries, SidebarPanelColumn["QtPanelEntry"], QScrollArea, metaclass=PyQtWidgetMeta):
+class QtSidebarPanels(QtPanelEntries, SidebarPanelColumn["QtPanelEntry"], QScrollArea, metaclass=PyQtWidgetMeta):
     """A scrolling column of collapsible panels, as Textual's `SidebarViewport` of
     `SideBarCollapsible`s, composed by the shared `SidebarPanelColumn`; each panel's open
     state is the sidebar's `SidebarState`."""
@@ -420,7 +420,7 @@ class QtPanelPage(SidebarPanelPage[QtPanelEntry], QWidget, metaclass=PyQtWidgetM
         self.column.setSpacing(0)
 
 
-class QtPanelMenu(ScaledThemeSurface, QtPanelEntries, PanelMenuModel[QtPanelEntry, QtPanelPage], QWidget, metaclass=PyQtWidgetMeta):
+class QtPanelMenu(QtPanelEntries, PanelMenuModel[QtPanelEntry, QtPanelPage], QWidget, metaclass=PyQtWidgetMeta):
     """The thread sidebar's panels, one shown at a time and picked from a compact list, as
     Textual's `PanelMenu`: the entries are the viewed object's, the pick opens on the entry
     the sidebar's `SidebarState` remembers, and each page holds its controls over its panel."""

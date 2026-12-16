@@ -36,6 +36,7 @@ class QtPendingIndicator(QtShowsPendingWidget):
     def __init__(self, renderer: QtLineRenderer, clock: AnimationClock,
                  parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self._renderer = renderer
         self.setWindowFlags(Qt.WindowType.Widget)
         self.setObjectName("pending")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
@@ -48,7 +49,12 @@ class QtPendingIndicator(QtShowsPendingWidget):
         self.sweep = ActivitySweep(renderer, clock)
         self.sweep.setParent(self)
         layout.addWidget(self.sweep)
+        renderer.themed(self, self._paint_theme)
         self.hide()
+
+    def _paint_theme(self) -> None:
+        float_bg = self._renderer.theme(FloatSurfaceTones.background_tone)
+        self._renderer.apply_sheet(self, self._renderer.pending_card_sheet(float_bg))
 
     def show_pending(self, work: type[PendingWork]) -> None:
         self.waiting.append(work)
@@ -125,15 +131,11 @@ class QtFloatLayer(QtShowsPendingWidget):
         layout.addLayout(self.notices)
         self.pending = QtPendingIndicator(renderer, clock, self)
         layout.addWidget(self.pending)
-        self.follow_scheme(scheme)
-        renderer.follows_theme(self, lambda: self.follow_scheme(self.scheme))
         self.hide()
 
     def follow_scheme(self, scheme: ColorScheme) -> None:
-        """Draw what floats in `scheme` and `ui.overlays` from now on."""
+        """Draw future notices in `scheme`."""
         self.scheme = scheme
-        float_bg = self.renderer.theme(FloatSurfaceTones.background_tone)
-        self.pending.setStyleSheet(self.renderer.pending_card_sheet(float_bg))
 
     def _notice_cards(self) -> list[QtNoticeCard]:
         """Direct child notice cards in insertion order, without touching ``QLayout.itemAt``
