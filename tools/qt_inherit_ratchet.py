@@ -183,6 +183,7 @@ QT_ONLY = {
     'toad.qt.sidebar_panel.QtSidebarShell': "QWidget QVBoxLayout stacking QtSidebarSearch above a sidebar body widget; Textual composes the same shell in SideBar._compose_shell",
     'toad.qt.row_tiles.DirectPaintClip': "Qt QRegion clip-rect family for HistoryRowDelegate._paint_document_direct; Textual renders cell strips",
     'toad.qt.row_tiles.AbsentDirectPaintClip': "absent member of DirectPaintClip (unclipped direct row paint)",
+    'toad.qt.side_bar.QtStoredSidebarWidget': "Qt QWidget base holding _layout: SidebarLayout for QtSideBar and QtWorkspaceChrome; Textual's SideBar reads layout from its screen",
     'toad.qt.row_tiles.HeldDirectPaintClip': "held member of DirectPaintClip carrying Qt QRegion",
     'toad.qt.comms_server_browser.CommsServerBrowserWidget': "pyqt_reactive.ZMQServerBrowserWidgetABC live tree widget for desktop CommsZMQServer inspection; Textual has no live ZMQ server browser widget",
     'toad.qt.comms_server_browser.QtCommsServerWindow': "PresentedWindow QDialog hosting CommsServerBrowserWidget; Textual has no ZMQ server browser dialog",

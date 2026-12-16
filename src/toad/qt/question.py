@@ -17,8 +17,8 @@ from __future__ import annotations
 from functools import partial
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QShortcut
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QWidget
+from PySide6.QtGui import QResizeEvent, QShortcut
+from PySide6.QtWidgets import QBoxLayout, QFrame, QPushButton, QSizePolicy, QWidget
 
 from toad.answer import Answer, Ask
 from toad.client.input_attention import InputAttention
@@ -47,12 +47,13 @@ class QtQuestion(ChoiceQuestion, QFrame, DismissibleContract):
         # the first-paint flush of the conversation view (same shape as PR #1885).
         self._title = wrapped_label(parent=self)
         self._title.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        self._options_row = QHBoxLayout()
+        self._options_row = QBoxLayout(QBoxLayout.Direction.LeftToRight)
         self._options_row.setContentsMargins(0, UiGap.tight, 0, 0)
         self._options_row.setSpacing(UiGap.normal)
         column = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.tight)
         column.addWidget(self._title)
         column.addLayout(self._options_row)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         app.renderer.bind_inline_dock(self, "toad-inline-question")
         self._buttons: list[QPushButton] = []
         self._shortcuts: list[QShortcut] = []
@@ -96,6 +97,7 @@ class QtQuestion(ChoiceQuestion, QFrame, DismissibleContract):
             self._buttons.append(button)
             self._options_row.addWidget(button)
         self._options_row.addStretch(1)
+        self._relayout_options()
         # Declared-key family: every SelectKindAction member (AllowOnceAction / AllowAlwaysAction
         # / RejectOnceAction / RejectAlwaysAction) binds its own TextEntryMode keys; `available`
         # silently skips the kinds this Ask doesn't offer. Same source of truth as Textual.
@@ -123,6 +125,23 @@ class QtQuestion(ChoiceQuestion, QFrame, DismissibleContract):
         """A cross-toolkit consumer can dismiss the question panel the same way as any other
         DismissibleContract — retracting the Ask and tucking the panel away."""
         self.retract()
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._relayout_options()
+
+    def _relayout_options(self) -> None:
+        if not self._buttons:
+            return
+        avail = max(0, self.width() - 2 * UiGap.frame)
+        needed = sum(button.sizeHint().width() for button in self._buttons) + UiGap.normal * max(
+            0, len(self._buttons) - 1
+        )
+        stacked = avail > 0 and needed > avail
+        direction = QBoxLayout.Direction.TopToBottom if stacked else QBoxLayout.Direction.LeftToRight
+        if self._options_row.direction() != direction:
+            self._options_row.setDirection(direction)
+            self._options_row.setStretch(len(self._buttons), 0 if stacked else 1)
 
     def _clear_options(self) -> None:
         delete_layout_widgets(self._options_row)
