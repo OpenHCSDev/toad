@@ -28,14 +28,12 @@ from toad.client.name_wave import (
 from toad.motion import (
     TAB_CLOSE,
     TAB_OPEN,
-    CirculatingBand,
     TitleScroll,
 )
 from toad.qt.hints import QtCallbackHintTarget, QtContextMenuHintSource
 from toad.settings_schema import TabBarSettings
 from toad.qt.name_wave_delegate import QtWaveBandCache
 from toad.qt.widget_animation import WidgetAnimation, WidgetTransition
-from abc import ABC
 from typing import ClassVar
 from ui_theme.effects import TAB_WIPE
 

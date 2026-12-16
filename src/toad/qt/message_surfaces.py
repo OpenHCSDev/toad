@@ -8,7 +8,6 @@ from agent_comms.ui_model.surface_providers.run_output import RunOutputProvider
 from agent_comms.ui_model.surface_providers.team_board import TeamBoardProvider
 from agent_comms.ui_model.team_board_surface import TeamBoardCutSurface
 from metaclass_registry.mro_dispatch import handles
-from PySide6.QtGui import QFontMetrics
 from rich.style import Style
 from ui_theme.scheme import BackgroundColour
 
@@ -49,7 +48,7 @@ class QtMessageDocument(QtSurfaceDocument, MroProjection[QtSurfaceObject]):
 
     @property
     def surface_width(self) -> int:
-        metrics = QFontMetrics(self.defaultFont(), self.documentLayout().paintDevice())
+        metrics = self.font_metrics()
         return max(1, int((self.textWidth() - 2 * self.documentMargin()) /
                           max(1, metrics.horizontalAdvance("0"))))
 

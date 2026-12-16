@@ -95,9 +95,8 @@ from toad.client.bus_connect import BusConnectDecision
 from toad.client.bus_selection import BusChoice, BusListing, TailnetAnswer
 from toad.submission_queue import NoQueueSource, QueueSource
 from toad.client.connection import CoreConnection, Observing
-from toad.client.commands import CommandRefused
 from toad.client.transfers import CapturedSource, TransferHost
-from toad.client.host import BusOnAnotherRuntime, CommsHost, OperationKind, Severity
+from toad.client.host import BusOnAnotherRuntime, OperationKind, Severity
 from toad.client.pending import PendingWork
 from toad.client.conversation import ConversationKind
 from toad.client.conversation_capabilities import ConversationSource
@@ -129,7 +128,7 @@ from toad.qt.composer_strip import PeerThreadStrip
 from toad.qt.command_form import WindowCommandOrigin
 from toad.qt.command_palette import QtCommandPaletteDialog
 from toad.qt.composer import ChannelComposer, Composer, MessageComposer
-from toad.qt.conversation import QtConversation, QtNavigationConversation
+from toad.qt.conversation import QtNavigationConversation
 from toad.qt.message_search import QtMessageSearchDialog
 from toad.qt.settings_window import QtGlobalSettingsWindow
 from toad.qt.transcript_fragments import QtWireFragment

@@ -28,7 +28,6 @@ from agent_comms.registry.thread_presentation import NoThreadPresentation, Threa
 from agent_comms.transport.runtime_requests import CancelRuntimeRequest
 from agent_comms.transport.tools.sidebar import CommsOwnerRequestTool
 from agent_comms.ui_model.message_category import all_categories
-from metaclass_registry.mro_dispatch import MroDispatch
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer
 from PySide6.QtWidgets import QBoxLayout, QWidget
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
@@ -71,13 +70,13 @@ from toad.client.view_layout import Column, LayoutFollower
 from toad.qt.overlay_scrollbar import OverlayScrollBar
 from toad.qt.view_settings import capability_widgets
 from toad.sourced_state import SourcedState
-from toad.status_thread import StatusThread, WorkingStatusOwner
+from toad.status_thread import WorkingStatusOwner
 from toad.transcript_publication import TranscriptPresentation
 from toad.turn_presentation import TurnPresentation
 from toad.live_output import LiveOutput
 from toad.view_actions import ViewAction
 from toad.client import platform as toad_platform
-from toad.transcript_scope import TranscriptScope, TranscriptView
+from toad.transcript_scope import TranscriptView
 from toad.qt.workspace_frame import QtWorkspaceHosted
 
 

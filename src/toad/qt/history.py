@@ -38,7 +38,6 @@ from PySide6.QtWidgets import QApplication, QScroller, QScrollerProperties, QWid
 from toad.client.fragment_parts import FragmentCollapse, Shown
 from toad.client.paging_window import (
     PagingWindow,
-    ReaderPlacement,
 )
 from toad.client.presentation_budget import PresentationBudget
 from toad.client.reader_travel import (
@@ -86,7 +85,6 @@ from toad.client.reader_position import (
     TailPosition,
     UnloadedFragment,
 )
-from toad.history_jump import FollowsTail, PagedReader
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from toad.message_rows import Speaker
 from toad.qt.live_turn import LiveTurnHistoryHost, QtLiveBlock

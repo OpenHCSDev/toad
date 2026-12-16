@@ -22,7 +22,6 @@ from agent_comms.ui_model.goal import GoalDisplay
 from toad.client.composer_host import DraftComposerHost
 from toad.qt.composer_editor import DraftComposer
 
-from formbridge.operations import OperationKind
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.widgets.fitted_text import ElidedLine, WrappedText
 from PySide6.QtCore import Qt
@@ -35,16 +34,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from toad.client.pending import ActionRunning, awaited
 from toad.client.application import ClientApplication
-from toad.client.connection import CoordinationAccess
 from toad.client.goal_mentions import GoalEditorMentions, GoalMentionRead
 from toad.client.goal_source import CommsGoalSource
 from toad.client.line_blocks import MutedRole
 from toad.client.resource_release import ResourceRelease
 from toad.goal_controls import (
     GoalBarOwner,
-    GoalCollapse,
     GoalControlsSession,
     GoalHistoryPage,
     GoalInteraction,

@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from functools import partial
 
 import shiboken6
 from agent_comms.execution.config_options import ModelConfigOption
@@ -37,7 +36,6 @@ from toad.client.model_selection import (
     ThreadModelSelection,
     ThreadModelState,
 )
-from toad.qt.lines import QtLineRenderer
 from toad.qt.metrics import UiGap
 from toad.qt.presented_window import QtDismissibleSubmitWidget, QtDismissibleWindow
 from toad.qt.qt_types import vbox, wrapped_label

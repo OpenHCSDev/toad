@@ -250,41 +250,41 @@ class QtDisclosureTree(RowTree, QTreeWidget, metaclass=PyQtWidgetMeta):
                 self.viewport().update(self.visualRect(index))
         return previous
 
+    def _disclosure_hit(self, event):
+        return self._disclosure_index_at(event.position().toPoint())
+
+    def _toggle_disclosure_at(self, index) -> None:
+        item = self.itemFromIndex(index)
+        if item is not None:
+            item.toggle_disclosure()
+
     def mousePressEvent(self, event) -> None:  # type: ignore[override]
-        if event.button() == Qt.MouseButton.LeftButton:
-            hit = self._disclosure_index_at(event.position().toPoint())
-            if hit is not None:
-                self._set_disclosure_slot("_pressed_disclosure", QPersistentModelIndex(hit))
-                event.accept()
-                return
+        if event.button() == Qt.MouseButton.LeftButton and (hit := self._disclosure_hit(event)) is not None:
+            self._set_disclosure_slot("_pressed_disclosure", QPersistentModelIndex(hit))
+            event.accept()
+            return
         super().mousePressEvent(event)
 
     def mouseReleaseEvent(self, event) -> None:  # type: ignore[override]
         if event.button() == Qt.MouseButton.LeftButton and self._pressed_disclosure.isValid():
             pressed = self._set_disclosure_slot("_pressed_disclosure", QPersistentModelIndex())
-            item = self.itemFromIndex(pressed)
-            hit = self._disclosure_index_at(event.position().toPoint())
-            if item is not None:
-                if hit is not None and hit == pressed:
-                    item.toggle_disclosure()
+            hit = self._disclosure_hit(event)
+            if hit is not None and hit == pressed:
+                self._toggle_disclosure_at(pressed)
             event.accept()
             return
         super().mouseReleaseEvent(event)
 
     def mouseDoubleClickEvent(self, event) -> None:  # type: ignore[override]
-        if event.button() == Qt.MouseButton.LeftButton:
-            hit = self._disclosure_index_at(event.position().toPoint())
-            if hit is not None:
-                item = self.itemFromIndex(hit)
-                if item is not None:
-                    item.toggle_disclosure()
-                event.accept()
-                return
+        if event.button() == Qt.MouseButton.LeftButton and (hit := self._disclosure_hit(event)) is not None:
+            self._toggle_disclosure_at(hit)
+            event.accept()
+            return
         super().mouseDoubleClickEvent(event)
 
     def mouseMoveEvent(self, event) -> None:  # type: ignore[override]
         if self._hover_tracks_disclosure:
-            hit = self._disclosure_index_at(event.position().toPoint())
+            hit = self._disclosure_hit(event)
             next_hover = QPersistentModelIndex(hit) if hit is not None else QPersistentModelIndex()
             self._set_disclosure_slot("_hovered_disclosure", next_hover)
         super().mouseMoveEvent(event)

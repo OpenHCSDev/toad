@@ -73,7 +73,7 @@ from toad.client.theme_tones import WorkspaceTabTones
 from toad.navigation_target import KnownThreadTarget, NavigationTarget, channel_target
 from toad.qt.channel_sort import QtChannelSortControl
 from toad.qt.disclosure_tree import QtDisclosureTree, _scrollbar_qss
-from toad.qt.hints import QtCallbackHintTarget, QtContextMenuHintSource
+from toad.qt.hints import QtCallbackHintTarget
 from toad.qt.lines import QtLineRenderer
 from toad.qt.menu import QtMenu
 from toad.qt.metrics import UiGap

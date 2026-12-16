@@ -20,9 +20,8 @@ from contextlib import contextmanager
 import math
 import time
 
-import shiboken6
 from PySide6.QtCore import QPoint, QRect, Qt
-from PySide6.QtGui import QFont, QPainter, QRegion, QTextDocument
+from PySide6.QtGui import QFont, QPainter, QRegion
 from PySide6.QtWidgets import QAbstractScrollArea, QWidget
 
 from toad.arrivals import SETTLED_ARRIVAL, ViewportArrivalState

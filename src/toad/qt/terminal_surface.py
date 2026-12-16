@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QWidget,
 )
-from live_surfaces.terminal.ansi import TerminalDamage, WholeTerminal
+from live_surfaces.terminal.ansi import WholeTerminal
 from toad.client.terminal_panel import TerminalPanelView
 from toad.qt.metrics import UiGap
 from toad.qt.terminal_view import QtTerminalView

@@ -14,7 +14,6 @@ import qasync
 from agent_comms.projects.checkouts import Checkout
 from objectstate import set_base_config_type
 from pyqt_reactive.widgets.no_scroll_spinbox import ChoiceBox
-from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 from toad.settings_schema import ToadSettings
 from ui_theme.scheme import ColourScheme

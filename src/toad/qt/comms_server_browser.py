@@ -20,7 +20,6 @@ from pyqt_reactive.theming import ColorScheme
 from pyqt_reactive.widgets.shared import ZMQServerBrowserWidgetABC
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDialog,
     QDialogButtonBox,
     QTreeWidgetItem,
     QWidget,
