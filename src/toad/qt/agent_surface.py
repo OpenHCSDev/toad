@@ -32,6 +32,7 @@ from toad.permission_presentation import (
 from toad.qt.conversation import DeferredQtSurface, QtConversation
 from toad.qt.history import QtHistoryWindow
 from toad.qt.live_turn import QtLiveBlock
+from toad.terminal_execution import ExecutionPresenter
 from toad.tool_output import NoReadFile, ToolOutput
 from toad.surface_binding import NonPostingSurfaceBinding, ViewSurfaceBinding
 from toad.client.transcript_fragments import ToolTranscriptFragment
@@ -111,7 +112,7 @@ class QtToolBlock(SnapshotPresentation, QtLiveToolRow):
         self.redraw()
 
 
-class QtTerminalBlock(QtLiveToolRow):
+class QtTerminalBlock(ExecutionPresenter, QtLiveToolRow):
     """A terminal the agent runs: its command as the title and its output open beneath, as
     Textual's `TerminalTool` shows it. The shared `TerminalExecution` attaches it as its view,
     as it attaches Textual's terminal."""

@@ -64,9 +64,6 @@ class DetachedCanvas(ViewportCanvas):
     def viewport_width(self) -> int:
         return 0
 
-    def estimating(self) -> bool:
-        return False
-
     def invalidate_row_height(self, row: int) -> None:
         pass
 
@@ -219,9 +216,6 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
 
     def viewport_width(self) -> int:
         return self.viewport().width()
-
-    def estimating(self) -> bool:
-        return self._estimating
 
     def invalidate_row_height(self, row: int) -> None:
         """Mark `row` for re-measurement on the next `do_layout()` without overwriting its
@@ -684,9 +678,6 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
         viewport pixels underneath them so `scrollContentsBy` does not invalidate
         hidden strips on every scroll frame."""
         return self._compute_floating_covers()
-
-    def floating_over(self) -> list[QRect]:
-        return self.floating_covers()[0]
 
     @staticmethod
     def uncovered(rect: QRect, covers: list[QRect]) -> QRect:

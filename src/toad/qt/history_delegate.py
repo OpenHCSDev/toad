@@ -213,9 +213,6 @@ class HistoryRowDelegate(HoldsRows):
     def background_qcolor(self) -> QColor:
         return self._theme_colours()[1]
 
-    def foreground_qcolor(self) -> QColor:
-        return self._theme_colours()[2]
-
     def link(self, links: LinkContext) -> bool:
         """Rows draw with these names from now on; rows prepared before are stale.
         Returns True when `links` actually changed so a parallel `acquire_links` with
@@ -245,9 +242,6 @@ class HistoryRowDelegate(HoldsRows):
 
     def preparation_key_for(self, fragment: HistoryFragment, font: QFont, width: int):
         return self.fragment_key(fragment, font, width)
-
-    def preparation_for(self, fragment: HistoryFragment, font: QFont, width: int) -> QtRowPreparation:
-        return self.row_preparation(fragment, font, width)
 
     def row_preparer(self) -> AskedRowPreparer:
         """History rows are prepared in the app's render processes and nowhere else: Python

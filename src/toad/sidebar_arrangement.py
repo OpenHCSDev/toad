@@ -217,12 +217,6 @@ class SidebarLayout:
         self._collapsed[identity] = new_value
         return new_value
 
-    def collapsed_map(self) -> dict[type[SidebarPlacement], bool]:
-        """Every placement's collapsed state in one dict, as `resolve` reads it. A role
-        the layout has never seen is collapsed (its default). Includes every active role,
-        so pack/share logic can iterate the whole set in one pass."""
-        return {role: self.is_collapsed(role) for role in self.placements}
-
     @property
     def terminal(self) -> TerminalLayout:
         """This origin's saved arrangement, or an empty one until something is saved."""

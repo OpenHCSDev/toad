@@ -12,17 +12,17 @@ through one typed surface regardless of toolkit.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Protocol, runtime_checkable
 
+from toad.client.bus_identity import WireScoped
 from toad.history_jump import JumpsToLatest
 
 
-@runtime_checkable
-class WorkspaceFrame(Protocol):
+class WorkspaceFrame(WireScoped):
     """What a `WorkspaceHosted` widget asks of its screen.
 
-    Both backends' concrete frame classes satisfy this; consumers typed against the
-    protocol use neither Textual's Screen nor Qt's QWidget directly.
+    Both backends' concrete frame classes (`toad.screens.workspace.WorkspaceFrame` and
+    `QtToadApp`) inherit this directly, so consumers reach their frame through one nominal
+    surface regardless of toolkit.
     """
 
     @property

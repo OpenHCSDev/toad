@@ -6,7 +6,7 @@ until an ACP elicitation or `FormQuestion` actually arrives.
 
 from __future__ import annotations
 
-from typing import ClassVar, Protocol, TypedDict
+from typing import ClassVar
 
 from acp import schema
 from metaclass_registry.mro_dispatch import MroDispatch, handles
@@ -44,25 +44,13 @@ class MultiSelectItemsDecoder(MroDispatch):
         return ()
 
 
-class _TitledProperty(Protocol):
-    title: str | None
-    description: str | None
-
-
-class _FieldMeta(TypedDict):
-    name: str
-    title: str
-    description: str
-    required: bool
-
-
 class ElicitationFieldDecoder(MroDispatch):
     """Decode ACP `ElicitationSchema` property schemas into `DialogField` members."""
 
     items_decoder: ClassVar[MultiSelectItemsDecoder] = MultiSelectItemsDecoder()
 
     @staticmethod
-    def _field_meta(prop: _TitledProperty, name: str, required: bool) -> _FieldMeta:
+    def _field_meta(prop, name: str, required: bool) -> dict[str, object]:
         return {
             "name": name,
             "title": prop.title or name,

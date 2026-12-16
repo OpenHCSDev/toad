@@ -16,7 +16,7 @@ from textual.screen import Screen
 from textual.view import WidgetView
 from textual.widget import Widget
 
-from toad.client.bus_identity import WireScoped
+from toad.workspace_frame import WorkspaceFrame as WorkspaceFrameContract
 from toad.delivery_failure_view import ComposerPark
 from toad.frame_presentation import FramePresentation
 from toad.screens.modal import HintKeys
@@ -83,7 +83,7 @@ class MeasuredWorkspaceLayout(WorkspaceLayout):
         )
 
 
-class WorkspaceFrame(WireScoped, HintKeys, JumpsHistory, WidgetView, Screen):
+class WorkspaceFrame(WorkspaceFrameContract, HintKeys, JumpsHistory, WidgetView, Screen):
     """Native frame and history layout shared by the workspace and saved-history modal."""
     layer_order = (DEFAULT_LAYER, "comms-sidebar", WireExportProgressView.layer_name,
                    "_tooltips", "_toastrack")

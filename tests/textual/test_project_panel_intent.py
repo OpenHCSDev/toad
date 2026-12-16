@@ -14,7 +14,7 @@ from textual.worker import WorkerCancelled
 
 from toad.textual_colours import ThemedApp
 from toad.widgets.project_panel import ProjectPanel
-from toad.widgets.project_tree_intent import ProjectTreeIntent
+from toad.client.project_tree_intent import ProjectTreeIntent
 from toad.widgets.session_thread_panels import ProjectSessionPanel
 from toad.widgets.side_bar import PanelPage
 from textual.events import Mount

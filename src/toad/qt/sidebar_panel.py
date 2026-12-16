@@ -539,18 +539,6 @@ class QtPanelMenu(QtPanelEntries, PanelMenuModel[QtPanelEntry, QtPanelPage], QWi
         self._show_header_controls(entry)
         self.stack.setCurrentWidget(page)
 
-    def select_identity(self, identity: object) -> bool:
-        """Select the entry carrying ``identity`` if present, showing and remembering it."""
-        for index, entry in enumerate(self.entries):
-            if entry.identity == identity:
-                if self.picker.currentIndex() == index:
-                    self.show_entry(entry)
-                    self.remember_entry(entry)
-                else:
-                    self.picker.setCurrentIndex(index)
-                return True
-        return False
-
     def _picked(self, index: int) -> None:
         entry = self.entries[index]
         self.show_entry(entry)

@@ -345,9 +345,6 @@ class CoordinatedSessionAgent(SessionAgent):
     def _coordinated_type(cls) -> type[SessionAgent]:
         return cls
 
-    def observed_thread(self) -> tuple[str, str]:
-        return self.coordination.wire_root, self.coordination.thread.name
-
     def matches_source(self, root: str, thread: ThreadIncarnation) -> bool:
         return (self.coordination.wire_root, self.coordination.thread) == (root, thread)
 

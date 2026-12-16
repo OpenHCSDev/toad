@@ -320,7 +320,10 @@ class ResizableTerminal:
 
 
 class ExecutionPresenter:
-    """Contract for a terminal view that presents incremental execution damage."""
+    """Contract for a terminal view that presents a terminal state and incremental damage."""
+
+    def set_state(self, state: ansi.TerminalState) -> None:
+        raise NotImplementedError
 
     def present_execution(self, damage: ansi.TerminalDamage) -> None:
         raise NotImplementedError
