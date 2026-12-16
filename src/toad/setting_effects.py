@@ -48,6 +48,11 @@ def sidebar_chrome(app, field: DeclaredField) -> None:
 
 
 @Effect
+def tab_bar(app, field: DeclaredField) -> None:
+    app.follow_tab_bar()
+
+
+@Effect
 def history_buffer_viewports(app, field: DeclaredField) -> None:
     for window in Effect.open_widgets(app, PagingWindow):
         window.apply_buffer_viewports()

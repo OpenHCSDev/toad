@@ -379,7 +379,11 @@ class QtSidebarResizeHandle(QtGripPointer, SidebarResizeGrip, QWidget, metaclass
             painter.drawLine(0, middle.y(), self.width(), middle.y())
 
 
-class QtSideBar(StoredSidebarLayout, SidebarSurface, QWidget, metaclass=PyQtWidgetMeta):
+class QtStoredSidebarWidget(StoredSidebarLayout, QWidget, metaclass=PyQtWidgetMeta):
+    """A `QWidget` backed by `StoredSidebarLayout` (`QtSideBar`, `QtWorkspaceChrome`)."""
+
+
+class QtSideBar(SidebarSurface, QtStoredSidebarWidget):
     """One sidebar role's surface: its content over the extent slider and placement actions,
     the resize handle and the toggle strip, each where ``SidebarSurface.surface_parts`` puts
     it for the placement's edge. Folded, only the strip shows."""
@@ -584,7 +588,7 @@ class PaneSlide(TransitionTarget):
             self.chrome.pages.setGeometry(self.pages)
 
 
-class QtWorkspaceChrome(StoredSidebarLayout, SidebarChromeArrangement[QtSideBar], QWidget, metaclass=PyQtWidgetMeta):
+class QtWorkspaceChrome(SidebarChromeArrangement[QtSideBar], QtStoredSidebarWidget):
     """The conversation pages and the sidebars, placed where the shared arrangement resolves
     them for this widget's size in cells: a pushing sidebar narrows the pages by its gutter, a
     floating one lies over them, a folded one is its strip. A bar that folds or opens slides

@@ -395,6 +395,49 @@ class SidebarChromeSettings(SettingsDeclaration):
 
 
 @dataclass(frozen=True)
+class TabBarSettings(SettingsDeclaration):
+    max_title_chars: Annotated[
+        int,
+        FieldLabel("Max title characters per tab"),
+        Ge(6),
+        Le(40),
+        effects.tab_bar,
+        WireName("max-title-chars"),
+    ] = 16
+    """Maximum character width before a tab title scrolls as a marquee."""
+
+    min_visible_tabs: Annotated[
+        int,
+        FieldLabel("Minimum visible tabs across strip"),
+        Ge(1),
+        Le(8),
+        effects.tab_bar,
+        WireName("min-visible-tabs"),
+    ] = 3
+    """Upper bound on a single tab's width as a fraction of the visible tab strip (1/N)."""
+
+    tab_gap: Annotated[
+        int,
+        FieldLabel("Gap between tabs (px)"),
+        Ge(0),
+        Le(12),
+        effects.tab_bar,
+        WireName("tab-gap"),
+    ] = 3
+    """Horizontal spacing between adjacent workspace tabs."""
+
+    tab_pad_left: Annotated[
+        int,
+        FieldLabel("Tab left padding (px)"),
+        Ge(1),
+        Le(16),
+        effects.tab_bar,
+        WireName("tab-pad-left"),
+    ] = 5
+    """Left horizontal padding inside each workspace tab."""
+
+
+@dataclass(frozen=True)
 class UiSettings(ConversationUiSettings):
     navigation_bar: Annotated[
         type[NavigationBarPosition], FieldLabel("Navigation bar"),
@@ -436,6 +479,11 @@ class UiSettings(ConversationUiSettings):
         SidebarChromeSettings, FieldLabel("Sidebar layout"), WireName("sidebar-chrome"),
     ] = field(default_factory=SidebarChromeSettings)
     """Spacing, corner radius, and dividers for sidebar search bars, headers, and panel pickers."""
+
+    tab_bar: Annotated[
+        TabBarSettings, FieldLabel("Tab bar"), WireName("tab-bar"),
+    ] = field(default_factory=TabBarSettings)
+    """Tab width cap, visible tab floor, gap, and padding for the workspace tab strip."""
 
     theme: Annotated[str, SchemeName(), effects.theme] = "wal"
     """wal follows pywal's palette in true colour. ANSI themes inherit your terminal palette."""

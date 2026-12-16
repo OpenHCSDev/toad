@@ -77,7 +77,7 @@ from toad.qt.hints import QtCallbackHintTarget, QtContextMenuHintSource
 from toad.qt.lines import QtLineRenderer
 from toad.qt.menu import QtMenu
 from toad.qt.metrics import UiGap
-from toad.qt.name_wave import ClockedWaveView, QtClockedWave
+from toad.qt.name_wave import QtWaveHintView, QtClockedWave
 from toad.qt.name_wave_delegate import QtNameWaveDelegate
 from toad.qt.sidebar_panel import QtSidebarSearch
 from toad.qt.tree_item_rows import TreeItemRows
@@ -282,6 +282,10 @@ class OpensExpandedItem(SidebarItem):
             return
         with tree.restoring_expansion():
             self.setExpanded(self.opens_expanded())
+
+
+class QtOpenSidebarSection(SidebarSection, OpensExpandedItem):
+    """A titled sidebar section whose open/closed state follows `OpensExpandedItem`."""
 
 
 class StatusSection(SidebarStatusLine, SidebarSection):
@@ -684,7 +688,7 @@ class KeptLines(TreeItemRows[tuple[type, str]]):
         self.close()
 
 
-class ConversationRows(ClockedWaveView, LineMenuTree, QtDisclosureTree, QtContextMenuHintSource):
+class ConversationRows(QtWaveHintView, LineMenuTree, QtDisclosureTree):
     """A tree of Toad's conversation rows in the theme's sidebar tones, every other row a
     step off: pyqt-reactive's preview delegate paints each row's unread badge and label with
     its summary under it in muted text; a tap activates the line."""

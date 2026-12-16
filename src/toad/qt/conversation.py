@@ -43,7 +43,8 @@ from toad.client.agent_bound import ObservedAgentBinding
 from toad.client.category_selection import CategorySelection
 from toad.client.composer_pool import ComposerDraft
 from toad.client.conversation_session_binding import ConversationThreadReadMixin
-from functools import cached_property, partial
+from functools import cached_property
+from toad.navigation_context import NavigationOwner
 from toad.publication_work import TaskPublicationWork
 from toad.client.line_blocks import LineLink
 from toad.client.observed_field import ObservedField
@@ -813,4 +814,8 @@ class QtConversation(
     def open_line_link(self, link: LineLink) -> None:
         """Dispatch the declared `LineLink` through `QtHistoryWindow` (`OpensLineLinks`)."""
         self.messages.dispatch_sync(link)
+
+
+class QtNavigationConversation(QtConversation, NavigationOwner):
+    """A `QtConversation` that also owns workspace navigation (`ConversationView`, `QtThreadView`)."""
 
