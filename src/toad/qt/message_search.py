@@ -6,19 +6,11 @@ import asyncio
 
 from agent_comms.messaging.message_search_wire import MessageSearchHit
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (
-    QHBoxLayout,
-    QLabel,
-    QLineEdit,
-    QListWidget,
-    QPushButton,
-    QWidget,
-)
+from PySide6.QtWidgets import QPushButton, QWidget
 
 from toad.client.message_search import MessageSearchView
-from toad.qt.metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
-from toad.qt.qt_types import as_qwidget, populate_list_widget, vbox
+from toad.qt.qt_types import as_qwidget, populate_list_widget
 
 
 class QtMessageSearchDialog(PresentedWindow, MessageSearchView):
@@ -35,30 +27,17 @@ class QtMessageSearchDialog(PresentedWindow, MessageSearchView):
         self.setWindowTitle("Search messages")
         self.resize(620, 460)
 
-        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
-
-        top = QHBoxLayout()
-        top.setSpacing(UiGap.normal)
-        self.query_input = QLineEdit(self)
-        self.query_input.setObjectName("toad-filter-input")
-        self.query_input.setPlaceholderText(self.SEARCH_PLACEHOLDER)
-        self.query_input.setClearButtonEnabled(True)
-        self.query_input.returnPressed.connect(self._run_search)
-        self.query_input.installEventFilter(self)
         self.search_button = QPushButton("Search", self)
         self.search_button.clicked.connect(self._run_search)
-        top.addWidget(self.query_input, 1)
-        top.addWidget(self.search_button)
-        layout.addLayout(top)
-
-        self.results = QListWidget(self)
-        self.results.setObjectName("toad-filter-list")
+        _, self.query_input, self.results, footer = self.build_filter_list(
+            placeholder=self.SEARCH_PLACEHOLDER,
+            footer_text=self.SEARCH_IDLE_STATUS,
+            header_extra=self.search_button,
+        )
+        assert footer is not None
+        self.status_label = footer
+        self.query_input.returnPressed.connect(self._run_search)
         self.results.itemActivated.connect(lambda _item: self._open_selected())
-        layout.addWidget(self.results, 1)
-
-        self.status_label = QLabel(self.SEARCH_IDLE_STATUS, self)
-        self.status_label.setObjectName("toad-filter-footer")
-        layout.addWidget(self.status_label)
 
         self.query_input.setFocus()
 
@@ -98,6 +77,3 @@ class QtMessageSearchDialog(PresentedWindow, MessageSearchView):
 
     def present_search_error(self, message: str) -> None:
         self.status_label.setText(message)
-
-    def filter_list_controls(self) -> tuple[QWidget, QListWidget]:
-        return (self.query_input, self.results)

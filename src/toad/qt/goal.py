@@ -20,6 +20,7 @@ from agent_comms.planning.goals import NoGoal
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.ui_model.goal import GoalDisplay
 from toad.client.composer_host import DraftComposerHost
+from toad.qt.composer_editor import DraftComposer
 
 from formbridge.operations import OperationKind
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
@@ -52,7 +53,6 @@ from toad.goal_controls import (
 )
 from toad.client.view_settings import SettingsReading
 from toad.core.input_events import UserInputSubmitted
-from toad.qt.composer import DraftComposer
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.lines import QtLineRenderer
 from toad.session_observation import GoalObservation

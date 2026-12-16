@@ -26,8 +26,10 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLayout,
+    QLineEdit,
     QListWidget,
     QSizePolicy,
+    QVBoxLayout,
     QWidget,
 )
 from toad.widget_contracts import DismissibleContract, DismissibleSubmitContract
@@ -206,9 +208,51 @@ class PresentedWindow(QDialog):
         goes where its presentation places it over the app window."""
         self._presentation.place(self, self._presentation_host)
 
+    _filter_controls: tuple[QWidget, QListWidget] | None = None
+
     def filter_list_controls(self) -> tuple[QWidget, QListWidget] | None:
         """Optional ``(input_widget, results_list)`` pair whose Up/Down/Escape keys navigate the list."""
-        return None
+        return self._filter_controls
+
+    def build_filter_list(
+        self,
+        *,
+        placeholder: str,
+        footer_text: str = "",
+        clear_button: bool = True,
+        header_extra: QWidget | None = None,
+    ) -> tuple[QVBoxLayout, QLineEdit, QListWidget, QLabel | None]:
+        """Build the shared filter-input + list + optional footer layout for search/palette dialogs."""
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame)
+        layout.setSpacing(UiGap.normal)
+
+        search_input = QLineEdit(self)
+        search_input.setObjectName("toad-filter-input")
+        search_input.setPlaceholderText(placeholder)
+        search_input.setClearButtonEnabled(clear_button)
+        search_input.installEventFilter(self)
+        if header_extra is not None:
+            top = QHBoxLayout()
+            top.setSpacing(UiGap.normal)
+            top.addWidget(search_input, 1)
+            top.addWidget(header_extra)
+            layout.addLayout(top)
+        else:
+            layout.addWidget(search_input)
+
+        results = QListWidget(self)
+        results.setObjectName("toad-filter-list")
+        layout.addWidget(results, 1)
+
+        footer: QLabel | None = None
+        if footer_text:
+            footer = QLabel(footer_text, self)
+            footer.setObjectName("toad-filter-footer")
+            layout.addWidget(footer)
+
+        self._filter_controls = (search_input, results)
+        return layout, search_input, results, footer
 
     def paint_window_theme(self, renderer: QtLineRenderer) -> None:
         """Apply unified dialog, input, button, checkbox, table, tab, phone back-bar,
@@ -220,12 +264,10 @@ class PresentedWindow(QDialog):
         QtLineRenderer.apply_sheet(
             self,
             f"QDialog {{ background: {surface}; color: {fg}; }}"
-            f"QLabel, QCheckBox, QRadioButton {{ color: {fg}; background: transparent; }}"
             f"QToolButton {{ background: transparent; color: {fg}; border: none;"
             f" border-radius: 4px; padding: 2px 6px; }}"
             f"QToolButton:hover, QToolButton:pressed {{ background: {hover}; }}"
-            + renderer.button_sheet(padding="4px 10px")
-            + renderer.line_input_sheet("QLineEdit")
+            + renderer.form_controls_sheet(button_padding="4px 10px")
             + renderer.item_list_sheet("#toad-filter-list")
             + renderer.table_sheet()
             + renderer.tab_widget_sheet()

@@ -1,14 +1,24 @@
 """Provider sign-in in the same native terminal surface as the Qt sidebar."""
 from __future__ import annotations
 
+from abc import abstractmethod
+from functools import partial
+from typing import Any
+
+from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QPushButton, QVBoxLayout
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 
 from live_surfaces.terminal import ansi
-from toad.client.provider_login import ProviderLoginModal, ProviderLoginTerminalView
-from toad.terminal_execution import TerminalOutput
+from toad.client.provider_login import (
+    NativeProviderLoginCommand,
+    ProviderLoginModal,
+    ProviderLoginPresentation,
+    ProviderLoginTerminalView,
+)
+from toad.terminal_execution import TerminalExecution, TerminalOutput
 from toad.qt.presented_window import PresentedWindow
 from toad.qt.terminal_surface import QtTerminalPanel
 
@@ -78,14 +88,6 @@ class QtProviderLoginDialog(ProviderLoginModal, PresentedWindow, metaclass=PyQtW
 
     async def run(self) -> int:
         return await self.run_login_modal()
-
-
-from abc import abstractmethod
-from functools import partial
-from typing import Any
-from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
-from toad.client.provider_login import NativeProviderLoginCommand, ProviderLoginPresentation
-from toad.terminal_execution import TerminalExecution
 
 
 class QtProviderLoginPresentation(ProviderLoginPresentation):

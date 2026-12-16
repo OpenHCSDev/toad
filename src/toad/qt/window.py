@@ -27,6 +27,7 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.transport.request import CoreAccess
 from toad.qt.bus_switcher import QtBusSwitcher
+from toad.qt.composer_editor import ComposerEditor
 from toad.qt.keymap_screen import QtKeymapScreen
 from toad.qt.page import Page, QtNonTranscriptWidget
 from toad.qt.metrics import UiGap, scaled_px
@@ -127,7 +128,7 @@ from toad.qt.application_state import settled_states
 from toad.qt.composer_strip import PeerThreadStrip
 from toad.qt.command_form import WindowCommandOrigin
 from toad.qt.command_palette import QtCommandPaletteDialog
-from toad.qt.composer import ChannelComposer, Composer, ComposerEditor, MessageComposer
+from toad.qt.composer import ChannelComposer, Composer, MessageComposer
 from toad.qt.conversation import QtConversation, QtNavigationConversation
 from toad.qt.message_search import QtMessageSearchDialog
 from toad.qt.settings_window import QtGlobalSettingsWindow

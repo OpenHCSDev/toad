@@ -7,6 +7,7 @@ from pyqt_reactive.theming import ColorScheme
 from PySide6.QtWidgets import QDialogButtonBox, QWidget
 
 from toad.client.connection import CapturedSource
+from toad.client.line_blocks import FailureRole
 from toad.client.transfer_forms import ThreadImportForm, TransferForm, WireExportForm
 from toad.client.transfers import Transfer, TransferHost
 from toad.qt.menu import QtMenu
@@ -27,14 +28,17 @@ class QtTransferDialog(PresentedWindow, TransferForm):
         self.resize(560, 540)
 
         layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
-        header = wrapped_label(self.heading)
+        header = wrapped_label(self.heading, self)
+        header.setStyleSheet("font-weight: bold;")
         layout.addWidget(header)
-        scheme = QtMenu.of(self.presentation_host()).renderer.scheme
-        self.form: DeclaredForm = DeclaredForm(self.state, ColorScheme.from_theme(scheme), self)
+        renderer = QtMenu.of(self.presentation_host()).renderer
+        self.form: DeclaredForm = DeclaredForm(self.state, ColorScheme.from_theme(renderer.scheme), self)
         scroll = QtScrolledPage(self)
         scroll.column.addWidget(self.form)
         layout.addWidget(scroll, 1)
-        self._error = wrapped_label("")
+        self._error = wrapped_label("", self)
+        renderer.themed(self._error, lambda: self._error.setStyleSheet(renderer.color_style(FailureRole)))
+        self._error.hide()
         layout.addWidget(self._error)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok)
         ok = buttons.button(QDialogButtonBox.StandardButton.Ok)
@@ -51,6 +55,7 @@ class QtTransferDialog(PresentedWindow, TransferForm):
 
     def show_error(self, text: str) -> None:
         self._error.setText(text)
+        self._error.setVisible(bool(text))
 
     def submit(self, request: Transfer) -> None:
         self._host.start_transfer_task(request, self.selected)
