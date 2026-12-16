@@ -9,7 +9,6 @@ from pathlib import Path
 
 from metaclass_registry.declared_family import DeclaredFamily
 from textual.containers import Container
-from textual.document._editing import EditingMode
 from textual.box_model import DEFAULT_LAYER
 from textual.events import ScreenResume, ScreenSuspend
 from textual.geometry import Size
@@ -17,6 +16,7 @@ from textual.screen import Screen
 from textual.view import WidgetView
 from textual.widget import Widget
 
+from toad.client.bus_identity import WireScoped
 from toad.delivery_failure_view import ComposerPark
 from toad.frame_presentation import FramePresentation
 from toad.screens.modal import HintKeys
@@ -83,7 +83,7 @@ class MeasuredWorkspaceLayout(WorkspaceLayout):
         )
 
 
-class WorkspaceFrame(HintKeys, JumpsHistory, WidgetView, Screen):
+class WorkspaceFrame(WireScoped, HintKeys, JumpsHistory, WidgetView, Screen):
     """Native frame and history layout shared by the workspace and saved-history modal."""
     layer_order = (DEFAULT_LAYER, "comms-sidebar", WireExportProgressView.layer_name,
                    "_tooltips", "_toastrack")

@@ -23,7 +23,7 @@ from toad.widgets.sidebar_chrome import (
     SidebarSearch,
 )
 from toad.widgets.action_properties import ActionProperties
-from toad.widgets.sidebar_panel import SidebarPanelWidget
+from toad.widgets.sidebar_panel import SidebarPanelWidget, PreservesSidebarReader
 
 from formbridge.key_declarations import TextEntryMode
 from textual._callback import invoke
@@ -171,7 +171,7 @@ class SidebarPanelHost(Widget):
     def reveal(self): ...
 
 
-class SidebarVisibilityObserver(SidebarPanelWidget):
+class SidebarVisibilityObserver(PreservesSidebarReader, SidebarPanelWidget):
     """A panel whose viewport and active presentation belong to its enclosing sidebar."""
 
     @property

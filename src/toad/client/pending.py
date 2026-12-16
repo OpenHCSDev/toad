@@ -13,13 +13,21 @@ from __future__ import annotations
 import asyncio
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
-from typing import ClassVar, TypeVar
+from typing import ClassVar, Self, TypeVar
 
 from formbridge.operations import ExclusiveKind, OperationKind
 
 
 class ExclusiveOperation(OperationKind, ExclusiveKind):
     """An operation kind whose new run supersedes any in-flight run of the same kind."""
+
+
+class StartupArgumentOwner:
+    """Contract for a launch/connection declaration that parses its own CLI startup arguments."""
+
+    @classmethod
+    def startup(cls, arguments: list[str]) -> Self:
+        raise NotImplementedError
 
 
 class PendingWork:

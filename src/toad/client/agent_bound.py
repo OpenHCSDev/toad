@@ -16,15 +16,18 @@ unifies the storage).
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Callable
 
 from toad.agent_binding import AgentConnection
 from toad.client.observed_field import ObservedField
 
 
-class AgentBoundConversation(ABC):
-    """A conversation view that binds to exactly one agent connection."""
+class AgentBoundConversation:
+    """A conversation view that binds to exactly one agent connection.
+
+    Plain class (not an ABC) so both Qt's Shiboken metaclass and Textual's `_MessagePumpMeta`
+    can inherit it directly without metaclass conflicts."""
 
     def bind_agent(self, agent: AgentConnection) -> None:
         """Attach this view to an agent connection as its presenter."""

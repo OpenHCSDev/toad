@@ -16,6 +16,8 @@ from agent_comms.messaging.display_references import ReferenceContext
 from agent_comms.ui_model.changes import Changes
 from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel
 
+from toad.client.sidebar_filter import ChannelMemberTimesSource
+from toad.client.channel_scope import ChannelProjection
 from toad.client.connection import FailedObservation, Observing
 from toad.client.row_age_refresh import RowAgeRefresh
 from toad.client.sidebar_lines import SidebarStatusLine
@@ -210,7 +212,7 @@ class Behind(BoundSidebar):
         return dict(change=AllSidebarRows(), reorder=True)
 
 
-class SidebarStateMachine(RowAgeRefresh, SidebarSubscriber[Observing, FailedObservation]):
+class SidebarStateMachine(ChannelProjection, ChannelMemberTimesSource, RowAgeRefresh, SidebarSubscriber[Observing, FailedObservation]):
     """The toolkit-neutral state transitions and change-dispatch of a sidebar view.
 
     A backend mixes this in alongside its toolkit's widget/subscription base; the state's

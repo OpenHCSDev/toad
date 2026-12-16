@@ -96,7 +96,14 @@ class SidebarFilter:
         return tuple(sorted(listed, key=rank))
 
 
-class SearchedChannels:
+class ChannelMemberTimesSource:
+    """Contract for a sidebar filter/state that computes sort-synced member times per channel."""
+
+    def channel_member_times(self, model, channel):
+        raise NotImplementedError
+
+
+class SearchedChannels(ChannelMemberTimesSource):
     """A tree of channels listed through its own `SidebarFilter`. A channel stays while its name
     matches or any of its members does: hiding one whose only match is a buried thread would
     hide the thread too."""

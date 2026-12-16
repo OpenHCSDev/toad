@@ -19,6 +19,7 @@ from textual.events import (
     Mount,
 )
 from textual.layout import WidgetPlacement
+from toad.widgets.sidebar_panel import PreservesSidebarReader
 from toad.sidebar_contracts import (
     MemberRows,
     TargetRows,
@@ -526,7 +527,7 @@ class SidebarGroup[RowT: "ListedRow"](MemberGroupLine, MemberRows[str], TargetRo
             self.sync_members(frozenset())
 
 
-class TargetTree(LineMenuTree, RowTree, HiddenActions, VisibleActions, StepsVerticalCursor, MovesHorizontalCursor,
+class TargetTree(PreservesSidebarReader, LineMenuTree, RowTree, HiddenActions, VisibleActions, StepsVerticalCursor, MovesHorizontalCursor,
                  Vertical, scopes={HiddenActions: (CursorCommand,)}):
     """Common row keyboard mechanics; specialized trees own data and state."""
 

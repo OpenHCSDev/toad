@@ -25,6 +25,7 @@ from typing import ClassVar, Never, TypeVar
 from weakref import WeakKeyDictionary, WeakSet
 
 from metaclass_registry.declared_family import DeclaredFamily
+from toad.client.pending import StartupArgumentOwner
 from toad.client.connection_retry import (
     OBSERVATION_FAILURE_REPORT,
     ROUTE_CHECK_SECONDS,
@@ -124,7 +125,6 @@ from agent_comms.ui_model.observation import (
 )
 from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel, SidebarObservation
 from agent_comms.ui_model.status import OpenThreadStatus
-from metaclass_registry.mro_dispatch import handles
 
 from toad.client.agent_processes import AgentProcesses, NoAgentProcesses
 from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
@@ -322,7 +322,7 @@ class CoreConnection(ProviderLoginHost, ABC):
 
 
 @dataclass(frozen=True)
-class RemoteCoreConnection(ProfileArgument, ProcessRemoteCoreAccess, CoreConnection):
+class RemoteCoreConnection(StartupArgumentOwner, ProfileArgument, ProcessRemoteCoreAccess, CoreConnection):
     """The owner's UI profile is the remote connection: Core answers through the connector.
 
     Its reads and their replies' decoding run in worker processes on every platform, so the

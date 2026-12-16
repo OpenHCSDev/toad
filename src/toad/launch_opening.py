@@ -11,11 +11,12 @@ from typing import ClassVar
 
 from agent_comms.registry.agent_settings_wire import SettingsScopeContext
 
+from toad.client.pending import StartupArgumentOwner
 from toad.core.session_requests import TargetOpen
 from toad.navigation_target import NavigationTarget
 
 
-class LaunchOpening(ABC):
+class LaunchOpening(StartupArgumentOwner, ABC):
     """The conversation a launch names, or none."""
 
     argument: ClassVar[str] = "--open"

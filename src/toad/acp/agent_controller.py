@@ -25,13 +25,14 @@ from agent_comms.execution.acp_extension import (
 from agent_comms.execution.acp_failure import ACPFailure, RequestFailure
 from agent_comms.nominal.field_codec import NoAcpSessionId
 
+from toad.agent_binding import CompactsContext
 from toad.acp.client_session import ClientRequestOwner, ClientSessionRequest, QueueSessionRequest
 from toad.acp.prompt import build as build_prompt
 from toad.acp.queue_attachment import QueueActionRefused
 from toad.acp.session_binding import SessionBinding
 from toad.acp.status import StopReason
 from toad.acp.terminal_controller import TerminalController, TerminalSessionRetired
-from toad.terminal_execution import Command
+from toad.terminal_execution import Command, SurfaceAttacher
 from toad.client.transcript_reader import CoordinationTranscriptReader
 from toad.core import events as core_events
 from toad.core.events import (
@@ -64,7 +65,7 @@ class ProcessTaskRunner(TaskRunner):
         return await self.processes.submit(task)
 
 
-class AgentController(ClientRequestOwner):
+class AgentController(CompactsContext, SurfaceAttacher, ClientRequestOwner):
     """One operational source; the surface is an optional weak projection."""
 
     def __init__(self, agent, transcripts: CoordinationTranscriptReader) -> None:

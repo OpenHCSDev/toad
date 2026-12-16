@@ -16,7 +16,7 @@ from typing import Any
 from live_surfaces.projection import SurfaceRepaint
 from live_surfaces.terminal import ansi
 from toad.terminal_environment import TerminalEnvironment
-from toad.terminal_execution import Command, TerminalExecution, TerminalOutput
+from toad.terminal_execution import Command, TerminalExecution, TerminalOutput, ExecutionPresenter
 
 
 class ClippedViewportRepaint(SurfaceRepaint):
@@ -41,7 +41,7 @@ class ClippedViewportRepaint(SurfaceRepaint):
             self.repaint_visible(top - first, bottom - top)
 
 
-class TerminalPanelView:
+class TerminalPanelView(ExecutionPresenter):
     """Shared PTY session controller for a checkout's embedded terminal panel."""
 
     screen_view: Any

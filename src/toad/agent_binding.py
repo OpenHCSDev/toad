@@ -67,7 +67,21 @@ class _UnboundAgentConfiguration:
         return ObjectState(make_dataclass("SessionConfiguration", [])())
 
 
-class AgentConnection(GoalSource):
+class CompactsContext:
+    """Contract for an agent, controller, or conversation that can compact its context."""
+
+    async def compact_context(self, instructions: str | None) -> None:
+        raise NotImplementedError
+
+
+class SetsAgentMode:
+    """Contract for an agent connection or conversation that can switch its active mode."""
+
+    async def set_mode(self, mode_id: str) -> str:
+        raise NotImplementedError
+
+
+class AgentConnection(CompactsContext, SetsAgentMode, GoalSource):
     events: CoreEventStream
     configuration: object
     presentation: AgentPresentation
