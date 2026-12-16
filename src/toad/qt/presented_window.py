@@ -215,7 +215,6 @@ class PresentedWindow(QDialog):
         hover = renderer.theme(FloatHoverToneColour)
         rule = renderer.theme(RuleColour)
         accent = renderer.theme(AccentColour)
-        row_rule = renderer.theme_rgba(RuleColour, 90)
         self.setStyleSheet(
             f"QDialog {{ background: {surface}; color: {fg}; }}"
             f"QLabel {{ color: {fg}; }}"
@@ -228,13 +227,8 @@ class PresentedWindow(QDialog):
             f"#toad-filter-input {{ background: {bg}; color: {fg}; placeholder-text-color: {muted};"
             f" border: 1px solid {rule}; border-radius: 4px; padding: 4px 8px; }}"
             f"#toad-filter-input:focus {{ border-color: {accent}; }}"
-            f"#toad-filter-list {{ background: {bg}; color: {fg};"
-            f" border: 1px solid {rule}; border-radius: 4px; padding: 0; outline: 0; }}"
-            f"#toad-filter-list::item {{ padding: 4px 8px; border-bottom: 1px solid {row_rule}; }}"
-            f"#toad-filter-list::item:hover {{ background: {hover}; }}"
-            f"#toad-filter-list::item:selected {{ background: {hover}; color: {fg};"
-            f" border-left: 2px solid {accent}; }}"
-            f"#toad-filter-footer {{ color: {muted}; }}"
+            + renderer.item_list_sheet("#toad-filter-list")
+            + f"#toad-filter-footer {{ color: {muted}; }}"
         )
 
     def _follows_host_geometry(self, watched: QObject, event: QEvent) -> TypeGuard[QWidget]:

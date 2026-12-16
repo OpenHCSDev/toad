@@ -90,10 +90,7 @@ EXPLICIT_PAIRS = {
     "toad.qt.model_selection.QtModelSelection": "toad.widgets.model_selection.ModelSelection",
     "toad.qt.model_selection.QtCatalogFieldSelection": "toad.widgets.comms_command_dialog.CatalogFieldSelection",
     "toad.qt.model_selection.QtThreadModelSelection": "toad.widgets.comms_command_dialog.ThreadModelPicker",
-    "toad.qt.activity.ActivitySweep": "toad.widgets.throbber.Throbber",
     "toad.qt.team_board_screen.QtTeamMemberView": "toad.screens.team.TeamFrameView",
-    # mention-enabled editing with no delivery (the goal editor's)
-    "toad.qt.composer.DraftComposer": "toad.widgets.channel_prompt.DraftPrompt",
     "toad.qt.provider_login.QtProviderLoginDialog": "toad.widgets.provider_login.ProviderLoginScreen",
     "toad.qt.thread_comms_panel.QtEntryItem": "toad.widgets.thread_comms.RowPresentation",
 }
@@ -108,6 +105,8 @@ NOT_SIBLINGS = {
 }
 
 QT_ONLY = {
+    "toad.qt.qt_types.QtShownOnce": "Qt-only pure Python showEvent one-shot mixin (never inherits QWidget to avoid Shiboken6 C++ base conflict); Textual runs on_mount once natively",
+    "toad.qt.hints.QtHintOverlay": "Qt child-widget Vimium hint overlay painting reverse-video QPainter labels over the window without a top-level QWindow (Android EGL safety); Textual overlays hints in its compositor",
     "toad.qt.live_turn.LiveTurnHistoryHost": "Qt-only ABC contract breaking live_turn <-> qt.history import cycle",
     'toad.qt.presented_window.PresentedWindow': "applies the shared WindowPresentation as a Qt window is shown: Qt opens a "
         "window by show/open/exec, which all reach setVisible, so the presentation is applied there; Textual opens a "
