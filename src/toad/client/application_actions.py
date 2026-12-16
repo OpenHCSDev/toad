@@ -813,7 +813,6 @@ class CloseViewAction(NavigateWorkspaceAction):
 class QuitAction(
     ReplacesFrameworkAction,
     ApplicationMenuAction,
-    MenuPlace,
 ):
     """Save preferences and quit the application."""
 

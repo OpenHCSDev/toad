@@ -88,7 +88,6 @@ from toad.prompt_actions import (
     SubmitInputAction,
     SubmitNowAction,
 )
-from toad.app_node import ToadNode
 from toad.prompt_cursor import (
     CommandText,
     HistoryCursor,
@@ -689,7 +688,7 @@ class TextAreaDraftState(DraftEditorState):
 
 
 class Prompt(NativeMethodKeys, HiddenActions, PromptSettingEffects, TonePaint,
-             DismissibleVerticalGroup, ToadNode, PromptComposer, PromptHost, actions=(PromptFrameAction,)):
+             DismissibleVerticalGroup, PromptComposer, PromptHost, actions=(PromptFrameAction,)):
     """The Textual composer; `PromptComposer` owns its submissions, queue, glyph and draft
     decisions, shared with Qt's `Composer`."""
     # `TonePaint` comes first in the bases, so its `tone` would hide the composer's own.
