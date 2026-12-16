@@ -12,6 +12,7 @@ from __future__ import annotations
 from agent_comms.ui_model.delivery import DeliveryView
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QDialog,
     QHBoxLayout,
     QLabel,
     QSizePolicy,
@@ -34,7 +35,7 @@ from toad.flash_host import FlashNotice, FlashTone
 from toad.key_modes import Standard
 from toad.qt.lines import QtLineRenderer
 from toad.qt.metrics import UiGap
-from toad.qt.presented_window import PresentedWindow
+from toad.qt.presented_window import QtDismissibleWindow
 from toad.qt.qt_types import single_shot_timer
 
 
@@ -66,16 +67,18 @@ class QtFlash(FlashNotice, ElidedLine, metaclass=PyQtWidgetMeta):
         self.timer.start(int(seconds * 1000))
 
 
-class QtInputDeliveryDetails(PresentedWindow, DeliveryDetailsPage, metaclass=PyQtWidgetMeta):
+class QtInputDeliveryDetails(QtDismissibleWindow, DeliveryDetailsPage, metaclass=PyQtWidgetMeta):
     """Textual's `InputDeliveryDetails` as a dialog; `DeliveryDetailsPage` owns its text.
 
     A Qt thread view has no input-delivery observation, so the delivery is the view's
     `DeliveryView` answer and there are no earlier notices to load or clear."""
 
+    dismiss_control = QDialog.reject
+
     def __init__(self, parent: QWidget, renderer: QtLineRenderer, overview: str,
                  delivery: DeliveryView) -> None:
         super().__init__(parent)
-        scroll = self.build_scrolled_close_page(self.details_title)
+        _, scroll, _ = self.build_scrolled_page(self.details_title)
         # Each line joins the layout (and so gets its parent) before its visibility is set: a
         # parentless widget made visible becomes its own top-level window, which deadlocks
         # Android's accessibility bridge against its EGL surface (SIGABRT).

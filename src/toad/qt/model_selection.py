@@ -157,7 +157,7 @@ class QtModelSelection(
         self.option_list.blockSignals(False)
         self.count_label.setText(summary)
         self.search_input.setPlaceholderText(self.search_placeholder)
-        self.connect_button.setEnabled(self.can_connect_provider)
+        self.connect_button.setVisible(self.can_connect_provider)
 
     def _on_search_changed(self, _text: str) -> None:
         self.search_changed()

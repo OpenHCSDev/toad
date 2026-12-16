@@ -1015,7 +1015,8 @@ class DraftComposer(InputBox, MentionEditor, DismissibleContract, QWidget, metac
             row_top = self.editor.height_for(tail.row) - doc_margin - frame_width - 1
             editor_h = max(text_height, row_top + controls.height() + doc_margin + frame_width + 1)
         state = (lines, scrollable, editor_h, footer_room)
-        if state != self._last_fit_state:
+        changed = state != self._last_fit_state
+        if changed:
             self._last_fit_state = state
             self.editor.setVerticalScrollBarPolicy(
                 Qt.ScrollBarPolicy.ScrollBarAsNeeded if scrollable else Qt.ScrollBarPolicy.ScrollBarAlwaysOff
@@ -1024,6 +1025,9 @@ class DraftComposer(InputBox, MentionEditor, DismissibleContract, QWidget, metac
             self.editor_row.setContentsMargins(0, 0, 0, footer_room)
             self.editor.setFixedHeight(editor_h)
         self.frame_layout.activate()
+        if changed:
+            self.frame.updateGeometry()
+            self.updateGeometry()
         button_y = (
             self.editor.y() + text_height + UiGap.tight
             if below_text
