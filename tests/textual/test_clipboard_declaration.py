@@ -2,7 +2,7 @@
 
 from textual.app import App
 
-from toad.clipboard import Clipboard
+from toad.app import Clipboard
 
 
 def test_new_clipboard_case_is_declared_and_chosen_by_name():

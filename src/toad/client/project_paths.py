@@ -9,21 +9,35 @@ by `PathSearchRanking`.
 from __future__ import annotations
 
 import asyncio
+import re
 from collections import OrderedDict
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Sequence
 
 from toad import directory
-from toad._path_fuzzy_search import PathFuzzySearch
+from toad.client.fuzzy import FuzzySearch
 from toad.fuzzy_index import FuzzyIndex
 from toad.path_filter import PathFilter
 
 
-@dataclass(frozen=True)
-class PathMatchQuery:
-    text: str
-    candidates: tuple[str, ...]
+class PathFuzzySearch(FuzzySearch):
+    @classmethod
+    @lru_cache(maxsize=1024)
+    def get_first_letters(cls, candidate: str) -> frozenset[int]:
+        return frozenset(
+            {
+                0,
+                *[match.start() + 1 for match in re.finditer(r"/", candidate)],
+            }
+        )
+
+    def score(self, candidate: str, positions: Sequence[int]) -> float:
+        score = super().score(candidate, positions)
+        if positions[0] > candidate.rfind("/"):
+            score *= 2
+        return score
 
 
 @dataclass(frozen=True)
@@ -41,25 +55,25 @@ class PathSearchRanking:
     def __init__(self) -> None:
         self.index = FuzzyIndex()
         self.scorer = PathFuzzySearch(case_sensitive=False)
-        self.cache: OrderedDict[PathMatchQuery, list[PathMatch]] = OrderedDict()
+        self.cache: OrderedDict[tuple[str, tuple[str, ...]], list[PathMatch]] = OrderedDict()
 
     async def update_paths(self, paths: list[str]) -> None:
         await self.index.update_paths(paths)
         self.cache.clear()
 
     async def search(self, text: str) -> list[PathMatch]:
-        query = PathMatchQuery(text, tuple(await self.index.search(text)))
-        if (scores := self.cache.get(query)) is not None:
-            self.cache.move_to_end(query)
+        key = (text, tuple(await self.index.search(text)))
+        if (scores := self.cache.get(key)) is not None:
+            self.cache.move_to_end(key)
             return scores
-        scores = await asyncio.to_thread(self.score, query)
-        self.cache[query] = scores
+        scores = await asyncio.to_thread(self.score, key[0], key[1])
+        self.cache[key] = scores
         if len(self.cache) > self.CACHE_MAX:
             self.cache.popitem(last=False)
         return scores
 
-    def score(self, query: PathMatchQuery) -> list[PathMatch]:
-        matches = [PathMatch(*self.scorer.match(query.text, path), path) for path in query.candidates]
+    def score(self, text: str, candidates: tuple[str, ...]) -> list[PathMatch]:
+        matches = [PathMatch(*self.scorer.match(text, path), path) for path in candidates]
         return sorted((match for match in matches if match.score), key=lambda match: match.score, reverse=True)
 
 

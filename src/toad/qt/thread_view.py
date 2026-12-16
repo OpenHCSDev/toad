@@ -15,6 +15,19 @@ from collections.abc import Awaitable, Iterable, Iterator, Sequence
 from typing import ClassVar
 
 from functools import partial
+from agent_comms.execution.transcript_sources import DraftFold
+from agent_comms.transcript.transcript_drafts import NoDraft
+from metaclass_registry.mro_dispatch import handles
+from toad.client.committed_history import CommittedHistoryBase
+from toad.client.history_coverage import ReportsCoveredPages
+from toad.client.prepared_page import PreparedTranscriptPage, UnreadTranscriptPage
+from toad.client.transcript_fragments import (
+    FragmentClasses,
+    FragmentPlan,
+    TranscriptFragment,
+)
+from toad.core.projection import MroProjection
+from toad.qt.history_adapter import QtConversationHistory
 from toad.qt.provider_login import QtProviderLoginPresentation
 
 import shiboken6
@@ -26,12 +39,12 @@ from toad.client.model_selection import ThreadModelPicking, ThreadModelState
 from toad.client.session_scope import SessionScope
 from toad.client.session_tracker import SessionDetails
 from toad.client.view_binding_protocols import BoundViewHost
+from toad.transcript_preparation import SavedTranscript
 from toad.transcript_scope import TranscriptScope
 
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.ui_model.delivery import DeliveryView
 from toad.command_catalog import AddressesItsThread
-from toad.client.draft_fragments import DRAFT_FRAGMENTS
 from toad.client.history_pager import HistoryPager
 from toad.navigation_target import ThreadViewNavigation
 from toad.qt.composer import Composer
@@ -42,9 +55,65 @@ from toad.qt.composer_strip import OperationalThreadStrip
 from toad.qt.prompt_stack import QtInputDeliveryDetails
 from toad.qt.interactive_dialog import QtInteractiveDialog
 from toad.qt.question import QtQuestion
-from toad.qt.transcript_history import QtTranscriptHistory
 from toad.transcript_publication import BoundView
 from toad.qt.qt_types import vbox
+
+
+class DraftFragments(MroProjection[tuple[TranscriptFragment, ...]]):
+    @handles(DraftFold)
+    def draft(self, draft: DraftFold, identity, classes: FragmentClasses) -> tuple[TranscriptFragment, ...]:
+        return FragmentPlan.for_draft(draft, identity, classes).fragments()
+
+    @handles(NoDraft)
+    def none(self, draft: NoDraft, identity, classes: FragmentClasses) -> tuple[TranscriptFragment, ...]:
+        return ()
+
+
+DRAFT_FRAGMENTS = DraftFragments()
+
+
+class QtTranscriptHistory(QtConversationHistory, CommittedHistoryBase, ReportsCoveredPages):
+    """Qt history for a saved transcript: tool calls, sent messages, Claude chunks and
+    bus messages all feed in through `SavedTranscript` so the ACP tab renders what
+    Textual's `TranscriptHistory` renders. Same bases, same contracts, same source type;
+    only the page-view container (`QtPage`) and renderer differ."""
+
+    fragment_classes = QT_FRAGMENT_CLASSES
+
+    @property
+    def undrawn(self) -> bool:
+        """Transcript pages carry `TranscriptCursor`, not wire `AfterMessage` cursors;
+        match Textual's `TranscriptHistory` (`HistoryPager.undrawn`) so arrival capture
+        never calls wire-only `.requires_read()` on `NoNativeTranscriptCursor`."""
+        return not self.draws_rows
+
+    @classmethod
+    def initial_state(cls, view):
+        """Start a bound thread unread, so mounting requests its first saved page.
+
+        ``LiveTranscript`` means a page has already been published and its ``mounted``
+        transition deliberately does nothing.  A restored Qt mailbox used that state for
+        an empty page, so only a later send's explicit refresh made history appear.
+        """
+        return view.thread_identity.transcript_state()
+
+    @classmethod
+    def empty_page(cls):
+        """Transcript pages, not wire pages. Mirrors Textual's
+        `TranscriptHistory.empty_page` so the history starts at the right page type."""
+        return PreparedTranscriptPage.empty(UnreadTranscriptPage())
+
+    def _initial_page_source(self, prepared, app):
+        """Bind a `SavedTranscript` over the view's `TranscriptPresentation`. The loader
+        source is `view.transcript`, its pages and their files; the fragment family is
+        `QT_FRAGMENT_CLASSES` (Qt-flavored siblings of the canonical neutral family —
+        same decode, Qt-flavored rendering, no data duplication)."""
+        return SavedTranscript(
+            self.view.transcript,
+            prepared.page.after,
+            app.preparation,
+            fragments=self.fragment_classes,
+        )
 
 
 async def settled() -> None:

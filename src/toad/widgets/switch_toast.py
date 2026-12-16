@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Coroutine
-from typing import ClassVar
 
 from metaclass_registry.mro_dispatch import handles
 from rich.cells import cell_len
@@ -38,56 +37,46 @@ def _textual_glyphs() -> dict[str, Glyph]:
     }
 
 
-class LargeText:
-    """A line of text three rows tall, with a column between glyphs."""
+_LARGE_TEXT_HEIGHT = 3
+_LARGE_TEXT_GLYPHS: dict[str, Glyph] = {
+    **_textual_glyphs(),
+    "G": ("╭─╴", "│╶╮", "╰─╯"),
+    "H": ("╷ ╷", "├─┤", "╵ ╵"),
+    "I": ("╶┬╴", " │ ", "╶┴╴"),
+    "J": ("  ╷", "  │", "╰─╯"),
+    "K": ("╷╭╯", "├┤ ", "╵╰╮"),
+    "L": ("╷  ", "│  ", "╰─╴"),
+    "M": ("╭┬╮", "│││", "╵╵╵"),
+    "N": ("╭─╮", "│ │", "╵ ╵"),
+    "O": ("╭─╮", "│ │", "╰─╯"),
+    "P": ("┌─╮", "├─╯", "╵  "),
+    "Q": ("╭─╮", "│ │", "╰─╳"),
+    "R": ("┌─╮", "├┬╯", "╵╰╴"),
+    "S": ("╭─╴", "╰─╮", "╶─╯"),
+    "T": ("╶┬╴", " │ ", " ╵ "),
+    "U": ("╷ ╷", "│ │", "╰─╯"),
+    "V": ("╷ ╷", "╲ ╱", " ╹ "),
+    "W": ("╷ ╷", "│││", "╰┴╯"),
+    "X": ("╲ ╱", " ╳ ", "╱ ╲"),
+    "Y": ("╷ ╷", "╰┬╯", " ╵ "),
+    "Z": ("╶─╮", " ╱ ", "╰─╴"),
+    ".": (" ", " ", "•"),
+    "·": (" ", "•", " "),
+    "_": ("   ", "   ", "───"),
+    "/": ("  ╱", " ╱ ", "╱  "),
+    "#": ("╪╪", "╪╪", "  "),
+}
 
-    HEIGHT: ClassVar[int] = 3
-    GLYPHS: ClassVar[dict[str, Glyph]] = {
-        **_textual_glyphs(),
-        "G": ("╭─╴", "│╶╮", "╰─╯"),
-        "H": ("╷ ╷", "├─┤", "╵ ╵"),
-        "I": ("╶┬╴", " │ ", "╶┴╴"),
-        "J": ("  ╷", "  │", "╰─╯"),
-        "K": ("╷╭╯", "├┤ ", "╵╰╮"),
-        "L": ("╷  ", "│  ", "╰─╴"),
-        "M": ("╭┬╮", "│││", "╵╵╵"),
-        "N": ("╭─╮", "│ │", "╵ ╵"),
-        "O": ("╭─╮", "│ │", "╰─╯"),
-        "P": ("┌─╮", "├─╯", "╵  "),
-        "Q": ("╭─╮", "│ │", "╰─╳"),
-        "R": ("┌─╮", "├┬╯", "╵╰╴"),
-        "S": ("╭─╴", "╰─╮", "╶─╯"),
-        "T": ("╶┬╴", " │ ", " ╵ "),
-        "U": ("╷ ╷", "│ │", "╰─╯"),
-        "V": ("╷ ╷", "╲ ╱", " ╹ "),
-        "W": ("╷ ╷", "│││", "╰┴╯"),
-        "X": ("╲ ╱", " ╳ ", "╱ ╲"),
-        "Y": ("╷ ╷", "╰┬╯", " ╵ "),
-        "Z": ("╶─╮", " ╱ ", "╰─╴"),
-        ".": (" ", " ", "•"),
-        "·": (" ", "•", " "),
-        "_": ("   ", "   ", "───"),
-        "/": ("  ╱", " ╱ ", "╱  "),
-        "#": ("╪╪", "╪╪", "  "),
-    }
 
-    @classmethod
-    def glyph(cls, character: str) -> Glyph:
-        return cls.GLYPHS.get(
+def _large_text_rows(text: str) -> tuple[str, ...]:
+    glyphs = [
+        _LARGE_TEXT_GLYPHS.get(
             character.upper(),
             (" " * cell_len(character), character, " " * cell_len(character)),
         )
-
-    @classmethod
-    def rows(cls, text: str) -> tuple[str, ...]:
-        glyphs = [cls.glyph(character) for character in text]
-        return tuple(
-            " ".join(glyph[row] for glyph in glyphs) for row in range(cls.HEIGHT)
-        )
-
-    @classmethod
-    def width(cls, text: str) -> int:
-        return cell_len(cls.rows(text)[0])
+        for character in text
+    ]
+    return tuple(" ".join(glyph[row] for glyph in glyphs) for row in range(_LARGE_TEXT_HEIGHT))
 
 
 class SwitchToast(TabSwitchToast, ScreenOverlay, AnimationEffects[Amount], CoreEventWidget):
@@ -203,9 +192,9 @@ class SwitchToast(TabSwitchToast, ScreenOverlay, AnimationEffects[Amount], CoreE
             return False
         self.area = area
         layout = self.toast_layout()
-        large = LargeText.rows(self.card.current)
+        large = _large_text_rows(self.card.current)
         extra_rows = layout.terminal_extra_rows(self.card)
-        fits_large = self.holds(area, LargeText.width(self.card.current), len(large) + extra_rows)
+        fits_large = self.holds(area, cell_len(large[0]), len(large) + extra_rows)
         max_inner = max(1, self.room(area) - 2 * self.MARGIN[1] - 2)
         self.rows = layout.terminal_rows(
             self.card,

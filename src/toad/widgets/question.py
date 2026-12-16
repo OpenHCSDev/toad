@@ -108,36 +108,6 @@ class RetiredQuestionMount(DetachedQuestionMount):
         return self
 
 
-class QuestionPresentation:
-    def __init__(self):
-        self.mount: QuestionMount = DetachedQuestionMount()
-
-    def attach(self, container, timer):
-        self.mount = self.mount.attach(container, timer)
-
-    def detach(self):
-        self.mount = self.mount.detached()
-
-    def retire(self):
-        self.mount.close()
-        self.mount = RetiredQuestionMount()
-
-    def reopen(self):
-        self.mount = DetachedQuestionMount()
-
-    def start(self, question, container):
-        def toggle_blink():
-            question.caret_phase = question.caret_phase.toggled()
-
-        self.attach(container, question.set_interval(0.5, toggle_blink, pause=True))
-        self.mount.focus(question.has_focus)
-
-    async def recompose(self, question, compose):
-        self.detach()
-        await compose()
-        self.start(question, question._option_view)
-
-
 class OptionMarker(UntintedTonePaint, NonSelectableLabel):
     @property
     def paint_opacity(self):
@@ -370,32 +340,40 @@ class Question(
     ) -> None:
         super().__init__(disabled=disabled)
         self.set_reactive(Question.title, title)
-        self.presentation = QuestionPresentation()
+        self._mount: QuestionMount = DetachedQuestionMount()
         self._option_view = self.OPTIONS()
         self._ask: Ask | None = None
         self._get_content = get_content
         self.set_reactive(Question.options, options or [])
 
+    def _start_mount(self) -> None:
+        def toggle_blink():
+            self.caret_phase = self.caret_phase.toggled()
+
+        self._mount = self._mount.attach(self._option_view, self.set_interval(0.5, toggle_blink, pause=True))
+        self._mount.focus(self.has_focus)
+
     def watch_has_focus(self, has_focus: bool) -> None:
         super().watch_has_focus(has_focus)
-        self.presentation.mount.focus(has_focus)
+        self._mount.focus(has_focus)
         self.caret_phase = LitCaret
         for marker in self.query(OptionMarker):
             marker.refresh_paint()
 
     @on(events.Mount)
     def on_mount(self) -> None:
-        self.presentation.reopen()
-        self.presentation.start(self, self._option_view)
+        self._mount = DetachedQuestionMount()
+        self._start_mount()
         self.screen.bindings_updated_signal.subscribe(self, self.refresh_option_keys)
 
     @on(events.Unmount)
     def on_unmount(self) -> None:
-        self.presentation.retire()
+        self._mount.close()
+        self._mount = RetiredQuestionMount()
 
     def _reset_blink(self) -> None:
         self.caret_phase = LitCaret
-        self.presentation.mount.reset()
+        self._mount.reset()
 
     def select_answer(self, index: int) -> None:
         """Commit the option at `index` as the answer. Shared contract for `SelectAction`
@@ -413,7 +391,7 @@ class Question(
         self.options = ask.options
         self.selection = 0
         self.selected = False
-        self.presentation.detach()
+        self._mount = self._mount.detached()
         self.refresh(recompose=True, layout=True)
         self.refresh_bindings()
 
@@ -458,16 +436,18 @@ class Question(
         self.selection = max(0, min(len(self.options) - 1, self.selection + direction))
 
     def watch_selection(self) -> None:
-        self.presentation.mount.restyle()
+        self._mount.restyle()
 
     def watch_selected(self) -> None:
-        self.presentation.mount.restyle()
+        self._mount.restyle()
 
     def watch_caret_phase(self) -> None:
-        self.presentation.mount.restyle()
+        self._mount.restyle()
 
     async def recompose(self) -> None:
-        await self.presentation.recompose(self, super().recompose)
+        self._mount = self._mount.detached()
+        await super().recompose()
+        self._start_mount()
 
     @on(Option.Selected)
     def on_option_selected(self, event: Option.Selected) -> None:

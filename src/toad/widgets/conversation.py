@@ -5,7 +5,10 @@ import io
 import os.path
 import shlex
 from abc import abstractmethod
+from dataclasses import dataclass
 from functools import cached_property, partial
+from weakref import ReferenceType, ref
+
 from textual.containers import VerticalScroll
 from textual.css.native import Keyword, NativeDeclaration, Variable
 from textual.css.styles import Styles
@@ -21,7 +24,10 @@ from toad.client.queue_inspection import QueueInspectionOwner
 from toad.entry_placement import ChronologicalEntry
 from toad.frame_presentation import AnimatedContent
 from toad.message_rows import LiveMessageClock, MessageClock, RouteHeader
-from toad.screens.modal import SurfacePanel
+from toad.publication_work import PublicationWork
+from toad.screens.goal_details import GoalDetails
+from toad.screens.goal_edit import GoalEdit
+from toad.screens.modal import ModalScreen, SurfacePanel
 from toad.screens.source_modal import SourceModal
 from toad.setting_widget import SettingVisibility
 from toad.textual_colours import BlockInk, FullInk
@@ -32,7 +38,7 @@ from toad.widgets.provider_login import TextualProviderLoginPresentation
 from operator import attrgetter
 from pathlib import Path
 from time import monotonic, time
-from typing import Callable, ClassVar, Iterable
+from typing import Callable, ClassVar, Iterable, Self
 
 import platformdirs
 from acp import schema as acp_protocol
@@ -42,7 +48,7 @@ from agent_comms.planning.goal_presentation import (
     GoalExecutionControls,
     IdleGoalExecution,
 )
-from agent_comms.planning.goals import NoGoal
+from agent_comms.planning.goals import Goal, NoGoal
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_presentation import (
@@ -67,12 +73,8 @@ from toad.client.session_sources import SourcedConversation
 from toad.core.link_context_changed import LinkContextChanged
 from rich.console import Console
 from rich.segment import Segment
-from toad.widgets.publication_workers import (
-    SourcePublicationWork,
-    WindowPublicationWork,
-)
 from toad.widgets.tool_content import ToolContent
-from toad.worker_group import InputHistoryRecord
+from toad.worker_group import InputHistoryRecord, WorkerGroup
 from toad.settings_schema import SETTINGS
 from toad.widgets.conversation_chrome import (
     BackToBottom,
@@ -132,8 +134,7 @@ from toad.core.events import AgentFail, AgentReady
 from toad.core.preference_events import PreferenceChanged
 from toad.core.source_events import CurrentWorkingDirectoryChanged
 from toad.core_event_carrier import CoreEventMessage, CoreEventReceiver
-from toad.goal_controls import GoalSource
-from toad.goal_interaction import GoalSession
+from toad.goal_controls import GoalControlsSession, GoalHistoryPage, GoalSource
 from toad.goal_view import GoalView
 from toad.input_history import InputHistories
 from toad.launch_binding import AgentBinding, AgentConversation, NoAgent
@@ -155,7 +156,6 @@ from toad.native_style import (
 from toad.navigation_context import NavigationScope
 from toad.private_native_cursor import CursorStatus, HiddenCursorStatus
 from toad.client.resource_release import AsyncResourceRelease
-from toad.session_clock import NotStarted, SessionClock, StartedAt
 from toad.session_observation import (
     GoalObservation,
     InputDeliveryObservation,
@@ -177,7 +177,7 @@ from toad.widgets.cli_draft import DRAFT_PRESENTATION, CliDraft
 from toad.widgets.presentation_window import protected_presentations
 from toad.client.history_state import LiveTranscript
 from toad.screens.session_view import SessionView
-from textual.worker import get_current_worker
+from textual.worker import WorkerCancelled, get_current_worker
 from toad.widgets.comms_menu import ContextMenu
 from toad.widgets.flash import Flash
 from toad.widgets.goal_bar import GoalBar
@@ -216,6 +216,32 @@ from toad.commit_claims import (
     StartedInputClaim,
     UserInputPresentation,
 )
+
+class SessionClock:
+    """A session that never started reports no end; a started one reports its duration."""
+
+    def report_end(
+        self, launch: AgentBinding, publish: Callable[..., object], **fields: object
+    ) -> None:
+        """Nothing ran, so nothing ended."""
+
+
+@dataclass(frozen=True)
+class NotStarted(SessionClock):
+    """The agent has not answered ready in this conversation."""
+
+
+@dataclass(frozen=True)
+class StartedAt(SessionClock):
+    started: float
+
+    def report_end(
+        self, launch: AgentBinding, publish: Callable[..., object], **fields: object
+    ) -> None:
+        launch.publish_usage(
+            publish, "agent-session-end", duration=monotonic() - self.started, **fields
+        )
+
 
 class MarkdownNote(RightPadding, ConversationBlock, LineMarkdown):
     """A note in the conversation, drawn as prepared lines like any response."""
@@ -619,6 +645,116 @@ from toad.client.bus_submission import ConversationSubmission
 from rich.text import Text as RichText
 from toad.client.bus_submission import SubmissionView
 from textual.worker import Worker
+
+
+@dataclass(frozen=True)
+class StartedPublicationWork(WorkerGroup, PublicationWork):
+    """A publication worker of one kind, started and joined through that kind."""
+
+    worker: Worker[None]
+    @classmethod
+    def start(cls, view: DOMNode, task: Callable[[], object]) -> Self:
+        return cls(cls.run_on(view, task))
+
+    @classmethod
+    def cancelled_work(cls, view: DOMNode) -> tuple[Self, ...]:
+        return tuple(map(cls, cls.cancel_all(view)))
+
+    @property
+    def is_finished(self) -> bool:
+        return self.worker.is_finished
+
+    def runs(self, worker: Worker) -> bool:
+        return worker is self.worker
+
+    def cancel(self) -> None:
+        self.worker.cancel()
+
+    async def joined(self) -> None:
+        self.worker.cancel()
+        try:
+            await self.worker.wait()
+        except WorkerCancelled:
+            pass
+
+    async def settled(self) -> None:
+        await self.worker.wait()
+
+
+class WindowPublicationWork(StartedPublicationWork):
+    """Publishes the window's commits; a newer request supersedes a running one."""
+
+    exclusive = True
+
+
+class SourcePublicationWork(StartedPublicationWork):
+    """Reads the queued source publications in order."""
+
+
+class GoalSession(GoalControlsSession[GoalSource]):
+    """The Textual goal controls: the optional modal for this view's goal source. It is the
+    GoalControlsSession the GoalInteraction family acts on; the base owns the writes and the
+    `change`/`open_history` envelopes, so only the Textual presentation lives here."""
+
+    def __init__(self, view: GoalView[GoalSession]):
+        self.view = view
+        self._modal: ReferenceType[ModalScreen[None]] | None = None
+
+    @property
+    def modal(self) -> ModalScreen[None] | None:
+        return self._modal() if self._modal is not None else None
+
+    @property
+    def display(self):
+        return self.view.goal_display
+
+    @property
+    def execution(self) -> GoalExecutionControls:
+        return self.view.goal_execution
+
+    def owns(self, source: GoalSource) -> bool:
+        view = self.view
+        if not view.is_attached:
+            return False
+        return view.goal_controls is self and view.goal_source is source
+
+    def present(self, modal: ModalScreen[None]) -> None:
+        self._modal = ref(modal)
+        self.view.app.push_screen(modal)
+
+    @property
+    def host(self):
+        return self.view.app
+
+    @property
+    def binding(self) -> GoalSource:
+        return self.view.goal_source
+
+    async def refresh(self, binding: GoalSource) -> None:
+        await self.view.goal_observation.refresh()
+
+    def report_unavailable(self, heading: str) -> None:
+        self.view.feedback.flash(heading)
+
+    def after_change(self, binding: GoalSource) -> None:
+        self.view.prompt.focus()
+
+    def history_view(self, page: GoalHistoryPage) -> GoalDetails:
+        return GoalDetails(self.view, history=page.history)
+
+    async def edit_view(self, goal: Goal, on_save: Callable[[str], Awaitable[None]]) -> GoalEdit:
+        """Build the goal's editor; it reads its own mention candidates from the sidebar."""
+        return GoalEdit(goal, project=self.view.project_path, on_save=on_save)
+
+    def toggle_collapsed(self) -> None:
+        bar = self.view.goal_bar
+        bar.collapsed = not bar.collapsed
+
+    def close(self) -> None:
+        modal = self.modal
+        if modal is not None and modal.is_attached:
+            modal.dismiss()
+        self._modal = None
 
 
 class SourcesScope(DOMNode):
