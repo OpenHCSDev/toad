@@ -17,6 +17,7 @@ from toad.client.sidebar_lines import RowTree, TreeDisclosure
 from toad.client.theme_tones import ScrollbarTones
 from toad.qt.lines import QtLineRenderer
 from toad.qt.metrics import UiGap, scaled_px
+from toad.qt.qt_types import paint_rounded_rect
 
 
 def _scrollbar_qss(
@@ -31,10 +32,12 @@ def _scrollbar_qss(
     thumb = renderer.theme(ScrollbarTones.thumb_colour)
     hover = renderer.theme(ScrollbarTones.hover_colour)
     active = renderer.theme(ScrollbarTones.active_colour)
-    min_thumb = scaled_px(24, scale)
+    cfg = renderer.overlays
+    min_thumb = scaled_px(cfg.scrollbar_min_thumb, scale)
+    radius = scaled_px(cfg.scrollbar_radius, scale, minimum=0) if cfg.scrollbar_radius > 0 else 0
     size_qss = ""
     if fixed_thickness:
-        thick = scaled_px(12, scale)
+        thick = scaled_px(cfg.scrollbar_thickness, scale)
         size_qss = (
             f"{selector}:vertical {{ width: {thick}px; }}"
             f"{selector}:horizontal {{ height: {thick}px; }}"
@@ -45,7 +48,7 @@ def _scrollbar_qss(
         f" background-color: {track}; border: none; margin: 0px; }}"
         + size_qss
         + f"{selector}::handle:vertical, {selector}::handle:horizontal {{"
-        f" background-color: {thumb}; border: none; border-radius: 0px;"
+        f" background-color: {thumb}; border: none; border-radius: {radius}px;"
         f" min-width: {min_thumb}px; min-height: {min_thumb}px; }}"
         + modality.hover_rule(
             f"{selector}::handle:vertical:hover, {selector}::handle:horizontal:hover {{"
@@ -191,10 +194,12 @@ class QtDisclosureTree(RowTree, QTreeWidget, metaclass=PyQtWidgetMeta):
         hovered: bool = False,
     ) -> None:
         painter.save()
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(self._disclosure_hover if hovered else self._disclosure_surface)
-        painter.drawRoundedRect(button_rect, 3.0, 3.0)
+        paint_rounded_rect(
+            painter,
+            button_rect,
+            3.0,
+            self._disclosure_hover if hovered else self._disclosure_surface,
+        )
         cx = button_rect.left() + button_rect.width() / 2.0
         cy = button_rect.top() + button_rect.height() / 2.0
         size = max(4.5, min(button_rect.width(), button_rect.height()) * 0.27)

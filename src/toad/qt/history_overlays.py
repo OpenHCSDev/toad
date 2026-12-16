@@ -30,6 +30,7 @@ from toad.core.projection import MroProjection
 from toad.link_opening import OpensLineLinks
 from toad.project_link import ExternalProjectLink, ProjectFileLink
 from toad.qt.lines import QtLineRenderer
+from toad.qt.qt_types import paint_rounded_rect
 from toad.qt.row_tiles import resolve_backing_format
 from toad.qt.tap_highlight import (
     NO_TAP_HIGHLIGHT,
@@ -453,13 +454,10 @@ class QtJumpBar(LatestJumpBar, QPushButton):
             pixmap.setDevicePixelRatio(dpr)
             pixmap.fill(Qt.GlobalColor.transparent)
             drawing = QPainter(pixmap)
-            drawing.setRenderHint(QPainter.RenderHint.Antialiasing, True)
             bg = self._bg_color.darker(115) if down else self._bg_color
-            drawing.setBrush(bg)
-            drawing.setPen(QPen(self._primary_color, 1.0))
             box = QRectF(0.5, 0.5, width - 1.0, height - 1.0)
             radius = min(14.0, height / 2.0)
-            drawing.drawRoundedRect(box, radius, radius)
+            paint_rounded_rect(drawing, box, radius, bg, QPen(self._primary_color, 1.0))
             drawing.setFont(self.font())
             drawing.setPen(self._primary_color)
             drawing.drawText(QRect(0, 0, width, height), Qt.AlignmentFlag.AlignCenter, self.text())

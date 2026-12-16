@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import QObject, QTimer
-from PySide6.QtGui import QImage
+from PySide6.QtCore import QObject, QRect, QRectF, QTimer, Qt
+from PySide6.QtGui import QBrush, QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget, QLabel
 from toad.thread_sidebar_declarations import ThreadSidebarPanelBody
 
@@ -69,6 +69,20 @@ def single_shot_timer(
     timer.setInterval(interval_ms)
     timer.timeout.connect(slot)
     return timer
+
+
+def paint_rounded_rect(
+    painter: QPainter,
+    rect: QRect | QRectF,
+    radius: float,
+    brush: QBrush | QColor,
+    pen: QPen | Qt.PenStyle = Qt.PenStyle.NoPen,
+) -> None:
+    """Draw an antialiased rounded rectangle with ``brush`` and ``pen``."""
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    painter.setPen(pen)
+    painter.setBrush(brush)
+    painter.drawRoundedRect(rect, radius, radius)
 
 
 def wrapped_label(text: str = "", parent: QWidget | None = None) -> QLabel:

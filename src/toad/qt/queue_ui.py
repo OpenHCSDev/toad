@@ -188,7 +188,8 @@ class QtQueueSummary(QtOpensQueue):
 
     def heightForWidth(self, width: int) -> int:  # noqa: N802 - Qt virtual method name
         margins = self.contentsMargins()
-        most = self.composer.queue_summary_lines * self.fontMetrics().lineSpacing() + margins.top() + margins.bottom()
+        max_lines = self.composer.settings.ui.input.queue_summary_lines
+        most = max_lines * self.fontMetrics().lineSpacing() + margins.top() + margins.bottom()
         return min(super().heightForWidth(width), most)
 
     def refresh(self, text: str) -> None:

@@ -45,6 +45,7 @@ from toad.qt.sidebar_panel import QtPanelEntry, QtPanelMenu, QtSidebarShell
 from toad.settings_schema import ContextMenuSettings
 from toad.thread_identity import SessionIdentity
 from toad.thread_sidebar_declarations import (
+    BindsConversationView,
     ProjectSidebarPanel,
     ThreadSidebarContents,
     ThreadSidebarPanel,
@@ -176,7 +177,7 @@ class QtViewActions(ViewActionsPanel, QtCoreObserver, QtScrolledPage, metaclass=
         self.deleteLater()
 
 
-class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, metaclass=PyQtWidgetMeta):
+class ThreadSettingsPane(BindsConversationView, ThreadSidebarContents[QtPanelEntry], QtSidebarShell, metaclass=PyQtWidgetMeta):
     """The open view's sidebar content, as Textual's `ThreadSidebar`: the search over its
     panels, one picked at a time (`QtPanelMenu`). The entries come from the shared
     `ThreadSidebarPanel` family (each drawn by the Qt panel whose `panel_type` names it) and

@@ -38,6 +38,8 @@ from ui_theme.scheme import (
     MutedColour,
 )
 
+from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
+from toad.qt.core_events import QtCoreObserver
 from toad.qt.lines import QtLineRenderer
 from toad.qt.menu import QtMenu
 from toad.qt.metrics import UiGap
@@ -268,3 +270,7 @@ class PresentedWindow(QDialog):
 
 class QtDismissibleWindow(PresentedWindow, DismissibleContract):
     """Composes DismissibleContract, PresentedWindow."""
+
+
+class QtObservedDialog(PresentedWindow, QtCoreObserver, metaclass=PyQtWidgetMeta):
+    """A `PresentedWindow` dialog subscribed to Core events (`QtGoalEdit`, `QtTeamBoardScreen`)."""

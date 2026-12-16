@@ -40,7 +40,7 @@ from ui_theme.effects import SIDEBAR_ENTER, SIDEBAR_EXIT
 
 from toad.motion import TransitionTarget
 from toad.qt.hints import QtSingleHintTarget
-from toad.qt.lines import QtLineRenderer
+from toad.qt.lines import QtLineRenderer, ScaledThemeSurface
 from toad.qt.metrics import UiGap, drain_layout_items, scaled_px
 from toad.pointer_gesture import NO_GESTURE, Gesture, GestureControl, PressedGesture
 from toad.sidebar_layout import (
@@ -186,7 +186,7 @@ class QtGripPointer(GestureControl):
             self._gesture.handle_qt_release(event, self)
 
 
-class QtSideBarToggle(QtGripPointer, SidebarToggleFace, QtSingleHintTarget, QLabel, metaclass=PyQtWidgetMeta):
+class QtSideBarToggle(ScaledThemeSurface, QtGripPointer, SidebarToggleFace, QtSingleHintTarget, QLabel, metaclass=PyQtWidgetMeta):
     """The toggle strip on the conversation-facing side, as Textual's `SideBarToggle`: the
     edge's arrows around the heading. A click shows or hides the pane; a drag resizes it
     exactly as the resize handle does. A column strip draws its heading turned to read along
@@ -383,7 +383,7 @@ class QtStoredSidebarWidget(StoredSidebarLayout, QWidget, metaclass=PyQtWidgetMe
     """A `QWidget` backed by `StoredSidebarLayout` (`QtSideBar`, `QtWorkspaceChrome`)."""
 
 
-class QtSideBar(SidebarSurface, QtStoredSidebarWidget):
+class QtSideBar(ScaledThemeSurface, SidebarSurface, QtStoredSidebarWidget):
     """One sidebar role's surface: its content over the extent slider and placement actions,
     the resize handle and the toggle strip, each where ``SidebarSurface.surface_parts`` puts
     it for the placement's edge. Folded, only the strip shows."""

@@ -59,7 +59,7 @@ from toad.session_observation import GoalObservation
 from toad.core.events import ThreadRowsChanged
 from toad.widget_contracts import DismissibleSubmitContract
 from toad.qt.metrics import UiGap
-from toad.qt.presented_window import PresentedWindow, QtDismissibleWindow
+from toad.qt.presented_window import QtDismissibleWindow, QtObservedDialog
 from toad.qt.tap_flash import QtTextButton
 from toad.qt.qt_types import hbox, vbox
 from ui_theme.scheme import SecondaryColour
@@ -286,7 +286,8 @@ class QtGoalBar(QtCoreObserver, GoalBarOwner, QWidget, metaclass=PyQtWidgetMeta)
             if width > 0 and body.hasHeightForWidth()
             else body.sizeHint().height()
         )
-        cap = int(QWidget.window(self).height() * self.document_share) or content_height
+        share = self.app.settings.ui.input.goal_bar_max_percent / 100.0
+        cap = int(QWidget.window(self).height() * share) or content_height
         self.document.setFixedHeight(max(1, min(content_height, cap)))
 
     def showEvent(self, event) -> None:  # type: ignore[override]
@@ -341,8 +342,8 @@ class QtGoalHistory(QtDismissibleWindow):
         layout.addWidget(buttons)
 
 
-class QtGoalEdit(QtCoreObserver, GoalEditorMentions, SettingsReading, DraftComposerHost, PresentedWindow,
-                 DismissibleSubmitContract, metaclass=PyQtWidgetMeta):
+class QtGoalEdit(GoalEditorMentions, SettingsReading, DraftComposerHost, QtObservedDialog,
+                 DismissibleSubmitContract):
     """The goal's objective in a draft composer that offers the sidebar's threads after an @,
     as Textual's `GoalEdit` does; Save (or Enter in the editor) writes it through the session's
     settle-by-read. It reads the app's settings, as Textual's modal screen does."""

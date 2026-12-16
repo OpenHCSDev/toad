@@ -77,7 +77,8 @@ from toad.qt.hints import QtCallbackHintTarget, QtContextMenuHintSource
 from toad.qt.lines import QtLineRenderer
 from toad.qt.menu import QtMenu
 from toad.qt.metrics import UiGap
-from toad.qt.name_wave import QtWaveHintView, QtClockedWave
+from toad.qt.name_wave import QtClockedWave, QtWaveHintView
+from toad.qt.qt_types import paint_rounded_rect
 from toad.qt.name_wave_delegate import QtNameWaveDelegate
 from toad.qt.sidebar_panel import QtSidebarSearch
 from toad.qt.tree_item_rows import TreeItemRows
@@ -854,10 +855,7 @@ class ConversationRows(QtWaveHintView, LineMenuTree, QtDisclosureTree):
             return
         painter.save()
         if hovered:
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(self._sort_hover_bg)
-            painter.drawRoundedRect(pill_rect, 3.0, 3.0)
+            paint_rounded_rect(painter, pill_rect, 3.0, self._sort_hover_bg)
         painter.setFont(self.font())
         painter.setPen(self._sort_hover_ink if hovered else self._sort_ink)
         painter.drawText(pill_rect, Qt.AlignmentFlag.AlignCenter, text)
