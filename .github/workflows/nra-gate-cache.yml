@@ -6,6 +6,7 @@ name: NRA gate cache
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -53,17 +54,31 @@ jobs:
           key: toad-nra-gate-${{ github.sha }}
           restore-keys: |
             toad-nra-gate-
+      # Only save when nra_client_gate.py exited cleanly (0 or 1 for findings) and actually
+      # populated the cache (>= 4 MiB); a crashed run saving an empty archive would poison
+      # restore-keys for subsequent PR and main runs.
       - name: Warm main NRA baseline against its parent
+        id: warm
         run: |
+          status=0
           PYTHONPATH="$PWD/.core-gate/src" PATH="$PWD/.venv/bin:$PATH" \
             .venv/bin/python .core-gate/tools/nra_client_gate.py \
-            --root src/toad --base HEAD^1 --head HEAD || true
+            --root src/toad --base HEAD^1 --head HEAD || status=$?
+          cache_kib="$(du -sk ~/.cache/agent-comms ~/.cache/nominal-refactor-advisor 2>/dev/null | awk '{s+=$1} END {print s+0}')"
+          if [ "$status" -lt 2 ] && [ "$cache_kib" -ge 4096 ]; then
+            echo "populated=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "populated=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping cache save (exit=$status, cache_kib=$cache_kib KiB)" >&2
+          fi
       - name: Prune ephemeral NRA heavy-server runtime files before cache save
+        if: steps.warm.outputs.populated == 'true'
         run: |
           rm -rf ~/.cache/nominal-refactor-advisor/.heavy-run-server \
             ~/.cache/nominal-refactor-advisor/heavy-run.lock \
             ~/.cache/nominal-refactor-advisor/heavy-run-server.log
       - name: Save NRA and audit caches for main
+        if: steps.warm.outputs.populated == 'true'
         uses: actions/cache/save@v4
         with:
           path: |
