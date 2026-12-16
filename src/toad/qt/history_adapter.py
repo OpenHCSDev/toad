@@ -11,10 +11,7 @@ from PySide6.QtCore import QTimer
 from toad.client.fragment_parts import Shown
 from toad.client.fragments import HistoryFragment
 from toad.client.history import ReadMarkedHistory
-from toad.client.history_notifications import (
-    OneHistoryNotifications,
-    SourceNotifications,
-)
+from toad.client.history_notifications import SourceNotifications
 from toad.client.history_pager import ConversationPager, NativePager
 from toad.client.history_preparation import HistorySourceSnapshot
 from toad.client.paging_window import PagingWindow
@@ -370,38 +367,3 @@ class QtWireHistory(AwaitsFirstPage, QtConversationHistory):
 
     def first_page_drawn(self) -> None:
         self.waiting.clear_pending(self.first_page)
-
-
-class QtHistoryNotifications(OneHistoryNotifications):
-    """Every Qt view that draws a `QtConversationHistory` (a wire tab, a mailbox, an ACP
-    transcript) on the Qt event loop, so a sent message's status and "N read" line resolve."""
-
-    notification_work = NoTask()
-    _notifications_timer: QTimer | None = None
-
-    def report_queue_evidence(self) -> None:
-        """New queue evidence repaints the composer's queue rows, as Textual's
-        `Conversation.queue_evidence_changed` does through its submissions. Skip scheduling
-        a composer sync when there is neither queue evidence nor an active send."""
-        if self.submissions.queue_evidence is not None or self.submissions.active:
-            self.submissions.publish_pending()
-
-    def run_notification_work(self, work: Awaitable[None]) -> None:
-        self.notification_work.cancel()
-        self.notification_work = asyncio.ensure_future(work)
-
-    def check_notifications_after_refresh(self) -> None:
-        timer = self._notifications_timer
-        if timer is None:
-            timer = single_shot_timer(self.check_notifications, parent=self)
-            self._notifications_timer = timer
-        if not timer.isActive():
-            timer.start()
-
-    def showEvent(self, event) -> None:  # type: ignore[override]
-        super().showEvent(event)
-        self.check_notifications_after_refresh()
-
-    def hideEvent(self, event) -> None:  # type: ignore[override]
-        super().hideEvent(event)
-        self.stop_history_notifications()

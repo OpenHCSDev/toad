@@ -160,8 +160,16 @@ from toad.client.notification_status import (
 )
 from toad.client.referenced_core import ReferencedCore
 from toad.client.resource_release import AsyncResourceRelease, ResourceRelease
+from agent_comms.messaging.display_order import ThreadSort
+from agent_comms.registry.relationships import CommsRelationshipSnapshot, SortableRelationshipGroup
+from agent_comms.transport.tools.sidebar import (
+    CommsSetRelationshipOrderTool,
+    CommsShadowTool,
+    CommsThreadRelationshipsTool,
+    CommsThreadsTool,
+    ShadowToggled,
+)
 from toad.client.session_projection import SessionCollection, SessionProjection
-from toad.client.thread_comms_source import RelationshipReads
 from toad.core.link_context_changed import CoreEventStream, LinkContextChanged
 
 T = TypeVar("T")
@@ -896,7 +904,7 @@ class RegistryReads:
 
 
 @dataclass(frozen=True)
-class Observing(Observation, ReferencedCore, RegistryReferenceSource, RelationshipReads, ContextReads, RunOutputPeer):
+class Observing(Observation, ReferencedCore, RegistryReferenceSource, ContextReads, RunOutputPeer):
     """An observation answering through its process; where its Core is belongs to the member."""
 
     sidebar: SidebarModel
@@ -913,6 +921,24 @@ class Observing(Observation, ReferencedCore, RegistryReferenceSource, Relationsh
 
     def registry(self) -> RegistrySnapshot:
         return self.registry_reads.snapshot(self)
+
+    def relationships(self, owner: str) -> CommsRelationshipSnapshot:
+        return self.core.call(CommsThreadRelationshipsTool(owner=owner))
+
+    def set_relationship_order(self, owner: str, group: type[SortableRelationshipGroup],
+                               order: type[ThreadSort]) -> type[ThreadSort]:
+        return self.core.call(CommsSetRelationshipOrderTool(owner=owner, group=group, order=order)).order
+
+    def set_shadow(self, watcher: str, target: str, enabled: bool) -> ShadowToggled:
+        return self.core.call(CommsShadowTool(target=target, enabled=enabled, watcher=watcher))
+
+    def shadow_candidates(self, owner: str) -> tuple[str, ...]:
+        listing = self.core.call(CommsThreadsTool())
+        return tuple(sorted(
+            record.thread.name
+            for record in listing.threads
+            if record.thread.role.executor(record.thread) and record.thread.name != owner
+        ))
 
     def references(self):
         """Return the sidebar observation's live reference map when already observed,

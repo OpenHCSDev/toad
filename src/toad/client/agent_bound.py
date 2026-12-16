@@ -17,10 +17,8 @@ unifies the storage).
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Callable
 
 from toad.agent_binding import AgentConnection
-from toad.client.observed_field import ObservedField
 
 
 class AgentBoundConversation:
@@ -53,22 +51,3 @@ class AgentBoundConversation:
     @abstractmethod
     def agent_connected(self, agent: AgentConnection) -> None:
         """Flash a connection notice and record a usage milestone."""
-
-
-class ObservedAgentBinding(AgentBoundConversation):
-    """Agent-binding storage as an `ObservedField`, for backends that want change watchers.
-
-    Subclasses register a watcher via `on_agent_binding_change(callback)` to re-render on
-    live reconnect. Textual's `Conversation` has its own reactive `var` and does not
-    inherit this mixin yet.
-    """
-
-    agent_binding: ObservedField[AgentConnection]  # type: ignore[assignment]
-    """Override on each subclass — placeholder for the ObservedField descriptor."""
-
-    def on_agent_binding_change(
-        self, callback: Callable[[AgentConnection, AgentConnection], None]
-    ) -> Callable[[], None]:
-        """Register a watcher fired on every agent-binding change; returns an unregister."""
-        # Read from the class, the descriptor answers itself; it may be declared on any base.
-        return type(self).agent_binding.watch(self, callback)

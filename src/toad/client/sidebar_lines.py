@@ -72,13 +72,6 @@ class OpensCollapsed:
         return False
 
 
-class StripHeadLine(OpensCollapsed, MemberGroupLine):
-    """The line heading the bar beside a conversation's composer (a channel's, or a thread's):
-    one compact row until opened, and activating it opens what it heads instead of reopening
-    the tab already shown. Textual's `SelectedChannelHeaderRow` and Qt's `SelectedChannelLine`
-    and `ThreadHeadLine`."""
-
-
 class SidebarStatusLine(DetailedLine):
     """The sidebar's status: an observation status (`Connecting…`, `Behind`) or why the bus
     could not be read, its first line as the title and the rest as the detail under it.
@@ -214,13 +207,6 @@ class RowTree(TreeDisclosure):
 
     member_indent: ClassVar[int] = 2
     scrollbar_cells: ClassVar[int] = 1
-
-
-class FittedRowTree(RowTree):
-    """A `RowTree` sized to its visible rows up to `most_rows` before scrolling (e.g.
-    `QtSidebarBuses` and `ChannelActivitySidebar`)."""
-
-    most_rows: ClassVar[int] = 6
 
 
 class BusChoiceLine:

@@ -11,7 +11,7 @@ transcript.
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Awaitable, Iterable, Sequence
+from collections.abc import Awaitable, Iterable, Iterator, Sequence
 from typing import ClassVar
 
 from functools import partial
@@ -23,7 +23,9 @@ from metaclass_registry.declared_family import DeclaredFamily
 from pyqt_reactive.widgets.fitted_text import ElidedLine
 from toad.client.application import ClientApplication
 from toad.client.model_selection import ThreadModelPicking, ThreadModelState
+from toad.client.session_scope import SessionScope
 from toad.client.session_tracker import SessionDetails
+from toad.client.view_binding_protocols import BoundViewHost
 from toad.transcript_scope import TranscriptScope
 
 from agent_comms.projects.checkouts import Checkout
@@ -32,7 +34,6 @@ from toad.command_catalog import AddressesItsThread
 from toad.client.draft_fragments import DRAFT_FRAGMENTS
 from toad.client.transcript_history_contract import TranscriptHistoryContract
 from toad.navigation_target import ThreadViewNavigation
-from toad.qt.bound_view import QtBoundViewHost
 from toad.qt.composer import Composer
 from toad.qt.conversation import QtNavigationConversation
 from toad.qt.goal import QtGoalBar
@@ -72,7 +73,7 @@ class QtThreadView(QtProviderLoginPresentation,
     ThreadModelPicking,
     ThreadViewNavigation,
     QtNavigationConversation,
-    QtBoundViewHost,
+    BoundViewHost,
 ):
     """A `QtConversation` showing one bound thread's transcript.
 
@@ -93,6 +94,19 @@ class QtThreadView(QtProviderLoginPresentation,
     # of each in that order; until it has, the view has none of them.
 
     identity_line: ElidedLine | None = None
+
+    def query_ancestor(self, kind: type[SessionScope]) -> SessionScope:
+        for ancestor in self.ancestors:
+            if isinstance(ancestor, kind):
+                return ancestor
+        raise LookupError(f"No ancestor of type {kind.__name__} in the Qt parent chain")
+
+    @property
+    def ancestors(self) -> Iterator[object]:
+        node = self.parent()
+        while node is not None:
+            yield node
+            node = node.parent()
     """The title row every thread view shows at the top of its column."""
     question: QtQuestion | None = None
     interactive_dialog: QtInteractiveDialog | None = None

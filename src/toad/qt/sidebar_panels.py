@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import ClassVar
+
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import QTreeWidgetItemIterator, QWidget
 from agent_comms.ui_model.sidebar import ChannelRowModel
@@ -8,7 +10,7 @@ from toad.client.bus_selection import BusListing, BusPickerHost, PickerRow
 from toad.client.channel_scope import ConversationChannel
 from toad.client.conversation import ConversationKind
 from toad.client.menu_entry import MenuEntry
-from toad.client.sidebar_lines import BusChoiceLine, FittedRowTree
+from toad.client.sidebar_lines import BusChoiceLine
 from toad.qt.sidebar_tree import (
     ChannelLine,
     ChannelTreeSidebar,
@@ -74,9 +76,10 @@ class BusRow(BusChoiceLine, SidebarItem):
         return self.choice.held_actions(listing)
 
 
-class RowFittedTree(FittedRowTree, ConversationRows):
+class RowFittedTree(ConversationRows):
     """A `ConversationRows` tree sized to its visible rows, up to `most_rows` before scrolling."""
 
+    most_rows: ClassVar[int] = 6
     _last_fit_key: tuple | None = None
 
     def bind_row_fitting(self) -> None:

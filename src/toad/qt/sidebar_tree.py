@@ -63,8 +63,8 @@ from toad.client.sidebar_lines import (
     HeaderLine,
     LineMenuTree,
     MemberGroupLine,
+    OpensCollapsed,
     SidebarStatusLine,
-    StripHeadLine,
     TargetLine,
 )
 from toad.client.sidebar_models import UnpaintedChannel
@@ -259,8 +259,8 @@ class GroupItem(MemberGroupLine, SidebarItem):
         self.toggle_members()
 
 
-class QtStripHeadLine(StripHeadLine, GroupItem):
-    """Composes GroupItem, StripHeadLine."""
+class QtStripHeadLine(OpensCollapsed, GroupItem):
+    """The line heading a conversation's channel/thread strip (`SelectedChannelLine`, `ThreadHeadLine`)."""
 
 
 class SidebarSection(GroupItem):

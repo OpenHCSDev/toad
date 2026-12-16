@@ -54,12 +54,8 @@ class Page:
         self.reload()
 
 
-class NonTranscriptPage(Page):
-    """Pages whose shown hook marks no transcript active."""
+class QtNonTranscriptWidget(Page, QWidget):
+    """A `QWidget` hosting a non-transcript `Page` (`Welcome`, `QtOpeningSessionView`)."""
 
     def shown(self, window: ClientApplication) -> None:
         ...
-
-
-class QtNonTranscriptWidget(NonTranscriptPage, QWidget):
-    """A `QWidget` hosting a `NonTranscriptPage` (`Welcome`, `QtOpeningSessionView`)."""
