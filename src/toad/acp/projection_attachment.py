@@ -79,7 +79,7 @@ class Trust(ABC):
 
     @classmethod
     def doubt(cls) -> type[Trust]:
-        return Uncertain
+        return EvidenceLost
 
     @classmethod
     def retry(cls) -> type[Trust]:
@@ -99,17 +99,9 @@ class Quarantined(Trust):
     """The current value stops answering until a binding proves a newer one."""
 
 
-class Uncertain(Quarantined):
-    """Ambiguity or overflow: buffered updates cannot be trusted until a new request."""
-
-    doubtful = True
-
-    @classmethod
-    def retry(cls) -> type[Trust]:
-        return Quarantined
 
 
-class EvidenceLost(Uncertain):
+class EvidenceLost(Quarantined):
     """A discarded generation floor that no later result can prove superseded; only a fresh
     Agent recovers."""
 
@@ -125,9 +117,7 @@ class EvidenceLost(Uncertain):
     def doubt(cls) -> type[Trust]:
         return cls
 
-    @classmethod
-    def retry(cls) -> type[Trust]:
-        return cls
+    doubtful = True
 
 
 class ProjectionAttachment:

@@ -14,10 +14,9 @@ add protocol methods without shadowing native names.
 """
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol, runtime_checkable
 
 
 class TreeIntent:
@@ -35,28 +34,33 @@ class TreeIntent:
 NO_TREE_INTENT = TreeIntent()
 
 
-@runtime_checkable
-class ProjectTreeOwner(Protocol):
-    """The native-tree adapter the capture/restore algorithm reads and writes against.
-    Every frontend implements this once; nothing else here knows a tree widget's API."""
+class ProjectTreeOwner:
+    """The native-tree contract the capture/restore algorithm reads and writes against.
+    Both `ProjectDirectoryTree` (Textual) and `QtProjectPanel` (Qt) inherit this directly."""
 
     @property
-    def root_path(self) -> Path: ...
+    def root_path(self) -> Path:
+        raise NotImplementedError
 
     def expanded_paths(self) -> Iterable[Path]:
         """Every currently-expanded node's path, in any order."""
+        raise NotImplementedError
 
     def read_cursor_path(self) -> Path:
         """Where the cursor sits; the root when the reader moved no cursor."""
+        raise NotImplementedError
 
     def read_scroll_offset(self) -> tuple[int, int]:
         """The tree's native (x, y) scroll offset."""
+        raise NotImplementedError
 
     async def wait_ready(self) -> None:
         """Wait until the tree is ready to accept expansion/cursor/scroll changes."""
+        raise NotImplementedError
 
     async def apply_intent(self, intent: ProjectTreeIntent) -> None:
         """Expand the recorded paths, move the cursor, scroll. Native-specific."""
+        raise NotImplementedError
 
 
 @dataclass(frozen=True)

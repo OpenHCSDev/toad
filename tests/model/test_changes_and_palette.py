@@ -110,7 +110,7 @@ def test_qt_changes_panel_reads_diffs_switches_scope_and_commits_via_core(
     async def exercise() -> None:
         panel = QtChangesPanel(app)
         try:
-            await panel.load_changes(panel._core, app.preparation.run_thread)
+            await panel.load_changes(panel.changes_core, app.preparation.run_thread)
             assert "feature/panel" in panel.header_label.text()
             assert "1 file" in panel.header_label.text()
             assert panel.file_list.count() == 2  # All changed files + hello.txt
@@ -118,7 +118,7 @@ def test_qt_changes_panel_reads_diffs_switches_scope_and_commits_via_core(
 
             # Commit through shared ChangesPanelView -> refreshes working tree to clean!
             panel.commit_input.setText("Add line2")
-            panel._on_commit()
+            panel.trigger_commit()
             await asyncio.gather(*tuple(panel._tasks))
             assert "clean" in panel.header_label.text()
             assert "Committed" in panel.status_label.text()

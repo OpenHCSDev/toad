@@ -21,6 +21,7 @@ from toad.thread_sidebar_declarations import ProjectSidebarPanel
 from toad.client.project_tree_intent import (
     NO_TREE_INTENT,
     ProjectTreeIntent,
+    ProjectTreeOwner,
     TreeIntent,
 )
 from toad.client.project_view import ProjectView
@@ -28,7 +29,7 @@ from toad.qt.placement import DeferredSidebarPanel
 from toad.qt.qt_types import QtThreadSidebarPanelBody, vbox
 
 
-class QtProjectPanel(ProjectView, QtThreadSidebarPanelBody):
+class QtProjectPanel(ProjectView, ProjectTreeOwner, QtThreadSidebarPanelBody):
     panel_type = ProjectSidebarPanel
 
     """The Qt sidebar's project tree. `ProjectView` is the toolkit-neutral base

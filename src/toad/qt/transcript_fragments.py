@@ -18,9 +18,9 @@ from toad.client.transcript_fragments import (
     SentMessageFragment,
     SessionTextFragment,
     ThinkingTranscriptFragment,
-    ToolTranscriptFragment,
     TranscriptFragment,
 )
+from toad.qt.agent_surface import QtLiveToolFragment
 
 
 class QtWireFragment(EvidencedFragment, TranscriptFragment):
@@ -40,8 +40,6 @@ class QtMessageFragment(
     """A bus message, whether decoded from wire history or transcript history."""
 
 
-class QtToolTranscriptFragment(ToolTranscriptFragment):
-    """A tool call whose canonical blocks are painted by Qt's row delegate."""
 
 
 class QtContextTranscriptFragment(ContextTranscriptFragment):
@@ -65,7 +63,7 @@ QT_FRAGMENT_CLASSES = FragmentClasses(
     context=QtContextTranscriptFragment,
     bus_message=QtMessageFragment,
     sent_message=QtSentMessageFragment,
-    tool=QtToolTranscriptFragment,
+    tool=QtLiveToolFragment,
     thinking=QtThinkingTranscriptFragment,
 )
 """The one Qt fragment-family declaration used by both renderer and UI."""

@@ -230,7 +230,7 @@ class QtSideBarToggle(ScaledThemeSurface, QtGripPointer, SidebarToggleFace, QtSi
         if event.button() == Qt.MouseButton.LeftButton:
             self._hold_fired = False
             self._hold_origin = self._position(event)
-            self._hold_timer.start(500)
+            self._hold_timer.start(self._surface.client.settings.ui.context_menu.hold_ms)
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event) -> None:  # type: ignore[override]

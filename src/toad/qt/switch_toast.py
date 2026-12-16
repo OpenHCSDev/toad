@@ -44,12 +44,9 @@ class QtSwitchToast(TabSwitchToast, QWidget):
     """Floating, click-through tab name card centred over the active conversation's message
     viewport, swelling in and out smoothly along `TAB_TOAST` at display refresh rate."""
 
-    _PAD_X = 18
-    _PAD_Y = 12
     _GAP_X = 12
     _GAP_Y = 4
     _MARGIN_X = 12
-    _RADIUS = 10.0
 
     def __init__(self, app: QWidget) -> None:
         super().__init__(app)
@@ -59,7 +56,7 @@ class QtSwitchToast(TabSwitchToast, QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.card: SwitchToastCard | None = None
         self._placements: tuple[PlacedToastRun, ...] = ()
-        self._card_cache: tuple[tuple[int, int, int, float], QImage] | None = None
+        self._card_cache: tuple[tuple[int, int, int, float, int], QImage] | None = None
         self._amount: float = 0.0
         self._swell: ToastSwell | None = None
         self._wait_task: UnitTask | None = None
@@ -186,11 +183,7 @@ class QtSwitchToast(TabSwitchToast, QWidget):
     def retire(self) -> None:
         self._cancel_wait()
         self._stop_swell()
-        self._target_view = None
-        self._card_cache = None
-        self._amount = 0.0
-        if shiboken6.isValid(self) and self.isVisible():
-            self.hide()
+        self.land_swell()
 
     def _card_image(self, dpr: float) -> QImage:
         """Render the toast card once at 1:1 physical pixels so every 120 Hz swell frame

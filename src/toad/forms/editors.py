@@ -9,25 +9,21 @@ from typing import ClassVar, Optional
 
 from formbridge.forms.declared_fields import (
     DeclaredField,
-    Multiline,
 )
 from formbridge.forms.value_editing import (
     ChoicesEditing,
     EnumEditing,
-    MultilineEditing,
     OptionalEditing,
 )
 from python_introspect import AnnotationChoices
 from textual import events
 from textual.app import ComposeResult
-from textual.css.scalar import Scalar
-from textual.geometry import Spacing
 from textual.message import Message
 from textual.reactive import var
 from textual.validation import Function
 from textual.view import WidgetView
 from textual.widget import Widget
-from textual.widgets import Checkbox, Input, Select, TextArea
+from textual.widgets import Checkbox, Input, Select
 from textual.widgets.select import NoBlankChoiceSelect
 from textual.widgets._input import InputType
 from ui_theme.scheme import MutedColour
@@ -38,9 +34,7 @@ from toad.forms.presentation import (
     FormCheckbox,
     FormInput,
     FormSelectCurrent,
-    FramedControl,
 )
-from toad.tone_paint import UntintedTonePaint
 import json
 from agent_comms.nominal.field_codec import FieldCodec
 
@@ -175,22 +169,6 @@ class StructuredEditor(LineEditor, shows=(tuple, list, dict)):
         return FieldCodec.decode(self.field.annotation, FieldCodec.parse(text.encode()))
 
 
-class MultilineEditor(MultilineEditing, ChangedValueEditor, UntintedTonePaint, FramedControl, TextArea, shows=(Multiline,)):
-    height = Scalar.from_number(10)
-    padding = Spacing(0, 1, 0, 1)
-    change_message = TextArea.Changed
-
-    def control_arguments(self) -> dict[str, object]:
-        return {"text": str(self.field.value or "")}
-
-    def changed_value(self, message: TextArea.Changed) -> object:
-        return self.text
-
-    def paint(self) -> None:
-        value = str(self.field.value or "")
-        if self.text != value:
-            with self.prevent(TextArea.Changed):
-                self.load_text(value)
 
 
 class SelectEditor(SelectFieldEditing, ChangedValueEditor, WidgetView, NoBlankChoiceSelect[object]):

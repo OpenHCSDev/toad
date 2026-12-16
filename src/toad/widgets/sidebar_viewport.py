@@ -17,12 +17,10 @@ from textual import on
 from textual.events import Resize
 
 
-class SidebarHeader(FullWidth, OneRowHorizontalGroup):
-    """Shared one-row header presentation, valid with or without a sidebar scrollport."""
 
 
 
-class ViewportHeader(SidebarHeader):
+class ViewportHeader(FullWidth, OneRowHorizontalGroup):
     """A panel header whose width and horizontal position belong to its scrollport."""
 
     def _get_box_model(

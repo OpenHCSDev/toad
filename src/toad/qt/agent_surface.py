@@ -31,10 +31,10 @@ from toad.permission_presentation import (
 )
 from toad.qt.conversation import DeferredQtSurface, QtConversation
 from toad.qt.history import QtHistoryWindow
-from toad.qt.transcript_fragments import QtToolTranscriptFragment
 from toad.qt.live_turn import QtLiveBlock
 from toad.tool_output import NoReadFile, ToolOutput
 from toad.surface_binding import NonPostingSurfaceBinding, ViewSurfaceBinding
+from toad.client.transcript_fragments import ToolTranscriptFragment
 
 
 @dataclass(eq=False)
@@ -49,7 +49,7 @@ class AgentEventSubscription(CallbackSubscription):
 
 
 @dataclass(kw_only=True)
-class QtLiveToolFragment(GrowsInPlace, QtToolTranscriptFragment):
+class QtLiveToolFragment(GrowsInPlace, ToolTranscriptFragment):
     """A live tool call's row, drawn as a saved one is (`AgentActivityPresentation.tool`: the
     title and status, details behind the disclosure); its revision keys the row cache."""
 

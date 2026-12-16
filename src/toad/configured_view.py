@@ -17,7 +17,7 @@ from toad.client.settings_panel import (
     SettingsPanel,
     SettingsSection as DeclaredSettingsSection,
 )
-from toad.core.events import ConfigurationChanged, CoordinationObserved
+from toad.core.events import ConfigurationChanged
 from toad.core_event_carrier import CoreEventReceiver
 from toad.forms.form_view import ValueView
 from toad.forms.object_configuration import (
@@ -41,7 +41,6 @@ from toad.widgets.side_bar import (
     SideBarCollapsible,
     ThreadSidebar,
 )
-from toad.widgets.sidebar_viewport import SidebarHeader
 
 
 class ConfiguredSidebarPanel(CoreEventReceiver, FillHeight, SidebarPanelWidget):
@@ -125,8 +124,6 @@ class ViewActions(ViewActionsPanel, ConfiguredSidebarPanel):
 
 class SettingsSection(SideBarCollapsible):
     """One section of the Settings page: whether it is open is the page's to keep."""
-
-    header_row_type = SidebarHeader
 
     def __init__(
         self,
