@@ -28,6 +28,7 @@ from toad.client.sidebar_state import EMPTY
 from toad.client.subscribers import CallbackSubscription, SidebarSubscriber
 from toad.client.branch_view import BranchView
 from toad.client.thread_branch import BranchGroupMember, BranchLine, BranchObservation
+from toad.core.events import SidebarPresented
 from toad.private_native_cursor import HiddenCursorStatus
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.sidebar_panels import RowFittedTree
@@ -235,6 +236,10 @@ class ThreadStrip(ReadsBusy, BranchView, DrawsChannels, SidebarSubscriber[Observ
     def filter_changed(self, _text: str) -> None:
         self.sync()
 
+    def sidebar_presented(self, event: SidebarPresented) -> None:
+        self.coordination.observation.observed().show_sidebar(self)
+        super().sidebar_presented(event)
+
     def bind_observation(self, observed: Observing) -> None:
         self.sidebar = observed.sidebar
 
@@ -251,10 +256,13 @@ class OperationalThreadStrip(ThreadStrip):
 
     @property
     def head_name(self) -> str:
-        incarnation = self.view.cancel_target
-        if incarnation is not None:
-            return self.sidebar.observation.thread_names().known_thread_name(incarnation)
-        return self.row.name or self.view.composer_label
+        return self.view.thread_identity.observed_title(
+            self.coordination.observation, self.row.title or self.view.composer_label
+        )
+
+    def sidebar_presented(self, event: SidebarPresented) -> None:
+        self.coordination.observation.observed().show_sidebar(self)
+        super().sidebar_presented(event)
 
     def bind_observation(self, observed: Observing) -> None:
         super().bind_observation(observed)
@@ -289,6 +297,10 @@ class OperationalThreadStrip(ThreadStrip):
 
 class PeerThreadStrip(ThreadStrip):
     """A direct message's peer, as Textual's `ConversationSessionDetails`."""
+
+    def sidebar_presented(self, event: SidebarPresented) -> None:
+        super().sidebar_presented(event)
+        self.view.read_thread_config()
 
     def status_line(self) -> str:
         return " · ".join(self.row.summary)

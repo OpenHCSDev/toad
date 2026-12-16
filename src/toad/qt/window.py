@@ -405,7 +405,9 @@ class ConversationView(WireView, QtConversation, ConversationViewNavigation, Ses
         # Resolve `app.source()` inside `run_thread` so a disconnected FailedObservation
         # raises inside the worker where `_refresh_thread_config` catches transient errors.
         references = await self.app.preparation.run_thread(lambda: self.app.source().references())
-        label = self.conversation.label(references)
+        label = self.app.coordination_access.observation.conversation_label(
+            self.entry.key.root, self.conversation, references
+        )
         self._composer_label = label
         self.on_composer("label", lambda composer: composer.labelled(label))
 

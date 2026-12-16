@@ -73,7 +73,7 @@ class QtMailboxView(QtThreadView, BoundSources):
         # it to choose ``UnreadTranscript``; pretending to be unbound until ``bind_opened``
         # made the empty page look already published and no first-page read was scheduled.
         self._identity: ThreadIdentity | NoThreadIdentity = ThreadIdentity(thread_incarnation, root)
-        self._lay_out_thread(app, thread_incarnation.name, thread_incarnation)
+        self._lay_out_thread(app, self.composer_label, thread_incarnation)
         # Qt's mailbox view never hosts a local ACP agent: its composer and submission path
         # always send through Core's inbox, including when opened on a local desktop bus
         # where `NativeThreadNavigation.bind` calls `apply_native_load_plan`.
@@ -88,7 +88,7 @@ class QtMailboxView(QtThreadView, BoundSources):
 
     @property
     def composer_label(self) -> str:
-        return self.app.coordination_access.observation.known_thread_name(
+        return self.app.coordination_access.observation.known_thread_title(
             self.root, self.thread_incarnation
         )
 

@@ -87,7 +87,7 @@ class HistorySessionEntry(SessionEntry, MroProjection[OpenTab], declared_name=No
         conversation = self.key.conversation
         return ConversationTab(
             self.identity,
-            conversation.label(references),
+            conversation.presented_label(references, observed.sidebar),
             conversation,
             observed.sidebar,
         )

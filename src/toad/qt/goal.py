@@ -40,7 +40,7 @@ from toad.client.connection import CoordinationAccess
 from toad.client.goal_mentions import GoalEditorMentions, GoalMentionRead
 from toad.client.goal_source import CommsGoalSource
 from toad.client.line_blocks import MutedRole
-from toad.client.subscribers import ThreadCallbackSubscription
+from toad.client.resource_release import ResourceRelease
 from toad.goal_controls import (
     GoalBarOwner,
     GoalCollapse,
@@ -158,6 +158,7 @@ class QtGoalBar(QtCoreObserver, GoalBarOwner, QWidget, metaclass=PyQtWidgetMeta)
         self._goal_execution: GoalExecutionControls = IdleGoalExecution()
         self.collapsed = False
         self.is_attached = False
+        self._rows_release = ResourceRelease()
         self._observed_revision: object = None
         self.header = ElidedLine()
         self.standby = ElidedLine()
@@ -230,9 +231,9 @@ class QtGoalBar(QtCoreObserver, GoalBarOwner, QWidget, metaclass=PyQtWidgetMeta)
         view's identity is bound, as `ThreadStrip.mount` is. The bar hides itself until
         a goal is read, so it cannot wait for its own show event."""
         self.is_attached = True
-        self.observe_core_callback(
-            self.coordination.events, ThreadRowsChanged, self.rows_changed,
-            factory=partial(ThreadCallbackSubscription, scope=(self.root, self.peer.name)))
+        self._rows_release = self.coordination.observe_incarnation_rows(
+            self, self.root, self.peer, self.rows_changed
+        )
         self._observed_revision = self.coordination.revision
         self.goal_observation.invalidate()
 
@@ -251,6 +252,7 @@ class QtGoalBar(QtCoreObserver, GoalBarOwner, QWidget, metaclass=PyQtWidgetMeta)
 
     def close_activity(self) -> None:
         self.is_attached = False
+        self._rows_release.close()
         self.session.close()
         super().close_activity()
         self.app.run_operation(GoalPress, self.goal_observation.close)

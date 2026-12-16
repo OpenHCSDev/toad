@@ -37,7 +37,7 @@ from agent_comms.transport.tools.sidebar import (
     CommsConversationPageTool,
     CommsThreadConfigurationTool,
 )
-from agent_comms.ui_model.sidebar import SidebarObservation
+from agent_comms.ui_model.sidebar import SidebarModel, SidebarObservation
 
 from metaclass_registry.declared_family import DeclaredFamily
 from toad.client.bus_identity import BoundBusIdentity
@@ -124,6 +124,11 @@ class ConversationKind(MessageDestination, DeclaredFamily, affix="Conversation")
 
     def label(self, references: ThreadNames) -> str:
         return self.destination(references).name
+
+    def presented_label(self, references: ThreadNames, sidebar: SidebarModel) -> str:
+        """How this conversation is labelled when a live sidebar model is available."""
+        del sidebar
+        return self.label(references)
 
     def status_thread(self, root: Path, access) -> StatusThread:
         return NoStatusThread()
@@ -381,6 +386,11 @@ class DmConversation(ConversationKind):
 
     def label(self, references: ThreadNames) -> str:
         return references.thread(self.peer).read(PEER_LABEL)
+
+    def presented_label(self, references: ThreadNames, sidebar: SidebarModel) -> str:
+        if (row := sidebar.thread_row(self.peer)) is not None:
+            return PEER_LABEL.format(row.title)
+        return self.label(references)
 
     @classmethod
     async def update_mentions(cls, view: ConversationActivity, source: ReferencedCore) -> None:
