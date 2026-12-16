@@ -5,6 +5,7 @@ from functools import cached_property
 
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
 from metaclass_registry.declared_family import DeclaredFamily
+from toad.native_style import AutoHorizontalGroup, BoldStatic, FillVerticalScroll
 from toad.client.panel_spec import PanelSpec
 from toad.settings_schema import SETTINGS
 from toad.setting_choices import NavigationCarrier, NavigationControlsRow
@@ -68,16 +69,12 @@ from ui_theme.scheme import AccentColour, ForegroundColour, SuccessColour
 from toad.native_style import (
     AutoHeight,
     AutoWidth,
-    Bold,
     CenteredContent,
-    ClickableRow,
     FillAutoHeight,
-    FillHeight,
     FillRow,
     FillVertical,
     FillWidth,
     HiddenOverflow,
-    MutedText,
     NoMargin,
     NoPadding,
 )
@@ -305,10 +302,9 @@ class DisabledHeaderButtonLook(HeaderButtonLook):
 
 class HeaderButton(
     CenteredContent,
-    Bold,
     ActivationKeys,
     HoverSelection,
-    widgets.Static,
+    BoldStatic,
     can_focus=True,
 ):
     """One compact, keyboard-accessible control in the top bar, on the bar's own tone."""
@@ -736,7 +732,7 @@ class SearchSidebarAction(WidgetAction):
         sidebar.search_input.focus()
 
 
-class SidebarSearchRow(AutoHeight, containers.HorizontalGroup):
+class SidebarSearchRow(AutoHorizontalGroup):
     """The search box, with the menu and history arrows at one end when this bar carries
     them; the box takes whatever width they leave (`SidebarSearch` is `1fr`)."""
 
@@ -1220,7 +1216,7 @@ class PanelBody(FillVertical):
     """The space left below the selected-view menu."""
 
 
-class PanelPage(SidebarPanelPage[SideBar.Panel], SidebarPanelHost, FillHeight, containers.VerticalScroll):
+class PanelPage(SidebarPanelPage[SideBar.Panel], SidebarPanelHost, FillVerticalScroll):
     """The original panel and its controls, retained while another entry is selected."""
 
     def __init__(self, entry: SideBar.Panel, *children, id: str | None = None) -> None:

@@ -29,6 +29,10 @@ class SidebarPanelWidget(Widget):
         pass
 
 
+class VerticalSidebarPanel(SidebarPanelWidget, Vertical):
+    """A vertical sidebar panel container."""
+
+
 class AsyncPreviewPanel(Vertical):
     """Vertical preview widget whose readiness event resolves on unmount."""
 

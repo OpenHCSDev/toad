@@ -12,16 +12,16 @@ from agent_comms.projects.checkout_changes_wire import (
 )
 from textual import on
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import Horizontal, VerticalScroll
 from textual.events import Show
 from textual.widgets import Button, Input, OptionList, Static
 from textual.widgets.option_list import Option
 
 from toad.client.changes_panel import ChangesPanelView
-from toad.widgets.sidebar_panel import SidebarPanelWidget
+from toad.widgets.sidebar_panel import VerticalSidebarPanel
 
 
-class ChangesPanel(ChangesPanelView, SidebarPanelWidget, Vertical):
+class ChangesPanel(ChangesPanelView, VerticalSidebarPanel):
     """Textual right-sidebar Changes & Diff panel inheriting shared ``ChangesPanelView``."""
 
     def __init__(self, checkout: Path) -> None:

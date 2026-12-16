@@ -5,11 +5,10 @@ from __future__ import annotations
 from fractions import Fraction
 
 from textual.box_model import BoxModel
-from textual.containers import HorizontalGroup
 from textual.geometry import Size
 
 from toad.client.sidebar_lines import RowTree
-from toad.native_style import FullWidth, OneRow, StableVerticalScroll
+from toad.native_style import FullWidth, StableVerticalScroll, OneRowHorizontalGroup
 from textual.events import Mount
 
 from toad.client.sidebar_panels import SidebarPanelColumn
@@ -17,7 +16,7 @@ from textual import on
 from textual.events import Resize
 
 
-class SidebarHeader(FullWidth, OneRow, HorizontalGroup):
+class SidebarHeader(FullWidth, OneRowHorizontalGroup):
     """Shared one-row header presentation, valid with or without a sidebar scrollport."""
 
 

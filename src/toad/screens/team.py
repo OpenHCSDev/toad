@@ -49,23 +49,21 @@ from ui_theme.scheme import (
     WarningColour,
 )
 
+from toad.native_style import BoldStatic, FillInput
 from toad.app_node import ToadNode
 from toad.client.team_board import BoardCommand, TeamBoardState, TeamHudChanged, TeamMemberBoard
 from toad.core.events import TeamHudFailed
-from toad.core_event_carrier import CoreEventReceiver
 from toad.widgets.keyed_rows import QueriedWidgetKeyedRows
 from toad.native_style import (
     AutoHeight,
     AutoWidth,
-    Bold,
     DockedBottom,
-    FillWidth,
     NoMargin,
     SidePadding,
     StableVerticalScroll,
     StartsHidden,
 )
-from toad.screens.modal import CenteredScreen, DismissibleShadedScreen, ModalPanel
+from toad.screens.modal import ModalPanel, CoreEventDismissibleScreen
 from toad.widgets.acting_button import ActingButton, DismissButton
 from toad.widgets.checkbox import Checkbox
 from toad.widgets.declared_disclosure import DeclaredDisclosure
@@ -279,7 +277,7 @@ class TeamTable(HalfViewportMaxHeight, OpensSelected, DataTable[Text], AutoHeigh
         self.post_message(self.Selected(self.selected))
 
 
-class GroupHeading(Bold, Static):
+class GroupHeading(BoldStatic):
     """A team group's heading, coloured by the group's tone."""
 
 
@@ -469,11 +467,11 @@ class TeamHeading(Static):
         self.styles.text_style = "bold reverse"
 
 
-class TeamLoad(Bold, Static):
+class TeamLoad(BoldStatic):
     """The team's status strip."""
 
 
-class TeamFilter(FillWidth, Input):
+class TeamFilter(FillInput):
     """Its look is its bases."""
 
 
@@ -644,8 +642,7 @@ class TeamClose(DockedBottom, NoMargin, DismissButton):
 
 class TeamPage(
     QueriedWidgetKeyedRows[ThreadIncarnation, TeamFrameView],
-    CoreEventReceiver,
-    DismissibleShadedScreen[None],
+    CoreEventDismissibleScreen[None],
 ):
     """Current Core frames preserve table selection, focus and the conversation below.
 

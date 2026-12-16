@@ -7,7 +7,8 @@ from ui_theme.scheme import BackgroundColour, PrimaryColour
 
 from toad.client.hints import HintHostSurface
 
-from toad.native_style import AutoHeight, CenteredChildren, RightPadding, SurfaceBackground
+from toad.core_event_carrier import CoreEventReceiver
+from toad.native_style import CenteredChildren, RightPaddedAuto, SurfaceVertical
 from toad.widget_actions import (
     DeclaredKeyScopes,
     DismissibleControl,
@@ -54,7 +55,11 @@ class DismissibleShadedScreen[Result](ShadedScreen, DismissibleScreen[Result]):
     """A shaded centered modal screen that dismisses on cancel."""
 
 
-class SurfacePanel(SurfaceBackground, containers.Vertical):
+class CoreEventDismissibleScreen[Result](CoreEventReceiver, DismissibleShadedScreen[Result]):
+    """A shaded dismissible modal screen that receives Core events."""
+
+
+class SurfacePanel(SurfaceVertical):
     """The surface a modal draws its content on."""
 
 
@@ -69,7 +74,7 @@ class ModalPanel(SurfacePanel):
         self.styles.height = "95%"
 
 
-class ModalFrame(RightPadding, AutoHeight, containers.VerticalGroup):
+class ModalFrame(RightPaddedAuto, containers.VerticalGroup):
     """A dialog's content, framed by a faint thick primary border."""
 
     native_theme = (

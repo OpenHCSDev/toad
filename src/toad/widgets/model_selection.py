@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from toad.native_style import DismissibleVerticalGroup
 from toad.client.model_picker_core import (
     KeepsHighlight,
     ModelSelectionCore,
@@ -11,7 +12,6 @@ from toad.client.model_picker_core import (
 from formbridge.key_declarations import TextEntryMode
 from textual import events, getters, on, work
 from textual.app import ComposeResult
-from textual.containers import VerticalGroup
 from textual.content import Content
 from textual.css.native import Keyword, NativeDeclaration, Variable
 from textual.css.styles import Styles
@@ -43,7 +43,6 @@ from toad.native_style import (
 from toad.widget_actions import (
     Activates,
     CyclesFocus,
-    DismissibleControl,
     FocusAction,
     ForwardsCursor,
     PriorityActions,
@@ -157,10 +156,9 @@ class ModelSelection(
     PriorityActions,
     ForwardsCursor,
     Submits,
-    DismissibleControl,
     CoreEventReceiver,
     NoPadding,
-    VerticalGroup,
+    DismissibleVerticalGroup,
     actions=(ClearModelSearchAction,),
     scopes={PriorityActions: (ClearModelSearchAction,)},
 ):

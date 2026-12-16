@@ -1,19 +1,15 @@
 """Inputs for the existing agent-comms export and thread-import operations."""
 
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from functools import partial
 from time import monotonic
 
-from agent_comms.nominal.field_codec import boundary_decoder
 from agent_comms.transport.progress import (
     WireExportProgress,
 )
 from textual import on
 from textual.app import ComposeResult
 from textual.color import Color
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import Vertical, VerticalScroll
 from textual.css.native import Keyword, NativeDeclaration, Percent, Variable
 from textual.css.scalar import Scalar, Unit
 from textual.css.styles import Styles
@@ -22,7 +18,7 @@ from textual.geometry import Spacing
 from textual.message import Message
 from textual.view import FILL, WidgetView
 from textual.widgets import Static
-from toad.comms_host import CommsHost
+from toad.native_style import SurfaceVertical
 from toad.widgets.comms_menu import ScreenOverlayBox
 from ui_theme.scheme import (
     BackgroundColour,
@@ -32,7 +28,7 @@ from ui_theme.scheme import (
 )
 
 from toad.app_node import ToadNode
-from toad.client.connection import CapturedSource, Observing
+from toad.client.connection import CapturedSource
 from toad.client.transfer_forms import (
     ThreadImportForm,
     TransferForm,
@@ -41,14 +37,12 @@ from toad.client.transfer_forms import (
 from toad.client.transfers import (
     CancellableExportProgress,
     Transfer,
-    TransferHost,
 )
 from toad.forms.form_view import InlineFormView
 from toad.native_style import (
     AutoHorizontal,
     CenteredChildren,
     DockedBottom,
-    SurfaceBackground,
 )
 from toad.screens.modal import DismissibleScreen
 from toad.widgets.acting_button import (
@@ -64,7 +58,7 @@ from toad.widgets.acting_button import (
 # kind's dialog with `TransferForm.for_kind` over its own dialog family.
 
 
-class TransferPanel(SurfaceBackground, Vertical):
+class TransferPanel(SurfaceVertical):
     """One bounded frame; fields may scroll without displacing its actions."""
 
     native_theme = (NativeDeclaration.of(Styles.border, Keyword("solid"), Variable(PrimaryColour.name)),)

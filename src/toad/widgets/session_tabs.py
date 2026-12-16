@@ -4,8 +4,7 @@ from typing import ClassVar
 
 from metaclass_registry.mro_dispatch import handles
 from rich.style import Style as RichStyle
-from textual import containers, events, getters, widgets
-from textual._activation import PrimaryActivation
+from textual import containers, events, getters
 from textual._callback import invoke
 from textual.app import ComposeResult, RenderResult
 from textual.view import (
@@ -14,7 +13,7 @@ from textual.view import (
     WidgetView,
 )
 from toad.core.link_context_changed import LinkContextChanged
-from toad.native_style import KeepsFocusOnClick, PrimaryActivationLabel, StaticView
+from toad.native_style import KeepsFocusOnClick, PrimaryActivationLabel, StaticView, VerticalWidgetView
 from toad.widget_actions import ActivationKeys
 from toad.widgets.comms_menu import ActionMenu
 from toad.session_navigation import TabElement
@@ -35,7 +34,7 @@ from toad.client.theme_tones import WorkspaceTabTones
 from toad.core import events as core_events
 from toad.core import session_requests
 from toad.core.events import SessionChangedEvent
-from toad.core_event_carrier import CoreEventToadNode
+from toad.core_event_carrier import CoreEventWidget
 from toad.frame_presentation import AnimatedContent
 from toad.client.session_tracker import OpenTab
 from toad.widgets.selection import ChangingText, ViewLabel
@@ -259,7 +258,7 @@ class SessionTitles(SingleRowAutoWidth, WidgetView, containers.HorizontalGroup):
     """The tab cells: each tab's label and close button."""
 
 
-class TabCells(WidgetView, containers.VerticalGroup):
+class TabCells(VerticalWidgetView):
     """The tab cells over their underline, as wide as the cells or the strip, whichever is wider.
 
     The underline's columns are the cells' columns by layout, so the selected
@@ -274,7 +273,7 @@ class TabCells(WidgetView, containers.VerticalGroup):
     placement_offset = ScalarOffset.from_offset((0, 1))
 
 
-class SessionsTabs(WidgetView, CoreEventToadNode, Widget):
+class SessionsTabs(WidgetView, CoreEventWidget):
     DEFAULT_LAYOUT = VerticalLayout
     width = FILL
     height = Scalar.from_number(3)

@@ -1,15 +1,13 @@
 """The shared form edits one backend-declared operation and its catalogs."""
 from __future__ import annotations
 
-import asyncio
 from abc import abstractmethod
 
 from agent_comms.cli_verbs.cli_command import TargetAction
 from agent_comms.cli_verbs.target_fields import TargetField
 from agent_comms.execution.config_options import ModelConfigOption
-from agent_comms.execution.login import run_login
-from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, LoginAction, ProviderAccount, SignInAction
 from agent_comms.transport.request import CoreAccess
+from toad.native_style import AutoVertical, FillVerticalScroll
 from toad.client.model_picker_core import (
     CatalogChoiceSelection,
     CatalogModelField,
@@ -17,7 +15,7 @@ from toad.client.model_picker_core import (
 from toad.screens.keymap import ThreeRowMaxHeight
 
 from formbridge.key_declarations import TextEntryMode
-from toad.client.command_draft import CommandFormCore, CommandText, PreparedChoices
+from toad.client.command_draft import CommandFormCore, CommandText
 from toad.client.host import CommandOrigin
 from toad.client.model_selection import (
     ThreadModelChoiceView,
@@ -27,7 +25,7 @@ from toad.client.model_selection import (
 )
 from textual import on, work
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import Horizontal, Vertical
 from textual.css.scalar import Scalar
 
 from textual.events import Mount, Unmount
@@ -42,12 +40,10 @@ from toad.native_style import (
     AutoHeight,
     DockedBottom,
     EllipsisOverflow,
-    FillHeight,
     FillWidth,
     SideMargin,
 )
 from toad.screens.modal import (
-    CenteredScreen,
     DismissibleShadedScreen,
     ModalPanel,
     ModalScreen,
@@ -58,7 +54,6 @@ from toad.widgets.acting_button import ConfirmButton, Confirms, DismissButton
 from toad.widgets.checkbox import Checkbox
 from toad.widgets.model_selection import ModelSelection
 from toad.worker_group import WorkerGroup
-from toad.terminal_execution import TerminalOutput
 from toad.widgets.provider_login import TextualProviderLoginPresentation
 
 
@@ -173,7 +168,7 @@ class CommandBox(ModalPanel):
         self.styles.padding = (1, 2)
 
 
-class CommandFormScroll(FillHeight, VerticalScroll):
+class CommandFormScroll(FillVerticalScroll):
     """The form scrolls within the space left above its fixed command footer."""
 
 
@@ -192,7 +187,7 @@ class CommandButtons(DockedBottom, Horizontal):
         self.styles.align_horizontal = "center"
 
 
-class InlineCommandButtons(AutoHeight, Vertical):
+class InlineCommandButtons(AutoVertical):
     """An embedded form's actions stack within the available sidebar width."""
 
 

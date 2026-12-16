@@ -8,10 +8,11 @@ from typing import ClassVar
 
 from agent_comms.execution.input_attempt import HistoricalInput
 from textual.app import ComposeResult
-from textual.containers import HorizontalGroup, Vertical, VerticalScroll
+from textual.containers import HorizontalGroup
 from textual.css.native import Keyword, NativeDeclaration, Percent, TextVariable, Variable
 from textual.css.styles import Styles
 from textual.reactive import var
+from toad.native_style import SurfaceVertical, FillVerticalScroll
 from toad.widgets.acting_button import ActingButton, DismissButton
 from toad.screens.modal import DismissibleScreen
 from textual.widgets import Static
@@ -20,7 +21,6 @@ from agent_comms.ui_model.delivery import DeliveryView
 from toad.project_link import AcpLogLink
 from toad.client.prompt_stack import DeliveryDetailsPage
 from toad.widgets.selection import ChangingText, InlineSelection
-from toad.widget_actions import VisibleActions
 from rich.style import Style as RichStyle
 from ui_theme.scheme import (
     AccentColour,
@@ -34,10 +34,8 @@ from toad.native_style import (
     AutoSpacedBelow,
     CenteredChildren,
     FillAutoHeight,
-    FillHeight,
     InlineActionStatic,
     MutedText,
-    SurfaceBackground,
 )
 from textual.events import Mount
 from textual import on
@@ -119,7 +117,7 @@ class ShownHistory(HistoryView):
     load_offered: ClassVar[bool] = False
 
 
-class DetailsFrame(SurfaceBackground, Vertical):
+class DetailsFrame(SurfaceVertical):
     native_theme = (NativeDeclaration.of(Styles.border, Keyword("solid"), Variable(PrimaryColour.name)),)
 
     def apply_native_layout(self) -> None:
@@ -129,7 +127,7 @@ class DetailsFrame(SurfaceBackground, Vertical):
         self.styles.padding = 1
 
 
-class DetailsBody(FillHeight, VerticalScroll):
+class DetailsBody(FillVerticalScroll):
     """Its look is its bases."""
 
 

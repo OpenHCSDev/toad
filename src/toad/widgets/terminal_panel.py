@@ -6,13 +6,12 @@ from pathlib import Path
 
 from textual import on
 from textual.app import ComposeResult
-from textual.containers import Grid, Vertical
+from textual.containers import Grid
 from textual.events import Mount, Resize, Show, Unmount
 from textual.widgets import Button, Input, Static
 
-from live_surfaces.terminal.ansi import TerminalDamage
 from toad.client.terminal_panel import TerminalPanelView
-from toad.widgets.sidebar_panel import SidebarPanelWidget
+from toad.widgets.sidebar_panel import VerticalSidebarPanel
 from toad.widgets.terminal import Terminal
 
 
@@ -28,7 +27,7 @@ class SidebarTerminal(Terminal):
         self.owner.resize_terminal(width, height)
 
 
-class TerminalPanel(TerminalPanelView, SidebarPanelWidget, Vertical):
+class TerminalPanel(TerminalPanelView, VerticalSidebarPanel):
     """Textual right-sidebar interactive PTY shell inheriting shared ``TerminalPanelView``."""
 
     DEFAULT_CSS = """

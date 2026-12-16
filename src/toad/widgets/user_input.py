@@ -1,15 +1,14 @@
 from agent_comms.ui_model.message_category import MessageCategory, UserCategory
-from textual import containers
 from textual.app import ComposeResult
 
-from toad.block_navigation import CategorizedConversationBlock
+from toad.block_navigation import CategorizedBlockGroup
 from toad.client.line_blocks import MessageBody, UserRole
 from toad.commit_claims import CAPTURED_CLAIM, CommitClaim, UserInputPresentation
 from toad.message_rows import LiveMessageClock, MessageClock, RouteHeader
 from toad.widgets.message_divider import HeadedBody
 
 
-class UserInput(CategorizedConversationBlock, UserInputPresentation, containers.VerticalGroup):
+class UserInput(UserInputPresentation, CategorizedBlockGroup):
     @property
     def message_category(self) -> type[MessageCategory]:
         return UserCategory

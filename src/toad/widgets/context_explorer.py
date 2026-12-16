@@ -12,10 +12,10 @@ from agent_comms.working_memory.working_memory_questions import SpanAnswer
 from formbridge.key_declarations import TextEntryMode
 from metaclass_registry.mro_dispatch import handles
 from textual import on, work
-from textual.containers import Horizontal, Vertical
+from textual.containers import Horizontal
 from textual.events import Mount, Show, Unmount
 from textual.widget import Widget
-from textual.widgets import Input, Static, Tree
+from textual.widgets import Input, Tree
 from textual.widgets._tree import TreeNode
 from textual.worker import Worker, WorkerCancelled, get_current_worker
 
@@ -26,7 +26,7 @@ from toad.core.context_inspection import (
 )
 from toad.core.context_nodes import ContextNode
 from toad.core.events import CoordinationObserved, SessionSelected
-from toad.native_style import AutoHeight, Borderless, FillWidth, MutedStatic
+from toad.native_style import Borderless, FillWidth, MutedStatic, AutoVertical
 from toad.session_scope import SessionScope
 from toad.thread_identity import SessionIdentity, ThreadIdentity
 from toad.widget_actions import Action, NativeMethodKeys
@@ -392,11 +392,10 @@ class RefreshContextAction(ContextExplorerAction):
 
 class ContextExplorer(
     ContextInspectionReader,
-    AutoHeight,
     NativeMethodKeys,
     ShowsThreadIdentity,
     SidebarVisibilityObserver,
-    Vertical,
+    AutoVertical,
     actions=(ContextExplorerAction,),
 ):
 

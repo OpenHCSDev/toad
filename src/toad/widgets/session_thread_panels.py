@@ -61,11 +61,11 @@ class SessionPanel[W: SidebarPanelWidget](ThreadSidebarPanelBody, DeclaredFamily
         """Stateless projections have no independent state to retain."""
 
 
-class ThreadDetailsPanel(SessionPanel, declared_name=None):
+class ThreadDetailsPanel[W: SidebarPanelWidget](SessionPanel[W], declared_name=None):
     """The panels a DM or conversation view shows as well as a session view."""
 
 
-class CommsSessionPanel(ThreadDetailsPanel, SessionPanel[ThreadCommsSidebar]):
+class CommsSessionPanel(ThreadDetailsPanel[ThreadCommsSidebar]):
     panel_type = CommsSidebarPanel
 
     def __init__(self) -> None:
@@ -111,14 +111,14 @@ class ProjectSessionPanel(SessionPanel[ProjectPanel]):
         self.intent = widget.capture_intent()
 
 
-class ChangesSessionPanel(ThreadDetailsPanel, SessionPanel[ChangesPanel]):
+class ChangesSessionPanel(ThreadDetailsPanel[ChangesPanel]):
     panel_type = ChangesSidebarPanel
 
     def make_widget(self, screen) -> ChangesPanel:
         return ChangesPanel(screen.project_path.path)
 
 
-class TerminalSessionPanel(ThreadDetailsPanel, SessionPanel[TerminalPanel]):
+class TerminalSessionPanel(ThreadDetailsPanel[TerminalPanel]):
     panel_type = TerminalSidebarPanel
 
     def make_widget(self, screen) -> TerminalPanel:

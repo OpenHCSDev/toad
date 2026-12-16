@@ -16,6 +16,7 @@ from textual.widget import Widget
 from textual.widgets import Button, Label, OptionList
 from textual.widgets.option_list import Option, OptionListComponent
 from toad import messages
+from toad.native_style import AutoLineLabel, OneRowHorizontalGroup
 from toad.client.commands import ConversationCommands, OpensStatus
 from toad.client.message_files import AttachedFileChip, MessagePromptComposer
 from toad.client.prompt_composer import PromptComposer
@@ -25,18 +26,13 @@ from toad.core import input_events
 from toad.core_event_carrier import CoreEventReceiver
 from toad.native_style import (
     AutoSpaced,
-    AutoWidth,
     ComposedWhenShown,
     DismissibleOverlay,
     EllipsisLine,
     HiddenOverflow,
     InlineRowAction,
-    OneRow,
-    PointerCursor,
     SecondaryMarginLabel,
-    SideMargin,
     SidePadding,
-    SingleLineRow,
     StartsHidden,
 )
 from toad.setting_widget import SettingVisibility
@@ -44,7 +40,7 @@ from toad.tone_paint import TonePaint
 from toad.widget_actions import Activates
 from toad.widgets.path_search import LeftInsetPadding
 from toad.widgets.prompt_popup import PaddedOptionRows
-from toad.widgets.selection import ChangingText, PointerSecondaryLabel, SecondaryInlineSelection
+from toad.widgets.selection import ChangingText, PointerSecondaryLabel
 from ui_theme.scheme import PrimaryColour
 
 
@@ -136,8 +132,7 @@ class DeliveryControls(
     QueueDeliveryControls,
     ComposedWhenShown,
     StartsHidden,
-    OneRow,
-    containers.HorizontalGroup,
+    OneRowHorizontalGroup,
 ):
     tone = PromptComposer.queue_tone
     """Shown while Enter queues behind a running turn; `QueueDeliveryControls` owns its text."""
@@ -146,7 +141,7 @@ class DeliveryControls(
         return Label(self.notice), SendNow(self.send_now_label)
 
 
-class EditingModeLabel(EditingModeBadge, AutoWidth, SingleLineRow, SidePadding, Label):
+class EditingModeLabel(EditingModeBadge, AutoLineLabel, SidePadding, Label):
     """The input controls' badge; `EditingModeBadge` decides its text."""
 
     def show_mode_label(self, label: str) -> None:

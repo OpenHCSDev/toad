@@ -105,22 +105,24 @@ class PreparedValue(SizedEntry, Generic[ResultT]):
 
 
 @dataclass(frozen=True, slots=True)
-class CopiedValue(PreparedValue[ResultT]):
+class HeldPreparedValue(PreparedValue[ResultT]):
+    """A prepared value holding an immutable/isolated payload and its declared byte size."""
+
     value: ResultT
     size: int
 
+
+@dataclass(frozen=True, slots=True)
+class CopiedValue(HeldPreparedValue[ResultT]):
     def materialize(self) -> ResultT:
         return deepcopy(self.value)
 
 
 @dataclass(frozen=True, slots=True)
-class ShallowCopiedValue(PreparedValue[ResultT]):
+class ShallowCopiedValue(HeldPreparedValue[ResultT]):
     """A cached immutable-payload dataclass whose per-consumer copy is a shallow `replace`
     (such as `PreparedTranscriptPage`): delivered directly on the event loop without a
     gratuitous `asyncio.to_thread` hop."""
-
-    value: ResultT
-    size: int
 
     def materialize(self) -> ResultT:
         return replace(self.value)

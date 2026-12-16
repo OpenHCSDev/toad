@@ -6,10 +6,9 @@ from agent_comms.ui_model.message_category import (
     MessageCategory,
 )
 from textual.app import ComposeResult
-from textual.containers import VerticalGroup
 
 from toad import response_delivery
-from toad.block_navigation import CategorizedConversationBlock, ChildBlockCursor
+from toad.block_navigation import ChildBlockCursor, CategorizedBlockGroup
 from toad.client.line_blocks import MarkdownMessageBody
 from toad.commit_claims import LiveResponsePresentation
 from toad.message_rows import LiveMessageClock, MessageClock, RouteHeader
@@ -17,7 +16,7 @@ from toad.native_style import RightMargin
 from toad.widgets.message_divider import HeadedBody
 
 
-class AgentResponse(RightMargin, CategorizedConversationBlock, LiveResponsePresentation, VerticalGroup):
+class AgentResponse(RightMargin, LiveResponsePresentation, CategorizedBlockGroup):
     """An agent's message: its headers, then its text drawn as prepared lines.
 
     Saved history that covers it replaces it (`SnapshotPresentation`).

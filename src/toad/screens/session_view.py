@@ -2,8 +2,7 @@
 
 from collections.abc import Callable
 from textual.containers import Center, Vertical
-from textual.view import WidgetView
-from toad.native_style import FillVertical, FillView, FillWidth
+from toad.native_style import FillVertical, FillWidth, FillWidgetView
 from textual.color import Color
 from textual.layout import Layout
 from toad.configured_view import ConfiguredView
@@ -18,7 +17,7 @@ from toad.core.events import ThreadIdentityChanged
 from toad.layout_preferences import FollowsLayoutPreferences
 from toad.core.source_events import TranscriptSourceWorkFinished
 from toad.core_event_carrier import CoreEventMessage, CoreEventReceiver
-from toad.thread_identity import SessionIdentity, NoThreadIdentity
+from toad.thread_identity import SessionIdentity
 from toad.client.session_scope import NoSessionOrigin, SessionOrigin
 from toad.session_scope import SessionScope
 from toad.navigation_context import NavigationOwner
@@ -157,11 +156,11 @@ class SessionView(
         return ()
 
 
-class FillWidgetView(FillView, WidgetView, ToadNode):
+class FillToadWidgetView(FillWidgetView, ToadNode):
     """A full-size Toad widget view."""
 
 
-class SessionBody(FillWidgetView, Center):
+class SessionBody(FillToadWidgetView, Center):
     """The shared sidebar/content layout reads its owner directly."""
 
     align_horizontal = "center"
@@ -171,7 +170,7 @@ class SessionBody(FillWidgetView, Center):
         return self.app.workspace_chrome
 
 
-class SessionContents(FollowsLayoutPreferences, FillWidgetView, Vertical):
+class SessionContents(FollowsLayoutPreferences, FillToadWidgetView, Vertical):
     """The conversation fills the space beside the retained sidebar."""
 
     @on(Mount)
@@ -184,7 +183,7 @@ class SessionContents(FollowsLayoutPreferences, FillWidgetView, Vertical):
         self.refresh(layout=True)
 
 
-class SidebarSessionView[SidebarT: ThreadSidebar](FillView, ConfiguredView, WidgetView, NavigationOwner, SessionView):
+class SidebarSessionView[SidebarT: ThreadSidebar](ConfiguredView, FillWidgetView, NavigationOwner, SessionView):
     """One session-owned sidebar survives construction, mounting and retirement.
 
     Composition mounts this resource; it does not create its identity. Chrome

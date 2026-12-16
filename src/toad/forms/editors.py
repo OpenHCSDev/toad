@@ -18,7 +18,7 @@ from formbridge.forms.value_editing import (
     OptionalEditing,
 )
 from python_introspect import AnnotationChoices
-from textual import containers, events
+from textual import events
 from textual.app import ComposeResult
 from textual.css.scalar import Scalar
 from textual.geometry import Spacing
@@ -32,6 +32,7 @@ from textual.widgets.select import NoBlankChoiceSelect
 from textual.widgets._input import InputType
 from ui_theme.scheme import MutedColour
 
+from toad.native_style import VerticalWidgetView
 from toad.form_family import FieldEditing, LineFieldEditing, SelectFieldEditing
 from toad.forms.presentation import (
     FormCheckbox,
@@ -240,7 +241,7 @@ class EnumEditor(EnumEditing, SelectEditor, shows=(Enum, StrEnum)):
     pass
 
 
-class OptionalEditor(OptionalEditing, ValueEditor, WidgetView, containers.VerticalGroup, shows=(Optional,)):
+class OptionalEditor(OptionalEditing, ValueEditor, VerticalWidgetView, shows=(Optional,)):
     """A field that may hold nothing: a box says whether it holds a value, and the
     editor of that value is shown while it does."""
 

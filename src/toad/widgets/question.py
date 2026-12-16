@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from collections.abc import Iterator
 from typing import Callable, ClassVar
 
-from textual import containers, events, on, widgets
+from textual import containers, events, on
 from textual._activation import PrimaryActivation
 from textual.app import ComposeResult
 from textual.content import Content
@@ -16,6 +16,7 @@ from textual.widget import Widget
 from textual.screen import Screen
 from ui_theme.scheme import AccentColour, BoostColour, MutedColour
 
+from toad.native_style import HiddenSidePadded
 from toad.answer import Answer, Ask, Options
 from toad.native_style import (
     FillWidth,
@@ -26,7 +27,6 @@ from toad.native_style import (
     SidePadding,
     SpacedBelow,
     SpacedPrimaryLabel,
-    StartsHidden,
     TransparentBackground,
 )
 from toad.tone_paint import UntintedTonePaint
@@ -406,7 +406,7 @@ class PromptQuestionOptions(QuestionOptions):
         self.styles.split = "bottom"
 
 
-class PromptQuestion(SidePadding, StartsHidden, Question):
+class PromptQuestion(HiddenSidePadded, Question):
     """The question the prompt shows in place of its editor."""
 
     CONTENTS = PromptQuestionContents
