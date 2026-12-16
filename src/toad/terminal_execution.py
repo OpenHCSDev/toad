@@ -28,7 +28,7 @@ from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from live_surfaces.terminal import ansi
 from toad.shell_read import shell_read
-from toad.terminal_environment import TerminalEnvironment
+from toad.terminal_environment import for_child, login_shell
 
 
 @dataclass
@@ -41,13 +41,13 @@ class Command:
     """Environment variables."""
     cwd: str | None
     """Current working directory."""
-    shell: str = field(default_factory=lambda: TerminalEnvironment.login_shell(os.environ), kw_only=True)
+    shell: str = field(default_factory=lambda: login_shell(os.environ), kw_only=True)
     """Original launch shell; catalog scripts explicitly select /bin/sh."""
 
     @classmethod
     def for_script(cls, script: str, *, env: Mapping[str, str] | None = None, cwd: str | None = None) -> Command:
         """Catalog shell scripts use the standard shell and terminal environment."""
-        return cls(script, TerminalEnvironment.for_child(os.environ) | (env or {}), cwd, shell="/bin/sh")
+        return cls(script, for_child(os.environ) | (env or {}), cwd, shell="/bin/sh")
 
     @classmethod
     def for_argv(cls, command: str, args: list[str], *, env: Mapping[str, str], cwd: str) -> Command:

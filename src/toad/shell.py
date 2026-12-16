@@ -12,7 +12,7 @@ from toad.surface_binding import DetachedSurfaceBinding, SurfaceBinding
 from toad.core.source_events import CurrentWorkingDirectoryChanged
 
 from toad.shell_read import shell_read
-from toad.terminal_environment import TerminalEnvironment
+from toad.terminal_environment import login_shell
 from live_surfaces.terminal import ansi
 from toad.shell_output import ShellCommandOutput, ShellOutput, ShellTerminalOutput
 from toad.terminal_execution import (
@@ -209,7 +209,7 @@ class Shell(ResizableTerminal, SurfaceAttacher):
         # sees only what the user started, not a wrapping `sh -c` left behind.
         # env keeps a configured `VAR=x shell args` meaning what it says.
         command = Command.for_script(
-            f"exec env {self.shell or TerminalEnvironment.login_shell(os.environ)}",
+            f"exec env {self.shell or login_shell(os.environ)}",
             cwd=current_directory,
         )
         # Existing typed child initialization performs TTY acquisition AFTER

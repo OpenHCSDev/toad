@@ -2,26 +2,23 @@
 
 from collections.abc import Mapping
 from types import MappingProxyType
-from typing import ClassVar
 
 
-class TerminalEnvironment:
-    variables: ClassVar[Mapping[str, str]] = MappingProxyType(
-        {
-            "FORCE_COLOR": "1",
-            "TTY_COMPATIBLE": "1",
-            "TERM": "xterm-256color",
-            "COLORTERM": "truecolor",
-            "TOAD": "1",
-            "CLICOLOR": "1",
-        }
-    )
-    default_shell: ClassVar[str] = "sh"
+variables: Mapping[str, str] = MappingProxyType(
+    {
+        "FORCE_COLOR": "1",
+        "TTY_COMPATIBLE": "1",
+        "TERM": "xterm-256color",
+        "COLORTERM": "truecolor",
+        "TOAD": "1",
+        "CLICOLOR": "1",
+    }
+)
 
-    @classmethod
-    def for_child(cls, base: Mapping[str, str]) -> dict[str, str]:
-        return {**base, **cls.variables}
+default_shell: str = "sh"
 
-    @classmethod
-    def login_shell(cls, base: Mapping[str, str]) -> str:
-        return base.get("SHELL") or cls.default_shell
+def for_child(base: Mapping[str, str]) -> dict[str, str]:
+    return {**base, **variables}
+
+def login_shell(base: Mapping[str, str]) -> str:
+    return base.get("SHELL") or default_shell

@@ -15,7 +15,7 @@ from typing import Any
 
 from live_surfaces.projection import SurfaceRepaint
 from live_surfaces.terminal import ansi
-from toad.terminal_environment import TerminalEnvironment
+from toad.terminal_environment import for_child, login_shell
 from toad.terminal_execution import Command, TerminalExecution, TerminalOutput, ExecutionPresenter
 
 
@@ -90,8 +90,8 @@ class TerminalPanelView(ExecutionPresenter):
             self.screen_view.project_state(damage)
 
     def make_shell_command(self) -> Command:
-        shell = TerminalEnvironment.login_shell(os.environ)
-        env = TerminalEnvironment.for_child(os.environ)
+        shell = login_shell(os.environ)
+        env = for_child(os.environ)
         return Command(
             f"exec {shlex.quote(shell)} -i",
             env,
