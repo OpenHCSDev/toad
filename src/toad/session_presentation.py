@@ -160,7 +160,7 @@ class OperationalSessionPresentation(NativePresentation, NativeEditorSelection):
 
     def __init__(self) -> None:
         super().__init__()
-
+        self.state: SessionViewState = SessionViewState()
         self.transcript = SessionTranscriptPresentation()
         self.sources = OperationalSessionSources()
         self.widget: Conversation | None = None
