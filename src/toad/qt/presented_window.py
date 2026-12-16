@@ -172,6 +172,9 @@ class PresentedWindow(QDialog):
         self._presentation = QtWindowPresentation.for_width(window_width(host))
         self._presentation.present(self, host)
 
+    def bind_window_renderer(self, renderer: QtLineRenderer) -> None:
+        """Hook called once when this window attaches to its host's `QtLineRenderer`."""
+
     def setVisible(self, visible: bool) -> None:  # noqa: N802 (Qt override)
         if visible and not self.isVisible():
             host = self.presentation_host()
@@ -182,6 +185,7 @@ class PresentedWindow(QDialog):
                 # this window lists in it, inside this window (`QtMenuChoice`).
                 host_menu = QtMenu.of(host)
                 QtMenu(self, host_menu.renderer, host_menu.clock)
+                self.bind_window_renderer(host_menu.renderer)
             self._present_on_host(host)
         super().setVisible(visible)
 
@@ -207,7 +211,7 @@ class PresentedWindow(QDialog):
         row_rule = renderer.theme_rgba(RuleColour, 90)
         self.setStyleSheet(
             f"QDialog {{ background: {surface}; color: {fg}; }}"
-            f"#toad-filter-input {{ background: {bg}; color: {fg};"
+            f"#toad-filter-input {{ background: {bg}; color: {fg}; placeholder-text-color: {muted};"
             f" border: 1px solid {rule}; border-radius: 4px; padding: 4px 8px; }}"
             f"#toad-filter-input:focus {{ border-color: {accent}; }}"
             f"#toad-filter-list {{ background: {bg}; color: {fg};"
