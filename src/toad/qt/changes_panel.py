@@ -32,8 +32,6 @@ from ui_theme.scheme import (
     AccentColour,
     BackgroundColour,
     ErrorColour,
-    FloatHoverToneColour,
-    FloatToneColour,
     ForegroundColour,
     MutedColour,
     RuleColour,
@@ -182,8 +180,6 @@ class QtChangesPanel(ThreadSidebarPanelBody, ChangesPanelView, QWidget):
         fg = r.theme(ForegroundColour)
         muted = r.theme(MutedColour)
         bg = r.theme(BackgroundColour)
-        surface = r.theme(FloatToneColour)
-        hover = r.theme(FloatHoverToneColour)
         rule = r.theme(RuleColour)
         accent = r.theme(AccentColour)
         self.setStyleSheet(
@@ -192,13 +188,9 @@ class QtChangesPanel(ThreadSidebarPanelBody, ChangesPanelView, QWidget):
             + r.item_list_sheet("#toad-changes-files", item_padding="3px 6px")
             + f"#toad-changes-diff {{ background: {bg}; color: {fg};"
             f" border: 1px solid {rule}; border-radius: 4px; outline: 0; }}"
-            f"#toad-changes-commit {{ background: {bg}; color: {fg}; placeholder-text-color: {muted};"
-            f" border: 1px solid {rule}; border-radius: 4px; padding: 4px 8px; }}"
-            f"#toad-changes-commit:focus {{ border-color: {accent}; }}"
-            f"QPushButton {{ background: {surface}; color: {fg}; border: 1px solid {rule};"
-            f" border-radius: 4px; padding: 3px 8px; }}"
-            f"QPushButton:hover, QPushButton:pressed {{ background: {hover}; }}"
-            f"QPushButton:checked {{ border-color: {accent}; color: {accent}; }}"
+            + r.line_input_sheet("#toad-changes-commit")
+            + r.button_sheet()
+            + f"QPushButton:checked {{ border-color: {accent}; color: {accent}; }}"
         )
         self._highlighter.apply_theme()
 

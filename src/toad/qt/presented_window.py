@@ -31,13 +31,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from ui_theme.scheme import (
-    AccentColour,
-    BackgroundColour,
     FloatHoverToneColour,
     FloatToneColour,
     ForegroundColour,
     MutedColour,
-    RuleColour,
 )
 
 from toad.qt.lines import QtLineRenderer
@@ -210,23 +207,16 @@ class PresentedWindow(QDialog):
         `PresentedWindow`; subclasses with specialized sheets override this."""
         fg = renderer.theme(ForegroundColour)
         muted = renderer.theme(MutedColour)
-        bg = renderer.theme(BackgroundColour)
         surface = renderer.theme(FloatToneColour)
         hover = renderer.theme(FloatHoverToneColour)
-        rule = renderer.theme(RuleColour)
-        accent = renderer.theme(AccentColour)
         self.setStyleSheet(
             f"QDialog {{ background: {surface}; color: {fg}; }}"
             f"QLabel {{ color: {fg}; }}"
             f"QToolButton {{ background: transparent; color: {fg}; border: none;"
             f" border-radius: 4px; padding: 2px 6px; }}"
             f"QToolButton:hover, QToolButton:pressed {{ background: {hover}; }}"
-            f"QPushButton {{ background: {surface}; color: {fg}; border: 1px solid {rule};"
-            f" border-radius: 4px; padding: 4px 10px; }}"
-            f"QPushButton:hover, QPushButton:pressed {{ background: {hover}; }}"
-            f"#toad-filter-input {{ background: {bg}; color: {fg}; placeholder-text-color: {muted};"
-            f" border: 1px solid {rule}; border-radius: 4px; padding: 4px 8px; }}"
-            f"#toad-filter-input:focus {{ border-color: {accent}; }}"
+            + renderer.button_sheet(padding="4px 10px")
+            + renderer.line_input_sheet("#toad-filter-input")
             + renderer.item_list_sheet("#toad-filter-list")
             + f"#toad-filter-footer {{ color: {muted}; }}"
         )
