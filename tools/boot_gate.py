@@ -28,21 +28,26 @@ from pathlib import Path
 from agent_comms.messaging.display_references import ProjectReferences
 from agent_comms.projects.checkouts import Checkout
 from metaclass_registry.declared_family import DeclaredFamily
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 from textual.worker import WorkerState
 from ui_theme.clock import AnimationClock
 
+from toad.answer import Answer, Ask
 from toad.app import ToadApp
 from toad.cli import get_agent_binding
+from toad.client.input_attention import InputAttention
+from toad.client.interactive_dialog import DialogOption, DialogSpec, SingleSelectDialogField, TextDialogField
 from toad.client.local_connection import LocalCoreConnection
 from toad.keymap import Keymap
 from toad.markdown_links import LinkContext
 from toad.qt.changes_panel import QtChangesPanel
 from toad.qt.context_panel import QtContextExplorer
 from toad.qt.conversation import QtConversation
+from toad.qt.interactive_dialog import QtInteractiveDialog
 from toad.qt.keymap_screen import QtKeymapScreen
 from toad.qt.lines import QtLineRenderer
 from toad.qt.menu import QtMenu
+from toad.qt.question import QtQuestion
 from toad.qt.theme import offered_schemes
 from toad.qt.window import QtToadApp
 from toad.screens.workspace import WorkspaceFrame as TextualWorkspaceFrame
@@ -244,6 +249,66 @@ class OffscreenQtSurfaceCheck(BootCheck):
             qt_app.processEvents()
             assert ch.width() == 360 and ch.file_list.width() > 0
             assert cx.width() == 360 and cx._tree.width() > 0
+
+            class _NoopAttention(InputAttention):
+                def deliver(self, *args, **kwargs):
+                    pass
+                def publish_title(self, *args, **kwargs):
+                    pass
+
+            class _NoopKeys:
+                def bind_family(self, *args, **kwargs):
+                    return []
+
+            host.input_attention = _NoopAttention(host)
+            host.action_keys = _NoopKeys()
+
+            q_box = QWidget()
+            q_lay = QVBoxLayout(q_box)
+            q_lay.setContentsMargins(0, 0, 0, 0)
+            q = QtQuestion(host, q_box)
+            q_lay.addWidget(q)
+            q.update(
+                Ask(
+                    question="Allow running command?",
+                    options=[
+                        Answer("Allow once", "allow_once"),
+                        Answer("Always allow this command", "allow_always"),
+                        Answer("Reject", "reject"),
+                        Answer("Reject and explain", "reject_explain"),
+                    ],
+                )
+            )
+            q_box.resize(412, 240)
+            q_box.show()
+            qt_app.processEvents()
+            assert q.width() <= 412, f"QtQuestion overflowed 412px phone width: {q.width()}px"
+            assert q._options_row.direction() == QBoxLayout.Direction.TopToBottom
+
+            dlg = QtInteractiveDialog(host)
+            dlg.open_dialog(
+                DialogSpec(
+                    title="Configure",
+                    message="Phone check.",
+                    fields=(
+                        TextDialogField(name="n", title="Name", default="a"),
+                        SingleSelectDialogField(
+                            name="m",
+                            title="Mode",
+                            options=(DialogOption("Active", "a"), DialogOption("Standby", "s")),
+                            default="a",
+                        ),
+                    ),
+                )
+            )
+            dlg.resize(412, 620)
+            dlg.show()
+            qt_app.processEvents()
+            assert dlg._title.sizePolicy().verticalPolicy() == QSizePolicy.Policy.Fixed
+            assert "QScrollBar" in dlg.styleSheet() and "QRadioButton::indicator" in dlg.styleSheet()
+
+            dlg.close()
+            q_box.close()
             km.close()
             ch.close()
             cx.close()
@@ -253,7 +318,8 @@ class OffscreenQtSurfaceCheck(BootCheck):
                     task.cancel()
             return (
                 f"OFFSCREEN_QT_SURFACE_OK: keymap={km.width()}x{km.height()} "
-                f"changes={ch.width()}x{ch.height()} context={cx.width()}x{cx.height()}"
+                f"changes={ch.width()}x{ch.height()} context={cx.width()}x{cx.height()} "
+                f"question={q.width()}x{q.height()} dialog={dlg.width()}x{dlg.height()}"
             )
 
         return asyncio.run(_check())
