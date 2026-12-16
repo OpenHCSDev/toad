@@ -21,7 +21,6 @@ from textual.view import (
     FocusWithinView,
     WidgetView,
 )
-from textual.widgets import Static
 from ui_theme.scheme import (
     BackgroundColour,
     ErrorColour,
@@ -33,7 +32,7 @@ from ui_theme.scheme import (
 from toad.form_family import FieldForm, FieldViews, GroupFields, ValueFields
 from toad.forms.editors import ValueEditor
 from toad.forms.flash_surface import TextualFlashSurface
-from toad.native_style import StaticView
+from toad.native_style import StaticView, VerticalWidgetView
 
 
 class FieldTitle(StaticView):
@@ -64,7 +63,7 @@ class GroupTitle(StaticView):
         return self.app.colours.colour(GroupFields.heading_colour)
 
 
-class FieldView(FieldViews, WidgetView, containers.VerticalGroup):
+class FieldView(FieldViews, VerticalWidgetView):
     """One parameter of a form, shown the way its formbridge kind asks for."""
 
     def __init__(self, field: DeclaredField) -> None:

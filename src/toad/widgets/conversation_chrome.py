@@ -12,6 +12,7 @@ from textual.layout import WidgetPlacement
 from textual.layouts.grid import GridLayout
 from textual.view import AUTO, FILL
 from textual.widgets import Static
+from toad.native_style import AutoVertical
 from toad.block_navigation import SeparatedBlock, require_blocks
 from toad.category_filter import CategoryFilterView
 from toad.client.history_notifications import SourceNotifications
@@ -219,5 +220,5 @@ class BackToBottom(PrimaryText, CenteredText, AutoWidth, AutoSidePadding, JumpTo
         self.styles.text_style = Style(bold=True)
 
 
-class PromptStack(DockedBottom, AutoHeight, containers.Vertical):
+class PromptStack(DockedBottom, AutoVertical):
     """The controls docked under the window: activity, goal and prompt."""

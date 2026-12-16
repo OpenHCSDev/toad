@@ -11,7 +11,7 @@ from textual.events import Click
 from textual.message import Message
 from toad.client.sidebar_filter import SidebarSearchField
 from toad.core.projection import MroProjection
-from toad.native_style import AutoHeight, FillAutoHeight, HiddenOverflow, InlineRowAction, SidePadding
+from toad.native_style import FillAutoHeight, HiddenOverflow, InlineRowAction, SidePadding, AutoVertical
 from toad.geometry import Offset
 from toad.pointer_gesture import NO_GESTURE, Gesture, GestureControl, PressedGesture
 from toad.search_actions import ClearSidebarSearchAction
@@ -220,7 +220,7 @@ class SidebarContentStack(containers.Vertical):
         self.styles.layer = "sidebar-content"
 
 
-class SidebarControls(AutoHeight, containers.Vertical):
+class SidebarControls(AutoVertical):
     """The extent slider and placement actions under the panels."""
 
 

@@ -12,7 +12,7 @@ from textual import events, on
 from textual.content import Content
 from textual.strip import Strip
 from textual.visual import VisualType, visualize
-from textual.widgets import Label, ListItem, ListView, OptionList, Static
+from textual.widgets import Label, OptionList, Static
 from toad.native_style import ClickableRow, MutedStatic, PointerCursor, SecondaryText
 from toad.widget_actions import ActivationKeys
 from ui_theme.effects import NEW_TEXT, Band, Frame
@@ -27,7 +27,11 @@ from toad.frame_presentation import Animated
 from toad.tone_paint import UntintedTonePaint
 
 
-class ChangingText[FrameT: Frame](Animated[FrameT], Static):
+class AnimatedStatic[FrameT: Frame](Animated[FrameT], Static):
+    """Static text widget driven by the shared frame animation clock."""
+
+
+class ChangingText[FrameT: Frame](AnimatedStatic[FrameT]):
     """Changed content fades into its own colours through the shared app clock."""
 
     text_fades = (NEW_TEXT,)
@@ -45,7 +49,7 @@ class ChangingText[FrameT: Frame](Animated[FrameT], Static):
                 self.run_effect(effect)
 
 
-class ViewLabel(NameWave, Animated[Band], Static):
+class ViewLabel(NameWave, AnimatedStatic[Band]):
     """A working view waves through its own name (the shared `NameWave`); emphasis is
     independent of content fades."""
 

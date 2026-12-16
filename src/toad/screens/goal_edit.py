@@ -8,16 +8,14 @@ from agent_comms.planning.goals import Goal
 from agent_comms.projects.checkouts import Checkout
 from textual import on
 from textual.app import ComposeResult
-from textual.containers import HorizontalGroup
 from textual.events import Mount
 from textual.widgets import Button, Static
 
 from toad.client.goal_mentions import GoalEditorMentions, GoalMentionRead
 from toad.core.input_events import UserInputSubmitted
-from toad.core_event_carrier import CoreEventReceiver
-from toad.native_style import AutoHeight, AutoSpaced, AutoSpacedBelow, MutedStatic, RightMargin
+from toad.native_style import AutoHeight, AutoSpaced, AutoSpacedBelow, MutedStatic, RightMargin, AutoHorizontalGroup
 from toad.screens.keymap import ThreeRowMaxHeight
-from toad.screens.modal import CenteredScreen, DismissibleShadedScreen, ModalPanel
+from toad.screens.modal import ModalPanel, CoreEventDismissibleScreen
 from toad.widget_contracts import TakesInputContract
 from toad.widgets.acting_button import ConfirmButton, Confirms, DismissButton
 from toad.widgets.channel_prompt import MentionPrompt
@@ -52,7 +50,7 @@ class GoalEditError(Static):
     """Why the backend refused the edit."""
 
 
-class GoalEditButtons(AutoHeight, HorizontalGroup):
+class GoalEditButtons(AutoHorizontalGroup):
     """Its look is its bases."""
 
 
@@ -72,8 +70,7 @@ class GoalEdit(
     TakesInputContract,
     GoalEditorMentions,
     Confirms,
-    CoreEventReceiver,
-    DismissibleShadedScreen[None],
+    CoreEventDismissibleScreen[None],
 ):
     AUTO_FOCUS = "ChannelTextArea"
 

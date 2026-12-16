@@ -50,7 +50,7 @@ from toad.client.line_blocks import (
     OutgoingRole,
     Span,
     Spans,
-    TextSelectionSource,
+    TextLineBlock,
 )
 
 
@@ -360,7 +360,7 @@ class MessageRow(RouteHeader, MroProjection[LineLink]):
 
 
 @dataclass(frozen=True)
-class WireBody(TextSelectionSource, LineBlock):
+class WireBody(TextLineBlock):
     """Where a message came from stays with the message, not with a theme or paragraph."""
 
     row: MessageRow

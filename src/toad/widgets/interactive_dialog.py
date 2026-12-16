@@ -14,6 +14,7 @@ from textual.widget import Widget
 from textual.widgets.option_list import Option
 from textual.widgets.selection_list import Selection
 
+from toad.native_style import HiddenSidePadded
 from toad.client.interactive_dialog import (
     ConfirmDialogField,
     DialogSpec,
@@ -23,15 +24,13 @@ from toad.client.interactive_dialog import (
     SingleSelectDialogField,
     TextDialogField,
 )
-from toad.widget_actions import DismissibleControl
+from toad.native_style import DismissibleVerticalGroup
 from toad.native_style import (
     DialogMaxHeight,
     FillWidth,
     MutedText,
-    SidePadding,
     SpacedBelow,
     SpacedPrimaryLabel,
-    StartsHidden,
 )
 
 
@@ -88,11 +87,9 @@ class CancelDialogButton(DialogActionButton):
 
 class PromptDialog(
     InteractiveDialogOwner,
-    DismissibleControl,
     MroDispatch,
-    SidePadding,
-    StartsHidden,
-    containers.VerticalGroup,
+    HiddenSidePadded,
+    DismissibleVerticalGroup,
 ):
     """Inline interactive dialog rendered in place of the prompt editor."""
 

@@ -7,14 +7,14 @@ from textual import work
 from textual.reactive import reactive
 from textual.app import ComposeResult
 from toad.widgets.side_bar import SidebarPanelHost
-from textual.containers import Vertical, VerticalScroll
+from textual.containers import VerticalScroll
 from textual.message import Message
 from textual.widgets import Static
 
 from toad.client.project_view import NO_PROJECT_VIEW, ProjectView  # re-exported below
 from toad.widgets.project_directory_tree import ProjectDirectoryTree
 from toad.widgets.project_tree_intent import NO_TREE_INTENT, ProjectTreeIntent, TreeIntent
-from toad.widgets.sidebar_panel import AsyncPreviewPanel, SidebarPanelWidget
+from toad.widgets.sidebar_panel import AsyncPreviewPanel, VerticalSidebarPanel
 
 __all__ = ["NO_PROJECT_VIEW", "ProjectView"]
 from toad.widgets.selection import HoverActionStatic
@@ -68,7 +68,7 @@ class ProjectPanelTree(TransparentBackground, FillHeight, ProjectDirectoryTree):
 
 
 
-class ProjectPanel(ProjectView, SidebarPanelWidget, Vertical):
+class ProjectPanel(ProjectView, VerticalSidebarPanel):
     path: reactive[Path] = reactive(Path, init=False)
 
     def __init__(self, path: Path, *, intent: TreeIntent = NO_TREE_INTENT) -> None:

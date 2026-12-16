@@ -17,6 +17,7 @@ from agent_comms.ui_model.message_category import (
 from metaclass_registry.declared_family import DeclaredFamily
 from textual import on
 from textual.app import App
+from textual.containers import VerticalGroup
 from textual.events import Mount
 from textual.geometry import Spacing
 from textual.message import Message
@@ -525,3 +526,7 @@ class ConversationSurface:
 
 class CategorizedConversationBlock(CategorizedBlock, ConversationBlock):
     """A conversation block carrying a declared message category."""
+
+
+class CategorizedBlockGroup(CategorizedConversationBlock, VerticalGroup):
+    """Vertical-group conversation block carrying a declared message category."""

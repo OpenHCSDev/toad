@@ -228,7 +228,7 @@ class HiddenScrollbar(Scrollbar):
     size = 0
 
 
-class InputBox(DeclaredChoice, affix="InputBox"):
+class InputBox(TitledChoice, DeclaredChoice, affix="InputBox"):
     """How much room the prompt takes around the text being typed.
 
     The base is the compact prompt; a member overrides only the room it changes.
@@ -256,7 +256,7 @@ class InputBox(DeclaredChoice, affix="InputBox"):
         return Spacing(0, space, 0, space)
 
 
-class NormalInputBox(TitledChoice, InputBox):
+class NormalInputBox(InputBox):
     """The classic prompt: a bordered, padded box above the info bar."""
 
     title = "Normal (bordered and padded)"
@@ -273,11 +273,11 @@ class NormalInputBox(TitledChoice, InputBox):
         return Spacing(0, 1, 0, 1)
 
 
-class CompactInputBox(TitledChoice, InputBox):
+class CompactInputBox(InputBox):
     title = "Compact (no border)"
 
 
-class FlushInputBox(TitledChoice, InputBox):
+class FlushInputBox(InputBox):
     """No room at all: the label, the text and the info bar touch the screen edge."""
 
     title = "Flush (no border or spacing)"

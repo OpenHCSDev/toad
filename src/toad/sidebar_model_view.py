@@ -11,7 +11,6 @@ from textual.reactive import reactive
 from textual.widget import Widget
 from textual.widgets import Static
 
-from toad.app_node import ToadNode
 from toad.client.connection import FailedObservation
 from toad.client.sidebar_lines import SidebarStatusLine
 from toad.client.sidebar_state import (
@@ -20,7 +19,7 @@ from toad.client.sidebar_state import (
     SidebarStateMachine,
 )
 from toad.core.events import ThreadRowStateChanged
-from toad.core_event_carrier import CoreEventReceiver
+from toad.core_event_carrier import CoreEventToadNode
 from toad.sidebar_changes import ChangedThreads
 from toad.widgets.sidebar_panel import SidebarPanelWidget
 
@@ -34,7 +33,7 @@ class SidebarStatus(SidebarStatusLine, Static):
         self.update(f"{title}\n{self.detail_text(detail)}" if detail else title)
 
 
-class SidebarModelView(SidebarStateMachine, CoreEventReceiver, ToadNode, SidebarPanelWidget):
+class SidebarModelView(SidebarStateMachine, CoreEventToadNode, SidebarPanelWidget):
     """A widget showing the observed service's sidebar model.
 
     Core's model is observed only while a view shows it. Changes that arrive

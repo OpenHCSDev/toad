@@ -1,4 +1,4 @@
-from toad.block_navigation import CategorizedConversationBlock, ConversationSurface
+from toad.block_navigation import ConversationSurface, CategorizedBlockGroup
 
 from agent_comms.ui_model.message_category import ToolCategory
 from typing import Iterable
@@ -11,7 +11,6 @@ from textual.reactive import var
 from textual.css.native import DeclaresTheme, Keyword, NativeDeclaration, Variable
 from textual.css.query import NoMatches
 from textual.css.styles import Styles
-from textual import containers
 from ui_theme.scheme import PanelColour
 
 from toad.tool_output import ToolOutput, ToolOutputPart
@@ -81,7 +80,7 @@ class ToolCallContent(RightMargin, ToolContent):
 
 
 
-class ToolCall(CategorizedConversationBlock, SnapshotPresentation, containers.VerticalGroup, ToadNode):
+class ToolCall(SnapshotPresentation, CategorizedBlockGroup, ToadNode):
     @property
     def message_category(self) -> type[MessageCategory]:
         return ToolCategory

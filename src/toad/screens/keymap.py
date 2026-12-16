@@ -9,7 +9,6 @@ from __future__ import annotations
 from rich.text import Text
 from textual import on
 from textual.app import ComposeResult
-from textual.containers import Horizontal
 from textual.widgets import DataTable, Input, Static
 from toad.screens.goal_details import OneCellPadding
 from toad.widgets.acting_button import ActingButton, DismissButton
@@ -17,8 +16,8 @@ from toad.widgets.checkbox import Checkbox
 
 from toad.client.keymap_browser import KeymapBrowsing
 from toad.keymap import KeyInvocationId
-from toad.native_style import AutoHeight, AutoHorizontal, FillHeight, FillWidth, ScrollsVertically
-from toad.screens.modal import CenteredScreen, DismissibleShadedScreen, ModalPanel
+from toad.native_style import AutoHeight, AutoHorizontal, FillHeight, ScrollsVertically, FillInput
+from toad.screens.modal import DismissibleShadedScreen, ModalPanel
 from textual.events import Mount
 
 
@@ -57,7 +56,7 @@ class KeymapControls(AutoHorizontal):
     """Its look is its bases."""
 
 
-class KeymapKeys(FillWidth, Input):
+class KeymapKeys(FillInput):
     """Its look is its bases."""
 
 

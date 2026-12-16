@@ -16,7 +16,7 @@ from toad.widgets.sidebar_panel import SidebarPanelWidget
 from ui_theme.scheme import PrimaryColour
 
 from toad.block_navigation import ConversationBlock
-from toad.native_style import AutoHeight, PrimaryText, RightPadding
+from toad.native_style import AutoHeight, PrimaryText, RightPaddedAuto
 from toad.plan import PlanDisplayState, PlanItem, PlanStatus, PlanView
 from textual.widget import Widget
 
@@ -97,8 +97,7 @@ class PlanText(PlanStatusCell, AutoHeight):
 
 class Plan(
     PlanView,
-    RightPadding,
-    AutoHeight,
+    RightPaddedAuto,
     ConversationBlock,
     SidebarPanelWidget,
     containers.Grid,

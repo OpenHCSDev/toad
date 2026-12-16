@@ -308,7 +308,11 @@ class ChannelConversation(ChannelHistory):
         return ResolvedConversation(source.canonical_viewer(me), cls(ChannelTarget(channel_name)))
 
 
-class PeerLabel(ConversationLabel, ThreadReferenceReader[str]):
+class ThreadConversationLabel(ConversationLabel, ThreadReferenceReader[str]):
+    """A conversation label that resolves thread display names from observed references."""
+
+
+class PeerLabel(ThreadConversationLabel):
     """A DM tab names its peer; a retired birth keeps its recorded name, marked gone."""
 
     def format(self, name: str) -> str:
@@ -402,7 +406,7 @@ class DmConversation(ConversationKind):
         return source.core.call(CommsThreadConfigurationTool(thread=thread)).status_label
 
 
-class PersonalChannelLabel(ConversationLabel, ThreadReferenceReader[str]):
+class PersonalChannelLabel(ThreadConversationLabel):
     """A thread's own channel is named by its owner; a retired birth's is marked gone."""
 
     def format(self, name: str) -> str:

@@ -6,9 +6,7 @@ import os.path
 import shlex
 from abc import abstractmethod
 from functools import cached_property, partial
-from agent_comms.execution.login import run_login
-from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, LoginAction, ProviderAccount, SignInAction
-from toad.terminal_execution import TerminalOutput
+from toad.widgets.selection import AnimatedStatic
 from toad.widgets.provider_login import TextualProviderLoginPresentation
 from operator import attrgetter
 from pathlib import Path
@@ -75,7 +73,6 @@ from textual.geometry import Offset, Region, Size
 from textual.reactive import Required, var
 from textual.strip import Strip
 from textual.widget import Widget
-from textual.widgets import Static
 from toad.column_layout import ColumnLayout
 from ui_theme.effects import CURSOR_BLINK, Mix
 from ui_theme.scheme import BackgroundColour, ForegroundColour
@@ -111,7 +108,6 @@ from toad.core.preference_events import PreferenceChanged
 from toad.core.source_events import CurrentWorkingDirectoryChanged
 from toad.core_event_carrier import CoreEventMessage, CoreEventReceiver
 from toad.delivery_failure_view import DeliveryFailureView
-from toad.frame_presentation import Animated
 from toad.goal_controls import GoalSource
 from toad.goal_interaction import GoalSession
 from toad.goal_view import GoalView
@@ -213,7 +209,7 @@ Ask on {HELP_URL} if you need assistance.
 """
 
 
-class CursorContainer(Animated[Mix], Static):
+class CursorContainer(AnimatedStatic[Mix]):
     """Paint navigation over content geometry without authoring document extent.
 
     One column: a faint rail, and the blinking accent bar beside the rows the cursor rests on.

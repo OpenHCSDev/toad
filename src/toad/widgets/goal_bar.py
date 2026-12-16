@@ -6,26 +6,22 @@ from weakref import ref
 from rich.cells import cell_len
 from textual import events
 from textual.widget import Widget
+from toad.native_style import OneRowHorizontalGroup
 from toad.screens.team import HalfViewportMaxHeight
-from toad.widget_actions import VisibleActions
 from textual.containers import HorizontalGroup, VerticalGroup, VerticalScroll
 from textual.layouts.horizontal import HorizontalLayout
 from textual.layouts.grid import GridLayout
 from textual.reactive import var
-from textual._paint_state import PaintState
 from textual.css.native import ThemeState, DeclaresTheme, Keyword, NativeDeclaration, Variable
 from textual.css.styles import Styles
-from textual.strip import Strip
 from toad.widgets.prompt_controls import DeliveryControls
 from ui_theme.effects import STANDBY_PULSE, Mix
 from ui_theme.scheme import ForegroundColour, SecondaryColour
-from textual.widgets import Static
 
-from toad.goal_controls import GoalBarOwner, GoalCollapse, GoalInteraction, GoalInteractionControl
+from toad.goal_controls import GoalBarOwner, GoalInteraction, GoalInteractionControl
 from toad.core.input_events import GoalControlActivated
 from toad.core_event_carrier import CoreEventReceiver
 from toad.widgets.goal_text import GoalText
-from toad.frame_presentation import Animated
 from toad.native_style import (
     ComposedWhenShown,
     FillWidth,
@@ -36,7 +32,7 @@ from toad.native_style import (
     SidePadding,
     StableVerticalScroll,
 )
-from toad.widgets.selection import ChangingText, SecondaryInlineSelection
+from toad.widgets.selection import ChangingText, SecondaryInlineSelection, AnimatedStatic
 from textual import on
 
 
@@ -67,7 +63,7 @@ class GoalControl(
         if not self.disabled:
             self.publish_core(GoalControlActivated(self.interaction))
 
-class StandbyPulse(OneRow, Animated[Mix], Static):
+class StandbyPulse(OneRow, AnimatedStatic[Mix]):
     """A goal's standby marker; its existing clock owns time and visibility."""
 
     def apply_native_layout(self) -> None:
@@ -103,7 +99,7 @@ class GoalDocument(HalfViewportMaxHeight, OneRow, StableVerticalScroll):
     pass
 
 
-class GoalControls(OneRow, HorizontalGroup):
+class GoalControls(OneRowHorizontalGroup):
     def apply_native_layout(self) -> None:
         super().apply_native_layout()
         self.styles.grid_rows = "1"

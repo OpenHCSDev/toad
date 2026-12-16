@@ -130,7 +130,7 @@ class DialogField(DeclaredFamily, affix="DialogField"):
 
 
 @dataclass(frozen=True, kw_only=True)
-class SelectDialogField:
+class SelectDialogField(DialogField, declared_name=None):
     """Dialog field presenting selectable options with optional free-text entry."""
 
     options: tuple[DialogOption, ...]
@@ -138,7 +138,7 @@ class SelectDialogField:
 
 
 @dataclass(frozen=True, kw_only=True)
-class SingleSelectDialogField(SelectDialogField, DialogField):
+class SingleSelectDialogField(SelectDialogField):
     """Pick one option from a declared list (optionally allowing custom 'Other' text)."""
 
     default: str | None = None
@@ -164,7 +164,7 @@ class SingleSelectDialogField(SelectDialogField, DialogField):
 
 
 @dataclass(frozen=True, kw_only=True)
-class MultiSelectDialogField(SelectDialogField, DialogField):
+class MultiSelectDialogField(SelectDialogField):
     """Pick zero or more options from a declared list."""
 
     default: tuple[str, ...] = ()

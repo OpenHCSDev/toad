@@ -6,6 +6,8 @@ from textual.message import DeclaredMessage, Message
 from textual.dom import DOMNode
 from functools import cached_property, partial
 
+from textual.widget import Widget
+
 from toad.app_node import ToadNode
 from toad.client.subscribers import CallbackSubscription, CoreObserverDispatch
 from formbridge.publications import Subscription
@@ -89,3 +91,7 @@ class CoreEventReceiver(CoreObserverDispatch, DOMNode):
 
 class CoreEventToadNode(CoreEventReceiver, ToadNode):
     """A Toad DOM node that receives Core events inside its native message-pump lifetime."""
+
+
+class CoreEventWidget(CoreEventToadNode, Widget):
+    """A Textual widget that receives Core events inside its native message-pump lifetime."""

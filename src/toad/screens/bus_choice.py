@@ -26,7 +26,7 @@ from ui_theme.scheme import PrimaryColour
 from toad.client.bus_selection import (
     BusAddressEntry, BusListing, BusPickerHost, BusSwitcherPrompt, PickerRow, TailnetAnswer,
 )
-from toad.native_style import AutoHeight, FillWidth
+from toad.native_style import AutoHeight, FillInput
 from toad.screens.modal import CenteredDismissibleScreen, SurfacePanel
 from toad.widget_actions import DismissAction, PriorityActions, WidgetAction
 
@@ -48,7 +48,7 @@ class BusPrompt(Static):
     """What the picker is for, above its rows."""
 
 
-class BusAddress(BusAddressEntry, FillWidth, Input):
+class BusAddress(BusAddressEntry, FillInput):
     """Where a reader types a machine to add by hand (`BusAddressEntry`)."""
 
     def __init__(self) -> None:

@@ -18,6 +18,7 @@ from textual.view import (
     FocusWithinView,
     WidgetView,
 )
+from toad.native_style import AutoLineLabel, HiddenSidePadded, RightPaddedAuto
 from toad.key_modes import ModalKeyMode
 from toad.settings_scope import SettingsReader
 from toad.visuals.columns import Columns
@@ -66,20 +67,14 @@ from toad.client.message_files import MessagePromptComposer
 from toad.screens.file_picker import FileBrowserScreen, PathSearchScreen
 from toad.client.prompt_composer import PromptComposer
 from toad.native_style import (
-    AutoHeight,
-    AutoWidth,
+    DismissibleVerticalGroup,
     Borderless,
     FillWidth,
     MutedAutoHeight,
     NoMargin,
-    PointerCursor,
     PrimaryActivationLabel,
     RightMargin,
-    RightPadding,
     SecondaryMarginLabel,
-    SecondaryText,
-    SideMargin,
-    SidePadding,
     SingleLineRow,
     StartsHidden,
     TransparentBackground,
@@ -93,7 +88,6 @@ from toad.prompt_actions import (
     SubmitInputAction,
     SubmitNowAction,
 )
-from toad.app_node import ToadNode
 from toad.prompt_cursor import (
     CommandText,
     HistoryCursor,
@@ -106,7 +100,6 @@ from toad.setting_widget import SettingVisibility
 from toad.slash_command import SlashCommand
 from toad.widget_actions import (
     Action,
-    DismissibleControl,
     HiddenActions,
     LocalMethodKeys,
     NativeMethodKeys,
@@ -150,8 +143,7 @@ class AgentInfo(SettingVisibility, PrimaryActivationLabel, setting="ui.agent_tit
 
 class ModeInfo(
     PrimaryActivation,
-    StartsHidden,
-    SidePadding,
+    HiddenSidePadded,
     NoMargin,
     PointerSecondaryLabel,
 ):
@@ -185,7 +177,7 @@ class QueueSummary(OpensQueue, ChangingText, MutedAutoHeight, TonePaint, Label, 
         self.styles.max_height = PromptComposer.queue_summary_lines
 
 
-class QueueHint(OpensQueue, AutoWidth, SingleLineRow, SecondaryMarginLabel, can_focus=True):
+class QueueHint(OpensQueue, AutoLineLabel, SecondaryMarginLabel, can_focus=True):
     """The held count in the info bar while the delivery preview is off; selecting it
     opens the queue, as the summary does."""
 
@@ -347,12 +339,11 @@ class PromptTextArea(
     RefusalFeedback,
     CompletingEditor,
     PastesClipboard,
-    RightPadding,
+    RightPaddedAuto,
     CoreEventToadNode,
     LocalMethodKeys,
     TransparentBackground,
     Borderless,
-    AutoHeight,
     PromptSubmission,
     NeovimEditorSurface,
     actions=(PromptAction,),
@@ -696,8 +687,8 @@ class TextAreaDraftState(DraftEditorState):
         asyncio.ensure_future(self.state.editing_mode.close())
 
 
-class Prompt(NativeMethodKeys, HiddenActions, DismissibleControl, PromptSettingEffects, TonePaint,
-             containers.VerticalGroup, ToadNode, PromptComposer, PromptHost, actions=(PromptFrameAction,)):
+class Prompt(NativeMethodKeys, HiddenActions, PromptSettingEffects, TonePaint,
+             DismissibleVerticalGroup, PromptComposer, PromptHost, actions=(PromptFrameAction,)):
     """The Textual composer; `PromptComposer` owns its submissions, queue, glyph and draft
     decisions, shared with Qt's `Composer`."""
     # `TonePaint` comes first in the bases, so its `tone` would hide the composer's own.

@@ -7,7 +7,6 @@ from typing import ClassVar, Self
 
 from textual import events, on
 from textual.app import ComposeResult
-from textual.containers import VerticalGroup
 from textual.css.native import NativeDeclaration, Number
 from textual.css.styles import Styles
 from textual.reactive import var
@@ -19,6 +18,7 @@ from toad.cursor_movement import CursorMovement
 from toad.declared_widget import DeclaredWidget
 from toad.messages import Dismiss
 from toad.native_style import (
+    DismissibleVerticalGroup,
     EllipsisLine,
     FillHeight,
     FlushPanel,
@@ -28,7 +28,6 @@ from toad.native_style import (
     SidePadding,
 )
 from toad.widget_actions import (
-    DismissibleControl,
     ForwardsCursor,
     PriorityActions,
     Submits,
@@ -41,7 +40,7 @@ class PromptHost(Widget):
     """Contract base for the prompt container that hosts prompt popups."""
 
 
-class PromptPopup(DismissibleControl, DeclaredWidget, VerticalGroup):
+class PromptPopup(DeclaredWidget, DismissibleVerticalGroup):
     """One mounted popup is the authority for its open state and interaction."""
 
     requires_completion: ClassVar[bool] = False

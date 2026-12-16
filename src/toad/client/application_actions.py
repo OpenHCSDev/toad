@@ -452,7 +452,11 @@ class NavigateMenuAction(NavigateMenu, ApplicationAction, declared_name=None):
     """An application action grouped under the Navigate submenu."""
 
 
-class ApplicationMenuWindowAction(InApplicationMenu, OpensWindow, ApplicationAction, declared_name=None):
+class ApplicationMenuAction(InApplicationMenu, ApplicationAction, declared_name=None):
+    """An application action listed in the top-level application menu."""
+
+
+class ApplicationMenuWindowAction(OpensWindow, ApplicationMenuAction, declared_name=None):
     """A top-level application menu action that opens a window over the app."""
 
 
@@ -472,7 +476,7 @@ class NewSessionAction(OmittedFromPalette, ApplicationAction):
         await app.agent_binding.start_session(navigation, navigation.selected_project())
 
 
-class NewThreadAction(InApplicationMenu, ApplicationAction):
+class NewThreadAction(ApplicationMenuAction):
     """Start a thread in the selected project."""
 
     async def apply(self, app) -> None:
@@ -807,10 +811,8 @@ class CloseViewAction(NavigateWorkspaceAction):
 
 
 class QuitAction(
-    InApplicationMenu,
     ReplacesFrameworkAction,
-    ApplicationAction,
-    MenuPlace,
+    ApplicationMenuAction,
 ):
     """Save preferences and quit the application."""
 

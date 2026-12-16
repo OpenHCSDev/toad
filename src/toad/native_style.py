@@ -9,12 +9,12 @@ from abc import abstractmethod
 from collections.abc import Iterable
 
 from textual._activation import PrimaryActivation
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import Horizontal, HorizontalGroup, Vertical, VerticalGroup, VerticalScroll
 from textual.css.native import DeclaresTheme, Keyword, NativeDeclaration, TextVariable, Variable
 from textual.css.styles import Styles
 from textual.view import AUTO, FILL, WidgetView
 from textual.widget import Widget
-from textual.widgets import Label, Static
+from textual.widgets import Input, Label, Static
 from ui_theme.scheme import MutedColour, PrimaryColour, SecondaryColour, SurfaceColour
 from toad.widget_actions import Activates, DismissibleControl, VisibleActions
 
@@ -422,6 +422,10 @@ class DismissibleOverlay(DismissibleControl, AutoWidth, ScreenOverlay):
     """Auto-width screen overlay that dismisses via Escape."""
 
 
+class DismissibleVerticalGroup(DismissibleControl, VerticalGroup):
+    """Vertical group that dismisses on Escape."""
+
+
 class PrimaryActivationLabel(WidgetView, PrimaryActivation, Label):
     """Widget-view label with primary click activation."""
 
@@ -440,3 +444,51 @@ class AutoHorizontal(AutoHeight, Horizontal):
 
 class FillVertical(FillHeight, Vertical):
     """Full-height vertical container."""
+
+
+class AutoVertical(AutoHeight, Vertical):
+    """Content-height vertical container."""
+
+
+class AutoHorizontalGroup(AutoHeight, HorizontalGroup):
+    """Content-height horizontal group."""
+
+
+class OneRowHorizontalGroup(OneRow, HorizontalGroup):
+    """Single-row horizontal group."""
+
+
+class SurfaceVertical(SurfaceBackground, Vertical):
+    """Vertical container painted with the surface background."""
+
+
+class FillVerticalScroll(FillHeight, VerticalScroll):
+    """Full-height vertical scroll container."""
+
+
+class FillInput(FillWidth, Input):
+    """Full-width text input."""
+
+
+class BoldStatic(Bold, Static):
+    """Bold static text."""
+
+
+class AutoLineLabel(AutoWidth, SingleLineRow):
+    """Auto-width single-line text widget."""
+
+
+class HiddenSidePadded(SidePadding, StartsHidden):
+    """Horizontally padded widget that starts hidden."""
+
+
+class RightPaddedAuto(AutoHeight, RightPadding):
+    """Content-height widget with one cell of right padding."""
+
+
+class VerticalWidgetView(WidgetView, VerticalGroup):
+    """Vertical group that renders as a widget view."""
+
+
+class FillWidgetView(FillView, WidgetView):
+    """Widget view whose width and height fill its container."""

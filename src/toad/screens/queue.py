@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from textual.app import ComposeResult
-from textual.containers import HorizontalGroup, VerticalScroll
+from textual.containers import VerticalScroll
 from textual.css.native import NativeDeclaration, Variable
 from textual.css.styles import Styles
 from ui_theme.scheme import ErrorColour
@@ -11,8 +11,8 @@ from textual.widgets import Static
 from toad.widgets.acting_button import ActingButton, DismissButton
 from toad.client.queue_inspection import QueueInspectionOwner
 from toad.conversation_submission import ConversationSubmissions
-from toad.native_style import AutoHeight
-from toad.screens.modal import CenteredScreen, ShadedScreen, SurfacePanel
+from toad.native_style import AutoHeight, AutoHorizontalGroup
+from toad.screens.modal import SurfacePanel
 from toad.screens.source_modal import SourceModal
 
 from toad.widgets.tool_content import ToolContent
@@ -31,7 +31,7 @@ class QueueError(AutoHeight, Static):
 
 
 
-class QueueActions(AutoHeight, HorizontalGroup):
+class QueueActions(AutoHorizontalGroup):
     """Its look is its bases."""
 
 

@@ -10,7 +10,7 @@ from textual.view import (
     AUTO,
     WidgetView,
 )
-from toad.native_style import FillView
+from toad.native_style import FillWidgetView
 from toad.widget_actions import HiddenActions
 from textual.color import TRANSPARENT
 from textual.css._style_properties import Edges
@@ -65,7 +65,7 @@ class ContextMenuOptions[Choice](ScreenOverlayBox, WidgetView, OptionList):
         return self.app.colours.colour(BackgroundColour)
 
 
-class ContextMenu[Choice](FillView, HiddenActions, WidgetView, DismissibleScreen[Choice]):
+class ContextMenu[Choice](HiddenActions, FillWidgetView, DismissibleScreen[Choice]):
     """Native dismissal owns Escape, selection, results and focus restoration."""
 
     paint_background = TRANSPARENT
