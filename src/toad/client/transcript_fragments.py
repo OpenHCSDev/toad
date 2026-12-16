@@ -61,7 +61,13 @@ from toad.core.projection import MroProjection
 from toad.markdown_preparation import PreparedMarkdownPart
 from toad.menus import MenuCommand, message_menu
 from toad.tool_output import SentMessageToolOutputPart, ToolOutput, ToolOutputPart
-from toad.client.agent_activity import AgentActivityPresentation
+from toad.client.agent_activity import (
+    AGENT_ACTIVITY_GROUP,
+    collapsible_thinking_blocks,
+    thinking_line_blocks,
+    tool_has_details,
+    tool_line_blocks,
+)
 from toad.client.structured_context import has_structured_tags, parse_structured_text
 
 
@@ -176,7 +182,7 @@ class FragmentLineConsumer(MroProjection[None]):
     @handles(ThinkingTranscript)
     def thinking(self, event: ThinkingTranscript) -> None:
         if event.text.strip():
-            self.blocks += AgentActivityPresentation.thinking(event.text)
+            self.blocks += thinking_line_blocks(event.text)
 
 
 class SessionLineConsumer(FragmentLineConsumer):
@@ -244,7 +250,7 @@ class TranscriptFragment(HistoryFragment):
         """This fragment's events projected once; the blocks do not depend on how it is shown."""
         consumer = self.line_consumer()
         if self.starts_agent_activity:
-            consumer.blocks.extend(AgentActivityPresentation.group)
+            consumer.blocks.extend(AGENT_ACTIVITY_GROUP)
         for event in self.events:
             consumer.project_value(event)
         return consumer
@@ -303,12 +309,12 @@ class ToolTranscriptFragment(TranscriptFragment):
 
     @property
     def has_details(self) -> bool:
-        return AgentActivityPresentation.tool_has_details(
+        return tool_has_details(
             self.tool_call, any(part.has_details for part in self.output_parts)
         )
 
     def blocks(self, shown: Shown):
-        return AgentActivityPresentation.tool(
+        return tool_line_blocks(
             self.tool_call,
             has_details=self.has_details,
             details_open=shown.details_open,
@@ -375,7 +381,7 @@ class ThinkingTranscriptFragment(TranscriptFragment):
         return self.part_position.index == 0 or self.shown.details_open
 
     def blocks(self, shown: Shown) -> tuple[LineBlock, ...]:
-        prefix = AgentActivityPresentation.group if self.starts_agent_activity else ()
+        prefix = AGENT_ACTIVITY_GROUP if self.starts_agent_activity else ()
         text = "\n\n".join(event.text for event in self.events if event.text.strip())
         if not text:
             return prefix
@@ -383,7 +389,7 @@ class ThinkingTranscriptFragment(TranscriptFragment):
             if not shown.details_open:
                 return ()
             return MarkdownMessageBody.thinking(text)
-        return (*prefix, *AgentActivityPresentation.thinking_blocks(
+        return (*prefix, *collapsible_thinking_blocks(
             text, details_open=shown.details_open, details_link=self.details_link,
         ))
 

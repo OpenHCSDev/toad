@@ -19,7 +19,7 @@ from ui_theme.effects import NEW_MESSAGE, Mix
 
 from toad.block_content import BlockContent
 from toad.block_navigation import CategorizedConversationBlock
-from toad.client.agent_activity import AgentActivityPresentation
+from toad.client.agent_activity import AGENT_ACTIVITY_GROUP
 from toad.client.block_claim import block_claim
 from toad.client.fragment_parts import FragmentToggle
 from toad.client.history_changes import HeaderPin, PinsMessageHeader
@@ -189,7 +189,7 @@ class AgentActivityDivider(CategorizedConversationBlock, CommitParticipant, Conv
 
     def __init__(self, category: type[MessageCategory], source: Widget) -> None:
 
-        super().__init__(AgentActivityPresentation.group[0])
+        super().__init__(AGENT_ACTIVITY_GROUP[0])
         self._category = category
         self.source = source
 

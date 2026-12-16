@@ -2006,7 +2006,7 @@ class QtToadApp(
     def open_bus_switcher(self) -> None:
         """Hamburger `OpenBusAction` hook: show the inline Qt switcher instead of
         Textual's `BusChoices` modal. The shared `BusListing` contract gives the
-        switcher the same rows, prompt text (`BusSwitcherPrompt`) and ask-tailnet
+        switcher the same rows, prompt text and ask-tailnet
         behavior Textual has; the Qt layer is just rendering + input wiring."""
         self.navigation.show()
         self.bus_switcher.show_switcher()

@@ -51,7 +51,7 @@ class AgentEventSubscription(CallbackSubscription):
 
 @dataclass(kw_only=True)
 class QtLiveToolFragment(GrowsInPlace, ToolTranscriptFragment):
-    """A live tool call's row, drawn as a saved one is (`AgentActivityPresentation.tool`: the
+    """A live tool call's row, drawn as a saved one is (`tool_line_blocks`: the
     title and status, details behind the disclosure); its revision keys the row cache."""
 
 

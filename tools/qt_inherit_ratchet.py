@@ -132,7 +132,6 @@ QT_ONLY = {
     'toad.qt.finger_scrolling.TouchAsMouse': "the Android member of FingerScrollGesture: QScroller's LeftMouseButtonGesture on Qt's touch-synthesized mouse",
     'toad.qt.frame_probe.ToadApplication': "QApplication subclass intercepting QEvent.Quit directly on QApplication.event so shared asyncio shutdown runs before qasync exits without an application-wide eventFilter; Textual closes its client while its own asyncio loop still runs",
     'toad.qt.frame_probe.ProbedApplication': "a ToadApplication whose notify times every Qt event's delivery to its receiver; only a probed run makes it, and Textual has no Qt events",
-    'toad.qt.frame_probe.TimedHandles': "times each asyncio callback qasync runs from Qt timer events, naming a slow one's task; part of the Qt probe, which Textual's asyncio loop has no use for",
     'toad.qt.frame_probe.FrameProbe': "measures Qt's own event loop: a QTimer's lateness and Qt key-to-paint latency on the GUI thread; Textual's loop is asyncio's and has no Qt events",
     'toad.qt.client_start.CoalescedQEventLoop': "qasync QEventLoop subclass coalescing zero-delay call_soon callbacks onto one QTimer; Textual runs Python's native asyncio loop",
     'toad.qt.tap_highlight.TapHighlight': "Qt QTextDocument PaintContext.selections tap-inversion family; Textual has no QTextDocument selection pass",
