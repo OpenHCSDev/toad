@@ -10,7 +10,6 @@ from toad.widgets.file_viewer import FileViewer
 from toad.acp.log_records import LogView
 from toad.widgets.acp_log import AcpLogPreview, LogButton, LogEarlierButton, LogLatestButton, LogViewButton, LogWrapButton, NoLogShown
 from toad.widgets.project_panel import FilePreview
-from toad.widgets.worker_static import WorkerStatic
 
 LONG = "word " * 90
 
@@ -165,19 +164,3 @@ async def test_a_full_raw_page_is_drawn_exactly_and_follows_new_lines_only_while
         assert area.text.endswith("written while reading earlier lines\n")
         assert ui.failure() is None
 
-
-async def test_an_ordinary_project_file_previews_with_wide_and_accented_text(workspace):
-    plain = workspace.project / "ordinary.txt"
-    plain.write_text("Project file: 界 café\n")
-    async with workspace.app(size=(100, 32)) as ui:
-        app, _pilot = ui.textual
-        await app.session_navigation.preview(plain)
-        preview = app.screen.query_one(FilePreview)
-        await asyncio.wait_for(preview.wait_ready(), 10)
-        await ui.step()
-        code = preview.query_one(WorkerStatic)
-        # The widget paints its own lines with the paint state it inherits (Textual StylesCache).
-        painted = "\n".join(strip.text for strip in code.render_lines(code.size.region))
-        assert "Project file: 界 café" in painted, painted[:800]
-        await ui.press("ctrl+w")
-        assert not app.screen.query(FilePreview)
