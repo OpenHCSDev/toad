@@ -98,7 +98,7 @@ from toad.screens.bus_choice import ListsBuses
 from toad.screens.session_view import SessionView
 from toad.session_host import WorkspaceViews
 from toad.settings_scope import SettingsReader
-from toad.sidebar_layout import SidebarFoldGrip, SidebarResizeGrip, SidebarSurface
+from toad.sidebar_layout import SidebarResizeGrip, SidebarSurface, SidebarToggleFace
 from toad.sidebar_rows import ChannelRowFace, ThreadRowFace
 from toad.status_thread import ObservedActivity
 from toad.surface_binding import SurfaceBinding, ViewSurfaceBinding
@@ -148,7 +148,7 @@ def test_a_sidebar_grip_is_the_gesture_control_on_both_frontends():
         _owned_by(SidebarResizeGrip, member, SidebarResizeHandle, SideBarToggle, QtSidebarResizeHandle, QtSideBarToggle)
     # The toggle's click folds the pane; the handle's shows its controls.
     for toggle in (SideBarToggle, QtSideBarToggle):
-        assert toggle.grip_clicked is SidebarFoldGrip.grip_clicked
+        assert toggle.grip_clicked is SidebarToggleFace.grip_clicked
 
 
 def test_a_location_with_nothing_to_show_says_so_once():

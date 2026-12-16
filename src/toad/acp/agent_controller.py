@@ -84,10 +84,6 @@ class AgentController(CompactsContext, SurfaceAttacher, ClientRequestOwner):
         if self.surface.owns(target):
             self.start_operation(self.terminals.attach(self.surface))
 
-    def owns_terminal_projection(self, binding, projection):
-        return self.owns_terminal(binding, projection.controller, projection.terminal_id,
-                                  projection.execution)
-
     def owns_terminal(self, binding, controller, terminal_id, execution):
         if self.surface is not binding or self.terminals is not controller:
             return False

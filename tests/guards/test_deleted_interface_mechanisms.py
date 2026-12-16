@@ -2,7 +2,7 @@
 import ast
 from pathlib import Path
 
-from toad.client.history_pager import DrawsBusMessages, HistoryPager
+from toad.client.history_pager import HistoryPager
 from toad.qt.history_adapter import QtConversationHistory
 from toad.widgets.transcript_history import LineHistory, TranscriptHistory
 from toad.widgets.wire_history import WireHistory
@@ -45,7 +45,7 @@ def test_channel_messages_are_drawn_by_the_line_history_alone():
     # receipt follows) is the shared DrawsBusMessages owner's answer, for every frontend's
     # history: none keeps a `draws` of its own.
     for history in (LineHistory, WireHistory, TranscriptHistory, QtConversationHistory):
-        assert issubclass(history, DrawsBusMessages) and 'draws' not in vars(history), history
+        assert issubclass(history, HistoryPager) and 'draws' not in vars(history), history
 
 
 def test_a_bus_message_has_one_row_drawing_and_links_open_in_one_place():

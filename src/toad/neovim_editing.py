@@ -14,24 +14,7 @@ from typing import ClassVar, Self
 import msgpack
 from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
 from toad.neovim_hosting import HostsNeovim, NeovimEngine
-from toad.neovim_state import (
-    NO_BUFFER,
-    BufferLease,
-    HoldsBuffer,
-    NeovimApiInfo,
-    NeovimApiType,
-    NeovimBufferTransfer,
-    NeovimChange,
-    NeovimDisplay,
-    NeovimHandle,
-    NeovimKey,
-    NeovimLineChange,
-    NeovimMethod,
-    NeovimSnapshot,
-    NeovimState,
-    NeovimWireFailure,
-    StartingState,
-)
+from toad.neovim_state import NO_BUFFER, BufferLease, NeovimApiInfo, NeovimApiType, NeovimBufferTransfer, NeovimChange, NeovimDisplay, NeovimHandle, NeovimKey, NeovimLineChange, NeovimMethod, NeovimSnapshot, NeovimState, NeovimWireFailure, StartingState
 
 from formbridge.key_declarations import TextEntryMode
 import toad
@@ -277,7 +260,7 @@ class NeovimOperation(NeovimCall):
 
     operation: ClassVar[str] = "assert(vim.api[operation], operation)"
 
-    def __init__(self, holder: HoldsBuffer, generation: int, method: str, arguments: Sequence[object]) -> None:
+    def __init__(self, holder: NeovimEditing, generation: int, method: str, arguments: Sequence[object]) -> None:
         super().__init__("nvim_exec_lua", arguments)
         self.holder, self.generation, self.operation_name = holder, generation, method
 
@@ -298,7 +281,7 @@ class NeovimInput(NeovimRequest):
 
     method = "nvim__exec_lua_fast"
 
-    def __init__(self, holder: HoldsBuffer, generation: int, keys: str) -> None:
+    def __init__(self, holder: NeovimEditing, generation: int, keys: str) -> None:
         super().__init__()
         self.holder, self.generation, self.keys = holder, generation, keys
 
@@ -795,7 +778,7 @@ class ServesNeovim(MroDispatch):
         return application.neovim
 
 
-class NeovimEditing(ModalKeyMode, VimMode, UnclaimedBuffer, HoldsBuffer, declared_name=None):
+class NeovimEditing(ModalKeyMode, VimMode, UnclaimedBuffer, declared_name=None):
     """One buffer session in the application's engine: its own input proof, its own paint. It
     runs a modal key mode, whose initial keys and mapped modes it reads."""
 

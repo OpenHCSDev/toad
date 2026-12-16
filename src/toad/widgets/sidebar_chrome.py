@@ -115,12 +115,6 @@ class CapturedDrag(GestureControl):
     def on_mouse_move(self, event: events.MouseMove) -> None:
         self._gesture.on_mouse_move(event, self)
 
-    def can_replace_mouse_move(
-        self, event: events.MouseMove, pending: events.MouseMove
-    ) -> bool:
-        # Both controls map the latest absolute position, not motion deltas.
-        return self._gesture.holds_pointer and event.button == pending.button == 1
-
     @on(events.MouseUp)
     def on_mouse_up(self, event: events.MouseUp) -> None:
         if event.button == 1:

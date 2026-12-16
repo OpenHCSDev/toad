@@ -22,7 +22,6 @@ from toad.agent_binding import NoAgentConnection
 from toad.shell_slot import NoShell, ShellSlot
 from toad.core import events as core_events
 from toad.client.connection import Observing
-from toad.client.conversation_sources import ConversationSources
 from toad.client.goal_source import CommsGoalSource
 from toad.client.input_decision import InputAccepted, InputDecision
 from toad.client.session_scope import SessionScope
@@ -50,7 +49,7 @@ class AgentFactory(
     def create(cls, project_root, agent_def, session_id, session_pk, *, app_events, transcripts): ...
 
 
-class SessionSources(ConversationSources):
+class SessionSources(QueueSource):
     """An operational view: its input is a prompt for its agent."""
 
     def __init__(self) -> None:
@@ -70,6 +69,9 @@ class SessionSources(ConversationSources):
 
     def agent_info(self, conversation) -> str:
         return "shell"
+
+    def prompt(self, conversation):
+        raise NotImplementedError(f"{type(self).__name__} provides no Textual prompt widget")
 
     def queue_summary(self, evidence: QueueEvidence) -> str:
         presentation = evidence.presentation
@@ -235,7 +237,7 @@ class MailboxSources(MailboxSent, BusQueueSource, SessionSources):
 class SourcedConversation:
     """A conversation view reads its queue and starts its submissions through its sources."""
 
-    operational_sources: ConversationSources
+    operational_sources: SessionSources
 
     @property
     def queue_source(self) -> QueueSource:

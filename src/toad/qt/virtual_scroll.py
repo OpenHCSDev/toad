@@ -600,7 +600,7 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
                     break
                 if self._heights[row] < 0 or self._estimated[row]:
                     frag = fragments[row]
-                    key = self.rows.preparation_key_for(frag, font, width)
+                    key = self.rows.fragment_key(frag, font, width)
                     if key in self.rows._prepared:
                         h, ext, est = self.rows.measure_row(row, frag, font, width, allow_estimate=False)
                         self._set_row_geometry(row, h, ext, est)

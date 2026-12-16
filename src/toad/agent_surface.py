@@ -11,7 +11,6 @@ from textual.widget import Widget
 from toad.acp.agent_controller import AgentController, ProcessTaskRunner
 from toad.acp.permission_controller import PermissionRequest
 from toad.acp.terminal_controller import TerminalController
-from toad.acp.agent_controller import AgentController
 from toad.answer import Answer
 from toad.core.link_context_changed import CoreEventStream, Publication
 from toad.permission_presentation import (
@@ -202,7 +201,9 @@ class AttachedSurfaceBinding(ViewSurfaceBinding):
         """Same original surface, controller lifetime and acquired address."""
         if not self.owns(target):
             return False
-        return projection.controller.owner.owns_terminal_projection(self, projection)
+        return projection.controller.owner.owns_terminal(
+            self, projection.controller, projection.terminal_id, projection.execution,
+        )
 
     async def present_terminal(self, projection: TerminalTool.Projection, target):
         if not self.owns_terminal(projection, target):

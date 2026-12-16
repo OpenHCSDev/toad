@@ -191,8 +191,8 @@ class QtSideBarToggle(ScaledThemeSurface, QtGripPointer, SidebarToggleFace, QtSi
     exactly as the resize handle does. A column strip draws its heading turned to read along
     the strip, where a terminal can only stack the letters one per row."""
 
-    def activate_hint_target(self) -> object:
-        return self.grip_clicked()
+    def activate_hint_target(self) -> None:
+        self.grip_clicked()
 
     def __init__(self, surface: QtSideBar) -> None:
         super().__init__(surface)

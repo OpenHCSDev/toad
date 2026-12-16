@@ -43,9 +43,10 @@ from ui_theme.scheme import (
 
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.widgets.fitted_text import WrappedText
+from toad.client.line_blocks import FailureRole
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.lines import QtLineRenderer
-from toad.qt.qt_types import vbox
+from toad.qt.qt_types import vbox, wrapped_label
 from toad.qt.scrolled_page import QtScrolledPage
 from toad.qt.menu import QtMenu
 from toad.qt.metrics import UiGap
@@ -258,8 +259,14 @@ class PresentedWindow(QDialog):
         self._filter_controls = (search_input, results)
         return layout, search_input, results, footer
 
-    def build_scrolled_close_page(self, title: str, *, heading: str | None = None) -> QtScrolledPage:
-        """Standard scrolled read-only dialog: optional bold heading, `QtScrolledPage`, Close button."""
+    def build_scrolled_page(
+        self,
+        title: str,
+        *,
+        heading: str | None = None,
+        error_renderer: QtLineRenderer | None = None,
+    ) -> tuple[QVBoxLayout, QtScrolledPage, QLabel | None]:
+        """Standard scrolled dialog frame: optional bold heading, `QtScrolledPage`, optional error label."""
         self.setWindowTitle(title)
         layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
         if heading is not None:
@@ -269,6 +276,17 @@ class PresentedWindow(QDialog):
         scroll = QtScrolledPage(self)
         scroll.column.setSpacing(UiGap.tight)
         layout.addWidget(scroll, 1)
+        error: QLabel | None = None
+        if error_renderer is not None:
+            error = wrapped_label("", self)
+            error_renderer.bind_role_color(error, FailureRole)
+            error.hide()
+            layout.addWidget(error)
+        return layout, scroll, error
+
+    def build_scrolled_close_page(self, title: str, *, heading: str | None = None) -> QtScrolledPage:
+        """Standard scrolled read-only dialog: optional bold heading, `QtScrolledPage`, Close button."""
+        layout, scroll, _ = self.build_scrolled_page(title, heading=heading)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, parent=self)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)

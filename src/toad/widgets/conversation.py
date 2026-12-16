@@ -89,7 +89,7 @@ from toad.block_navigation import (
     ConversationSurface,
     CursorDirection,
 )
-from toad.client.conversation_sources import ConversationSources
+from toad.client.session_sources import SessionSources
 from toad.category_filter import CategoryFilterView
 from toad.command_catalog import AddressesItsThread, ReadsCommandCatalog
 from toad.client.model_selection import ThreadModelPicking, ThreadModelState
@@ -384,7 +384,7 @@ class SourcesScope(DOMNode):
 
     @property
     @abstractmethod
-    def operational_sources(self) -> ConversationSources: ...
+    def operational_sources(self) -> SessionSources: ...
 
     @property
     @abstractmethod
@@ -452,7 +452,7 @@ class Conversation(
         self.transcript.binding.history.dispatch_sync(link)
 
     @property
-    def operational_sources(self) -> ConversationSources:
+    def operational_sources(self) -> SessionSources:
         return self.query_ancestor(SourcesScope).operational_sources
 
     @property

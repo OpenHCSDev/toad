@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.widgets.fitted_text import WrappedText
 
-from toad.client.line_blocks import FailureRole, MutedRole
+from toad.client.line_blocks import MutedRole
 from toad.client.prompt_composer import PromptComposer
 from toad.client.queue_inspection import QueueDeliveryControls, QueueInspectionOwner
 from toad.conversation_submission import ConversationSubmissions
@@ -27,9 +27,8 @@ from toad.qt.metrics import UiGap
 from toad.motion import ROW_REVEAL
 from toad.qt.widget_animation import WidgetTransition
 from toad.qt.presented_window import PresentedWindow
-from toad.qt.scrolled_page import QtScrolledPage
 from toad.qt.tap_flash import TapFlashControl
-from toad.qt.qt_types import hbox, vbox, wrapped_label
+from toad.qt.qt_types import hbox, wrapped_label
 
 # Qt's QWIDGETSIZE_MAX, which PySide does not export: no maximum height.
 QWIDGETSIZE_MAX = (1 << 24) - 1
@@ -233,29 +232,22 @@ class QtQueueInspection(PresentedWindow, QueueInspectionOwner, metaclass=PyQtWid
     def __init__(self, submissions: ConversationSubmissions, renderer: QtLineRenderer,
                  parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle(self.heading)
         self.inspect_submissions(submissions)
-        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
-        heading = QLabel(self.heading, self)
-        heading.setStyleSheet("font-weight: bold;")
-        layout.addWidget(heading)
+        layout, scroll, error = self.build_scrolled_page(
+            self.heading, heading=self.heading, error_renderer=renderer,
+        )
+        assert error is not None
+        self.error = error
         # A bus-only submissions owner has no queue evidence: there is no queue to detail.
-        scroll = QtScrolledPage(self)
-        scroll.column.setSpacing(UiGap.tight)
         details = QLabel(renderer.html((self.details_block(),)) if self.evidence is not None else "", scroll)
         details.setWordWrap(True)
         details.setTextFormat(Qt.TextFormat.RichText)
         scroll.column.addWidget(details)
         scroll.column.addStretch(1)
-        layout.addWidget(scroll, 1)
         note = wrapped_label(self.unavailable_note, self)
         renderer.bind_role_color(note, MutedRole)
         note.setVisible(bool(self.unavailable_note))
-        layout.addWidget(note)
-        self.error = wrapped_label("", self)
-        renderer.bind_role_color(self.error, FailureRole)
-        self.error.hide()
-        layout.addWidget(self.error)
+        layout.insertWidget(layout.count() - 1, note)
         buttons = QDialogButtonBox(self)
         self.send_now_button = buttons.addButton("Send now", QDialogButtonBox.ButtonRole.ApplyRole)
         self.clear_button = buttons.addButton("Clear queued inputs", QDialogButtonBox.ButtonRole.DestructiveRole)

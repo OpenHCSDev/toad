@@ -9,6 +9,7 @@ from PySide6.QtGui import QBrush, QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
+    QLayout,
     QListWidget,
     QListWidgetItem,
     QVBoxLayout,
@@ -90,6 +91,18 @@ def hbox(
     layout.setContentsMargins(*margins)
     layout.setSpacing(spacing)
     return layout
+
+
+def visible_layout_widgets(layout: QLayout, *, exclude: tuple[QWidget, ...] = ()) -> tuple[QWidget, ...]:
+    """Non-hidden child widgets currently owned by ``layout``, skipping ``exclude``."""
+    return tuple(
+        widget
+        for index in range(layout.count())
+        if (item := layout.itemAt(index)) is not None
+        and (widget := item.widget()) is not None
+        and not widget.isHidden()
+        and widget not in exclude
+    )
 
 
 def single_shot_timer(

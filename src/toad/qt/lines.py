@@ -16,7 +16,7 @@ from pygments.lexer import Lexer
 from pygments.lexers import find_lexer_class_by_name
 from pygments.token import _TokenType
 from pygments.util import ClassNotFound
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QFrame, QWidget
 from rich.cells import cell_len
 from rich.style import Style
 from rich.syntax import ANSI_DARK, ANSI_LIGHT
@@ -413,9 +413,11 @@ class QtLineRenderer(LineBlockPainter[str]):
             + self.button_sheet(padding=button_padding)
         )
 
-    def bind_inline_dock(self, widget: QWidget, object_name: str) -> None:
-        """Style an inline composer dock (question prompt, interactive dialog) with the
-        theme's float tone, crisp 1px top divider, and themed child inputs/buttons."""
+    def bind_inline_dock(self, widget: QFrame, object_name: str) -> None:
+        """Configure and style an inline composer/window dock `QFrame` with widget flags,
+        frameless chrome, theme float tone, 1px top divider, and hidden initial state."""
+        widget.setWindowFlags(Qt.WindowType.Widget)
+        widget.setFrameShape(QFrame.Shape.NoFrame)
         widget.setObjectName(object_name)
         widget.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.themed(
@@ -427,6 +429,7 @@ class QtLineRenderer(LineBlockPainter[str]):
                 + self.form_controls_sheet(include_plain_text=True)
             ),
         )
+        widget.hide()
 
     def line_input_sheet(self, selector: str) -> str:
         """Unified QSS for themed single-line text inputs with readable placeholder ink

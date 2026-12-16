@@ -56,8 +56,6 @@ class QtInteractiveDialog(
 
     def __init__(self, app, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowFlags(Qt.WindowType.Widget)
-        self.setFrameShape(QFrame.Shape.NoFrame)
         self.init_dialog_owner()
         self.app = app
         self.attention: InputAttention = app.input_attention
@@ -104,7 +102,6 @@ class QtInteractiveDialog(
         self._error_labels: dict[str, QLabel] = {}
         self._button_groups: list[QButtonGroup] = []
         self._first_focus: QWidget | None = None
-        self.hide()
 
     def submit(self) -> None:
         self.commit_dialog()

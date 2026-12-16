@@ -49,7 +49,7 @@ from agent_comms.ui_model.surface_observation import (
     StopRunOutputs,
 )
 from metaclass_registry.mro_dispatch import MroDispatch, handles
-from toad.client.run_output import RunOutputPeer, TerminalOutputReader
+from toad.client.run_output import TerminalOutputReader
 from toad.no_worker import UnitTask
 
 from agent_comms.messaging.message_files import FileUpload
@@ -916,7 +916,7 @@ class RegistryReads:
 
 
 @dataclass(frozen=True)
-class Observing(Observation, ReferencedCore, RegistryReferenceSource, ContextReads, RunOutputPeer):
+class Observing(Observation, ReferencedCore, RegistryReferenceSource, ContextReads):
     """An observation answering through its process; where its Core is belongs to the member."""
 
     sidebar: SidebarModel
@@ -1287,7 +1287,7 @@ class CoordinationAccess(MroDispatch):
         self.observation.observed().tell(ObserveRunOutputs(interests) if interests else StopRunOutputs())
 
     @handles(RunOutputObserved)
-    async def run_output_observed(self, result: RunOutputObserved, observed: RunOutputPeer) -> None:
+    async def run_output_observed(self, result: RunOutputObserved, observed: Observing) -> None:
         reader = self.run_output_readers.get(result.interest)
         if reader is not None:
             try:
@@ -1297,7 +1297,7 @@ class CoordinationAccess(MroDispatch):
                 reader.output_unreadable(error)
 
     @handles(RunOutputUnreadable)
-    async def run_output_unreadable(self, result: RunOutputUnreadable, observed: RunOutputPeer) -> None:
+    async def run_output_unreadable(self, result: RunOutputUnreadable, observed: Observing) -> None:
         reader = self.run_output_readers.get(result.interest)
         if reader is not None:
             self.leave_run_output(reader)

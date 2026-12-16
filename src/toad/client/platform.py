@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
 import platform
-import shlex
-from typing import ClassVar, Literal, Mapping
+from typing import ClassVar, Literal
 
-from agent_comms.errors import RelationViolationError
 from metaclass_registry.declared_family import DeclaredFamily
 from toad.client.input_modality import InputModality, KeyboardInput, TouchInput
 
@@ -113,15 +112,6 @@ class Platform(DeclaredFamily, affix="Platform"):
         window.show()
 
     @classmethod
-    def in_terminal(
-        cls, command: tuple[str, ...], environment: Mapping[str, str] = os.environ,
-    ) -> tuple[str, ...]:
-        """``command`` run in a terminal window of its own, for a person to answer. A platform
-        that opens none asks for the program to be run where it can be."""
-        raise RelationViolationError(
-            f"{cls.system or 'This system'} opens no terminal for {shlex.join(command)}; run it in one.")
-
-    @classmethod
     def decode(cls, system: str) -> type[Platform]:
         """`platform.system()` names the member; anything undeclared is unknown."""
         return next((member for member in cls.members_with(Platform) if member.system == system), UnknownPlatform)
@@ -130,14 +120,6 @@ class Platform(DeclaredFamily, affix="Platform"):
 class LinuxPlatform(Platform):
     system = "Linux"
     key = "linux"
-
-    @classmethod
-    def in_terminal(
-        cls, command: tuple[str, ...], environment: Mapping[str, str] = os.environ,
-    ) -> tuple[str, ...]:
-        """The desktop's chosen terminal (`$TERMINAL`), which every Linux terminal starts a
-        command in with `-e`."""
-        return (environment["TERMINAL"], "-e", *command)
 
     @classmethod
     def desktop(cls) -> DesktopService:

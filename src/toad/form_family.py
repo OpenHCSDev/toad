@@ -15,7 +15,6 @@ from formbridge.forms.declared_fields import DeclaredField, DeclaredViews
 from formbridge.forms.form_following import FollowedFieldView, FollowedValueView, FollowingForm
 from formbridge.forms.parameter_form_service import ParameterFormService
 from formbridge.forms.value_editing import ValueEditing
-from formbridge.utils.styling_utils import RESET_BUTTON_SYMBOL
 from objectstate import ObjectState
 from ui_theme.scheme import PrimaryColour, ThemeColour
 
@@ -115,29 +114,6 @@ class ValueFields(FollowedValueView, FieldViews):
 
 
 
-class ObjectValueFields(ValueFields):
-    """One setting of a scoped configuration (`ObjectSettingField` or `AgentSettingField`):
-    whether this scope overrides it, where its value comes from, and resetting it. Textual's
-    object form and Qt's both inherit this; each draws visual placeholder semantics and an
-    inline override-only Reset control."""
-
-    reset_label: ClassVar[str] = RESET_BUTTON_SYMBOL
-
-    def overridden(self) -> bool:
-        """This scope holds its own value, where the setting admits one."""
-        return self.field.overridden
-
-    def source_text(self) -> str:
-        return self.field.source_text
-
-    def source_detail(self) -> str:
-        """Which declaration and scope the shown value comes from."""
-        return self.field.source_detail
-
-    def reset_field(self) -> None:
-        """Back to the parameter's own signature default, refusal cleared."""
-        self.field.reset()
-        self.editor.clear_feedback()
 
 
 class GroupFields(FieldViews):

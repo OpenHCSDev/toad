@@ -363,15 +363,6 @@ class SidebarResizeGrip(GestureControl, metaclass=AbstractHooksMeta):
         self.grip_surface.toggle_controls()
 
 
-class SidebarFoldGrip(SidebarResizeGrip):
-    """The pane's strip, as both frontends' toggles inherit it: a drag resizes exactly as the
-    resize handle does (opening a folded pane, folding at the wall), and a click without a
-    drag opens or folds the pane."""
-
-    grip_tooltip = "Click to show or hide; drag to resize"
-
-    def grip_clicked(self) -> None:
-        self.grip_surface.toggle_pane()
 
 
 @dataclass(frozen=True, slots=True)
@@ -381,11 +372,12 @@ class SurfaceParts:
     content: Region
 
 
-class SidebarToggleFace(SidebarFoldGrip, metaclass=AbstractHooksMeta):
+class SidebarToggleFace(SidebarResizeGrip, metaclass=AbstractHooksMeta):
     """A sidebar's toggle strip as a frontend draws it — Textual's SideBarToggle, Qt's
     QtSideBarToggle. The edge owns the strip's text (its arrows around the heading); this
     base also declares the resting and hover colour roles once for both frontends."""
 
+    grip_tooltip = "Click to show or hide; drag to resize"
     background_tone: ClassVar[type[ThemeColour]] = SidebarToggleToneColour
     foreground_colour: ClassVar[type[ThemeColour]] = MutedColour
     hover_background_colour: ClassVar[type[ThemeColour]] = BlockCursorBackgroundColour
@@ -399,6 +391,9 @@ class SidebarToggleFace(SidebarFoldGrip, metaclass=AbstractHooksMeta):
                        heading: str) -> None:
         self.show_toggle(edge.toggle_text(collapsed, heading, face),
                          "Expand sidebar" if collapsed else "Collapse sidebar")
+
+    def grip_clicked(self) -> None:
+        self.grip_surface.toggle_pane()
 
 
 class SidebarExtentTrack:

@@ -122,36 +122,6 @@ class InputSettings(SettingsDeclaration, scopes=(AgentSettingsScope,)):
     """Maximum visible rows in the @mention and /command completion popup."""
 
 
-@dataclass(frozen=True)
-class ViewUiSettings(SettingsDeclaration, scopes=(AgentSettingsScope,)):
-    column: Annotated[bool, FieldLabel("Enable column?"), effects.conversation_layout] = False
-    """Enable for a fixed column size. Disable to use the full screen width."""
-    column_width: Annotated[
-        int, FieldLabel("Width of the column"), Ge(40), effects.conversation_layout,
-        WireName("column-width"),
-    ] = 100
-    """Width of the column if enabled. Minimum 40 characters."""
-    column_alignment: Annotated[
-        type[ColumnAlignment], FieldLabel("Column alignment"),
-        FamilyChoices(ColumnAlignment), effects.conversation_layout,
-        WireName("column-alignment"),
-    ] = LeftColumnAlignment
-    """Place the conversation column on the left, in the center, or on the right."""
-    scrollbar: Annotated[
-        type[Scrollbar],
-        FieldLabel("Scrollbar"),
-        FamilyChoices(Scrollbar),
-        effects.conversation_layout,
-    ] = Scrollbar.for_host()
-    message_font_scale: Annotated[
-        int,
-        FieldLabel("Message text size (%)"),
-        Ge(50),
-        Le(200),
-        effects.conversation_layout,
-        WireName("message-font-scale"),
-    ] = 100
-    """Scale of message text in graphical views, from 50% to 200%."""
 
 
 @dataclass(frozen=True)
@@ -164,49 +134,6 @@ class SurfaceViewSettings(SettingsDeclaration, scopes=(AgentSettingsScope,)):
     own position. This changes the view, never the running resource or retained history."""
 
 
-@dataclass(frozen=True)
-class ConversationUiSettings(ViewUiSettings, scopes=(AgentSettingsScope,)):
-    surfaces: Annotated[SurfaceViewSettings, FieldLabel("Live displays")] = field(
-        default_factory=SurfaceViewSettings
-    )
-    """Row bounds for the live displays carried by messages."""
-    history_buffer_viewports: Annotated[
-        int,
-        FieldLabel("History buffer in message-area heights"),
-        Ge(1),
-        effects.history_buffer_viewports,
-        WireName("history-buffer-viewports"),
-    ] = PresentationBudget().buffer_viewports
-    """Prepare and retain this distance on both sides of the reader. Memory and widget limits still apply."""
-    input: Annotated[InputSettings, FieldLabel("Input box")] = field(
-        default_factory=InputSettings
-    )
-    """The prompt you type messages and shell commands into."""
-    message_style: Annotated[
-        type[WireMessageStyle], FieldLabel("Bus message layout"), FamilyChoices(WireMessageStyle),
-        effects.message_style, WireName("message-style"),
-    ] = IrcMessageStyle
-    """How a conversation tab first lays out bus messages; its toggle switches the open tab."""
-    info_bar: Annotated[bool, FieldLabel("Enable info bar?"), effects.visibility, WireName("info-bar"),] = True
-    """The info bar is the text below the prompt text area. Disable for more space."""
-    status_line: Annotated[
-        bool, FieldLabel("Show status line in the info bar?"), effects.visibility,
-        WireName("status-line"),
-    ] = True
-    """The status line shows tokens and cost (not available in all agents)."""
-    agent_title: Annotated[
-        bool, FieldLabel("Show agent title the info bar?"), effects.visibility,
-        WireName("agent-title"),
-    ] = True
-    """Disable for a little extras space."""
-    throbber: Annotated[
-        type[LoadingStyle], FieldLabel("Thinking animation"), FamilyChoices(LoadingStyle)
-    ] = PulseLoading
-    """Animation to show while waiting for the agent to respond"""
-    prune_low_mark: Annotated[int, FieldLabel("Target lines"), Ge(100)] = 1500
-    """Keep at least this many number of lines of conversation (minimum 100)."""
-    prune_excess: Annotated[int, FieldLabel("Additional lines"), Ge(0)] = 1000
-    """Start removing lines when the conversation has this number of lines more than the target (see 'Target lines')."""
 
 
 @dataclass(frozen=True)
@@ -496,7 +423,62 @@ class TabBarSettings(SettingsDeclaration):
 
 
 @dataclass(frozen=True)
-class UiSettings(ConversationUiSettings):
+class UiSettings(SettingsDeclaration):
+    column: Annotated[bool, FieldLabel("Enable column?"), effects.conversation_layout] = False
+    column_width: Annotated[
+        int, FieldLabel("Width of the column"), Ge(40), effects.conversation_layout,
+        WireName("column-width"),
+    ] = 100
+    column_alignment: Annotated[
+        type[ColumnAlignment], FieldLabel("Column alignment"),
+        FamilyChoices(ColumnAlignment), effects.conversation_layout,
+        WireName("column-alignment"),
+    ] = LeftColumnAlignment
+    scrollbar: Annotated[
+        type[Scrollbar],
+        FieldLabel("Scrollbar"),
+        FamilyChoices(Scrollbar),
+        effects.conversation_layout,
+    ] = Scrollbar.for_host()
+    message_font_scale: Annotated[
+        int,
+        FieldLabel("Message text size (%)"),
+        Ge(50),
+        Le(200),
+        effects.conversation_layout,
+        WireName("message-font-scale"),
+    ] = 100
+    surfaces: Annotated[SurfaceViewSettings, FieldLabel("Live displays")] = field(
+        default_factory=SurfaceViewSettings
+    )
+    history_buffer_viewports: Annotated[
+        int,
+        FieldLabel("History buffer in message-area heights"),
+        Ge(1),
+        effects.history_buffer_viewports,
+        WireName("history-buffer-viewports"),
+    ] = PresentationBudget().buffer_viewports
+    input: Annotated[InputSettings, FieldLabel("Input box")] = field(
+        default_factory=InputSettings
+    )
+    message_style: Annotated[
+        type[WireMessageStyle], FieldLabel("Bus message layout"), FamilyChoices(WireMessageStyle),
+        effects.message_style, WireName("message-style"),
+    ] = IrcMessageStyle
+    info_bar: Annotated[bool, FieldLabel("Enable info bar?"), effects.visibility, WireName("info-bar"),] = True
+    status_line: Annotated[
+        bool, FieldLabel("Show status line in the info bar?"), effects.visibility,
+        WireName("status-line"),
+    ] = True
+    agent_title: Annotated[
+        bool, FieldLabel("Show agent title the info bar?"), effects.visibility,
+        WireName("agent-title"),
+    ] = True
+    throbber: Annotated[
+        type[LoadingStyle], FieldLabel("Thinking animation"), FamilyChoices(LoadingStyle)
+    ] = PulseLoading
+    prune_low_mark: Annotated[int, FieldLabel("Target lines"), Ge(100)] = 1500
+    prune_excess: Annotated[int, FieldLabel("Additional lines"), Ge(0)] = 1000
     navigation_bar: Annotated[
         type[NavigationBarPosition], FieldLabel("Navigation bar"),
         FamilyChoices(NavigationBarPosition), effects.conversation_layout,
@@ -586,6 +568,34 @@ class UiSettings(ConversationUiSettings):
     auto_copy: Annotated[bool, FieldLabel("Automatic copy")] = True
     """Automatically copy text on selection?
     Doesn't apply to text areas (use ctrl+c to copy)."""
+
+    """Row bounds for the live displays carried by messages."""
+
+    """Prepare and retain this distance on both sides of the reader. Memory and widget limits still apply."""
+
+    """The prompt you type messages and shell commands into."""
+
+    """How a conversation tab first lays out bus messages; its toggle switches the open tab."""
+
+    """The info bar is the text below the prompt text area. Disable for more space."""
+
+    """The status line shows tokens and cost (not available in all agents)."""
+
+    """Disable for a little extras space."""
+
+    """Animation to show while waiting for the agent to respond"""
+
+    """Keep at least this many number of lines of conversation (minimum 100)."""
+
+    """Start removing lines when the conversation has this number of lines more than the target (see 'Target lines')."""
+
+    """Enable for a fixed column size. Disable to use the full screen width."""
+
+    """Width of the column if enabled. Minimum 40 characters."""
+
+    """Place the conversation column on the left, in the center, or on the right."""
+
+    """Scale of message text in graphical views, from 50% to 200%."""
 
 
 @dataclass(frozen=True)
