@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from itertools import islice
 import os
 from pathlib import Path
-from typing import Iterable, Sequence
+from typing import Iterable
 
 
 def longest_common_prefix(strings: list[str]) -> str:
@@ -157,18 +157,6 @@ class PathComplete:
             A list of directory names.
         """
         return [(path.name + "/" if path.is_dir() else path.name) for path in paths]
-
-    @classmethod
-    def decorate_path(cls, path: Path) -> str:
-        """Add trailing slash to a path if it is a directory.
-
-        Args:
-            path: Path.
-
-        Returns:
-            The path name, potentially with a trailing slash.
-        """
-        return path.name + "/" if path.is_dir() else path.name
 
     async def __call__(
         self,

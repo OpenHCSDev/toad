@@ -92,16 +92,14 @@ class Trusted(Trust):
 
     @classmethod
     def quarantine(cls) -> type[Trust]:
-        return Quarantined
-
-
-class Quarantined(Trust):
-    """The current value stops answering until a binding proves a newer one."""
+        return EvidenceLost
 
 
 
 
-class EvidenceLost(Quarantined):
+
+
+class EvidenceLost(Trust):
     """A discarded generation floor that no later result can prove superseded; only a fresh
     Agent recovers."""
 

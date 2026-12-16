@@ -65,10 +65,6 @@ class ChangesPanel(ChangesPanelView, VerticalSidebarPanel):
     def _on_show(self) -> None:
         self.trigger_refresh()
 
-    def show_checkout(self, path: Path) -> None:
-        if self.set_checkout(path) and self.is_attached:
-            self.trigger_refresh()
-
     @on(Button.Pressed, "#changes-scope-wt")
     def _pick_working_tree(self) -> None:
         self.pick_diff_scope(WorkingTreeDiffScope)

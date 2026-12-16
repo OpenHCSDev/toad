@@ -182,22 +182,11 @@ class TabHoverToneColour(ToneColour):
         return HeaderToneColour.resolve_rgb(read).blend(read(ForegroundColour), cls.amount)
 
 
-class ScrollbarTrackToneColour(ToneColour):
+class ScrollbarTrackToneColour(InputSurfaceToneColour):
     """Scrollbar track colour matching Textual's `$scrollbar-background` (`background-darken-1`)."""
 
     name = "tone-scrollbar-track"
-    amount = 0.075
-
-    @classmethod
-    def resolve_rgb(cls, read: Callable[[type[ThemeColour]], Rgb]) -> Rgb:
-        bg = read(BackgroundColour)
-        hue, lightness, saturation = colorsys.rgb_to_hls(
-            bg.red / 255.0, bg.green / 255.0, bg.blue / 255.0
-        )
-        red, green, blue = colorsys.hls_to_rgb(
-            hue, max(0.0, min(1.0, lightness - cls.amount)), saturation
-        )
-        return Rgb(round(red * 255), round(green * 255), round(blue * 255))
+    amount = -0.075
 
 
 class ScrollbarThumbToneColour(ToneColour):
@@ -211,15 +200,11 @@ class ScrollbarThumbToneColour(ToneColour):
         return ScrollbarTrackToneColour.resolve_rgb(read).blend(read(PrimaryColour), cls.amount)
 
 
-class ScrollbarHoverToneColour(ToneColour):
+class ScrollbarHoverToneColour(ScrollbarThumbToneColour):
     """Scrollbar slider hover colour matching Textual's `$scrollbar-hover` (track + 50% PrimaryColour)."""
 
     name = "tone-scrollbar-hover"
     amount = 0.5
-
-    @classmethod
-    def resolve_rgb(cls, read: Callable[[type[ThemeColour]], Rgb]) -> Rgb:
-        return ScrollbarTrackToneColour.resolve_rgb(read).blend(read(PrimaryColour), cls.amount)
 
 
 class WorkspaceTabTones:

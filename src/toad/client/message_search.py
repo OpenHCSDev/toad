@@ -37,14 +37,6 @@ class MessageSearchView:
         """The current bus's Core; a failed observation raises its failure here."""
         return app.coordination_access.open_current().core
 
-    @property
-    def search_target(self) -> str:
-        return self._search_target
-
-    @property
-    def search_hits(self) -> tuple[MessageSearchHit, ...]:
-        return self._hits
-
     def search_request(self, query: str, *, limit: int = 50) -> CommsSearchMessagesTool:
         return CommsSearchMessagesTool(
             query=query,

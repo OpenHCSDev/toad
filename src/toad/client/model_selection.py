@@ -18,7 +18,6 @@ from __future__ import annotations
 import asyncio
 import shlex
 from abc import ABC, abstractmethod
-from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from functools import cached_property, partial
 from itertools import pairwise
@@ -520,13 +519,6 @@ class ThreadModelPicking(ThreadConversationCommands, ProviderLoginPresentation):
             self.flash_error(f"{cli.name} {action} ({account}) ended with status {code}")
         picker.catalogue_changed(await self.catalogue(thread, refresh=True))
         await self.follow_catalogue(thread, picker)
-
-    @staticmethod
-    async def run_program(command: tuple[str, ...]) -> int:
-        """``command`` as a child of this process, awaited without holding a thread: a sign-in
-        waits on a person for minutes, and the shared executor's workers deliver Core's answers."""
-        child = await asyncio.create_subprocess_exec(*command)
-        return await child.wait()
 
     async def apply_thread_model_choice(self, pick: ThreadModelPick) -> ModelChanged:
         thread = self.thread_identity.thread_name()

@@ -20,23 +20,19 @@ from typing import ClassVar
 
 from agent_comms.nominal.field_codec import FieldCodec
 from rich.color import Color as RichColor
-from rich.console import RenderableType
 from rich.segment import Segment
 from rich.style import Style as RichStyle
 from rich.terminal_theme import TerminalTheme
 from textual.ansi_palette import AnsiPalette, MappedAnsiPalette, NativeAnsiPalette
-from textual.app import App, ReturnType
 from textual.color import Color
 from textual.content import Content
 from textual.design import ColorSystem
 from textual.driver import TerminalGaveNoPalette
 from textual.message_pump import _MessagePumpMeta
-from textual.screen import Screen
 from textual.strip import Strip
 from textual.style import Style as VisualStyle
 from textual.theme import Theme
 from toad.client.name_wave import BandCells
-from toad.settings_scope import SettingsScope
 from ui_theme.backend import Backend, TerminalBackend
 from ui_theme.catalog import SCHEMES
 from ui_theme.clock import AnimationClock
@@ -55,11 +51,8 @@ from ui_theme.scheme import (
     ColourScheme,
     ForegroundColour,
     LayerColour,
-    PrimaryColour,
-    SidebarToneColour,
     TextStyle,
     ThemeColour,
-    ToneColour,
 )
 from ui_theme.splash import TextEffect
 from ui_theme.wal import WalFile
@@ -89,17 +82,7 @@ except ModuleNotFoundError:
     BaseObserver = _NoWatchdogObserver  # type: ignore[assignment,misc]
 
 from toad.colour_ink import ColourInk
-from toad.client.host import NoticeHost
 from toad.client.line_blocks import LineRole
-from toad.client.theme_tones import (
-    ChannelAlternateRowToneColour,
-    ChannelRowToneColour,
-    HueToneColour,
-    SidebarToggleToneColour,
-    TabHoverToneColour,
-)
-from toad.client.application_settings import ApplicationSettings
-from toad.preferences import SavedSettings
 from toad.render_tasks import TextEffectRenderTask
 from toad.widgets.rich_line_renderer import (
     LineTheme,
@@ -516,48 +499,6 @@ class _ThemedAppMeta(_MessagePumpMeta, ABCMeta):
     """Compose Textual message dispatch with the result display capability."""
 
 
-class ThemedApp(ApplicationSettings, SettingsScope, App[ReturnType], NoticeHost, metaclass=_ThemedAppMeta):
-    """A Textual app drawn through ui_theme: mix in before `App`.
-
-    Holds the colours owner and answers Textual's three questions from it: the
-    console's colour system, the terminal palette ANSI colours map to, and the
-    CSS variables (from which the line styles are resolved). Widgets that use
-    effects or line styles need their app to be one.
-    """
-
-    colours: TextualColours
-    saved_settings: SavedSettings
-
-    def __init__(self) -> None:
-        # Line styles read the diff settings, so a themed app holds settings before its colours.
-        self.saved_settings = self.open_settings()
-        # Textual asks for the colour system and the palette while it builds the app.
-        self.colours = TextualColours(self)  # type: ignore[arg-type]
-        super().__init__()
-        self.colours.register_catalog()
-
-    def open_settings(self) -> SavedSettings:
-        """Settings held by this app alone; ClientApplication opens the settings file instead."""
-        return SavedSettings()
-
-    def _display(self, screen: Screen, renderable: RenderableType | None) -> None:
-        super()._display(screen, renderable)
-        self.colours.clock.refresh()
-
-    def watch_app_focus(self, focused: bool) -> None:
-        self.colours.clock.refresh()
-
-    def get_color_system(self) -> str:
-        return self.colours.depth.name
-
-    def get_css_variables(self) -> dict[str, str]:
-        variables = super().get_css_variables()  # type: ignore[misc]
-        self.colours.variables_changed(variables, self.color_system)
-        return self.colours.variables
-
-    @property
-    def ansi_theme(self) -> PaletteState:
-        return self.colours.terminal_theme(self.theme)  # type: ignore[attr-defined]
 
 
 @lru_cache(maxsize=128)

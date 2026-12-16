@@ -55,10 +55,6 @@ class ChangesPanelView:
         return self._scope
 
     @property
-    def selected_file(self) -> str:
-        return self._selected_path
-
-    @property
     def current_changes(self) -> CheckoutChanges | None:
         return self._changes
 

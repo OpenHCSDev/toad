@@ -1038,10 +1038,8 @@ class QtHistoryWindow(
         )
 
     def committed_pages_changed(self) -> None:
-        """Saved pages' shown fragments changed: note sent references and redraw rows.
+        """Saved pages' shown fragments changed: redraw rows.
         Live blocks stay until `BoundView` retires the ones saved history actually covers."""
-        if self.history.pages:
-            self.history.note_sent_references(self.history.pages[-1].shown_fragments)
         if self._tree_change_depth == 0:
             self.show_pages()
 

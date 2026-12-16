@@ -4,24 +4,21 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Iterable, Iterator
-from contextlib import asynccontextmanager, contextmanager
-from dataclasses import dataclass, field
+from contextlib import asynccontextmanager
 from functools import cached_property, partial
 from weakref import WeakSet
 
 from metaclass_registry.mro_dispatch import handles
 from textual import events, on
-from toad.client.line_blocks import Divider
 from toad.client.paging_window import (
     PagingWindow,
-    ReaderPlacement,
 )
 from toad.client.presentation_budget import PresentationBudget
 from toad.client.reader_travel import (
     DirectionalPreparation,
     OffScreenRunway,
 )
-from toad.reader_actions import LatestAction, PageDownAction, PageUpAction, ReaderAction
+from toad.reader_actions import ReaderAction
 from toad.widget_actions import NativeMethodKeys
 from textual.containers import VerticalScroll
 from textual.geometry import Size
@@ -30,32 +27,22 @@ from textual.widget import Widget
 
 from toad.block_navigation import ConversationBlock
 from toad.arrivals import PagedArrivalReader
-from toad.history_jump import FollowsTail, JumpsToLatest
+from toad.history_jump import FollowsTail
 from toad.core.projection import MroProjection
 from toad.no_worker import NO_TIMER, NoTimer
 from toad.workspace_frame import WorkspaceHosted
-from toad.widgets.message_row_owner import MessageRowOwner
+from toad.widgets.outgoing_message import OutgoingMessage
 from toad.widgets.presentation_window import Unplaced, arranged
-from toad.client.history_changes import (
-    HistoryChange,
-    NO_HISTORY_CHANGE,
-    NoHistoryChange,
-    PageBelowTop,
-    PageUnderTop,
-    PinnedHeader,
-    TopPage,
-)
+from toad.client.history_changes import PageBelowTop, PageUnderTop, PinnedHeader, TopPage
 
 from toad.client.reader_position import (
-    BlockPosition,
-    FragmentPosition,
     ParkedPosition,
     ReaderPosition,
     TailPosition,
 )
 
 
-class HistoryWindow(PagedArrivalReader, NativeMethodKeys, WorkspaceHosted, MroProjection[tuple[MessageRowOwner, ...]],
+class HistoryWindow(PagedArrivalReader, NativeMethodKeys, WorkspaceHosted, MroProjection[tuple[OutgoingMessage, ...]],
                     VerticalScroll, PagingWindow,
                     actions=(ReaderAction,)):
     """A document owns reader intent and ends its pointer-scroll route.
@@ -185,12 +172,12 @@ class HistoryWindow(PagedArrivalReader, NativeMethodKeys, WorkspaceHosted, MroPr
                           "a reader position's widgets must be visible or declared geometry targets")
 
     @handles(Widget)
-    def native_message_rows(self, widget: Widget) -> tuple[MessageRowOwner, ...]:
+    def native_message_rows(self, widget: Widget) -> tuple[OutgoingMessage, ...]:
         """A native widget supplies no live message unless it declares that capability."""
         return ()
 
-    @handles(MessageRowOwner)
-    def live_message_row(self, message: MessageRowOwner) -> tuple[MessageRowOwner, ...]:
+    @handles(OutgoingMessage)
+    def live_message_row(self, message: OutgoingMessage) -> tuple[OutgoingMessage, ...]:
         return (message,)
 
     def live_message_header(self) -> PinnedHeader:
@@ -366,16 +353,6 @@ class HistoryWindow(PagedArrivalReader, NativeMethodKeys, WorkspaceHosted, MroPr
     @property
     def presenting(self) -> bool:
         return self.screen.is_active
-
-    @property
-    def rows_per_fragment(self) -> float:
-        """Average drawn rows per loaded fragment, for converting rows to fragments."""
-        rows = items = 0
-        for history in self.histories:
-            drawn_rows, drawn_items = history.drawn_extent
-            rows += drawn_rows
-            items += drawn_items
-        return rows / items if rows and items else max(1, self.outer_size.height)
 
     def request_preparation(self) -> None:
         """Histories prepare around the reader after the next published frame."""

@@ -4,9 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, replace
-from typing import cast
 
-from rich.console import RenderableType
 from rich.protocol import is_renderable
 from textual import events
 from textual.message import Message
@@ -222,23 +220,8 @@ class WorkerStatic(Static):
             if not completed:
                 self.post_message(self.ExtentReady())
 
-    @property
-    def preparation_complete(self) -> bool:
-        """Successful rows and displayed errors both own a settled extent."""
-        return (self._ready.is_set() and self._ready_request is not None
-                and self._ready_request.generation == self._generation
-                and self._ready_request == self._wanted)
-
     async def wait_ready(self) -> None:
         await self._ready.wait()
-
-    @property
-    def presentation_ready(self) -> bool:
-        # Existing render_line and measurement retain preceding rows while a
-        # replacement request prepares. A settled error also needs its first
-        # frame before the after-refresh extent callback can complete.
-        return (self._prepared is not None
-                or (self._ready_request is not None and self._ready_request == self._wanted))
 
     @property
     def paint_ready(self) -> bool:
@@ -246,11 +229,6 @@ class WorkerStatic(Static):
         return (self._prepared is not None and self._ready_request is not None
                 and self._ready_request.generation == self._generation
                 and self._ready_request == self._wanted)
-
-    @property
-    def prepared_content(self) -> PreparedRichContent | None:
-        """Borrow the original current paint resource, never a loading preview."""
-        return self._prepared if self.paint_ready and self._ready.is_set() else None
 
     @on(events.Unmount)
     def on_unmount(self) -> None:

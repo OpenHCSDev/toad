@@ -64,7 +64,6 @@ from toad.widget_actions import (
     SessionNavigationAction,
     WidgetAction,
 )
-from toad.widgets.channels_sidebar import ChannelsSidebar
 from toad.widgets.conversation import Conversation, SourcesScope
 from toad.client.history_reads import NothingToRead, PaintedRead, ReadWork
 from toad.widgets.project_directory_tree import ProjectDirectoryTree
@@ -328,10 +327,6 @@ class MainScreen(ThreadViewNavigation, NamedBoundSources, CommandTargetScope, Na
 
     def keyboard_scopes(self) -> tuple[DeclaredWidgetActions, ...]:
         return self.content.keyboard_scopes(self)
-
-    @property
-    def side_bar(self):
-        return self.screen.query_one(ChannelsSidebar)
 
     project_path = var[Checkout](Required())
 

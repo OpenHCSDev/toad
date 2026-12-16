@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 from itertools import filterfalse
 from typing import Callable
-from time import time
 from pathlib import Path
 
 from toad.path_filter import PathFilter
@@ -150,11 +149,6 @@ class Scan:
         self._complete_event = asyncio.Event()
         self._scan_result: list[Path] = []
         self._scan_task: asyncio.Task | None = None
-
-    @property
-    def is_complete(self) -> bool:
-        """Has the scan finished?"""
-        return self._complete_event.is_set()
 
     def start(self) -> None:
         self._scan_task = asyncio.create_task(self._run(), name=f"scan {self.root!s}")

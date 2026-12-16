@@ -148,9 +148,31 @@ class SortControlBase[Order: DisplayOrder]:
         """Persist updated settings asynchronously; supplied by each frontend subclass."""
         raise NotImplementedError
 
+    def _order_override_state(self, order: type[Order]) -> tuple[bool, str, Callable[[], object] | None] | None:
+        """Return ``(inherited, tooltip, reset_run)`` for the active order entry, or ``None`` for plain entries."""
+        return None
+
     def order_menu_entry(self, order: type[Order], label: str, run: Callable[[], object]) -> MenuEntry:
         """Menu row for one sort choice; scoped subclasses mark inherited/override visuals."""
-        return MenuEntry(label=label, run=run)
+        if order is not self.order or (override := self._order_override_state(order)) is None:
+            return MenuEntry(label=label, run=run)
+        is_inherited, tooltip, reset_run = override
+        inline_actions = (
+            (MenuInlineAction(
+                label=RESET_BUTTON_SYMBOL,
+                run=reset_run,
+                tooltip=RESET_BUTTON_TOOLTIP,
+            ),)
+            if reset_run is not None
+            else ()
+        )
+        return MenuEntry(
+            label=f"✓ {label}",
+            run=run,
+            inherited=is_inherited,
+            tooltip=tooltip,
+            inline_actions=inline_actions,
+        )
 
     def select_order(self, order: type[Order]) -> None:
         """Write ``order`` through this control's frontend; subclasses override."""
@@ -266,26 +288,12 @@ class ChannelListOrder(ChannelFilterToggles, CommsSortWrite[ChannelSort], SortCo
     def default_sort_order(self) -> type[ChannelSort]:
         return NameChannelSort
 
-    def order_menu_entry(self, order: type[ChannelSort], label: str, run: Callable[[], object]) -> MenuEntry:
-        """Active global channel order carries default/custom cue + inline ``↺`` reset when customized."""
-        if order is not self.order:
-            return super().order_menu_entry(order, label, run)
+    def _order_override_state(self, order: type[ChannelSort]) -> tuple[bool, str, Callable[[], object] | None]:
         is_default = order is NameChannelSort
-        inline_actions = (
-            (MenuInlineAction(
-                label=RESET_BUTTON_SYMBOL,
-                run=partial(self.select_order, NameChannelSort),
-                tooltip=RESET_BUTTON_TOOLTIP,
-            ),)
-            if not is_default
-            else ()
-        )
-        return MenuEntry(
-            label=f"✓ {label}",
-            run=run,
-            inherited=is_default,
-            tooltip="Built-in default" if is_default else "Global setting",
-            inline_actions=inline_actions,
+        return (
+            is_default,
+            "Built-in default" if is_default else "Global setting",
+            None if is_default else partial(self.select_order, NameChannelSort),
         )
 
     def visibility_state_for(self, app: ClientApplication) -> SourcedState:
@@ -310,28 +318,13 @@ class ChannelMemberOrder(ChannelFilterToggles, SortControlBase[ThreadSort]):
     def update_order(self, order: object) -> None:  # type: ignore[override]
         super().update_order(self.sort_app().channel_thread_sort(self.scope))
 
-    def order_menu_entry(self, order: type[ThreadSort], label: str, run: Callable[[], object]) -> MenuEntry:
-        """Active sort order carries inherited visual cue + inline ``↺`` reset when overridden."""
+    def _order_override_state(self, order: type[ThreadSort]) -> tuple[bool, str, Callable[[], object] | None]:
         state = self.visibility_state()
         field = state.field("sidebar.thread_sort")
-        if order is not self.order:
-            return super().order_menu_entry(order, label, run)
-        is_inherited = state.is_field_inherited(field)
-        inline_actions = (
-            (MenuInlineAction(
-                label=RESET_BUTTON_SYMBOL,
-                run=partial(self._reset_field, field),
-                tooltip=RESET_BUTTON_TOOLTIP,
-            ),)
-            if state.can_reset_override(field)
-            else ()
-        )
-        return MenuEntry(
-            label=f"✓ {label}",
-            run=run,
-            inherited=is_inherited,
-            tooltip=field.source_text,
-            inline_actions=inline_actions,
+        return (
+            state.is_field_inherited(field),
+            field.source_text,
+            partial(self._reset_field, field) if state.can_reset_override(field) else None,
         )
 
     async def write_order(self, order: type[ThreadSort]) -> None:

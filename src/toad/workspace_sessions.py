@@ -2,25 +2,23 @@
 
 from metaclass_registry.declared_family import DeclaredFamily
 from toad.screens.welcome import WelcomeScreen
-from toad.screens.workspace import SessionHost, WorkspaceScreen
-from abc import ABC, abstractmethod
+from toad.screens.workspace import SessionHost
+from abc import abstractmethod
 from dataclasses import dataclass
 from collections.abc import Callable
 from pathlib import Path
 
 from toad.client.connection import Observing
 from toad.comms_host import CommsHost
-from toad.session_host import NavigationHost, WorkspaceViews
+from toad.session_host import WorkspaceViews
 
 from toad.constants import WELCOME
 from toad.navigation_context import NavigationOwner, NoNavigationOwner
 from toad.navigation_target import NavigationTarget, NoTarget
-from toad.client.session_scope import NoSessionOrigin, SessionOrigin
 from toad.session_scope import SessionScope
 from toad.session_navigation import SessionNavigation
 from toad.widget_actions import DeclaredWidgetActions
 from toad.widgets.side_bar import SideBar
-from toad.workspace_chrome import WorkspaceChrome
 
 
 class WorkspaceSource(DeclaredFamily, affix="WorkspaceSource"):
@@ -208,16 +206,6 @@ class ShownPublication(VisiblePublication):
         return self.view.navigation_target if self.view.belongs_to_wire(root) else NoTarget()
 
 
-class WorkspaceHost(CommsHost[Observing], NavigationHost):
-    """What workspace sessions work through: an App (whose own _init_mode they call) that
-    also provides these members. ToadApp inherits it, so this module never imports the app."""
-
-    workspace_screen: WorkspaceScreen
-    workspace_chrome: WorkspaceChrome
-    session_navigation: SessionNavigation
-
-
-
 class WorkspaceSessions(WorkspaceViews):
     def __init__(self, app: CommsHost[Observing]) -> None:
         self.app = app
@@ -226,7 +214,8 @@ class WorkspaceSessions(WorkspaceViews):
             WELCOME: lambda sessions: WelcomeScreen()
         }
         self.views: dict[str, SessionScope] = {}
-        self.source = DetachedWorkspaceSource()
+        self._source: WorkspaceSource = DetachedWorkspaceSource()
+        self._publication = self._source.publication(self)
 
     def has_origin(self, identity: str) -> bool:
         return super().has_origin(identity) or identity in self.resident
