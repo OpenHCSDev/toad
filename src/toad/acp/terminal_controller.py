@@ -1,3 +1,4 @@
+from toad.terminal_execution import SurfaceAttacher
 """ACP terminal requests address operational executions, never mounted widgets."""
 from abc import abstractmethod
 from agent_comms.execution.child_process import join_retirement
@@ -30,7 +31,7 @@ class RetiredTerminalControllerState(TerminalControllerState):
 from toad.terminal_execution import Command, TerminalExecution, ToolState
 
 
-class TerminalController:
+class TerminalController(SurfaceAttacher):
     def __init__(self, owner) -> None:
         self.owner = owner
         self.executions: dict[str, TerminalExecution] = {}

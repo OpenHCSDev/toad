@@ -305,7 +305,28 @@ class ActiveTerminalOperation(TerminalOperation):
         await asyncio.gather(self.task, return_exceptions=True)
 
 
-class TerminalOutput(SurfaceSubscriptions):
+class SurfaceAttacher:
+    """Contract for a controller or shell that attaches to a surface binding."""
+
+    def attach(self, binding):
+        raise NotImplementedError
+
+
+class ResizableTerminal:
+    """Contract for a terminal surface or execution whose grid size can be updated."""
+
+    def update_size(self, width: int, height: int) -> None:
+        raise NotImplementedError
+
+
+class ExecutionPresenter:
+    """Contract for a terminal view that presents incremental execution damage."""
+
+    def present_execution(self, damage: ansi.TerminalDamage) -> None:
+        raise NotImplementedError
+
+
+class TerminalOutput(ResizableTerminal, SurfaceSubscriptions):
     """ANSI state and retained output shared by local and Core-hosted terminals."""
 
     def init_terminal_output(

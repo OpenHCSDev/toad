@@ -8,7 +8,6 @@ source answers without importing any toolkit.
 from __future__ import annotations
 
 from abc import abstractmethod
-from pathlib import Path
 from typing import Never
 
 from agent_comms.errors import RelationViolationError
@@ -17,6 +16,7 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.agent_settings_wire import AgentSettingsScope, GlobalSettingsScope, SettingsScopeContext
 from metaclass_registry import AbstractHooksMeta
 
+from toad.client.bus_identity import WireScoped
 from toad.agent_binding import AgentConnection, NoAgentConnection
 from toad.client.category_selection import CategorySelection, NoCategorySelection
 from toad.navigation_context import HomeNavigation
@@ -47,7 +47,7 @@ class NoSessionOrigin(SessionOrigin):
         raise RelationViolationError(f"View {self.view!r} has no session origin")
 
 
-class SessionScope:
+class SessionScope(WireScoped):
     """The logical session: identity, display name, navigation and source.
 
     A plain parent: ABCMeta would conflict with each toolkit's widget metaclass.
@@ -156,9 +156,6 @@ class SessionScope:
         never fire, so a panel reads the agent without testing for its absence. A view that
         binds an agent (`AgentBoundConversation`) overrides this with its binding."""
         return NoAgentConnection()
-
-    def belongs_to_wire(self, root: Path) -> bool:
-        raise NotImplementedError
 
     def matches_launch(self, agent_identity: str, session_id: AcpSessionId) -> bool:
         return False

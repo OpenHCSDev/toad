@@ -136,6 +136,19 @@ class SelectDialogField(DialogField, declared_name=None):
     options: tuple[DialogOption, ...]
     allow_other: bool = False
 
+    def allowed_values(self) -> set[str]:
+        return {option.value for option in self.options}
+
+    def disallows(self, value: str) -> bool:
+        allowed = self.allowed_values()
+        return not self.allow_other and bool(allowed) and value not in allowed
+
+    def unknown_values(self, values: Sequence[str]) -> list[str]:
+        if self.allow_other:
+            return []
+        allowed = self.allowed_values()
+        return [item for item in values if item not in allowed] if allowed else []
+
 
 @dataclass(frozen=True, kw_only=True)
 class SingleSelectDialogField(SelectDialogField):
@@ -157,8 +170,7 @@ class SingleSelectDialogField(SelectDialogField):
         selected = self.coerce(value)
         if selected is None:
             return "Choose an option." if self.required else None
-        allowed = {option.value for option in self.options}
-        if not self.allow_other and allowed and selected not in allowed:
+        if self.disallows(selected):
             return f"{selected!r} is not one of the offered choices."
         return None
 
@@ -193,11 +205,9 @@ class MultiSelectDialogField(SelectDialogField):
             return f"Select at least {minimum} option{'s' if minimum != 1 else ''}."
         if self.max_items is not None and len(chosen) > self.max_items:
             return f"Select at most {self.max_items} option{'s' if self.max_items != 1 else ''}."
-        allowed = {option.value for option in self.options}
-        if not self.allow_other and allowed:
-            unknown = [item for item in chosen if item not in allowed]
-            if unknown:
-                return f"Unknown selection: {', '.join(unknown)}."
+        unknown = self.unknown_values(chosen)
+        if unknown:
+            return f"Unknown selection: {', '.join(unknown)}."
         return None
 
 

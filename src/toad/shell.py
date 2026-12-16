@@ -6,6 +6,7 @@ import os
 from contextlib import AsyncExitStack
 import logging
 from agent_comms.execution.child_process import ControllingTerminalCommand
+from toad.terminal_execution import ResizableTerminal, SurfaceAttacher
 from toad.core.link_context_changed import CoreEventStream
 from toad.surface_binding import DetachedSurfaceBinding, SurfaceBinding
 from toad.core.source_events import CurrentWorkingDirectoryChanged
@@ -23,7 +24,7 @@ from toad.terminal_execution import (
 )
 
 
-class Shell:
+class Shell(ResizableTerminal, SurfaceAttacher):
     """Own one retained shell process and its original terminal output."""
 
     def __init__(

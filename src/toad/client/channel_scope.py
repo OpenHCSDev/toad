@@ -8,7 +8,14 @@ from collections.abc import Collection, Mapping
 from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel
 
 
-class OneChannelTree:
+class ChannelProjection:
+    """Contract for a sidebar scope/state that projects visible channels from a model."""
+
+    def shown_channels(self, model):
+        raise NotImplementedError
+
+
+class OneChannelTree(ChannelProjection):
     """Shows the one channel `channel_name` says, listed or not, while the model has it. The name
     is asked for each time: a thread's own channel takes its thread's new name."""
 

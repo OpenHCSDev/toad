@@ -34,7 +34,7 @@ from toad.client.prompt_composer import PromptComposer
 from toad.client.submission import ComposeAccess
 
 
-class FilePicker(DeclaredChoice, affix="FilePicker"):
+class FilePicker(TitledChoice, DeclaredChoice, affix="FilePicker"):
     """Which picker the attach action opens; each member names the composer's own."""
 
     @classmethod
@@ -42,7 +42,7 @@ class FilePicker(DeclaredChoice, affix="FilePicker"):
     def open(cls, composer: MessagePromptComposer) -> None: ...
 
 
-class WindowFilePicker(TitledChoice, FilePicker):
+class WindowFilePicker(FilePicker):
     """The platform's file dialog. A phone shows its own chooser: the apps that give a file
     (its storage, photos and cloud drives) and the camera."""
 
@@ -53,7 +53,7 @@ class WindowFilePicker(TitledChoice, FilePicker):
         composer.pick_in_window()
 
 
-class PathSearchFilePicker(TitledChoice, FilePicker):
+class PathSearchFilePicker(FilePicker):
     """The path search @ completion uses, over the project's files."""
 
     title = "Project path search"

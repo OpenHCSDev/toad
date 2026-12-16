@@ -59,6 +59,7 @@ from toad.client.prepared_page import (
 from toad.commit_claims import CommitEvidence, NativeCommitEvidence
 from toad.core.events import CoordinationObserved, ThreadRowsChanged
 from toad.core.link_context_changed import CoreEventStream
+from toad.client.committed_history import TranscriptItemCoverage
 from toad.core.source_events import TranscriptCoverage as CoverageEvent
 from toad.history_jump import PagedReader
 from toad.live_output import LiveOutput
@@ -515,7 +516,7 @@ async def _joined(work: Awaitable[None]) -> None:
     await work
 
 
-class ViewBinding:
+class ViewBinding(TranscriptItemCoverage):
     """The native view's binding and its view-dependent operations."""
 
     def matches(self, view) -> bool:

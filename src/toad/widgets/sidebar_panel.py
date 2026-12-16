@@ -11,6 +11,13 @@ from textual.message import Message
 from textual.widget import Widget
 
 
+class PreservesSidebarReader:
+    """Contract for a sidebar widget/viewport that preserves reader scroll position across layout changes."""
+
+    def preserve_reader(self, placements):
+        raise NotImplementedError
+
+
 class SidebarPanelWidget(Widget):
     """Every sidebar panel accepts visibility changes; passive panels do nothing."""
 

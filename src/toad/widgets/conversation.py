@@ -6,6 +6,7 @@ import os.path
 import shlex
 from abc import abstractmethod
 from functools import cached_property, partial
+from toad.client.agent_bound import AgentBoundConversation
 from toad.widgets.selection import AnimatedStatic
 from toad.widgets.provider_login import TextualProviderLoginPresentation
 from operator import attrgetter
@@ -80,7 +81,7 @@ from ui_theme.scheme import BackgroundColour, ForegroundColour
 from toad import about, messages, paths
 from toad.acp.attachment_presentation import CursorPresentation
 from toad.agent import AgentBase
-from toad.agent_binding import AgentConnection, NoAgentConnection
+from toad.agent_binding import AgentConnection, NoAgentConnection, CompactsContext, SetsAgentMode
 from toad.answer import Answer
 from toad.block_navigation import (
     AbsentEntry,
@@ -366,6 +367,7 @@ class AgentWindow(Window):
 
 
 class ConversationSessionBinding(
+    AgentBoundConversation,
     ConversationThreadReadMixin,
     MroDispatch,
     ThreadBindingDispatch,
@@ -445,9 +447,8 @@ class ConversationSessionBinding(
         self._unpublished_presentation = presentation
         return self.DISCARD
 
-    def bind_agent(self, agent: AgentConnection) -> None:
+    def _store_agent_binding(self, agent: AgentConnection) -> None:
         self.agent_binding = agent
-        agent.attach_view(self)
 
     @property
     def bound_agent(self) -> AgentConnection:
@@ -730,6 +731,8 @@ class SourcesScope(DOMNode):
 
 
 class Conversation(
+    CompactsContext,
+    SetsAgentMode,
     TextualProviderLoginPresentation,
     AgentTurnEvents,
     FirstPromptTitle,

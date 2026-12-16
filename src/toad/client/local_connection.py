@@ -32,6 +32,7 @@ from agent_comms.ui_model.observation import (
 from agent_comms.ui_model.observation_service import LocalRouteObservation
 from agent_comms.ui_model.sidebar import SidebarModel
 
+from toad.client.pending import StartupArgumentOwner
 from toad.client.agent_processes import AgentProcesses, SpawnsAgentProcesses
 from toad.client.bus_selection import BusChoice
 from toad.client.connection_retry import UnselectedRoute
@@ -63,7 +64,7 @@ def select_connection(arguments: list[str]) -> CoreConnection:
 
 
 @dataclass(frozen=True)
-class ClientLaunch:
+class ClientLaunch(StartupArgumentOwner):
     """What a desktop launch's own arguments select, read once for Toad's terminal launch and
     Qt's desktop launch alike: the Core it opens (`select_connection`) and the conversation
     it opens there (`LaunchOpening`, `--open NAME`). Each is removed from ``arguments``, so

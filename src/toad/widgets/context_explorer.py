@@ -547,12 +547,15 @@ class ContextExplorer(
         # Parking retains this tree and its workers. Publish valid preparation
         # into that original tree even while hidden; unmount/identity changes
         # and new source/native resources still revoke the captured content.
-        if (
+        if self._accepts_unfiltered(captured):
+            self.query_one(ContextTree).present(groups)
+
+    def _accepts_unfiltered(self, captured) -> bool:
+        return (
             self._reading(captured.thread_identity)
             and self.state.presentation_current(captured)
             and not self.intent.query
-        ):
-            self.query_one(ContextTree).present(groups)
+        )
 
     def cancel_page_work(self) -> None:
         ContextPresentationWork.cancel_all(self)

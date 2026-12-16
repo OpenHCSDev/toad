@@ -15,7 +15,7 @@ from agent_comms.registry.thread_identity import (
     UnrecordedThreadIncarnation,
 )
 
-from toad.client.bus_identity import BoundBusIdentity
+from toad.client.bus_identity import BoundBusIdentity, WireScoped
 from toad.format_path import format_path
 from toad.message_rows import Speaker, ThreadSpeaker, UnboundSpeaker
 from toad.transcript_scope import KnownTranscript, NoTranscript, TranscriptScope
@@ -25,7 +25,7 @@ from toad.client.session_tracker import SessionDetails
 from agent_comms.nominal.field_codec import AcpSessionId
 
 
-class SessionIdentity(ABC):
+class SessionIdentity(WireScoped, ABC):
     show_thread_controls: ClassVar[bool] = True
 
     def relationship_name(self) -> str:

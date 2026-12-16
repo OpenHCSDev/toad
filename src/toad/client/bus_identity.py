@@ -5,7 +5,14 @@ from pathlib import Path
 from typing import Self
 
 
-class BoundBusIdentity:
+class WireScoped:
+    """Contract for an object scoped to a coordination wire root."""
+
+    def belongs_to_wire(self, root: Path) -> bool:
+        raise NotImplementedError
+
+
+class BoundBusIdentity(WireScoped):
     """A bound subject owns its bus root and refreshes its reader on that bus."""
 
     def bound_owner(self) -> Self:
