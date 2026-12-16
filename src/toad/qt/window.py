@@ -915,7 +915,7 @@ class QtToadApp(
         # BusConnectDecision menu). Inline QFrame child of the window, not a QDialog —
         # same EGL rationale as QtMenu: a top-level popup needs its own surface and
         # deadlocks the compositor on Pixel 8a.
-        self.profile_paste_panel = QtProfilePastePanel(self)
+        self.profile_paste_panel = QtProfilePastePanel(self, renderer=self.renderer)
         chrome_layout.addWidget(self.profile_paste_panel)
         chrome_layout.addLayout(bar)
         self._rest_bottom_margin: int | None = None

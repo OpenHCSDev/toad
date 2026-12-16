@@ -391,11 +391,12 @@ class QtLineRenderer(LineBlockPainter[str]):
     ) -> str:
         """Unified QSS for themed form controls (`QLabel`, checkboxes, radios, inputs, buttons)."""
         fg = self.theme(ForegroundColour)
+        radius = self.list_chrome.border_radius
         plain = ""
         if include_plain_text:
             plain = (
                 f"QPlainTextEdit {{ background: {self.theme(BackgroundColour)}; color: {fg};"
-                f" border: 1px solid {self.theme(RuleColour)}; border-radius: 4px; padding: 4px 6px; }}"
+                f" border: 1px solid {self.theme(RuleColour)}; border-radius: {radius}px; padding: 4px 6px; }}"
                 f"QPlainTextEdit:focus {{ border-color: {self.theme(AccentColour)}; }}"
             )
         return (
@@ -428,9 +429,10 @@ class QtLineRenderer(LineBlockPainter[str]):
         muted = self.theme(MutedColour)
         rule = self.theme(RuleColour)
         accent = self.theme(AccentColour)
+        radius = self.list_chrome.border_radius
         return (
             f"{selector} {{ background: {bg}; color: {fg}; placeholder-text-color: {muted};"
-            f" border: 1px solid {rule}; border-radius: 4px; padding: 4px 8px; }}"
+            f" border: 1px solid {rule}; border-radius: {radius}px; padding: 4px 8px; }}"
             f"{selector}:focus {{ border-color: {accent}; }}"
         )
 
@@ -441,9 +443,10 @@ class QtLineRenderer(LineBlockPainter[str]):
         muted = self.theme(MutedColour)
         hover = self.theme(FloatHoverToneColour)
         rule = self.theme(RuleColour)
+        radius = self.list_chrome.border_radius
         return (
             f"QPushButton {{ background: {surface}; color: {fg}; border: 1px solid {rule};"
-            f" border-radius: 4px; padding: {padding}; }}"
+            f" border-radius: {radius}px; padding: {padding}; }}"
             f"QPushButton:hover, QPushButton:pressed {{ background: {hover}; }}"
             f"QPushButton:disabled {{ color: {muted}; }}"
         )
@@ -463,7 +466,7 @@ class QtLineRenderer(LineBlockPainter[str]):
         rail = f" border-left: 2px solid {accent};" if cfg.selection_rail else ""
         return (
             f"{selector} {{ background: {bg}; color: {fg};"
-            f" border: 1px solid {rule}; border-radius: 4px; padding: 0; outline: 0; }}"
+            f" border: 1px solid {rule}; border-radius: {cfg.border_radius}px; padding: 0; outline: 0; }}"
             f"{selector}::item {{ padding: {pad};{sep} }}"
             f"{selector}::item:hover {{ background: {hover}; }}"
             f"{selector}::item:selected {{ background: {hover}; color: {fg};{rail} }}"
@@ -482,7 +485,7 @@ class QtLineRenderer(LineBlockPainter[str]):
         grid = self.theme_rgba(RuleColour, alpha) if cfg.row_separators and alpha > 0 else "transparent"
         return (
             f"QTableWidget {{ background: {surface}; color: {fg}; gridline-color: {grid};"
-            f" border: 1px solid {rule}; border-radius: 4px;"
+            f" border: 1px solid {rule}; border-radius: {cfg.border_radius}px;"
             f" selection-background-color: {hover}; selection-color: {fg}; }}"
             f"QHeaderView::section {{ background: {bg}; color: {muted}; border: none;"
             f" border-bottom: 1px solid {rule}; padding: {cfg.row_padding}px 6px; font-weight: bold; }}"
@@ -497,12 +500,13 @@ class QtLineRenderer(LineBlockPainter[str]):
         hover = self.theme(FloatHoverToneColour)
         rule = self.theme(RuleColour)
         accent = self.theme(AccentColour)
+        radius = self.list_chrome.border_radius
         return (
             f"QTabWidget::pane {{ background: {surface}; border: 1px solid {rule};"
-            f" border-radius: 4px; top: -1px; }}"
+            f" border-radius: {radius}px; top: -1px; }}"
             f"QTabBar::tab {{ background: {bg}; color: {muted}; border: 1px solid {rule};"
-            f" border-bottom: none; padding: 5px 10px; margin-right: 2px; border-top-left-radius: 4px;"
-            f" border-top-right-radius: 4px; }}"
+            f" border-bottom: none; padding: 5px 10px; margin-right: 2px; border-top-left-radius: {radius}px;"
+            f" border-top-right-radius: {radius}px; }}"
             f"QTabBar::tab:hover {{ background: {hover}; color: {fg}; }}"
             f"QTabBar::tab:selected {{ background: {surface}; color: {fg};"
             f" border-top: 2px solid {accent}; }}"
@@ -536,7 +540,7 @@ class QtLineRenderer(LineBlockPainter[str]):
         if text_selector:
             parts.append(
                 f"{text_selector} {{ background: {bg}; color: {fg};"
-                f" border: 1px solid {rule}; border-radius: 4px; outline: 0; }}"
+                f" border: 1px solid {rule}; border-radius: {self.list_chrome.border_radius}px; outline: 0; }}"
             )
         if focus_border_selector:
             parts.append(f"{focus_border_selector}:focus {{ border-color: {accent}; }}")

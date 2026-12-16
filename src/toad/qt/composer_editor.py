@@ -167,6 +167,11 @@ class OfferList(QListWidget, SelectsContract, OpensSelectedContract):
         """Commit the row the cursor is on, the same way accept_current does."""
         self.accept_current()
 
+    def fit_offer_height(self) -> None:
+        self.setFixedHeight(
+            self.sizeHintForRow(0) * min(self.rows, len(self.offers)) + 4 if self.offers else 0
+        )
+
     def show_offers(self, title: str, offers: tuple[Offer, ...]) -> None:
         if offers == self.offers:
             return
@@ -177,7 +182,7 @@ class OfferList(QListWidget, SelectsContract, OpensSelectedContract):
             role=LAYOUT_ROLE,
         )
         self.setToolTip(title)
-        self.setFixedHeight(self.sizeHintForRow(0) * min(self.rows, len(offers)) + 4 if offers else 0)
+        self.fit_offer_height()
         self.setVisible(bool(offers))
 
     def step(self, rows: int) -> None:
@@ -762,6 +767,8 @@ class DraftComposer(InputBox, MentionEditor, DismissibleContract, QWidget, metac
         left, top, right, bottom = cells(box.label_padding)
         # The glyph's text sits on the editor's first line, below the document's own margin.
         self.glyph.setContentsMargins(left, top + self.editor.document_margin(), right, bottom)
+        self.offers.rows = self.settings.ui.input.completion_rows
+        self.offers.fit_offer_height()
         self.focus_changed(self.editor.hasFocus())
         self.fit_buttons()
         self.fit_height()
@@ -845,6 +852,8 @@ class DraftComposer(InputBox, MentionEditor, DismissibleContract, QWidget, metac
             self.renderer.item_list_sheet("QListWidget"),
         )
         self.renderer.apply_sheet(self.glyph, self.renderer.colour_style(SecondaryColour))
+        self.offers.rows = self.settings.ui.input.completion_rows
+        self.offers.fit_offer_height()
         self.focus_changed(self.editor.hasFocus())
 
     def focus_changed(self, focused: bool) -> None:

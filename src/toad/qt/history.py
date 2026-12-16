@@ -287,18 +287,21 @@ class QtHistoryWindow(
         if changed:
             self.show_pages()
 
+    def _scroll_by_page(self, direction: int) -> None:
+        bar = self.verticalScrollBar()
+        target = bar.value() + direction * self.viewport().height()
+        bar.setValue(min(bar.maximum(), max(bar.minimum(), target)))
+
     def action_page_down(self) -> None:
         """Move the reader one page toward the latest message (Textual's `ReaderAction`
         family calls the Textual-named `action_page_down` on the window; Qt exposes the
         same method here and drives the scroll bar by one viewport."""
-        bar = self.verticalScrollBar()
-        bar.setValue(min(bar.maximum(), bar.value() + self.viewport().height()))
+        self._scroll_by_page(1)
 
     def action_page_up(self) -> None:
         """One viewport-height's scroll toward older history, the Qt mirror of
         Textual's `PageUpAction`."""
-        bar = self.verticalScrollBar()
-        bar.setValue(max(bar.minimum(), bar.value() - self.viewport().height()))
+        self._scroll_by_page(-1)
 
     def _after_jump_bar_change(self, shown: bool) -> None:
         self._floating_covers_cache = None

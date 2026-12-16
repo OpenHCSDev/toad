@@ -36,8 +36,12 @@ class SettingsReading:
     configuration_scope: ViewSettingsOwner
 
     @property
-    def configuration_state(self):
+    def read_configuration_state(self):
         return self.configuration_scope.read_configuration_state
+
+    @property
+    def configuration_state(self):
+        return self.read_configuration_state
 
     @property
     def settings(self):
