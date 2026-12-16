@@ -89,12 +89,10 @@ class QtKeymapScreen(PresentedWindow, KeymapBrowsing):
         layout.addWidget(self.status)
 
         self.resize(680, 540)
-        app.renderer.themed(self, self.paint_colours)
         self.refresh_rows()
 
-    def paint_colours(self) -> None:
+    def paint_window_theme(self, renderer: QtLineRenderer) -> None:
         """Inherit the active app theme across the keymap dialog, table, inputs, and buttons."""
-        renderer = self.app.renderer
         bg = renderer.theme(BackgroundColour)
         surface = renderer.theme(FloatToneColour)
         hover = renderer.theme(FloatHoverToneColour)
@@ -112,6 +110,9 @@ class QtKeymapScreen(PresentedWindow, KeymapBrowsing):
             self,
             f"QDialog {{ background-color: {bg}; color: {ink}; }}"
             f"QLabel, QCheckBox {{ color: {ink}; background: transparent; }}"
+            f"QToolButton {{ background: transparent; color: {ink}; border: none;"
+            f" border-radius: 4px; padding: 2px 6px; }}"
+            f"QToolButton:hover, QToolButton:pressed {{ background-color: {hover}; }}"
             f"QLineEdit {{ background-color: {surface}; color: {ink};"
             f" placeholder-text-color: {placeholder}; border: 1px solid {border};"
             f" border-radius: 3px; padding: 4px 8px; }}"

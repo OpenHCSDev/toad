@@ -11,7 +11,6 @@ from __future__ import annotations
 from agent_comms.registry.agent_settings_wire import GlobalSettingsScope
 from PySide6.QtWidgets import QHBoxLayout
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
-from ui_theme.scheme import BackgroundColour, ForegroundColour
 
 from toad.qt.metrics import UiGap
 from toad.qt.settings_forms import QtSettingsProperties
@@ -47,12 +46,6 @@ class QtGlobalSettingsWindow(PresentedWindow, metaclass=PyQtWidgetMeta):
         layout.addLayout(footer)
 
         self.resize(640, 720)
-        app.renderer.themed(self, self.paint_colours)
-
-    def paint_colours(self) -> None:
-        bg = self.app.renderer.theme(BackgroundColour)
-        fg = self.app.renderer.theme(ForegroundColour)
-        self.setStyleSheet(f"QDialog {{ background-color: {bg}; color: {fg}; }}")
 
     def done(self, result: int) -> None:  # type: ignore[override]
         if self.settings_panel.settings_panel_alive():

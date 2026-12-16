@@ -154,7 +154,7 @@ class QtCommsServerWindow(PresentedWindow):
         self.setWindowTitle("Comms ZMQ Servers")
         self.resize(780, 480)
 
-        layout = vbox(self, margins=(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog), spacing=UiGap.normal)
+        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
 
         config = CommsZMQConfig.for_root(bus_root, port=port)
         self.browser = CommsServerBrowserWidget(

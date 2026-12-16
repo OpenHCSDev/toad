@@ -73,13 +73,17 @@ def wrapped_label(text: str = "", parent: QWidget | None = None) -> QLabel:
     return label
 
 
-class QtShownOnce(QWidget):
-    """Run ``on_first_show`` once on the widget's first ``showEvent``."""
+class QtShownOnce:
+    """Run ``on_first_show`` once on the widget's first ``showEvent``.
+
+    Pure Python mixin (never inherits `QWidget`): inheriting `QWidget` before a
+    deeper C++ Shiboken base (`QDialog`, `QScrollArea`) leaves the C++ object
+    uninitialized (`SIGSEGV` in `QWidget::setParent`)."""
 
     _shown_once: bool = False
 
     def showEvent(self, event) -> None:
-        super().showEvent(event)
+        super().showEvent(event)  # type: ignore[misc]
         if not self._shown_once:
             self._shown_once = True
             self.on_first_show()

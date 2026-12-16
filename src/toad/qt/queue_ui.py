@@ -235,7 +235,6 @@ class QtQueueInspection(PresentedWindow, QueueInspectionOwner, metaclass=PyQtWid
         self.setWindowTitle(self.heading)
         self.inspect_submissions(submissions)
         layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
-        renderer.themed(self, lambda: self.paint_dialog_theme(renderer))
         heading = QLabel(self.heading, self)
         heading.setStyleSheet("font-weight: bold;")
         layout.addWidget(heading)

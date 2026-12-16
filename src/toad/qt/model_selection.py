@@ -285,9 +285,6 @@ class QtModelChoiceDialog(PresentedWindow, DismissibleContract, metaclass=PyQtWi
         layout.addWidget(self.selection)
         self.resize(520, 480)
 
-    def bind_window_renderer(self, renderer: QtLineRenderer) -> None:
-        renderer.themed(self, partial(self.paint_filter_list_theme, renderer))
-
     @classmethod
     def for_catalog_field(cls, editor: QtCatalogField, parent: QWidget | None = None) -> QtModelChoiceDialog:
         return cls(
