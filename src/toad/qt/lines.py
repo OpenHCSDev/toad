@@ -30,6 +30,7 @@ from ui_theme.scheme import (
     FloatHoverToneColour,
     FloatToneColour,
     ForegroundColour,
+    MutedColour,
     RuleColour,
     ThemeColour,
 )
@@ -291,6 +292,34 @@ class QtLineRenderer(LineBlockPainter[str]):
                 f"#{object_name} {{ background: {self.theme(FloatToneColour)};"
                 f" border: none; border-top: 1px solid {self.theme(RuleColour)}; }}"
             ),
+        )
+
+    def line_input_sheet(self, selector: str) -> str:
+        """Unified QSS for themed single-line text inputs with readable placeholder ink
+        and `AccentColour` focus ring."""
+        bg = self.theme(BackgroundColour)
+        fg = self.theme(ForegroundColour)
+        muted = self.theme(MutedColour)
+        rule = self.theme(RuleColour)
+        accent = self.theme(AccentColour)
+        return (
+            f"{selector} {{ background: {bg}; color: {fg}; placeholder-text-color: {muted};"
+            f" border: 1px solid {rule}; border-radius: 4px; padding: 4px 8px; }}"
+            f"{selector}:focus {{ border-color: {accent}; }}"
+        )
+
+    def button_sheet(self, *, padding: str = "3px 8px") -> str:
+        """Unified QSS for themed `QPushButton` controls with hover, pressed, and disabled states."""
+        surface = self.theme(FloatToneColour)
+        fg = self.theme(ForegroundColour)
+        muted = self.theme(MutedColour)
+        hover = self.theme(FloatHoverToneColour)
+        rule = self.theme(RuleColour)
+        return (
+            f"QPushButton {{ background: {surface}; color: {fg}; border: 1px solid {rule};"
+            f" border-radius: 4px; padding: {padding}; }}"
+            f"QPushButton:hover, QPushButton:pressed {{ background: {hover}; }}"
+            f"QPushButton:disabled {{ color: {muted}; }}"
         )
 
     def item_list_sheet(self, selector: str, *, item_padding: str = "4px 8px") -> str:

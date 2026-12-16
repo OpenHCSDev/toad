@@ -23,7 +23,6 @@ from toad.thread_sidebar_declarations import (
 from ui_theme.scheme import (
     AccentColour,
     BackgroundColour,
-    FloatToneColour,
     ForegroundColour,
     RuleColour,
 )
@@ -85,6 +84,7 @@ class QtTerminalPanel(ThreadSidebarPanelBody, TerminalPanelView, QWidget):
 
         bottom = hbox(spacing=UiGap.tight)
         self.command_input = QLineEdit(self)
+        self.command_input.setObjectName("toad-terminal-input")
         self.command_input.setPlaceholderText("Run command in shell…")
         self.command_input.returnPressed.connect(self._send_line)
         self.send_button = QPushButton("Run", self)
@@ -100,7 +100,6 @@ class QtTerminalPanel(ThreadSidebarPanelBody, TerminalPanelView, QWidget):
         r = self._app.renderer
         fg = r.theme(ForegroundColour)
         bg = r.theme(BackgroundColour)
-        surface = r.theme(FloatToneColour)
         rule = r.theme(RuleColour)
         accent = r.theme(AccentColour)
         self.setStyleSheet(
@@ -108,8 +107,8 @@ class QtTerminalPanel(ThreadSidebarPanelBody, TerminalPanelView, QWidget):
             f"#toad-terminal-screen {{ background: {bg}; color: {fg};"
             f" border: 1px solid {rule}; border-radius: 4px; }}"
             f"#toad-terminal-screen:focus {{ border-color: {accent}; }}"
-            f"QPushButton {{ background: {surface}; color: {fg}; border: 1px solid {rule};"
-            f" border-radius: 4px; padding: 3px 8px; }}"
+            + r.line_input_sheet("#toad-terminal-input")
+            + r.button_sheet()
         )
 
     def _spawn(self, coro) -> None:

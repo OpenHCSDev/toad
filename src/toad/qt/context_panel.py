@@ -19,6 +19,7 @@ from PySide6.QtCore import Qt
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from PySide6.QtGui import QClipboard
 from PySide6.QtWidgets import QApplication, QLineEdit, QPlainTextEdit, QTreeWidgetItem, QWidget
+from ui_theme.scheme import BackgroundColour, ForegroundColour, MutedColour, RuleColour
 
 from toad.core.context_nodes import ContextNode
 from toad.qt.disclosure_tree import QtDisclosureTree
@@ -58,14 +59,17 @@ class QtContextExplorer(ContextInspectionReader, RefreshingSessionPanel, QWidget
         column = vbox(self, margins=(UiGap.frame, UiGap.normal, UiGap.frame, UiGap.normal), spacing=UiGap.normal)
 
         self._status = wrapped_label("Context · select a segment to inspect", self)
+        self._status.setObjectName("toad-context-status")
         column.addWidget(self._status)
 
         self._search = QLineEdit(self)
+        self._search.setObjectName("toad-context-search")
         self._search.setPlaceholderText("Search current context · Enter")
         self._search.returnPressed.connect(self._on_search)
         column.addWidget(self._search)
 
         self._tree = QtDisclosureTree(self)
+        self._tree.setObjectName("toad-context-tree")
         self._tree.itemSelectionChanged.connect(self._on_selection)
         self._tree.itemExpanded.connect(self._on_expanded)
         self._tree.itemCollapsed.connect(self._on_collapsed)
@@ -73,6 +77,7 @@ class QtContextExplorer(ContextInspectionReader, RefreshingSessionPanel, QWidget
         column.addWidget(self._tree, 1)
 
         self._detail = QPlainTextEdit(self)
+        self._detail.setObjectName("toad-context-detail")
         self._detail.setReadOnly(True)
         self._detail.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
         self._detail.setPlainText("No context selected.")
@@ -95,6 +100,22 @@ class QtContextExplorer(ContextInspectionReader, RefreshingSessionPanel, QWidget
         row.addWidget(self._copy)
         row.addStretch(1)
         column.addLayout(row)
+        app.renderer.themed(self, self._paint_theme)
+
+    def _paint_theme(self) -> None:
+        r = self._app.renderer
+        bg = r.theme(BackgroundColour)
+        fg = r.theme(ForegroundColour)
+        muted = r.theme(MutedColour)
+        rule = r.theme(RuleColour)
+        self.setStyleSheet(
+            f"#toad-context-status {{ color: {muted}; }}"
+            + r.line_input_sheet("#toad-context-search")
+            + r.item_list_sheet("#toad-context-tree", item_padding="2px 6px")
+            + f"#toad-context-detail {{ background: {bg}; color: {fg};"
+            f" border: 1px solid {rule}; border-radius: 4px; outline: 0; }}"
+            + r.button_sheet()
+        )
 
     # --- binding / present -------------------------------------------------
 
