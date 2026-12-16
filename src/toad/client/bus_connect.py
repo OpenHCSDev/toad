@@ -21,7 +21,6 @@ import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol, runtime_checkable
 
 from agent_comms.transport.connector_profile import UiConnectionProfile
 from agent_comms.transport.tailnet_profiles import AskedPeer, PeerAnsweredNothing, PeerRefusedProfile
@@ -51,32 +50,10 @@ class BusConnectDecision:
     options: tuple[RemediationOption, ...]
 
 
-@runtime_checkable
-class BusConnectHost(Protocol):
-    """What the frontend-neutral decoder calls back for the actions it picks. A structural
-    protocol — any object with these four methods satisfies it. ``CommsHost`` (and its
-    native subclasses `QtToadApp` and Textual's `ToadApp`) already supply them, so the
-    paste / copy / open-held operations reach back through the frontend's own native
-    surfaces without the decoder knowing which frontend it is."""
-
-    def copy_to_clipboard(self, text: str) -> None: ...
-
-    def paste_profile(self, submit: Callable[[str], object]) -> None:
-        """Open a paste surface for a profile JSON; call ``submit`` with the text the
-        reader pastes, or do nothing on cancel."""
-        ...
-
-    def open_held_profile(self, path: Path) -> None:
-        """Open the bus a newly-held profile names."""
-        ...
-
-    def show_warning(self, text: str, title: str = "") -> None: ...
-
-
 _SETUP_COMMAND_RE = re.compile(r"tailscale serve --bg --https=\S+ https?://[^\s)]+")
 
 
-def _hold_pasted_profile(text: str, host: BusConnectHost, peer_name: str) -> None:
+def _hold_pasted_profile(text: str, host, peer_name: str) -> None:
     """Write pasted-in profile JSON to a temp file, register it through the same verb the
     APK bootstrap uses, and open the bus it names. Any error is reported through the
     host's warning channel rather than raised, so the paste flow stays recoverable."""
@@ -97,7 +74,7 @@ def _hold_pasted_profile(text: str, host: BusConnectHost, peer_name: str) -> Non
     host.open_held_profile(held_path)
 
 
-def _options_for_no_tailnet_endpoint(host: BusConnectHost, peer_name: str,
+def _options_for_no_tailnet_endpoint(host, peer_name: str,
                                      refusal: str) -> tuple[RemediationOption, ...]:
     """The tailnet-only-endpoint refusal shape (served_endpoints.NothingTailnetOnly):
     offer to copy the setup command the laptop needs, and to paste a profile the
@@ -119,7 +96,7 @@ def _options_for_no_tailnet_endpoint(host: BusConnectHost, peer_name: str,
     return tuple(options)
 
 
-def _generic_options(host: BusConnectHost, peer_name: str) -> tuple[RemediationOption, ...]:
+def _generic_options(host, peer_name: str) -> tuple[RemediationOption, ...]:
     """Fallback options when the refusal text does not match a known shape: paste is the
     only remediation that always works, regardless of what the peer answered."""
     return (RemediationOption(
@@ -133,7 +110,7 @@ class BusConnectDecisions(MroDispatch):
     """Describe a peer's refusal or non-answer as `(summary, options)` by outcome class."""
 
     @handles(PeerRefusedProfile)
-    def refused(self, asked: PeerRefusedProfile, host: BusConnectHost) -> tuple[str, tuple[RemediationOption, ...]]:
+    def refused(self, asked: PeerRefusedProfile, host) -> tuple[str, tuple[RemediationOption, ...]]:
         peer = asked.found.peer.name
         if asked.refusal and "No tailnet-only endpoint" in asked.refusal:
             return (
@@ -143,12 +120,12 @@ class BusConnectDecisions(MroDispatch):
         return f"{peer} refused a profile.", _generic_options(host, peer)
 
     @handles(PeerAnsweredNothing)
-    def answered_nothing(self, asked: PeerAnsweredNothing, host: BusConnectHost) -> tuple[str, tuple[RemediationOption, ...]]:
+    def answered_nothing(self, asked: PeerAnsweredNothing, host) -> tuple[str, tuple[RemediationOption, ...]]:
         peer = asked.found.peer.name
         return f"{peer} didn't return a profile.", _generic_options(host, peer)
 
     @handles(AskedPeer)
-    def fallback(self, asked: AskedPeer, host: BusConnectHost) -> tuple[str, tuple[RemediationOption, ...]]:
+    def fallback(self, asked: AskedPeer, host) -> tuple[str, tuple[RemediationOption, ...]]:
         peer = asked.found.peer.name
         return f"{peer}: could not connect.", _generic_options(host, peer)
 
@@ -156,7 +133,7 @@ class BusConnectDecisions(MroDispatch):
 _DECISIONS = BusConnectDecisions()
 
 
-def decision_for(asked: AskedPeer, host: BusConnectHost) -> BusConnectDecision:
+def decision_for(asked: AskedPeer, host) -> BusConnectDecision:
     """Classify a peer's non-opening answer into what the UI should present. Only called
     by `ClientApplication.asked_peer` after the `HoldingPeerProfile` case, so every
     reachable AskedPeer here is a refusal or a non-answer — never a successful hold."""

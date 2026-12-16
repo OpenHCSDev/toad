@@ -66,10 +66,6 @@ class QtSurfaceRows:
             entries[style] = entry
             return entry
 
-    def surface_colours(self, style: Style) -> tuple[str, str]:
-        fg, bg, _, _, _ = self._surface_style_entry(style)
-        return fg, bg
-
     def surface_layout(
         self,
         row: SurfaceRow,

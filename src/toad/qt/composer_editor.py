@@ -773,18 +773,6 @@ class DraftComposer(InputBox, MentionEditor, DismissibleContract, QWidget, metac
         self.fit_buttons()
         self.fit_height()
 
-    def one_line_box_height(self) -> int:
-        """An empty text row shares room with the trailing controls when they fit."""
-        padding = self.frame.layout().contentsMargins()
-        controls = self.button_row.sizeHint()
-        editor = self.editor
-        inset = editor.document_margin() + editor.frameWidth()
-        tail = self.trailing_controls(
-            max(0, editor.width() - 2 * inset), controls.width(), lambda: 0, 1, 1, UiGap.tight
-        )
-        content = max(editor.height_for(1), editor.height_for(tail.row) + controls.height())
-        return content + padding.top() + padding.bottom() + self.settings.ui.input.box.qt_border_pixels
-
     def add_box_button(self, button: QPushButton) -> None:
         """Dock a compact symbol button in the trailing group beside the final text row (Send
         last, Attach before it)."""

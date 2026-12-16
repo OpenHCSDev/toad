@@ -24,7 +24,7 @@ from toad.widgets.terminal_panel import TerminalPanel
 from toad.widgets.context_explorer import ContextExplorer
 from toad.widgets.plan import Plan
 from toad.widgets.project_panel import ProjectPanel
-from toad.widgets.project_tree_intent import NO_TREE_INTENT, TreeIntent
+from toad.client.project_tree_intent import NO_TREE_INTENT, TreeIntent
 from toad.widgets.side_bar import SideBar
 from toad.thread_identity import SessionIdentity
 from toad.widgets.thread_comms import RelationshipSort, RelationshipTreeState, ThreadCommsSidebar

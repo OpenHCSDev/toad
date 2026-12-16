@@ -9,6 +9,7 @@ from PySide6.QtGui import QColor, QFont, QPainter, QTextLayout
 from PySide6.QtWidgets import QAbstractScrollArea
 from toad.client.terminal_panel import ClippedViewportRepaint
 from toad.qt.surface_rows import QtSurfaceRows
+from toad.terminal_execution import ExecutionPresenter
 from ui_theme.scheme import BackgroundColour
 
 
@@ -35,7 +36,7 @@ class QtViewportRepaint(ClippedViewportRepaint):
         ))
 
 
-class QtTerminalView(QtSurfaceRows, QAbstractScrollArea):
+class QtTerminalView(ExecutionPresenter, QtSurfaceRows, QAbstractScrollArea):
     """History size changes scrollbar geometry, never the number of rows painted."""
 
     resized = Signal(int, int)

@@ -20,7 +20,7 @@ from toad.widgets.plan import Plan
 from support.textual_steps import select_thread_panel
 from toad.widgets.project_directory_tree import ProjectDirectoryTree
 from toad.widgets.project_panel import NO_PROJECT_VIEW, ProjectPanel
-from toad.widgets.project_tree_intent import NO_TREE_INTENT
+from toad.client.project_tree_intent import NO_TREE_INTENT
 from toad.widgets.session_thread_sidebar import SessionThreadSidebar
 from toad.widgets.side_bar import PanelHydration
 from toad.widgets.thread_comms import ThreadCommsSidebar
