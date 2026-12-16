@@ -1,4 +1,5 @@
 """Each tab kind carries the typed key and the operation that reopens it."""
+from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,8 +19,22 @@ from toad.client.tab_identity import (
     TabRestoreBatch,
     TabTargetGone,
 )
-from toad.client.tab_identity.history_origin import HistoryOrigin
+from metaclass_registry.declared_family import DeclaredFamily
 
+
+
+class HistoryOrigin(DeclaredFamily, affix="HistoryOrigin"):
+    """The opener a saved conversation tab recorded."""
+
+@dataclass(frozen=True)
+class WelcomeHistoryOrigin(HistoryOrigin):
+    """Opened from the welcome view."""
+
+@dataclass(frozen=True)
+class SessionHistoryOrigin(HistoryOrigin):
+    """Opened from an agent or mailbox tab."""
+
+    identity: SessionTabIdentity
 
 @dataclass(frozen=True)
 class AcpTab(SessionTabIdentity):

@@ -22,7 +22,6 @@ from toad.forms.form_view import (
     InlineFormView,
     ValueView,
 )
-import toad.forms.thread_model_editor as _thread_model_registration  # noqa: F401
 from toad.setting_choices import SchemeName
 from toad.widgets.acting_button import ActingButton
 from toad.sourced_state import ObjectSettingField
@@ -36,7 +35,23 @@ from ui_theme.scheme import SecondaryColour
 from textual.geometry import Spacing
 from typing import ClassVar
 from formbridge.utils.styling_utils import RESET_BUTTON_SYMBOL
+from agent_comms.nominal.field_codec import FieldCodec
+from agent_comms.registry.thread_model import ThreadModel
+from toad.forms.editors import LineEditor
 
+
+
+class ThreadModelEditor(LineEditor, shows=(ThreadModel,)):
+    """A ThreadModel edited by its declared wire spelling."""
+    accepts = "text"
+
+    def value_text(self, value: object) -> str:
+        encoded = FieldCodec.encode(value, ThreadModel)
+        return "" if encoded is None else str(encoded)
+
+    def read(self, text: str) -> object:
+        stripped = text.strip()
+        return FieldCodec.decode(ThreadModel, stripped or None)
 
 class SchemeEditor(SelectEditor, ToadNode, shows=(SchemeName,)):
     """A colour scheme's name, picked from the schemes the running app has (pywal's included)."""
