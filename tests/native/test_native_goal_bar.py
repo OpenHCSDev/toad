@@ -39,7 +39,7 @@ from toad.goal_interactions.controls import (
     ToggleInteraction,
 )
 from toad.screens.goal_details import CurrentHeading, CurrentObjective, GoalDetails
-from toad.screens.goal_edit import GoalEdit
+from toad.widgets.conversation import GoalEdit
 from toad.widgets.goal_bar import GoalBar, GoalControl, StandbyPulse
 
 OBJECTIVE = "OBJECTIVE_BEGIN " + "Fully wrapped acceptance criteria. " * 40 + " OBJECTIVE_END"

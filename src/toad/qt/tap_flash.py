@@ -151,3 +151,22 @@ class QtTextButton(TapFlashControl, QToolButton):
 
 class QtPushButton(TapFlashControl, QPushButton):
     """Clickable `QPushButton` inheriting the shared 160 ms text-inversion tap flash."""
+
+    def __init__(
+        self,
+        *args,
+        tooltip: str = "",
+        minimum_size: tuple[int, int] | None = None,
+        enabled: bool = True,
+        cursor: Qt.CursorShape | None = None,
+        **kwargs,
+    ) -> None:
+        super().__init__(*args, **kwargs)
+        if tooltip:
+            self.setToolTip(tooltip)
+        if minimum_size is not None:
+            self.setMinimumSize(*minimum_size)
+        if not enabled:
+            self.setEnabled(False)
+        if cursor is not None:
+            self.setCursor(cursor)

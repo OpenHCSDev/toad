@@ -8,7 +8,6 @@ from typing import Any
 from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication
-from PySide6.QtWidgets import QPushButton
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 
 from live_surfaces.terminal import ansi
@@ -19,9 +18,8 @@ from toad.client.provider_login import (
     ProviderLoginTerminalView,
 )
 from toad.terminal_execution import TerminalExecution, TerminalOutput
-from toad.qt.metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
-from toad.qt.qt_types import vbox
+from toad.qt.tap_flash import QtPushButton
 from toad.qt.terminal_surface import QtTerminalPanel
 
 
@@ -36,10 +34,9 @@ class QtProviderLoginTerminal(ProviderLoginTerminalView, QtTerminalPanel):
         self.command_input.setPlaceholderText("Paste code or URL…")
         self.command_input.setClearButtonEnabled(True)
         self.send_button.setText("Send")
-        self.open_link_button = QPushButton("Open link", self._header_bar)
+        self.open_link_button = QtPushButton("Open link", self._header_bar, enabled=False)
         self.open_link_button.clicked.connect(self._open_detected_url)
-        self.open_link_button.setEnabled(False)
-        self.paste_button = QPushButton("Paste", self._header_bar)
+        self.paste_button = QtPushButton("Paste", self._header_bar)
         self.paste_button.clicked.connect(self._paste_clipboard)
         self._arrange_terminal_controls()
         self.header_label.setText(self.title)
@@ -75,11 +72,8 @@ class QtProviderLoginDialog(ProviderLoginModal, PresentedWindow, metaclass=PyQtW
     def __init__(self, app, execution: TerminalOutput) -> None:
         super().__init__(app)
         self.init_login_modal()
-        self.setWindowTitle(ProviderLoginTerminalView.title)
         self.terminal = QtProviderLoginTerminal(app, execution, self)
-        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
-        layout.addWidget(self.terminal)
-        self.resize(760, 520)
+        self.init_frame(ProviderLoginTerminalView.title, size=(760, 520), body=self.terminal)
         self.rejected.connect(self._dismissed)
 
     async def open_login_modal(self) -> None:

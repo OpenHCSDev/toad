@@ -133,7 +133,7 @@ class ThreadStrip(ReadsBusy, BranchView, DrawsChannels, SidebarSubscriber[Observ
     # A Qt client has no private native cursor, so saved-history status is hidden and
     # `SessionHistoryDetails` reads only the coverage.
     status = HiddenCursorStatus
-    display = HiddenCursorStatus.visible
+    display = False
 
     def __init__(self, view) -> None:
         self.view = view

@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from live_surfaces.terminal.ansi import TerminalDamage, TerminalState, WholeTerminal
 from toad.client.terminal_panel import ClippedViewportRepaint, TerminalPanelView
 from toad.qt.metrics import UiGap
+from toad.qt.tap_flash import QtPushButton
 from toad.qt.surface_rows import QtSurfaceRows
 from toad.terminal_execution import ExecutionPresenter
 from toad.thread_sidebar_declarations import TerminalSidebarPanel
@@ -159,9 +160,9 @@ class QtTerminalPanel(TerminalPanelView, QtThreadSidebarPanelBody):
         self.header_label.setObjectName("toad-terminal-header")
         self.header_label.setMinimumWidth(0)
         self.header_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        self.interrupt_button = QPushButton("Ctrl+C", self)
+        self.interrupt_button = QtPushButton("Ctrl+C", self)
         self.interrupt_button.clicked.connect(lambda: self._spawn(self.send_interrupt()))
-        self.restart_button = QPushButton("Restart", self)
+        self.restart_button = QtPushButton("Restart", self)
         self.restart_button.clicked.connect(lambda: self._spawn(self.restart_shell()))
         top.addWidget(self.header_label)
         self._header_bar = QWidget(self)
@@ -186,7 +187,7 @@ class QtTerminalPanel(TerminalPanelView, QtThreadSidebarPanelBody):
         self.command_input.setObjectName("toad-terminal-input")
         self.command_input.setPlaceholderText("Run command in shell…")
         self.command_input.returnPressed.connect(self._send_line)
-        self.send_button = QPushButton("Run", self)
+        self.send_button = QtPushButton("Run", self)
         self.send_button.clicked.connect(self._send_line)
         bottom.addWidget(self.command_input, 1)
         bottom.addWidget(self.send_button)

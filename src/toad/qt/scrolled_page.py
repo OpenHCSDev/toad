@@ -40,3 +40,10 @@ class QtScrolledPage(QScrollArea):
         self.column = QVBoxLayout(body)
         self.column.setContentsMargins(0, 0, 0, 0)
         self.setWidget(body)
+
+    def _release_page_resources(self) -> None:
+        """Hook for subclasses to cancel tasks and unsubscribe before `deleteLater`."""
+
+    def release_page(self) -> None:
+        self._release_page_resources()
+        self.deleteLater()

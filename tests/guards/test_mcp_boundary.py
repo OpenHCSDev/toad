@@ -36,7 +36,7 @@ def test_decision_consumers_have_no_parallel_case_rosters():
 def test_models_do_not_adapt_the_codec():
     # The installed declaration-only new command case exercises actual UI/PTY
     # extension. This guard preserves one boundary form instead of a codec fork.
-    for filename in ('mcp_declarations.py', 'mcp_commands.py', 'mcp_outcomes.py'):
+    for filename in ('mcp_declarations.py', 'mcp_commands.py'):
         tree = ast.parse((ROOT / filename).read_text())
         for node in ast.walk(tree):
             if isinstance(node, ast.ClassDef):

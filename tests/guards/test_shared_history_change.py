@@ -17,7 +17,7 @@ from toad.core.events import CoordinationObserved
 from toad.history_jump import JumpsToLatest
 from toad.qt.history import QtHistoryWindow
 from toad.qt.history_adapter import QtConversationHistory
-from toad.qt.history_overlays import QtRowLocation, QtRowUnderTop
+from toad.qt.history import QtRowLocation, QtRowUnderTop
 from toad.transcript_scope import NoTranscript
 from toad.widgets.history_anchor import HistoryWindow
 from toad.widgets.transcript_history import LineHistory

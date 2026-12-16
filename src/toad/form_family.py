@@ -12,12 +12,11 @@ from typing import ClassVar
 
 
 from formbridge.forms.declared_fields import DeclaredField, DeclaredViews
-from formbridge.forms.form_following import FollowedFieldView, FollowedValueView, FollowingForm
+from formbridge.forms.form_following import FollowedFieldView, FollowedValueView
 from formbridge.forms.parameter_form_service import ParameterFormService
 from objectstate import ObjectState
 from ui_theme.scheme import PrimaryColour, ThemeColour
 
-from toad.forms.flash_surface import TextualFlashSurface
 
 
 # The editors.
@@ -114,27 +113,3 @@ class GroupFields(FieldViews):
 
 # The form.
 
-class FieldForm(FollowingForm):
-    """Every shown field of an ObjectState, on one form or split into its declared pages."""
-
-    field_family: ClassVar[type[FieldViews]]
-    flash_surface: TextualFlashSurface
-
-    def values_changed(self, paths: set[str]) -> None:
-        changed = paths & self.values.keys()
-        for path in changed:
-            self.repaint_editor(self.values[path].editor)
-        if changed:
-            self.flash_surface.queue_flash(changed)
-
-    def leave_state(self) -> None:
-        super().leave_state()
-        self.flash_surface.dispose()
-
-    @classmethod
-    def whole(cls, state: ObjectState):
-        """Every shown field of the state on one form."""
-        return cls(state, cls.field_family.of(state))
-
-    def filter(self, term: str) -> None:
-        self.filter_parts(term)

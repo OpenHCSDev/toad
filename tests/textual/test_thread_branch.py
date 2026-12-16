@@ -20,7 +20,7 @@ from toad.client.tab_identity.kinds import MailboxTab
 from toad.screens.main import MainScreen
 from toad.widgets.channel_activity import ThreadChannel
 from toad.widgets.session_details import SessionDetails
-from toad.widgets.thread_branch import (
+from toad.widgets.session_details import (
     BranchGroupRow,
     BranchTree,
     QuestionRow,

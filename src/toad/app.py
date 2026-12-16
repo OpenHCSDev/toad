@@ -4,16 +4,28 @@ import json
 import os
 import signal
 import sys
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
-from functools import cached_property, partial
+from dataclasses import dataclass
+from functools import cached_property, partial, singledispatchmethod
 from inspect import isabstract
 from pathlib import Path
 from time import monotonic
-from typing import Callable, Never, TypeVar
+from typing import Callable, Literal, Never, TypeVar
 
+from acp import RequestError
+from acp.schema import (
+    AgentErrorMessage,
+    AgentNotification,
+    AgentRequest,
+    AgentResponseMessage,
+    ContentChunk,
+    SessionNotification,
+    TextContentBlock,
+)
+from agent_comms.execution.acp_failure import ACPFailure, RequestFailure
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.root_runtime import RootRuntime
 from agent_comms.messaging.message_search_wire import MessageSearchHit
@@ -23,24 +35,41 @@ from agent_comms.nominal.field_codec import (
     boundary_decoder,
 )
 from agent_comms.projects.checkouts import Checkout
+from toad.client.session_scope import HomeSessionOrigin
+from toad.constants import WELCOME
+from toad.navigation_context import NavigationOwner, NoNavigationOwner
+from toad.navigation_target import FeedTarget, NavigationTarget, NoTarget
+from toad.session_navigation import SessionNavigation
+from toad.thread_identity import SessionIdentity
+
+from formbridge.key_declarations import TextEntryMode
 from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import handles
+from pydantic import TypeAdapter, ValidationError
 from pyperclip import PyperclipException
 from rich.console import RenderableType
-from textual import events, on
+from textual import events, on, work
 from textual._clipboard import ClipboardContent
 from textual._context import active_message_pump
-from textual.containers import Vertical
+from textual.command import DiscoveryHit, Hit, Hits, Provider
+from textual.containers import ItemGrid, Vertical
+from textual.events import Mount
 from textual.screen import ModalScreen
 from textual.widgets.option_list import Option
-from textual.worker import active_worker
+from textual.worker import Worker, active_worker, get_current_worker
 from toad.acp.agent_log import AgentLog
+from toad.client.command_palette import (
+    CommandPaletteState,
+    CommandPaletteView,
+    run_palette_item,
+)
 from toad.client.history_entry import HistorySessionEntry
 from toad.client.message_search import MessageSearchView
 from toad.client.session_entry import NativeSessionEntry, PreviewSessionEntry
 from toad.client.tab_identity.kinds import CommsTab
 from toad.column_layout import ColumnLayout
 from toad.configured_view import ConfiguredView
+from toad.key_modes import ModalKeyMode
 from toad.render_backend import PreparedRenderer, Renderer
 from toad.render_processes import RenderProcessPool
 from textual.app import App, ComposeResult
@@ -49,14 +78,13 @@ from textual.notifications import Notify
 from textual.reactive import Required, var
 from textual.signal import Signal
 from textual.widget import Widget
-from textual.widgets import Input, LoadingIndicator, OptionList, Static
+from textual.widgets import Input, LoadingIndicator, OptionList, Static, TextArea
 from textual.widgets._footer import KeyGroup
 from textual.widgets.markdown import Markdown
 
 from toad import paths
 from toad.keymap import KeyInvocationId, report_broken_keymap
 from toad.screen_width import ScreenWidth
-from toad.application_actions import ApplicationCommands
 from toad.application_outcome import ApplicationOutcome, Ended, Succeeded
 from toad.client.bus_selection import BusChoice, TailnetAnswer
 from toad.client.connection import CoreConnection
@@ -73,18 +101,26 @@ from toad.screens.session_view import SessionBody, SessionContents, SessionView
 from toad.screens.settings import SettingsScreen
 from toad.screens.team import TeamPage
 from toad.session_actions import ReturnToViewAction
-from toad.session_host import SessionEntries, SessionNavigator
-from toad.widgets.acp_log import AcpLogPreview
-from toad.widgets.file_viewer import ImageViewer
+from toad.session_host import SessionEntries, SessionNavigator, WorkspaceViews
+from toad.settings_schema import SETTINGS
+from toad.sidebar_placement import LeftSidebarEdge, RightSidebarEdge, SidebarEdge
+from toad.widgets.acting_button import FillActingButton
+from toad.widgets.file_viewer import FileViewer, ImageViewer
 from toad.launch_binding import AgentBinding
 from toad.launch_opening import LaunchOpening, NoLaunchOpening
-from toad.native_style import TransparentBackground
+from toad.native_style import (
+    AutoHeight,
+    Borderless,
+    EllipsisMutedStatic,
+    OneRow,
+    TransparentBackground,
+)
 from toad.render_backend import RenderTask
 from toad.application_lifetime import TerminalApplicationLifetime
 from toad.client.application import ClientApplication
 from toad.client.resource_release import AsyncResourceRelease
 from toad.screens import comms, main  # noqa: F401 - register widget classes
-from toad.screens.workspace import WorkspaceScreen
+from toad.screens.workspace import SessionHost, WorkspaceScreen
 from toad.session_scope import SessionScope
 from toad.client.tab_identity import SessionTabIdentity, TabIdentity
 from toad.terminal_attention import TerminalAttention
@@ -92,15 +128,1058 @@ from toad.widgets.comms_command_dialog import ScreenCommandOrigin
 from toad.widgets.comms_sidebar import CommsSidebar
 from toad.widgets.prompt import PromptTextArea
 from toad.widgets.side_bar import SideBar, SideBarCollapsible
-from toad.client.application_actions import ApplicationAction
-from toad.widget_actions import DeclaredWidgetActions
+from toad.client.application_actions import (
+    ApplicationAction,
+    ReplacesFrameworkAction,
+    SystemApplicationAction,
+    ViewMenuAction,
+    WorkspaceKeyAction,
+)
+from toad.widget_actions import DeclaredWidgetActions, TogglesIrc
 from toad.widgets import tool_call  # noqa: F401 - register widget classes
 from toad.widgets.comms_transfer import TransferDialog, WireExportProgressView
+from toad.widgets.sidebar_panel import AsyncPreviewPanel
 from toad.work_preparation import BoundedSlotRunner, PreparationRuntime
 from toad.workspace_chrome import WorkspaceChrome
 from toad.comms_host import CommsHost
 from toad.client.connection import Observing
-from toad.workspace_sessions import WorkspaceSessions
+
+
+class WelcomeScreen(
+    TogglesIrc,
+    HomeSessionOrigin,
+    SessionView,
+    can_focus=False,
+):
+    def __init__(self) -> None:
+        super().__init__()
+        self.project_path = self.app.project_dir
+
+    def home_identity_read(self, identity: SessionIdentity) -> None:
+        with self.changing_identity():
+            self._identity = identity
+
+    async def toggle_irc(self) -> None:
+        await self.open_sidebar_target(FeedTarget())
+
+
+class WorkspaceSource(DeclaredFamily, affix="WorkspaceSource"):
+    """Owns the selected view, including closing it outside the workspace."""
+
+    @abstractmethod
+    def matches(self, view: SessionScope) -> bool: ...
+
+    def current(self, view: object) -> bool:
+        return False
+
+    def shown(self, view: SessionScope) -> bool:
+        return False
+
+    def keyboard_scopes(self) -> tuple[DeclaredWidgetActions, ...]:
+        """A detached source contributes no session keyboard controls."""
+        return ()
+
+    async def retire(self) -> WorkspaceSource:
+        return self
+
+    async def park_for_switch(self) -> WorkspaceSource:
+        """Park for a warm tab switch.  Default: full retire."""
+        return await self.retire()
+
+    @abstractmethod
+    def hide(self) -> None: ...
+
+    @abstractmethod
+    def commands(self) -> set: ...
+
+    @abstractmethod
+    def coordination_root(self): ...
+
+    @abstractmethod
+    def focus_sidebar_return(self) -> None: ...
+
+    def publication(self, sessions: WorkspaceSessions) -> VisiblePublication:
+        """A source that is not the active one publishes no view."""
+        return VisiblePublication()
+
+    @abstractmethod
+    def navigation_owner(self, sessions: WorkspaceSessions) -> NavigationOwner:
+        """The view the shared channels sidebar and DM entry points open through."""
+
+    @abstractmethod
+    def sidebars(self) -> tuple[SideBar, ...]:
+        """Native sidebar membership belongs to this logical source."""
+        ...
+
+
+class DetachedWorkspaceSource(WorkspaceSource):
+    view = None
+    identity = "workspace"
+
+    def matches(self, view):
+        return False
+
+    def hide(self) -> None:
+        pass
+
+    def commands(self):
+        return set()
+
+    def coordination_root(self):
+        return None
+
+    def focus_sidebar_return(self) -> None:
+        """A detached workspace has no return target."""
+
+    def navigation_owner(self, sessions: WorkspaceSessions) -> NavigationOwner:
+        return NoNavigationOwner(sessions.app)
+
+    def sidebars(self) -> tuple[SideBar, ...]:
+        return ()
+
+
+class BoundWorkspaceSource(WorkspaceSource):
+    def __init__(self, view: SessionScope) -> None:
+        self.view = view
+
+    @property
+    def identity(self):
+        return self.view.id
+
+    def matches(self, view):
+        return self.view is view
+
+    def navigation_owner(self, sessions: WorkspaceSessions) -> NavigationOwner:
+        return self.view.navigation_owner
+
+    async def retire(self):
+        # Source retirement captures the departing reader from its committed
+        # scene. Blurring or hiding first changes the widget's CSS state and
+        # discards the document's source placement before its owner can take it.
+        await self.view.retire_presentation()
+        return ParkedWorkspaceSource(self.view)
+
+    def hide(self) -> None:
+        self.view.display = False
+
+    def commands(self):
+        return self.view.COMMANDS
+
+    def coordination_root(self):
+        return self.view.coordination_root
+
+    def focus_sidebar_return(self) -> None:
+        self.view.focus_sidebar_return()
+
+    def sidebars(self) -> tuple[SideBar, ...]:
+        return self.view.sidebars()
+
+    def keyboard_scopes(self) -> tuple[DeclaredWidgetActions, ...]:
+        return self.view.keyboard_scopes()
+
+
+class ActiveWorkspaceSource(BoundWorkspaceSource, declared_name=None):
+    """A bound workspace source currently selected in the workspace."""
+
+    def current(self, view):
+        return self.matches(view)
+
+    def publication(self, sessions: WorkspaceSessions) -> VisiblePublication:
+        """The selected view, while the workspace still holds it."""
+        if self.identity in sessions.views:
+            return ShownPublication(sessions.views[self.identity])
+        return VisiblePublication()
+
+
+class LoadingWorkspaceSource(ActiveWorkspaceSource):
+    pass
+
+
+class ShownWorkspaceSource(ActiveWorkspaceSource):
+    def shown(self, view):
+        return self.matches(view)
+
+    async def park_for_switch(self):
+        """Park the shown tab for a warm switch without full teardown.
+
+        The transcript and binding stay live.  The full retire() is still
+        used by eviction and lifecycle tests.
+        """
+        await self.view.app.workspace_chrome.native.park(self.view)
+        return WarmParkedSource(self.view)
+
+
+class WarmParkedSource(BoundWorkspaceSource):
+    """A tab whose transcript and binding are still live after a warm switch."""
+
+    async def park_for_switch(self):
+        """Already parked warm — nothing to tear down."""
+        return self
+
+
+class ParkedWorkspaceSource(BoundWorkspaceSource):
+    """A tab that was fully retired — needs full restore on next visit."""
+
+    async def retire(self):
+        return self
+
+
+class SessionStartFailed(RuntimeError):
+    """A session's own startup failed; the app has already shown that error."""
+
+
+@dataclass(frozen=True)
+class VisiblePublication:
+    """What the workspace publishes when its source changes: this base publishes no view, so
+    no root has a target in it. `ShownPublication` is the member that holds the selected view."""
+
+    def target_for(self, root: Path) -> NavigationTarget:
+        return NoTarget()
+
+
+@dataclass(frozen=True)
+class ShownPublication(VisiblePublication):
+    """The selected view, published. The view owns its target and its root applicability; the
+    target is derived live from it on read, never cached."""
+
+    view: SessionScope
+
+    def target_for(self, root: Path) -> NavigationTarget:
+        return self.view.navigation_target if self.view.belongs_to_wire(root) else NoTarget()
+
+
+class WorkspaceSessions(WorkspaceViews):
+    def __init__(self, app: CommsHost[Observing]) -> None:
+        self.app = app
+        # Views the workspace always has; they are not tabs and never close.
+        self.resident: dict[str, Callable[[SessionNavigation], SessionScope]] = {
+            WELCOME: lambda sessions: WelcomeScreen()
+        }
+        self.views: dict[str, SessionScope] = {}
+        self._source: WorkspaceSource = DetachedWorkspaceSource()
+        self._publication = self._source.publication(self)
+
+    def has_origin(self, identity: str) -> bool:
+        return super().has_origin(identity) or identity in self.resident
+
+    async def prepare(self, identity: str) -> SessionScope:
+        if view := self.views.get(identity):
+            return view
+        await self.app._init_mode("workspace")
+        sessions = self.app.session_navigation
+        view = (sessions.get(identity) or self.resident[identity])(sessions)
+        view.id = identity
+        view.display = False
+        self.views[identity] = view
+        host = self.app.workspace_screen.query_one(SessionHost)
+        await host.mount(view)
+        if identity not in self.views:
+            raise SessionStartFailed(identity)
+        return view
+
+    async def select(self, identity: str) -> SessionScope:
+        destination = await self.prepare(identity)
+        if self.source.shown(destination):
+            return destination
+        departing = self.source
+        self.source = await departing.park_for_switch()
+        # The preceding frame certifies the departing source. Revoke it before
+        # LoadingWorkspaceSource admits any destination preparation callbacks.
+        self.app.workspace_screen.frame_presentation.begin()
+        self.source = LoadingWorkspaceSource(destination)
+        # The arriving tree must participate in layout before its saved rows
+        # can be prepared. Frames remain held by the navigation owner.
+        departing.hide()
+        destination.display = True
+        await self.app.workspace_chrome.select(destination)
+        await destination.prepare_presentation()
+        destination.activate_session()
+        if destination.AUTO_FOCUS:
+            if target := destination.query_one_optional(destination.AUTO_FOCUS):
+                target.focus(scroll_visible=False)
+        self.source = ShownWorkspaceSource(destination)
+        return destination
+
+    async def retire(self) -> None:
+        self.source = await self.source.retire()
+
+    @property
+    def source(self) -> WorkspaceSource:
+        return self._source
+
+    @source.setter
+    def source(self, source: WorkspaceSource) -> None:
+        """Every change to the selected source passes here: the selected view is published, and
+        consumers derive its target from it on read."""
+        self._source = source
+        self._publication = source.publication(self)
+
+    def navigation_owner(self) -> NavigationOwner:
+        """Derived from the selected view, so a closed or non-navigating view never answers."""
+        return self.source.navigation_owner(self)
+
+    def owns(self, view: object) -> bool:
+        return self.source.current(view)
+
+    def visible_target(self, root: Path) -> NavigationTarget:
+        """The selected logical destination, including while a modal covers its frame."""
+        return self._publication.target_for(root)
+
+    def target_for_mode(self, identity: str, root: Path) -> NavigationTarget:
+        """Resolve a transition's destination from its original workspace view."""
+        view = self.views.get(identity)
+        return (
+            view.navigation_target
+            if view is not None and view.belongs_to_wire(root)
+            else NoTarget()
+        )
+
+    def release_frame_callback(self, owner, callback) -> bool:
+        """Admit mounted work through its original logical source binding.
+
+        Hidden session mounts retain their same frame callback; workspace
+        chrome has no session binding. The frame still owns widget attachment
+        and terminal writes; the owner's message pump executes source I/O.
+        """
+        for view in owner.walk_ancestors(with_self=True):
+            if isinstance(view, SessionScope):
+                if not self.owns(view):
+                    return False
+                break
+        owner.call_later(callback)
+        return True
+
+    def view_detached(self, view: SessionScope) -> None:
+        if self.source.matches(view):
+            self.source = DetachedWorkspaceSource()
+
+    async def close(self, identity: str) -> None:
+        if view := self.detach(identity):
+            await self.finish(view)
+
+    async def finish(self, view: SessionScope) -> None:
+        self.composer_pool.release_matching(
+            lambda host: view in host.ancestors_with_self, keep_draft=False
+        )
+        await view.close_presentation()
+        await view.remove()
+
+    async def aclose(self) -> None:
+        """Finalize owned sources while their frame and operational bindings exist."""
+        self.composer_pool.discard_all()
+        await self.app.workspace_chrome.native.close()
+        for view in tuple(self.views.values()):
+            await view.close_presentation()
+        self.source = DetachedWorkspaceSource()
+
+
+class LogSource(DeclaredFamily, affix="LogSource"):
+    """Sender identity; both directions use the same JSON message schema."""
+
+
+class AgentLogSource(LogSource):
+    """A message received from the agent."""
+
+
+class ClientLogSource(LogSource):
+    """A message sent by the client."""
+
+
+@dataclass(frozen=True)
+class LogRecord(ABC):
+    raw: str
+
+    @property
+    @abstractmethod
+    def event(self) -> str: ...
+
+    @property
+    def diagnostic(self) -> str | None:
+        return None
+
+    def collect(self, records: list[LogRecord], diagnostics: list[str]) -> None:
+        if diagnostics:
+            records.append(DiagnosticLogRecord("".join(diagnostics)))
+            diagnostics.clear()
+        records.append(self)
+
+    def continued_by(self, records: tuple[LogRecord, ...]) -> tuple[LogRecord, ...]:
+        return (self, *records)
+
+    def with_diagnostic(self, previous: DiagnosticLogRecord) -> tuple[LogRecord, ...]:
+        return (previous, self)
+
+    @classmethod
+    def decode(cls, raw: str) -> LogRecord:
+        """Decode the JSON written by AgentProcess for either sender."""
+        tag, separator, body = raw.partition("] ")
+        if not separator or not tag.startswith("["):
+            return DiagnosticLogRecord(raw)
+        try:
+            source = LogSource.member_named(tag[1:])
+        except ValueError:
+            return DiagnosticLogRecord(raw)
+        try:
+            return LOG_MESSAGE.validate_json(body, strict=True).log_record(raw, source)
+        except ValidationError as error:
+            return UnparsedLogRecord(raw, str(error))
+
+
+@dataclass(frozen=True)
+class ProtocolLogRecord(LogRecord):
+    source: type[LogSource]
+    identity: str
+
+
+@dataclass(frozen=True)
+class ResponseLogRecord(ProtocolLogRecord):
+    @property
+    def event(self) -> str:
+        return f"{self.source.declared_name} → response {self.identity}"
+
+
+@dataclass(frozen=True)
+class MethodLogRecord(ProtocolLogRecord):
+    update: str
+
+    @property
+    def event(self) -> str:
+        suffix = f" · {self.update}" if self.update else ""
+        return f"{self.source.declared_name} → {self.identity}{suffix}"
+
+
+@dataclass(frozen=True)
+class FailureLogRecord(ProtocolLogRecord):
+    observation: ACPFailure
+
+    @property
+    def event(self) -> str:
+        code = f" · ACP code {self.observation.code}" if self.observation.code is not None else ""
+        return f"{self.source.declared_name} → {self.identity} · {self.observation.title}{code}"
+
+    @property
+    def diagnostic(self) -> str:
+        return f"{self.observation.title}\n{self.observation.description}\n\n{self.observation.action}"
+
+
+class DiagnosticLogRecord(LogRecord):
+    def collect(self, records: list[LogRecord], diagnostics: list[str]) -> None:
+        diagnostics.append(self.raw)
+
+    def continued_by(self, records: tuple[LogRecord, ...]) -> tuple[LogRecord, ...]:
+        return (*records[0].with_diagnostic(self), *records[1:])
+
+    def with_diagnostic(self, previous: DiagnosticLogRecord) -> tuple[LogRecord, ...]:
+        return (DiagnosticLogRecord(previous.raw + self.raw),)
+
+    @property
+    def event(self) -> str:
+        return self.raw.rstrip("\r\n")
+
+    @property
+    def diagnostic(self) -> str:
+        return "Process diagnostics\n" + self.event
+
+
+@dataclass(frozen=True)
+class UnparsedLogRecord(LogRecord):
+    reason: str
+
+    @property
+    def event(self) -> str:
+        return self.reason + " — select Raw to inspect the original record"
+
+    @property
+    def diagnostic(self) -> str:
+        return self.event + "\n" + self.raw.rstrip("\r\n")
+
+
+class RecordFragment(LogRecord):
+    @property
+    def event(self) -> str:
+        return "Long record continues on another page — select Raw or Earlier"
+
+    @property
+    def diagnostic(self) -> str:
+        return self.event
+
+
+class ErrorLogMessage(AgentErrorMessage):
+    def log_record(self, raw: str, source: type[LogSource]) -> LogRecord:
+        return FailureLogRecord(raw, source, str(self.id), RequestFailure.from_error(
+            RequestError(**self.error.model_dump()),
+        ).failure)
+
+
+class SessionUpdateLogMessage(AgentNotification):
+    method: Literal["session/update"]
+    params: SessionNotification
+
+    def log_record(self, raw: str, source: type[LogSource]) -> LogRecord:
+        record = MethodLogRecord(raw, source, self.method, self.params.update.session_update)
+        return SessionContentLog(record).render(self.params.update)
+
+
+class RequestLogMessage(AgentRequest, AgentNotification):
+    """The SDK request fields share notification display behavior."""
+
+    def log_record(self, raw: str, source: type[LogSource]) -> LogRecord:
+        return MethodLogRecord(raw, source, self.method, "")
+
+
+class ResultLogMessage(AgentResponseMessage):
+    def log_record(self, raw: str, source: type[LogSource]) -> LogRecord:
+        return ResponseLogRecord(raw, source, str(self.id))
+
+
+LOG_MESSAGE = TypeAdapter(
+    ErrorLogMessage | SessionUpdateLogMessage | RequestLogMessage | RequestLogMessage | ResultLogMessage
+)
+
+
+class SessionContentLog:
+    """Typed session content owns the textual agent-error convention."""
+
+    def __init__(self, record: MethodLogRecord) -> None:
+        self.record = record
+
+    @singledispatchmethod
+    def render(self, content: object) -> LogRecord:
+        return self.record
+
+    @render.register
+    def chunk(self, update: ContentChunk) -> LogRecord:
+        return self.render(update.content)
+
+    @render.register
+    def text(self, content: TextContentBlock) -> LogRecord:
+        if content.text.startswith("[agent error] "):
+            return FailureLogRecord(
+                self.record.raw, self.record.source, self.record.identity,
+                ACPFailure.from_detail(None, content.text.removeprefix("[agent error] ")),
+            )
+        return self.record
+
+
+def decode_records(data: bytes, *, leading_fragment: bool, trailing_fragment: bool) -> tuple[LogRecord, ...]:
+    lines = data.decode("utf-8", errors="replace").splitlines(keepends=True)
+    records: list[LogRecord] = []
+    diagnostics: list[str] = []
+    for index, line in enumerate(lines):
+        if (index == 0 and leading_fragment) or (index == len(lines) - 1 and trailing_fragment):
+            record = RecordFragment(line)
+        else:
+            record = LogRecord.decode(line)
+        record.collect(records, diagnostics)
+    if diagnostics:
+        records.append(DiagnosticLogRecord("".join(diagnostics)))
+    return tuple(records)
+
+
+@dataclass(frozen=True)
+class LogPage:
+    start: int
+    end: int
+    total: int
+    raw: bytes
+    records: tuple[LogRecord, ...]
+
+    @classmethod
+    def read(cls, path: Path, budget: int, before: int | None = None) -> LogPage:
+        if budget < 1:
+            raise ValueError("Log page budget must be positive")
+        with path.open("rb") as stream:
+            total = stream.seek(0, 2)
+            end = total if before is None else min(max(0, before), total)
+            start = max(0, end - budget)
+            leading = False
+            if start:
+                stream.seek(start - 1)
+                leading = stream.read(1) != b"\n"
+            stream.seek(start)
+            data = stream.read(end - start)
+        if leading:
+            boundary = data.find(b"\n")
+            if 0 <= boundary < len(data) - 1:
+                # The preceding complete record belongs to Earlier, whose end
+                # now includes its newline. Nothing is discarded from the log.
+                start += boundary + 1
+                data = data[boundary + 1 :]
+                leading = False
+        trailing = end < total and bool(data) and not data.endswith(b"\n")
+        records = decode_records(data, leading_fragment=leading, trailing_fragment=trailing)
+        return cls(start, end, total, data, records)
+
+    def extended(self, path: Path, budget: int) -> LogPage:
+        """This page brought up to the end of the log.
+
+        The same page when nothing was written; this page with the complete
+        lines written after it; or the latest page when this one is not the
+        log's end, the log was replaced, or the page outgrew twice the budget.
+        """
+        with path.open("rb") as stream:
+            total = stream.seek(0, 2)
+            if total == self.total:
+                return self
+            if self.end != self.total or total < self.end or total - self.start > 2 * budget:
+                return self.read(path, budget)
+            stream.seek(self.end)
+            data = stream.read(total - self.end)
+        # A line still being written is read once it is complete.
+        data = data[: data.rfind(b"\n") + 1]
+        if not data:
+            return self
+        records = decode_records(data, leading_fragment=False, trailing_fragment=False)
+        earlier = self.records
+        if earlier:
+            records = earlier[-1].continued_by(records)
+            earlier = earlier[:-1]
+        end = self.end + len(data)
+        return LogPage(self.start, end, end, self.raw + data, earlier + records)
+
+
+class LogView(DeclaredFamily, affix="LogView"):
+    # Where the latest record is drawn: at the end of the text, or at its start.
+    def newest_cursor(self, area):
+        """Cursor position for the newest log entry in this view."""
+        return area.document.end
+
+    def scroll_to_newest(self, area):
+        """Scroll the log area to the newest entry in this view."""
+        return area.scroll_end
+
+    def at_newest_scroll(self, area):
+        """Whether the log area is scrolled to its newest end."""
+        return area.scroll_y >= area.max_scroll_y
+
+    @abstractmethod
+    def render(self, page: LogPage) -> str: ...
+
+    @classmethod
+    def label(cls) -> str:
+        return cls.declared_name.replace("_", " ").title()
+
+
+class ErrorsLogView(LogView):
+    def newest_cursor(self, area):
+        return (0, 0)
+
+    def scroll_to_newest(self, area):
+        return area.scroll_home
+
+    def at_newest_scroll(self, area):
+        return area.scroll_y <= 0
+
+    def render(self, page: LogPage) -> str:
+        errors = dict.fromkeys(record.diagnostic for record in reversed(page.records) if record.diagnostic)
+        return "\n\n────────────────────\n\n".join(errors) or (
+            "No decoded failures or process diagnostics on this page. "
+            "Select Earlier, Events or Raw to inspect other records."
+        )
+
+
+class EventsLogView(LogView):
+    def render(self, page: LogPage) -> str:
+        return "\n\n".join(record.event for record in page.records)
+
+
+class RawLogView(LogView):
+    def render(self, page: LogPage) -> str:
+        return page.raw.decode("utf-8", errors="replace")
+
+
+class LogLine(OneRow, EllipsisMutedStatic):
+    """One muted, single-row line above or below the log."""
+
+
+class LogStatus(LogLine):
+    """What the shown page holds, or why it could not be read."""
+
+
+class LogControls(AutoHeight, ItemGrid):
+    def apply_native_layout(self) -> None:
+        super().apply_native_layout()
+        self.styles.grid_rows = "3"
+
+
+class LogButton(FillActingButton):
+    def apply_native_layout(self) -> None:
+        super().apply_native_layout()
+        self.styles.min_width = 0
+
+
+class LogViewButton(LogButton):
+    """Shows the log through its view kind."""
+
+    def __init__(self, kind: type[LogView]) -> None:
+        super().__init__(kind.label())
+        self.kind = kind
+
+    async def act(self) -> None:
+        self.query_ancestor(AcpLogPreview).select_view(self.kind)
+
+
+class LogWrapButton(LogButton):
+    """Switches soft wrap."""
+
+    async def act(self) -> None:
+        self.query_ancestor(AcpLogPreview).toggle_wrap(self)
+
+
+class LogEarlierButton(LogButton):
+    """Reads the page before the shown one."""
+
+    async def act(self) -> None:
+        self.query_ancestor(AcpLogPreview).earlier()
+
+
+class LogLatestButton(LogButton):
+    """Reads the newest page again."""
+
+    async def act(self) -> None:
+        self.query_ancestor(AcpLogPreview).latest()
+        self.styles.height = 3
+
+
+class LogText(Borderless, TextArea):
+    """Its look is its bases."""
+
+
+class PageRead(ABC):
+    """Where the page a preview draws next comes from."""
+
+    @abstractmethod
+    async def page(self, path: Path) -> LogPage:
+        """The page to draw; a file read runs off the UI thread."""
+
+    async def draw(self, preview: AcpLogPreview, page: LogPage) -> None:
+        await preview.draw(page, following=False)
+
+
+class LatestRead(PageRead):
+    """The log's newest page (Latest, and the first page shown)."""
+
+    async def page(self, path: Path) -> LogPage:
+        return await asyncio.to_thread(LogPage.read, path, FileViewer.MAX_BYTES)
+
+
+@dataclass(frozen=True)
+class EarlierRead(PageRead):
+    """The page that ends where the shown one starts (Earlier)."""
+
+    before: int
+
+    async def page(self, path: Path) -> LogPage:
+        return await asyncio.to_thread(LogPage.read, path, FileViewer.MAX_BYTES, self.before)
+
+
+@dataclass(frozen=True)
+class FollowedRead(PageRead):
+    """The shown page brought up to the log's end; drawn only when something was written."""
+
+    shown: LogPage
+
+    async def page(self, path: Path) -> LogPage:
+        return await asyncio.to_thread(self.shown.extended, path, FileViewer.MAX_BYTES)
+
+    async def draw(self, preview: AcpLogPreview, page: LogPage) -> None:
+        if page is not self.shown:
+            await preview.draw(page, following=True)
+
+
+@dataclass(frozen=True)
+class ShownPageRead(PageRead):
+    """The shown page again, drawn in another view; nothing is read."""
+
+    shown: LogPage
+
+    async def page(self, path: Path) -> LogPage:
+        return self.shown
+
+
+class ShownLog(ABC):
+    """What a preview shows of its log: a page, or none while its first read runs and
+    after a read failed."""
+
+    @abstractmethod
+    def follow(self, preview: AcpLogPreview) -> None:
+        """Read what was written since, while the shown page reaches the log's end."""
+
+    @abstractmethod
+    def redraw(self, preview: AcpLogPreview) -> None:
+        """Draw the shown page again in the preview's current view."""
+
+    @abstractmethod
+    def earlier(self, preview: AcpLogPreview) -> None:
+        """Read the page before the shown one."""
+
+
+class NoLogShown(ShownLog):
+    def follow(self, preview: AcpLogPreview) -> None:
+        """No page has an end to follow."""
+
+    def redraw(self, preview: AcpLogPreview) -> None:
+        """No page to draw again."""
+
+    def earlier(self, preview: AcpLogPreview) -> None:
+        """No page to read before."""
+
+
+@dataclass(frozen=True)
+class LogShown(ShownLog):
+    page: LogPage
+
+    def follow(self, preview: AcpLogPreview) -> None:
+        if self.page.end == self.page.total and preview.newest_in_view():
+            preview.present(FollowedRead(self.page))
+
+    def redraw(self, preview: AcpLogPreview) -> None:
+        preview.present(ShownPageRead(self.page))
+
+    def earlier(self, preview: AcpLogPreview) -> None:
+        preview.load_page(EarlierRead(self.page.start))
+
+
+class AcpLogPreview(AsyncPreviewPanel):
+    """One page of an agent's log, kept up to date while its latest record is in view.
+
+    The file is read off the UI thread. Text enters the text area a slice per
+    loop turn, so a full page never holds a frame.
+    """
+
+    # Characters drawn per loop turn (about 2 ms of wrapping).
+    SLICE = 8 * 1024
+    FOLLOW_INTERVAL = 1.0
+
+    def __init__(self, path: Path) -> None:
+        super().__init__()
+        self.path = path
+        self.shown: ShownLog = NoLogShown()
+        self.view: LogView = ErrorsLogView()
+        # The text the area holds in full; empty while a draw is under way.
+        self._drawn = ""
+        self._ready = asyncio.Event()
+        self._read_worker: Worker[None] | None = None
+
+    def compose(self) -> ComposeResult:
+        path = LogLine(str(self.path), markup=False)
+        path.tooltip = str(self.path)
+        yield path
+        with LogControls(min_column_width=12, regular=True):
+            for kind in LogView.members_with(LogView):
+                yield LogViewButton(kind)
+            yield LogWrapButton("Wrap: on")
+            yield LogEarlierButton("Earlier")
+            yield LogLatestButton("Latest ↻")
+        yield LogText(
+            "Loading log…",
+            read_only=True,
+            soft_wrap=True,
+            tooltip="Select text to copy. Wrap off: Home/End, arrows or horizontal scrollbar.",
+        )
+        yield LogStatus("", markup=False)
+
+    @on(Mount)
+    def on_mount(self) -> None:
+        self.load_page(LatestRead())
+        self.query_one(TextArea).focus()
+        self.set_interval(self.FOLLOW_INTERVAL, self.read_new_lines)
+
+    async def reveal(self, position):
+        await self.wait_ready()
+        if self.is_attached:
+            position.reveal(self.query_one(TextArea))
+
+    def load_page(self, read: PageRead) -> None:
+        self.query_one(LogStatus).update("Reading log…")
+        self.present(read)
+
+    def read_new_lines(self) -> None:
+        """Read what was written since, while the log's end is shown and its latest record is in view."""
+        self.shown.follow(self)
+
+    def newest_in_view(self) -> bool:
+        """No draw is under way and the newest record is in view."""
+        return self._ready.is_set() and self._at_newest()
+
+    def present(self, read: PageRead) -> None:
+        """Draw the page `read` answers."""
+        self._ready.clear()
+        self._read_worker = self._read_and_draw(read)
+
+    @work(group="acp-log-read", exclusive=True)
+    async def _read_and_draw(self, read: PageRead) -> None:
+        try:
+            page = await read.page(self.path)
+            if self.is_attached:
+                await read.draw(self, page)
+        except OSError as error:
+            if self.is_attached:
+                self.shown, self._drawn = NoLogShown(), ""
+                self.query_one(TextArea).load_text(f"Unable to read log: {error}")
+                self.query_one(LogStatus).update("Log read failed. Select Latest to try reading again.")
+                self.query_one(LogEarlierButton).disabled = True
+        finally:
+            if get_current_worker() is self._read_worker:
+                self._ready.set()
+
+    async def draw(self, page: LogPage, following: bool) -> None:
+        area = self.query_one(TextArea)
+        in_view = following and self._at_newest()
+        text = self.view.render(page)
+        drawn, self._drawn, self.shown = self._drawn, "", LogShown(page)
+        if drawn and text.startswith(drawn):
+            rest = text[len(drawn):]
+        else:
+            area.load_text(text[:self.SLICE])
+            rest = text[self.SLICE:]
+        self.query_one(LogStatus).update(
+            f"{self.view.label()} · bytes {page.start:,}–{page.end:,} of {page.total:,} · "
+            "Select text to copy. Wrap off: Home/End, arrows or horizontal scrollbar."
+        )
+        self.query_one(LogEarlierButton).disabled = page.start == 0
+        for button in self.query(LogViewButton):
+            button.variant = ("default", "primary")[button.kind is type(self.view)]
+        for start in range(0, len(rest), self.SLICE):
+            # Other work, input and paint run between slices.
+            await asyncio.sleep(0)
+            area.insert(rest[start:start + self.SLICE], area.document.end)
+        # Drawing is not an edit to undo.
+        area.history.clear()
+        self._drawn = text
+        if not following:
+            # While following, the reader's cursor and selection stay where they are.
+            area.move_cursor(self.view.newest_cursor(area))
+        if not following or in_view:
+            (self.view.scroll_to_newest(area))(animate=False)
+
+    def _at_newest(self) -> bool:
+        area = self.query_one(TextArea)
+        return self.view.at_newest_scroll(area)
+
+    def select_view(self, kind: type[LogView]) -> None:
+        self.view = kind()
+        self.shown.redraw(self)
+        self.query_one(TextArea).focus()
+
+    def toggle_wrap(self, button: LogWrapButton) -> None:
+        text = self.query_one(TextArea)
+        text.soft_wrap = not text.soft_wrap
+        button.label = "Wrap: on" if text.soft_wrap else "Wrap: off"
+        text.focus()
+
+    def earlier(self) -> None:
+        self.shown.earlier(self)
+
+    def latest(self) -> None:
+        self.load_page(LatestRead())
+
+
+class OpenUrlAction(SystemApplicationAction):
+    """Open a link in the user's browser, through the terminal driver like every other link."""
+
+    def __init__(self, url: str) -> None:
+        self.url = url
+
+    @classmethod
+    def parse(cls, parameters: tuple[object, ...]) -> OpenUrlAction:
+        match parameters:
+            case (str() as url,):
+                return cls(url)
+        raise ValueError("open_url requires one URL")
+
+    def apply(self, app) -> None:
+        app.open_url(self.url)
+
+
+class SetFooterAction(SystemApplicationAction):
+    def __init__(self, visible: bool) -> None:
+        self.visible = visible
+
+    @classmethod
+    def parse(cls, parameters: tuple[object, ...]) -> SetFooterAction:
+        match parameters:
+            case (bool() as visible,):
+                return cls(visible)
+        raise ValueError("set_footer requires one boolean")
+
+    async def apply(self, app) -> None:
+        app.saved_settings.set(SETTINGS.ui.footer, self.visible)
+        await app.saved_settings.save()
+        app.notify(
+            (
+                "Footer shortcut bar shown"
+                if self.visible
+                else "Footer shortcut bar hidden"
+            ),
+            title="Interface",
+        )
+
+
+class ToggleFooterAction(ViewMenuAction):
+    """Toggle the key-shortcut bar at the bottom of Toad."""
+
+    def label(self, app) -> str:
+        return (
+            "Hide footer shortcut bar"
+            if app.settings.ui.footer
+            else "Show footer shortcut bar"
+        )
+
+    async def apply(self, app) -> None:
+        await SetFooterAction(not app.settings.ui.footer).apply(app)
+
+
+class HelpQuitAction(ReplacesFrameworkAction, SystemApplicationAction):
+    keys = {TextEntryMode: ("ctrl+c",)}
+    priority = False
+
+    @classmethod
+    def exclusive_claims[Binding](cls, bindings: tuple[Binding, ...]) -> tuple[Binding, ...]:
+        return ()
+
+    async def apply(self, app) -> None:
+        app.application.confirm_quit()
+
+
+class VimSidebarAction(WorkspaceKeyAction, declared_name=None):
+    side: type[SidebarEdge]
+
+    async def apply(self, app) -> None:
+        app.workspace_chrome.toggle_sidebar(self.side)
+
+
+class VimLeftSidebarAction(VimSidebarAction):
+    """Toggle the sidebars on the left edge."""
+    keys = {ModalKeyMode: ("ctrl+shift+h",)}
+    side = LeftSidebarEdge
+
+
+class VimRightSidebarAction(VimSidebarAction):
+    """Toggle the sidebars on the right edge."""
+    keys = {ModalKeyMode: ("ctrl+shift+l",)}
+    side = RightSidebarEdge
+
+
+class ApplicationCommands(CommandPaletteView, Provider):
+    """Discovery and search derive the same shared `CommandPaletteState` as Qt."""
+
+    async def search(self, query: str) -> Hits:
+        matcher = self.matcher(query)
+        for item in CommandPaletteState.entries(self.app):
+            text = f"[{item.category}] {item.label}" if item.category != "Action" else item.label
+            if score := matcher.match(text):
+                yield Hit(
+                    score,
+                    matcher.highlight(text),
+                    partial(run_palette_item, item),
+                    help=item.description,
+                )
+
+    async def discover(self) -> Hits:
+        for item in CommandPaletteState.entries(self.app):
+            text = f"[{item.category}] {item.label}" if item.category != "Action" else item.label
+            yield DiscoveryHit(text, partial(run_palette_item, item), help=item.description)
 
 
 class MessageSearchScreen(MessageSearchView, DismissibleShadedScreen, ModalScreen[None]):

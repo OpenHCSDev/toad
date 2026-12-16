@@ -111,6 +111,10 @@ class DialogField(DeclaredFamily, affix="DialogField"):
     description: str = ""
     required: bool = True
 
+    def section_heading(self) -> str:
+        """Heading shown above this field's control (empty when the control owns its title)."""
+        return self.title
+
     @property
     def is_quick_choice(self) -> bool:
         """Whether a lone field of this kind commits directly on a single option pick."""
@@ -220,6 +224,9 @@ class ConfirmDialogField(DialogField):
     """Yes/no boolean confirmation."""
 
     default: bool = False
+
+    def section_heading(self) -> str:
+        return ""
 
     def coerce(self, value: object) -> bool:
         return bool(value)

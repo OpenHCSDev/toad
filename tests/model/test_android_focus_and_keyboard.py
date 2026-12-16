@@ -18,7 +18,7 @@ from toad.markdown_links import LinkContext
 from toad.patch import DiffSettings
 from toad.qt.history import QtHistoryWindow
 from toad.qt.history_delegate import HistoryRowDelegate
-from toad.qt.history_overlays import QtJumpBar
+from toad.qt.history import QtJumpBar
 from toad.qt.lines import QtLineRenderer
 from toad.qt.name_wave import QtSessionTabBar, QtTabWave
 from toad.qt.overlay_scrollbar import OverlayScrollBar

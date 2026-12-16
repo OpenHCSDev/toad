@@ -28,9 +28,7 @@ from PySide6.QtWidgets import (
 from zmqruntime import TransportMode
 
 from toad.qt.lines import QtLineRenderer
-from toad.qt.metrics import UiGap
 from toad.qt.presented_window import QtDismissibleWindow
-from toad.qt.qt_types import vbox
 
 
 class CommsServerBrowserWidget(ZMQServerBrowserWidgetABC):
@@ -161,11 +159,6 @@ class QtCommsServerWindow(QtDismissibleWindow):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Comms ZMQ Servers")
-        self.resize(780, 480)
-
-        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
-
         config = CommsZMQConfig.for_root(bus_root, port=port)
         self.browser = CommsServerBrowserWidget(
             config=config,
@@ -178,7 +171,7 @@ class QtCommsServerWindow(QtDismissibleWindow):
             browser_layout.setContentsMargins(0, 0, 0, 0)
         if header_layout := self.browser.manager_header.header.layout():
             header_layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.browser, 1)
+        self.init_frame("Comms ZMQ Servers", size=(780, 480), body=self.browser, stretch=1)
 
     def paint_window_theme(self, renderer: QtLineRenderer) -> None:
         super().paint_window_theme(renderer)

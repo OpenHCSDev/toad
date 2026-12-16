@@ -15,7 +15,7 @@ from toad.app import ToadApp
 from toad.launch_binding import AgentAttached
 from toad.screens.workspace import WorkspaceScreen
 from toad.widgets.prompt import Prompt
-from toad.widgets.slash_complete import SlashComplete
+from toad.widgets.prompt import SlashComplete
 
 
 class FrameApp(ToadApp):

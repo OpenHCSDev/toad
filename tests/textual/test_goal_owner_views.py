@@ -40,7 +40,7 @@ from toad.goal_interactions.controls import (
 )
 from toad.navigation_target import SelectTarget
 from toad.screens.goal_details import GoalDetails
-from toad.screens.goal_edit import GoalEdit, GoalEditButton, GoalEditError, GoalSave
+from toad.widgets.conversation import GoalEdit, GoalEditButton, GoalEditError, GoalSave
 from toad.command_catalog import CommandCatalog
 from toad.widgets.goal_bar import GoalBar
 

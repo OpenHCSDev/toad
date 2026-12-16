@@ -14,9 +14,8 @@ from support.textual_steps import viewport_text
 from toad.mcp_commands import AllowCommand, MCPDecision, MCPSelection, ProjectTrustDecision
 from toad.mcp_declarations import AllowPolicy, ApprovedStatus, AskPolicy, DeniedStatus
 from toad.mcp_inventory import UnsupportedInventory, installed_mcp_command, parse_inventory
-from toad.mcp_outcomes import StaleSnapshotOutcome
-from toad.screens.mcp_decision import DecisionControls, DecisionStatus, MCPDecisionScreen
-from toad.screens.mcp_inventory import MCPDecisionButton, MCPInventoryScreen, RefreshInventory
+from toad.screens.mcp_decision import DecisionControls, DecisionOutcome, DecisionStatus, MCPDecisionScreen
+from toad.screens.main import MCPDecisionButton, MCPInventoryScreen, RefreshInventory
 from toad.widgets.terminal import Terminal
 
 
@@ -174,7 +173,7 @@ async def test_trust_decisions_are_applied_through_the_terminal_dialog(workspace
         outcome = await stale_screen.run(
             selection=MCPSelection(earlier, earlier_row), command=AllowCommand(),
             show=nothing_may_start, state=terminal.state)
-        assert isinstance(outcome, StaleSnapshotOutcome)
+        assert outcome is DecisionOutcome.STALE_SNAPSHOT
 
         # Escape in the terminal after a resize cancels the command and changes nothing.
         declare_fixture_server(native_package, project, agent_dir, trusted=True)

@@ -1,7 +1,7 @@
 """Shared tab-switch name overlay: the chosen tab's name centred over its messages, fading
 in and out on the frontend's shared `AnimationClock`.
 
-Both Textual (`toad.widgets.switch_toast.SwitchToast`) and Qt (`toad.qt.switch_toast.QtSwitchToast`)
+Both Textual (`toad.workspace_chrome.SwitchToast`) and Qt (`toad.qt.switch_toast.QtSwitchToast`)
 inherit `TabSwitchToast` so the swell timing, colours, ready-wait lifecycle, and cancellation on
 rapid tab switches live in one toolkit-neutral owner.
 """

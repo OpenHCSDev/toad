@@ -20,9 +20,9 @@ import shiboken6
 from PySide6.QtWidgets import QLayout
 
 
-def drain_layout_items(layout: QLayout, *, keep: int = 0) -> None:
+def drain_layout_items(layout: QLayout, *, keep: int = 0, delete_widgets: bool = False) -> None:
     """Remove layout items down to ``keep`` trailing items and immediately release each
-    ``QLayoutItem`` wrapper.
+    ``QLayoutItem`` wrapper (optionally unparenting and scheduling widget deletion).
 
     ``QLayout.takeAt`` returns a non-``QObject`` ``QWidgetItem`` with C++ ownership
     (``ownedByPython == False``). Without ``shiboken6.delete(item)``, the C++ item leaks
@@ -31,22 +31,18 @@ def drain_layout_items(layout: QLayout, *, keep: int = 0) -> None:
     """
     while layout.count() > keep:
         item = layout.takeAt(0)
-        if item is not None:
-            shiboken6.delete(item)
+        if item is None:
+            continue
+        if delete_widgets and (widget := item.widget()) is not None:
+            widget.setParent(None)
+            widget.deleteLater()
+        shiboken6.delete(item)
 
 
 def delete_layout_widgets(layout: QLayout, *, keep: int = 0) -> None:
     """Remove and schedule deletion of every widget in ``layout`` down to ``keep`` trailing
     items, immediately releasing each taken ``QLayoutItem`` from shiboken6."""
-    while layout.count() > keep:
-        item = layout.takeAt(0)
-        if item is None:
-            continue
-        widget = item.widget()
-        if widget is not None:
-            widget.setParent(None)
-            widget.deleteLater()
-        shiboken6.delete(item)
+    drain_layout_items(layout, keep=keep, delete_widgets=True)
 
 
 def scaled_px(base: int, percent: int, *, minimum: int = 1) -> int:

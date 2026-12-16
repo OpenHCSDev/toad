@@ -7,7 +7,7 @@ from toad.neovim_editing import (
     NeovimCall,
     NeovimHost,
 )
-from toad.neovim_state import (
+from toad.neovim_editing import (
     BufferHandle,
     NeovimWireFailure,
     TabpageHandle,

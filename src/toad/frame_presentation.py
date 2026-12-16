@@ -25,7 +25,7 @@ from textual import on
 
 
 class FrameState(DeclaredFamily, affix="Frame"):
-    ready = False
+    frame_ready = False
 
     @property
     def scene(self):
@@ -101,7 +101,7 @@ class SuspendedFrame(InactiveFrame):
 
 
 class PresentedFrame(SceneFrame):
-    ready = True
+    frame_ready = True
 
     def restore(self, frame: FramePresentation):
         frame.present()
@@ -131,7 +131,7 @@ class FramePresentation:
 
     @property
     def ready(self) -> bool:
-        return self.state.ready
+        return self.state.frame_ready
 
     def begin(self):
         self.state.begin(self)

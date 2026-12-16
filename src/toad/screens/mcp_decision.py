@@ -20,23 +20,14 @@ from toad.no_worker import UnitTask
 from textual import on
 from toad.widgets.terminal import Terminal
 from contextlib import AsyncExitStack
+from enum import Enum
 from typing import Awaitable
 from typing import Callable
-from toad.mcp_outcomes import ControllerLostOutcome
-from toad.mcp_outcomes import DecisionOutcome
-from toad.mcp_outcomes import ExitedErrorOutcome
-from toad.mcp_outcomes import ExitedZeroOutcome
 from agent_comms.execution.native_failures import NativePiUnavailable
-from toad.mcp_outcomes import OutputLimitOutcome
 from toad.constants import POSIX_PLATFORM
 from pathlib import Path
 from toad.terminal_execution import PtyProcess
-from toad.mcp_outcomes import StaleSnapshotOutcome
 from live_surfaces.terminal.ansi import TerminalState
-from toad.mcp_outcomes import TimeoutOutcome
-from toad.mcp_outcomes import UnavailableOutcome
-from toad.mcp_outcomes import UnknownOutcome
-from toad.mcp_outcomes import UnsupportedOutcome
 import codecs
 import errno
 from toad.mcp_inventory import installed_mcp_command
@@ -45,6 +36,24 @@ from toad.mcp_inventory import read_inventory
 
 DECISION_TIMEOUT_SECONDS = 120.0
 MAX_DECISION_OUTPUT_BYTES = 128_000
+
+
+class DecisionOutcome(Enum):
+    """Local process outcomes do not establish approval."""
+
+    EXITED_ZERO = "CLI exited zero; check its printed result. Changes apply next Pi turn."
+    EXITED_ERROR = "CLI exited nonzero; outcome may be uncertain after a package write. Refresh inventory."
+    STALE_SNAPSHOT = "Inventory changed or became unavailable. Action refused before launch; refresh it."
+    OUTPUT_LIMIT = "CLI output limit; child stopped. Package outcome may be uncertain; refresh inventory."
+    TIMEOUT = "Local decision timed out; child stopped. Package outcome may be uncertain; refresh inventory."
+    UNSUPPORTED = "This action is unsupported or on safety hold."
+    UNAVAILABLE = "Local PTY/package unavailable. No action launched."
+    CONTROLLER_LOST = "Controller disappeared; child stopped. Package outcome may be uncertain."
+    UNKNOWN = "CLI failed after spawn; package outcome may be uncertain. Refresh inventory."
+
+    @property
+    def message(self) -> str:
+        return self.value
 
 
 class DecisionPanel(SurfacePanel):
@@ -200,16 +209,16 @@ class MCPDecisionScreen(PriorityActions, CenteredDismissibleScreen[None]):
         """
         try:
             if not POSIX_PLATFORM or not self._controller_visible():
-                return UnavailableOutcome()
+                return DecisionOutcome.UNAVAILABLE
             if not command.available(selection):
-                return UnsupportedOutcome()
+                return DecisionOutcome.UNSUPPORTED
             try:
                 node, cli = await asyncio.to_thread(installed_mcp_command)
             except (OSError, ValueError, NativePiUnavailable):
-                return UnavailableOutcome()
+                return DecisionOutcome.UNAVAILABLE
             fresh = await read_inventory(selection.inventory.root)
             if not self._controller_visible() or not selection.matches(fresh):
-                return StaleSnapshotOutcome()
+                return DecisionOutcome.STALE_SNAPSHOT
 
             env = os.environ.copy()
             env.pop("NODE_OPTIONS", None)
@@ -223,7 +232,7 @@ class MCPDecisionScreen(PriorityActions, CenteredDismissibleScreen[None]):
                     )
                     self._process.set_result(acquired)
                     if not self._controller_visible():
-                        return ControllerLostOutcome()
+                        return DecisionOutcome.CONTROLLER_LOST
                     decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
                     read_bytes = 0
 
@@ -241,20 +250,20 @@ class MCPDecisionScreen(PriorityActions, CenteredDismissibleScreen[None]):
                                 read_bytes += len(data)
                                 if read_bytes > MAX_DECISION_OUTPUT_BYTES:
                                     acquired.kill()
-                                    return OutputLimitOutcome()
+                                    return DecisionOutcome.OUTPUT_LIMIT
                                 if rendered := decoder.decode(data):
                                     await show(rendered)
                             if not self._controller_visible():
-                                return ControllerLostOutcome()
+                                return DecisionOutcome.CONTROLLER_LOST
                             await show(decoder.decode(b"", final=True))
                     except TimeoutError:
-                        return TimeoutOutcome()
+                        return DecisionOutcome.TIMEOUT
                     original = await asyncio.wait_for(acquired.child.wait(), 2.0)
-                    return ExitedZeroOutcome() if original.successful else ExitedErrorOutcome()
+                    return DecisionOutcome.EXITED_ZERO if original.successful else DecisionOutcome.EXITED_ERROR
 
             except OSError, TimeoutError:
-                return (UnknownOutcome() if self._process.done() and not self._process.cancelled()
-                        else UnavailableOutcome())
+                return (DecisionOutcome.UNKNOWN if self._process.done() and not self._process.cancelled()
+                        else DecisionOutcome.UNAVAILABLE)
         finally:
             if not self._process.done():
                 self._process.cancel()

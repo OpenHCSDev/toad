@@ -211,9 +211,7 @@ class QtCommandWindow(QtDismissibleWindow, metaclass=PyQtWidgetMeta):
 
     def __init__(self, window: QWidget | None, title: str) -> None:
         super().__init__(window)
-        self.setWindowTitle(title)
-        self.resize(560, 560)
-        vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
+        self.init_frame(title, size=(560, 560))
 
 
 class QtCommandDialog(QtCommandForm):

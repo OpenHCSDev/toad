@@ -459,8 +459,9 @@ class QtMessageComposer(MessagePromptComposer, Composer):
 
     def __init__(self, host: ComposerHost, renderer: QtLineRenderer, placeholder: str) -> None:
         super().__init__(host, renderer, placeholder)
-        self.attach_button = QtPushButton(AttachFileAction.glyph, self.button_box)
-        self.attach_button.setToolTip(AttachFileAction.title)
+        self.attach_button = QtPushButton(
+            AttachFileAction.glyph, self.button_box, tooltip=AttachFileAction.title
+        )
         self.attach_button.setAccessibleName(AttachFileAction.title)
         self.attach_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # tapping keeps the keyboard up
         self.attach_button.clicked.connect(self.attach_file)

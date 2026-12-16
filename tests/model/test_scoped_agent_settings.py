@@ -31,7 +31,7 @@ from PySide6.QtWidgets import QApplication, QComboBox, QWidget
 from pyqt_reactive.forms.parameter_form_manager import ParameterFormManager
 from pyqt_reactive.widgets.shared.clickable_help_components import GroupBoxWithHelp
 
-from toad.client.agent_settings_state import AgentSettingsChain
+from toad.client.settings_panel import AgentSettingsChain
 from toad.client.application_actions import (
     ApplicationAction,
     ApplicationMenuBranch,

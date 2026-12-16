@@ -6,7 +6,7 @@ Each pair here was reported by NominalRefactorAdvisor's `sibling_override` detec
 
 from __future__ import annotations
 
-from toad.agent_surface import AttachedSurfaceBinding
+from toad.widgets.conversation import AttachedSurfaceBinding
 from toad.arrivals import (
     AnimatesArrivals,
     ArrivalTransition,
@@ -68,7 +68,7 @@ from toad.qt.context_panel import QtContextExplorer
 from toad.qt.conversation import QtConversation
 from toad.qt.history import QtHistoryWindow
 from toad.qt.history_adapter import QtConversationHistory
-from toad.qt.history_overlays import QtRowLocation
+from toad.qt.history import QtRowLocation
 from toad.qt.lines import QtLineRenderer
 from toad.qt.live_turn import QtLiveFragment
 from toad.qt.mailbox_view import QtMailboxView
@@ -108,7 +108,7 @@ from toad.thread_sidebar_declarations import (
     TerminalSidebarPanel,
     ThreadSidebarPanel,
 )
-from toad.widgets.changes_panel import ChangesPanel
+from toad.widgets.session_thread_sidebar import ChangesPanel
 from toad.widgets.channel_prompt import ChannelPrompt
 from toad.widgets.comms_chat import CommsChatView
 from toad.widgets.comms_sidebar import (
@@ -119,19 +119,19 @@ from toad.widgets.comms_sidebar import (
 from toad.widgets.context_explorer import ContextExplorer
 from toad.widgets.conversation import Conversation
 from toad.widgets.flash import Flash
-from toad.widgets.fragment_states import FragmentSpan
+from toad.widgets.transcript_history import FragmentSpan
 from toad.widgets.history_anchor import HistoryWindow
 from toad.widgets.observed_thread_activity import ObservedThreadActivity
 from toad.widgets.prompt import Prompt
 from toad.widgets.prompt_controls import EditingModeLabel
 from toad.widgets.session_sort import ChannelListSort
-from toad.widgets.session_thread_panels import SessionPanel
+from toad.widgets.session_thread_sidebar import SessionPanel
 from toad.widgets.side_bar import SideBar, SidebarResizeHandle, SideBarToggle
 from toad.widgets.terminal_panel import TerminalPanel
 from toad.widgets.thread_comms import ThreadCommsSidebar
 from toad.widgets.wire_history import WireHistory
 from toad.workspace_chrome import WorkspaceHeader
-from toad.workspace_sessions import WorkspaceSessions
+from toad.app import WorkspaceSessions
 
 
 def _owned_by(owner: type, member: str, *leaves: type) -> None:

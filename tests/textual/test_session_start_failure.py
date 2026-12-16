@@ -6,7 +6,7 @@ import pytest
 from support.ui import saved_tab
 
 from toad.screens.main import MainScreen
-from toad.workspace_sessions import SessionStartFailed
+from toad.app import SessionStartFailed
 from textual import on
 from textual.events import Mount
 

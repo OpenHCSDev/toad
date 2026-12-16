@@ -2,7 +2,7 @@
 import pytest
 from textual.widget import Widget
 
-from toad.application_actions import HelpQuitAction
+from toad.app import HelpQuitAction
 from toad.client.application_actions import (
     DeclaredAction,
     DuplicateSavedKey,

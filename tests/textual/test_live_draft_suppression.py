@@ -9,7 +9,7 @@ from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.transcript.transcript_drafts import NoDraft
 from agent_comms.transcript.transcript_events import AssistantTranscript
 
-from toad.client.committed_presentation import covers_live_draft
+from toad.transcript_publication import covers_live_draft
 from toad.commit_claims import LiveResponsePresentation, SnapshotPresentation
 from toad.live_output import LiveOutput, ResponseStream, ThoughtStream
 from toad.qt.live_turn import QtResponseBlock, QtThoughtBlock, QtUserInputBlock

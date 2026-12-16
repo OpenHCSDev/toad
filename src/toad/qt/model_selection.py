@@ -36,6 +36,7 @@ from toad.client.model_selection import (
     ThreadModelState,
 )
 from toad.qt.metrics import UiGap
+from toad.qt.tap_flash import QtPushButton
 from toad.qt.presented_window import QtDismissibleSubmitWidget, QtDismissibleWindow
 from toad.qt.qt_types import vbox, wrapped_label
 from toad.no_worker import UnitTask
@@ -104,7 +105,7 @@ class QtModelSelection(
         self.option_list.itemClicked.connect(self._on_item_activated)
         self.option_list.itemActivated.connect(self._on_item_activated)
 
-        self.connect_button = QPushButton("Connect a provider…", self)
+        self.connect_button = QtPushButton("Connect a provider…", self)
         self.connect_button.clicked.connect(self.connect_provider)
 
         layout = vbox(self, margins=(0, 0, 0, 0), spacing=UiGap.normal)
@@ -258,14 +259,11 @@ class QtModelChoiceDialog(QtDismissibleWindow, metaclass=PyQtWidgetMeta):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Choose model")
         self.chosen: str | None = None
         self._connect_task: asyncio.Task | None = None
         self.finished.connect(self._finish_connection)
         self.selection = selection_factory(self)
-        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
-        layout.addWidget(self.selection)
-        self.resize(520, 480)
+        self.init_frame("Choose model", size=(520, 480), body=self.selection)
 
     @classmethod
     def for_catalog_field(cls, editor: QtCatalogField, parent: QWidget | None = None) -> QtModelChoiceDialog:

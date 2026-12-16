@@ -22,7 +22,7 @@ from toad.conversation_actions import SelectBlockAction
 from dataclasses import dataclass
 
 from toad.menus import KeyedMenuCommand
-from toad.widgets.menu import Menu
+from toad.widgets.conversation import Menu
 from toad.widgets.tool_call import ToolCall
 from toad.acp.status import ToolCallStatus
 from acp.schema import ToolCall as SDKToolCall

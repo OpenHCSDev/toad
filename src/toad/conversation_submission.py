@@ -107,10 +107,18 @@ class ShellInputSubmission(InputSubmission):
         view.jump_to_latest()
 
 
-class AgentInputSubmission(InputSubmission):
+
+
+class OrdinaryInputSubmission(InputSubmission):
+    @classmethod
+    def matches(cls, event: UserInputSubmitted, owner: ConversationSubmissions):
+        if event.shell:
+            return False
+        return bool(event.body.strip())
+
     @property
-    @abstractmethod
-    def request(self): ...
+    def request(self):
+        return QueuePromptRequest(self.text)
 
     async def feedback(self, execution: SubmissionExecution):
         view = execution.owner.view
@@ -135,18 +143,6 @@ class AgentInputSubmission(InputSubmission):
         start = owner.begin(self)
         owner.publish_pending()
         return start.prepare
-
-
-class OrdinaryInputSubmission(AgentInputSubmission):
-    @classmethod
-    def matches(cls, event: UserInputSubmitted, owner: ConversationSubmissions):
-        if event.shell:
-            return False
-        return bool(event.body.strip())
-
-    @property
-    def request(self):
-        return QueuePromptRequest(self.text)
 
 
 class DeferredInputSubmission(OrdinaryInputSubmission):
@@ -199,9 +195,9 @@ class PromptStarted(SettledSubmissionPhase, PromptPhase):
 class AgentSubmissionExecution(SubmissionExecution):
     """A prompt for this view's ACP agent."""
 
-    submission: AgentInputSubmission
+    submission: OrdinaryInputSubmission
 
-    def __init__(self, owner: ConversationSubmissions, submission: AgentInputSubmission, agent: AgentConnection):
+    def __init__(self, owner: ConversationSubmissions, submission: OrdinaryInputSubmission, agent: AgentConnection):
         super().__init__(owner, submission)
         self.agent = agent
         self.authority = agent.capture_request()
@@ -259,10 +255,10 @@ class AgentSubmissionExecution(SubmissionExecution):
 class ConversationSubmissions(BusSubmissions):
     """Own pending local transactions; remote membership stays with QueueAttachment."""
 
-    def begin(self, submission: AgentInputSubmission):
+    def begin(self, submission: OrdinaryInputSubmission):
         return self.view.begin_submission(self, submission)
 
-    def start(self, submission: AgentInputSubmission, agent: AgentConnection):
+    def start(self, submission: OrdinaryInputSubmission, agent: AgentConnection):
         execution = AgentSubmissionExecution(self, submission, agent)
         self.active.append(execution)
         return execution

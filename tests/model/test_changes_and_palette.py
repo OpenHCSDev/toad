@@ -20,7 +20,7 @@ from agent_comms.transport.tools.checkout_tools import (
     CommsCheckoutChangesTool,
 )
 from toad.app import MessageSearchScreen
-from toad.application_actions import ApplicationCommands
+from toad.app import ApplicationCommands
 from toad.client.application_actions import (
     ApplicationAction,
     ApplicationMenuBranch,
@@ -38,7 +38,7 @@ from toad.qt.changes_panel import QtChangesPanel
 from toad.qt.model_selection import QtThreadModelChoiceDialog
 from toad.qt.terminal_panel import QtTerminalPanel
 from toad.qt.window import QtCommandPaletteDialog, QtMessageSearchDialog
-from toad.widgets.changes_panel import ChangesPanel
+from toad.widgets.session_thread_sidebar import ChangesPanel
 from toad.widgets.comms_command_dialog import ThreadModelChoiceDialog
 from toad.widgets.terminal_panel import TerminalPanel
 

@@ -27,7 +27,7 @@ from toad.patch import (
 from toad.qt.history_delegate import HistoryRowDelegate
 from toad.qt.lines import QtLineRenderer
 from toad.qt.row_tiles import RowPictures
-from toad.qt.row_worker import (
+from toad.qt.history_delegate import (
     QtHistoryRowBatchRenderTask,
     QtRowPreparation,
 )

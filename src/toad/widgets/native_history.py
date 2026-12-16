@@ -16,5 +16,5 @@ class NativeHistory(PaddedMutedStatic):
         self.display = False
 
     def watch_status(self, status: type[CursorStatus]) -> None:
-        self.display = status.visible
+        status.apply_display(self)
         self.update(status.label)

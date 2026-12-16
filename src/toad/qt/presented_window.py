@@ -252,6 +252,22 @@ class PresentedWindow(QDialog):
         self._filter_controls = (search_input, results)
         return layout, search_input, results, footer
 
+    def init_frame(
+        self,
+        title: str,
+        *,
+        size: tuple[int, int],
+        body: QWidget | None = None,
+        stretch: int = 0,
+    ) -> QVBoxLayout:
+        """Configure title, standard frame margins/spacing, optional body widget, and initial size."""
+        self.setWindowTitle(title)
+        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
+        if body is not None:
+            layout.addWidget(body, stretch)
+        self.resize(*size)
+        return layout
+
     def build_scrolled_page(
         self,
         title: str,

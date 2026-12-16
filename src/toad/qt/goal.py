@@ -57,7 +57,7 @@ from toad.qt.metrics import UiGap
 from toad.qt.presented_window import QtDismissibleWindow, QtObservedDialog
 from toad.qt.tap_flash import QtTextButton
 from toad.qt.qt_types import hbox, vbox
-from ui_theme.scheme import SecondaryColour
+from ui_theme.scheme import FloatToneColour, ForegroundColour, SecondaryColour
 
 
 class QtGoalControl(QtTextButton, GoalInteractionControl, metaclass=PyQtWidgetMeta):
@@ -172,11 +172,12 @@ class QtGoalBar(QtCoreObserver, GoalBarOwner, QWidget, metaclass=PyQtWidgetMeta)
         controls.addStretch(1)
         self.setObjectName("goal-bar")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
         renderer.themed(self, partial(self.paint_colours, renderer))
-        layout = vbox(self, margins=(UiGap.loose, UiGap.tight, UiGap.loose, UiGap.tight))
+        layout = vbox(self, margins=(UiGap.loose, UiGap.tight, UiGap.loose, UiGap.tight), spacing=UiGap.tight)
         layout.addWidget(self.header)
         layout.addWidget(self.standby)
-        layout.addWidget(self.document, 1)
+        layout.addWidget(self.document)
         layout.addLayout(controls)
         self.present_goal_document(self._goal_display)
         self.present_state()
@@ -190,8 +191,11 @@ class QtGoalBar(QtCoreObserver, GoalBarOwner, QWidget, metaclass=PyQtWidgetMeta)
         self.progress.setStyleSheet(muted)
         for control in self.actions:
             control.apply_text_style(renderer, SecondaryColour)
+        fg = renderer.theme(ForegroundColour)
         self.setStyleSheet(
-            f"#goal-bar {{ border-top: 1px solid {secondary}; }}"
+            f"#goal-bar {{ background: {renderer.theme(FloatToneColour)};"
+            f" color: {fg}; border-top: 1px solid {secondary}; }}"
+            f"#goal-bar QWidget {{ color: {fg}; }}"
             "QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; border: none; }"
             + renderer.scrollbar_sheet()
         )
