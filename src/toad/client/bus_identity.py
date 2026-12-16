@@ -9,7 +9,8 @@ class WireScoped:
     """Contract for an object scoped to a coordination wire root."""
 
     def belongs_to_wire(self, root: Path) -> bool:
-        raise NotImplementedError
+        """Unbound objects follow whichever wire is selected; bound scopes override."""
+        return True
 
 
 class BoundBusIdentity(WireScoped):

@@ -675,14 +675,18 @@ class TargetTree(PreservesSidebarReader, LineMenuTree, RowTree, HiddenActions, V
             row for group in self.navigation_groups for row in group.navigation_rows
         ]
 
+    def _focused_row(self):
+        row = self.app.focused
+        return row if row in self.rows else None
+
     def action_cursor_right(self) -> None:
         """Right expands the focused header's members, as in any tree."""
-        if (row := self.app.focused) in self.rows:
+        if (row := self._focused_row()) is not None:
             row.expand_members(True)
 
     def action_cursor_left(self) -> None:
         """Left collapses them."""
-        if (row := self.app.focused) in self.rows:
+        if (row := self._focused_row()) is not None:
             row.expand_members(False)
 
     def step_vertical(self, direction: int) -> None:
@@ -702,7 +706,7 @@ class TargetTree(PreservesSidebarReader, LineMenuTree, RowTree, HiddenActions, V
         self.screen.set_focus(row, scroll_visible=False)
 
     def open_selected(self) -> None:
-        if (row := self.app.focused) in self.rows:
+        if (row := self._focused_row()) is not None:
             row.open_selected()
 
 

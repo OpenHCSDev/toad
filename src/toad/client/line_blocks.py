@@ -360,7 +360,8 @@ class LineBlock:
         """Live readers opened by the viewport, never by a render worker."""
         return ()
 
-    triggers_header_collapse: ClassVar[bool] = False
+    def header_collapse_link(self, collapse):
+        return None
     """Whether tapping this block toggles the enclosing message's collapse link."""
 
     def inline_html(self, renderer) -> str | None:
@@ -494,7 +495,8 @@ class Divider(WidthSensitiveInlineBlock, SharedStandaloneBlock):
     its own. The frontend formats the time.
     """
 
-    triggers_header_collapse: ClassVar[bool] = True
+    def header_collapse_link(self, collapse):
+        return collapse
 
     spans: tuple[Span, ...]
     role: type[LineRole]

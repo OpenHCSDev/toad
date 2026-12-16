@@ -437,7 +437,8 @@ class CoordinatedSessionAgent(SessionAgent):
 
     supports_queue = True
 
-    automatic_titles = False
+    def publish_auto_title(self, view, prompt: str) -> None:
+        pass
 
     @property
     def source_title(self) -> str:

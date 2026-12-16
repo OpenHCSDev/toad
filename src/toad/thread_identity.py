@@ -70,10 +70,6 @@ class SessionIdentity(WireScoped, ABC):
         """An unmanaged session reads through the currently selected bus."""
         return access.observation.observed().root
 
-    def belongs_to_wire(self, root: Path) -> bool:
-        """A session without a managed wire may project whichever wire is selected."""
-        return True
-
     def transcript_scope(self) -> TranscriptScope:
         return NoTranscript()
 

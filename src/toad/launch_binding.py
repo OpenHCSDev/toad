@@ -134,20 +134,23 @@ class AgentConversation(metaclass=AbstractHooksMeta):
     async def present_submission_error(self, detail: str) -> None:
         """Present an internal submission failure note to the reader."""
 
+    def record_model_usage(self, model) -> None:
+        self.run_worker(
+            partial(
+                DB().record_model_usage,
+                self.model_history_scope,
+                model.value,
+                last_used=time_ns(),
+            ),
+        )
+
     async def agent_turn_over(self, stop_reason) -> None:
         """The turn ended: record usage, settle output, show any stop note and notify."""
         self.turns.finish_client()
         self.before_turn_settle()
         model = self.agent_binding.configuration.model.selected
-        if model is not None and stop_reason.records_usage:
-            self.run_worker(
-                partial(
-                    DB().record_model_usage,
-                    self.model_history_scope,
-                    model.value,
-                    last_used=time_ns(),
-                ),
-            )
+        if model is not None:
+            stop_reason.record_usage(self, model)
         await self.output.settle()
         await self.before_turn_boundary()
         self.output.boundary()

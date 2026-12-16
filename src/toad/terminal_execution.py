@@ -323,7 +323,10 @@ class ExecutionPresenter:
     """Contract for a terminal view that presents a terminal state and incremental damage."""
 
     def set_state(self, state: ansi.TerminalState) -> None:
-        raise NotImplementedError
+        pass
+
+    def set_write_to_stdin(self, write) -> None:
+        pass
 
     def present_execution(self, damage: ansi.TerminalDamage) -> None:
         raise NotImplementedError

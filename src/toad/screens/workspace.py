@@ -5,7 +5,6 @@ from __future__ import annotations
 from abc import abstractmethod
 from dataclasses import dataclass, replace
 from functools import cached_property
-from pathlib import Path
 
 from metaclass_registry.declared_family import DeclaredFamily
 from textual.containers import Container
@@ -113,10 +112,6 @@ class WorkspaceFrame(HintKeys, JumpsHistory, WidgetView, Screen, WorkspaceFrameC
 
     def binding_scopes(self):
         return tuple((node, node.scope_bindings()) for node in self.app.workspace_sessions.source.keyboard_scopes())
-
-    def belongs_to_wire(self, root: Path) -> bool:
-        """Shared workspace chrome follows the observed wire, not a retained tab."""
-        return True
 
     def start_sidebar_navigation(self, sidebar) -> None:
         self.frame_presentation.defer(sidebar, sidebar.navigation.start)

@@ -12,7 +12,6 @@ through one typed surface regardless of toolkit.
 from __future__ import annotations
 
 from abc import abstractmethod
-from pathlib import Path
 
 from toad.client.bus_identity import WireScoped
 from toad.history_jump import JumpsToLatest
@@ -63,10 +62,6 @@ class WorkspaceFrame(WireScoped):
         raise NotImplementedError
 
     @abstractmethod
-    def belongs_to_wire(self, root: Path) -> bool:
-        """Whether this frame follows the given project root."""
-        raise NotImplementedError
-
     @abstractmethod
     def reader_kept(self, window: JumpsToLatest) -> None:
         """Signal that a history window's reader is kept at its current row."""

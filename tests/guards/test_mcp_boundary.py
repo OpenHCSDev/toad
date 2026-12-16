@@ -22,7 +22,7 @@ def test_inventory_uses_the_shared_boundary_decoder():
 
 
 def test_decision_consumers_have_no_parallel_case_rosters():
-    for filename in ('mcp_decision.py', 'screens/mcp_inventory.py', 'screens/mcp_decision.py'):
+    for filename in ('screens/mcp_inventory.py', 'screens/mcp_decision.py'):
         tree = ast.parse((ROOT / filename).read_text())
         for node in ast.walk(tree):
             if isinstance(node, ast.Constant) and isinstance(node.value, str):

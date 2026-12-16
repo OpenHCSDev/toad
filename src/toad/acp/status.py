@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import ClassVar
 
 from agent_comms.transcript.transcript_events import (
     ToolEndTranscript,
@@ -47,11 +46,16 @@ class RecordedToolCall:
 
 class StopReason(DeclaredFamily, affix='StopReason'):
     note = ''
-    records_usage: ClassVar[bool] = False
+
+    @classmethod
+    def record_usage(cls, view, model) -> None:
+        pass
 
 
 class EndTurnStopReason(StopReason):
-    records_usage = True
+    @classmethod
+    def record_usage(cls, view, model) -> None:
+        view.record_model_usage(model)
 
 
 class MaxTokensStopReason(StopReason):

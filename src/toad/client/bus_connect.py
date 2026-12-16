@@ -39,6 +39,22 @@ class RemediationOption:
     description: str
     invoke: Callable[[], object]
 
+    @classmethod
+    def copy_setup_command(cls, host, peer_name: str, command: str) -> RemediationOption:
+        return cls(
+            label="Copy setup command",
+            description=f"Copies `{command}` so you can run it on {peer_name}.",
+            invoke=lambda: host.copy_to_clipboard(command),
+        )
+
+    @classmethod
+    def paste_profile(cls, host, peer_name: str) -> RemediationOption:
+        return cls(
+            label="Paste a profile",
+            description=f"Paste the JSON {peer_name}'s owner handed over with grant-ui.",
+            invoke=lambda: host.paste_profile(lambda text: _hold_pasted_profile(text, host, peer_name)),
+        )
+
 
 @dataclass(frozen=True)
 class BusConnectDecision:
@@ -82,28 +98,15 @@ def _options_for_no_tailnet_endpoint(host, peer_name: str,
     options: list[RemediationOption] = []
     match = _SETUP_COMMAND_RE.search(refusal)
     if match:
-        command = match.group(0)
-        options.append(RemediationOption(
-            label="Copy setup command",
-            description=f"Copies `{command}` so you can run it on {peer_name}.",
-            invoke=lambda: host.copy_to_clipboard(command),
-        ))
-    options.append(RemediationOption(
-        label="Paste a profile",
-        description=f"Paste the JSON {peer_name}'s owner handed over with grant-ui.",
-        invoke=lambda: host.paste_profile(lambda text: _hold_pasted_profile(text, host, peer_name)),
-    ))
+        options.append(RemediationOption.copy_setup_command(host, peer_name, match.group(0)))
+    options.append(RemediationOption.paste_profile(host, peer_name))
     return tuple(options)
 
 
 def _generic_options(host, peer_name: str) -> tuple[RemediationOption, ...]:
     """Fallback options when the refusal text does not match a known shape: paste is the
     only remediation that always works, regardless of what the peer answered."""
-    return (RemediationOption(
-        label="Paste a profile",
-        description=f"Paste the JSON {peer_name}'s owner handed over with grant-ui.",
-        invoke=lambda: host.paste_profile(lambda text: _hold_pasted_profile(text, host, peer_name)),
-    ),)
+    return (RemediationOption.paste_profile(host, peer_name),)
 
 
 class BusConnectDecisions(MroDispatch):

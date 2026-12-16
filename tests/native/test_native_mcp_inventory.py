@@ -12,7 +12,6 @@ from support.native import start_private_native_wire
 from support.native_mcp import declare_fixture_server
 from support.textual_steps import viewport_text
 from toad.mcp_commands import AllowCommand, MCPDecision, MCPSelection, ProjectTrustDecision
-from toad.mcp_decision import LocalDecisionPTY
 from toad.mcp_declarations import AllowPolicy, ApprovedStatus, AskPolicy, DeniedStatus
 from toad.mcp_inventory import UnsupportedInventory, installed_mcp_command, parse_inventory
 from toad.mcp_outcomes import StaleSnapshotOutcome
@@ -120,7 +119,7 @@ async def test_trust_decisions_are_applied_through_the_terminal_dialog(workspace
             await ui.press("enter")
             await ui.until(lambda: "CLI exited zero" in viewport_text(modal.query_one(DecisionStatus)),
                            why="the package command to succeed")
-            process = await modal._pty.process()
+            process = await modal.process()
             assert process.master.closed and process.child.retired
             assert await pilot.click(modal.query_one(DecisionControls).query_one(Button))
             await refreshed()
@@ -170,7 +169,9 @@ async def test_trust_decisions_are_applied_through_the_terminal_dialog(workspace
         async def nothing_may_start(_text):
             raise AssertionError("A decision on a changed inventory started the package command")
 
-        outcome = await LocalDecisionPTY(lambda: True).run(
+        stale_screen = MCPDecisionScreen(MCPSelection(earlier, earlier_row), AllowCommand())
+        stale_screen._visible = lambda: True
+        outcome = await stale_screen.run(
             selection=MCPSelection(earlier, earlier_row), command=AllowCommand(),
             show=nothing_may_start, state=terminal.state)
         assert isinstance(outcome, StaleSnapshotOutcome)
@@ -188,7 +189,7 @@ async def test_trust_decisions_are_applied_through_the_terminal_dialog(workspace
         await ui.resize(105, 38)
         await ui.press("escape")
         await refreshed()
-        process = await modal._pty.process()
+        process = await modal.process()
         await ui.until(lambda: process.master.closed and process.child.retired, why="the cancelled command to be gone")
         assert project_row(screen._inventory).status is ApprovedStatus
         await ui.press("escape")

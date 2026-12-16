@@ -217,11 +217,14 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
     def viewport_width(self) -> int:
         return self.viewport().width()
 
+    def _has_row(self, row: int) -> bool:
+        return 0 <= row < len(self._heights)
+
     def invalidate_row_height(self, row: int) -> None:
         """Mark `row` for re-measurement on the next `do_layout()` without overwriting its
         current positive height mid-frame; setting `_heights[row] = -1` before layout runs
         would collapse the row to 0 px in any `paintEvent` firing before the update timer."""
-        if 0 <= row < len(self._heights):
+        if self._has_row(row):
             self._dirty_heights.add(row)
 
     def apply_measured_rows(self, updates: list[tuple[int, int, int]]) -> None:
@@ -269,7 +272,7 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
         return self._offsets[-1]
 
     def _set_row_geometry(self, row: int, height: int, extent: int, estimated: bool) -> None:
-        if 0 <= row < len(self._heights):
+        if self._has_row(row):
             if self._heights[row] != height:
                 below_viewport = (
                     row < self._dirty_offset_from
@@ -379,7 +382,7 @@ class VirtualRowCanvas(QAbstractScrollArea, ViewportCanvas):
     def _rows_data_changed(self, indices: list[int]) -> None:
         self.rows.mark_rows_changed(iter(indices))
         for row in indices:
-            if 0 <= row < len(self._heights):
+            if self._has_row(row):
                 self.invalidate_row_height(row)
         self._geometry_revision += 1
         self._layout_pending = True

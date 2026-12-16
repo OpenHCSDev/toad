@@ -200,7 +200,7 @@ class TabHistoryChanged(CoreEvent):
 class NamedThreadRowsChanged(CoreEvent):
     """The named rows changed; tab membership belongs to OpenTabsChanged."""
 
-    names: frozenset[str] = field()
+    thread_names: frozenset[str] = field()
 
 
 @dataclass(frozen=True)
@@ -286,7 +286,7 @@ class ThreadRowsChanged(NamedThreadRowsChanged):
     root: str
 
     def subscribers(self, stream: CoreEventStream):
-        for thread in self.names:
+        for thread in self.thread_names:
             yield from stream.thread_subscriptions.get((self.root, thread), ())
         yield from super().subscribers(stream)
 

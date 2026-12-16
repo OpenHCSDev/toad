@@ -769,13 +769,15 @@ def targets(*, expected_pid, output):
 def _targets(*, expected_pid, output):
     app = _running_app(expected_pid)
     from toad.widgets.history_anchor import HistoryWindow
+    from toad.widgets.session_tabs import SessionLabel
+    from toad.widgets.comms_sidebar import ThreadRow
 
     screen = app.screen
     # Only on-screen rows and tabs can be clicked; reading an off-screen
     # widget's region would make the app reflow its viewport.
     shown = screen._compositor.visible_widgets
-    rows = {row.target_name: tuple(shown[row][0]) for row in screen.query("ThreadRow") if row in shown}
-    tabs = [tuple(shown[tab][0]) for tab in screen.query("SessionLabel") if tab in shown]
+    rows = {row.target_name: tuple(shown[row][0]) for row in screen.query(ThreadRow) if row in shown}
+    tabs = [tuple(shown[tab][0]) for tab in screen.query(SessionLabel) if tab in shown]
     # What the screen actually shows, row by row, and the visible message
     # window: the scenario checks blank runs, placeholders, End and tab return
     # from this text rather than from screenshots.

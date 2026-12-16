@@ -132,12 +132,6 @@ class QtTerminalBlock(ExecutionPresenter, QtLiveToolRow):
         output, _truncated = self.execution.get_output()
         return (NoReadFile().text_part(output.rstrip()),) if output.strip() else ()
 
-    def set_state(self, state) -> None:
-        """The output is read from the execution; no terminal model is kept here."""
-
-    def set_write_to_stdin(self, write) -> None:
-        """A row takes no keyboard input."""
-
     def present_execution(self, damage) -> None:
         self.finished = self.execution.operation.outcome().finished
         self.redraw()

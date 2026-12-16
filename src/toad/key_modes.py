@@ -14,14 +14,21 @@ from formbridge.key_declarations import ModalInputMode, NavigationKey, TextEntry
 class KeyMode(TextEntryMode, DeclaredChoice, affix=""):
     """The saved preference selects native editing or a real Neovim initial state."""
 
-    shows_badge: ClassVar[bool] = True
+    @classmethod
+    def present_badge(cls, badge, shown) -> None:
+        badge.show_mode_label(shown.label)
+        badge.show()
 
 
 class Standard(KeyMode):
     """Ordinary native text entry and navigation."""
 
     label = "STANDARD"
-    shows_badge = False
+
+    @classmethod
+    def present_badge(cls, badge, shown) -> None:
+        badge.setText("")
+        badge.hide()
 
 
 class ModalKeyMode(KeyMode, ModalInputMode, declared_name=None):

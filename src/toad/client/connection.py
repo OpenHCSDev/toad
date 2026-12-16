@@ -1540,7 +1540,7 @@ class CoordinationAccess(MroDispatch):
     @handles(ThreadsObserved)
     async def threads_observed(self, result: ThreadsObserved, observed: Observing) -> None:
         self.thread_status.observed(result)
-        self.events.publish(ThreadRowsChanged(names=result.changed, root=str(observed.root)))
+        self.events.publish(ThreadRowsChanged(thread_names=result.changed, root=str(observed.root)))
 
     @handles(ViewsRetired)
     async def views_retired(self, result: ViewsRetired, observed: Observing) -> None:
