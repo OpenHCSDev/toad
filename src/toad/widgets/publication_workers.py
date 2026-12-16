@@ -10,9 +10,20 @@ from toad.publication_work import PublicationWork
 from toad.worker_group import WorkerGroup
 
 
+
+
 @dataclass(frozen=True)
-class RunningPublicationWork(PublicationWork):
+class StartedPublicationWork(WorkerGroup, PublicationWork):
+    """A publication worker of one kind, started and joined through that kind."""
+
     worker: Worker[None]
+    @classmethod
+    def start(cls, view: DOMNode, task: Callable[[], object]) -> Self:
+        return cls(cls.run_on(view, task))
+
+    @classmethod
+    def cancelled_work(cls, view: DOMNode) -> tuple[Self, ...]:
+        return tuple(map(cls, cls.cancel_all(view)))
 
     @property
     def is_finished(self) -> bool:
@@ -33,18 +44,6 @@ class RunningPublicationWork(PublicationWork):
 
     async def settled(self) -> None:
         await self.worker.wait()
-
-
-class StartedPublicationWork(WorkerGroup, RunningPublicationWork):
-    """A publication worker of one kind, started and joined through that kind."""
-
-    @classmethod
-    def start(cls, view: DOMNode, task: Callable[[], object]) -> Self:
-        return cls(cls.run_on(view, task))
-
-    @classmethod
-    def cancelled_work(cls, view: DOMNode) -> tuple[Self, ...]:
-        return tuple(map(cls, cls.cancel_all(view)))
 
 
 class WindowPublicationWork(StartedPublicationWork):

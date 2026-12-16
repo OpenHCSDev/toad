@@ -48,18 +48,7 @@ from toad.client.application_actions import NewSessionControl
 from toad.widget_actions import OpensSelected
 from toad.client.sort_control import ThreadSortForm
 from toad.widgets.session_sort import ChannelListSort, SortChoice
-from toad.widgets.sidebar_tree import (
-    ActiveSegment,
-    DetailedRow,
-    GroupHeaderLine,
-    HeaderSegment,
-    PointerDetailedRow,
-    SelectsTargets,
-    TargetMenuTree,
-    SidebarGroup,
-    SearchFollower,
-    TargetTreeMember,
-)
+from toad.widgets.sidebar_tree import ActiveSegment, DetailedRow, GroupHeaderLine, HeaderSegment, PointerDetailedRow, SelectsTargets, SidebarGroup, SearchFollower, TargetTreeMember
 from toad.widgets.side_bar import SideBar, SideBarCollapsible
 from textual import on
 from toad.native_style import (
@@ -72,10 +61,12 @@ from textual.events import Mount
 from toad.sidebar_contracts import ChannelGroupRows, FindsOpenViews, GroupedSidebar
 from toad.sidebar_navigation import SidebarNavigation
 
-from toad.widgets.sidebar_tree import CommsRow, ListedRow
+from toad.widgets.sidebar_tree import ListedRow
 from toad.sidebar_changes import SidebarChange
 from toad.client.line_blocks import MutedRole
 from toad.client.sidebar_models import UnpaintedChannel
+from collections.abc import Callable
+from toad.sidebar_model_view import SidebarModelView
 
 
 class ChannelUnreadSegment(HeaderSegment):
@@ -310,7 +301,7 @@ class NewSessionButton(
 
 class ChannelTree(
     SearchedChannels,
-    TargetMenuTree,
+    SidebarModelView,
     SelectsTargets,
     FindsOpenViews,
     GroupedSidebar,
@@ -366,7 +357,7 @@ class ChannelTree(
         return (self.is_attached and not self.is_leaving
                 and self.app.is_running and self.screen.is_current)
 
-    def row_menu_context(self, row: CommsRow):
+    def row_menu_context(self, row: ListedRow):
         return self.navigation.menu_context(row)
 
     def stop_mounting(self) -> None:
@@ -469,6 +460,13 @@ class ChannelTree(
         if selection.target == selection.channel:
             return group.row
         return group.rows.get(selection.target) if group.members_visible else None
+
+    def menu_title(self, row: ListedRow) -> str:
+        return self.row_menu_context(row).title
+
+    def menu_still_current(self, row: ListedRow) -> Callable[[], bool]:
+        root = self.row_menu_context(row).observed.root
+        return lambda: self.model_state.serves(root)
 
 
 class CommsSidebar(AutoHeight, SearchFollower, ChannelTree):

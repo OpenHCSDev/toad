@@ -1,7 +1,7 @@
 """A declared destination opens through the real app's mounted sidebar row."""
 
 from toad.navigation_target import NavigationTarget
-from toad.widgets.sidebar_tree import CommsRow
+from toad.widgets.sidebar_tree import ListedRow
 from toad.widgets.comms_sidebar import CommsSidebar
 
 
@@ -33,7 +33,7 @@ async def test_new_destination_uses_existing_row(workspace):
         assert absent.rows_in(group) == ()
         if not group.expanded:
             group.toggle_members()
-        row = CommsRow(TestReportTarget("report"), "Open report")
+        row = ListedRow(TestReportTarget("report"), "Open report")
         await group.member_container.mount(row)
         row.scroll_visible(animate=False)
         await ui.step()

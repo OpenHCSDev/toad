@@ -11,7 +11,7 @@ from agent_comms.messaging.channel_targets import (
 from toad.client.session_tracker import SidebarSelection, SidebarState
 from toad.constants import ALL_COMMS_TARGET
 
-from toad.widgets.sidebar_tree import CommsRow
+from toad.widgets.sidebar_tree import ListedRow
 
 
 class SidebarNavigation(NavigationRefresh):
@@ -68,7 +68,7 @@ class SidebarNavigation(NavigationRefresh):
                 return
             self.ready.set()
 
-    def menu_context(self, row: CommsRow):
+    def menu_context(self, row: ListedRow):
         context = row.target.menu_context(
             self.sidebar, mode_name=self.sidebar.open_views.get(row.target_name),
             channel=OneChannel(self.sidebar.selection_for(row).channel))

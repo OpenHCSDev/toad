@@ -65,10 +65,9 @@ from toad.widgets.selection import ClickFocusable, HoverSelection, ViewLabel
 from toad.core_event_carrier import CoreEventReceiver
 from toad.widgets.keyed_rows import PlacedWidgetKeyedRows
 from toad.navigation_target import NavigationTarget, NoTarget
-from toad.sidebar_model_view import SidebarModelView
 from toad.widgets.comms_menu import ActionMenu
 from toad.tone_paint import AlternatingTone
-from toad.widget_actions import OpenSelectedAction, OpensSelected
+from toad.widget_actions import OpensSelected
 from toad.client.line_blocks import MutedRole
 from toad.client.sidebar_lines import DetailedLine, HeaderLine, LineMenuTree, MemberGroupLine, RowTree, TargetLine, TreeDisclosure
 
@@ -590,7 +589,7 @@ class TargetTree(PreservesSidebarReader, LineMenuTree, RowTree, HiddenActions, V
     def reconciliation_tree(self):
         return self
 
-    def show_row_menu(self, row: CommsRow, offset: Offset) -> None:
+    def show_row_menu(self, row: ListedRow, offset: Offset) -> None:
         """Draw the line's own menu (`TargetLine.menu_entries`) at the pointer: Qt's menu
         panel draws the same entries for the same line."""
         self.pointer_select(row, menu=True)
@@ -606,24 +605,24 @@ class TargetTree(PreservesSidebarReader, LineMenuTree, RowTree, HiddenActions, V
 
         self.run_worker(read(), name='target-menu', group='target-menu', exclusive=True)
 
-    def menu_title(self, row: CommsRow) -> str:
+    def menu_title(self, row: ListedRow) -> str:
         return row.target_name
 
-    def menu_still_current(self, row: CommsRow) -> Callable[[], bool]:
+    def menu_still_current(self, row: ListedRow) -> Callable[[], bool]:
         """Whether the menu read for `row` may still be shown once it is read."""
         return lambda: True
 
     def copy_name(self, name: str) -> None:
         self.app.copy_to_clipboard(name)
 
-    def row_selected(self, row: CommsRow) -> bool:
+    def row_selected(self, row: ListedRow) -> bool:
         """A tree that keeps no selected set selects no row."""
         return False
 
-    def remember_row(self, row: CommsRow) -> None:
+    def remember_row(self, row: ListedRow) -> None:
         """A tree that keeps no selected set has no anchor to remember."""
 
-    def pointer_select(self, row: CommsRow, *, control: bool=False, shift: bool=False, menu: bool=False) -> None:
+    def pointer_select(self, row: ListedRow, *, control: bool=False, shift: bool=False, menu: bool=False) -> None:
         """A tree that keeps no selected set ignores pointer selection."""
 
     def apply_selection(self) -> None:
@@ -639,7 +638,7 @@ class TargetTree(PreservesSidebarReader, LineMenuTree, RowTree, HiddenActions, V
             return NoTarget()
         return self.app.workspace_sessions.visible_target(root)
 
-    def row_current(self, row: CommsRow) -> bool:
+    def row_current(self, row: ListedRow) -> bool:
         return self._visible_target().matches(row.target)
 
     def rows_for_target(self, target: NavigationTarget):
@@ -671,7 +670,7 @@ class TargetTree(PreservesSidebarReader, LineMenuTree, RowTree, HiddenActions, V
             row.paint_current()
 
     @property
-    def rows(self) -> list[CommsRow]:
+    def rows(self) -> list[ListedRow]:
         return [
             row for group in self.navigation_groups for row in group.navigation_rows
         ]
@@ -698,7 +697,7 @@ class TargetTree(PreservesSidebarReader, LineMenuTree, RowTree, HiddenActions, V
             row = rows[max(0, min(len(rows) - 1, index + direction))]
             self.focus_row(row)
 
-    def focus_row(self, row: CommsRow) -> None:
+    def focus_row(self, row: ListedRow) -> None:
         row.scroll_visible(animate=False, immediate=True)
         self.screen.set_focus(row, scroll_visible=False)
 
@@ -707,11 +706,22 @@ class TargetTree(PreservesSidebarReader, LineMenuTree, RowTree, HiddenActions, V
             row.open_selected()
 
 
-class CommsRow(
-    ExpandableMemberRow, ClickFocusable, TargetLine, TargetTreeMember, OpensSelected, PrimaryActivation, ContextActivation, CoreEventReceiver, HoverSelection, ViewLabel,
-    scopes={HiddenActions: (OpenSelectedAction,)},
+
+
+class ListedRow(
+    ExpandableMemberRow,
+    ClickFocusable,
+    TargetLine,
+    TargetTreeMember,
+    OpensSelected,
+    PrimaryActivation,
+    ContextActivation,
+    CoreEventReceiver,
+    HoverSelection,
+    ViewLabel,
+    AlternatingTone,
 ):
-    """One interactive row: a channel or a thread."""
+    """A row its list orders: it alternates on its family's tone pair."""
 
     text_fades = (NEW_MESSAGE,)
     highlight_foreground: ClassVar[type[ThemeColour]] = BlockCursorForegroundColour
@@ -784,23 +794,6 @@ class CommsRow(
         self.open_selected()
 
 
-class ListedRow(CommsRow, AlternatingTone):
-    """A row its list orders: it alternates on its family's tone pair."""
-
-
-class TargetMenuTree(SidebarModelView, TargetTree):
-    """A tree of one bus's targets whose row menu lists that target's commands; each tree
-    supplies only how a row becomes a menu context."""
-
-    def row_menu_context(self, row: CommsRow):
-        raise NotImplementedError
-
-    def menu_title(self, row: CommsRow) -> str:
-        return self.row_menu_context(row).title
-
-    def menu_still_current(self, row: CommsRow) -> Callable[[], bool]:
-        root = self.row_menu_context(row).observed.root
-        return lambda: self.model_state.serves(root)
 
 
 class SelectsTargets(TargetTree):
@@ -813,7 +806,7 @@ class SelectsTargets(TargetTree):
         ...
 
     @abstractmethod
-    def selection_for(self, row: CommsRow):
+    def selection_for(self, row: ListedRow):
         ...
 
     def accepts_selection(self) -> bool:
@@ -833,7 +826,7 @@ class SelectsTargets(TargetTree):
             return None
         return self.row_in_group(group, selection)
 
-    def row_selected(self, row: CommsRow) -> bool:
+    def row_selected(self, row: ListedRow) -> bool:
         return self.selection_for(row) in self.selection_state.selected_targets
 
     @contextmanager
@@ -847,7 +840,7 @@ class SelectsTargets(TargetTree):
                 if self.selection_for(row) in changed:
                     row.refresh_paint()
 
-    def remember_row(self, row: CommsRow) -> None:
+    def remember_row(self, row: ListedRow) -> None:
         """Navigation establishes a range anchor; it is not bulk selection."""
         rows = self.rows
         if self.accepts_selection() and row in rows:
@@ -856,7 +849,7 @@ class SelectsTargets(TargetTree):
                 state.selected = self.selection_for(row)
                 state.selected_targets = ()
 
-    def pointer_select(self, row: CommsRow, *, control: bool=False, shift: bool=False, menu: bool=False) -> None:
+    def pointer_select(self, row: ListedRow, *, control: bool=False, shift: bool=False, menu: bool=False) -> None:
         if not self.accepts_selection():
             return
         rows = self.rows

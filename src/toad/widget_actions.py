@@ -17,16 +17,13 @@ from textual import events, on
 from textual._activation import PrimaryActivation
 from textual._callback import invoke
 from textual.binding import Binding, BindingsMap, CommandBinding, ModeBinding
-from textual.document._editing import EditingMode
 from textual.dom import DOMNode
-from formbridge.hint_keys import HintLabelStyle
 from formbridge.navigation_commands import SelectCursor
-from textual.navigation import MovesCursor, MovesHorizontalCursor
+from textual.navigation import MovesCursor
 
 from toad.app_node import ToadNode
 from toad.client.application_actions import ApplicationAction, DeclaredAction, ReplacesFrameworkAction
 from toad.client.hints import ContextHint, HintHostSurface, PrimaryHint
-from toad.key_mode_editing import KeyModeEditing
 from toad.key_modes import KeyMode, ModalKeyMode
 from toad.keymap import KeyInvocationId, KeymapCatalog, KeymapRow, KeymapSource, ScopedClaim
 from toad.core import session_requests
@@ -216,17 +213,6 @@ class LocalMethodKeys(NativeMethodKeys):
         return cls.__mro__[:cls.__mro__.index(LocalMethodKeys)]
 
 
-class ProfileKeys(NativeMethodKeys):
-    """Workspace and modal scopes borrow the canonical preference, never mirror it."""
-
-    @property
-    def key_mode(self) -> type[EditingMode]:
-        """The chosen mode's editing engine, as a focused editor's own mode is."""
-        return KeyModeEditing.of(self.app.settings.ui.key_mode)
-
-    @property
-    def hint_label_style(self) -> type[HintLabelStyle]:
-        return self.app.settings.ui.hint_labels
 
 
 class WidgetAction(Action, affix="Action"):
@@ -326,25 +312,12 @@ class FocusPreviousAction(FocusAction):
         context.app.action_focus_previous()
 
 
-class Dismisses(DeclaredWidgetActions, actions=(DismissAction,)):
-    """The shared Escape binding."""
 
 
-class DismissibleControl(DismissibleContract, Dismisses):
+class DismissibleControl(DismissibleContract, DeclaredWidgetActions):
     """Textual control inheriting the dismiss contract and Textual's Escape binding."""
 
 
-class StepsHorizontalCursor(MovesHorizontalCursor):
-    """Left and Right step the horizontal cursor by -1 and +1; the widget says what a step is."""
-
-    @abstractmethod
-    def step_horizontal(self, direction: Literal[-1, 1]) -> None: ...
-
-    def action_cursor_left(self) -> None:
-        self.step_horizontal(-1)
-
-    def action_cursor_right(self) -> None:
-        self.step_horizontal(+1)
 
 
 class StepsVerticalCursor(MovesCursor):

@@ -80,7 +80,7 @@ EXPLICIT_PAIRS = {
     "toad.qt.sidebar_tree.SidebarItem": "toad.widgets.sidebar_tree.DetailedRow",
     "toad.qt.sidebar_tree.SidebarSection": "toad.widgets.sidebar_tree.SidebarGroup",
     "toad.qt.sidebar_tree.StatusSection": "toad.sidebar_model_view.SidebarStatus",
-    "toad.qt.sidebar_tree.ConversationRow": "toad.widgets.sidebar_tree.CommsRow",
+    "toad.qt.sidebar_tree.ConversationRow": "toad.widgets.sidebar_tree.ListedRow",
     "toad.qt.sidebar_tree.ConversationRows": "toad.widgets.sidebar_tree.TargetTree",
     "toad.qt.sidebar_tree.ChannelLine": "toad.widgets.sidebar_tree.GroupHeaderLine",
     "toad.qt.sidebar_panels.BusRow": "toad.screens.bus_choice.BusOption",

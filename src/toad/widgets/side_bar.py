@@ -36,15 +36,7 @@ from toad.worker_group import WorkerGroup
 from toad.core import events as core_events
 from textual.content import Content
 from toad.client.application_actions import ApplicationAction
-from toad.widget_actions import (
-    ActivationKeys,
-    DeclaredWidgetActions,
-    DismissibleControl,
-    StepsHorizontalCursor,
-    StepsVerticalCursor,
-    VisibleActions,
-    WidgetAction,
-)
+from toad.widget_actions import ActivationKeys, DeclaredWidgetActions, DismissibleControl, StepsVerticalCursor, VisibleActions, WidgetAction
 
 from toad.widgets.comms_menu import ContextMenu
 from toad.core.preference_events import PreferenceChanged
@@ -81,13 +73,7 @@ from toad.native_style import (
 
 from toad.workspace_frame import WorkspaceHosted
 from toad.tone_paint import TonePaint
-from toad.widgets.selection import (
-    ClickFocusable,
-    ClickableMutedStatic,
-    ColourSelection,
-    HoverMutedStatic,
-    HoverSelection,
-)
+from toad.widgets.selection import ClickFocusable, ClickableMutedStatic, HoverMutedStatic, HoverSelection
 from toad.client.session_tracker import SidebarState
 from toad.client.sidebar_panels import (
     ActionPropertiesPanel,
@@ -107,6 +93,8 @@ from toad.no_worker import NO_TIMER, NoTimer
 from toad.sidebar_placement import HeightSidebarEdge, SidebarEdge, SidebarPlacement, ThreadSidebarPlacement
 from toad.widgets.sidebar_viewport import SidebarViewport, ViewportHeader
 from toad.app_node import ToadNode
+from typing import Literal
+from textual.navigation import MovesHorizontalCursor
 
 
 class PanelHydration(WorkerGroup):
@@ -566,8 +554,19 @@ class SideBarToggle(
             self.query_ancestor(SideBar).reveal_or_toggle_controls()
 
 
-class HorizontalSidebarHandle(VisibleActions, StepsHorizontalCursor, ColourSelection):
+class HorizontalSidebarHandle(VisibleActions, MovesHorizontalCursor, HoverSelection):
     """A focusable sidebar handle whose horizontal arrows resize and whose ink follows hover."""
+
+    highlight_background = None
+
+    @abstractmethod
+    def step_horizontal(self, direction: Literal[-1, 1]) -> None: ...
+
+    def action_cursor_left(self) -> None:
+        self.step_horizontal(-1)
+
+    def action_cursor_right(self) -> None:
+        self.step_horizontal(+1)
 
 
 class SidebarHandleStatic(NoPadding, HorizontalSidebarHandle, widgets.Static, ToadNode):

@@ -11,7 +11,7 @@ from textual.message import Message
 from textual.reactive import var
 
 from toad.core_event_carrier import CoreEventWidget
-from toad.status_thread import ObservedActivity, ThreadStatusOwner  # noqa: F401 — re-export
+from toad.status_thread import ObservedActivity
 from textual.events import Mount
 from textual import on
 

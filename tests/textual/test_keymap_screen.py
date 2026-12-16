@@ -10,10 +10,11 @@ from toad.preferences import SavedSettings
 from toad.screens.keymap import KeymapApply, KeymapKeys, KeymapScreen, KeymapSearch, KeymapStatus
 from toad.keymap import KeymapRow
 from toad.settings_schema import SETTINGS
-from toad.widget_actions import DismissAction, ProfileKeys
+from toad.screens.modal import HintKeys
+from toad.widget_actions import DismissAction
 
 
-class CallCounter(ProfileKeys, Static, can_focus=True):
+class CallCounter(HintKeys, Static, can_focus=True):
     """One native callable with two default aliases, discovered without a view edit."""
 
     count = 0

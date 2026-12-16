@@ -15,21 +15,9 @@ from typing import ClassVar, TypeVar, cast, get_args, get_origin
 
 
 from metaclass_registry.declared_family import DeclaredFamily
-from toad.work_preparation import (
-    UNSCOPED,
-    ContentRevision,
-    PreparationRuntime,
-    PreparationScope,
-    PreparationStorage,
-    PreparationWork,
-    PreparedResult,
-    PreparedValue,
-    SerializedStorage,
-    UniqueRevision,
-    WorkKey,
-    WorkLane,
-    WorkRenderer,
-)
+from toad.work_preparation import ReusableStorage
+from toad.work_preparation import serialize_result
+from toad.work_preparation import UNSCOPED, ContentRevision, PreparationRuntime, PreparationScope, PreparationStorage, PreparationWork, PreparedResult, PreparedValue, UniqueRevision, WorkKey, WorkLane, WorkRenderer
 
 ResultT = TypeVar("ResultT")
 
@@ -111,8 +99,11 @@ class ContentAddressedRenderTask(RenderTask[ResultT]):
         return WorkKey(type(work), ContentRevision(digest), work.scope)
 
 
-class ReusableRenderTask(SerializedStorage[ResultT], ContentAddressedRenderTask[ResultT]):
+class ReusableRenderTask(ReusableStorage[ResultT], ContentAddressedRenderTask[ResultT]):
     """Content-addressed work whose independent deliveries decode serialized data."""
+
+    def store_result(self, result: ResultT) -> PreparedValue[ResultT]:
+        return serialize_result(result)
 
 
 @dataclass(frozen=True)

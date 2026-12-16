@@ -239,9 +239,6 @@ class RetainedBytesStorage(ReusableStorage[ResultT]):
         return result.retained_bytes
 
 
-class SerializedStorage(ReusableStorage[ResultT]):
-    def store_result(self, result: ResultT) -> PreparedValue[ResultT]:
-        return serialize_result(result)
 
 
 class PreparationWork(ABC, Generic[ResultT]):
@@ -263,8 +260,6 @@ class PreparationWork(ABC, Generic[ResultT]):
         """Complete result storage and accounting through the worker policy."""
 
 
-class ReusableWork(ReusableStorage[ResultT], PreparationWork[ResultT]):
-    """Mixin for results whose declared identity fully describes their inputs."""
 
 class WorkRenderer(ABC):
     """The renderer boundary PreparationRuntime submits work through and shuts down."""

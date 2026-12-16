@@ -4,16 +4,13 @@ from agent_comms.ui_model.status import ThreadStatusModel
 from textual.app import ComposeResult
 from textual.containers import Vertical
 
-from toad.status_thread import StatusThread
-from toad.widgets.observed_thread_activity import (
-    ObservedThreadActivity,
-    ThreadStatusOwner,
-)
+from toad.status_thread import StatusOwner, StatusThread
+from toad.widgets.observed_thread_activity import ObservedThreadActivity
 from textual import on
 from textual.events import Mount
 
 
-class OtherRouteStatusSurface(ThreadStatusOwner, Vertical):
+class OtherRouteStatusSurface(StatusOwner, Vertical):
     def __init__(self, source: StatusThread):
         super().__init__()
         self.source = source

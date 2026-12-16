@@ -12,21 +12,26 @@ from abc import abstractmethod
 
 from toad.agent_binding import AgentConnection
 from toad.client.thread_read import ThreadRead
-from toad.status_thread import WorkingStatusOwner
 from toad.turn_presentation import TurnPresentation
 from agent_comms.registry.thread_presentation import NoThreadPresentation
 from toad.transcript_publication import ObservedSourcePublication, TranscriptPresentation
 from agent_comms.registry.thread_presentation import ThreadPresentation
 from toad.core import events as core_events
 from metaclass_registry.mro_dispatch import MroDispatch, handles
+from collections.abc import Callable
+from toad.conversation_turn import ConversationTurn
+from toad.status_thread import StatusOwner
+from toad.status_thread import StatusThread
 
 
-class AgentBoundConversation(WorkingStatusOwner, TurnPresentation, MroDispatch):
+class AgentBoundConversation(StatusOwner, TurnPresentation, MroDispatch):
     """A conversation view that binds to one agent connection and reads its thread presentation.
 
     Plain class (not an ABC) so both Qt's Shiboken metaclass and Textual's `_MessagePumpMeta`
     can inherit it directly without metaclass conflicts."""
 
+    status_thread: Callable[[], StatusThread]
+    turns: ConversationTurn
     _unpublished_presentation: ThreadPresentation
     transcript: TranscriptPresentation
     thread_status: object = ""
@@ -132,3 +137,36 @@ class AgentBoundConversation(WorkingStatusOwner, TurnPresentation, MroDispatch):
         self.refresh_thread_status()
         # What a failed read left pending is published again now the bus is observed.
         self.transcript.retry()
+
+    def history_loading(self) -> bool:
+        """Whether this view's history is reading its first page: only a wire history pages
+        in under a loading row, and its view answers for it."""
+        return False
+
+    def working(self) -> bool:
+        return self.turns.owner.busy or self._observed_working or self.history_loading()
+
+    @property
+    def can_cancel_turn(self) -> bool:
+        """Whether this view has an active turn that the composer's Stop button can cancel.
+        Excludes `history_loading()` so loading saved history never turns Send into Stop."""
+        return False
+
+    def cancel_active_turn(self) -> None:
+        """Cancel the active turn on this view, when one is running."""
+
+    @property
+    def _observed_working(self) -> bool:
+        """Observed work cannot settle an independently owned ACP request."""
+        return self.thread_activity.working
+
+    @property
+    def _observed_cancellable(self) -> bool:
+        """True only when the observed thread is working and exposes a stoppable turn."""
+        return self.thread_activity.can_stop
+
+    """The thread status this view reads: a transcript view's scope opens it
+    (`TranscriptView.status_thread`), a wire view's page source."""
+
+    def refresh_thread_status(self) -> None:
+        self.status_thread().refresh(self)

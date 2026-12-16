@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -13,7 +12,6 @@ from agent_comms.ui_model.status import ThreadStatusModel
 
 from toad.client.branch_source import BranchSource, NoBranchSource, ThreadBranchSource
 from toad.client.subscribers import CoreObserver, ThreadCallbackSubscription
-from toad.conversation_turn import ConversationTurn
 from toad.core.events import ThreadRowsChanged
 
 
@@ -203,54 +201,5 @@ class ObservedActivity(CoreObserver, ActivityView):
         return CancelRuntimeRequest(thread=self.row.name, observed_at=self.row.presentation.observed_at)
 
 
-class ThreadStatusOwner(StatusOwner):
-    """A view with a composed row and a declared status source.
-
-    Toolkit-neutral: both the Textual conversation widget and the Qt session view inherit
-    this beside their own frontend base. The inherited `StatusOwner` is already neutral;
-    the Textual-only `ToadNode` mixin stays on the widget subclass that needs DOMNode.
-    """
-
-    @property
-    def _observed_working(self) -> bool:
-        """Observed work cannot settle an independently owned ACP request."""
-        return self.thread_activity.working
-
-    @property
-    def _observed_cancellable(self) -> bool:
-        """True only when the observed thread is working and exposes a stoppable turn."""
-        return self.thread_activity.can_stop
-
-    status_thread: Callable[[], StatusThread]
-    """The thread status this view reads: a transcript view's scope opens it
-    (`TranscriptView.status_thread`), a wire view's page source."""
-
-    def refresh_thread_status(self) -> None:
-        self.status_thread().refresh(self)
 
 
-class WorkingStatusOwner(ThreadStatusOwner):
-    """A conversation whose activity sweep reads one answer: its own turn is busy, the
-    thread it observes is working, or its saved history is still loading.
-
-    Toolkit-neutral: Textual's `Conversation` and Qt's `QtThreadView` both inherit it, so
-    neither frontend recomputes "is it thinking" from its own copy of the state."""
-
-    turns: ConversationTurn
-
-    def history_loading(self) -> bool:
-        """Whether this view's history is reading its first page: only a wire history pages
-        in under a loading row, and its view answers for it."""
-        return False
-
-    def working(self) -> bool:
-        return self.turns.owner.busy or self._observed_working or self.history_loading()
-
-    @property
-    def can_cancel_turn(self) -> bool:
-        """Whether this view has an active turn that the composer's Stop button can cancel.
-        Excludes `history_loading()` so loading saved history never turns Send into Stop."""
-        return False
-
-    def cancel_active_turn(self) -> None:
-        """Cancel the active turn on this view, when one is running."""

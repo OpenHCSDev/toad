@@ -40,17 +40,9 @@ from toad.widgets.transcript_lines import link_place
 from toad.arrivals import PagedArrivalReader
 
 
-class RestylesOnTheme(FollowsTheme):
-    """Rows restyle when the theme changes; each member says how in invalidate_lines."""
-
-    def theme_changed(self) -> None:
-        self.invalidate_lines()
-
-    @abstractmethod
-    def invalidate_lines(self) -> None: ...
 
 
-class ReferenceRendering(RestylesOnTheme, CoreEventReceiver):
+class ReferenceRendering(FollowsTheme, CoreEventReceiver):
     """Borrow the source's observation for exactly this rendering lifetime."""
     @on(Mount)
     def _on_mount(self):
@@ -69,6 +61,12 @@ class ReferenceRendering(RestylesOnTheme, CoreEventReceiver):
         owner = ProjectPathOwner.containing(self)
         self.app.coordination_access.show_references(self, owner.reference_context.requires_observation)
         self.invalidate_lines()
+
+    def theme_changed(self) -> None:
+        self.invalidate_lines()
+
+    @abstractmethod
+    def invalidate_lines(self) -> None: ...
 
 
 class OpensLinks(OpensMarkdownLinks, CoreEventReceiver, OpensLineLinks):

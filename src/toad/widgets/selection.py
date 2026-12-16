@@ -185,10 +185,6 @@ class SecondaryInlineSelection(InlineSelection, SecondaryText):
     """An inline selection rendered in the theme's secondary ink."""
 
 
-class ColourSelection(HoverSelection):
-    """A handle changes only its ink, keeping its declared surface and text."""
-
-    highlight_background = None
 
 
 class ClickFocusable:
