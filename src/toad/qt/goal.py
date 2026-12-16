@@ -28,6 +28,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
+    QSizePolicy,
     QWidget,
 )
 
@@ -153,7 +154,9 @@ class QtGoalBar(QtCoreObserver, GoalBarOwner, QWidget, metaclass=PyQtWidgetMeta)
         self._rows_release = ResourceRelease()
         self._observed_revision: object = None
         self.header = ElidedLine()
+        self.header.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.standby = ElidedLine()
+        self.standby.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.objective = WrappedText()
         self.progress = WrappedText()
         # Parent self so the document stays a child from creation, not a top-level QWindow
@@ -173,7 +176,7 @@ class QtGoalBar(QtCoreObserver, GoalBarOwner, QWidget, metaclass=PyQtWidgetMeta)
         layout = vbox(self, margins=(UiGap.loose, UiGap.tight, UiGap.loose, UiGap.tight))
         layout.addWidget(self.header)
         layout.addWidget(self.standby)
-        layout.addWidget(self.document)
+        layout.addWidget(self.document, 1)
         layout.addLayout(controls)
         self.present_goal_document(self._goal_display)
         self.present_state()
@@ -190,6 +193,7 @@ class QtGoalBar(QtCoreObserver, GoalBarOwner, QWidget, metaclass=PyQtWidgetMeta)
         self.setStyleSheet(
             f"#goal-bar {{ border-top: 1px solid {secondary}; }}"
             "QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; border: none; }"
+            + renderer.scrollbar_sheet()
         )
 
     # What GoalObservation reads into and publishes, as it does for the TUI's conversation

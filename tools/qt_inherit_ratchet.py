@@ -53,7 +53,7 @@ EXPLICIT_PAIRS = {
     "toad.qt.placement.ThreadSettingsPane": "toad.widgets.side_bar.ThreadSidebar",
     "toad.qt.sidebar_panel.QtPanelMenu": "toad.widgets.side_bar.PanelMenu",
     "toad.qt.sidebar_panel.QtSidebarPanelFrame": "toad.widgets.side_bar.SideBarCollapsible",
-    "toad.qt.sidebar_panel.QtSidebarPanels": "toad.widgets.sidebar_viewport.SidebarViewport",
+    "toad.qt.sidebar_panel.QtSidebarPanels": "toad.widgets.side_bar.SidebarViewport",
     "toad.qt.settings_forms.QtSettingsProperties": "toad.configured_view.SettingsProperties",
     "toad.qt.thread_comms_panel.QtCoordinationStatus": "toad.widgets.thread_comms.CoordinationStatus",
     "toad.qt.thread_comms_panel.QtThreadCommsPanel": "toad.widgets.thread_comms.ThreadCommsSidebar",

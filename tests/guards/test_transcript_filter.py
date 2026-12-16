@@ -48,8 +48,7 @@ def test_deleted_scan_flags_and_external_projection_probes():
 
 def test_source_and_body_owners_do_not_reacquire_six_term_gates():
     """Seal the final two sites and their shared declaration owners."""
-    for relative in ('transcript_filter.py', 'transcript_source_preparation.py',
-                     'widgets/transcript_history.py'):
+    for relative in ('transcript_filter.py', 'widgets/transcript_history.py'):
         for node in ast.walk(ast.parse((ROOT / relative).read_text())):
             if isinstance(node, ast.BoolOp):
                 assert len(node.values) < 6, (relative, node.lineno, ast.unparse(node))

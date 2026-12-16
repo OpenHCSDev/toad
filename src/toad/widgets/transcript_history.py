@@ -5,6 +5,7 @@ from __future__ import annotations
 from bisect import bisect_right
 from collections import deque
 from collections.abc import Awaitable, Callable, Iterable, Iterator
+from contextvars import Context
 from dataclasses import dataclass, replace
 from functools import cached_property, partial
 from itertools import chain
@@ -23,13 +24,14 @@ from textual._compositor import IntrinsicSubtreeGeometry
 from textual._measurement import INDEPENDENT_HEIGHT, height_dependency
 from textual._paint_state import PaintState
 from textual.app import ComposeResult
+from textual.await_complete import AwaitComplete
 from textual.containers import VerticalGroup
-from textual.events import Mount, MouseScrollDown, MouseScrollUp
+from textual.events import Mount, MouseScrollDown, MouseScrollUp, Unmount
 from textual.geometry import Region, Size
 from textual.message import Message
 from textual.strip import Strip
 from textual.widget import Widget
-from textual.worker import Worker
+from textual.worker import Worker, WorkerCancelled
 
 from toad.block_navigation import ConversationEntry, FragmentBlockCursor
 from toad.client.fragment_parts import FragmentKey, Shown
@@ -56,10 +58,10 @@ from toad.client.prepared_pages import (
     PreparedPageSource,
     ReplaceablePageSource,
 )
-from toad.transcript_source_preparation import TranscriptSourcePreparation
 from toad.client.history_state import (
     LiveTranscript,
     ParkedSourceTranscript,
+    RetiredSourceTranscript,
     TranscriptState,
 )
 from toad.widget_actions import Activates
@@ -77,7 +79,7 @@ from toad.widgets.linked_rows import (
     selection_painted,
 )
 from toad.client.history_notifications import HistoryNotifications, SourceNotifications
-from toad.client.history_preparation import NEWER_END, OLDER_END
+from toad.client.history_preparation import NEWER_END, OLDER_END, HistorySourceSnapshot
 from toad.widgets.presentation_window import PointerRows, Unplaced, arranged
 from toad.widgets.rich_line_renderer import (
     BlockSpan,
@@ -103,7 +105,7 @@ from toad.widgets.fragment_states import (
 from toad.client.fragments import HistoryFragment
 from toad.client.subscribers import CoreObserverDispatch
 from toad.client.view_layout import SurfaceViewFollower
-from toad.core_event_carrier import CoreEventMessage
+from toad.core_event_carrier import CoreEventMessage, CoreEventReceiver
 from toad.widgets.message_surfaces import SurfaceRowsHost, TuiSurfaceRows
 from toad.link_opening import TogglesFragmentShown
 from toad.widgets.transcript_lines import (
@@ -113,6 +115,68 @@ from toad.widgets.transcript_lines import (
     RowAcquisition,
     TranscriptLinesBatchRenderTask,
 )
+
+
+class TranscriptSourcePreparation(HistoryPager, CoreEventReceiver):
+    """Shared source preparation; native widget and operational session stay separate."""
+
+    @property
+    def window(self) -> HistoryWindow:
+        return self.query_ancestor(HistoryWindow)
+
+
+    @property
+    def can_draw_on_screen(self) -> bool:
+        if not self.state.can_draw:
+            return False
+        return self.screen.is_current
+
+    def source_snapshot(self) -> HistorySourceSnapshot:
+        return HistorySourceSnapshot(self._generation, self.window, self.screen,
+                                     self.source_identity)
+
+    @on(Unmount)
+    async def on_unmount(self) -> None:
+        self._source_observation.close()
+        # Parked preparation belongs to the logical document. Unmount revokes
+        # this publisher, not the source scope transferred with it.
+        self._source_state.retire_preparation(self)
+        self._source_state = RetiredSourceTranscript(self._source_state.retirement_source())
+        self._generation += 1
+        self.window.histories.discard(self)
+        await self.close_source_reader()
+
+    def request_preparation(self) -> None:
+        """Use the frame's preparation slot for this independent source.
+
+        The window supplies scroll/layout demand. A pager keeps its own native
+        callback scope so a held sibling cannot block its source publication.
+        The frame owns deduplication, including work requested during I/O.
+        """
+        if self.can_draw_on_screen:
+            self.screen.frame_presentation.defer(self, self.prepare_viewport)
+
+
+    def prepare_visible_pages(self) -> None:
+        for page in self.visible_pages():
+            page.prepare_viewport(self.window)
+
+    def cancel_work(self) -> list:
+        return self.workers.cancel_node(self)
+
+    def joined(self, workers: list) -> AwaitComplete:
+        async def join():
+            for worker in workers:
+                try:
+                    await worker.wait()
+                except WorkerCancelled:
+                    pass
+
+        # The join owns only the cancelled Worker handles, not the caller's
+        # worker or message pump. AwaitComplete eagerly schedules its coroutine;
+        # inheriting a failed pager's active_worker makes Worker.wait reject this
+        # independent join as a self-wait.
+        return Context().run(AwaitComplete, join())
 
 
 class HistoryEdge(Activates, ClickableMutedStatic, can_focus=True):

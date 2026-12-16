@@ -12,7 +12,7 @@ from toad.widgets.side_bar import PanelPicker, SideBar
 
 from test_sidebar_layout_policy import side_by_side
 from toad.widgets.sidebar_chrome import SidebarAction
-from toad.widgets.sidebar_viewport import SidebarViewport, ViewportHeader
+from toad.widgets.side_bar import SidebarViewport, ViewportHeader
 
 
 @pytest.mark.parametrize("side", SidebarEdge.members_with(SidebarEdge))
