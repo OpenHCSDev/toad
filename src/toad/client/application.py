@@ -211,6 +211,9 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost, Core
     def follow_context_menu(self) -> None:
         """Apply `ui.context_menu` preferences (press-and-hold timing, menu row chrome)."""
 
+    def follow_list_chrome(self) -> None:
+        """Apply `ui.list_chrome` preferences (list/tree row dividers, padding, selection rail)."""
+
     @abstractmethod
     def follow_theme(self) -> None:
         """Draw everything in the `ui.theme` scheme now named."""

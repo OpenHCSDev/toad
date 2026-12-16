@@ -20,7 +20,6 @@ from agent_comms.execution.child_process import ProcessName, WorkerStart
 from agent_comms.execution.helper_workers import HelperWorkers
 from agent_comms.execution.thread_launch import ThreadLaunch
 
-from toad import render_tasks
 from toad.acp import sdk_boundary
 from toad.no_worker import UnitTask
 from toad.render_backend import Renderer, RenderTask, capture_submitted

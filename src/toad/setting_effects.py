@@ -33,6 +33,11 @@ def context_menu(app, field: DeclaredField) -> None:
 
 
 @Effect
+def list_chrome(app, field: DeclaredField) -> None:
+    app.follow_list_chrome()
+
+
+@Effect
 def history_buffer_viewports(app, field: DeclaredField) -> None:
     for window in Effect.open_widgets(app, PagingWindow):
         window.apply_buffer_viewports()

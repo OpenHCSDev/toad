@@ -232,6 +232,45 @@ class ContextMenuSettings(SettingsDeclaration):
 
 
 @dataclass(frozen=True)
+class ListChromeSettings(SettingsDeclaration):
+    row_separators: Annotated[
+        bool,
+        FieldLabel("Show list row separators"),
+        effects.list_chrome,
+        WireName("row-separators"),
+    ] = True
+    """Draw slim 1px horizontal dividers between rows in filter dialogs and sidebar lists/trees."""
+
+    separator_opacity: Annotated[
+        int,
+        FieldLabel("Row separator opacity (%)"),
+        Ge(0),
+        Le(100),
+        effects.list_chrome,
+        WireName("separator-opacity"),
+    ] = 35
+    """Opacity of list/tree row dividers (0–100%)."""
+
+    row_padding: Annotated[
+        int,
+        FieldLabel("List row vertical padding (px)"),
+        Ge(0),
+        Le(12),
+        effects.list_chrome,
+        WireName("row-padding"),
+    ] = 4
+    """Vertical padding above and below each row in filter lists and pickers."""
+
+    selection_rail: Annotated[
+        bool,
+        FieldLabel("Show accent selection rail"),
+        effects.list_chrome,
+        WireName("selection-rail"),
+    ] = True
+    """Draw a 2px accent bar on the left edge of the selected row."""
+
+
+@dataclass(frozen=True)
 class UiSettings(ConversationUiSettings):
     navigation_bar: Annotated[
         type[NavigationBarPosition], FieldLabel("Navigation bar"),
@@ -258,6 +297,11 @@ class UiSettings(ConversationUiSettings):
         ContextMenuSettings, FieldLabel("Context menu"), WireName("context-menu"),
     ] = field(default_factory=ContextMenuSettings)
     """Press-and-hold timing and visual density of right-click / pop-up menus."""
+
+    list_chrome: Annotated[
+        ListChromeSettings, FieldLabel("Lists & dialogs"), WireName("list-chrome"),
+    ] = field(default_factory=ListChromeSettings)
+    """Row separators, vertical density, and selection rail for Qt filter dialogs and sidebar lists."""
 
     theme: Annotated[str, SchemeName(), effects.theme] = "wal"
     """wal follows pywal's palette in true colour. ANSI themes inherit your terminal palette."""
