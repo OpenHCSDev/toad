@@ -6,7 +6,7 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from support.roots import installed_wire
 
-from toad.screens.historical_sessions import HistoricalSessions, RecordedContents
+from toad.screens.comms import HistoricalSessions, RecordedContents
 
 
 async def test_historical_notification_keeps_selected_source_and_lifetime(workspace):

@@ -83,11 +83,9 @@ class QtContextExplorer(ContextInspectionReader, RefreshingSessionPanel, QWidget
         column.addWidget(self._detail, 1)
 
         row = hbox(spacing=UiGap.normal)
-        self._older = QtPushButton("Older", self)
-        self._older.setEnabled(False)
+        self._older = QtPushButton("Older", self, enabled=False)
         self._older.clicked.connect(self.older_requests)
-        self._newer = QtPushButton("Newer", self)
-        self._newer.setEnabled(False)
+        self._newer = QtPushButton("Newer", self, enabled=False)
         self._newer.clicked.connect(self.newer_requests)
         self._refresh_btn = QtPushButton("Refresh", self)
         self._refresh_btn.clicked.connect(self.reload_page)

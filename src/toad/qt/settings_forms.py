@@ -17,7 +17,6 @@ from PySide6.QtWidgets import (
     QApplication,
     QLabel,
     QLineEdit,
-    QPushButton,
     QVBoxLayout,
     QWidget,
 )
@@ -43,6 +42,7 @@ from toad.qt.metrics import delete_layout_widgets
 from toad.qt.placement import DeferredQtPanel
 from toad.qt.scrolled_page import QtScrolledPage
 from toad.qt.sidebar_panel import QtSidebarPanelFrame
+from toad.qt.tap_flash import QtPushButton
 from toad.sourced_state import SourcedState, SourcedStateWording
 from toad.qt.qt_types import QtShownOnce, vbox, wrapped_label
 
@@ -137,14 +137,13 @@ class QtSessionProperties(SessionSettingsPanel, QtScrolledPage, metaclass=PyQtWi
         if self._form is not None:
             finish_typing(self._form)
 
-    def release_page(self) -> None:
+    def _release_page_resources(self) -> None:
         if self._subscription is not None:
             self._subscription.close()
             self._subscription = None
         if self._state is not None:
             self._state.off_state_changed(self._selected)
         self._unwatch()
-        self.deleteLater()
 
 class QtConfiguredRuleSources(ConfiguredRuleSourcesPreview, QLabel):
     """The read-only configured-file preview inside Core's settings, not an editable form."""
@@ -241,8 +240,8 @@ class QtSettingsProperties(QtShownOnce, SettingsPanel, QtScrolledPage, metaclass
         self._section = None
         delete_layout_widgets(self.sections_layout, keep=1)
 
-    def _make_reset_all_button(self, label: str, callback, parent: QWidget | None = None) -> QPushButton:
-        button = QPushButton(self.reset_all_label, parent)
+    def _make_reset_all_button(self, label: str, callback, parent: QWidget | None = None) -> QtPushButton:
+        button = QtPushButton(self.reset_all_label, parent)
         button.setMaximumWidth(80)
         button.setFixedHeight(CURRENT_LAYOUT.button_height)
         button.setToolTip(self.reset_all_tooltip(label))
@@ -441,7 +440,7 @@ class QtSettingsProperties(QtShownOnce, SettingsPanel, QtScrolledPage, metaclass
         for form in self._forms:
             finish_typing(form)
 
-    def release_page(self) -> None:
+    def _release_page_resources(self) -> None:
         self._alive = False
         self.release_settings_binding()
         self.stop_editing()
@@ -455,7 +454,6 @@ class QtSettingsProperties(QtShownOnce, SettingsPanel, QtScrolledPage, metaclass
         self._unbuilt = []
         self._agent_hosts = []
         self.close_agent_settings_chain()
-        self.deleteLater()
 
 class SettingsPropertiesDeferredQtPanel(DeferredQtPanel):
     @classmethod

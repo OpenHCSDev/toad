@@ -17,7 +17,10 @@ class CursorStatus(DeclaredFamily, affix="CursorStatus"):
 
     label: ClassVar[str]
     summary: ClassVar[str] = ""
-    visible: ClassVar[bool] = True
+
+    @classmethod
+    def apply_display(cls, target: object) -> None:
+        target.display = True  # type: ignore[attr-defined]
 
     @classmethod
     def external(cls, value: str | None) -> type[CursorStatus]:
@@ -34,7 +37,10 @@ class HiddenCursorStatus(CursorStatus):
     """This session does not expose native cursor verification."""
 
     label = ""
-    visible = False
+
+    @classmethod
+    def apply_display(cls, target: object) -> None:
+        target.display = False  # type: ignore[attr-defined]
 
 
 class PendingCursorStatus(CursorStatus):

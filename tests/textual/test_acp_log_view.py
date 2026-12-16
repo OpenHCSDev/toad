@@ -7,8 +7,8 @@ import json
 from textual.widgets import Button, TextArea
 
 from toad.widgets.file_viewer import FileViewer
-from toad.acp.log_records import LogView
-from toad.widgets.acp_log import AcpLogPreview, LogButton, LogEarlierButton, LogLatestButton, LogViewButton, LogWrapButton, NoLogShown
+from toad.app import LogView
+from toad.app import AcpLogPreview, LogButton, LogEarlierButton, LogLatestButton, LogViewButton, LogWrapButton, NoLogShown
 from toad.widgets.project_panel import FilePreview
 
 LONG = "word " * 90

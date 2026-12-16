@@ -124,66 +124,6 @@ class CommandOrigin(ABC):
         """Run the native dialog. Returns arguments or None on cancel."""
 
 
-class NoticeHost(ResultShower):
-    """Ephemeral notice and saved-error display, shared by CommsHost and standalone ThemedApps:
-    also where a command's outcome is shown (Core's `ResultShower`), on every frontend."""
-
-    # How long a notice (show_info, show_warning, show_error, report_fatal) stays on screen
-    # before it puts itself away, in every frontend: Textual's notifications and Qt's status
-    # line both read this one number.
-    notice_seconds: ClassVar[float] = 5
-
-    def notify(self, message: str, *, title: str = "",
-               severity: Severity = "information",
-               markup: bool = True, sound: str | None = None) -> None:
-        """Native ephemeral notice — toast on Textual, status line on Qt, OS toast if the
-        sound/title indicate that. Each frontend paints it; shared `show_*` dispatch to this."""
-        raise NotImplementedError
-
-    def report_fatal(self, error: Exception) -> None:
-        """Record and report through the native failure owner."""
-        self.show_error(error, type(error).__name__)
-
-    def show_done(self, text: str, title: str) -> None:
-        """A command finished: its name under the target it ran on."""
-        self.show_info(text, title)
-
-    def show_info(self, text: str, title: str) -> None:
-        """Native information notice; no Core state change."""
-        self.notify(text, title=title)
-
-    def show_warning(self, text: str, title: str) -> None:
-        """Native warning notice of plain text; no Core state change. The notice puts itself
-        away, so its text is saved with the stack that reported it (paths.save_warning, in
-        logs/warnings): a warning the reader saw and could not keep can still be read back."""
-        paths.save_warning(text, title)
-        self.notify(text, title=title, severity="warning", markup=False)
-
-    def show_error(self, error: Exception | str, title: str,
-                   severity: Severity = "error") -> None:
-        """Native error notice with the original exception; every one is saved under a
-        timestamped name in Toad's state folder (paths.save_error).
-
-        A refusal (ResultShower's text, or a Core refusal, ToolRefusedError: an unknown
-        channel, a refused goal action) is an intentional answer, not a failure: its notice
-        stays one line and it is not posted to the dev crash sink. Any other exception's
-        notice names its saved log and is posted there. Either notice puts itself away
-        after notice_seconds."""
-        if isinstance(error, (str, ToolRefusedError)):
-            paths.save_error(error, f"Refused {title}")
-            self.notify(str(error), title=title, severity=severity, markup=False)
-            return
-        path = paths.save_error(error, title)
-        text = str(error).partition("\n")[0]
-        self.notify(f"{text}\nLog: {path}", title=title, severity=severity, markup=False)
-        threading.Thread(
-            target=post_crash_to_sink, args=(path, title, f"{title}: {text}"), daemon=True,
-        ).start()
-
-    def hear_lost_failures(self) -> None:
-        """From now on, work on the running loop that fails with nobody waiting for it is
-        shown as any error is (`LostFailures`): saved, and a notice."""
-        LostFailures(self.show_error).hear(asyncio.get_running_loop())
 
 
 class BusOnAnotherRuntime(RuntimeError):
@@ -195,9 +135,10 @@ class BusOnAnotherRuntime(RuntimeError):
         super().__init__(f"The bus belongs to runtime {runtime.prefix}; reopening there")
 
 
-class CommsHost(NoticeHost):
+class CommsHost(ResultShower):
     """The operations shared comms code needs from the native application."""
 
+    notice_seconds: ClassVar[float] = 5
     events: PublicationStream
     preparation: PreparationRuntime
     project_dir: Checkout
@@ -341,6 +282,58 @@ class CommsHost(NoticeHost):
     def open_url(self, url: str) -> None:
         """Open a web address in the platform's browser."""
         raise NotImplementedError
+
+    def notify(self, message: str, *, title: str = "",
+               severity: Severity = "information",
+               markup: bool = True, sound: str | None = None) -> None:
+        """Native ephemeral notice — toast on Textual, status line on Qt, OS toast if the
+        sound/title indicate that. Each frontend paints it; shared `show_*` dispatch to this."""
+        raise NotImplementedError
+
+    def report_fatal(self, error: Exception) -> None:
+        """Record and report through the native failure owner."""
+        self.show_error(error, type(error).__name__)
+
+    def show_done(self, text: str, title: str) -> None:
+        """A command finished: its name under the target it ran on."""
+        self.show_info(text, title)
+
+    def show_info(self, text: str, title: str = "") -> None:
+        """Native information notice; no Core state change."""
+        self.notify(text, title=title)
+
+    def show_warning(self, text: str, title: str) -> None:
+        """Native warning notice of plain text; no Core state change. The notice puts itself
+        away, so its text is saved with the stack that reported it (paths.save_warning, in
+        logs/warnings): a warning the reader saw and could not keep can still be read back."""
+        paths.save_warning(text, title)
+        self.notify(text, title=title, severity="warning", markup=False)
+
+    def show_error(self, error: BaseException | str, title: str,
+                   severity: Severity = "error") -> None:
+        """Native error notice with the original exception; every one is saved under a
+        timestamped name in Toad's state folder (paths.save_error).
+
+        A refusal (ResultShower's text, or a Core refusal, ToolRefusedError: an unknown
+        channel, a refused goal action) is an intentional answer, not a failure: its notice
+        stays one line and it is not posted to the dev crash sink. Any other exception's
+        notice names its saved log and is posted there. Either notice puts itself away
+        after notice_seconds."""
+        if isinstance(error, (str, ToolRefusedError)):
+            paths.save_error(error, f"Refused {title}")
+            self.notify(str(error), title=title, severity=severity, markup=False)
+            return
+        path = paths.save_error(error, title)
+        text = str(error).partition("\n")[0]
+        self.notify(f"{text}\nLog: {path}", title=title, severity=severity, markup=False)
+        threading.Thread(
+            target=post_crash_to_sink, args=(path, title, f"{title}: {text}"), daemon=True,
+        ).start()
+
+    def hear_lost_failures(self) -> None:
+        """From now on, work on the running loop that fails with nobody waiting for it is
+        shown as any error is (`LostFailures`): saved, and a notice."""
+        LostFailures(self.show_error).hear(asyncio.get_running_loop())
 
 
 Source = TypeVar("Source")

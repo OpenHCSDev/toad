@@ -36,7 +36,7 @@ ESCAPE_TAP_DURATION = 400 / 1000
 
 @dataclass(frozen=True)
 class ViewportRepaint(ClippedViewportRepaint):
-    projection: TerminalStateProjection
+    projection: Terminal
     scroll_y: int
     height: int
     width: int
@@ -55,35 +55,12 @@ class ViewportRepaint(ClippedViewportRepaint):
     def repaint_visible(self, offset: int, count: int) -> None:
         self.projection.refresh(Region(0, offset, self.width, count))
 
-class TerminalStateProjection:
-    def project_state(self, damage: TerminalDamage) -> None:
-        """Paint the owning ANSI state without decoding or replaying output."""
-        self._update_from_state(damage)
-        self.display = self.state.row_count > 0
-        if self._alternate_screen != self.state.alternate_screen:
-            self.post_message(
-                self.AlternateScreenChanged(self, enabled=self.state.alternate_screen)
-            )
-        self._alternate_screen = self.state.alternate_screen
-
-    def _update_from_state(self, damage: TerminalDamage) -> None:
-        if self.state.current_directory:
-            self.current_directory = self.state.current_directory
-            self.finalize()
-        self.virtual_size = Size(self.state.width, self.state.row_count)
-        if self._anchored and not self._anchor_released:
-            self.scroll_y = self.max_scroll_y
-        self.state.repaint(damage, ViewportRepaint(
-            self, int(self.scroll_y), self.scrollable_content_region.height,
-            self.scrollable_content_region.width,
-        ))
 
 class Terminal(
     ExecutionPresenter,
     ResizableTerminal,
     NativeTextKeys,
     ConversationBlock,
-    TerminalStateProjection,
     ScrollView,
     can_focus=True,
 ):
@@ -504,6 +481,28 @@ Tap escape *twice* to exit.
     def apply_native_layout(self) -> None:
         super().apply_native_layout()
         self.styles.scrollbar_size_vertical = self.styles.scrollbar_size_horizontal = 0
+
+    def project_state(self, damage: TerminalDamage) -> None:
+        """Paint the owning ANSI state without decoding or replaying output."""
+        self._update_from_state(damage)
+        self.display = self.state.row_count > 0
+        if self._alternate_screen != self.state.alternate_screen:
+            self.post_message(
+                self.AlternateScreenChanged(self, enabled=self.state.alternate_screen)
+            )
+        self._alternate_screen = self.state.alternate_screen
+
+    def _update_from_state(self, damage: TerminalDamage) -> None:
+        if self.state.current_directory:
+            self.current_directory = self.state.current_directory
+            self.finalize()
+        self.virtual_size = Size(self.state.width, self.state.row_count)
+        if self._anchored and not self._anchor_released:
+            self.scroll_y = self.max_scroll_y
+        self.state.repaint(damage, ViewportRepaint(
+            self, int(self.scroll_y), self.scrollable_content_region.height,
+            self.scrollable_content_region.width,
+        ))
 
 
 class ExecutionTerminal(Terminal):

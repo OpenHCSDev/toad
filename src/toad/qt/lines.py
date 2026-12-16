@@ -490,15 +490,22 @@ class QtLineRenderer(LineBlockPainter[str]):
         )
         widget.hide()
 
+    def _chrome_palette(self) -> tuple[str, str, str, str, str, str, str, int]:
+        return (
+            self.theme(BackgroundColour),
+            self.theme(FloatToneColour),
+            self.theme(ForegroundColour),
+            self.theme(MutedColour),
+            self.theme(FloatHoverToneColour),
+            self.theme(RuleColour),
+            self.theme(AccentColour),
+            self.list_chrome.border_radius,
+        )
+
     def line_input_sheet(self, selector: str) -> str:
         """Unified QSS for themed single-line text inputs with readable placeholder ink
         and `AccentColour` focus ring."""
-        bg = self.theme(BackgroundColour)
-        fg = self.theme(ForegroundColour)
-        muted = self.theme(MutedColour)
-        rule = self.theme(RuleColour)
-        accent = self.theme(AccentColour)
-        radius = self.list_chrome.border_radius
+        bg, _, fg, muted, _, rule, accent, radius = self._chrome_palette()
         return (
             f"{selector} {{ background: {bg}; color: {fg}; placeholder-text-color: {muted};"
             f" border: 1px solid {rule}; border-radius: {radius}px; padding: 4px 8px; }}"
@@ -507,12 +514,7 @@ class QtLineRenderer(LineBlockPainter[str]):
 
     def button_sheet(self, *, padding: str = "3px 8px") -> str:
         """Unified QSS for themed `QPushButton` controls with hover, pressed, and disabled states."""
-        surface = self.theme(FloatToneColour)
-        fg = self.theme(ForegroundColour)
-        muted = self.theme(MutedColour)
-        hover = self.theme(FloatHoverToneColour)
-        rule = self.theme(RuleColour)
-        radius = self.list_chrome.border_radius
+        _, surface, fg, muted, hover, rule, _, radius = self._chrome_palette()
         return (
             f"QPushButton {{ background: {surface}; color: {fg}; border: 1px solid {rule};"
             f" border-radius: {radius}px; padding: {padding}; }}"
@@ -523,19 +525,15 @@ class QtLineRenderer(LineBlockPainter[str]):
     def item_list_sheet(self, selector: str, *, item_padding: str | None = None) -> str:
         """Unified QSS for themed item lists and trees driven by `ui.list_chrome`."""
         cfg = self.list_chrome
-        bg = self.theme(BackgroundColour)
-        fg = self.theme(ForegroundColour)
-        hover = self.theme(FloatHoverToneColour)
-        rule = self.theme(RuleColour)
+        bg, _, fg, _, hover, rule, accent, radius = self._chrome_palette()
         alpha = round(cfg.separator_opacity * 255 / 100)
         row_rule = self.theme_rgba(RuleColour, alpha)
-        accent = self.theme(AccentColour)
         pad = item_padding if item_padding is not None else f"{cfg.row_padding}px 8px"
         sep = f" border-bottom: 1px solid {row_rule};" if cfg.row_separators and alpha > 0 else ""
         rail = f" border-left: 2px solid {accent};" if cfg.selection_rail else ""
         return (
             f"{selector} {{ background: {bg}; color: {fg};"
-            f" border: 1px solid {rule}; border-radius: {cfg.border_radius}px; padding: 0; outline: 0; }}"
+            f" border: 1px solid {rule}; border-radius: {radius}px; padding: 0; outline: 0; }}"
             f"{selector}::item {{ padding: {pad};{sep} }}"
             f"{selector}::item:hover {{ background: {hover}; }}"
             f"{selector}::item:selected {{ background: {hover}; color: {fg};{rail} }}"
@@ -544,17 +542,12 @@ class QtLineRenderer(LineBlockPainter[str]):
     def table_sheet(self) -> str:
         """Unified QSS for `QTableWidget` and `QHeaderView` driven by `ui.list_chrome`."""
         cfg = self.list_chrome
-        bg = self.theme(BackgroundColour)
-        surface = self.theme(FloatToneColour)
-        fg = self.theme(ForegroundColour)
-        muted = self.theme(MutedColour)
-        hover = self.theme(FloatHoverToneColour)
-        rule = self.theme(RuleColour)
+        bg, surface, fg, muted, hover, rule, _, radius = self._chrome_palette()
         alpha = round(cfg.separator_opacity * 255 / 100)
         grid = self.theme_rgba(RuleColour, alpha) if cfg.row_separators and alpha > 0 else "transparent"
         return (
             f"QTableWidget {{ background: {surface}; color: {fg}; gridline-color: {grid};"
-            f" border: 1px solid {rule}; border-radius: {cfg.border_radius}px;"
+            f" border: 1px solid {rule}; border-radius: {radius}px;"
             f" selection-background-color: {hover}; selection-color: {fg}; }}"
             f"QHeaderView::section {{ background: {bg}; color: {muted}; border: none;"
             f" border-bottom: 1px solid {rule}; padding: {cfg.row_padding}px 6px; font-weight: bold; }}"
@@ -562,14 +555,7 @@ class QtLineRenderer(LineBlockPainter[str]):
 
     def tab_widget_sheet(self) -> str:
         """Unified QSS for `QTabWidget` panes and `QTabBar` tabs inside dialogs."""
-        bg = self.theme(BackgroundColour)
-        surface = self.theme(FloatToneColour)
-        fg = self.theme(ForegroundColour)
-        muted = self.theme(MutedColour)
-        hover = self.theme(FloatHoverToneColour)
-        rule = self.theme(RuleColour)
-        accent = self.theme(AccentColour)
-        radius = self.list_chrome.border_radius
+        bg, surface, fg, muted, hover, rule, accent, radius = self._chrome_palette()
         return (
             f"QTabWidget::pane {{ background: {surface}; border: 1px solid {rule};"
             f" border-radius: {radius}px; top: -1px; }}"

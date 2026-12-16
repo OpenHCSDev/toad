@@ -25,7 +25,6 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QPlainTextEdit,
-    QPushButton,
     QSplitter,
     QWidget,
 )
@@ -38,6 +37,7 @@ from ui_theme.scheme import (
 
 from toad.client.changes_panel import ChangesPanelView
 from toad.qt.metrics import UiGap
+from toad.qt.tap_flash import QtPushButton
 from toad.qt.placement import DeferredSidebarPanel
 from toad.thread_sidebar_declarations import ChangesSidebarPanel
 from toad.qt.qt_types import QtThreadSidebarPanelBody, hbox, populate_list_widget, vbox
@@ -98,16 +98,15 @@ class QtChangesPanel(ChangesPanelView, QtThreadSidebarPanelBody):
         outer.addWidget(self.header_label)
 
         scope_bar = hbox(spacing=UiGap.tight)
-        self.scope_buttons: dict[type[DiffScope], QPushButton] = {}
+        self.scope_buttons: dict[type[DiffScope], QtPushButton] = {}
         for scope in self.DIFF_SCOPES:
-            btn = QPushButton(scope.title, self)
+            btn = QtPushButton(scope.title, self)
             btn.setCheckable(True)
             btn.setChecked(scope is self.diff_scope)
             btn.clicked.connect(partial(self._pick_scope, scope))
             self.scope_buttons[scope] = btn
             scope_bar.addWidget(btn)
-        self.refresh_button = QPushButton("↻", self)
-        self.refresh_button.setToolTip("Refresh git status and diff")
+        self.refresh_button = QtPushButton("↻", self, tooltip="Refresh git status and diff")
         self.refresh_button.setFixedWidth(28)
         self.refresh_button.clicked.connect(self.refresh_changes)
         scope_bar.addStretch(1)
@@ -137,7 +136,7 @@ class QtChangesPanel(ChangesPanelView, QtThreadSidebarPanelBody):
         self.commit_input.setObjectName("toad-changes-commit")
         self.commit_input.setPlaceholderText("Commit message…")
         self.commit_input.returnPressed.connect(self.trigger_commit)
-        self.commit_button = QPushButton("Commit", self)
+        self.commit_button = QtPushButton("Commit", self)
         self.commit_button.clicked.connect(self.trigger_commit)
         commit_bar.addWidget(self.commit_input, 1)
         commit_bar.addWidget(self.commit_button)
@@ -171,10 +170,8 @@ class QtChangesPanel(ChangesPanelView, QtThreadSidebarPanelBody):
 
     def _action_button(
         self, bar, label: str, slot, *, tip: str = "", hidden: bool = False
-    ) -> QPushButton:
-        btn = QPushButton(label, self)
-        if tip:
-            btn.setToolTip(tip)
+    ) -> QtPushButton:
+        btn = QtPushButton(label, self, tooltip=tip)
         if hidden:
             btn.setVisible(False)
         btn.clicked.connect(slot)

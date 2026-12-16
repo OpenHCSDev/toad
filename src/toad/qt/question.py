@@ -90,8 +90,7 @@ class QtQuestion(ChoiceQuestion, QFrame, DismissibleContract):
         self._title.setText(ask.question)
         self._title.setVisible(bool(ask.question))
         for index, answer in enumerate(ask.options):
-            button = QtPushButton(answer.text)
-            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button = QtPushButton(answer.text, cursor=Qt.CursorShape.PointingHandCursor)
             button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             button.clicked.connect(lambda _checked=False, idx=index: self._pick(idx))
             self._buttons.append(button)

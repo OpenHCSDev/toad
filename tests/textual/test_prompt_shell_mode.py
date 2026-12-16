@@ -10,7 +10,7 @@ from support.agents import peer
 from toad.launch_binding import AgentAttached
 from toad.prompt_actions import CompleteAction
 from toad.widgets.prompt import Prompt, PromptTextArea
-from toad.widgets.shell_terminal import ShellTerminal
+from toad.widgets.conversation import ShellTerminal
 
 
 async def test_shell_mode_runs_one_command_then_returns_to_agent_input(workspace):

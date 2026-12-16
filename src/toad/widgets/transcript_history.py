@@ -2,23 +2,33 @@
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from bisect import bisect_right
 from collections import deque
 from collections.abc import Awaitable, Callable, Iterable, Iterator
 from contextvars import Context
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import cached_property, partial
-from itertools import chain
+from itertools import accumulate, chain
 from typing import Final
 from weakref import ref
 
+from agent_comms.nominal.fold import Absorbs, Accumulates, Fold
+from agent_comms.team.team_hud import TeamBoardCut
 from agent_comms.transcript.transcript_events import TranscriptEvent
 from agent_comms.transcript.transcript_wire import TranscriptPage
 from agent_comms.ui_model.message_category import (
     MessageCategory,
     all_categories,
 )
-from rich.style import Style as RichStyle
+from agent_comms.ui_model.surface_providers.run_output import RunOutputProvider
+from agent_comms.ui_model.surface_providers.team_board import TeamBoardProvider
+from agent_comms.ui_model.team_board_surface import TeamBoardCutSurface
+from live_surfaces.subscriptions import SurfaceReaderScope
+from live_surfaces.surface import TextSurface
+from metaclass_registry.mro_dispatch import handles
+from rich.segment import Segment
+from rich.style import Style, Style as RichStyle
 from textual import on
 from textual._compositor import IntrinsicSubtreeGeometry
 from textual._measurement import INDEPENDENT_HEIGHT, height_dependency
@@ -38,19 +48,25 @@ from toad.client.fragment_parts import FragmentKey, Shown
 from toad.client.history_coverage import ReportsCoveredPages
 from toad.client.committed_history import CommittedHistoryBase
 from toad.client.history_pager import ConversationPager, HistoryPager, NativePager
-from toad.client.page_projection import (
-    ProjectedTranscriptSource,
-    RangeCategoryProjection,
+from toad.client.message_surfaces import (
+    MessageRunOutputReader,
+    MessageSurfaceReader,
+    MessageTeamBoardReader,
 )
 from toad.client.prepared_page import (
+    HeldProjection,
     PageFragmentRange,
     PreparedTranscriptPage,
     UnreadTranscriptPage,
 )
 from toad.client.presentation_budget import PresentationBudget
+from toad.client.view_settings import ViewSettingsOwner
+from toad.core.projection import MroProjection
+from toad.message_rows import RecordedMessageClock
 from toad.native_style import SecondaryText
 from toad.no_worker import NoWorker
 from toad.session_scope import SessionScope
+from toad.settings_scope import SettingsReader
 from toad.transcript_filter import Filtered, FilterState, ProjectionOwner, SeekingFilter
 from toad.transcript_preparation import SavedTranscript
 from toad.client.prepared_pages import (
@@ -79,34 +95,28 @@ from toad.widgets.linked_rows import (
     selection_painted,
 )
 from toad.client.history_notifications import HistoryNotifications, SourceNotifications
-from toad.client.history_preparation import NEWER_END, OLDER_END, HistorySourceSnapshot
-from toad.widgets.presentation_window import PointerRows, Unplaced, arranged
+from toad.client.history_preparation import (
+    NEWER_END,
+    OLDER_END,
+    HistorySourceSnapshot,
+    PageRequest,
+)
+from toad.widgets.presentation_window import UNPLACED, PointerRows, Unplaced, arranged
 from toad.widgets.rich_line_renderer import (
     BlockSpan,
     Lines,
+    PreparedLines,
+    Row,
 )
 from toad.widgets.selection import ClickableMutedStatic, HoverSelection
 from toad.widgets.transcript_fragments import (
     TEXTUAL_FRAGMENT_CLASSES,
     TranscriptFragment,
 )
-from toad.widgets.fragment_states import (
-    NOT_LAID_OUT,
-    UNDRAWN,
-    DrawnFragment,
-    FragmentSpan,
-    LaidOut,
-    MeasureAgain,
-    RepaintRows,
-    RowChange,
-    TranscriptLaidOutRow,
-    UndrawnFragment,
-)
 from toad.client.fragments import HistoryFragment
-from toad.client.subscribers import CoreObserverDispatch
+from toad.client.subscribers import CallbackSubscription, CoreObserverDispatch
 from toad.client.view_layout import SurfaceViewFollower
 from toad.core_event_carrier import CoreEventMessage, CoreEventReceiver
-from toad.widgets.message_surfaces import SurfaceRowsHost, TuiSurfaceRows
 from toad.link_opening import TogglesFragmentShown
 from toad.widgets.transcript_lines import (
     BlockLines,
@@ -115,6 +125,471 @@ from toad.widgets.transcript_lines import (
     RowAcquisition,
     TranscriptLinesBatchRenderTask,
 )
+from toad.work_preparation import (
+    PreparationRuntime,
+    PreparationStorage,
+    PreparationWork,
+    PreparedResult,
+    UniqueRevision,
+    WorkKey,
+    WorkLane,
+)
+
+
+class SurfaceRowsHost(SettingsReader):
+    """The native page supplies its configuration, publication pump and row updates."""
+
+    is_attached: bool
+    is_leaving: bool
+
+    def schedule_surface_publication(self, receiver: CoreObserverDispatch,
+                                     publication: CoreEventMessage) -> bool:
+        raise NotImplementedError
+
+    def surface_rows_changed(self, binding: TuiSurfaceRows, block: int) -> None:
+        raise NotImplementedError
+
+
+class TuiSurfaceObject(MessageSurfaceReader):
+    """One non-widget reader; only its bounded visible rows become new snapshots."""
+
+    def __init__(self, binding: TuiSurfaceRows, surface: TextSurface, block: int,
+                 *, scope: ViewSettingsOwner) -> None:
+        self.binding, self.surface, self.block = binding, surface, block
+        self._row_cache: dict[tuple, Row] = {}
+        super().__init__(scope=scope)
+
+    @property
+    def is_attached(self) -> bool:
+        return self.binding.host.is_attached
+
+    @property
+    def is_leaving(self) -> bool:
+        return self.binding.host.is_leaving
+
+    def repaint_all(self) -> None:
+        self.binding.host.surface_rows_changed(self.binding, self.block)
+
+    def repaint_rows(self, start: int, stop: int) -> None:
+        if start < self.first_row + self.visible_rows and stop > self.first_row:
+            self.repaint_all()
+
+    def snapshot(self) -> PreparedLines:
+        width, console = self.binding.source.width, self.binding.source.renderer.console
+        rows, cache = [], {}
+        for index in range(self.first_row, self.first_row + self.visible_rows):
+            row = self.surface.row(index)
+            key = (index, row.line_number, row.line_updates, row.fold_updates,
+                   row.offset, row.cursor_column, row.padding_style, width)
+            held = self._row_cache.get(key)
+            if held is None:
+                held = tuple(Segment.adjust_line_length(
+                    list(row.content.render(console)), width, style=row.padding_style, pad=True,
+                ))
+                if row.cursor_column is not None and 0 <= row.cursor_column < width:
+                    before, cursor, after = Segment.divide(
+                        held, (row.cursor_column, row.cursor_column + 1, width),
+                    )
+                    held = (*before, *Segment.apply_style(cursor, Style(reverse=True)), *after)
+            cache[key] = held
+            rows.append(held)
+        self._row_cache = cache
+        return PreparedLines(width, tuple(rows))
+
+    def retire(self) -> None:
+        self._row_cache.clear()
+
+
+class TuiRunOutputObject(MessageRunOutputReader, TuiSurfaceObject):
+    """The shared output reader painted by a page instead of a document."""
+
+
+class TuiTeamBoardObject(
+    MessageTeamBoardReader,
+    TuiSurfaceObject,
+):
+    """The shared board reader delivered through the owning native page."""
+
+    binding: TuiSurfaceRows
+
+    def post_core_event(self, event, subscription) -> bool:
+        return self.binding.host.schedule_surface_publication(
+            self, CoreEventMessage(event, subscription),
+        )
+
+    def post_core_callback(self, event, subscription: CallbackSubscription) -> bool:
+        return self.binding.host.schedule_surface_publication(
+            self, CoreEventMessage(event, subscription, subscription.consume),
+        )
+
+
+class BoundMessageRows(BlockLines):
+    """The page replaces equal-height child snapshots without rebuilding static strips."""
+
+    prepared_blocks: list[PreparedLines]
+
+    def __init__(self, binding: TuiSurfaceRows) -> None:
+        source = binding.source
+        super().__init__(source.width, source.preparation, source.renderer)
+        self.binding = binding
+        self.prepared_blocks = list(source.prepared_blocks)
+        for block in binding.readers:
+            self.prepared_blocks[block] = binding.snapshot(block)
+
+    @property
+    def content_width(self) -> int:
+        return max(self.width, self.binding.source.content_width)
+
+    def update_surface_block(self, binding: TuiSurfaceRows, block: int) -> bool:
+        """Different geometry waits for layout; equal geometry repaints its existing box."""
+        if binding is not self.binding:
+            return False
+        snapshot = self.binding.snapshot(block)
+        if snapshot.height != self.prepared_blocks[block].height:
+            return False
+        self.prepared_blocks[block] = snapshot
+        return True
+
+
+class TuiSurfaceRows(SurfaceReaderScope[TuiSurfaceObject], MroProjection[TuiSurfaceObject]):
+    """A measured message owns its readers; the fragment retains only immutable source."""
+
+    def __init__(self, host: SurfaceRowsHost, key: FragmentKey, source: BlockLines) -> None:
+        self.host, self.key, self.source = host, key, source
+        self.readers = {
+            index: tuple(self.project_value(provider, index) for provider in providers)
+            for index, providers in source.preparation.surface_slots
+        }
+
+    @handles(RunOutputProvider)
+    def run_output(self, provider: RunOutputProvider, block: int) -> TuiSurfaceObject:
+        scope = self.host.configuration_scope
+        surface = provider.open(scope.app.project_dir, width=self.source.width,
+                                padding_style=Style.null())
+        return TuiRunOutputObject(self, surface, block, scope=scope, provider=provider)
+
+    @handles(TeamBoardProvider)
+    def team_board(self, provider: TeamBoardProvider, block: int) -> TuiSurfaceObject:
+        surface = TeamBoardCutSurface(TeamBoardCut(), width=self.source.width,
+                                      padding_style=Style.null())
+        reader = TuiTeamBoardObject(self, surface, block, scope=self.host.configuration_scope,
+                                   provider=provider)
+        surface.subscribe(reader)
+        self.track_surface_reader(surface, reader)
+        return reader
+
+    def snapshot(self, block: int) -> PreparedLines:
+        return PreparedLines(
+            self.source.width,
+            tuple(row for reader in self.readers[block] for row in reader.snapshot()),
+        )
+
+    def matches(self, source: BlockLines) -> bool:
+        return (self.source.width == source.width
+                and self.source.preparation.surface_slots == source.preparation.surface_slots)
+
+    def wrap(self, source: BlockLines) -> BoundMessageRows:
+        self.source = source
+        return BoundMessageRows(self)
+
+    def close(self) -> None:
+        for readers in self.readers.values():
+            for reader in readers:
+                reader.retire()
+        self.release_surface_readers()
+        self.readers.clear()
+
+    def scroll(self, block: int, delta: float) -> bool:
+        return any(reader.scroll_rows(delta) for reader in self.readers.get(block, ()))
+
+
+class TranscriptLaidOutRow(ABC):
+    """Contract base for a laid-out transcript history row."""
+
+    __slots__ = ()
+    slot: int
+
+
+@dataclass(frozen=True)
+class FragmentSpan(BlockSpan, FragmentLocation):
+    """A block span placed in its page, carrying the message it belongs to."""
+
+    fragment: TranscriptFragment = field(kw_only=True)
+    page: object = field(kw_only=True)
+
+    @classmethod
+    def in_page(cls, page, fragment: TranscriptFragment,
+                first: int, span: BlockSpan) -> FragmentSpan:
+        return cls(index=span.index, first=first + span.first, height=span.height,
+                   drawn=span.drawn, fragment=fragment, page=page)
+
+    def tooltip(self) -> str | None:
+        return RecordedMessageClock(self.fragment.timestamp).display()[1]
+
+    def selected_by(self, cursor: FragmentBlockCursor) -> bool:
+        cursor.fragment = self.fragment
+        return True
+
+    def bodies(self) -> tuple[Widget, ...]:
+        return (self.page,)
+
+    def laid_out(self, window: HistoryWindow) -> bool:
+        return self.page.rows_measured and any(window.placements(self.bodies()))
+
+    def destination(self, window: HistoryWindow, fraction: float, captured_height: int = 0) -> float:
+        # A hidden child lands on the next drawn sibling, otherwise the previous.
+        return window.row_of(self.page) + self.first + (fraction * self.height if self.drawn else 0)
+
+
+class RowChange(Fold):
+    """What new lines ask of the page that draws them: repaint rows in their measured box, or
+    measure the page again. A page folds the changes of every fragment that changed."""
+
+    @abstractmethod
+    def apply(self, page) -> None: ...
+
+
+@dataclass(frozen=True)
+class RepaintRows(Accumulates, RowChange):
+    rows: tuple[tuple[TranscriptLaidOutRow, BlockLines], ...] = ()
+
+    def including(self, repaint: RepaintRows) -> RepaintRows:
+        return RepaintRows(self.rows + repaint.rows)
+
+    def apply(self, page) -> None:
+        for row, lines in self.rows:
+            page.repaint_row(row.slot, lines)
+
+
+class MeasureAgain(Absorbs, RowChange):
+    """One fragment whose rows cannot keep their box sends the whole page to layout."""
+
+    def apply(self, page) -> None:
+        page.range_changed()
+
+
+class UndrawnFragment:
+    """No loaded page draws this fragment: it has no rows and the screen shows none."""
+
+    rows = range(0)
+
+    def first_drawn(self, rest: UndrawnFragment) -> UndrawnFragment:
+        """Return the first drawn placement between this placement and ``rest``."""
+        return rest
+
+    def has_drawn_rows(self) -> bool:
+        return False
+
+    def reveal_head(self, window: HistoryWindow, head_key: object) -> bool:
+        """Glide the head row into view when already drawn; an undrawn fragment has no row."""
+        return False
+
+    @property
+    def placement(self) -> Unplaced:
+        """Where the screen shows the page drawing the fragment."""
+        return UNPLACED
+
+    def shown(self) -> Unplaced:
+        return self.placement.shown_rows(self.rows)
+
+    def head_on_screen(self, window: HistoryWindow) -> bool:
+        """Whether the fragment's first row is drawn at or below the viewport's top."""
+        return self.placement.shows_from(self.rows.start, window.scrollable_content_region.y)
+
+    def head_hidden(self, window: HistoryWindow, height: int) -> bool:
+        """Whether a message of this height starting here needs its head placed."""
+        return self.placement.head_hidden(self.rows.start, window, height)
+
+    def show(self, history) -> None:
+        """Scroll just far enough that the fragment's rows are on screen; an undrawn one has none."""
+
+
+UNDRAWN = UndrawnFragment()
+
+
+@dataclass(frozen=True)
+class DrawnFragment(UndrawnFragment):
+    """The page that draws a fragment and its rows there."""
+
+    page: object
+    rows: range
+
+    def first_drawn(self, rest: UndrawnFragment) -> UndrawnFragment:
+        return self
+
+    def has_drawn_rows(self) -> bool:
+        return True
+
+    def reveal_head(self, window: HistoryWindow, head_key: object) -> bool:
+        return window.animation_clock.enabled and self.page.fragment_row(head_key, 0).reveal_above(window)
+
+    @property
+    def placement(self) -> Unplaced:
+        return self.page.placement
+
+    def show(self, history) -> None:
+        """Layout places only the pages near the screen. Pages follow one another
+        without a gap, so the first placed page gives the window rows of every other."""
+        pages = history.pages
+        starts = dict(zip(pages, accumulate((p.line_count for p in pages), initial=0)))
+        for placed_page, placed in history.window.placements(pages):
+            shift = starts[self.page] + placed - starts[placed_page]
+            history.window.show_rows(range(self.rows.start + shift, self.rows.stop + shift))
+            return
+
+
+class LaidOut(ABC):
+    """A fragment's rows in its page's measured layout, or their absence."""
+
+    def measured_again(self) -> RowChange:
+        return MeasureAgain()
+
+    @abstractmethod
+    def replaced_by(self, lines: BlockLines) -> RowChange: ...
+
+    @abstractmethod
+    def placement(self, page) -> UndrawnFragment: ...
+
+    @abstractmethod
+    def placed(self, candidate: TranscriptFragment, key: FragmentKey, block: int) -> FragmentLocation: ...
+
+
+class NotLaidOut(LaidOut):
+    """A fragment the last layout drew no rows for."""
+
+    def replaced_by(self, lines: BlockLines) -> RowChange:
+        return self.measured_again()
+
+    def placement(self, page) -> UndrawnFragment:
+        return UNDRAWN
+
+    def placed(self, candidate: TranscriptFragment, key: FragmentKey, block: int) -> FragmentLocation:
+        return UnloadedFragment()
+
+
+NOT_LAID_OUT = NotLaidOut()
+
+
+@dataclass(frozen=True)
+class FilteredTranscriptBatch:
+    prepared: PreparedTranscriptPage
+    stop: int
+
+
+@dataclass(frozen=True)
+class TranscriptFilterWork(PreparationStorage[FilteredTranscriptBatch], PreparationWork[FilteredTranscriptBatch]):
+    """Select the next bounded presentation batch off-loop from source data."""
+
+    lane = WorkLane.MODEL
+
+    page: PreparedTranscriptPage
+    fragments: tuple[HistoryFragment, ...]
+    selected: frozenset[type[MessageCategory]]
+    stop: int
+    limit: int
+
+    async def identity(self, runtime: PreparationRuntime) -> WorkKey:
+        # This is a cursor operation, not a kept copy of the source history.
+        return WorkKey(type(self), UniqueRevision())
+
+    async def execute(
+        self, runtime: PreparationRuntime, key: WorkKey,
+    ) -> PreparedResult[FilteredTranscriptBatch]:
+        return await runtime.run_thread(lambda: self.finish_result(key, self.prepare()))
+
+    def result_size(self, result: FilteredTranscriptBatch) -> int:
+        return 64 + result.prepared.retained_bytes
+
+    def prepare(self) -> FilteredTranscriptBatch:
+        matches = []
+        stop = self.stop
+        if not self.selected:
+            return FilteredTranscriptBatch(self.page.project(()), 0)
+        while stop and len(matches) < self.limit:
+            stop -= 1
+            fragment = self.fragments[stop]
+            if fragment.shown_in(self.selected):
+                matches.append(fragment)
+        return FilteredTranscriptBatch(self.page.project(tuple(reversed(matches))), stop)
+
+
+@dataclass(frozen=True)
+class RangeCategoryProjection:
+    selected: frozenset[type[MessageCategory]]
+    boundary: PageFragmentRange
+
+    def fragments_for(self, page: PreparedTranscriptPage):
+        if self.boundary.page() is page:
+            return self.boundary.members
+        return page.fragments
+
+    async def project(self, page: PreparedTranscriptPage, runtime: PreparationRuntime) -> PreparedTranscriptPage:
+        # Filter one source page on the model lane. The same bounded pager
+        # used for unfiltered history decides which widgets to show.
+        fragments = self.fragments_for(page)
+        matches = await runtime.submit(TranscriptFilterWork(
+            page, fragments, self.selected, len(fragments), len(fragments),
+        ))
+        return matches.prepared
+
+
+class ProjectedTranscriptSource(PreparedPageSource, HeldProjection):
+    """A projected prefix with a fixed boundary and ordinary bidirectional reads.
+
+    The boundary is the unread prefix of one main page. Earlier reads
+    stop at its native before cursor; reaching that cursor forwards returns the
+    kept boundary rather than overlapping the main mounted tail.
+    Only the boundary and the caller's bounded pages remain strongly kept.
+    """
+
+    def measure_projection(self) -> None:
+        self.measure_held(self.held_pages, self.projection_source)
+
+    def __init__(
+        self, boundary: PreparedTranscriptPage, source: PreparedPageSource,
+        projection: RangeCategoryProjection,
+    ) -> None:
+        super().__init__()
+        self.runtime, self.projection = source.runtime, projection
+        self.through = boundary.page.after
+        self._raw = source.prefix(boundary.page.before)
+        self.scope = self._raw.scope
+        self._boundary = boundary
+        self._projected_boundary: PreparedTranscriptPage | None = None
+
+    async def boundary(self) -> PreparedTranscriptPage:
+        if self._projected_boundary is None:
+            projected = await self.projection.project(self._boundary, self.runtime)
+            self._projected_boundary = replace(projected, page=replace(
+                projected.page, has_newer=False,
+                has_older=self._raw.has_older(projected.page),
+            ))
+        return self._projected_boundary
+
+    def prefix(self, through) -> PreparedPageSource:
+        return self._raw.prefix(through)
+
+    def _at_boundary(self, request: PageRequest) -> bool:
+        boundary = request.end.edge((self.through, self._boundary.page.before))
+        return self._raw.edge_reached(request, boundary)
+
+    async def _get(self, request: PageRequest) -> PreparedTranscriptPage:
+        if self._at_boundary(request):
+            return await self.boundary()
+        initial = await self._raw.get(request)
+        prepared = await self.projection.project(initial, self.runtime)
+        return await request.end.project(self, initial, prepared)
+
+    async def _prepare(self, request: PageRequest) -> None:
+        if self._at_boundary(request):
+            await self.boundary()
+        else:
+            await self._raw.prepare(request)
+
+    def _close_reader(self) -> None:
+        self._raw.close()
+        self._raw = ClosedHistory(self.through, self.runtime)
+        self._projected_boundary = None
 
 
 class TranscriptSourcePreparation(HistoryPager, CoreEventReceiver):

@@ -205,14 +205,6 @@ class QtNameWaveDelegate(QtWaveBandCache, MultilinePreviewItemDelegate):
         self._chrome_images.clear()
         super().forget_rows(*_changed)
 
-    def _rows_forgotten(self, rows) -> None:
-        for row in rows:
-            rid = id(row)
-            bucket = self._row_images.get(rid)
-            if bucket is not None and bucket[0] is row:
-                self._row_image_count -= len(bucket[1])
-                self._row_images.pop(rid, None)
-
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
         row = self._rows.get((index.row(), index.column(), index.internalId()))
         if row is None:

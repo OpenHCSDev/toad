@@ -8,7 +8,7 @@ from toad.key_modes import VimInsert
 from textual.command import CommandPalette
 from textual.widgets import Input, OptionList
 from toad.widgets.comms_menu import ContextMenu
-from toad.application_actions import VimSidebarAction
+from toad.app import VimSidebarAction
 from toad.client.application_actions import (
     CycleTabAction, MoveTabAction, VisitedBackAction, VisitedForwardAction, VisitedTabAction,
 )

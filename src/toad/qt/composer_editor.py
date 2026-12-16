@@ -33,6 +33,7 @@ from PySide6.QtGui import (
     QTextLayout,
     QTransform,
 )
+from toad.client.host import Severity
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -607,7 +608,7 @@ class ComposerEditor(QPlainTextEdit, NeovimEditorSurface, QtFocusHintSource):
     def neovim_refresh_bindings(self) -> None:
         self.composer.refresh_editing_mode()
 
-    def neovim_notify(self, message: str, *, title: str, severity: str, timeout: float | None = None) -> None:
+    def neovim_notify(self, message: str, *, title: str, severity: Severity, timeout: float | None = None) -> None:
         self.composer.app.notify(message, title=title, severity=severity)
 
     def leave_modal_editor(self) -> None:

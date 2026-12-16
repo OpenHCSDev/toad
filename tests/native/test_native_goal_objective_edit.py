@@ -21,7 +21,7 @@ from toad.goal_interactions.controls import (
     HistoryInteraction,
 )
 from toad.screens.goal_details import GoalDetails
-from toad.screens.goal_edit import GoalEdit, GoalEditProgress, GoalSave
+from toad.widgets.conversation import GoalEdit, GoalEditProgress, GoalSave
 
 OBJECTIVE = "Work on draft PR #17 and report remaining gaps. " + "Detailed acceptance criteria. " * 30
 

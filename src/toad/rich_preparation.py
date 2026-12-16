@@ -6,6 +6,7 @@ import copyreg
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
+from functools import singledispatch
 from io import StringIO
 from typing import Literal
 
@@ -281,26 +282,39 @@ class RichPresentation:
         return renderable
 
 
+@singledispatch
+def _normalize_renderable(renderable: object, _presentation: RichPresentation) -> object:
+    return renderable
+
+
+@_normalize_renderable.register(Content)
+def _normalize_content(renderable: Content, presentation: RichPresentation) -> Text:
+    # Capture only the source's declared style inputs on the native side;
+    # span merging, link metadata and full text conversion stay here.
+    styles = dict(presentation.styles)
+    text = Text(justify=presentation.justify)
+    for part, style in renderable.render(end="", parse_style=styles.__getitem__):
+        text.append(part, style.rich_style)
+    return text
+
+
+@_normalize_renderable.register(str)
+def _normalize_str(renderable: str, presentation: RichPresentation) -> Text:
+    return Text.from_markup(renderable, justify=presentation.justify)
+
+
+@_normalize_renderable.register(Text)
+def _normalize_text(renderable: Text, presentation: RichPresentation) -> Text:
+    return presentation.apply_justify(renderable)
+
+
 def prepare_rich(source: RichSource, presentation: RichPresentation) -> PreparedRichContent:
     """Measure/highlight/wrap/segment with native Rich entirely in a worker."""
     options = presentation.options
     console = Console(file=StringIO(), width=options.max_width, height=options.max_height,
                       force_terminal=options.is_terminal, legacy_windows=options.legacy_windows,
                       color_system=presentation.color_system, highlight=False)
-    renderable = source.materialize(presentation)
-    if isinstance(renderable, Content):
-        # Capture only the source's declared style inputs on the native side;
-        # span merging, link metadata and full text conversion stay here.
-        styles = dict(presentation.styles)
-        text = Text(justify=presentation.justify)
-        for part, style in renderable.render(end="", parse_style=styles.__getitem__):
-            text.append(part, style.rich_style)
-        renderable = text
-    elif isinstance(renderable, str):
-        renderable = Text.from_markup(renderable, justify=presentation.justify)
-    else:
-        if isinstance(renderable, Text):
-            renderable = presentation.apply_justify(renderable)
+    renderable = _normalize_renderable(source.materialize(presentation), presentation)
     width = max(1, measure(console, renderable, options.max_width,
                            container_width=options.max_width) if presentation.auto_width else options.max_width)
     segments = console.render(

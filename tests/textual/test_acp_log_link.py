@@ -8,7 +8,7 @@ from textual.widgets import TextArea
 
 from support.agents import peer
 from toad.project_link import AcpLogLink
-from toad.widgets.acp_log import AcpLogPreview
+from toad.app import AcpLogPreview
 from toad.widgets.agent_response import AgentResponse
 
 LINK = AcpLogLink.label

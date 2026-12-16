@@ -2,20 +2,24 @@ from __future__ import annotations
 
 import asyncio
 import shlex
-from abc import abstractmethod
+import re
+from abc import ABC, abstractmethod
 from dataclasses import dataclass, replace
 from pathlib import Path
 from types import FunctionType
 from agent_comms.projects.checkouts import Checkout
-from typing import ClassVar, Self
+from typing import ClassVar, Iterable, Self, Sequence
 
 
 from metaclass_registry.declared_family import DeclaredFamily
-from rich.text import Text as RichText
-from textual import containers, events, getters, on, work
+from pygments.token import Token
+from rich.text import Text, Text as RichText
+from textual import containers, events, getters, on, widgets, work
 from textual._activation import PrimaryActivation
+from textual.highlight import HighlightTheme, TokenType, highlight
 from textual.layout import ArrangeResult, WidgetPlacement
 from textual.layouts.horizontal import HorizontalLayout
+from textual.message import Message
 from textual.view import (
     AUTO,
     FocusWithinView,
@@ -33,6 +37,7 @@ from toad.native_style import (
 from toad.key_modes import ModalKeyMode
 from toad.screens.modal import CenteredDismissibleScreen, ModalFrame
 from toad.settings_scope import SettingsReader
+from toad.slash_command_results import SlashCommandResults
 from toad.visuals.columns import Columns
 from toad.widget_actions import Activates
 from toad.widget_contracts import TakesInputContract
@@ -106,21 +111,137 @@ from toad.widget_actions import (
     LocalMethodKeys,
     NativeMethodKeys,
 )
-from toad.widgets.highlighted_textarea import HighlightedTextArea, MarkdownHighlight, ShellHighlight
 from toad.widgets.inline_message import span_content
 from toad.widgets.model_switcher import ModelSwitcher
 from toad.widgets.path_search import PathSearch
-from toad.widgets.prompt_popup import CompletionPopup, PromptHost, PromptPopup
+from toad.widgets.prompt_popup import (
+    CompletionInput,
+    CompletionOptionList,
+    CompletionPopup,
+    PromptHost,
+    PromptPopup,
+    SubmitCompletionPopup,
+)
 from toad.answer import Ask
 from toad.widgets.interactive_dialog import PromptDialog
 from toad.widgets.question import PromptQuestion, Question
 from toad.widgets.selection import ChangingText, PointerSecondaryLabel
-from toad.widgets.slash_complete import SlashComplete
 from textual.events import Resize
 from textual.geometry import Size
 from toad.client.condensed_path import condense_path
 from toad.client.condensed_path import home_relative
 import os.path
+
+
+class SlashCompleteInput(CompletionInput):
+    BINDING_GROUP_TITLE = "Fuzzy search slash commands"
+    HELP = """\
+## Slash command fuzzy search
+
+Search for slash commands by typing a few characters from the command.
+
+- **cursor keys** Navigate list
+- **enter** Add command to prompt
+- **escape** Dismiss fuzzy search
+"""
+
+
+class SlashComplete(SubmitCompletionPopup):
+    """A widget to auto-complete slash commands."""
+
+    input = getters.query_one(widgets.Input)
+    option_list = getters.query_one(widgets.OptionList)
+
+    slash_commands: var[list[SlashCommand]] = var(list)
+
+    @dataclass
+    class Completed(Message):
+        command: str
+
+    def __init__(
+        self,
+        slash_commands: Iterable[SlashCommand] | None = None,
+    ) -> None:
+        super().__init__()
+        self.slash_commands = list(slash_commands) if slash_commands else []
+
+
+        self.results = SlashCommandResults(case_sensitive=False)
+
+    @classmethod
+    def for_prompt(cls, prompt: PromptHost) -> Self | None:
+        return cls().data_bind(slash_commands=type(prompt).slash_commands)
+
+    def cursor_changed(self, movement) -> None:
+        if movement.entered_slash:
+            if self.prompt.prompt_text_area.document.get_line(0).startswith("/"):
+                self.focus()
+
+    @on(Completed)
+    def insert_command(self, event: Completed) -> None:
+        event.stop()
+        area = self.prompt.prompt_text_area
+        area.clear()
+        area.insert(f"{event.command} ")
+        self.dismiss_control()
+
+    def compose_content(self) -> ComposeResult:
+        yield SlashCompleteInput(compact=True, placeholder="fuzzy search")
+        yield CompletionOptionList()
+
+    def focus_content(self, scroll_visible: bool) -> None:
+        self.refresh_commands()
+        self.filter_slash_commands("")
+        self.input.focus(scroll_visible)
+
+    def refresh_commands(self) -> None:
+        """Only an open completion view borrows current applicability."""
+        if self.is_open:
+            self.prompt.conversation.update_slash_commands()
+
+    @on(widgets.Input.Changed)
+    def on_input_changed(self, event: widgets.Input.Changed) -> None:
+        event.stop()
+        self.filter_slash_commands(event.value)
+
+    async def watch_slash_commands(self, slash_commands: list[SlashCommand]) -> None:
+        # Opening filters the current commands; a closed popup has no list.
+        if self.is_open:
+            self.filter_slash_commands(self.input.value)
+
+    def filter_slash_commands(self, prompt: str) -> None:
+        """Filter slash commands by the given prompt.
+
+        Args:
+            prompt: Text prompt.
+        """
+        if not self.is_open:
+            return
+        self.option_list.set_options(self.options(prompt))
+        if self.display:
+            self.option_list.highlighted = 0
+        else:
+            with self.option_list.prevent(widgets.OptionList.OptionHighlighted):
+                self.option_list.highlighted = 0
+
+    def options(self, text: str) -> list[Option]:
+        """The ranked commands as rows: the name, its matched letters underlined, and its help."""
+        colours, columns = self.app.colours, Columns("auto", "flex")
+        rows = []
+        for match in self.results.ranked(text, self.slash_commands):
+            command = match.command
+            name = span_content((command.name_span,), colours).add_spans(
+                Span(index + 1, index + 2, "underline not dim") for index in match.offsets
+            )
+            rows.append(Option(columns.add_row(name, span_content((command.help_span,), colours)), id=command.command))
+        return rows
+
+    def submit(self) -> None:
+        option_list = self.option_list
+        if (option := option_list.highlighted_option) is not None:
+            with self.input.prevent(widgets.Input.Changed):
+                self.input.clear()
+            self.post_message(self.Completed(option.id or ""))
 
 
 class CommandText(DeclaredFamily, affix="Text"):
@@ -214,6 +335,179 @@ from textual.reactive import reactive
 
 from formbridge.key_declarations import TextEntryMode
 from weakref import ref
+
+
+RE_MATCH_FILE_PROMPT = re.compile(r"(@\S+)|@\"(.*)\"")
+
+
+class TextualHighlightTheme(HighlightTheme):
+    """Contains the style definition for user with the highlight method."""
+
+    STYLES: dict[TokenType, str] = {
+        Token.Comment: "$text 60%",
+        Token.Error: "$text-error on $error-muted",
+        Token.Generic.Strong: "bold",
+        Token.Generic.Emph: "italic",
+        Token.Generic.Error: "$text-error on $error-muted",
+        Token.Generic.Heading: "$text-primary underline",
+        Token.Generic.Subheading: "$text-primary",
+        Token.Keyword: "$text-accent",
+        Token.Keyword.Constant: "bold $text-success 80%",
+        Token.Keyword.Namespace: "$text-error",
+        Token.Keyword.Type: "bold",
+        Token.Literal.Number: "$text-warning",
+        Token.Literal.String.Backtick: "$text 60%",
+        Token.Literal.String: "$text-success 90%",
+        Token.Literal.String.Doc: "$text-success 80% italic",
+        Token.Literal.String.Double: "$text-success 90%",
+        Token.Name: "$text-primary",
+        Token.Name.Attribute: "$text-warning",
+        Token.Name.Builtin: "$text-accent",
+        Token.Name.Builtin.Pseudo: "italic",
+        Token.Name.Class: "$text-warning bold",
+        Token.Name.Constant: "$text-error",
+        Token.Name.Decorator: "$text-primary bold",
+        Token.Name.Entity: "$text",
+        Token.Name.Function: "$text-warning underline",
+        Token.Name.Function.Magic: "$text-warning underline",
+        Token.Name.Tag: "$text-primary bold",
+        Token.Name.Variable: "$text-secondary",
+        Token.Number: "$text-warning",
+        Token.Operator: "bold",
+        Token.Operator.Word: "bold $text-error",
+        Token.String: "$text-success",
+        Token.Whitespace: "",
+    }
+
+
+class HighlightLanguage(ABC):
+    """Syntax-highlighting mode for `HighlightedTextArea`."""
+
+    @classmethod
+    @abstractmethod
+    def highlight_lines(cls, area: HighlightedTextArea, text: str) -> list[Content]: ...
+
+
+class MarkdownHighlight(HighlightLanguage):
+    """Highlight prompt text as Markdown with `@file` references."""
+
+    @classmethod
+    def highlight_lines(cls, area: HighlightedTextArea, text: str) -> list[Content]:
+        return area.highlight_markdown(text).split("\n", allow_blank=True)[:-1]
+
+
+class ShellHighlight(HighlightLanguage):
+    """Highlight prompt text as a shell command."""
+
+    @classmethod
+    def highlight_lines(cls, area: HighlightedTextArea, text: str) -> list[Content]:
+        return area.highlight_shell(text).split("\n", allow_blank=True)
+
+
+class HighlightedTextArea(TextArea):
+    highlight_language: reactive[type[HighlightLanguage]] = reactive(lambda: MarkdownHighlight)
+
+    def __init__(
+        self,
+        text: str = "",
+        *,
+        disabled: bool = False,
+        placeholder: str | Content = "",
+    ):
+        self._text_cache: dict[int, Text] = {}
+        self._highlight_lines: list[Content] | None = None
+        super().__init__(
+            text,
+            disabled=disabled,
+            highlight_cursor_line=False,
+            placeholder=placeholder,
+        )
+        self.compact = True
+
+    def _clear_caches(self) -> None:
+        self._highlight_lines = None
+        self._text_cache.clear()
+
+    def watch_highlight_language(self) -> None:
+        self._clear_caches()
+
+    def notify_style_update(self) -> None:
+        # Highlighted content resolves its styles when rendered: only the
+        # rendered lines depend on CSS, not the (costly) highlighting.
+        self._text_cache.clear()
+        return super().notify_style_update()
+
+    @property
+    def highlight_lines(self) -> Sequence[Content]:
+        if self._highlight_lines is None:
+            text = self.text
+            if text.startswith("/") and "\n" not in text:
+                content = self.highlight_slash_command(text)
+                self._highlight_lines = [content]
+                return self._highlight_lines
+
+            self._highlight_lines = self.highlight_language.highlight_lines(self, text)
+        return self._highlight_lines
+
+    def highlight_slash_command(self, text: str) -> Content:
+        return Content.styled(text, "$text-success")
+
+    def highlight_markdown(self, text: str) -> Content:
+        """Highlight markdown content.
+
+        Args:
+            text: Text containing Markdown.
+
+        Returns:
+            Highlighted content.
+        """
+        content = highlight(
+            text + "\n```",
+            language="markdown",
+            theme=TextualHighlightTheme,
+        )
+        content = content.highlight_regex(RE_MATCH_FILE_PROMPT, style="$primary")
+        return content
+
+    def highlight_shell(self, text: str) -> Content:
+        """Highlight text with a bash shell command.
+
+        Args:
+            text: Text containing shell command.
+
+        Returns:
+            Highlighted content.
+        """
+        content = highlight(text, language="sh")
+        return content
+
+    def _build_highlight_map(self) -> None:
+        # TextArea rebuilds its derived rows here, in the same call as every load, edit,
+        # undo and redo. A Changed message arrives after a paint may already have
+        # cached the previous text's line under a key that never changes again.
+        self._clear_caches()
+        super()._build_highlight_map()
+
+    def invalidate_engine_regions(self, regions) -> None:
+        # Engine edits to an editor without a syntax query skip the rebuild above.
+        self._clear_caches()
+        super().invalidate_engine_regions(regions)
+
+    def get_line(self, line_index: int) -> Text:
+        if (cached_line := self._text_cache.get(line_index)) is not None:
+            return cached_line.copy()
+        try:
+            line = self.highlight_lines[line_index]
+        except IndexError:
+            return Text("", end="", no_wrap=True)
+        rendered_line = list(line.render_segments(self.visual_style))
+        text = Text.assemble(
+            *[(text, style) for text, style, _ in rendered_line],
+            end="",
+            no_wrap=True,
+        )
+        self._text_cache[line_index] = text.copy()
+        return text
 
 
 class PaddedRowActionLabel(InlineRowAction, SidePadding, Label):
@@ -567,13 +861,13 @@ class PromptContainer(TonePaint, SettingsReader, FocusWithinView, containers.Hor
 class PromptSubmissionState:
     """A coalesced editor request owns its intent until its callback takes it."""
 
-    def request(self, editor: PromptSubmission, action: SubmitInputAction) -> PromptSubmissionState:
+    def request(self, editor: PromptTextArea, action: SubmitInputAction) -> PromptSubmissionState:
         # Queue behind the widget's earlier input events, never a timer.
         if editor.call_later(editor.submit_pending):
             return PendingPromptSubmission(action, editor.editing_mode)
         return self
 
-    async def submit(self, editor: PromptSubmission) -> None:
+    async def submit(self, editor: PromptTextArea) -> None:
         pass
 
 
@@ -582,31 +876,15 @@ class PendingPromptSubmission(PromptSubmissionState):
     action: SubmitInputAction
     mode: EditingMode
 
-    def request(self, editor: PromptSubmission, action: SubmitInputAction) -> PromptSubmissionState:
+    def request(self, editor: PromptTextArea, action: SubmitInputAction) -> PromptSubmissionState:
         if self.mode is editor.editing_mode:
             action = self.action.coalesce(action)
         return PendingPromptSubmission(action, editor.editing_mode)
 
-    async def submit(self, editor: PromptSubmission) -> None:
+    async def submit(self, editor: PromptTextArea) -> None:
         await editor._submit(self.action, self.mode)
 
 
-class PromptSubmission(HighlightedTextArea):
-    """Admit model and local command submission through the current prompt."""
-
-    def __init__(self) -> None:
-        self._submission: PromptSubmissionState = PromptSubmissionState()
-        super().__init__()
-
-    def schedule_submission(self, action: SubmitInputAction) -> None:
-        self._submission = self._submission.request(self, action)
-
-    async def submit_pending(self) -> None:
-        request, self._submission = self._submission, PromptSubmissionState()
-        await request.submit(self)
-
-    @abstractmethod
-    async def _submit(self, action: SubmitInputAction, mode: EditingMode) -> None: ...
 
 
 class PromptTextArea(
@@ -618,7 +896,7 @@ class PromptTextArea(
     LocalMethodKeys,
     TransparentBackground,
     Borderless,
-    PromptSubmission,
+    HighlightedTextArea,
     NeovimEditorSurface,
     actions=(PromptAction,),
 ):
@@ -657,6 +935,7 @@ See on-screen instructions for details.
 
     def __init__(self, *, prompt: Prompt) -> None:
         self._editor = ref(self)
+        self._submission: PromptSubmissionState = PromptSubmissionState()
         super().__init__()
         # The composer that built this editor owns its turns, popups and modes.
         self.prompt = prompt
@@ -915,6 +1194,13 @@ See on-screen instructions for details.
             if current.end[0] == 0:
                 line = editor.document.get_line(0)
                 CommandText.decode_input(line, editor.slash_commands).retreat(editor, movement)
+
+    def schedule_submission(self, action: SubmitInputAction) -> None:
+        self._submission = self._submission.request(self, action)
+
+    async def submit_pending(self) -> None:
+        request, self._submission = self._submission, PromptSubmissionState()
+        await request.submit(self)
 
 
 class MessageTextArea(PromptTextArea, actions=(MessageAction,)):

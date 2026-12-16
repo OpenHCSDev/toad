@@ -68,7 +68,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPlainTextEdit,
-    QPushButton,
     QScrollArea,
     QScrollBar,
     QScroller,
@@ -381,7 +380,7 @@ class QtMessageSearchDialog(PresentedWindow, MessageSearchView):
         self.setWindowTitle("Search messages")
         self.resize(620, 460)
 
-        self.search_button = QPushButton("Search", self)
+        self.search_button = QtPushButton("Search", self)
         self.search_button.clicked.connect(self._run_search)
         _, self.query_input, self.results, footer = self.build_filter_list(
             placeholder=self.SEARCH_PLACEHOLDER,
@@ -441,10 +440,6 @@ class QtGlobalSettingsWindow(QtDismissibleWindow, metaclass=PyQtWidgetMeta):
     def __init__(self, app) -> None:
         super().__init__(app)
         self.app = app
-        self.setWindowTitle("Global Settings")
-
-        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
-
         self.settings_panel = QtSettingsProperties(
             app,
             None,
@@ -452,9 +447,7 @@ class QtGlobalSettingsWindow(QtDismissibleWindow, metaclass=PyQtWidgetMeta):
             self,
             scope=GlobalSettingsScope(),
         )
-        layout.addWidget(self.settings_panel, 1)
-
-        self.resize(640, 720)
+        self.init_frame("Global Settings", size=(640, 720), body=self.settings_panel, stretch=1)
 
     def done(self, result: int) -> None:  # type: ignore[override]
         if self.settings_panel.settings_panel_alive():
@@ -2162,16 +2155,13 @@ class QtToadApp(
         spin.setMinimumHeight(40)
         spin.valueChanged.connect(self.set_message_font_scale)
 
-        minus = QtPushButton("−", panel)
-        minus.setMinimumSize(44, 40)
+        minus = QtPushButton("−", panel, minimum_size=(44, 40))
         minus.clicked.connect(lambda: spin.setValue(max(50, spin.value() - 5)))
 
-        plus = QtPushButton("+", panel)
-        plus.setMinimumSize(44, 40)
+        plus = QtPushButton("+", panel, minimum_size=(44, 40))
         plus.clicked.connect(lambda: spin.setValue(min(200, spin.value() + 5)))
 
-        reset = QtPushButton("Reset", panel)
-        reset.setMinimumSize(64, 40)
+        reset = QtPushButton("Reset", panel, minimum_size=(64, 40))
         reset.clicked.connect(lambda: spin.setValue(100))
 
         row.addWidget(minus)

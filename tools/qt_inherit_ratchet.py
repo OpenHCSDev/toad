@@ -48,7 +48,7 @@ KNOWN_COPIES = {
 # KNOWN_COPIES. The channels-sidebar pairs guard the earlier sidebar parity work.
 EXPLICIT_PAIRS = {
     # the pinned header of the message the reader is in
-    "toad.qt.history_overlays.QtStickyHeader": "toad.widgets.message_divider.StickyHeader",
+    "toad.qt.history.QtStickyHeader": "toad.widgets.message_divider.StickyHeader",
     # thread (view-settings) sidebar
     "toad.qt.placement.ThreadSettingsPane": "toad.widgets.side_bar.ThreadSidebar",
     "toad.qt.sidebar_panel.QtPanelMenu": "toad.widgets.side_bar.PanelMenu",
@@ -61,7 +61,7 @@ EXPLICIT_PAIRS = {
     "toad.qt.plan_panel.QtPlan": "toad.widgets.plan.Plan",
     "toad.qt.project_panel.QtProjectPanel": "toad.widgets.project_panel.ProjectPanel",
     "toad.qt.context_panel.QtContextExplorer": "toad.widgets.context_explorer.ContextExplorer",
-    "toad.qt.session_panel.SessionPanel": "toad.widgets.session_thread_panels.SessionPanel",
+    "toad.qt.session_panel.SessionPanel": "toad.widgets.session_thread_sidebar.SessionPanel",
     "toad.qt.sidebar_panel.QtSidebarSearch": "toad.widgets.sidebar_chrome.SidebarSearch",
     "toad.qt.conversation.QtConversation": "toad.widgets.conversation.Conversation",
     "toad.qt.window.ConversationView": "toad.widgets.conversation.Conversation",
@@ -147,8 +147,8 @@ QT_ONLY = {
     'toad.qt.virtual_scroll.DetachedCanvas': "null canvas target for an unattached Qt HistoryRowDelegate",
     'toad.qt.virtual_scroll.FragmentRowList': "flat row slot list with O(1) key lookup feeding VirtualRowCanvas prefix sums (replaces QAbstractListModel)",
     'toad.qt.virtual_scroll.VirtualRowCanvas': "direct-paint QAbstractScrollArea with O(log N) prefix-sum pixel layout replacing QListView; Textual scrolls cell lines directly",
-    'toad.qt.row_worker.RenderedRow': "a pyqt-reactive HtmlRow as a render process returns it, with the rich text of the blocks Qt's pin lays out as documents of their own; Textual's worker returns styled lines, whose blocks are counted in cells with no second layout",
-    'toad.qt.row_worker.PreparedOnFill': "a pyqt-reactive RowFormatting that fills a QTextDocument only when Qt lays a row out; Textual draws line blocks, not documents",
+    'toad.qt.history_delegate.RenderedRow': "a pyqt-reactive HtmlRow as a render process returns it, with the rich text of the blocks Qt's pin lays out as documents of their own; Textual's worker returns styled lines, whose blocks are counted in cells with no second layout",
+    'toad.qt.history_delegate.PreparedOnFill': "a pyqt-reactive RowFormatting that fills a QTextDocument only when Qt lays a row out; Textual draws line blocks, not documents",
     'toad.qt.history_adapter.SourceTask': "an asyncio.Task on qasync's Qt event loop with the pager's wait() join; Textual runs workers",
     'toad.qt.menu.QtMenuChoice': "opens a QComboBox's list in the Qt window's own menu instead of QComboBox's top-level pop-up window, whose EGL surface aborts Qt for Android; Textual's Select opens inside the terminal's screen",
     'toad.qt.menu.QtChoiceBox': "QtMenuChoice over pyqt-reactive's NoScrollComboBox, the Qt combo box Toad builds and registers as pyqt-reactive's ChoiceBox; Textual uses its own Select",
@@ -192,7 +192,7 @@ QT_ONLY = {
     'toad.qt.name_wave.RemainingTabOrder': "Fenwick-tree slot-rank tracker for QTabBar.moveTab reordering inside QtSessionTabBar.show_tabs; Textual has no QTabBar index-move mutations",
     'toad.qt.name_wave_delegate.RowWave': "Qt QStyledItemDelegate cold-paint carrier holding wave state across super().paint()/sizeHint(); Textual paints NameWave cells directly without an item delegate",
     'toad.qt.name_wave_delegate.OutsideColdPaint': "RowWave member for Qt delegate calls outside QtNameWaveDelegate.paint where QTreeWidget.itemFromIndex supplies wave_active",
-    'toad.qt.row_worker.RenderedSurfaceRow': "RenderedRow subclass inserting QPyTextObject inline surface slots and trailing QTextCursor.insertHtml into a QtSurfaceDocument; Textual renders cell Strips directly",
+    'toad.qt.history_delegate.RenderedSurfaceRow': "RenderedRow subclass inserting QPyTextObject inline surface slots and trailing QTextCursor.insertHtml into a QtSurfaceDocument; Textual renders cell Strips directly",
     'toad.qt.surface_document.QtSurfaceDocument': "QTextDocument subclass registering QPyTextObject inline live_surfaces handlers and emitting Qt surface_changed damage signals; Textual has no QTextDocument",
     'toad.qt.surface_document.QtSurfaceObject': "QPyTextObject handler sizing (intrinsicSize) and painting (drawObject) a borrowed live_surfaces.TextSurface inside a QtSurfaceDocument; Textual renders live_surfaces rows directly as Strips",
     'toad.qt.surface_rows.QtSurfaceRows': "QTextLayout/QPainter/QTextCharFormat row layout and paint helper for borrowed live_surfaces.TextSurface rows shared by QtSurfaceObject and QtTerminalView; Textual draws Rich Strips into its cell grid",

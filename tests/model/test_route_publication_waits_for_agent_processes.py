@@ -9,7 +9,7 @@ import sys
 import psutil
 from agent_comms.execution.child_process import AttachedChild
 from agent_comms.execution.launch_root import LaunchRoot
-from toad.acp.agent_process import ShellCommand
+from toad.acp.agent import ShellCommand
 
 
 def live_members(group: int) -> list[int]:

@@ -29,7 +29,7 @@ from toad.navigation_target import ChannelTarget as ChannelRoute
 from toad.navigation_target import DirectTarget, FeedTarget, HistoryTarget
 from toad.client.referenced_core import ReferencedCore
 from toad.client.conversation import CommsViewKey
-from toad.screens.historical_sessions import HistoricalSessions
+from toad.screens.comms import HistoricalSessions
 from toad.status_thread import NoStatusThread
 from toad.widgets.wire_history import WireFragment
 

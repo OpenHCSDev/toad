@@ -531,7 +531,7 @@ def test_home_reads_who_the_reader_is_off_the_loop_once_before_it_opens_a_target
     from toad.client.session_scope import HomeSessionOrigin, SessionScope
     from toad.navigation_context import HomeNavigation, NavigationDestination
     from toad.qt.window import QtWelcomeOrigin
-    from toad.workspace_sessions import WelcomeScreen
+    from toad.app import WelcomeScreen
     from toad.thread_identity import NoThreadIdentity
 
     for home in (QtWelcomeOrigin, WelcomeScreen):
@@ -702,7 +702,7 @@ def test_a_following_window_stays_on_the_tail_when_its_height_changes():
 
 
 def test_surface_settings_goal_workspace_and_history_sequences_live_on_their_shared_parents():
-    from toad.agent_surface import AttachedSurfaceBinding
+    from toad.widgets.conversation import AttachedSurfaceBinding
     from toad.client.history import ReadMarkedHistory, WireView
     from toad.client.history_pager import HistoryPager
     from toad.client.view_settings import ViewSettingsOwner
@@ -720,7 +720,7 @@ def test_surface_settings_goal_workspace_and_history_sequences_live_on_their_sha
     from toad.widgets.transcript_history import LineHistory
     from toad.widgets.wire_history import WireHistory
     from toad.widgets.comms_chat import CommsChatView
-    from toad.workspace_sessions import WorkspaceSessions
+    from toad.app import WorkspaceSessions
 
     for owner, name, leaves in (
         (ViewSurfaceBinding, "owns_publication", (AttachedSurfaceBinding, QtSurfaceBinding)),
@@ -894,7 +894,7 @@ def test_qt_live_blocks_survive_page_range_changes_and_retire_only_by_commit_cov
     from toad.qt.thread_view import QtThreadView
     from toad.transcript_publication import BoundView
     from toad.client.block_claim import block_claim
-    from toad.client.committed_presentation import CommitTranscript
+    from toad.transcript_publication import CommitTranscript
     from toad.client.history_state import LiveTranscript
 
     from toad.arrivals import AnimatesArrivals

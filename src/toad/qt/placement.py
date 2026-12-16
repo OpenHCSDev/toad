@@ -183,10 +183,9 @@ class QtViewActions(ViewActionsPanel, QtCoreObserver, QtScrolledPage, metaclass=
         if self._load_task is not None and not self._load_task.done():
             self._load_task.cancel()
 
-    def release_page(self) -> None:
+    def _release_page_resources(self) -> None:
         self.close_core_events()
         self.finish()
-        self.deleteLater()
 
 
 class ThreadSettingsPane(BindsConversationView, ThreadSidebarContents[QtPanelEntry], QtSidebarShell, metaclass=PyQtWidgetMeta):

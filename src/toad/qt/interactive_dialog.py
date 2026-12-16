@@ -22,7 +22,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPlainTextEdit,
-    QPushButton,
     QRadioButton,
     QSizePolicy,
     QWidget,
@@ -42,6 +41,7 @@ from toad.client.interactive_dialog import (
 )
 from toad.qt.metrics import UiGap, delete_layout_widgets
 from toad.qt.scrolled_page import QtScrolledPage
+from toad.qt.tap_flash import QtPushButton
 from toad.widget_contracts import DismissibleSubmitContract
 from toad.qt.qt_types import vbox, wrapped_label
 
@@ -84,11 +84,11 @@ class QtInteractiveDialog(
         self._actions_row = QHBoxLayout()
         self._actions_row.setContentsMargins(0, UiGap.tight, 0, 0)
         self._actions_row.setSpacing(UiGap.normal)
-        self._submit_button = QPushButton("Submit", self)
+        self._submit_button = QtPushButton("Submit", self)
         self._submit_button.clicked.connect(self.commit_dialog)
-        self._decline_button = QPushButton("Decline", self)
+        self._decline_button = QtPushButton("Decline", self)
         self._decline_button.clicked.connect(self.decline_dialog)
-        self._cancel_button = QPushButton("Cancel", self)
+        self._cancel_button = QtPushButton("Cancel", self)
         self._cancel_button.clicked.connect(self.cancel_dialog)
         self._actions_row.addWidget(self._submit_button)
         self._actions_row.addWidget(self._decline_button)
@@ -156,8 +156,9 @@ class QtInteractiveDialog(
     def _build_field_section(self, field: DialogField, *, quick: bool) -> QWidget:
         section = QWidget(self._body)
         layout = vbox(section, spacing=UiGap.tight)
-        if not quick:
-            heading = QLabel(field.title, section)
+        heading_text = "" if quick else field.section_heading()
+        if heading_text:
+            heading = QLabel(heading_text, section)
             heading_font = QFont(heading.font())
             heading_font.setBold(True)
             heading.setFont(heading_font)
@@ -184,8 +185,7 @@ class QtInteractiveDialog(
         layout = vbox(holder, spacing=UiGap.tight)
         if quick:
             for option in field.options:
-                button = QPushButton(option.display_label, holder)
-                button.setCursor(Qt.CursorShape.PointingHandCursor)
+                button = QtPushButton(option.display_label, holder, cursor=Qt.CursorShape.PointingHandCursor)
                 button.clicked.connect(
                     lambda _checked=False, n=field.name, v=option.value: self.pick_quick_option(n, v)
                 )

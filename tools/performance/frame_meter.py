@@ -554,7 +554,7 @@ class SwitchingMetadata(SelectedMetadata):
 
 
 class ToastMetadata(CallMetadata):
-    path = 'toad.widgets.switch_toast:SwitchToast.present'
+    path = 'toad.workspace_chrome:SwitchToast.present'
 
 
 class WriterMetadata(CallMetadata):

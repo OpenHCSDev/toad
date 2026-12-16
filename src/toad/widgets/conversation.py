@@ -5,34 +5,81 @@ import io
 import os.path
 import shlex
 from abc import abstractmethod
+from contextlib import AsyncExitStack
 from dataclasses import dataclass
 from functools import cached_property, partial
 from weakref import ReferenceType, ref
 
+from agent_comms.coordination.errors import Refused
+from agent_comms.transcript.transcript_drafts import NoDraft
+from agent_comms.transcript.transcript_wire import TranscriptReadIdentity
+from live_surfaces.terminal.ansi import TerminalState
+from textual._measurement import INDEPENDENT_HEIGHT, height_dependency
+from textual._paint_state import PaintState
+from textual.binding import BindingsMap, ModeBinding
 from textual.containers import VerticalScroll
-from textual.css.native import Keyword, NativeDeclaration, Variable
+from textual.css.native import Keyword, NativeDeclaration, Percent, Variable
 from textual.css.styles import Styles
-from textual.events import Click, Mount
+from textual.events import Blur, Click, Mount
+from textual.highlight import highlight
+from textual.layouts.horizontal import HorizontalLayout
+from textual.message import Message
 from textual.style import Style
 from textual.text_format import TextFormat
 from textual.visual import RenderOptions, Visual
-from textual.widgets import Static
+from textual.widgets import Button, ListItem, ListView, Static
+from toad.acp.agent_controller import AgentController, ProcessTaskRunner
+from toad.acp.permission_controller import PermissionRequest
+from toad.acp.terminal_controller import TerminalController
+from toad.app_node import ToadNode
 from toad.client.agent_activity import thinking_line_blocks
 from toad.client.agent_bound import AgentBoundConversation
+from toad.client.block_claim import CommitBarrier
+from toad.client.block_menu import BlockMenu
+from toad.client.goal_mentions import GoalEditorMentions, GoalMentionRead
 from toad.client.prompt_stack import ReadsBusy, SweepEffect
 from toad.client.queue_inspection import QueueInspectionOwner
+from toad.client.transcript_fragments import FragmentPlan
+from toad.core.input_events import UserInputSubmitted
+from toad.core.projection import MroProjection
 from toad.entry_placement import ChronologicalEntry
 from toad.frame_presentation import AnimatedContent
 from toad.message_rows import LiveMessageClock, MessageClock, RouteHeader
+from toad.permission_presentation import (
+    DialogPermissionPresentation,
+    DiffPermissionPresentation,
+    InlinePermissionPresentation,
+)
 from toad.publication_work import PublicationWork
 from toad.screens.goal_details import GoalDetails
-from toad.screens.goal_edit import GoalEdit
-from toad.screens.modal import ModalScreen, SurfacePanel
+from toad.screens.keymap import ThreeRowMaxHeight
+from toad.screens.modal import (
+    CoreEventDismissibleScreen,
+    ModalPanel,
+    ModalScreen,
+    SurfacePanel,
+)
+from toad.screens.permissions import PermissionReview
 from toad.screens.source_modal import SourceModal
 from toad.setting_widget import SettingVisibility
+from toad.shell_output import ShellCommandOutput, ShellOutput, ShellTerminalOutput
+from toad.surface_binding import ViewSurfaceBinding
+from toad.terminal_execution import TerminalExecution
 from toad.textual_colours import BlockInk, FullInk
-from toad.widgets.acting_button import ActingButton, DismissButton
+from toad.tone_paint import UntintedTonePaint
+from toad.tool_output import ToolOutput, ToolOutputPart, decode_content
+from toad.widget_contracts import TakesInputContract
+from toad.widgets.acting_button import (
+    ActingButton,
+    ConfirmButton,
+    Confirms,
+    DismissButton,
+)
+from toad.widgets.channel_prompt import MentionPrompt
 from toad.widgets.line_markdown import LineMarkdown
+from toad.widgets.linked_rows import AutoReferenceRendering, LinkedRows
+from toad.widgets.non_selectable_label import NonSelectableLabel
+from toad.widgets.outgoing_message import OutgoingMessage
 from toad.widgets.selection import AnimatedStatic
 from toad.widgets.provider_login import TextualProviderLoginPresentation
 from operator import attrgetter
@@ -43,7 +90,7 @@ from typing import Callable, ClassVar, Iterable, Self
 import platformdirs
 from acp import schema as acp_protocol
 from agent_comms.execution.acp_extension import McpClientAcknowledgementUpdate
-from agent_comms.execution.transcript_sources import TranscriptCursor
+from agent_comms.execution.transcript_sources import DraftFold, TranscriptCursor
 from agent_comms.planning.goal_presentation import (
     GoalExecutionControls,
     IdleGoalExecution,
@@ -70,10 +117,28 @@ from metaclass_registry.mro_dispatch import handles
 from toad.client.fragment_parts import FragmentKey
 from toad.client.view_binding_protocols import BoundViewHost
 from toad.client.session_sources import SourcedConversation
-from toad.core.link_context_changed import LinkContextChanged
+from toad.core.link_context_changed import (
+    CoreEventStream,
+    LinkContextChanged,
+    Publication,
+)
 from rich.console import Console
 from rich.segment import Segment
+from toad.widgets.tool_call import ToolCall
 from toad.widgets.tool_content import ToolContent
+from toad.widgets.transcript_fragments import (
+    TEXTUAL_FRAGMENT_CLASSES,
+    DraftBlocksRenderTask,
+)
+from toad.widgets.transcript_lines import (
+    AcquiredRows,
+    BlockLines,
+    LinePreparation,
+    NoRows,
+    NoStyledLines,
+    RowAcquisition,
+    TranscriptLinesBatchRenderTask,
+)
 from toad.worker_group import InputHistoryRecord, WorkerGroup
 from toad.settings_schema import SETTINGS
 from toad.widgets.conversation_chrome import (
@@ -85,7 +150,7 @@ from toad.widgets.conversation_chrome import (
     PromptStack,
 )
 
-from formbridge.key_declarations import TextEntryMode
+from formbridge.key_declarations import KeyInvocation, KeymapClaim, TextEntryMode
 from textual import containers, events, getters, on, work
 from textual._files import generate_datetime_filename
 from textual.app import ComposeResult
@@ -100,7 +165,13 @@ from textual.strip import Strip
 from textual.widget import Widget
 from toad.column_layout import ColumnLayout
 from ui_theme.effects import CURSOR_BLINK, Mix, Ribbon
-from ui_theme.scheme import BackgroundColour, ErrorColour, ForegroundColour
+from ui_theme.scheme import (
+    AccentColour,
+    BackgroundColour,
+    ErrorColour,
+    ForegroundColour,
+    PrimaryColour,
+)
 
 from toad import about, messages, paths
 from toad.acp.attachment_presentation import CursorPresentation
@@ -141,17 +212,34 @@ from toad.launch_binding import AgentBinding, AgentConversation, NoAgent
 from toad.layout_preferences import FollowsLayoutPreferences
 from toad.client.line_blocks import LineBlock, LineLink, MessageBody, UserRole
 from toad.live_output import LiveOutput
-from toad.menus import CopyThinkingCommand, MenuCommand, MenuConversation
+from toad.menus import (
+    CopyThinkingCommand,
+    FocusBlockCommand,
+    InterruptCommand,
+    MenuCommand,
+    MenuConversation,
+    MenuOwner,
+)
 from toad.messages import QueueEvidenceOwner
 from toad.native_style import (
     AutoHeight,
     AutoHorizontalGroup,
+    AutoSpaced,
+    AutoSpacedBelow,
+    Bold,
+    DismissibleOverlay,
+    FillAutoHeight,
     FillWidth,
     FullWidth,
+    MutedStatic,
     OneRow,
+    PrimaryText,
+    RightMargin,
     RightPadding,
     SidePadding,
+    SpacedTerminalBlock,
     StableGutter,
+    TransparentBackground,
 )
 from toad.navigation_context import NavigationScope
 from toad.private_native_cursor import CursorStatus, HiddenCursorStatus
@@ -173,7 +261,6 @@ from toad.transcript_publication import (
 from toad.transcript_scope import TranscriptScope, TranscriptView
 from toad.view_actions import ShowsLatestJumpBar
 from toad.workspace_frame import WorkspaceHosted
-from toad.widgets.cli_draft import DRAFT_PRESENTATION, CliDraft
 from toad.widgets.presentation_window import protected_presentations
 from toad.client.history_state import LiveTranscript
 from toad.screens.session_view import SessionView
@@ -185,14 +272,12 @@ from toad.widgets.history_anchor import HistoryWindow
 from toad.client.history_changes import PinsMessageHeader
 from toad.client.reader_position import FragmentPosition
 from toad.widgets.input_delivery import InputDeliveryBar, InputDeliveryDetails
-from toad.widgets.menu import Menu
 from toad.widgets.message_divider import AgentActivityDivider, HeadedBody, StickyHeader
 from toad.client.history_reads import NothingToRead, PaintedRead
 from toad.widgets.native_history import NativeHistory
 from toad.widgets.observed_thread_activity import ObservedThreadActivity
 from toad.widgets.prompt import Prompt
 from toad.widgets.session_details import OperationalSessionDetails, SessionDetails
-from toad.widgets.shell_terminal import ShellTerminal
 from toad.widgets.splash_text import ThreadLoading
 from toad.widgets.terminal import Terminal
 from toad.shell import Shell
@@ -216,6 +301,175 @@ from toad.commit_claims import (
     StartedInputClaim,
     UserInputPresentation,
 )
+
+class ShellTerminal(RightPadding, SpacedTerminalBlock, Terminal):
+    """Subclass of Terminal used in the Shell view."""
+
+    def apply_native_layout(self) -> None:
+        super().apply_native_layout()
+        self.styles.overflow_x = self.styles.overflow_y = "scroll"
+
+    @dataclass
+    class Terminate(Terminal.TerminalMessage):
+        terminal: ShellTerminal
+
+    @dataclass
+    class Interrupt(Terminal.TerminalMessage):
+        terminal: ShellTerminal
+
+    @dataclass
+    class Resized(Terminal.TerminalMessage):
+        """The shell's pty follows this terminal's size."""
+
+        terminal: ShellTerminal
+        width: int
+        height: int
+
+    def resize_process(self, width: int, height: int) -> None:
+        self.post_message(self.Resized(self, width, height))
+
+    def get_block_menu(self) -> Iterable[MenuCommand]:
+        if not self.is_finalized:
+            yield InterruptCommand()
+            yield FocusBlockCommand(self)
+
+    def get_clipboard_text(self) -> str:
+        return "\n".join(line.content.plain for line in self.state.buffer.lines)
+
+    @on(Mount)
+    def on_mount(self) -> None:
+        self.border_title = Content(self.name)
+
+
+class CliDraftRender(WorkerGroup):
+    """Draws the current draft; clearing the draft cancels it."""
+
+
+class DraftRender(MroProjection[None]):
+    """A shown draft is drawn; with no draft there is nothing to draw."""
+
+    @handles(DraftFold)
+    def shown(self, draft: DraftFold, widget: CliDraft) -> None:
+        CliDraftRender.run_on(widget, widget._draw)
+
+    @handles(NoDraft)
+    def absent(self, draft: NoDraft, widget: CliDraft) -> None:
+        """Nothing to draw."""
+
+
+DRAFT_RENDER = DraftRender()
+
+
+class CliDraft(AutoReferenceRendering, ConversationBlock, LinkedRows):
+    """Core's current CLI answer, drawn with the committed transcript renderer."""
+
+
+    def __init__(self):
+        super().__init__()
+        self.draft: DraftFold | NoDraft = NoDraft()
+        self._lines: BlockLines = NoStyledLines()
+        self._plan = FragmentPlan()
+        self._rows: RowAcquisition = NoRows()
+        self._width = 0
+        self.display = False
+
+    def invalidate_lines(self) -> None:
+        self._lines = NoStyledLines(self._width)
+        self._request_render()
+        self.refresh(layout=True)
+
+    def clear(self) -> None:
+        # A render in flight drew the previous draft; it stops before it can show it.
+        CliDraftRender.cancel_all(self)
+        self.draft = NoDraft()
+        self._plan = FragmentPlan()
+        self._rows = NoRows()
+        self._lines = NoStyledLines(self._width)
+        self.display = False
+
+    def show(self, draft: DraftFold, identity: TranscriptReadIdentity) -> None:
+        if draft == self.draft:
+            return
+        self._plan = FragmentPlan.for_draft(draft, identity, TEXTUAL_FRAGMENT_CLASSES)
+        self.draft = draft
+        self._request_render()
+
+    def _request_render(self) -> None:
+        if self.is_attached and not CliDraftRender.running_on(self):
+            DRAFT_RENDER.project_value(self.draft, self)
+
+    async def _draw(self) -> None:
+        while self.is_attached:
+            draft = self.draft
+            width = self._width or self.query_ancestor(HistoryWindow).content_size.width
+            if width <= 0:
+                return
+            theme = self.app.colours.line_theme
+            blocks = await self.app.render_processes.submit(DraftBlocksRenderTask(self._plan))
+            source = LinePreparation(blocks, theme)
+            # A growing draft changes at its end: what it already drew keeps its rows.
+            ((request, prepared),) = await TranscriptLinesBatchRenderTask.render_for(
+                self, (source,), previous=(self._rows,))
+            if not request.context.current_for(self):
+                continue
+            if not self.is_attached:
+                return
+            if ((draft.turn_id, draft.item_id) != (self.draft.turn_id, self.draft.item_id)
+                    or theme is not self.app.colours.line_theme):
+                continue
+            window = self.query_ancestor(HistoryWindow)
+            window.keep_reader()
+            rows = self._lines.height
+            was_displayed = self.display
+            self._lines = prepared.wrap(self._width or width, self.app.colours.line_renderer)
+            self._rows = AcquiredRows(source, self._lines, request.context)
+            self.display = True
+            if not was_displayed:
+                window.arrive((self,), glide_keys=())
+            # A chunk that ends on the row the draft already had changes paint, not geometry:
+            # asking for layout on every chunk re-arranged the window once per streamed token.
+            self.refresh(layout=self._lines.height != rows)
+            if window.follows_tail:
+                self.call_after_refresh(window.anchor)
+            if draft == self.draft:
+                return
+
+    @height_dependency(INDEPENDENT_HEIGHT)
+    def get_content_height(self, container, viewport, width: int) -> int:
+        if width != self._width:
+            self._width = width
+            self._lines = self._lines.rewrap(width)
+            self._lines.schedule_styling(self)
+        return self._lines.height
+
+    def render_line(self, y: int, paint: PaintState) -> Strip:
+        lines = self._lines
+        if y >= lines.height:
+            return self.blank_row(self._width, paint)
+        return self.on_background(lines.strips_at(self.link_place)[y], paint, y)
+
+    @property
+    def line_sets(self) -> tuple[BlockLines, ...]:
+        return (self._lines,)
+
+
+class DraftPresentation(MroProjection[None]):
+    """The CLI draft row draws a native draft and clears when Core reports none."""
+
+    @handles(DraftFold)
+    def draft(self, draft: DraftFold, widget: CliDraft, identity: TranscriptReadIdentity) -> None:
+        parent = widget.parent
+        if parent is not None and parent.children and parent.children[-1] is not widget:
+            parent.move_child(widget, after=-1)
+        widget.show(draft, identity)
+
+    @handles(NoDraft)
+    def none(self, draft: NoDraft, widget: CliDraft, identity: TranscriptReadIdentity) -> None:
+        widget.clear()
+
+
+DRAFT_PRESENTATION = DraftPresentation()
+
 
 class SessionClock:
     """A session that never started reports no end; a started one reports its duration."""
@@ -631,20 +885,535 @@ class AgentWindow(Window):
 
 
 from toad.client.agent_schema import Command
-from toad.agent_surface import AttachedSurfaceBinding
 from toad.agent_turn_events import AgentTurnEvents
 from toad.catalog_actions import CatalogCommandAction
 from toad.screens.action_modal import ActionModal
 from toad.widget_actions import DeclaredWidgetActions, NativeMethodKeys
 from toad.widgets.plan import ConversationPlan
 from toad.acp.session_agent import SessionAgent
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Sequence
 from toad.client.composer_pool import ComposerDraft
 from toad.delivery_failure_view import ComposerPark
 from toad.client.bus_submission import ConversationSubmission
 from rich.text import Text as RichText
 from toad.client.bus_submission import SubmissionView
 from textual.worker import Worker
+
+
+class MenuBinding(ModeBinding):
+    """A block-menu command's key, in the mode the menu is open in."""
+
+    action: MenuCommand
+
+    @property
+    def invocation(self) -> KeyInvocation:
+        return type(self.action)
+
+    @classmethod
+    def of(cls, command: MenuCommand, mode: type[TextEntryMode]) -> tuple[ModeBinding, ...]:
+        return tuple(
+            binding
+            for key in type(command).default_keys()
+            for binding in cls(
+                key=key,
+                action=command,
+                mode=TextEntryMode,
+                description=command.description,
+                show=False,
+            ).for_mode(mode)
+        )
+
+
+class MenuKey(RightPadding, Bold, NonSelectableLabel):
+    """Its look is its bases."""
+
+
+class MenuDescription(FillWidth, NonSelectableLabel):
+    """Its look is its bases."""
+
+
+class MenuOption(FillAutoHeight, SidePadding, ListItem, ToadNode):
+    ALLOW_SELECT = False
+    DEFAULT_LAYOUT = HorizontalLayout
+
+    def __init__(self, command: MenuCommand) -> None:
+        self.command = command
+        super().__init__()
+
+    def apply_native_layout(self) -> None:
+        super().apply_native_layout()
+        self.styles.overflow_x = self.styles.overflow_y = "auto"
+        self.styles.expand = "optimal"
+
+    def compose(self) -> ComposeResult:
+        yield MenuKey(" ")
+        yield MenuDescription(self.command.description)
+
+    def refresh_key(self) -> None:
+        keys = BlockMenu.command_keys(self.command, self.app.settings)
+        self.query_one(MenuKey).update(Menu.input_modality.menu_keys(keys) or " ")
+
+
+    @on(events.Enter)
+    @on(events.Leave)
+    def on_enter_or_leave(self, event: events.Enter | events.Leave) -> None:
+        event.prevent_default()
+        event.stop()
+
+    @on(events.MouseMove)
+    def on_mouse_move(self, event: events.MouseMove) -> None:
+        self._select_pointer()
+
+    def _select_pointer(self) -> None:
+        if isinstance(self.parent, ListView):
+            self.parent.index = self.parent.children.index(self)
+
+
+class Menu(
+    BlockMenu,
+    DismissibleOverlay,
+    UntintedTonePaint,
+    TransparentBackground,
+    AutoHeight,
+    ListView,
+    MenuOwner,
+    can_focus=True,
+):
+
+    native_theme = (NativeDeclaration.of(Styles.color, Variable(ForegroundColour.name)), NativeDeclaration.of(Styles.border, Keyword("round"), Variable(AccentColour.name)))
+
+    def apply_native_layout(self) -> None:
+        super().apply_native_layout()
+        self.styles.margin = (1, 1)
+        self.styles.max_width = "100%"
+        self.styles.position = "absolute"
+        self.styles.constrain_x = self.styles.constrain_y = "inside"
+
+    @dataclass
+    class OptionSelected(Message):
+        """The user selected on of the options."""
+
+        menu: Menu
+        command: MenuCommand
+
+    def __init__(self, conversation: MenuConversation, owner: Widget,
+                 commands: Sequence[MenuCommand], *args, focus_owner: Widget, **kwargs) -> None:
+        self.conversation = conversation
+        self.block = owner
+        self._focus_owner = focus_owner
+        self._commands = self.ordered(commands)
+        super().__init__(*args, **kwargs)
+
+    @classmethod
+    def keymap_claims(cls, mode: type[TextEntryMode]) -> tuple[KeymapClaim, ...]:
+        return (
+            *super().keymap_claims(mode),
+            *(KeymapClaim(declaration, declaration.default_keys())
+              for declaration in MenuCommand.members_with(MenuCommand)),
+        )
+
+    def binding_map(self, mode: type[TextEntryMode]) -> BindingsMap:
+        return BindingsMap.merge((super().binding_map(mode), BindingsMap(
+            binding for command in self._commands for binding in MenuBinding.of(command, mode))))
+
+    def _insert_options(self) -> None:
+        self.extend(
+            MenuOption(command) for command in self._commands
+        )
+
+    @on(Mount)
+    def on_mount(self) -> None:
+        self._insert_options()
+        self.screen.bindings_updated_signal.subscribe(self, self.refresh_keys)
+        self.call_after_refresh(self.refresh_keys)
+
+    def refresh_keys(self, _screen: object = None) -> None:
+        for option in self.query(MenuOption):
+            option.refresh_key()
+
+    async def activate_index(self, index: int) -> None:
+        self.activate_command(self._commands[index])
+
+    def activate_command(self, command: MenuCommand) -> None:
+        self.post_message(self.OptionSelected(self, command))
+        self.dismiss_control()
+
+    def dismiss_control(self) -> None:
+        if self.is_leaving:
+            return
+        if self.has_focus:
+            self.screen.set_focus(self._focus_owner, scroll_visible=False)
+        self.display = False
+        self.remove()
+
+    @on(Blur)
+    def on_blur(self) -> None:
+        self.dismiss_control()
+
+    @on(ListView.Selected)
+    async def on_list_view_selected(self, event: ListView.Selected) -> None:
+        event.stop()
+        await self.activate_index(event.index)
+
+
+class GoalEditPanel(AutoHeight, ModalPanel):
+    def apply_native_layout(self) -> None:
+        super().apply_native_layout()
+        self.styles.width = "85%"
+        self.styles.max_height = "90%"
+        self.styles.padding = 1
+
+
+class GoalEditor(AutoSpaced, MentionPrompt):
+    """Mention-enabled goal editor without a conversation or delivery authority."""
+
+    def apply_native_layout(self) -> None:
+        super().apply_native_layout()
+        self.styles.dock = "none"
+        self.styles.max_height = 20
+
+    @property
+    def holds_input(self) -> bool:
+        return False
+
+
+class GoalEditProgress(ThreeRowMaxHeight, AutoSpacedBelow, MutedStatic):
+    pass
+
+
+class GoalEditError(Static):
+    """Why the backend refused the edit."""
+
+
+class GoalEditButtons(AutoHorizontalGroup):
+    """Its look is its bases."""
+
+
+class GoalEditButton(RightMargin, Button):
+    """Its look is its bases."""
+
+
+class GoalSave(ConfirmButton, GoalEditButton):
+    """Saves the edited objective."""
+
+
+class GoalCancel(DismissButton, GoalEditButton):
+    """Leaves the objective as it was."""
+
+
+class GoalEdit(
+    TakesInputContract,
+    GoalEditorMentions,
+    Confirms,
+    CoreEventDismissibleScreen[None],
+):
+    AUTO_FOCUS = "ChannelTextArea"
+
+    def __init__(
+        self,
+        goal: Goal,
+        *,
+        project: Checkout,
+        on_save: Callable[[str], Awaitable[None]],
+    ):
+        super().__init__()
+        self.goal = goal
+        self.on_save = on_save
+        self.saving = False
+        self.editor = GoalEditor(project=project)
+
+    def compose(self) -> ComposeResult:
+        with GoalEditPanel():
+            yield Static(
+                "Edit objective · @ mentions · Tab completes · Enter saves",
+                markup=False,
+            )
+            yield self.editor
+            if self.goal.progress:
+                yield GoalEditProgress(
+                    f"Progress (read-only): {self.goal.progress}",
+                    markup=False,
+                )
+            yield GoalEditError("", markup=False)
+            with GoalEditButtons():
+                yield GoalSave("Save", variant="primary")
+                yield GoalCancel("Cancel")
+
+    @on(Mount)
+    def on_mount(self) -> None:
+        self.editor.text = self.goal.text
+        self.open_mentions()
+
+    def run_mention_read(self, read: Callable[[], Awaitable[None]]) -> None:
+        """The screen's worker, which ends with the screen."""
+        self.run_worker(read(), group=GoalMentionRead.group, exclusive=GoalMentionRead.exclusive)
+
+    def take_input(self, event: UserInputSubmitted) -> None:
+        self.run_worker(partial(self.save, event.body), group="submit", exclusive=False)
+
+    async def save(self, text: str) -> None:
+        if not text.strip() or self.saving:
+            return
+        self.saving = True
+        save_button = self.query_one(GoalSave)
+        save_button.disabled = True
+        try:
+            await self.on_save(text.strip())
+        except Refused as error:
+            self.query_one(GoalEditError).update(str(error))
+        else:
+            self.dismiss()
+        finally:
+            self.saving = False
+            save_button.disabled = False
+
+    async def confirm(self) -> None:
+        await self.save(self.editor.text)
+
+    def dismiss_control(self) -> None:
+        if not self.saving:
+            super().dismiss_control()
+
+
+class ShellPrompt(RightMargin, PrimaryText, NonSelectableLabel):
+    """The `$` before a shell command."""
+
+
+class ShellResult(ConversationBlock, CommitBarrier, containers.HorizontalGroup):
+    native_theme = (
+        NativeDeclaration.of(Styles.border_left, Keyword("blank"), Variable(PrimaryColour.name)),
+        NativeDeclaration.of(Styles.background, Variable(ForegroundColour.name), Percent(4)),
+    )
+
+    def __init__(
+        self,
+        source: ShellCommandOutput,
+        *,
+        disabled: bool = False,
+    ) -> None:
+        self.source = source
+        super().__init__(disabled=disabled)
+
+    def apply_native_layout(self) -> None:
+        super().apply_native_layout()
+        self.styles.padding = (1, 0)
+        self.styles.margin = (1, 1, 1, 0)
+
+    def compose(self) -> ComposeResult:
+        yield ShellPrompt("$", markup=False)
+        yield Static(highlight(self.source.command, language="sh"))
+
+    def get_clipboard_text(self) -> str:
+        return self.source.command
+
+
+class ACPToolCallContent(containers.VerticalGroup):
+
+    def __init__(
+        self,
+        content: tuple[ToolOutputPart, ...],
+    ) -> None:
+        self.parts = content
+        super().__init__()
+
+    def compose(self) -> ComposeResult:
+
+        content = ToolContent()
+        content.update(tuple(block for part in self.parts for block in part.line_blocks))
+        yield content
+
+
+class AttachedSurfaceBinding(ViewSurfaceBinding):
+    def __init__(self, target, events: CoreEventStream):
+        self.lend(target, target.subscribe_core(events))
+
+    def prepare(self, controller: AgentController) -> None:
+        app = self.target.app
+        controller.task_runner = ProcessTaskRunner(app.render_processes)
+
+    async def _post_native(
+        self,
+        message: Publication,
+        target,
+        widget: Widget,
+        retirement: AsyncExitStack,
+    ):
+        if not self.owns_publication(message, target):
+            return False
+        retirement.push_async_callback(target.transcript.retire_presentations, target.contents, target.output, [widget])
+        await target.post(widget, new_block=True)
+        return self.owns_publication(message, target) and widget.is_attached
+
+    async def show_tool_call(self, message, target, status):
+        event = message.event
+        request = message.publisher.tools.presentation(event).request
+        parts = await target.app.preparation.run_thread(
+            ToolOutput.capture_projection,
+            status,
+            event.scope,
+        )
+        if not self.owns_publication(message, target):
+            return
+        async with AsyncExitStack() as retirement:
+            for part in parts:
+                for sent in part.standalone_messages:
+                    body = OutgoingMessage(sent.message, row=sent.row, binding=self, request=request)
+                    if not await self._post_native(message, target, body, retirement):
+                        return
+            if not self.owns_publication(message, target):
+                return
+            shown = [tool for tool in target.contents.query(ToolCall)
+                     if tool.tool_call.call.tool_call_id == event.tool_call.call.tool_call_id]
+            stale = [tool for tool in shown if tool.binding is not self or tool.request is not request]
+            if stale:
+                await target.transcript.retire_presentations(target.contents, target.output, stale)
+            if not self.owns_publication(message, target):
+                return
+            current = [tool for tool in shown if tool not in stale]
+            for tool in current:
+                tool.update_tool_call(status, output_parts=parts)
+            if not current:
+                tool = ToolCall(status, output_parts=parts, binding=self, request=request,
+                                source_claim=message.publisher.tools.presentation(event).source_claim)
+                if not await self._post_native(message, target, tool, retirement):
+                    return
+            if self.owns_publication(message, target):
+                retirement.pop_all()
+
+    def prepare_terminal(self, state: TerminalState) -> None:
+        target = self.target
+        if target is not None:
+            state.update_size(*target.get_terminal_dimensions())
+
+    def prepare_shell(self, source) -> None:
+        if (target := self.target) is not None:
+            target.working_directory = source.working_directory
+            source.update_size(*target.get_terminal_dimensions())
+
+    async def present_shell(self, output: ShellOutput) -> None:
+        if (target := self.target) is not None:
+            await self.dispatch(output, target)
+
+    @handles(ShellCommandOutput)
+    async def show_shell_command(self, output: ShellCommandOutput, target):
+        if not any(result.source is output for result in target.contents.query(ShellResult)):
+            await target.post(ShellResult(output))
+
+    @handles(ShellTerminalOutput)
+    async def show_shell_terminal(self, output: ShellTerminalOutput, target):
+        if not output.attached:
+            terminal = next(
+                (terminal for terminal in target.query(ShellTerminal) if terminal.state is output.state), None
+            )
+            if terminal is None:
+                terminal = await target.new_terminal()
+            output.attach(terminal)
+
+    def shell_failed(self, error: Exception) -> None:
+        if (target := self.target) is not None:
+            target.app.show_error(error, "Unable to start shell; check your settings")
+
+    def permission_changed(self, view) -> None:
+        view.refresh_bindings()
+
+    @handles(DiffPermissionPresentation)
+    async def show_file_permission(
+        self,
+        presentation: DiffPermissionPresentation,
+        view,
+        request: PermissionRequest,
+    ):
+        screen = PermissionReview(request, view, presentation.diffs, self)
+        app = view.app
+        if not request.watch(self, screen.retire):
+            return
+        try:
+            app.input_attention.require(screen)
+            app.input_attention.notify(
+                f"{view.agent_title} would like to write files", title="Permissions request", sound="question"
+            )
+            result = await app.push_screen_wait(screen, mode=view.screen.id)
+            request.answer(self, result)
+        finally:
+            app.input_attention.release(screen)
+
+    @handles(InlinePermissionPresentation)
+    async def show_inline_permission(
+        self,
+        presentation: InlinePermissionPresentation,
+        view,
+        request: PermissionRequest,
+    ):
+        parts = tuple(
+            preview for item in presentation.parts if (preview := decode_content(item).permission_preview()) is not None
+        )
+
+        def answer(answer: Answer):
+            request.answer(self, answer)
+
+        ask = view.ask(
+            request.options, presentation.title, partial(ACPToolCallContent, parts) if parts else None, answer
+        )
+
+        def retire():
+            if view.is_attached:
+                view.prompt.remove_ask(ask)
+
+        request.watch(self, retire)
+
+    @handles(DialogPermissionPresentation)
+    async def show_dialog_permission(
+        self,
+        presentation: DialogPermissionPresentation,
+        view,
+        request: PermissionRequest,
+    ):
+        view.open_dialog(presentation.spec, partial(request.resolve, self))
+
+        def retire():
+            if view.is_attached:
+                view.prompt.remove_dialog(presentation.spec)
+                view.refresh_bindings()
+
+        request.watch(self, retire)
+
+    def schedule_terminal_presentation(self, controller: AgentController):
+        if (target := self.target) is not None:
+            target.call_later(controller.start_terminal_presentation, target)
+
+    def post(self, message: Message):
+        target = self.target
+        # MessagePump decides whether to accept messages while closing/closed.
+        return target.post_message(message) if target is not None else False
+
+    def publish_terminal(self, controller: TerminalController, terminal_id: str, execution: TerminalExecution):
+        return self.post(TerminalTool.Projection(self, controller, terminal_id, execution))
+
+    def owns_terminal(self, projection: TerminalTool.Projection, target):
+        """Same original surface, controller lifetime and acquired address."""
+        if not self.owns(target):
+            return False
+        return projection.controller.owner.owns_terminal(
+            self, projection.controller, projection.terminal_id, projection.execution,
+        )
+
+    async def present_terminal(self, projection: TerminalTool.Projection, target):
+        if not self.owns_terminal(projection, target):
+            return
+        shown = [tool for tool in target.query(TerminalTool) if tool.terminal_id == projection.terminal_id]
+        for existing in shown:
+            if existing.execution is projection.execution:
+                self.attach_terminal_reader(projection.execution, existing)
+                return  # Reuse the original bounded rendering resource.
+            await existing.remove()  # A replaced ACP controller may reuse its address.
+        if not self.owns_terminal(projection, target):
+            return
+        terminal = TerminalTool(projection.execution, terminal_id=projection.terminal_id)
+        await target.post(terminal)
+        if not self.owns_terminal(projection, target):
+            await terminal.remove()
+            return
+        self.track_surface_reader(projection.execution, terminal)
 
 
 @dataclass(frozen=True)
