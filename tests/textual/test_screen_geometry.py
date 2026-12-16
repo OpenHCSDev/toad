@@ -21,7 +21,7 @@ from toad.screens.historical_sessions import HistoricalSessions
 from toad.screens.keymap import KeymapPanel, KeymapScreen, KeymapStatus, KeymapTable
 from toad.screens.modal import ModalPanel
 from toad.screens.team import HudRows, TeamClose, TeamPage, TeamPanel
-from toad.screens.welcome import WelcomeScreen
+from toad.workspace_sessions import WelcomeScreen
 from toad.widgets.conversation import QueueActions, QueueInspection, QueuePanel
 from toad.widgets.history_anchor import HistoryWindow
 

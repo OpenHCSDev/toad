@@ -1,7 +1,6 @@
 """Logical session membership; Textual owns only the persistent native frame."""
 
 from metaclass_registry.declared_family import DeclaredFamily
-from toad.screens.welcome import WelcomeScreen
 from toad.screens.workspace import SessionHost
 from abc import abstractmethod
 from dataclasses import dataclass
@@ -19,6 +18,30 @@ from toad.session_scope import SessionScope
 from toad.session_navigation import SessionNavigation
 from toad.widget_actions import DeclaredWidgetActions
 from toad.widgets.side_bar import SideBar
+from toad.client.session_scope import HomeSessionOrigin
+from toad.navigation_target import FeedTarget
+from toad.screens.session_view import SessionView
+from toad.thread_identity import SessionIdentity
+from toad.widget_actions import TogglesIrc
+
+
+class WelcomeScreen(
+    TogglesIrc,
+    HomeSessionOrigin,
+    SessionView,
+    can_focus=False,
+):
+    def __init__(self) -> None:
+        super().__init__()
+        self.project_path = self.app.project_dir
+
+    def home_identity_read(self, identity: SessionIdentity) -> None:
+        with self.changing_identity():
+            self._identity = identity
+
+    async def toggle_irc(self) -> None:
+        await self.open_sidebar_target(FeedTarget())
+
 
 
 class WorkspaceSource(DeclaredFamily, affix="WorkspaceSource"):

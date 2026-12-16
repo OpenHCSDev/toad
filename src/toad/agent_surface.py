@@ -26,11 +26,51 @@ from toad.surface_binding import ViewSurfaceBinding
 from toad.terminal_execution import TerminalExecution
 from toad.tool_output import ToolOutput, ToolOutputPart, decode_content
 from toad.widgets.outgoing_message import OutgoingMessage
-from toad.widgets.shell_result import ShellResult
 from toad.widgets.shell_terminal import ShellTerminal
 from toad.widgets.terminal_tool import TerminalTool
 from toad.widgets.tool_call import ToolCall
 from toad.widgets.tool_content import ToolContent
+from toad.block_navigation import ConversationBlock
+from textual.css.native import Keyword, NativeDeclaration, Percent, Variable
+from textual.css.styles import Styles
+from textual.highlight import highlight
+from textual.widgets import Static
+from toad.client.block_claim import CommitBarrier
+from ui_theme.scheme import ForegroundColour, PrimaryColour
+from toad.native_style import PrimaryText, RightMargin
+from toad.widgets.non_selectable_label import NonSelectableLabel
+
+
+class ShellPrompt(RightMargin, PrimaryText, NonSelectableLabel):
+    """The `$` before a shell command."""
+
+class ShellResult(ConversationBlock, CommitBarrier, containers.HorizontalGroup):
+    native_theme = (
+        NativeDeclaration.of(Styles.border_left, Keyword("blank"), Variable(PrimaryColour.name)),
+        NativeDeclaration.of(Styles.background, Variable(ForegroundColour.name), Percent(4)),
+    )
+
+    def __init__(
+        self,
+        source: ShellCommandOutput,
+        *,
+        disabled: bool = False,
+    ) -> None:
+        self.source = source
+        super().__init__(disabled=disabled)
+
+    def apply_native_layout(self) -> None:
+        super().apply_native_layout()
+        self.styles.padding = (1, 0)
+        self.styles.margin = (1, 1, 1, 0)
+
+    def compose(self) -> ComposeResult:
+        yield ShellPrompt("$", markup=False)
+        yield Static(highlight(self.source.command, language="sh"))
+
+    def get_clipboard_text(self) -> str:
+        return self.source.command
+
 
 
 class ACPToolCallContent(containers.VerticalGroup):

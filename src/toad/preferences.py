@@ -36,7 +36,7 @@ from objectstate.lazy_factory import LazyDataclassFactory
 from objectstate.scope_state import ScopeContextState, ScopeState
 from pydantic import JsonValue
 
-from toad import atomic, paths
+from toad import paths
 from toad.settings_schema import SETTINGS, GlobalSettingsState, ToadSettings
 
 from formbridge.forms.declared_fields import DeclaredField, FieldPath
@@ -44,6 +44,41 @@ from toad.core.link_context_changed import CoreEventStream
 from toad.core.preference_events import PreferenceChanged
 from toad.setting_declarations import Effect
 from toad.sourced_state import ScopeLayerListener, SourcedState
+import tempfile
+import os
+
+
+class AtomicWriteError(Exception):
+    """An Atomic write failed."""
+
+def write(path: str, content: str) -> None:
+    """Write a file in an atomic manner.
+
+    Args:
+        filename: Filename of new file.
+        content: Content to write.
+
+    """
+    path = os.path.abspath(path)
+    dir_name = os.path.dirname(path) or "."
+    temp_name: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            delete=False,
+            dir=dir_name,
+            prefix=f".{os.path.basename(path)}_tmp_",
+        ) as temporary_file:
+            temp_name = temporary_file.name
+            temporary_file.write(content)
+        os.replace(temp_name, path)  # Atomic on POSIX and Windows
+    except Exception as error:
+        raise AtomicWriteError(f"Failed to write {path!r}; {error}") from error
+    finally:
+        if temp_name is not None:
+            Path(temp_name).unlink(missing_ok=True)
+
 
 
 # ObjectState refuses to hold any object until a process-wide root type is
@@ -51,7 +86,7 @@ from toad.sourced_state import ScopeLayerListener, SourcedState
 set_base_config_type(ToadSettings)
 
 
-def raise_save_error(error: atomic.AtomicWriteError) -> None:
+def raise_save_error(error: AtomicWriteError) -> None:
     raise error
 
 
@@ -188,7 +223,7 @@ class ScopeSettings(ScopedSettingsState):
             text = json.dumps(FieldCodec.encode(ScopeSettingsDocument(self.scope.scope_id, values)),
                               indent=2, allow_nan=False)
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            atomic.write(str(self.path), text)
+            write(str(self.path), text)
         self.mark_saved()
 
     def close(self) -> None:
@@ -229,7 +264,7 @@ class SavedSettings(ExternalStore):
         *,
         root: type[ToadSettings] = ToadSettings,
         applied: Callable[[DeclaredField], None] = no_effect,
-        report_error: Callable[[atomic.AtomicWriteError], None] = raise_save_error,
+        report_error: Callable[[AtomicWriteError], None] = raise_save_error,
     ) -> None:
 
         raw = {} if raw is None else raw
@@ -498,8 +533,8 @@ class SavedSettings(ExternalStore):
 
     def write(self, text: str) -> bool:
         try:
-            atomic.write(str(self.path()), text)
-        except atomic.AtomicWriteError as error:
+            write(str(self.path()), text)
+        except AtomicWriteError as error:
             self.report_error(error)
             return False
         return True
