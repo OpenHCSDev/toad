@@ -40,7 +40,7 @@ from toad.navigation_context import NavigationOwner
 from toad.navigation_target import ThreadViewNavigation
 from toad.qt.bound_view import QtBoundViewHost
 from toad.qt.composer import Composer
-from toad.qt.conversation import QtConversation
+from toad.qt.conversation import QtNavigationConversation
 from toad.qt.goal import QtGoalBar
 from toad.qt.transcript_fragments import QT_FRAGMENT_CLASSES
 from toad.qt.composer_strip import OperationalThreadStrip
@@ -77,10 +77,8 @@ class QtThreadView(QtProviderLoginPresentation,
     AddressesItsThread,
     ThreadModelPicking,
     ThreadViewNavigation,
-    QtConversation,
+    QtNavigationConversation,
     QtBoundViewHost,
-    NavigationOwner,
-    metaclass=PyQtWidgetMeta,
 ):
     """A `QtConversation` showing one bound thread's transcript.
 

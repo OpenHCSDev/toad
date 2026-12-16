@@ -73,9 +73,8 @@ from toad.qt.sidebar_tree import (
     ConversationRow,
     HeldRowMenu,
     KeptLines,
-    OpensExpandedItem,
+    QtOpenSidebarSection,
     SidebarItem,
-    SidebarSection,
     ThreadLine,
 )
 from toad.qt.tap_flash import QtTextButton
@@ -128,7 +127,7 @@ class QtCoordinationStatus(CoordinationStatusView, QWidget, metaclass=PyQtWidget
         self.setToolTip(report.tooltip_text())
 
 
-class QtRelationshipGroupItem(SidebarSection, OpensExpandedItem):
+class QtRelationshipGroupItem(QtOpenSidebarSection):
     """One `RelationshipGroup` section (Inbound, Outbound, Parent, Children, Collaborating,
     Shadowing, Shadowed by), persisting its open state in the shared `RelationshipTreeState`."""
 
@@ -405,15 +404,17 @@ class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QtScrolledPa
         muted = renderer.theme(MutedColour)
         btn_bg = renderer.theme(TreeDisclosureToneColour)
         btn_hover = renderer.theme(TreeDisclosureHoverToneColour)
-        self.setStyleSheet(
+        renderer.apply_sheet(
+            self,
             "QScrollArea#toad-thread-comms-panel, QWidget#toad-thread-comms-body,"
             " QWidget#toad-thread-comms-checks { background: transparent; border: none; }"
+            f"QLabel, QCheckBox {{ color: {ink}; background: transparent; }}"
             f"QLabel#toad-thread-comms-context {{ color: {muted}; }}"
             f"QToolButton#toad-thread-shadow-toggle {{"
             f" background-color: {btn_bg}; color: {ink}; border: none; border-radius: 3px;"
             f" padding: 2px 8px; }}"
             f"QToolButton#toad-thread-shadow-toggle:hover {{ background-color: {btn_hover}; }}"
-            + _scrollbar_qss(renderer)
+            + _scrollbar_qss(renderer),
         )
         self._relayout_checks(force=True)
         self._tree.fit_rows()

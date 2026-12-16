@@ -32,6 +32,7 @@ from toad.motion import (
     TitleScroll,
 )
 from toad.qt.hints import QtCallbackHintTarget, QtContextMenuHintSource
+from toad.settings_schema import TabBarSettings
 from toad.qt.name_wave_delegate import QtWaveBandCache
 from toad.qt.widget_animation import WidgetAnimation, WidgetTransition
 from abc import ABC
@@ -318,7 +319,11 @@ class MarqueeTarget:
         return self.rect.right() >= left and self.rect.left() <= right
 
 
-class QtSessionTabBar(ClockedWaveView, QtWaveBandCache, QtContextMenuHintSource, TearOffTabBar, metaclass=PyQtWidgetMeta):
+class QtWaveHintView(ClockedWaveView, QtContextMenuHintSource):
+    """A clocked-wave view that also publishes context-menu focus hints (`QtSessionTabBar`, `ConversationRows`)."""
+
+
+class QtSessionTabBar(QtWaveHintView, QtWaveBandCache, TearOffTabBar, metaclass=PyQtWidgetMeta):
     """The workspace's tab bar: compact tabs sized to their title up to a width cap so at least
     three tabs fit across Android's tab strip, with overflowing titles scrolling like a banner
     on the shared `AnimationClock` and busy tabs waving in the theme accent."""
@@ -360,8 +365,17 @@ class QtSessionTabBar(ClockedWaveView, QtWaveBandCache, QtContextMenuHintSource,
     """How many title pictures are kept (LRU-evicted); sized to cover multiple waving tabs
     across their band spans without clearing the cache mid-cycle."""
 
-    def __init__(self, clock, accent: QColor, ink: QColor, inactive_ink: QColor | None = None) -> None:
+    def __init__(
+        self,
+        clock,
+        accent: QColor,
+        ink: QColor,
+        inactive_ink: QColor | None = None,
+        *,
+        tab_bar: TabBarSettings = TabBarSettings(),
+    ) -> None:
         super().__init__()
+        self.tab_bar_settings = tab_bar
         self.clock, self.ink = clock, ink
         self.inactive_ink = ink if inactive_ink is None else inactive_ink
         self.bar_bg = QColor(0, 0, 0)
@@ -425,11 +439,23 @@ class QtSessionTabBar(ClockedWaveView, QtWaveBandCache, QtContextMenuHintSource,
         self._sync_marquee()
         self.update()
 
+    def follow_tab_bar(self, tab_bar: TabBarSettings) -> None:
+        """Apply updated `ui.tab_bar` width/gap/padding settings live."""
+        if tab_bar == self.tab_bar_settings:
+            return
+        self.tab_bar_settings = tab_bar
+        self._tab_chrome.clear()
+        self._invalidate_tab_geometry()
+        self.relayout()
+        self._sync_marquee()
+        self.update()
+
     def scaled_tab_gap(self) -> int:
-        return max(1, round(self.TAB_GAP * self._scale_percent / 100.0))
+        gap = self.tab_bar_settings.tab_gap
+        return 0 if gap <= 0 else max(1, round(gap * self._scale_percent / 100.0))
 
     def _scaled_pad_left(self) -> int:
-        return max(2, round(self.TAB_PAD_LEFT * self._scale_percent / 100.0))
+        return max(1, round(self.tab_bar_settings.tab_pad_left * self._scale_percent / 100.0))
 
     def _scaled_pad_right(self) -> int:
         return max(1, round(self.TAB_PAD_RIGHT * self._scale_percent / 100.0))
@@ -499,10 +525,10 @@ class QtSessionTabBar(ClockedWaveView, QtWaveBandCache, QtContextMenuHintSource,
         avg_char = max(1, fm.averageCharWidth())
         chrome = self._tab_chrome_width()
         min_width = chrome + 4 * avg_char
-        char_cap = chrome + self.MAX_TITLE_CHARS * avg_char
+        char_cap = chrome + self.tab_bar_settings.max_title_chars * avg_char
         strip_w = self._strip_viewport_width()
         if strip_w > 0:
-            return max(min_width, min(char_cap, strip_w // self.MIN_VISIBLE_TABS))
+            return max(min_width, min(char_cap, strip_w // self.tab_bar_settings.min_visible_tabs))
         return char_cap
 
     def show_tabs(self, entries: list[tuple[str, str]]) -> bool:

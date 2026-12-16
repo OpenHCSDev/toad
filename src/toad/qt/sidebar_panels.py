@@ -15,14 +15,14 @@ from toad.qt.sidebar_tree import (
     ConversationRows,
     HeldRowMenu,
     KeptLines,
-    OpensExpandedItem,
+    QtOpenSidebarSection,
     QtStripHeadLine,
     SidebarItem,
     SidebarSection,
 )
 
 
-class OpenSection(SidebarSection, OpensExpandedItem):
+class OpenSection(QtOpenSidebarSection):
     """A titled section of rows that are not the sidebar model's (the buses, in the sidebar
     while it holds the window and in the bus switcher): open as the shared sidebar state says
     (`OpenSection`), so it stays as the reader left it however often it is drawn

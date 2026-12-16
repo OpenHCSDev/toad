@@ -209,22 +209,25 @@ class PresentedWindow(QDialog):
         return None
 
     def paint_window_theme(self, renderer: QtLineRenderer) -> None:
-        """Apply unified dialog, button, phone back-bar, and filter-list chrome to every
-        `PresentedWindow`; subclasses with specialized sheets override this."""
+        """Apply unified dialog, input, button, checkbox, table, tab, phone back-bar,
+        and filter-list chrome to every `PresentedWindow`."""
         fg = renderer.theme(ForegroundColour)
         muted = renderer.theme(MutedColour)
         surface = renderer.theme(FloatToneColour)
         hover = renderer.theme(FloatHoverToneColour)
-        self.setStyleSheet(
+        QtLineRenderer.apply_sheet(
+            self,
             f"QDialog {{ background: {surface}; color: {fg}; }}"
-            f"QLabel {{ color: {fg}; }}"
+            f"QLabel, QCheckBox, QRadioButton {{ color: {fg}; background: transparent; }}"
             f"QToolButton {{ background: transparent; color: {fg}; border: none;"
             f" border-radius: 4px; padding: 2px 6px; }}"
             f"QToolButton:hover, QToolButton:pressed {{ background: {hover}; }}"
             + renderer.button_sheet(padding="4px 10px")
-            + renderer.line_input_sheet("#toad-filter-input")
+            + renderer.line_input_sheet("QLineEdit")
             + renderer.item_list_sheet("#toad-filter-list")
-            + f"#toad-filter-footer {{ color: {muted}; }}"
+            + renderer.table_sheet()
+            + renderer.tab_widget_sheet()
+            + f"#toad-filter-footer {{ color: {muted}; }}",
         )
 
     def _follows_host_geometry(self, watched: QObject, event: QEvent) -> TypeGuard[QWidget]:

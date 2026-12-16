@@ -11,6 +11,8 @@ chain so both views can inherit it without the cycle.
 
 from __future__ import annotations
 
+from PySide6.QtWidgets import QWidget
+
 from toad.client.application import ClientApplication
 from toad.navigation_context import NavigationOwner, NoNavigationOwner
 
@@ -57,3 +59,7 @@ class NonTranscriptPage(Page):
 
     def shown(self, window: ClientApplication) -> None:
         ...
+
+
+class QtNonTranscriptWidget(NonTranscriptPage, QWidget):
+    """A `QWidget` hosting a `NonTranscriptPage` (`Welcome`, `QtOpeningSessionView`)."""

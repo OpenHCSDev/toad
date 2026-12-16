@@ -911,9 +911,9 @@ class DraftComposer(InputBox, MentionEditor, DismissibleContract, QWidget, metac
         )
         self.renderer.apply_sheet(
             self.offers,
-            self.app.theme.color_scheme.styles.generate_list_widget_style(),
+            self.renderer.item_list_sheet("QListWidget"),
         )
-        self.renderer.apply_sheet(self.glyph, f"color: {self.renderer.theme(SecondaryColour)}")
+        self.renderer.apply_sheet(self.glyph, self.renderer.colour_style(SecondaryColour))
         self.focus_changed(self.editor.hasFocus())
 
     def focus_changed(self, focused: bool) -> None:

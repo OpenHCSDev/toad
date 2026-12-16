@@ -9,7 +9,7 @@ from __future__ import annotations
 
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QBrush, QColor, QPalette
+from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
     QCheckBox,
     QHBoxLayout,
@@ -21,20 +21,12 @@ from PySide6.QtWidgets import (
 )
 from toad.client.application import ClientApplication
 from ui_theme.scheme import (
-    BackgroundColour,
-    BlockCursorBackgroundColour,
-    BlockCursorForegroundColour,
     ErrorColour,
-    FloatHoverToneColour,
     MutedColour,
-    PrimaryColour,
-    RuleColour,
 )
 
 from toad.client.keymap_browser import KeymapBrowsing, KeymapSave
-from toad.client.theme_tones import FloatToneColour, InputPlaceholderToneColour, WorkspaceTabTones
 from toad.keymap import KeyInvocationId
-from toad.qt.lines import QtLineRenderer
 from toad.qt.metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
 from toad.qt.tap_flash import QtPushButton
@@ -90,43 +82,6 @@ class QtKeymapScreen(PresentedWindow, KeymapBrowsing):
 
         self.resize(680, 540)
         self.refresh_rows()
-
-    def paint_window_theme(self, renderer: QtLineRenderer) -> None:
-        """Inherit the active app theme across the keymap dialog, table, inputs, and buttons."""
-        bg = renderer.theme(BackgroundColour)
-        surface = renderer.theme(FloatToneColour)
-        hover = renderer.theme(FloatHoverToneColour)
-        ink = renderer.theme(WorkspaceTabTones.active_text_colour)
-        muted = renderer.theme(MutedColour)
-        placeholder = renderer.theme(InputPlaceholderToneColour)
-        border = renderer.theme(RuleColour)
-        grid_rule = renderer.theme_rgba(RuleColour, 90)
-        primary = renderer.theme(PrimaryColour)
-        sel_bg = renderer.theme(BlockCursorBackgroundColour)
-        sel_fg = renderer.theme(BlockCursorForegroundColour)
-        for field in (self.search, self.keys):
-            QtLineRenderer.apply_palette(field, {QPalette.ColorRole.PlaceholderText: placeholder})
-        QtLineRenderer.apply_sheet(
-            self,
-            f"QDialog {{ background-color: {bg}; color: {ink}; }}"
-            f"QLabel, QCheckBox {{ color: {ink}; background: transparent; }}"
-            f"QToolButton {{ background: transparent; color: {ink}; border: none;"
-            f" border-radius: 4px; padding: 2px 6px; }}"
-            f"QToolButton:hover, QToolButton:pressed {{ background-color: {hover}; }}"
-            f"QLineEdit {{ background-color: {surface}; color: {ink};"
-            f" placeholder-text-color: {placeholder}; border: 1px solid {border};"
-            f" border-radius: 3px; padding: 4px 8px; }}"
-            f"QLineEdit:focus {{ border-color: {primary}; }}"
-            f"QTableWidget {{ background-color: {surface}; color: {ink}; gridline-color: {grid_rule};"
-            f" border: 1px solid {border}; selection-background-color: {sel_bg};"
-            f" selection-color: {sel_fg}; }}"
-            f"QHeaderView::section {{ background-color: {bg}; color: {muted};"
-            f" border: none; border-bottom: 1px solid {border}; padding: 4px 6px; font-weight: bold; }}"
-            f"QPushButton {{ background-color: {surface}; color: {ink};"
-            f" border: 1px solid {border}; border-radius: 3px; padding: 4px 10px; }}"
-            f"QPushButton:hover, QPushButton:pressed {{ background-color: {hover}; }}"
-            f"QPushButton:focus {{ border-color: {primary}; }}",
-        )
 
     # The native reads and writes `KeymapBrowsing` asks for.
 

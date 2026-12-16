@@ -28,7 +28,7 @@ from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.transport.request import CoreAccess
 from toad.qt.bus_switcher import QtBusSwitcher
 from toad.qt.keymap_screen import QtKeymapScreen
-from toad.qt.page import NonTranscriptPage, Page
+from toad.qt.page import Page, QtNonTranscriptWidget
 from toad.qt.metrics import UiGap, scaled_px
 from toad.qt.disclosure_tree import _scrollbar_qss
 from toad.no_worker import UnitFuture, UnitTask
@@ -128,7 +128,7 @@ from toad.qt.composer_strip import PeerThreadStrip
 from toad.qt.command_form import WindowCommandOrigin
 from toad.qt.command_palette import QtCommandPaletteDialog
 from toad.qt.composer import ChannelComposer, Composer, ComposerEditor, MessageComposer
-from toad.qt.conversation import QtConversation
+from toad.qt.conversation import QtConversation, QtNavigationConversation
 from toad.qt.message_search import QtMessageSearchDialog
 from toad.qt.settings_window import QtGlobalSettingsWindow
 from toad.qt.transcript_fragments import QtWireFragment
@@ -227,7 +227,7 @@ class QtWelcomeOrigin(HomeSessionOrigin):
         return self.app.coordination_access.observation.observed().root
 
 
-class Welcome(NonTranscriptPage, NoConversationView, QWidget):
+class Welcome(NoConversationView, QtNonTranscriptWidget):
     """The home page: what the pages show while no tab is (the welcome mode, the origin new
     targets open from), and in place of a saved tab this app has not opened. It draws
     nothing: while it is selected the comms sidebar holds the whole window
@@ -281,8 +281,7 @@ class ObservationPrewarm(OperationKind):
     """Warm viewer identity and local read child after startup."""
 
 
-class ConversationView(WireView, QtConversation, ConversationViewNavigation, SessionScope,
-                       NavigationOwner, metaclass=PyQtWidgetMeta):
+class ConversationView(WireView, QtNavigationConversation, ConversationViewNavigation, SessionScope):
     """One conversation tab, Textual's `CommsChatView`: a `QtConversation` whose history is
     the conversation's wire, paged lazily by the pager Textual's channels use and drawn as
     virtual rows, read again whenever Core's stores change; the composer and activity its
@@ -846,6 +845,7 @@ class QtToadApp(
             QColor(self.renderer.theme(WorkspaceTabTones.underline_colour)),
             QColor(self.renderer.theme(WorkspaceTabTones.active_text_colour)),
             QColor(self.renderer.theme(WorkspaceTabTones.inactive_text_colour)),
+            tab_bar=self.settings.ui.tab_bar,
         )
         self.tabs.setTabsClosable(False)
         self.tabs.setExpanding(False)
@@ -1497,6 +1497,9 @@ class QtToadApp(
 
     def follow_sidebar_chrome(self) -> None:
         self.renderer.follow_sidebar_chrome(self.settings.ui.sidebar_chrome)
+
+    def follow_tab_bar(self) -> None:
+        self.tabs.follow_tab_bar(self.settings.ui.tab_bar)
 
     def follow_key_mode(self) -> None:
         for editor in capability_widgets(self, ComposerEditor):

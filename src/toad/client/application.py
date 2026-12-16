@@ -220,6 +220,9 @@ class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost, Core
     def follow_sidebar_chrome(self) -> None:
         """Apply `ui.sidebar_chrome` preferences (sidebar search, header padding, picker density)."""
 
+    def follow_tab_bar(self) -> None:
+        """Apply `ui.tab_bar` preferences (tab width cap, min visible tabs, gap, padding)."""
+
     @abstractmethod
     def follow_theme(self) -> None:
         """Draw everything in the `ui.theme` scheme now named."""

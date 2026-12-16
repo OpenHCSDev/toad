@@ -450,6 +450,45 @@ class QtLineRenderer(LineBlockPainter[str]):
             f"{selector}::item:selected {{ background: {hover}; color: {fg};{rail} }}"
         )
 
+    def table_sheet(self) -> str:
+        """Unified QSS for `QTableWidget` and `QHeaderView` driven by `ui.list_chrome`."""
+        cfg = self.list_chrome
+        bg = self.theme(BackgroundColour)
+        surface = self.theme(FloatToneColour)
+        fg = self.theme(ForegroundColour)
+        muted = self.theme(MutedColour)
+        hover = self.theme(FloatHoverToneColour)
+        rule = self.theme(RuleColour)
+        alpha = round(cfg.separator_opacity * 255 / 100)
+        grid = self.theme_rgba(RuleColour, alpha) if cfg.row_separators and alpha > 0 else "transparent"
+        return (
+            f"QTableWidget {{ background: {surface}; color: {fg}; gridline-color: {grid};"
+            f" border: 1px solid {rule}; border-radius: 4px;"
+            f" selection-background-color: {hover}; selection-color: {fg}; }}"
+            f"QHeaderView::section {{ background: {bg}; color: {muted}; border: none;"
+            f" border-bottom: 1px solid {rule}; padding: {cfg.row_padding}px 6px; font-weight: bold; }}"
+        )
+
+    def tab_widget_sheet(self) -> str:
+        """Unified QSS for `QTabWidget` panes and `QTabBar` tabs inside dialogs."""
+        bg = self.theme(BackgroundColour)
+        surface = self.theme(FloatToneColour)
+        fg = self.theme(ForegroundColour)
+        muted = self.theme(MutedColour)
+        hover = self.theme(FloatHoverToneColour)
+        rule = self.theme(RuleColour)
+        accent = self.theme(AccentColour)
+        return (
+            f"QTabWidget::pane {{ background: {surface}; border: 1px solid {rule};"
+            f" border-radius: 4px; top: -1px; }}"
+            f"QTabBar::tab {{ background: {bg}; color: {muted}; border: 1px solid {rule};"
+            f" border-bottom: none; padding: 5px 10px; margin-right: 2px; border-top-left-radius: 4px;"
+            f" border-top-right-radius: 4px; }}"
+            f"QTabBar::tab:hover {{ background: {hover}; color: {fg}; }}"
+            f"QTabBar::tab:selected {{ background: {surface}; color: {fg};"
+            f" border-top: 2px solid {accent}; }}"
+        )
+
     def styled(self, text: str, role: type[LineRole]) -> str:
         return self._wrap_attrs(text, (self.colour(role), role.bold, role.italic, role.underline))
 
