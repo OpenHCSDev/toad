@@ -33,6 +33,7 @@ from toad.native_style import (
     TransparentBackground,
 )
 from toad.menus import MenuCommand, MenuConversation, MenuOwner
+from toad.widgets.non_selectable_label import NonSelectableLabel
 from toad.client.block_menu import BlockMenu
 from toad.tone_paint import UntintedTonePaint
 from textual.events import Mount
@@ -64,10 +65,6 @@ class MenuBinding(ModeBinding):
                 show=False,
             ).for_mode(mode)
         )
-
-class NonSelectableLabel(Label):
-    ALLOW_SELECT = False
-
 
 class MenuKey(RightPadding, Bold, NonSelectableLabel):
     """Its look is its bases."""

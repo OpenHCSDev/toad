@@ -179,7 +179,7 @@ async def test_textual_object_form_and_abstract_manager_use_formbridge(tmp_path:
             project_state.field("rule_gate.owner_prompts").edit(5)
             await pilot.pause()
             assert "rule_gate.owner_prompts" in app.manager.dirty_fields_for(rec1)
-            assert "●" in app.manager._scope_rows[rec1.scope_id]._label_text
+            assert "●" in str(app.manager._scope_rows[rec1.scope_id]._label.content)
 
             global_state.field("thread.thinking_level").edit(LowThinkingLevel)
             await pilot.pause()

@@ -167,7 +167,6 @@ class HistoryRowDelegate(HoldsRows):
         self._frame_dirty: tuple[DirectPaintClip, QRect | None, QRegion | None] = (
             ABSENT_DIRECT_PAINT_CLIP, None, None,
         )
-        self._frame_tile_misses = 0
         self._tile_paint_context = QAbstractTextDocumentLayout.PaintContext()
 
     def _font_measurement(self, font: QFont) -> tuple[float, int, QFontMetricsF]:
@@ -984,7 +983,6 @@ class HistoryRowDelegate(HoldsRows):
         frame = self._resolve_frame_paint(painter, viewport_rect.width())
         self._frame_paint = frame
         self._frame_painter = painter
-        self._frame_tile_misses = 0
         ratio = frame[2]
         self.pictures.adapt_pixel_ratio(ratio)
         # Keep `CompositionMode_Source` as the frame fast path even when an arrival animation is
@@ -1151,7 +1149,6 @@ class HistoryRowDelegate(HoldsRows):
                 tile_key = (row_id, tile_y, tile_x)
                 picture = pictures_kept(tile_key, look, document)
                 if picture is None:
-                    self._frame_tile_misses += 1
                     if palette is None:
                         palette = device.palette() if device is not None else QPalette()
                     if document is not None:

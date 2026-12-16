@@ -187,7 +187,6 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
     def __init__(self, app, parent: QWidget | None = None, *, project_path: Path) -> None:
         self.app = app
         self._search = SidebarFilter()
-        self._project_path = project_path
         # Shared per-thread context intents — survive widget retirement, as Textual's
         # `ContextSessionPanel.intents`.
         self._context_intents: dict[SessionIdentity, object] = {}
@@ -224,7 +223,6 @@ class ThreadSettingsPane(ThreadSidebarContents[QtPanelEntry], QtSidebarShell, me
         return DeferredSidebarPanel.member_named(module_name).build(self)
 
     def show_project(self, path: Path) -> None:
-        self._project_path = path
         entry = self._roster_by_type[ProjectSidebarPanel]
         if entry.built():
             entry.widget.show_project(path)

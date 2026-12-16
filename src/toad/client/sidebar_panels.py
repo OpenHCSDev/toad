@@ -53,8 +53,8 @@ class SidebarPanelPage[Entry]:
 class PanelEntries[Entry]:
     """The declared panel behind a frontend's entry."""
 
-    @abstractmethod
-    def entry_panel(self, entry: Entry) -> PanelSpec: ...
+    def entry_panel(self, entry: Entry) -> PanelSpec:
+        return entry  # type: ignore[return-value]
 
 
 class PanelMenuModel[Entry, Page: SidebarPanelPage](PanelEntries[Entry], LazyPages[Entry, Page]):

@@ -47,9 +47,6 @@ class SidebarViewport(SidebarPanelColumn["SideBar.Panel"], StableGutter, Vertica
     """Own scrollbar geometry and the horizontal position of sidebar headers, over the
     shared column of collapsible panels."""
 
-    def entry_panel(self, entry):
-        return entry
-
     def panel_frame(self, entry, collapsed: bool):
         return entry.make_collapsible(collapsed)
 

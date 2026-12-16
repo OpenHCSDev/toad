@@ -38,10 +38,7 @@ from toad.question_actions import (
 )
 from toad.question_presentation import QuestionPresentation
 from toad.widget_actions import StepsVerticalCursor, VisibleActions
-
-
-class NonSelectableLabel(widgets.Label):
-    ALLOW_SELECT = False
+from toad.widgets.non_selectable_label import NonSelectableLabel
 
 
 class OptionMarker(UntintedTonePaint, NonSelectableLabel):

@@ -1326,9 +1326,6 @@ class PanelMenu(CoreEventReceiver, FillHeight, PanelMenuModel[SideBar.Panel, Pan
         self.remember_entry(entry)
         entry.widget.sidebar_visibility_changed()
 
-    def entry_panel(self, entry) -> PanelSpec:
-        return entry
-
     def entry_identity(self, entry) -> object:
         return entry.widget.panel_identity
 

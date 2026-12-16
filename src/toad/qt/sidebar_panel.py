@@ -41,6 +41,7 @@ from toad.client.panel_spec import PanelSpec
 from toad.client.session_tracker import SidebarState
 from toad.client.sidebar_filter import SidebarFilter, SidebarSearchField
 from toad.client.sidebar_panels import (
+    PanelEntries,
     PanelMenuModel,
     SidebarPanelCollapse,
     SidebarPanelColumn,
@@ -292,7 +293,14 @@ class QtSidebarShell(QWidget):
         self.body.paint_theme(renderer, scale=scale)
 
 
-class QtSidebarPanels(SidebarPanelColumn["QtPanelEntry"], QScrollArea, metaclass=PyQtWidgetMeta):
+class QtPanelEntries(PanelEntries["QtPanelEntry"]):
+    """Qt sidebar entries carry their declared `PanelSpec` on `.spec`."""
+
+    def entry_panel(self, entry: QtPanelEntry) -> PanelSpec:
+        return entry.spec
+
+
+class QtSidebarPanels(QtPanelEntries, SidebarPanelColumn["QtPanelEntry"], QScrollArea, metaclass=PyQtWidgetMeta):
     """A scrolling column of collapsible panels, as Textual's `SidebarViewport` of
     `SideBarCollapsible`s, composed by the shared `SidebarPanelColumn`; each panel's open
     state is the sidebar's `SidebarState`."""
@@ -332,9 +340,6 @@ class QtSidebarPanels(SidebarPanelColumn["QtPanelEntry"], QScrollArea, metaclass
         )
         for panel in self.panels:
             panel.paint_theme(renderer, scale=scale)
-
-    def entry_panel(self, entry: QtPanelEntry) -> PanelSpec:
-        return entry.spec
 
     def panel_frame(self, entry: QtPanelEntry, collapsed: bool) -> QtSidebarPanelFrame:
         controls = entry.header_controls()
@@ -404,7 +409,7 @@ class QtPanelPage(SidebarPanelPage[QtPanelEntry], QWidget, metaclass=PyQtWidgetM
         self.column.setSpacing(0)
 
 
-class QtPanelMenu(PanelMenuModel[QtPanelEntry, QtPanelPage], QWidget, metaclass=PyQtWidgetMeta):
+class QtPanelMenu(QtPanelEntries, PanelMenuModel[QtPanelEntry, QtPanelPage], QWidget, metaclass=PyQtWidgetMeta):
     """The thread sidebar's panels, one shown at a time and picked from a compact list, as
     Textual's `PanelMenu`: the entries are the viewed object's, the pick opens on the entry
     the sidebar's `SidebarState` remembers, and each page holds its controls over its panel."""
@@ -449,9 +454,6 @@ class QtPanelMenu(PanelMenuModel[QtPanelEntry, QtPanelPage], QWidget, metaclass=
             f"QComboBox#QtPanelMenuPicker:focus {{"
             f" border: {border_w}px solid {focus_border}; }}"
         )
-
-    def entry_panel(self, entry: QtPanelEntry) -> PanelSpec:
-        return entry.spec
 
     def entry_identity(self, entry: QtPanelEntry) -> object:
         return entry.identity

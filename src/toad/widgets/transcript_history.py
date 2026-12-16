@@ -40,7 +40,7 @@ from toad.block_navigation import ConversationEntry, FragmentBlockCursor
 from toad.client.fragment_parts import FragmentKey, Shown
 from toad.client.history_coverage import ReportsCoveredPages
 from toad.client.committed_history import CommittedHistoryBase
-from toad.client.history_pager import ConversationPager, DrawsBusMessages, HistoryPager, NativePager
+from toad.client.history_pager import ConversationPager, HistoryPager, NativePager
 from toad.client.page_projection import (
     ProjectedTranscriptSource,
     RangeCategoryProjection,
@@ -575,7 +575,7 @@ class TranscriptPageView(
                 return self.prepared.replace_range(self, selected, current)
 
 
-class LineHistory(DrawsBusMessages, SourceNotifications, OpensLinks, TranscriptSourcePreparation, ConversationEntry, LineTarget, VerticalGroup, NativePager):
+class LineHistory(SourceNotifications, OpensLinks, TranscriptSourcePreparation, ConversationEntry, LineTarget, VerticalGroup, NativePager):
     """History drawn as lines, a bounded range of pages at a time.
 
     It owns paging in both directions, lookahead, trimming, the jump to the newest page and the reader's position.

@@ -15,7 +15,7 @@ from toad.client.history_notifications import (
     OneHistoryNotifications,
     SourceNotifications,
 )
-from toad.client.history_pager import ConversationPager, DrawsBusMessages, NativePager
+from toad.client.history_pager import ConversationPager, NativePager
 from toad.client.history_preparation import HistorySourceSnapshot
 from toad.client.paging_window import PagingWindow
 from toad.client.pending import AwaitsFirstPage
@@ -95,7 +95,7 @@ class SourceTask(asyncio.Task):
         await asyncio.gather(self, return_exceptions=True)
 
 
-class QtConversationHistory(DrawsBusMessages, SourceNotifications, ReadMarkedHistory, ConversationPager,
+class QtConversationHistory(SourceNotifications, ReadMarkedHistory, ConversationPager,
                             NativePager):
     """A wire conversation's pages, read marks and message statuses in a Qt window: the
     shared pager, read marking and notifications, answering their hooks with the window's
