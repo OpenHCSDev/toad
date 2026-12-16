@@ -60,7 +60,7 @@ from toad.qt.prompt_stack import QtInfoBar
 from toad.slash_command import SlashCommand
 from toad.slash_command_results import CommandMatch, SlashCommandResults
 from toad.qt.metrics import UiGap, delete_layout_widgets
-from toad.qt.qt_types import hbox, single_shot_timer
+from toad.qt.qt_types import hbox, paint_rounded_rect, single_shot_timer
 from toad.qt.tap_flash import QtPushButton
 
 
@@ -147,20 +147,15 @@ class QtPrimaryActionButton(ComposerPrimaryView, QtPushButton, metaclass=PyQtWid
         """Draw a crisp, theme-foreground rounded square mathematically centered on the button."""
         painter = QPainter(self)
         try:
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-            painter.setPen(Qt.PenStyle.NoPen)
             if self._tap_flashing:
-                bg, _ink = self.tap_flash_colours()
-                colour = bg
+                colour, _ink = self.tap_flash_colours()
             else:
                 colour = QColor(self._renderer.theme(ForegroundColour))
-            painter.setBrush(colour)
             bounds = QRectF(self.rect())
             side = max(6.0, round(min(bounds.width(), bounds.height()) * 0.36))
             center = bounds.center()
             square = QRectF(center.x() - side / 2.0, center.y() - side / 2.0, side, side)
-            radius = max(1.5, side * 0.18)
-            painter.drawRoundedRect(square, radius, radius)
+            paint_rounded_rect(painter, square, max(1.5, side * 0.18), colour)
         finally:
             painter.end()
 

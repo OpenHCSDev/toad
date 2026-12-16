@@ -29,7 +29,8 @@ from toad.client.presentation_budget import PresentationBudget
 from toad.client.row_preparation import HoldsRows, RowsAsked
 from toad.markdown_links import LinkContext
 from toad.patch import PREFORMATTED
-from toad.qt.lines import MeasuredSummaryFit, QtLineRenderer
+from toad.client.line_blocks import MeasuredSummaryFit
+from toad.qt.lines import QtLineRenderer
 from toad.qt.row_tiles import (
     ABSENT_DIRECT_PAINT_CLIP,
     DirectPaintClip,

@@ -49,7 +49,7 @@ class QtSurfaceObject(SurfaceViewport, QtSurfaceRows, QPyTextObject, metaclass=P
 
     def intrinsicSize(self, document: QTextDocument, position: int,
                       text_format: QTextFormat) -> QSizeF:  # noqa: N802 - Qt virtual
-        metrics = QFontMetrics(document.defaultFont(), document.documentLayout().paintDevice())
+        metrics = self.document.font_metrics()
         return QSizeF(max(1, document.textWidth() - 2 * document.documentMargin()),
                       self.visible_rows * max(1, metrics.height()))
 
@@ -89,8 +89,7 @@ class QtSurfaceObject(SurfaceViewport, QtSurfaceRows, QPyTextObject, metaclass=P
         if rect.isEmpty() or geometry_changed:
             rect = self.document.documentLayout().blockBoundingRect(self.cursor.block())
         else:
-            metrics = QFontMetrics(self.document.defaultFont(), self.document.documentLayout().paintDevice())
-            line_height = max(1, metrics.height())
+            line_height = max(1, self.document.font_metrics().height())
             rect = QRectF(rect.x(), rect.y() + start * line_height,
                           rect.width(), (stop - start) * line_height)
         self.document.surface_changed.emit(rect, geometry_changed)
@@ -111,6 +110,10 @@ class QtSurfaceDocument(QTextDocument, SurfaceReaderScope[SurfaceRepaint]):
         self._row_updates = QMetaObject.Connection()
         self._accent_bars: tuple[tuple[float, float, QColor], ...] = ()
         self._accent_bars_key: tuple[float, int] = (-1.0, -1)
+
+    def font_metrics(self) -> QFontMetrics:
+        """Font metrics bound to this document's default font and layout paint device."""
+        return QFontMetrics(self.defaultFont(), self.documentLayout().paintDevice())
 
     def accent_bars(self) -> tuple[tuple[float, float, QColor], ...]:
         """Vertical `(top, bottom, colour)` bands for barred blocks encoded via `-qt-user-state`

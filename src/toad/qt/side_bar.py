@@ -22,8 +22,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from math import ceil
 
-from PySide6.QtCore import QPoint, QPointF, QRect, Qt
-from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPalette
+from PySide6.QtCore import QPoint, QRect, Qt
+from PySide6.QtGui import QColor, QPainter, QPalette
 from PySide6.QtWidgets import QGridLayout, QLabel, QStyle, QStyleOption, QWidget
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from textual.geometry import Offset, Region, Size
@@ -47,7 +47,6 @@ from toad.sidebar_layout import (
     PlacementControl,
     SidebarChromeArrangement,
     SidebarExtentTrack,
-    SidebarFoldGrip,
     SidebarPlacementAction,
     SidebarResizeGrip,
     SidebarSurface,

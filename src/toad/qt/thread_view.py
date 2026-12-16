@@ -15,19 +15,14 @@ from collections.abc import Awaitable, Iterable, Sequence
 from typing import ClassVar
 
 from functools import partial
-from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
-from toad.client.provider_login import NativeProviderLoginCommand
 from toad.qt.provider_login import QtProviderLoginPresentation
-from toad.terminal_execution import TerminalExecution, TerminalOutput
 
 import shiboken6
 from PySide6.QtWidgets import QDialog, QVBoxLayout
 from metaclass_registry.declared_family import DeclaredFamily
-from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.widgets.fitted_text import ElidedLine
 from toad.client.application import ClientApplication
 from toad.client.model_selection import ThreadModelPicking, ThreadModelState
-from toad.client.platform import host
 from toad.client.session_tracker import SessionDetails
 from toad.transcript_scope import TranscriptScope
 
@@ -36,7 +31,6 @@ from agent_comms.ui_model.delivery import DeliveryView
 from toad.command_catalog import AddressesItsThread
 from toad.client.draft_fragments import DRAFT_FRAGMENTS
 from toad.client.transcript_history_contract import TranscriptHistoryContract
-from toad.navigation_context import NavigationOwner
 from toad.navigation_target import ThreadViewNavigation
 from toad.qt.bound_view import QtBoundViewHost
 from toad.qt.composer import Composer

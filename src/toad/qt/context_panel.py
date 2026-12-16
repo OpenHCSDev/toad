@@ -24,7 +24,7 @@ from toad.core.context_nodes import ContextNode
 from toad.qt.disclosure_tree import QtDisclosureTree
 from toad.qt.session_panel import RefreshingSessionPanel
 from toad.client.context_intent import ContextInspectionReader, ContextTreeIntent
-from toad.core.context_inspection import HoldingInspection, InspectionState
+from toad.core.context_inspection import HoldingInspection
 from toad.thread_identity import SessionIdentity
 from toad.thread_sidebar_declarations import ContextSidebarPanel
 from toad.qt.metrics import UiGap

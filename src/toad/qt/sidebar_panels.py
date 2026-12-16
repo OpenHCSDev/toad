@@ -18,7 +18,6 @@ from toad.qt.sidebar_tree import (
     QtOpenSidebarSection,
     QtStripHeadLine,
     SidebarItem,
-    SidebarSection,
 )
 
 

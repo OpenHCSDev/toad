@@ -5,9 +5,8 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPalette
 
-from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from functools import lru_cache
 from html import escape
 
@@ -38,14 +37,12 @@ from ui_theme.scheme import (
 from toad.client.line_blocks import (
     Body,
     CELL_SUMMARY_FIT,
-    CellSummaryFit,
     Divider,
     Gap,
     LineBlock,
     LineLink,
     LineRole,
     MarkdownBody,
-    MeasuredSummaryFit,
     MutedRole,
     NoLink,
     Span,

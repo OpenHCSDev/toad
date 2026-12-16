@@ -12,7 +12,6 @@ from __future__ import annotations
 from agent_comms.ui_model.delivery import DeliveryView
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDialog,
     QDialogButtonBox,
     QHBoxLayout,
     QLabel,

@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 from collections.abc import Mapping
-from pathlib import Path
 
-from PySide6.QtCore import QFileSystemWatcher, QTimer
 from ui_theme.catalog import SCHEMES
 from ui_theme.scheme import ColourScheme
 from ui_theme.wal import WalFile
