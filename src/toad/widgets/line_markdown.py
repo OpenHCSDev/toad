@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from typing import TypedDict
 
-from toad.block_content import SelectsSource
 from toad.block_navigation import AtomicBlock
 from toad.client.line_blocks import (
     Body,

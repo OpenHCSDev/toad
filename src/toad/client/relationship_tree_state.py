@@ -305,6 +305,19 @@ class RelationshipPanel(RowAgeRefresh, PanelSource):
         candidates = await preparation.run_thread(service.shadow_candidates, owner)
         return self.shadow_picker_entries(snapshot, candidates, on_toggle)
 
+    async def offer_shadow_picker(
+        self,
+        access,
+        preparation,
+        on_toggle: Callable[[str, bool], object],
+        offer_entries: Callable[[tuple[MenuEntry, ...]], object],
+    ) -> None:
+        entries = await self.read_shadow_picker(access, preparation, on_toggle)
+        if not entries:
+            self.notify_comms_warning("No other agent threads available to shadow.")
+            return
+        offer_entries(entries)
+
     def notify_comms_warning(self, message: str) -> None:
         raise NotImplementedError
 

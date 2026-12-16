@@ -59,6 +59,10 @@ class DialogOption:
     value: str
     description: str = ""
 
+    @property
+    def display_label(self) -> str:
+        return f"{self.label} — {self.description}" if self.description else self.label
+
     @classmethod
     def from_enum(cls, values: Iterable[str]) -> tuple[DialogOption, ...]:
         """Build identical label/value choices from a sequence of enum strings."""
@@ -263,6 +267,10 @@ class NumberDialogField(DialogField):
     def initial_value(self) -> str:
         return "" if self.default is None else str(self.default)
 
+    @property
+    def placeholder(self) -> str:
+        return "Whole number" if self.integer else "Number"
+
     def coerce(self, value: object) -> int | float | None:
         if value is None:
             return None
@@ -456,6 +464,7 @@ class InteractiveDialogOwner:
         self._dialog_callback = None
         self._dialog_values: dict[str, object] = {}
         self._dialog_errors: dict[str, str] = {}
+        self._dialog_multi_other: dict[str, str] = {}
 
     def dismiss_control(self) -> None:
         self.cancel_dialog()
@@ -485,6 +494,7 @@ class InteractiveDialogOwner:
         self._dialog_callback = callback
         self._dialog_values = {field.name: field.initial_value() for field in spec.fields}
         self._dialog_errors = {}
+        self._dialog_multi_other = {}
         self.present_dialog(spec)
 
     def withdraw_dialog(self, spec: DialogSpec) -> None:
@@ -496,6 +506,7 @@ class InteractiveDialogOwner:
         self._dialog_callback = None
         self._dialog_values = {}
         self._dialog_errors = {}
+        self._dialog_multi_other = {}
         self.clear_dialog()
 
     def set_dialog_value(self, name: str, value: object) -> None:
@@ -511,6 +522,18 @@ class InteractiveDialogOwner:
         elif not selected and option_value in current:
             current.remove(option_value)
         self.set_dialog_value(name, current)
+
+    def text_value(self, field: DialogField) -> str:
+        return str(self._dialog_values.get(field.name) or "")
+
+    def update_multi_other(self, name: str, text: str) -> None:
+        previous = self._dialog_multi_other.get(name, "")
+        if previous:
+            self.toggle_dialog_option(name, previous, False)
+        cleaned = text.strip()
+        self._dialog_multi_other[name] = cleaned
+        if cleaned:
+            self.toggle_dialog_option(name, cleaned, True)
 
     def pick_quick_option(self, name: str, option_value: str) -> bool:
         self.set_dialog_value(name, option_value)

@@ -4,10 +4,8 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from dataclasses import dataclass, field
-from functools import cached_property
 from pathlib import Path
-from typing import Annotated, ClassVar
-from weakref import WeakSet
+from typing import Annotated
 
 from agent_comms.execution.acp_extension import (
     AgentCommsUpdate,
@@ -16,7 +14,6 @@ from agent_comms.execution.acp_extension import (
     RequestFailedUpdate,
 )
 
-from formbridge.publications import Subscription
 
 from agent_comms.messaging.sent_message import AssignedSourceIdentity
 from agent_comms.nominal.field_codec import AcpSessionId, FieldRepresentation, NoAcpSessionId, PathText
@@ -369,16 +366,8 @@ class TextAgentFail(AgentFail):
     details: str = ""
 
 
-class HelpAgentFail(TextAgentFail):
-    @property
-    @abstractmethod
-    def help_text(self) -> str: ...
 
-    async def present(self, view: TurnPresentation) -> None:
-        await super().present(view)
-        await view.present_help_note(self.help_text)
-
-class UnsupportedResumeAgentFail(HelpAgentFail):
+class UnsupportedResumeAgentFail(TextAgentFail):
     help_text = """## Agent does not support resume
 
 The agent or ACP adapter does not support resuming sessions.
@@ -392,6 +381,10 @@ Try updating to see if support has been added.
 
 If that fails, ask for help in [Discussions](https://github.com/batrachianai/toad/discussions)!
 """
+
+    async def present(self, view: TurnPresentation) -> None:
+        await super().present(view)
+        await view.present_help_note(self.help_text)
 
 
 class FailureLog(AgentFail):

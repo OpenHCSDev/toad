@@ -116,12 +116,15 @@ class FloatSidebarPlacementAction(SidebarPlacementAction):
                             else "Float over conversation text")
 
 
-class SidebarControlsOwner:
-    """A sidebar's pane shows one placement control per SidebarPlacementAction. The Textual
-    sidebar and the Qt pane both inherit this: both build their controls from the one family
-    and present them from the one layout, so their arrows and Float cannot drift apart. The
-    frontend owns the control widgets (Textual mounts and queries them, Qt keeps a list); this
-    owns only which actions exist and how the family draws each."""
+class SidebarSurface(metaclass=AbstractHooksMeta):
+    """One sidebar as a frontend presents it: Textual's SideBar and Qt's QtSideBar both
+    inherit this. A surface names its placement role, surface/text colour roles, and whether
+    it is folded to its toggle; the chrome arrangement reads only placement and collapsed to
+    place it, and the surface's own parts (toggle strip, resize handle, content) sit where
+    its edge's owners put them."""
+
+    tone: ClassVar[type[ThemeColour]] = SidebarToneColour
+    foreground_colour: ClassVar[type[ThemeColour]] = ForegroundColour
 
     @staticmethod
     def placement_actions() -> Iterator[SidebarPlacementAction]:
@@ -138,17 +141,6 @@ class SidebarControlsOwner:
         directions = layout.directions(identity)
         for control in controls:
             control.action.present(control, placement, directions)
-
-
-class SidebarSurface(SidebarControlsOwner, metaclass=AbstractHooksMeta):
-    """One sidebar as a frontend presents it: Textual's SideBar and Qt's QtSideBar both
-    inherit this. A surface names its placement role, surface/text colour roles, and whether
-    it is folded to its toggle; the chrome arrangement reads only placement and collapsed to
-    place it, and the surface's own parts (toggle strip, resize handle, content) sit where
-    its edge's owners put them."""
-
-    tone: ClassVar[type[ThemeColour]] = SidebarToneColour
-    foreground_colour: ClassVar[type[ThemeColour]] = ForegroundColour
 
     @property
     @abstractmethod

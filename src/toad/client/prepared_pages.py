@@ -36,11 +36,11 @@ from toad.work_preparation import (
     PreparationRuntime,
     PreparationScope,
     PreparationStorage,
+    PreparationWork,
     PreparedResult,
     PreparedValue,
     RetainedBytesStorage,
     ReusableWork,
-    ScopedWork,
     ShallowCopiedValue,
     WorkKey,
     WorkLane,
@@ -178,7 +178,7 @@ class PreparedPageSource:
 
 
 @dataclass(frozen=True)
-class SourcePageWork[Cursor = TranscriptCursor](PreparationStorage[PreparedTranscriptPage], ScopedWork[PreparedTranscriptPage]):
+class SourcePageWork[Cursor = TranscriptCursor](PreparationStorage[PreparedTranscriptPage], PreparationWork[PreparedTranscriptPage]):
     """Read and prepare one page of a source off the UI thread; each kind of source owns how."""
 
     scope: PreparationScope
@@ -191,6 +191,9 @@ class SourcePageWork[Cursor = TranscriptCursor](PreparationStorage[PreparedTrans
     def work_key(self) -> WorkKey:
         # An older page is immutable as its source grows; a newer read ends at the source end.
         return WorkKey(type(self), self.request.end.work_revision(self.request, self.through), self.scope)
+
+    async def identity(self, runtime: PreparationRuntime) -> WorkKey:
+        return self.work_key
 
     @abstractmethod
     async def execute(self, runtime: PreparationRuntime, key: WorkKey) -> PreparedResult[PreparedTranscriptPage]: ...

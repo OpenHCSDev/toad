@@ -171,6 +171,23 @@ class ModelSelectionCore(ModelChoiceNames):
         """Empty the search text, without announcing a change, and type there next."""
 
     @abstractmethod
+    def start_recents(self, generation: int, scope: str) -> None:
+        """Schedule asynchronous loading of recent model IDs for this open generation."""
+
+    def begin_selection_open(self) -> None:
+        """Reset search state, rank choices immediately, and load recents asynchronously."""
+        self._open_generation += 1
+        self.refilter = ResetsHighlight()
+        self.recent_ids = []
+        self.restart_search()
+        self.filter_models(self.refilter)
+        self.start_recents(self._open_generation, self.history_scope)
+
+    async def load_recent_choices(self, generation: int, scope: str) -> None:
+        recent = await self.recent_choices(scope)
+        self.apply_recents(generation, scope, recent)
+
+    @abstractmethod
     def highlighted_model_id(self) -> str | None: ...
 
     @abstractmethod

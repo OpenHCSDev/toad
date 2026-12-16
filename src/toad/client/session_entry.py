@@ -224,9 +224,3 @@ class PreviewSessionEntry(SessionEntry):
         return NamedTab(self.identity, self.title)
 
 
-class AcpLogSessionEntry(PreviewSessionEntry):
-    """An agent's ACP log in its own tab, named for the agent and start time in the file name."""
-
-    @property
-    def title(self) -> str:
-        return f"ACP log · {self.path.stem}"

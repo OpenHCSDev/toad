@@ -17,8 +17,8 @@ from textual import events
 from textual.strip import Strip
 from textual.widget import Widget
 from ui_theme.clock import Animation, AnimationTarget
-from ui_theme.effects import Effect, Fade, Frame, Mix, TextFade
-from ui_theme.scheme import BackgroundColour, ThemeColour
+from ui_theme.effects import Effect, Frame, Mix, TextFade
+from ui_theme.scheme import BackgroundColour
 
 from toad.tone_paint import TonePaint
 from textual import on
@@ -389,14 +389,6 @@ class AnimationEffects[FrameT: Frame](TonePaint):
         return None
 
 
-class EffectInContent:
-    """A widget whose content itself reads the effect frame (in render or its strips), so each
-    frame renders the content again instead of repainting the same lines."""
-
-    def redraw(self) -> None:
-        self.refresh()
-
-
 class Animated[FrameT: Frame](AnimationEffects[FrameT], Widget, RowRun):
     """A widget whose own rendered rows receive its declared text fades.
 
@@ -431,5 +423,8 @@ class Animated[FrameT: Frame](AnimationEffects[FrameT], Widget, RowRun):
         return 0, line.cell_length
 
 
-class AnimatedContent[FrameT: Frame](EffectInContent, Animated[FrameT]):
+class AnimatedContent[FrameT: Frame](Animated[FrameT]):
     """An animated widget whose content renders the effect frame directly on refresh."""
+
+    def redraw(self) -> None:
+        self.refresh()

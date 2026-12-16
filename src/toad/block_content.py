@@ -4,7 +4,6 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from textual.selection import Selection
 
 from toad.menus import KeyedMenuCommand, MenuCommand, MenuConversation
 from toad.widget_actions import ExclusiveKeys
@@ -39,11 +38,7 @@ class BlockContent(BlockInteraction):
         pass
 
 
-class SelectsSource(BlockContent):
-    """Selecting the block extracts the same source text copying gives, not its painted rows."""
 
-    def get_selection(self, selection: Selection) -> tuple[str, str]:
-        return selection.extract(self.get_clipboard_text()), "\n"
 
 
 class ExpansionCommand(ExclusiveKeys, KeyedMenuCommand, declared_name=None):

@@ -152,6 +152,10 @@ class RelationshipLine(TargetLine):
 
     available: bool
 
+    @staticmethod
+    def entry_tooltip(entry) -> str:
+        return f"{entry.target}\n{entry.detail}" if entry.detail else entry.target
+
     async def menu_entries(self) -> tuple[MenuEntry, ...]:
         tree = self.menu_tree
         base = menu_entries_for_row(

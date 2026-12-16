@@ -246,7 +246,15 @@ class ImageTokenRule(ProjectTokenRule):
         out.extend(LineLink.inline_tokens(ProjectLink.from_href(lambda: context.links.root, href), content))
 
 
-class TextTokenRule(ProjectTokenRule):
+
+
+class CodeInlineTokenRule(ProjectTokenRule):
+    """A code span links only when the whole span is a reference: `run file.md` is a command."""
+
+    @staticmethod
+    def matches(text: str, links: LinkContext):
+        return links.exact_match(text)
+
     @classmethod
     def resolve(
         cls, renderer: ProjectTokenRenderer, token: Token, context: _ProjectTokens, out: list[Token]
@@ -269,18 +277,6 @@ class TextTokenRule(ProjectTokenRule):
             position = end
         if position < len(content):
             out.append(Token(token.type, token.tag, 0, content=content[position:]))
-
-    @staticmethod
-    def matches(text: str, links: LinkContext):
-        return links.matches(text)
-
-
-class CodeInlineTokenRule(TextTokenRule):
-    """A code span links only when the whole span is a reference: `run file.md` is a command."""
-
-    @staticmethod
-    def matches(text: str, links: LinkContext):
-        return links.exact_match(text)
 
 
 class ProjectTokenRenderer:

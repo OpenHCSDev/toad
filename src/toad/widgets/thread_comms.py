@@ -175,12 +175,12 @@ class RelationshipRow(RelationshipLine, ThreadStatusRow, actions=(CopyIdentityAc
         entry.present(RowPresentation(self, previous != entry, threads))
 
     def show_name_tooltip(self, entry: RelationshipEntry) -> None:
-        self.tooltip = Content(f"{entry.target}\n{entry.detail}") if entry.detail else entry.target
+        self.tooltip = Content(self.entry_tooltip(entry)) if entry.detail else entry.target
 
     def _show_person(self, entry, model):
         self.show(model, age=RowAge.of(entry.sort_timestamp))
         if entry.detail:
-            self.tooltip = Content(f"{entry.target}\n{entry.detail}")
+            self.tooltip = Content(self.entry_tooltip(entry))
 
     async def _present_person(self, entry: PersonEntry, person: ThreadView) -> None:
         model = await self.app.preparation.run_thread(
@@ -625,15 +625,13 @@ class ThreadCommsSidebar(
         )
 
     def open_shadow_picker(self, offset) -> None:
-        self.run_worker(self._offer_shadow_picker(offset))
-
-    async def _offer_shadow_picker(self, offset) -> None:
-        entries = await self.read_shadow_picker(
-            self.app.coordination_access,
-            self.app.preparation,
-            self._run_shadow_toggle,
+        self.run_worker(
+            self.offer_shadow_picker(
+                self.app.coordination_access,
+                self.app.preparation,
+                self._run_shadow_toggle,
+                lambda entries: ActionMenu.offer(
+                    self.screen, Region.from_offset(offset, (0, 0)), "Shadow / backseat", entries
+                ),
+            )
         )
-        if not entries:
-            self.notify_comms_warning("No other agent threads available to shadow.")
-            return
-        ActionMenu.offer(self.screen, Region.from_offset(offset, (0, 0)), "Shadow / backseat", entries)

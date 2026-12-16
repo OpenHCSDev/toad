@@ -36,7 +36,6 @@ from toad.sidebar_arrangement import SidebarLayout
 from formbridge.operations import OperationKind
 
 from toad.client.pending import BusConnecting, ExclusiveOperation, awaited
-from toad.app_core import CorePrewarm
 from toad.application_lifetime import ApplicationLifetime, ApplicationStart
 from toad.core.link_context_changed import CoreEventStream
 from toad.heap import HEAP
@@ -148,8 +147,11 @@ INACTIVE_PRESENCE = InactivePresence()
 SUSPENDED_PRESENCE = SuspendedPresence()
 
 
-class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost, CorePrewarm, HostsNeovim):
+class ClientApplication(BusPickerHost, ApplicationSettings, NavigationHost, HostsNeovim):
     """One launch's client state and its session operations, shared by every frontend."""
+
+    def _prewarm_core_modules(self) -> None:
+        self.coordination_access.connection.prewarm()
 
     input_attention: InputAttention
     """The title that blinks while input is required; each frontend sets its own."""
