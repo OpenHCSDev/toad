@@ -83,7 +83,7 @@ class MeasuredWorkspaceLayout(WorkspaceLayout):
         )
 
 
-class WorkspaceFrame(WorkspaceFrameContract, HintKeys, JumpsHistory, WidgetView, Screen):
+class WorkspaceFrame(HintKeys, JumpsHistory, WidgetView, Screen, WorkspaceFrameContract):
     """Native frame and history layout shared by the workspace and saved-history modal."""
     layer_order = (DEFAULT_LAYER, "comms-sidebar", WireExportProgressView.layer_name,
                    "_tooltips", "_toastrack")

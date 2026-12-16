@@ -579,12 +579,12 @@ _SEVERITY_TO_STATUS_COLOR = {
 
 class QtToadApp(
     ClientApplication,
-    WorkspaceFrameContract,
     LayoutFollower,
     HintHostSurface,
     JumpsHistory,
     TransferHost,
     UiThreadDispatcher,
+    WorkspaceFrameContract,
     QWidget,
     metaclass=PyQtWidgetMeta,
 ):
