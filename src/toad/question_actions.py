@@ -10,22 +10,6 @@ from textual.binding import Binding
 from toad.widget_actions import Action
 
 
-class ChoiceQuestion:
-    """A question whose options the user picks from: the owner the selection actions act on.
-
-    Plain mixin, no toolkit base, so Textual's `Question` (a `VerticalGroup`) and Qt's
-    `QtQuestion` (a `QFrame`) both inherit it without crossing metaclasses.
-    """
-
-    @abstractmethod
-    def select_answer(self, index: int) -> None:
-        """Pick the option at `index` and finalise the answer. Each toolkit implements its
-        own commit path: Textual posts the Answer event and flips its reactive `selected`;
-        Qt retracts the inline panel and fires the `Ask`'s callback. The family's
-        `SelectAction` / `SelectKindAction` call this instead of touching toolkit-specific
-        plumbing, so one declared key fires the same selection on either side."""
-
-
 class QuestionContext:
     """Inline questions and their review screen select the same question owner.
 
@@ -41,12 +25,24 @@ class QuestionContext:
     def question(self) -> ChoiceQuestion: ...
 
 
-class SelfQuestionContext(QuestionContext):
-    """Question contexts that are themselves the question."""
+class ChoiceQuestion(QuestionContext):
+    """A question whose options the user picks from: the owner the selection actions act on.
+
+    Plain mixin, no toolkit base, so Textual's `Question` (a `VerticalGroup`) and Qt's
+    `QtQuestion` (a `QFrame`) both inherit it without crossing metaclasses.
+    """
 
     @property
     def question(self) -> Self:  # type: ignore[override]
         return self
+
+    @abstractmethod
+    def select_answer(self, index: int) -> None:
+        """Pick the option at `index` and finalise the answer. Each toolkit implements its
+        own commit path: Textual posts the Answer event and flips its reactive `selected`;
+        Qt retracts the inline panel and fires the `Ask`'s callback. The family's
+        `SelectAction` / `SelectKindAction` call this instead of touching toolkit-specific
+        plumbing, so one declared key fires the same selection on either side."""
 
 
 class QuestionAction(Action[QuestionContext], affix="Action"):

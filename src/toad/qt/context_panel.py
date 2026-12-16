@@ -271,8 +271,5 @@ class QtContextExplorer(ContextInspectionReader, RefreshingSessionPanel, QWidget
 
 class ContextPanelDeferredSidebarPanel(DeferredSidebarPanel):
     @classmethod
-    def build(cls, pane) -> QtContextExplorer:
-        panel = QtContextExplorer(pane.app, pane._context_intents, pane)
-        panel.setVisible(False)
-        panel.bind(pane._view)
-        return panel
+    def create(cls, pane) -> QtContextExplorer:
+        return QtContextExplorer(pane.app, pane._context_intents, pane)

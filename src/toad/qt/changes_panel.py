@@ -267,8 +267,5 @@ class QtChangesPanel(ChangesPanelView, QtThreadSidebarPanelBody):
 
 class ChangesPanelDeferredSidebarPanel(DeferredSidebarPanel):
     @classmethod
-    def build(cls, pane) -> QtChangesPanel:
-        panel = QtChangesPanel(pane.app, pane)
-        panel.setVisible(False)
-        panel.bind(pane._view)
-        return panel
+    def create(cls, pane) -> QtChangesPanel:
+        return QtChangesPanel(pane.app, pane)

@@ -37,7 +37,7 @@ from toad.message_rows import MessageRow
 from toad.patch import parse_numbered_patch, parse_patch
 
 
-class ToolOutputPart(DeclaredFamily, ABC, affix="ToolOutputPart"):
+class ToolOutputPart(DeclaredFamily, affix="ToolOutputPart"):
     """A captured output value; each case owns its semantic detail blocks."""
 
     @property

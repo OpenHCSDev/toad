@@ -601,8 +601,5 @@ class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QtScrolledPa
 
 class ThreadCommsPanelDeferredSidebarPanel(DeferredSidebarPanel):
     @classmethod
-    def build(cls, pane) -> QtThreadCommsPanel:
-        panel = QtThreadCommsPanel(pane.app, pane._search, pane)
-        panel.setVisible(False)
-        panel.bind(pane._view)
-        return panel
+    def create(cls, pane) -> QtThreadCommsPanel:
+        return QtThreadCommsPanel(pane.app, pane._search, pane)

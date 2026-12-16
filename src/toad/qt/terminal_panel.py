@@ -9,8 +9,5 @@ from toad.qt.placement import DeferredSidebarPanel
 
 class TerminalPanelDeferredSidebarPanel(DeferredSidebarPanel):
     @classmethod
-    def build(cls, pane) -> QtTerminalPanel:
-        panel = QtTerminalPanel(pane.app, pane)
-        panel.setVisible(False)
-        panel.bind(pane._view)
-        return panel
+    def create(cls, pane) -> QtTerminalPanel:
+        return QtTerminalPanel(pane.app, pane)

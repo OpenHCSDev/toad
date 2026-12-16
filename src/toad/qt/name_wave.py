@@ -764,15 +764,6 @@ class QtSessionTabBar(QtWaveHintView, QtWaveBandCache, TearOffTabBar, metaclass=
             if rect.right() >= vis_left and rect.left() <= vis_right:
                 self.update(rect)
 
-    def _cached_title(self, index: int) -> tuple[QRect, str]:
-        """Cached text rectangle and full title for ``index``; derived directly from `tabRect`
-        and the close-button slot so Fusion's extra `SE_TabBarTabText` gap never clips early."""
-        geometry = self._ensure_tab_geometry()
-        if 0 <= index < len(geometry):
-            _tab_rect, title_rect, text, _mode = geometry[index]
-            return title_rect, text
-        return QRect(), ""
-
     def _rebuild_marquee_targets(self) -> list[MarqueeTarget]:
         targets: list[MarqueeTarget] = []
         active_keys: set[object] = set()

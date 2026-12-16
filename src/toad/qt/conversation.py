@@ -69,9 +69,7 @@ from toad.client.view_layout import Column, LayoutFollower
 from toad.qt.overlay_scrollbar import OverlayScrollBar
 from toad.qt.view_settings import capability_widgets
 from toad.sourced_state import SourcedState
-from toad.status_thread import WorkingStatusOwner
 from toad.transcript_publication import TranscriptPresentation
-from toad.turn_presentation import TurnPresentation
 from toad.live_output import LiveOutput
 from toad.view_actions import ViewAction
 from toad.client import platform as toad_platform
@@ -130,7 +128,6 @@ class QtConversation(
     LayoutFollower,
     Column,
     CategorySelection,
-    WorkingStatusOwner,
     AgentBoundConversation,
     TranscriptView,
     QtCoreObserver,
@@ -142,7 +139,6 @@ class QtConversation(
     ComposerHost,
     HistoryNotifications,
     MenuConversation,
-    TurnPresentation,
     JumpsHistory,
     QWidget,
     metaclass=PyQtWidgetMeta,
