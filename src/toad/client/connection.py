@@ -128,7 +128,7 @@ from agent_comms.ui_model.status import OpenThreadStatus
 
 from toad.client.agent_processes import AgentProcesses, NoAgentProcesses
 from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
-from toad.client.provider_login import ProviderLoginHost, ProviderLoginPresentation
+from toad.client.provider_login import ProviderLoginPresentation
 from toad.client.transcript_reader import CoordinationTranscriptReader
 from toad.client.bus_selection import BusChoice, ProfileArgument, hold_ui_profile, release_ui_grant
 from toad.client.host import CommsHost
@@ -240,7 +240,7 @@ class CurrentObservation(CapturedSource):
         return self.observing
 
 
-class CoreConnection(ProviderLoginHost, ABC):
+class CoreConnection(ABC):
     """The selected Core transport: it owns its route selection and opens its observation."""
 
     helper_start: ClassVar[WorkerStart] = Platform.current().worker_start()
@@ -327,6 +327,18 @@ class CoreConnection(ProviderLoginHost, ABC):
     @abstractmethod
     def observing(self, access: CoordinationAccess, source: str | Path) -> Observing:
         """The observation serving ``source``, or the refusal that it is not this Core's."""
+
+    async def connect_provider(
+        self,
+        presentation: ProviderLoginPresentation,
+        *,
+        provider: str = "",
+        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
+        action: str = "login",
+    ) -> int:
+        return await presentation.run_provider_login(
+            provider=provider, account=account, action=action,
+        )
 
 
 @dataclass(frozen=True)

@@ -42,7 +42,6 @@ from metaclass_registry.mro_dispatch import MroDispatch, handles
 from toad.client.fragment_parts import FragmentKey
 from toad.client.view_binding_protocols import BoundViewHost
 from toad.client.session_sources import SourcedConversation
-from toad.client.thread_binding_dispatch import ThreadBindingDispatch
 from toad.core.link_context_changed import LinkContextChanged
 from rich.console import Console
 from rich.segment import Segment
@@ -80,7 +79,6 @@ from ui_theme.scheme import BackgroundColour, ForegroundColour
 
 from toad import about, messages, paths
 from toad.acp.attachment_presentation import CursorPresentation
-from toad.agent import AgentBase
 from toad.agent_binding import AgentConnection, AgentSessionControl, NoAgentConnection
 from toad.answer import Answer
 from toad.block_navigation import (
@@ -107,7 +105,6 @@ from toad.core.events import AgentFail, AgentReady
 from toad.core.preference_events import PreferenceChanged
 from toad.core.source_events import CurrentWorkingDirectoryChanged
 from toad.core_event_carrier import CoreEventMessage, CoreEventReceiver
-from toad.delivery_failure_view import DeliveryFailureView
 from toad.goal_controls import GoalSource
 from toad.goal_interaction import GoalSession
 from toad.goal_view import GoalView
@@ -373,6 +370,14 @@ from toad.commit_claims import StartedInputClaim
 from toad.screens.action_modal import ActionModal
 from toad.widget_actions import DeclaredWidgetActions, NativeMethodKeys
 from toad.widgets.plan import ConversationPlan
+from toad.acp.session_agent import SessionAgent
+from collections.abc import Awaitable
+from toad.client.composer_pool import ComposerDraft
+from toad.delivery_failure_view import ComposerPark
+from toad.client.bus_submission import ConversationSubmission
+from rich.text import Text as RichText
+from toad.client.bus_submission import SubmissionView
+from textual.worker import Worker
 
 
 class SourcesScope(DOMNode):
@@ -402,10 +407,9 @@ class Conversation(
     NativeMethodKeys,
     AgentBoundConversation,
     MroDispatch,
-    ThreadBindingDispatch,
     WorkspaceHosted,
     WorkingStatusOwner,
-    DeliveryFailureView,
+    SubmissionView,
     AgentConversation,
     CategoryFilterView,
     TurnPresentation,
@@ -485,7 +489,7 @@ class Conversation(
         self._unpublished_presentation = presentation
         return self.DISCARD
 
-    def apply_bound_agent(self, agent: AgentBase) -> None:
+    def apply_bound_agent(self, agent: SessionAgent) -> None:
         self._update_model_info()
         self.thread_status = agent.status_text()
         if agent.ready:
@@ -493,7 +497,7 @@ class Conversation(
             self.call_later(self.goal_observation.invalidate)
             self.call_later(self.delivery_observation.invalidate)
 
-    def agent_connected(self, agent: AgentBase) -> None:
+    def agent_connected(self, agent: SessionAgent) -> None:
         self.feedback.flash(Content.assemble(agent.get_info(), " connected"), style="success")
         self.launch.publish_usage(self.app.application.usage.publish, "agent-session-begin")
 
@@ -1921,3 +1925,46 @@ class Conversation(
             show(cursor)
             self.cursor.refresh()
             self.refresh_bindings()
+
+    prompt = getters.query_one(Prompt)
+
+    feedback = getters.query_one(Flash)
+
+    status: var[str | Content | RichText] = var("")
+
+    thread_status: var[str | Content | RichText] = var("")
+
+    """The thread's own status from its owner; a read-only block shows over it."""
+
+    composer_block: var[str] = var("")
+
+    """Why compose is held: a read-only saved view; empty when open."""
+
+    def compute_status(self) -> str | Content | RichText:
+        return self.composed_status()
+
+    @property
+    def active_composer(self) -> Prompt | None:
+        return self.query_one_optional(Prompt)
+
+    def workspace_views(self):
+        return self.app.workspace_sessions if self.is_attached else None
+
+    def release_pooled_composer(self, composer: Prompt) -> ComposerDraft:
+        draft = composer.capture_composer_draft()
+        if self.is_attached and composer.pool_alive():
+            if (park := self.app.screen.query_one_optional(ComposerPark)) is not None:
+                composer.reparent(park)
+        return draft
+
+    def can_refresh_composer(self) -> bool:
+        return self.is_attached
+
+    def show_send_failure(self, text: str) -> None:
+        self.feedback.flash(text, style="error")
+
+    def record_input(self, text: str) -> None:
+        InputHistoryRecord.run_on(self, partial(self.input_histories.prompt.record, text))
+
+    def run_submission(self, send: Callable[[], Awaitable[None]]) -> Worker[None]:
+        return self.run_worker(send, group=ConversationSubmission.group)

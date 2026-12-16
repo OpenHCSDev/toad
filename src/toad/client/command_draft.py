@@ -28,8 +28,9 @@ from python_introspect import FieldLabel
 from python_introspect.choices import LabelledChoices
 from toad.client.commands import CommandRefused
 from toad.client.pending import Applying, ChoicesPreparation, awaited
-from toad.client.provider_login import ProviderLoginHost, ProviderLoginPresentation
+from toad.client.provider_login import ProviderLoginPresentation
 from toad.no_worker import NO_TASK, NoTask
+from toad.client.connection import CoreConnection
 
 
 @awaited(Applying)
@@ -154,7 +155,7 @@ class CommandFormCore(FinishesForm, ProviderLoginPresentation):
 
     @property
     @abstractmethod
-    def provider_host(self) -> ProviderLoginHost:
+    def provider_host(self) -> CoreConnection:
         """The Core connection that hosts this form's provider sign-in."""
 
     def check_provider_host(self) -> None:

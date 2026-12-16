@@ -196,14 +196,6 @@ class DeclaredAction(KeyDeclaration[Context], Command, DeclaredFamily, Generic[C
     def apply(self, context: Context) -> object: ...
 
 
-class System:
-    """Only its key reaches the action: no menu, palette or key panel shows it."""
-
-    system: ClassVar[bool] = True
-
-    @classmethod
-    def offered(cls, context: object) -> Iterator[Self]:
-        return iter(())
 
 
 class ReplacesFrameworkAction:
@@ -292,11 +284,6 @@ class BusMenu(OpensWindow, MenuBranch):
 
 
 
-class OpenInMenu(MenuBranch):
-    branch_title = "Open in"
-
-    def palette_label(self, app) -> str:
-        return f"{self.branch_title}: {super().palette_label(app)}"
 
 
 class ApplicationMenuNode(ABC):
@@ -456,8 +443,14 @@ class ApplicationMenuWindowAction(OpensWindow, ApplicationMenuAction, declared_n
     """A top-level application menu action that opens a window over the app."""
 
 
-class SystemApplicationAction(System, ApplicationAction, declared_name=None):
+class SystemApplicationAction(ApplicationAction, declared_name=None):
     """A system-level application action omitted from user menus and the command palette."""
+
+    system: ClassVar[bool] = True
+
+    @classmethod
+    def offered(cls, context: object) -> Iterator[Self]:
+        return iter(())
 
 
 # Declaration order is the order of the menu and the palette.
@@ -617,7 +610,7 @@ class SearchMessagesAction(OpensWindow, NavigateMenuAction):
         await app.open_message_search()
 
 
-class OpenCheckoutAction(OpenInMenu, ApplicationAction, declared_name=None):
+class OpenCheckoutAction(MenuBranch, ApplicationAction, declared_name=None):
     """Open the active checkout in an external desktop tool (detached, with stdio redirected)."""
 
     def available(self, app) -> bool:
@@ -670,6 +663,11 @@ class OpenCheckoutAction(OpenInMenu, ApplicationAction, declared_name=None):
                 argv = [found, *parts[1:]]
                 return self.command_argv(argv, target), self.command_cwd(target), self.opened_notice(target, argv)
         raise FileNotFoundError(self.missing_launcher_message())
+
+    branch_title = "Open in"
+
+    def palette_label(self, app) -> str:
+        return f"{self.branch_title}: {super().palette_label(app)}"
 
 
 class OpenInTerminalAction(OpenCheckoutAction):

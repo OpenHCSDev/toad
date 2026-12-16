@@ -16,7 +16,6 @@ from toad.configured_view import SettingsProperties
 from toad.forms.form_view import ValueView
 from toad.forms.presentation import FormInput, FormModal, PanelPresentation
 from toad.screen_width import ScreenWidth
-from toad.screens.modal import DismissibleScreen
 from toad.widget_actions import DismissAction, PriorityActions, WidgetAction
 from toad.widgets.footer import ToadFooter
 

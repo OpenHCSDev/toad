@@ -19,7 +19,6 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import ClassVar
 
-from formbridge.hint_keys import HintKeyAssignment, HintLabelStyle, NextLetterHints
 
 
 

@@ -17,13 +17,17 @@ from agent_comms.registry.agent_settings_wire import AgentSettingsScope, GlobalS
 from metaclass_registry import AbstractHooksMeta
 
 from toad.client.bus_identity import WireScoped
+from toad.client.host import CommsHost
 from toad.agent_binding import AgentConnection, NoAgentConnection
 from toad.client.category_selection import CategorySelection, NoCategorySelection
-from toad.navigation_context import HomeNavigation
 from toad.navigation_target import NavigationTarget, NoTarget
 from toad.project_path_owner import CheckoutRoot
 from toad.thread_identity import NoThreadIdentity, SessionIdentity, ThreadIdentity
 from toad.transcript_scope import NoTranscript, TranscriptScope
+from toad.navigation_context import NavigationContext
+from toad.navigation_context import NavigationDestination
+from toad.navigation_context import NavigationOwner
+from toad.constants import WELCOME
 
 
 class SessionOrigin(metaclass=AbstractHooksMeta):
@@ -213,7 +217,7 @@ class ProjectSessionOrigin(SessionOrigin, SessionScope, CheckoutRoot):
         return selected_mode
 
 
-class HomeSessionOrigin(HomeNavigation, ProjectSessionOrigin):
+class HomeSessionOrigin(NavigationOwner, ProjectSessionOrigin):
     """Home, the welcome: every row and link opens from here whichever tab is shown
     (`TargetOpen`), so another tab being selected meanwhile, as a second tap's opening is,
     leaves its openings current. Textual's `WelcomeScreen` and Qt's `QtWelcomeOrigin`.
@@ -225,6 +229,8 @@ class HomeSessionOrigin(HomeNavigation, ProjectSessionOrigin):
     the opening ends) reads the kept one. Qt's origin computed it on every read, on the GUI
     thread: opening a thread from the welcome held the loop for a registry read, twice
     (2026-11-22, a sampled stack of a long loop step)."""
+
+    app: CommsHost
 
     def read_history_identity(self, project) -> ThreadIdentity:
         """The reader's own thread on the bus observed now; blocks, so it runs on a worker."""
@@ -241,6 +247,18 @@ class HomeSessionOrigin(HomeNavigation, ProjectSessionOrigin):
 
     def opening_standing(self, selected_mode: str) -> str:
         return ""
+
+    @property
+    def navigation_context(self) -> NavigationContext:
+        return NavigationContext(self.app, WELCOME, self.project_path, self.thread_identity.thread_name())
+
+    async def open_sidebar_target(self, target: NavigationDestination) -> None:
+        """Home reads who the reader is, off the loop, before it opens anything
+        (`HomeSessionOrigin.prepare_history_origin`, which every class of this family also
+        inherits: Textual's `WelcomeScreen` wrote this and Qt's origin did not, and read the
+        identity on the GUI thread instead)."""
+        await self.prepare_history_origin()
+        await super().open_sidebar_target(target)
 
 
 class NoConversationView(SessionScope):

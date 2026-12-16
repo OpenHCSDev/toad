@@ -7,11 +7,8 @@ from textual.app import ComposeResult
 from toad.column_layout import ColumnLayout
 from toad.configured_view import ConfiguredView
 from toad.session_actions import ReturnToViewAction
-from textual.containers import Horizontal, Vertical
 from toad.screens.session_view import SessionBody, SessionContents, SessionView
 from textual.widget import Widget
-from toad.widgets.session_tabs import SessionsTabs
-from toad.widgets.side_bar import TabHistoryControls
 
 
 class FileContents(ColumnLayout, SessionContents):

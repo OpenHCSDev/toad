@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 from abc import ABC, abstractmethod
-from typing import ClassVar
 
 from agent_comms.nominal.field_codec import FieldCodec
 from formbridge.forms.declared_fields import DeclaredField

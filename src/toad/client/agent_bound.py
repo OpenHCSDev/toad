@@ -11,10 +11,12 @@ from __future__ import annotations
 from abc import abstractmethod
 
 from toad.agent_binding import AgentConnection
+from toad.client.prompt_composer import ComposerStatus
+from toad.client.thread_binding_dispatch import ThreadBindingDispatch
 from toad.client.thread_read import ThreadRead
 
 
-class AgentBoundConversation:
+class AgentBoundConversation(ComposerStatus, ThreadBindingDispatch):
     """A conversation view that binds to one agent connection and reads its thread presentation.
 
     Plain class (not an ABC) so both Qt's Shiboken metaclass and Textual's `_MessagePumpMeta`

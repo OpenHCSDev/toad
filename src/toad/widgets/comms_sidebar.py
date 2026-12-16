@@ -28,13 +28,11 @@ from toad.sidebar_rows import (
     ThreadRowFace,
 )
 from toad.client.sidebar_filter import SearchedChannels
-from toad.widget_actions import ActivationKeys
 from textual.content import Content
 from toad.client.sort_control import ChannelMemberOrder
 from textual.geometry import Region
 from textual.widget import Widget
 from ui_theme.effects import NEW_MESSAGE
-from textual.widgets import Static
 
 
 from metaclass_registry.mro_dispatch import handles
@@ -45,7 +43,7 @@ from toad.navigation_target import (
     channel_target,
 )
 from toad.client.session_tracker import SidebarSelection, SidebarState
-from toad.widgets.selection import HoverActionStatic, HoverSelection
+from toad.widgets.selection import HoverActionStatic
 from toad.client.application_actions import NewSessionControl
 from toad.widget_actions import OpensSelected
 from toad.client.sort_control import ThreadSortForm
@@ -62,15 +60,12 @@ from toad.widgets.sidebar_tree import (
     SearchFollower,
     TargetTreeMember,
 )
-from toad.widgets.side_bar import SideBar, SideBarCollapsible, SidebarVisibilityObserver
+from toad.widgets.side_bar import SideBar, SideBarCollapsible
 from textual import on
 from toad.native_style import (
     AutoHeight,
-    ClickableRow,
     FillWidth,
-    MutedText,
     NoPadding,
-    PointerCursor,
 )
 from textual.events import Mount
 

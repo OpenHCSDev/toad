@@ -13,7 +13,7 @@ from textual.app import ComposeResult
 from textual.css.native import Keyword, NativeDeclaration, Variable
 from textual.css.styles import Styles
 from textual.message import Message
-from textual.widgets import ListView, Label
+from textual.widgets import ListView
 from textual.widget import Widget
 from textual.layouts.horizontal import HorizontalLayout
 

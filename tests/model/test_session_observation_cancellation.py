@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from toad.agent import AgentBase
+from toad.acp.session_agent import SessionAgent
 from toad.session_observation import SessionObservation
 
 
@@ -14,7 +14,7 @@ async def reached(event):
         await event.wait()
 
 
-class ReadAgent(AgentBase):
+class ReadAgent(SessionAgent):
     """A bound agent that only serves observation reads; it is never prompted."""
 
     async def send_prompt(self, prompt):

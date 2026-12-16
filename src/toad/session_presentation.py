@@ -1,7 +1,6 @@
 """Session-owned mounted presentation, with one bounded workspace owner."""
 
 import asyncio
-from abc import ABC, abstractmethod
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from weakref import ref

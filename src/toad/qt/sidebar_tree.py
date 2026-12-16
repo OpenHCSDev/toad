@@ -52,7 +52,6 @@ from toad.client.application_actions import MenuActionRun, NewSessionControl
 from toad.client.bus_selection import BusListing
 from toad.client.line_blocks import MutedRole
 from toad.client.menu_entry import MenuEntry
-from toad.client.name_wave import PaintedRowTone
 from toad.client.sidebar_filter import (
     MemberSearchField,
     SearchedChannels,
@@ -95,7 +94,7 @@ from toad.sidebar_rows import (
 )
 
 
-class SidebarItem(DetailedLine, PaintedRowTone, QTreeWidgetItem):
+class SidebarItem(DetailedLine, QTreeWidgetItem):
     """One line of the sidebar tree, the shared `DetailedLine` (Textual's `DetailedRow`):
     its title after its status prefix, its detail indented under it; a tap activates it."""
 
@@ -240,6 +239,8 @@ class SidebarItem(DetailedLine, PaintedRowTone, QTreeWidgetItem):
     def channel_selection(self) -> ChannelSelection:
         """The channel a line listed under this one is read in: none, for most lines."""
         return NoChannel()
+
+    _painted_rgba: int = 0
 
 
 class GroupItem(MemberGroupLine, SidebarItem):

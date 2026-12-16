@@ -2,25 +2,21 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 from bisect import bisect_right
 from collections import deque
 from collections.abc import Awaitable, Callable, Iterable, Iterator
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from functools import cached_property, partial
-from itertools import accumulate, chain
-from typing import ClassVar, Final
+from itertools import chain
+from typing import Final
 from weakref import ref
 
-from agent_comms.execution.transcript_sources import TranscriptCursor
-from agent_comms.nominal.fold import Absorbs, Accumulates, Fold
 from agent_comms.transcript.transcript_events import TranscriptEvent
 from agent_comms.transcript.transcript_wire import TranscriptPage
 from agent_comms.ui_model.message_category import (
     MessageCategory,
     all_categories,
 )
-from metaclass_registry.mro_dispatch import handles
 from rich.style import Style as RichStyle
 from textual import on
 from textual._compositor import IntrinsicSubtreeGeometry
@@ -33,7 +29,6 @@ from textual.geometry import Region, Size
 from textual.message import Message
 from textual.strip import Strip
 from textual.widget import Widget
-from textual.widgets import Static
 from textual.worker import Worker
 
 from toad.block_navigation import ConversationEntry, FragmentBlockCursor
@@ -51,9 +46,7 @@ from toad.client.prepared_page import (
     UnreadTranscriptPage,
 )
 from toad.client.presentation_budget import PresentationBudget
-from toad.entry_placement import EntryPlacement
-from toad.message_rows import RecordedMessageClock
-from toad.native_style import ClickableRow, MutedText, SecondaryText
+from toad.native_style import SecondaryText
 from toad.no_worker import NoWorker
 from toad.session_scope import SessionScope
 from toad.transcript_filter import Filtered, FilterState, ProjectionOwner, SeekingFilter
@@ -73,10 +66,8 @@ from toad.widget_actions import Activates
 from toad.widgets.history_anchor import HistoryWindow
 from toad.client.reader_position import (
     FragmentLocation,
-    FragmentNotLoaded,
     FragmentPosition,
     ReaderPage,
-    ReaderPosition,
     UnloadedFragment,
 )
 from toad.widgets.linked_rows import (
@@ -87,7 +78,7 @@ from toad.widgets.linked_rows import (
 )
 from toad.client.history_notifications import HistoryNotifications, SourceNotifications
 from toad.client.history_preparation import NEWER_END, OLDER_END
-from toad.widgets.presentation_window import UNPLACED, PointerRows, Unplaced, arranged
+from toad.widgets.presentation_window import PointerRows, Unplaced, arranged
 from toad.widgets.rich_line_renderer import (
     BlockSpan,
     Lines,
@@ -104,7 +95,6 @@ from toad.widgets.fragment_states import (
     FragmentSpan,
     LaidOut,
     MeasureAgain,
-    NotLaidOut,
     RepaintRows,
     RowChange,
     TranscriptLaidOutRow,

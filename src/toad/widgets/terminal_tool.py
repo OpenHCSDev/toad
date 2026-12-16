@@ -1,7 +1,6 @@
 """Optional projection of the operational ACP terminal execution."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import ClassVar
 from live_surfaces.terminal.ansi import TerminalDamage
 from rich.style import Style

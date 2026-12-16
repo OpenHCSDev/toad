@@ -24,7 +24,6 @@ from textual.widgets._markdown import OpensMarkdownLinks
 
 from toad.follows_theme import FollowsTheme
 from toad.native_style import AutoHeight
-from toad.arrivals import AnimatesArrivals
 from toad.block_navigation import ConversationEntry
 from toad.core.input_events import SelectHistoricalIdentity
 from toad.core.link_context_changed import LinkContextChanged
@@ -32,14 +31,13 @@ from toad.core_event_carrier import CoreEventReceiver
 from toad.frame_presentation import RowRun
 from toad.client.line_blocks import LineLink
 from toad.link_opening import OpensLineLinks
-from toad.menus import MenuCommand, message_menu
-from toad.message_rows import MessageRow
 from toad.navigation_target import NavigationTarget, SelectTarget
 from toad.project_link import ProjectLink
 from toad.project_path_owner import ProjectPathOwner
 from toad.widgets.comms_menu import ActionMenu
 from toad.widgets.rich_line_renderer import Lines
 from toad.widgets.transcript_lines import link_place
+from toad.arrivals import PagedArrivalReader
 
 
 class RestylesOnTheme(FollowsTheme):
@@ -148,7 +146,7 @@ class LinkedRows(OpensLinks, RowRun):
     """Draw prepared rows on the native background, using their window's shared arrival fade."""
 
     _arrival_entry: ConversationEntry | None = None
-    _arrival_window: AnimatesArrivals | None = None
+    _arrival_window: PagedArrivalReader | None = None
 
     @cached_property
     def link_place(self) -> int:
@@ -159,7 +157,7 @@ class LinkedRows(OpensLinks, RowRun):
     def on_mount(self) -> None:
         ancestors = cast(Widget, self).ancestors_with_self
         self._arrival_entry = next((node for node in ancestors if isinstance(node, ConversationEntry)), None)
-        self._arrival_window = next((node for node in ancestors if isinstance(node, AnimatesArrivals)), None)
+        self._arrival_window = next((node for node in ancestors if isinstance(node, PagedArrivalReader)), None)
 
     @property
     @abstractmethod

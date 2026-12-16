@@ -1,6 +1,5 @@
 """The current external CLI item, drawn beside finished history."""
 
-from functools import partial
 
 from agent_comms.execution.transcript_sources import DraftFold
 from agent_comms.transcript.transcript_drafts import NoDraft

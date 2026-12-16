@@ -12,24 +12,29 @@ from textual.app import ComposeResult
 from textual.content import Content
 from textual.view import AUTO, FILL, WidgetView
 from toad.app_node import ToadNode
+from toad.comms_host import CommsHost
 from toad.client.settings_panel import SettingsPanel
-from toad.form_family import (
-    ObjectFieldViews,
-    ObjectValueFields,
-)
+from toad.form_family import ObjectValueFields
 from toad.forms.editors import SelectEditor
 from toad.forms.form_view import (
     FieldHelp,
     FieldView,
     GroupTitle,
-    GroupView,
     InlineFormView,
     ValueView,
 )
 import toad.forms.thread_model_editor as _thread_model_registration  # noqa: F401
 from toad.setting_choices import SchemeName
 from toad.widgets.acting_button import ActingButton
-from formbridge.forms.value_editing import SelectEditing
+from toad.sourced_state import ObjectSettingField
+from objectstate import ObjectState
+from ui_theme.scheme import BackgroundColour
+from textual.css._style_properties import Edges
+from textual.view import FocusWithinView
+from ui_theme.scheme import ForegroundColour
+from toad.form_family import GroupFields
+from ui_theme.scheme import SecondaryColour
+from textual.geometry import Spacing
 
 
 class SchemeEditor(SelectEditor, ToadNode, shows=(SchemeName,)):
@@ -43,10 +48,20 @@ class SchemeEditor(SelectEditor, ToadNode, shows=(SchemeName,)):
         return ((name, name) for name in self.scheme_names())
 
 
-class ObjectFieldView(ObjectFieldViews, FieldView):
+class ObjectFieldView(FieldView):
     @classmethod
     def family(cls):
         return ObjectFieldView
+
+    field_type = ObjectSettingField
+
+    @classmethod
+    def field_for(cls, state: ObjectState, path) -> DeclaredField:
+        return state.field(path.value)
+
+    @classmethod
+    def admits(cls, field: DeclaredField) -> bool:
+        return super().admits(field) and field.allows_override
 
 
 class ResetSettingButton(ActingButton):
@@ -117,7 +132,14 @@ class ObjectValueView(ObjectValueFields, ValueView, ObjectFieldView, shows=(Para
         self.title.tooltip = self.source_text() if overridden else f"{self.source_text()} ({self.source_detail()})"
 
 
-class ObjectGroupView(GroupView, ObjectFieldView, shows=(DirectDataclassInfo,)):
+class ObjectGroupView(
+    GroupFields,
+    FocusWithinView,
+    ObjectFieldView,
+    ToadNode,
+    shows=(DirectDataclassInfo,),
+):
+    app: CommsHost
     field_family = ObjectFieldView
 
     def __init__(
@@ -138,6 +160,16 @@ class ObjectGroupView(GroupView, ObjectFieldView, shows=(DirectDataclassInfo,)):
                 yield ResetAllButton(self.field.label, self._on_reset)
         yield FieldHelp(Content.from_markup(self.field.help))
         yield from self.parts
+
+    padding = Spacing(0, 1, 0, 1)
+
+    @property
+    def border(self) -> Edges:
+        colours = self.app.colours
+        colour = (colours.colour(SecondaryColour) if self.has_focus_within else
+                  colours.mixed(BackgroundColour, SecondaryColour, 0.3) if colours.scheme.dark else
+                  colours.colour(ForegroundColour).multiply_alpha(0.2))
+        return Edges(*(("tall", colour),) * 4)
 
 
 class SectionFormView(InlineFormView):

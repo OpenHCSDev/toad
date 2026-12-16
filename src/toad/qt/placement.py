@@ -34,7 +34,7 @@ from toad.client.menu_entry import MenuEntry
 from toad.client.session_scope import NoConversationView
 from toad.client.session_tracker import SidebarState
 from toad.client.sidebar_filter import SidebarFilter
-from toad.client.sidebar_panels import ActionPropertiesPanel, SettingsPanelMeta, ViewActionsPanel
+from toad.client.sidebar_panels import ActionPropertiesPanel, ViewActionsPanel
 from toad.qt.command_form import QtCommandForm
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.menu import QtMenuRow, platform_input
@@ -50,6 +50,7 @@ from toad.thread_sidebar_declarations import (
     ThreadSidebarContents,
     ThreadSidebarPanel,
 )
+from toad.client.settings_panel import SettingsPanel
 
 __all__ = [
     "DeferredQtPanel",
@@ -337,11 +338,11 @@ class ThreadSettingsPane(BindsConversationView, ThreadSidebarContents[QtPanelEnt
 
     def settings_entry(self, view) -> QtPanelEntry:
         return QtPanelEntry(
-            SettingsPanelMeta.panel_spec,
+            SettingsPanel.panel_spec,
             lambda: DeferredQtPanel.member_named("settings_properties").build(
                 self.app, view, self.app.renderer,
             ),
-            (), SettingsPanelMeta.panel_identity,
+            (), SettingsPanel.panel_identity,
         )
 
     def session_settings_entry(self, view) -> QtPanelEntry:

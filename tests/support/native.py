@@ -28,7 +28,7 @@ from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.threads import NativeThread
 
 from support.roots import installed_wire
-from toad.agent import AgentBase
+from toad.acp.session_agent import SessionAgent
 from toad.app import ToadApp
 from toad.client.agent_schema import AgentDefinition
 from toad.launch_binding import AgentAttached
@@ -238,7 +238,7 @@ async def attached_app(workspace, comms, thread: str, *, size: tuple[int, int] =
         started = partial(started, project_dir=Checkout(project))
     try:
         async with workspace.app(size=size, binding=AgentAttached(comms_agent()), application=_first_wins(started)) as ui:
-            await ui.until(lambda: isinstance(ui.conversation.agent_binding, AgentBase), seconds=20,
+            await ui.until(lambda: isinstance(ui.conversation.agent_binding, SessionAgent), seconds=20,
                            why="the bound agent")
             agent = ui.conversation.agent_binding
             await ui.until(agent.session.settled.is_set, seconds=30, why="the ACP session to settle")

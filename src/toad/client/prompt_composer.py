@@ -27,7 +27,6 @@ from ui_theme.scheme import (
 
 from toad.client.composer_pool import RebindableComposer
 from toad.client.input_decision import InputDecision
-from toad.client.mention_completion import MentionCompletion
 from toad.client.theme_tones import InputPlaceholderToneColour
 from toad.setting_declarations import EachOpenWidget
 

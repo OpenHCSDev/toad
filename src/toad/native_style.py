@@ -43,10 +43,6 @@ class FillWidth(Widget):
         self.styles.width = FILL
 
 
-class FillView:
-    """WidgetView mixin filling both axes of its container."""
-
-    width = height = FILL
 
 
 class FillHeight(Widget):
@@ -65,12 +61,6 @@ class OneRow(Widget):
         self.styles.height = 1
 
 
-class TwoRows(Widget):
-    """Occupies exactly two terminal rows, for a title and its detail beneath it."""
-
-    def apply_native_layout(self) -> None:
-        super().apply_native_layout()
-        self.styles.height = 2
 
 
 class SidePadding(Widget):
@@ -270,12 +260,6 @@ class StableGutter(Widget):
         self.styles.scrollbar_gutter = "stable"
 
 
-class NoScrollbars(Widget):
-    """Scrolls without drawing scrollbars."""
-
-    def apply_native_layout(self) -> None:
-        super().apply_native_layout()
-        self.styles.scrollbar_size_vertical = self.styles.scrollbar_size_horizontal = 0
 
 
 class FullWidth(Widget):
@@ -348,10 +332,6 @@ class TransparentBackground(DeclaresTheme):
     native_theme = (NativeDeclaration.of(Styles.background, Keyword("transparent")),)
 
 
-class SurfaceBackground(DeclaresTheme):
-    """Painted in the theme's surface colour."""
-
-    native_theme = (NativeDeclaration.of(Styles.background, Variable(SurfaceColour.name)),)
 
 
 class ClickableRow(OneRow, PointerCursor):
@@ -466,8 +446,10 @@ class OneRowHorizontalGroup(OneRow, HorizontalGroup):
     """Single-row horizontal group."""
 
 
-class SurfaceVertical(SurfaceBackground, Vertical):
+class SurfaceVertical(Vertical):
     """Vertical container painted with the surface background."""
+
+    native_theme = (NativeDeclaration.of(Styles.background, Variable(SurfaceColour.name)),)
 
 
 class FillVerticalScroll(FillHeight, VerticalScroll):
@@ -498,5 +480,7 @@ class VerticalWidgetView(WidgetView, VerticalGroup):
     """Vertical group that renders as a widget view."""
 
 
-class FillWidgetView(FillView, WidgetView):
+class FillWidgetView(WidgetView):
     """Widget view whose width and height fill its container."""
+
+    width = height = FILL
