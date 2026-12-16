@@ -345,6 +345,7 @@ class QtSidebarPanels(QtPanelEntries, SidebarPanelColumn["QtPanelEntry"], QScrol
         self.setStyleSheet(
             f"QScrollArea#{QtSidebarPanels.__name__}, QWidget#QtSidebarPanelsHolder {{"
             f" background-color: {surface}; color: {ink}; border: none; }}"
+            + renderer.scrollbar_sheet(scale=scale)
         )
         for panel in self.panels:
             panel.paint_theme(renderer, scale=scale)

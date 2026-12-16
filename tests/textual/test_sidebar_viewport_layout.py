@@ -5,7 +5,7 @@ from textual.containers import VerticalGroup
 from textual.widgets import Button, Static
 
 from toad.textual_colours import ThemedApp
-from toad.widgets.sidebar_viewport import SidebarViewport, ViewportHeader
+from toad.widgets.side_bar import SidebarViewport, ViewportHeader
 
 
 class HeaderApp(ThemedApp, App):

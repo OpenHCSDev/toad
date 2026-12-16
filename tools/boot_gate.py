@@ -48,6 +48,9 @@ from toad.qt.keymap_screen import QtKeymapScreen
 from toad.qt.lines import QtLineRenderer
 from toad.qt.menu import QtMenu
 from toad.qt.question import QtQuestion
+from toad.qt.goal import QtGoalBar
+from agent_comms.registry.thread_identity import RecordedThreadIncarnation
+from agent_comms.planning.goals import ActiveGoal, Goal
 from toad.qt.theme import offered_schemes
 from toad.qt.window import QtToadApp
 from toad.screens.workspace import WorkspaceFrame as TextualWorkspaceFrame
@@ -306,6 +309,27 @@ class OffscreenQtSurfaceCheck(BootCheck):
             qt_app.processEvents()
             assert dlg._title.sizePolicy().verticalPolicy() == QSizePolicy.Policy.Fixed
             assert "QScrollBar" in dlg.styleSheet() and "QRadioButton::indicator" in dlg.styleSheet()
+
+            bar = QtGoalBar(
+                host,
+                renderer,
+                RecordedThreadIncarnation(name="boot-gate", created_at=1.0),
+                root=str(REPO_ROOT),
+            )
+            bar.goal_display = Goal(
+                id="boot-gate-goal",
+                published_seq=1,
+                text="Verify goal bar header stays fixed height and scrollbar is themed.",
+                state=ActiveGoal(),
+                progress="progress " * 20,
+                revision=1,
+            )
+            bar.resize(412, 220)
+            bar.show()
+            qt_app.processEvents()
+            assert bar.header.sizePolicy().verticalPolicy() == QSizePolicy.Policy.Fixed
+            assert "QScrollBar" in bar.styleSheet()
+            bar.close()
 
             dlg.close()
             q_box.close()

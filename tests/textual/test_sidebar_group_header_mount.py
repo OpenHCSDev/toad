@@ -4,7 +4,7 @@ from textual.app import App, ComposeResult
 from textual.widgets import Static
 
 from toad.textual_colours import ThemedApp
-from toad.widgets.sidebar_viewport import SidebarHeader
+from toad.widgets.side_bar import SidebarHeader
 
 
 class GroupHeaderApp(ThemedApp, App):

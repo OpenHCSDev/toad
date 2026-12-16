@@ -535,7 +535,7 @@ class ExtendMetadata(CallMetadata):
 
 
 class PublishedMetadata(CallMetadata):
-    path = 'toad.transcript_source_preparation:TranscriptSourcePreparation.rows_published'
+    path = 'toad.widgets.transcript_history:TranscriptSourcePreparation.rows_published'
 
     def enter(self, capture, arguments):
         return dict(history=capture.label(arguments['self']),
