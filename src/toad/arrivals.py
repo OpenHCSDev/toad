@@ -24,7 +24,6 @@ from __future__ import annotations
 from abc import abstractmethod
 from collections.abc import Iterable, Sequence
 
-from toad.client.paging_window import ReaderPlacement
 from toad.history_jump import FollowsTail, PagedReader
 from dataclasses import dataclass
 
@@ -34,6 +33,14 @@ from ui_theme.effects import Mix, NEW_TEXT
 from toad.client.fragments import HistoryFragment
 from toad.client.reader_position import ArrivalTarget
 from toad.motion import FOLLOW_ARRIVAL, HEAD_REVEAL, TransitionTarget
+from contextlib import AsyncExitStack
+from toad.client.reader_position import LatestPosition
+from toad.client.history_preparation import NEWER_END
+from toad.client.presentation_budget import PresentationBudget
+from toad.client.reader_position import ReaderPosition
+from toad.client.reader_position import UNSHOWN_READER
+from contextlib import asynccontextmanager
+from contextlib import contextmanager
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,7 +62,7 @@ SETTLED_ARRIVAL = ViewportArrivalState()
 class ArrivalTransition(TransitionTarget):
     """One finite arrival or scroll transition owned by an `AnimatesArrivals` window."""
 
-    owner: AnimatesArrivals
+    owner: PagedArrivalReader
 
     @property
     def animation_visible(self) -> bool:
@@ -68,7 +75,7 @@ class ViewportArrival(ArrivalTransition):
 
     def __init__(
         self,
-        owner: AnimatesArrivals,
+        owner: PagedArrivalReader,
         keys: tuple[object, ...],
         source_identities: Iterable[object] = (),
     ) -> None:
@@ -173,7 +180,7 @@ class HeadReveal(ArrivalTransition):
     top edge (`HEAD_REVEAL`). Layout insertions above it shift both endpoints; reader
     scrolling cancels it immediately."""
 
-    def __init__(self, owner: AnimatesArrivals, start: float, target: float) -> None:
+    def __init__(self, owner: PagedArrivalReader, start: float, target: float) -> None:
         self.owner = owner
         self.start = start
         self.target = target
@@ -201,20 +208,19 @@ class HeadReveal(ArrivalTransition):
         super().cancel()
 
 
-class AnimatesArrivals:
-    """Shared semantic owner of unified viewport arrivals and head reveals.
 
-    Listed before `ReaderPlacement` on both `HistoryWindow` (Textual) and
-    `QtHistoryWindow` (Qt), so both frontends share one arrival state machine,
-    one `ViewportArrivalState` interface, and one `gliding_to_end()` answer.
-    """
 
+class PagedArrivalReader(FollowsTail, PagedReader):
+    """Shared arrival animation, reader placement, tail-following, and paging reader capabilities."""
+
+    content_top = 0
     glide: ViewportArrival | None = None
     head_reveal: HeadReveal | None = None
     _arrived: tuple[object, ...] = ()
     _pending_arrival: ViewportArrival | None = None
     _applying_head_reveal: bool = False
     arrival_slide_distance: float = 0.0
+    histories: Iterable[object] = ()
 
     @property
     def arrivals(self) -> list[ViewportArrival]:
@@ -238,8 +244,6 @@ class AnimatesArrivals:
             existing = set()
             self.__dict__["_live_seen_sources"] = existing
         return existing
-
-    # ---- Backend hooks ----
 
     @property
     @abstractmethod
@@ -267,8 +271,6 @@ class AnimatesArrivals:
         """Place the window at its followed tail (toolkits with a specialized jump override)."""
         self.scroll_y = self.tail_scroll_y
 
-    histories: Iterable[object] = ()
-
     def refresh_visible_notifications(self) -> None:
         """Refresh delivery/read receipts for histories now visible in this window without
         re-arming source page reads (`history_pager.py` finish_source_work invariant)."""
@@ -293,8 +295,6 @@ class AnimatesArrivals:
         """Keep a head reveal and any toolkit-owned scroll travel aimed at the same rows."""
         self.shift_arrival_motion(rows)
         self.shift_toolkit_travel(rows, destination)
-
-    # ---- Shared semantic operations ----
 
     def arrive_fragments(self, fragments: Sequence[HistoryFragment], *, live: bool = False) -> None:
         """One unified entry point for every arriving item: bus messages, tool calls,
@@ -496,6 +496,131 @@ class AnimatesArrivals:
         state = self.arrival_state(key)
         return state.opacity if state.active else None
 
+    def jump_to_latest(self) -> None:
+        """Follow the source tail, including pages outside the mounted window."""
+        latest = LatestPosition.hold(self)
+        self.destination()
+        for history in tuple(self.histories):
+            if NEWER_END.visible_more(history):
+                history.request_latest(latest)
 
-class PagedArrivalReader(AnimatesArrivals, ReaderPlacement, FollowsTail, PagedReader):
-    """Shared arrival animation, reader placement, tail-following, and paging reader capabilities."""
+    def destination(self) -> None:
+        """End: prepare the destination in one burst, not every page between."""
+        self.lookahead.observe(self.scroll_y)
+        self.lookahead.destination(self.viewport_rows)
+        self.request_preparation()
+
+    def _settle(self) -> None:
+        self.lookahead.settle()
+        self.request_preparation()
+
+    def latest_limits(self, budget: PresentationBudget) -> tuple[int, int]:
+        """One native destination's row capacity and bounded fragment budget."""
+        return (self.presentation_budget.runway_rows(self.viewport_rows),
+                self.lookahead.destination_batch(budget, self.viewport_rows))
+
+    def first_paint_limits(self, budget: PresentationBudget) -> tuple[int, int]:
+        """First-paint row capacity for an empty view so frame 1 lands immediately instead of
+        blocking on the full 5-viewport off-screen runway."""
+        return (self.presentation_budget.first_paint_rows(self.viewport_rows),
+                self.lookahead.destination_batch(budget, self.viewport_rows))
+
+    def check_follow(self) -> bool:
+        """Keep a following reader on the tail, unless a change is open (its own layout
+        places them); True when that scrolled the window."""
+        return self.history_change.check_follow(self)
+
+    def release_anchor(self) -> None:
+        """The reader stops following the tail, and whatever travel was under way ends
+        where they are."""
+        if self.follows_tail:
+            self.end_travel()
+            self.anchor(False)
+
+    def end_travel(self) -> None:
+        """The reader's travel ends where they are. A window that scrolls at once (Qt) has
+        no destination ahead of it."""
+
+    """The viewport's first row in the window's own coordinates."""
+
+    def message_too_tall(self, height: int) -> bool:
+        """A message taller than the viewport needs its head placed; a short one stays put."""
+        return height > self.content_rows
+
+    def message_head_hidden(self, height: int, head_y: int) -> bool:
+        """A tall message whose head row is above the viewport needs its head placed."""
+        return self.message_too_tall(height) and head_y < self.content_top
+
+    @contextmanager
+    def layout_scroll(self):
+        """Scrolling inside is layout keeping the reader in place, not the reader moving.
+
+        The reader's own travel is moved by the same rows, so it continues from the new
+        place: the read-ahead's measure, and whatever the toolkit has under way
+        (`shift_travel`).
+        """
+        restoring, previous, destination = self._restoring, self.scroll_y, self.scroll_target_y
+        self._restoring = True
+        try:
+            yield
+        finally:
+            try:
+                if not restoring:
+                    if rows := self.scroll_y - previous:
+                        self.shift_travel(rows, destination)
+                    self.lookahead.relocated(rows)
+            finally:
+                self._restoring = restoring
+
+    @asynccontextmanager
+    async def preserve_history(self):
+        """Change what this window draws with the reader kept on their message.
+
+        One change (`history_change`) is open while the window's native rows are held
+        for it (`tree_change`), and stays open past that hold until the layout that shows
+        it has put the reader back: a change entered inside another joins it, and a layout
+        cannot finish while the rows are held.
+        """
+        async with AsyncExitStack() as shown:
+            async with self.tree_change():
+                await shown.enter_async_context(self.history_change.opened(self))
+                yield
+
+    def reader_for_layout(self) -> ReaderPosition:
+        """The kept position as this layout can place it; a window the layout does not draw places none."""
+        if not self.shown:
+            return UNSHOWN_READER
+        self.reader_position = self.reader_position.for_layout(self, self.reader_position)
+        return self.reader_position
+
+    def place_layout_reader(self) -> bool:
+        """After a layout: put the reader back on the kept position; True when that scrolled.
+        A following reader with an active arrival glide lets the glide own the way to the tail."""
+        if self.follows_tail and self.gliding_to_end():
+            return False
+        return self.reader_for_layout().placed_by_layout(self)
+
+    def place_reader(self) -> bool:
+        """Put the reader on the kept position in the layout just made; True when that scrolled the window.
+
+        A layout runs over loop turns and the reader can scroll meanwhile.
+        Their movement shifts the kept position, so the position kept now is
+        the one placed. One that names widgets this layout did not measure
+        (kept after the layout started) is placed by the layout that follows.
+        A following reader with an active arrival glide keeps gliding smoothly instead
+        of being snapped to the tail by post-refresh settlement (`_complete_latest`).
+        """
+        if self.follows_tail and self.gliding_to_end():
+            return False
+        position = self.reader_position
+        if not position.laid_out(self):
+            return False
+        previous = self.scroll_y
+        with self.layout_scroll():
+            self.reader_position = position.placed(self, position.place(self))
+        return self.scroll_y != previous
+
+    def follow_latest(self) -> None:
+        """Follow the latest message on a request the reader already made; not a new movement."""
+        with self.layout_scroll():
+            self.anchor()

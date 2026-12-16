@@ -4,7 +4,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import ClassVar
 
-from agent_comms.execution.acp_tool_action import AcpToolAction
 from agent_comms.transcript.transcript_events import (
     ToolEndTranscript,
     ToolStartTranscript,
@@ -41,7 +40,7 @@ class RecordedToolCall:
         return cls(
             tool_call_id=first.tool_call_id,
             title=first.title,
-            kind=AcpToolAction.kind(first.kind),
+            kind=first.kind.acp_kind,
             status="completed",
         )
 
@@ -101,7 +100,7 @@ class ToolCallStatus(MroDispatch, DeclaredFamily, affix='ToolCallStatus'):
     def recorded_start(self, event: ToolStartTranscript):
         self.call.status = 'in_progress'
         self.call.title = event.title
-        self.call.kind = AcpToolAction.kind(event.kind)
+        self.call.kind = event.kind.acp_kind
         self.call.raw_input = event.raw_input
 
     @handles(ToolEndTranscript)
