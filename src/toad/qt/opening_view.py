@@ -14,9 +14,11 @@ reachable graph (textual_colours, watchdog, pathspec, ncurses, …).
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QVBoxLayout
 from ui_theme.clock import AnimationClock
+from ui_theme.scheme import BackgroundColour
 
+from toad.client.line_blocks import FailureRole
 from toad.client.pending import ThreadOpening
 from toad.client.session_scope import SessionScope
 from toad.qt.float_layer import QtPendingIndicator
@@ -35,7 +37,10 @@ class QtOpeningSessionView(SessionScope, QtNonTranscriptWidget):
 
     def __init__(self, title: str, renderer: QtLineRenderer, clock: AnimationClock) -> None:
         super().__init__()
+        self._renderer = renderer
         self.setWindowFlags(Qt.WindowType.Widget)
+        self.setObjectName("opening-session")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.id = ""  # workspace_sessions.prepare assigns the real mode name on mount
         self._title = title
         self._error: Exception | None = None
@@ -46,6 +51,7 @@ class QtOpeningSessionView(SessionScope, QtNonTranscriptWidget):
         # a fast open never flashes it.
         self.pending = QtPendingIndicator(renderer, clock, self)
         self._label = QLabel(self)
+        self._label.setObjectName("opening-error")
         self._label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._label.setWordWrap(True)
         self._label.hide()
@@ -53,7 +59,17 @@ class QtOpeningSessionView(SessionScope, QtNonTranscriptWidget):
         layout.addWidget(self.pending)
         layout.addWidget(self._label)
         layout.addStretch(1)
+        renderer.themed(self, self._paint_theme)
         QTimer.singleShot(int(self.pending.pending_delay * 1000), self, self.show_waiting)
+
+    def _paint_theme(self) -> None:
+        bg = self._renderer.theme(BackgroundColour)
+        err = self._renderer.colour(FailureRole)
+        self._renderer.apply_sheet(
+            self,
+            f"#opening-session {{ background: {bg}; }}"
+            f"#opening-error {{ color: {err}; background: transparent; }}",
+        )
 
     def show_waiting(self) -> None:
         if self._error is None:

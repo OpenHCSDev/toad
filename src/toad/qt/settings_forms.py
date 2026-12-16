@@ -29,7 +29,7 @@ from pyqt_reactive.forms.widget_creation_config import ResetButtonStyler
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.theming import ColorScheme, WidgetTheme
 from pyqt_reactive.widgets.shared.clickable_help_components import GroupBoxWithHelp
-from ui_theme.scheme import ForegroundColour
+from ui_theme.scheme import ForegroundColour, MutedColour
 
 from toad.client.session_settings import SessionSettingsPanel
 from toad.client.settings_panel import (
@@ -116,9 +116,9 @@ class QtSessionProperties(SessionSettingsPanel, QtScrolledPage, metaclass=PyQtWi
         self._state = self.session_state(self.view.agent_binding.configuration)
         if not self._state.parameters:
             self._form = None
-            empty = QLabel(self.empty_text, self.widget())
-            empty.setWordWrap(True)
-            empty.setEnabled(False)
+            empty = wrapped_label(self.empty_text, self.widget())
+            renderer = self.view.app.renderer
+            empty.setStyleSheet(f"color: {renderer.theme(MutedColour)}; background: transparent;")
             self.column.addWidget(empty)
             self.column.addStretch(1)
             return

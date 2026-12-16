@@ -11,7 +11,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QListWidget,
-    QListWidgetItem,
     QPushButton,
     QWidget,
 )
@@ -19,7 +18,7 @@ from PySide6.QtWidgets import (
 from toad.client.message_search import MessageSearchView
 from toad.qt.metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
-from toad.qt.qt_types import as_qwidget, vbox
+from toad.qt.qt_types import as_qwidget, populate_list_widget, vbox
 
 
 class QtMessageSearchDialog(PresentedWindow, MessageSearchView):
@@ -87,14 +86,14 @@ class QtMessageSearchDialog(PresentedWindow, MessageSearchView):
         rows: tuple[tuple[MessageSearchHit, str], ...],
         summary: str,
     ) -> None:
-        self.results.clear()
-        for hit, label in rows:
-            row = QListWidgetItem(label)
-            row.setData(self._HIT_ROLE, hit)
-            row.setToolTip(f"#{hit.seq} · {hit.sender} → {hit.target} · {hit.timestamp}")
-            self.results.addItem(row)
-        if self.results.count():
-            self.results.setCurrentRow(0)
+        populate_list_widget(
+            self.results,
+            (
+                (label, hit, f"#{hit.seq} · {hit.sender} → {hit.target} · {hit.timestamp}")
+                for hit, label in rows
+            ),
+            role=int(self._HIT_ROLE),
+        )
         self.status_label.setText(summary)
 
     def present_search_error(self, message: str) -> None:

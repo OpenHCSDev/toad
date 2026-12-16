@@ -17,12 +17,6 @@ from toad.client.terminal_panel import TerminalPanelView
 from toad.qt.metrics import UiGap
 from toad.qt.terminal_view import QtTerminalView
 from toad.thread_sidebar_declarations import TerminalSidebarPanel
-from ui_theme.scheme import (
-    AccentColour,
-    BackgroundColour,
-    ForegroundColour,
-    RuleColour,
-)
 from toad.qt.qt_types import QtThreadSidebarPanelBody, hbox, vbox
 
 _SPECIAL_KEYS: dict[Qt.Key, str] = {
@@ -94,18 +88,13 @@ class QtTerminalPanel(TerminalPanelView, QtThreadSidebarPanelBody):
         self._header_bar.installEventFilter(self)
 
     def _paint_theme(self) -> None:
-        r = self._app.renderer
-        fg = r.theme(ForegroundColour)
-        bg = r.theme(BackgroundColour)
-        rule = r.theme(RuleColour)
-        accent = r.theme(AccentColour)
         self.setStyleSheet(
-            f"#toad-terminal-header {{ color: {fg}; font-weight: bold; }}"
-            f"#toad-terminal-screen {{ background: {bg}; color: {fg};"
-            f" border: 1px solid {rule}; border-radius: 4px; }}"
-            f"#toad-terminal-screen:focus {{ border-color: {accent}; }}"
-            + r.line_input_sheet("#toad-terminal-input")
-            + r.button_sheet()
+            self._app.renderer.sidebar_panel_sheet(
+                header_selector="#toad-terminal-header",
+                text_selector="#toad-terminal-screen",
+                focus_border_selector="#toad-terminal-screen",
+                input_selector="#toad-terminal-input",
+            )
         )
 
     def _spawn(self, coro) -> None:

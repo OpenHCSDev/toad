@@ -496,6 +496,45 @@ class QtLineRenderer(LineBlockPainter[str]):
             f" border-top: 2px solid {accent}; }}"
         )
 
+    def sidebar_panel_sheet(
+        self,
+        *,
+        header_selector: str = "",
+        status_selector: str = "",
+        input_selector: str = "",
+        list_selector: str = "",
+        list_padding: str = "2px 6px",
+        text_selector: str = "",
+        focus_border_selector: str = "",
+        checkable_buttons: bool = False,
+    ) -> str:
+        """Unified QSS for themed thread-sidebar panels (Changes, Context, Terminal)."""
+        bg = self.theme(BackgroundColour)
+        fg = self.theme(ForegroundColour)
+        muted = self.theme(MutedColour)
+        rule = self.theme(RuleColour)
+        accent = self.theme(AccentColour)
+        parts: list[str] = []
+        if header_selector:
+            parts.append(f"{header_selector} {{ color: {fg}; font-weight: bold; }}")
+        if status_selector:
+            parts.append(f"{status_selector} {{ color: {muted}; }}")
+        if list_selector:
+            parts.append(self.item_list_sheet(list_selector, item_padding=list_padding))
+        if text_selector:
+            parts.append(
+                f"{text_selector} {{ background: {bg}; color: {fg};"
+                f" border: 1px solid {rule}; border-radius: 4px; outline: 0; }}"
+            )
+        if focus_border_selector:
+            parts.append(f"{focus_border_selector}:focus {{ border-color: {accent}; }}")
+        if input_selector:
+            parts.append(self.line_input_sheet(input_selector))
+        parts.append(self.button_sheet())
+        if checkable_buttons:
+            parts.append(f"QPushButton:checked {{ border-color: {accent}; color: {accent}; }}")
+        return "".join(parts)
+
     def styled(self, text: str, role: type[LineRole]) -> str:
         return self._wrap_attrs(text, (self.colour(role), role.bold, role.italic, role.underline))
 

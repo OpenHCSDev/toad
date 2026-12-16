@@ -139,7 +139,6 @@ class QtConversation(
     ThreadBindingDispatch,
     TranscriptView,
     QtCoreObserver,
-    MroDispatch,
     SourcedConversation,
     QtSubmissionView,
     Page,

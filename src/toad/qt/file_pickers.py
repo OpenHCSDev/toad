@@ -27,7 +27,7 @@ from toad.prompt_actions import AttachFileAction
 from toad.qt.composer import DeferredFilePickers
 from toad.qt.metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
-from toad.qt.qt_types import vbox
+from toad.qt.qt_types import populate_list_widget, vbox
 
 MAX_COMPRESSIBLE_IMAGE_BYTES = 4 * MAX_MESSAGE_FILE_BYTES
 """Maximum raw image size read when auto-compressing an oversized photo to fit a message."""
@@ -163,9 +163,10 @@ class QtPathSearch(PresentedWindow, ProjectPathSearch):
         self.show_paths(await self.ranked(text) if text else self.listing)
 
     def show_paths(self, spellings: list[str]) -> None:
-        self.results.clear()
-        self.results.addItems(spellings[:self.shown_limit])
-        self.results.setCurrentRow(0)
+        populate_list_widget(
+            self.results,
+            ((spelling, None, "") for spelling in spellings[:self.shown_limit]),
+        )
 
     def choose_current(self) -> None:
         selected = [item.text() for item in self.results.selectedItems()]

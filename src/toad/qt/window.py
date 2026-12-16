@@ -583,7 +583,6 @@ class QtToadApp(
     HintHostSurface,
     JumpsHistory,
     TransferHost,
-    CommsHost,
     UiThreadDispatcher,
     QWidget,
     metaclass=PyQtWidgetMeta,

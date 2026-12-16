@@ -16,9 +16,11 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QGraphicsOpacityEffect, QLabel,
                                QVBoxLayout, QWidget)
+from ui_theme.scheme import ForegroundColour, MutedColour
 
 from toad.core import events as core_events
 from toad.plan import PlanItem, PlanView
+from toad.qt.lines import QtLineRenderer
 from toad.qt.session_panel import SessionPanel
 from toad.qt.metrics import UiGap, delete_layout_widgets
 from toad.qt.placement import DeferredSidebarPanel
@@ -29,14 +31,28 @@ from toad.qt.qt_types import hbox, wrapped_label
 class QtPlan(PlanView, SessionPanel, QWidget):
     panel_type = PlanSidebarPanel
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, parent: QWidget | None = None, *, renderer: QtLineRenderer | None = None) -> None:
         super().__init__(parent)
+        self._renderer = renderer
         self._column = QVBoxLayout(self)
         self._column.setContentsMargins(UiGap.frame, UiGap.normal, UiGap.frame, UiGap.frame)
         self._column.setSpacing(UiGap.tight)
         self._column.addStretch(1)
         self._subscription = None
+        if renderer is not None:
+            renderer.themed(self, self._paint_theme)
         self._render()
+
+    def _paint_theme(self) -> None:
+        if self._renderer is None:
+            return
+        fg = self._renderer.theme(ForegroundColour)
+        muted = self._renderer.theme(MutedColour)
+        self._renderer.apply_sheet(
+            self,
+            f"QLabel {{ color: {fg}; background: transparent; }}"
+            f"#toad-plan-empty {{ color: {muted}; font-style: italic; }}",
+        )
 
     def bind(self, view) -> None:
         """Follow a new agent view: unsubscribe the old agent's Plan events and
@@ -70,10 +86,10 @@ class QtPlan(PlanView, SessionPanel, QWidget):
         entries = self._view.bound_agent.plan_entries
         if not entries:
             empty = QLabel(self.empty_plan_text, self)
+            empty.setObjectName("toad-plan-empty")
             font = empty.font()
             font.setItalic(True)
             empty.setFont(font)
-            empty.setEnabled(False)  # dim via the palette's disabled text role
             self._column.insertWidget(0, empty)
             return
         for index, (marker, entry) in enumerate(self.plan_rows(entries)):
@@ -105,7 +121,7 @@ class QtPlan(PlanView, SessionPanel, QWidget):
 class PlanPanelDeferredSidebarPanel(DeferredSidebarPanel):
     @classmethod
     def build(cls, pane) -> QtPlan:
-        panel = QtPlan(pane)
+        panel = QtPlan(pane, renderer=pane.app.renderer)
         panel.setVisible(False)
         panel.bind(pane._view)
         return panel
