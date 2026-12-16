@@ -77,7 +77,7 @@ from toad.link_opening import TogglesFragmentShown
 from toad.navigation_target import NavigationTarget
 from toad.project_link import ProjectLink
 from toad.client.line_blocks import LineLink
-from toad.client.history_changes import PinnedHeader, PinsMessageHeader
+from toad.client.history_changes import PinsMessageHeader
 from toad.client.reader_position import (
     FragmentLocation,
     FragmentPosition,
@@ -1512,10 +1512,6 @@ class QtHistoryWindow(
         self._top_page_cache = (cache_key, result)
         return result
 
-    def live_message_header(self) -> PinnedHeader:
-        """Qt draws no live blocks: the draft is rows, so a row under the top edge pins."""
-        return PinnedHeader((), 0, 0)
-
     def message_top(self, key) -> float | None:
         """Qt keeps rows by pixel: the row's top under the viewport, plus the offset."""
         model_rows = self.model_rows
@@ -1524,19 +1520,9 @@ class QtHistoryWindow(
             return None
         return self.scroll_y + self.row_rect(row).top()
 
-    def placements(self, bodies) -> Iterator[tuple[object, int]]:
-        return iter(())
-
-    def placed_live_blocks(self) -> Iterator[tuple[object, int]]:
-        """Qt draws no live blocks: every row is a saved fragment."""
-        return iter(())
-
     def holds(self, item) -> bool:
         """Whether `item` is a page this window draws."""
         return any(item is page for page in self.drawn_pages())
-
-    def row_of(self, item) -> int:
-        raise LookupError(item)
 
     def drawn_pages(self) -> Iterator[QtPage]:
         return (page for history in self.histories for page in history.pages if page.display)

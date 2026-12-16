@@ -108,12 +108,7 @@ from toad.widgets.highlighted_textarea import HighlightedTextArea, MarkdownHighl
 from toad.widgets.inline_message import span_content
 from toad.widgets.model_switcher import ModelSwitcher
 from toad.widgets.path_search import PathSearch
-from toad.widgets.prompt_popup import (
-    CompletionPopup,
-    InfoPopup,
-    PromptHost,
-    PromptPopup,
-)
+from toad.widgets.prompt_popup import CompletionPopup, PromptHost, PromptPopup
 from toad.answer import Ask
 from toad.widgets.interactive_dialog import PromptDialog
 from toad.widgets.question import PromptQuestion, Question
@@ -1140,7 +1135,7 @@ class Prompt(NativeMethodKeys, HiddenActions, PromptSettingEffects, TonePaint,
         return ()
 
     def compose_info_popups(self) -> ComposeResult:
-        for kind in InfoPopup.members():
+        for kind in ModelSwitcher.members():
             if (popup := kind.for_prompt(self)) is not None:
                 yield popup
 

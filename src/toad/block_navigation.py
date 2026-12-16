@@ -100,9 +100,6 @@ class BlockCursor(BlockInteraction, DeclaredFamily, affix="BlockCursor"):
     def region(self) -> Unplaced:
         return UNPLACED
 
-    def owns_source(self, source) -> bool:
-        return False
-
     @property
     def visible_region(self) -> Unplaced:
         return UNPLACED

@@ -24,7 +24,7 @@ from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from toad.client.fragment_parts import FragmentToggle, Shown
 from toad.client.fragments import HistoryFragment
-from toad.client.line_blocks import LineLink, OpenHistoricalTarget, OpenReference, OpenTarget
+from toad.client.line_blocks import OpenHistoricalTarget, OpenReference, OpenTarget
 from toad.client.message_file_links import MessageFileLink
 from toad.navigation_target import NavigationTarget
 from toad.project_link import ProjectLink
@@ -76,10 +76,6 @@ class OpensLineLinks(MroDispatch):
             self.warn_link(f"{link.file.name} could not be read: {error}")
             return
         self.show_file(path)
-
-    def open_link(self, href: str) -> None:
-        """A drawn link hands its href back as a string; decode it once into the link it carries."""
-        self.dispatch_sync(LineLink.from_href(href))
 
     # What the frontend supplies
 

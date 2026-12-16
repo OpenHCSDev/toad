@@ -136,12 +136,6 @@ class SidebarState:
         `panels_collapsed[title] = v` write would be a parallel path."""
         self.panels_collapsed[title] = value
 
-    def toggle_panel_collapsed(self, title: str, default: bool = False) -> bool:
-        """Flip and return the new collapsed state."""
-        new_value = not self.is_panel_collapsed(title, default)
-        self.set_panel_collapsed(title, new_value)
-        return new_value
-
     def welcome_section_open(self, title: str) -> bool:
         """Whether the welcome's section under ``title`` is open: open until the reader closes
         it, and as the reader left it whenever the listing is drawn again."""

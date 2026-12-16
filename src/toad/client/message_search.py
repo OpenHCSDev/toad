@@ -45,9 +45,6 @@ class MessageSearchView:
     def search_hits(self) -> tuple[MessageSearchHit, ...]:
         return self._hits
 
-    def set_search_target(self, target: str) -> None:
-        self._search_target = target or "#any"
-
     def search_request(self, query: str, *, limit: int = 50) -> CommsSearchMessagesTool:
         return CommsSearchMessagesTool(
             query=query,

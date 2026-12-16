@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 
-from textual import containers, events, on, work
+from textual import events, on, work
 from textual.app import ComposeResult
 from textual.css.scalar import Scalar
 from textual.view import FILL
-from textual.widgets import Button
 
 from toad.client.model_picker_core import ModelChoice
 from toad.client.session_settings import AdvertisedSetting, SessionSettingsPanel
@@ -20,12 +19,8 @@ from toad.core_event_carrier import CoreEventReceiver
 from toad.forms.editors import ValueEditor
 from toad.forms.form_view import InlineFormView
 from toad.native_style import (
-    AutoHeight,
-    AutoWidth,
-    DockedBottom,
     HiddenOverflow,
     ScreenOverlay,
-    SideMargin,
     StableGutter,
 )
 from toad.widgets.comms_command_dialog import CommandButtons, DismissCommandButton
@@ -33,7 +28,8 @@ from toad.widgets.model_selection import (
     ModelSelection,
     SelectionBounds,
 )
-from toad.widgets.prompt_popup import AlwaysOpenPromptPopup, InfoPopup
+from toad.widgets.prompt_popup import PromptPopup
+from toad.widgets.prompt_popup import AlwaysOpenPromptPopup
 
 
 class SessionModelEditor(
@@ -139,7 +135,7 @@ class ModelSwitcher(
     SelectionBounds,
     HiddenOverflow,
     ScreenOverlay,
-    InfoPopup,
+    PromptPopup,
 ):
     """Every advertised session field, edited through the shared form machinery."""
 

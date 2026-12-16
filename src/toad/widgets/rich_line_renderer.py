@@ -4,7 +4,7 @@ import io
 from abc import ABC, abstractmethod
 from bisect import bisect_right
 from collections.abc import Hashable, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from functools import cached_property
 from itertools import count, zip_longest
 
@@ -39,7 +39,7 @@ from toad.link_click import OpenLineLink
 from toad.message_rows import DIVIDER_TIME, CellRoom, WireBody
 from toad.patch import DiffSettings, NoPatchCell, Patch, PatchCell, PatchRowPainter
 from toad.rich_preparation import SyntaxPalette
-from ui_theme.scheme import MutedColour, ThemeColour
+from ui_theme.scheme import MutedColour
 
 
 class StyleTintPalette(ABC):
@@ -82,16 +82,6 @@ class LineTheme:
         if role.background_tint:
             style = palette.tint_style(style, role.background_tint)
         return style + Style(italic=role.italic or None, bold=role.bold or None, underline=role.underline or None)
-
-    def with_colour(self, colour: type[ThemeColour], style: Style, palette: StyleTintPalette) -> LineTheme:
-        """This theme with one colour drawn another way, as a fade draws it part of the way through."""
-        return replace(
-            self,
-            styles={
-                role: self._style(role, style, palette) if role.colour is colour else held
-                for role, held in self.styles.items()
-            },
-        )
 
     @classmethod
     def of(cls, colours) -> LineTheme:

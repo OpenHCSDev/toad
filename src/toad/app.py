@@ -3,15 +3,13 @@ import json
 import os
 import signal
 import sys
-from abc import ABC
-from dataclasses import dataclass
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from functools import cached_property, partial
 from inspect import isabstract
 from pathlib import Path
 from time import monotonic
-from typing import Callable, Never, TypeVar, cast
+from typing import Callable, Never, TypeVar
 
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.root_runtime import RootRuntime
@@ -36,13 +34,11 @@ from textual.widgets.markdown import Markdown
 from toad import paths
 from toad.keymap import KeyInvocationId, report_broken_keymap
 from toad.screen_width import ScreenWidth
-from toad.app_core import CorePrewarm
 from toad.application_actions import ApplicationCommands
 from toad.application_outcome import ApplicationOutcome, Ended, Succeeded
-from toad.client.bus_selection import BusChoice, PickerRow, TailnetAnswer
+from toad.client.bus_selection import BusChoice, TailnetAnswer
 from toad.clipboard import Clipboard
-from toad.client.connection import CoreConnection, Observing
-from toad.comms_host import CommsHost
+from toad.client.connection import CoreConnection
 from toad.client.transfers import CancellableExportProgress, CapturedSource, Transfer, TransferHost
 from toad.client.local_connection import select_connection
 from toad.core import events as core_events
@@ -56,9 +52,7 @@ from toad.widgets.file_viewer import ImageViewer
 from toad.launch_binding import AgentBinding
 from toad.launch_opening import LaunchOpening, NoLaunchOpening
 from toad.native_style import TransparentBackground
-from formbridge.forms.declared_fields import DeclaredField
-from toad.setting_declarations import Effect
-from toad.render_backend import Renderer, RenderTask
+from toad.render_backend import RenderTask
 from toad.textual_renderers import TextualPreparedRenderer, TextualRenderProcessPool
 from toad.application_lifetime import TerminalApplicationLifetime
 from toad.client.application import ClientApplication
@@ -66,7 +60,6 @@ from toad.client.resource_release import AsyncResourceRelease
 from toad.screens import comms, main  # noqa: F401 - register widget classes
 from toad.screens.message_search import MessageSearchScreen
 from toad.screens.workspace import WorkspaceScreen
-from toad.session_navigation import SessionNavigation
 from toad.session_entry import TextualSessionEntry
 from toad.session_scope import SessionScope
 from toad.client.tab_identity import TabIdentity
@@ -469,16 +462,6 @@ class ToadApp(DeclaredWidgetActions, WorkspaceHost, ClientApplication, TransferH
         if loop is None:
             raise RuntimeError("App is not running")
         return loop
-
-    def schedule_from_thread(self, callback: Callable[[], object]) -> None:
-        """Schedule work with this App's context from outside its event loop."""
-        loop = self.running_loop
-
-        def run() -> None:
-            with self._context():
-                callback()
-
-        loop.call_soon_threadsafe(run)
 
     @on(events.Mount)
     async def on_mount(self) -> None:

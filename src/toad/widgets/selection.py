@@ -196,9 +196,6 @@ class ClickFocusable:
 
     can_focus = True
 
-    def focus_on_click(self) -> bool:
-        return False
-
 
 class HoverMutedStatic(HoverSelection, MutedStatic):
     """Muted static control with hover highlight."""
