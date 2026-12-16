@@ -51,7 +51,6 @@ from toad.client.theme_tones import (
 from toad.client.view_settings import SettingsReading, ViewSettingsOwner
 from toad.configured_view import SettingsProperties
 from toad.core.context_inspection import ReadingOwnerInspection
-from toad.delivery_failure_view import DeliveryFailureView
 from toad.flash_host import FlashNotice
 from toad.history_jump import FollowsTail
 from toad.launch_binding import AgentConversation
@@ -470,7 +469,6 @@ def test_composer_pool_is_shared_by_both_frontends():
         _owned_by(
             ComposerPoolHost,
             member,
-            DeliveryFailureView,
             Conversation,
             CommsChatView,
             QtConversation,
@@ -480,7 +478,6 @@ def test_composer_pool_is_shared_by_both_frontends():
         _owned_by(
             SubmissionView,
             member,
-            DeliveryFailureView,
             Conversation,
             CommsChatView,
             QtConversation,

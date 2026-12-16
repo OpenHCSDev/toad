@@ -6,7 +6,7 @@ from toad.client.history import WireView
 from toad.client.session_sources import SourcedConversation
 from toad.qt.conversation import QtConversation
 from toad.qt.window import ConversationView
-from toad.status_thread import WorkingStatusOwner
+from toad.client.agent_bound import AgentBoundConversation
 from toad.transcript_scope import TranscriptView
 from toad.widgets.comms_chat import CommsChatView
 from toad.widgets.conversation import Conversation
@@ -17,7 +17,7 @@ def test_both_conversations_read_their_scope_status_and_loading_from_the_shared_
     for conversation in (Conversation, QtConversation):
         assert conversation.thread_scope is TranscriptView.thread_scope, conversation
         assert conversation.status_thread is TranscriptView.status_thread, conversation
-        assert conversation.history_loading is WorkingStatusOwner.history_loading, conversation
+        assert conversation.history_loading is AgentBoundConversation.history_loading, conversation
         assert conversation.external_transcript_changed is SourcedConversation.external_transcript_changed
         assert conversation.reload is SourcedConversation.reload
         # One name for "the thread's source changed outside this view".

@@ -22,7 +22,7 @@ from textual.geometry import Offset
 
 from toad.client.db import DB
 from toad.widgets.comms_sidebar import CommsSidebar
-from toad.widgets.sidebar_tree import CommsRow
+from toad.widgets.sidebar_tree import ListedRow
 
 
 async def test_the_archive_command_runs_from_the_menu_and_keeps_history(workspace):
@@ -56,7 +56,7 @@ async def test_the_archive_command_runs_from_the_menu_and_keeps_history(workspac
         sidebar = app.screen.query_one(CommsSidebar)
 
         def peer_row():
-            return next((row for row in sidebar.query(CommsRow) if row.target_name == "peer"), None)
+            return next((row for row in sidebar.query(ListedRow) if row.target_name == "peer"), None)
 
         await ui.until(lambda: sidebar.navigation.ready.is_set() and peer_row() is not None, why="the peer's sidebar row")
         peer_row().show_menu(sidebar, Offset(5, 5))

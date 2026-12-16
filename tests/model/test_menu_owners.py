@@ -28,7 +28,7 @@ CONTRACT = "menu_entries"
 DECLARED_LABELS = {"Open", "Copy name", "Move left", "Move right", "Close tab"}
 # Each frontend element and the parent that declares its menu.
 ELEMENTS = {
-    ("widgets/sidebar_tree.py", "CommsRow"): "TargetLine",
+    ("widgets/sidebar_tree.py", "ListedRow"): "TargetLine",
     ("qt/sidebar_tree.py", "ConversationRow"): "TargetLine",
     ("widgets/thread_comms.py", "RelationshipRow"): "RelationshipLine",
     ("qt/thread_comms_panel.py", "QtRelationshipItem"): "RelationshipLine",

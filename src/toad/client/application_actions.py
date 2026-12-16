@@ -218,8 +218,6 @@ class MenuPlace(DeclaredOrder):
     """Where a member sits in the menu and the palette; within a place, declaration order."""
 
 
-class InMenu(MenuPlace):
-    """The menu's body."""
 
 
 
@@ -264,8 +262,6 @@ class NavigateMenu(MenuBranch):
     branch_title = "Navigate"
 
 
-class ViewMenu(MenuBranch):
-    branch_title = "View"
 
 
 class OpensWindow:
@@ -278,8 +274,6 @@ class OpensWindow:
                 yield command, label
 
 
-class BusMenu(OpensWindow, MenuBranch):
-    branch_title = "Bus"
 
 
 
@@ -338,7 +332,7 @@ class ApplicationMenuBranch(ApplicationMenuNode):
         button.open_branch(self)
 
 
-class ApplicationAction(DeclaredAction, InMenu, affix="Action"):
+class ApplicationAction(DeclaredAction, MenuPlace, affix="Action"):
     """Declared application shortcuts resolve before an editor takes the key."""
 
     binding_prefix = "app."
@@ -423,12 +417,16 @@ class ApplicationAction(DeclaredAction, InMenu, affix="Action"):
 
 
 
-class ViewMenuAction(ViewMenu, ApplicationAction, declared_name=None):
+class ViewMenuAction(MenuBranch, ApplicationAction, declared_name=None):
     """An application action grouped under the View submenu."""
 
+    branch_title = "View"
 
-class BusMenuAction(BusMenu, ApplicationAction, declared_name=None):
+
+class BusMenuAction(OpensWindow, MenuBranch, ApplicationAction, declared_name=None):
     """An application action grouped under the Bus submenu."""
+
+    branch_title = "Bus"
 
 
 class NavigateMenuAction(NavigateMenu, ApplicationAction, declared_name=None):

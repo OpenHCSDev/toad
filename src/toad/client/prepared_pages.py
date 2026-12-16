@@ -32,19 +32,7 @@ from toad.client.submission import ComposeAccess, SubmissionOwner, SubmissionSta
 from toad.commit_claims import RETAINED_SOURCE_CLAIM, CommitClaim, RetainedBlockClaim
 from toad.core.events import CoordinationObserved
 from toad.status_thread import NoStatusThread
-from toad.work_preparation import (
-    PreparationRuntime,
-    PreparationScope,
-    PreparationStorage,
-    PreparationWork,
-    PreparedResult,
-    PreparedValue,
-    RetainedBytesStorage,
-    ReusableWork,
-    ShallowCopiedValue,
-    WorkKey,
-    WorkLane,
-)
+from toad.work_preparation import PreparationRuntime, PreparationScope, PreparationStorage, PreparationWork, PreparedResult, PreparedValue, RetainedBytesStorage, ShallowCopiedValue, WorkKey, WorkLane
 
 
 class PreparedPageSource:
@@ -202,7 +190,6 @@ class SourcePageWork[Cursor = TranscriptCursor](PreparationStorage[PreparedTrans
 @dataclass(frozen=True)
 class RetainedPageWork[Cursor = TranscriptCursor](
     RetainedBytesStorage[PreparedTranscriptPage],
-    ReusableWork[PreparedTranscriptPage],
     SourcePageWork[Cursor],
 ):
     """A page read retained in PreparationRuntime and delivered by shallow copy."""

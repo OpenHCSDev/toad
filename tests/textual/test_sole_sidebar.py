@@ -30,7 +30,7 @@ from toad.widgets.channels_sidebar import (
     SidebarHints,
     SidebarLocationNote,
 )
-from toad.widgets.sidebar_tree import CommsRow
+from toad.widgets.sidebar_tree import ListedRow
 
 HINT = "n new session"
 PARTS = (SidebarBanner, SidebarLocationNote, SidebarBuses, SidebarHints)
@@ -52,8 +52,8 @@ def parts_shown(sidebar: ChannelsSidebar) -> dict[str, bool]:
     return {part.__name__: shown(sidebar.query_one(part)) for part in PARTS}
 
 
-def row(sidebar: ChannelsSidebar, name: str) -> CommsRow | None:
-    return next((row for row in sidebar.roster.query(CommsRow) if row.target_name == name), None)
+def row(sidebar: ChannelsSidebar, name: str) -> ListedRow | None:
+    return next((row for row in sidebar.roster.query(ListedRow) if row.target_name == name), None)
 
 
 async def alone(ui: TextualUi, *names: str) -> ChannelsSidebar:

@@ -9,19 +9,30 @@ from toad.client.hints import HintHostSurface
 
 from toad.core_event_carrier import CoreEventReceiver
 from toad.native_style import CenteredChildren, RightPaddedAuto, SurfaceVertical
-from toad.widget_actions import (
-    DeclaredKeyScopes,
-    DismissibleControl,
-    OpenContextHintsAction,
-    OpenHintsAction,
-    ProfileKeys,
-)
+from textual.document._editing import EditingMode
+from formbridge.hint_keys import HintLabelStyle
+from toad.key_mode_editing import KeyModeEditing
+from toad.widget_actions import NativeMethodKeys
+from toad.widget_actions import DeclaredKeyScopes, DismissibleControl, OpenContextHintsAction, OpenHintsAction
 
 DeclaredKeyScopes.register_modal_scope(NativeModalScreen)
 
 
-class HintKeys(HintHostSurface, ProfileKeys, actions=(OpenHintsAction, OpenContextHintsAction)):
+class HintKeys(
+    HintHostSurface,
+    NativeMethodKeys,
+    actions=(OpenHintsAction, OpenContextHintsAction),
+):
     """In a Vim profile, f and ctrl+f show the screen's left- and right-click hints."""
+
+    @property
+    def key_mode(self) -> type[EditingMode]:
+        """The chosen mode's editing engine, as a focused editor's own mode is."""
+        return KeyModeEditing.of(self.app.settings.ui.key_mode)
+
+    @property
+    def hint_label_style(self) -> type[HintLabelStyle]:
+        return self.app.settings.ui.hint_labels
 
 
 class ModalScreen[Result](HintKeys, NativeModalScreen[Result]):
