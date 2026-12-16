@@ -80,7 +80,9 @@ class QtInputDeliveryDetails(PresentedWindow, DeliveryDetailsPage, metaclass=PyQ
         super().__init__(parent)
         self.setWindowTitle(self.details_title)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(UiGap.dialog, UiGap.dialog, UiGap.dialog, UiGap.dialog)
+        layout.setContentsMargins(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame)
+        layout.setSpacing(UiGap.normal)
+        renderer.themed(self, lambda: self.paint_dialog_theme(renderer))
         layout.addWidget(WrappedText(self.details_title))
         # Each line joins the layout (and so gets its parent) before its visibility is set: a
         # parentless widget made visible becomes its own top-level window, which deadlocks

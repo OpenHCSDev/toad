@@ -198,20 +198,41 @@ class PresentedWindow(QDialog):
         """Optional ``(input_widget, results_list)`` pair whose Up/Down/Escape keys navigate the list."""
         return None
 
+    @staticmethod
+    def dialog_theme_sheet(renderer: QtLineRenderer) -> str:
+        """Unified dialog frame and button chrome for `PresentedWindow` subclasses."""
+        fg = renderer.theme(ForegroundColour)
+        surface = renderer.theme(FloatToneColour)
+        hover = renderer.theme(FloatHoverToneColour)
+        rule = renderer.theme(RuleColour)
+        return (
+            f"QDialog {{ background: {surface}; color: {fg}; }}"
+            f"QLabel {{ color: {fg}; }}"
+            f"QToolButton {{ background: transparent; color: {fg}; border: none;"
+            f" border-radius: 4px; padding: 2px 6px; }}"
+            f"QToolButton:hover, QToolButton:pressed {{ background: {hover}; }}"
+            f"QPushButton {{ background: {surface}; color: {fg}; border: 1px solid {rule};"
+            f" border-radius: 4px; padding: 4px 10px; }}"
+            f"QPushButton:hover, QPushButton:pressed {{ background: {hover}; }}"
+        )
+
+    def paint_dialog_theme(self, renderer: QtLineRenderer) -> None:
+        """Apply unified dialog background, label ink, and button chrome."""
+        self.setStyleSheet(self.dialog_theme_sheet(renderer))
+
     def paint_filter_list_theme(self, renderer: QtLineRenderer) -> None:
         """Apply unified compact filter-list chrome: subtle row separators, hover/selection
         fill on `FloatHoverToneColour` with an `AccentColour` selection rail, and muted footer."""
         fg = renderer.theme(ForegroundColour)
         muted = renderer.theme(MutedColour)
         bg = renderer.theme(BackgroundColour)
-        surface = renderer.theme(FloatToneColour)
         hover = renderer.theme(FloatHoverToneColour)
         rule = renderer.theme(RuleColour)
         accent = renderer.theme(AccentColour)
         row_rule = renderer.theme_rgba(RuleColour, 90)
         self.setStyleSheet(
-            f"QDialog {{ background: {surface}; color: {fg}; }}"
-            f"#toad-filter-input {{ background: {bg}; color: {fg}; placeholder-text-color: {muted};"
+            self.dialog_theme_sheet(renderer)
+            + f"#toad-filter-input {{ background: {bg}; color: {fg}; placeholder-text-color: {muted};"
             f" border: 1px solid {rule}; border-radius: 4px; padding: 4px 8px; }}"
             f"#toad-filter-input:focus {{ border-color: {accent}; }}"
             f"#toad-filter-list {{ background: {bg}; color: {fg};"
@@ -221,9 +242,6 @@ class PresentedWindow(QDialog):
             f"#toad-filter-list::item:selected {{ background: {hover}; color: {fg};"
             f" border-left: 2px solid {accent}; }}"
             f"#toad-filter-footer {{ color: {muted}; }}"
-            f"QPushButton {{ background: {surface}; color: {fg}; border: 1px solid {rule};"
-            f" border-radius: 4px; padding: 4px 10px; }}"
-            f"QPushButton:hover, QPushButton:pressed {{ background: {hover}; }}"
         )
 
     def _follows_host_geometry(self, watched: QObject, event: QEvent) -> TypeGuard[QWidget]:
