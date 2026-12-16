@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from toad.client.line_blocks import FailureRole
 from toad.client.pending import ChoicesPreparation
 from toad.client.command_draft import CommandApply, CommandFormCore
 from toad.client.host import CommandOrigin, CommsHost
@@ -71,10 +72,12 @@ class QtCommandForm(
         self.confirmation: UnitFuture = loop.create_future()
         self.confirmation.set_result(None)
         self.title = WrappedText(f"{definition.label} — {target}")
+        self.title.setStyleSheet("font-weight: bold;")
         self.form: DeclaredForm = DeclaredForm(self.state, host.theme.color_scheme)
         self.scroll = QtScrolledPage(self)
         self.scroll.column.addWidget(self.form)
         self.confirmation_text = WrappedText()
+        host.renderer.bind_role_color(self.confirmation_text, FailureRole)
         self.confirmation_text.hide()
         self.confirmed = QCheckBox("I confirm this operation", self)
         self.confirmed.hide()

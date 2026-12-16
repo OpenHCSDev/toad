@@ -270,6 +270,7 @@ class PresentedWindow(QDialog):
             f"QToolButton:hover, QToolButton:pressed {{ background: {hover}; }}"
             + renderer.form_controls_sheet(button_padding="4px 10px")
             + renderer.item_list_sheet("#toad-filter-list")
+            + renderer.item_list_sheet("QTreeWidget")
             + renderer.table_sheet()
             + renderer.tab_widget_sheet()
             + f"#toad-filter-footer {{ color: {muted}; }}",

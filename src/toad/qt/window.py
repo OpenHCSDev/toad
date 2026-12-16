@@ -57,7 +57,6 @@ from PySide6.QtWidgets import (
     QScrollBar,
     QScroller,
     QSizePolicy,
-    QAbstractSpinBox,
     QSpinBox,
     QStackedWidget,
     QVBoxLayout,
@@ -795,11 +794,11 @@ class QtToadApp(
         self.renderer.follows_theme(self.banner, lambda: self.banner.paint_in(self.renderer.theme(PrimaryColour)))
         self.bus_label = BusLabel(self)
         self.bus_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.renderer.themed(self.bus_label, lambda: self.bus_label.setStyleSheet(self.renderer.color_style(MutedRole)))
+        self.renderer.bind_role_color(self.bus_label, MutedRole)
         self.hints = QLabel(_strip_menu_markup_shared(self.welcome_hints))
         self.hints.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.hints.setWordWrap(True)
-        self.renderer.themed(self.hints, lambda: self.hints.setStyleSheet(self.renderer.color_style(MutedRole)))
+        self.renderer.bind_role_color(self.hints, MutedRole)
         self.bus_address = BusAddress(self)
         self.sidebar_buses = QtSidebarBuses(self)
         self.channels_column = QWidget(self)
@@ -1792,7 +1791,6 @@ class QtToadApp(
         spin.setSingleStep(5)
         spin.setSuffix("%")
         spin.setValue(self.settings.ui.message_font_scale)
-        spin.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
         spin.setAlignment(Qt.AlignmentFlag.AlignCenter)
         spin.setMinimumHeight(40)
         spin.valueChanged.connect(self.set_message_font_scale)

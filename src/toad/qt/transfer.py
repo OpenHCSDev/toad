@@ -37,7 +37,7 @@ class QtTransferDialog(PresentedWindow, TransferForm):
         scroll.column.addWidget(self.form)
         layout.addWidget(scroll, 1)
         self._error = wrapped_label("", self)
-        renderer.themed(self._error, lambda: self._error.setStyleSheet(renderer.color_style(FailureRole)))
+        renderer.bind_role_color(self._error, FailureRole)
         self._error.hide()
         layout.addWidget(self._error)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok)

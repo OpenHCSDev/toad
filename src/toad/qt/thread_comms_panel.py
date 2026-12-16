@@ -184,6 +184,11 @@ class QtRelationshipItem(OpensCollapsed, RelationshipLine, ConversationRow):
         line.copy_relationship_into(self)
         super().take(line)
 
+    def _apply_detail(self, entry: RelationshipEntry) -> None:
+        if entry.detail:
+            badge, label, summary, _tooltip = self.drawn
+            self.draw(badge, label, summary, f"{entry.target}\n{entry.detail}")
+
 
 class QtRelationshipThreadItem(QtRelationshipItem, ThreadLine):
     """A live thread relationship row, reusing `ThreadLine` / `ThreadRowFace` for status badge,
@@ -202,9 +207,7 @@ class QtRelationshipThreadItem(QtRelationshipItem, ThreadLine):
         item = cls(group, entry)
         item.present_thread(model, pinned=False, action_status=action_status, counts=counts,
                             age=RowAge.of(entry.sort_timestamp))
-        if entry.detail:
-            badge, label, summary, _tooltip = item.drawn
-            item.draw(badge, label, summary, f"{entry.target}\n{entry.detail}")
+        item._apply_detail(entry)
         return item
 
 
@@ -222,9 +225,7 @@ class QtRelationshipChannelItem(QtRelationshipItem, ChannelEntry):
     ) -> QtRelationshipChannelItem:
         item = cls(group, entry)
         item.present_channel(channel, counts=counts)
-        if entry.detail:
-            badge, label, summary, _tooltip = item.drawn
-            item.draw(badge, label, summary, f"{entry.target}\n{entry.detail}")
+        item._apply_detail(entry)
         return item
 
 

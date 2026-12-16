@@ -71,7 +71,7 @@ class QtKeymapScreen(PresentedWindow, KeymapBrowsing):
         layout.addWidget(self.table, 1)
 
         self.summary = wrapped_label("", self)
-        app.renderer.themed(self.summary, lambda: self.summary.setStyleSheet(app.renderer.color_style(MutedRole)))
+        app.renderer.bind_role_color(self.summary, MutedRole)
         layout.addWidget(self.summary)
         controls = QHBoxLayout()
         controls.setSpacing(UiGap.normal)
@@ -87,7 +87,7 @@ class QtKeymapScreen(PresentedWindow, KeymapBrowsing):
         controls.addWidget(close)
         layout.addLayout(controls)
         self.status = wrapped_label("", self)
-        app.renderer.themed(self.status, lambda: self.status.setStyleSheet(app.renderer.color_style(MutedRole)))
+        app.renderer.bind_role_color(self.status, MutedRole)
         layout.addWidget(self.status)
 
         self.resize(680, 540)

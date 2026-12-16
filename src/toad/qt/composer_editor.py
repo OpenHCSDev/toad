@@ -879,7 +879,7 @@ class DraftComposer(InputBox, MentionEditor, DismissibleContract, QWidget, metac
 
     def line(self, role: type[LineRole]) -> WrappedText:
         label = WrappedText()
-        self.renderer.themed(label, lambda: label.setStyleSheet(self.renderer.color_style(role)))
+        self.renderer.bind_role_color(label, role)
         label.setContentsMargins(UiGap.frame, 0, UiGap.frame, 0)
         label.hide()
         return label

@@ -325,7 +325,7 @@ class QtGoalHistory(QtDismissibleWindow):
         scroll.column.addWidget(heading)
         for revision in page.revisions():
             rev_head = WrappedText(revision.heading)
-            renderer.themed(rev_head, lambda label=rev_head: label.setStyleSheet(renderer.color_style(MutedRole)))
+            renderer.bind_role_color(rev_head, MutedRole)
             scroll.column.addWidget(rev_head)
             for text in revision.texts:
                 scroll.column.addWidget(WrappedText(text))
@@ -336,10 +336,7 @@ class QtGoalHistory(QtDismissibleWindow):
             scroll.column.addWidget(fail_head)
             for failure in failures:
                 fail_label = WrappedText(failure)
-                renderer.themed(
-                    fail_label,
-                    lambda label=fail_label: label.setStyleSheet(renderer.color_style(FailureRole)),
-                )
+                renderer.bind_role_color(fail_label, FailureRole)
                 scroll.column.addWidget(fail_label)
         scroll.column.addStretch(1)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, parent=self)
@@ -367,7 +364,7 @@ class QtGoalEdit(GoalEditorMentions, SettingsReading, DraftComposerHost, QtObser
         self.editor = DraftComposer(self, renderer, "")
         self.editor.editor.setPlainText(goal.text)
         self.error = WrappedText()
-        renderer.themed(self.error, lambda: self.error.setStyleSheet(renderer.color_style(FailureRole)))
+        renderer.bind_role_color(self.error, FailureRole)
         self.error.hide()
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel,
@@ -379,7 +376,7 @@ class QtGoalEdit(GoalEditorMentions, SettingsReading, DraftComposerHost, QtObser
         layout.addWidget(self.editor)
         if goal.progress:
             progress = WrappedText(f"Progress (read-only): {goal.progress}")
-            renderer.themed(progress, lambda: progress.setStyleSheet(renderer.color_style(MutedRole)))
+            renderer.bind_role_color(progress, MutedRole)
             layout.addWidget(progress)
         layout.addWidget(self.error)
         layout.addStretch(1)

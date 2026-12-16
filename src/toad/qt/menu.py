@@ -316,8 +316,11 @@ class QtMenu(BlockMenu, QFrame):
         modality = toad_platform.host.input_modality
         self.setStyleSheet(
             f"#toad-menu {{ background: {renderer.theme(FloatToneColour)};"
-            f" border: 1px solid {renderer.theme(RuleColour)}; border-radius: 4px; }}"
+            f" border: 1px solid {renderer.theme(RuleColour)};"
+            f" border-radius: {renderer.list_chrome.border_radius}px; }}"
             "#toad-menu QScrollArea, #toad-menu-rows { background: transparent; border: none; }"
+            "#toad-menu QSpinBox::up-button, #toad-menu QSpinBox::down-button { width: 0px; border: none; }"
+            + renderer.form_controls_sheet()
             + QtMenuRow.row_stylesheet(renderer, modality)
         )
 

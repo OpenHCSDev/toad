@@ -346,6 +346,9 @@ class QtHistoryWindow(
                 self.rows.width_changed()
                 self.rows_changed(force_repaint=True)
 
+    def _floating_cover_widgets(self):
+        return (self.sticky_header, self.jump_bar)
+
     def floating_covers(self) -> tuple[list[QRect], list[QRect]]:
         """Only this window's two floating overlays (`sticky_header` and `jump_bar`),
         cached across steady scroll ticks and invalidated whenever either overlay or the
@@ -353,19 +356,7 @@ class QtHistoryWindow(
         cached = self._floating_covers_cache
         if cached is not None:
             return cached
-        area = self._viewport.geometry()
-        top_left = area.topLeft()
-        covers: list[QRect] = []
-        opaque: list[QRect] = []
-        for child in (self.sticky_header, self.jump_bar):
-            if child.isVisible():
-                geo = child.geometry()
-                if geo.intersects(area):
-                    rect = geo.intersected(area).translated(-top_left)
-                    covers.append(rect)
-                    if child.testAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent):
-                        opaque.append(rect)
-        result = (covers, opaque)
+        result = self._compute_floating_covers()
         self._floating_covers_cache = result
         return result
 
