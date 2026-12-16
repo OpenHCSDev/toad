@@ -35,10 +35,13 @@ from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from toad.agent_binding import AgentConnection, NoAgentConnection
 from toad.agent_turn_events import AgentTurnEvents
 from toad.answer import Ask
+from toad.client.agent_bound import AgentBoundConversation
+from toad.client.bus_submission import ConversationSubmission, SubmissionView
 from toad.client.composer_host import ComposerHost
-from toad.qt.history_adapter import QtHistoryNotifications
+from toad.client.history_notifications import HistoryNotifications, SourceNotifications
 from toad.qt.metrics import UiGap
-from toad.client.agent_bound import ObservedAgentBinding
+from toad.qt.qt_types import single_shot_timer
+from toad.no_worker import NoTask
 from toad.client.category_selection import CategorySelection
 from toad.client.composer_pool import ComposerDraft
 from toad.client.conversation_session_binding import ConversationThreadReadMixin
@@ -65,7 +68,6 @@ from toad.qt.menu import QtMenu
 from toad.qt.page import Page
 from toad.qt.goal import QtGoalBar
 from toad.qt.prompt_stack import QtFlash
-from toad.qt.submission_view import QtSubmissionView
 from toad.client.view_layout import Column, LayoutFollower
 from toad.qt.overlay_scrollbar import OverlayScrollBar
 from toad.qt.view_settings import capability_widgets
@@ -133,18 +135,18 @@ class QtConversation(
     CategorySelection,
     WorkingStatusOwner,
     ComposerStatus,
-    ObservedAgentBinding,
+    AgentBoundConversation,
     ConversationThreadReadMixin,
     ThreadBindingDispatch,
     TranscriptView,
     QtCoreObserver,
     SourcedConversation,
-    QtSubmissionView,
+    SubmissionView,
     Page,
     QtWorkspaceHosted,
     ReadsCommandCatalog,
     ComposerHost,
-    QtHistoryNotifications,
+    HistoryNotifications,
     MenuConversation,
     TurnPresentation,
     JumpsHistory,
@@ -161,6 +163,61 @@ class QtConversation(
 
     read_configuration_state: SourcedState
     _applied_layout_key: tuple | None = None
+    notification_work = NoTask()
+    _notifications_timer: QTimer | None = None
+
+    def on_agent_binding_change(
+        self, callback: Callable[[AgentConnection, AgentConnection], None]
+    ) -> Callable[[], None]:
+        """Register a watcher fired on every agent-binding change; returns an unregister."""
+        return type(self).agent_binding.watch(self, callback)
+
+    def draws_user_message(self, reference) -> bool:
+        return self.message_history.draws(reference)
+
+    def record_input(self, text: str) -> None:
+        """The Qt composer recalls no earlier input, so there is no history to keep."""
+
+    def run_submission(self, send: Callable[[], Awaitable[None]]) -> None:
+        self.app.run_operation(ConversationSubmission, send)
+
+    def notification_targets(self) -> tuple[SourceNotifications, ...]:
+        return (self.message_history,)
+
+    @property
+    def can_draw_on_screen(self) -> bool:
+        return self.message_history.can_draw_on_screen
+
+    @property
+    def notification_root(self) -> str:
+        return self.coordination_root or str(self.app.source().root)
+
+    def subscribe_notifications(self, references) -> bool:
+        access = self.app.coordination_access
+        if references:
+            return access.observation.observed().subscribe_notifications(
+                self, partial(self.notification_read_for_root, references))
+        return access.stop_notifications(self)
+
+    def report_queue_evidence(self) -> None:
+        if self.submissions.queue_evidence is not None or self.submissions.active:
+            self.submissions.publish_pending()
+
+    def run_notification_work(self, work: Awaitable[None]) -> None:
+        self.notification_work.cancel()
+        self.notification_work = asyncio.ensure_future(work)
+
+    def check_notifications_after_refresh(self) -> None:
+        timer = self._notifications_timer
+        if timer is None:
+            timer = single_shot_timer(self.check_notifications, parent=self)
+            self._notifications_timer = timer
+        if not timer.isActive():
+            timer.start()
+
+    def hideEvent(self, event) -> None:  # type: ignore[override]
+        super().hideEvent(event)
+        self.stop_history_notifications()
 
     @property
     def settings(self):
@@ -204,6 +261,7 @@ class QtConversation(
 
     def showEvent(self, event) -> None:  # type: ignore[override]
         super().showEvent(event)
+        self.check_notifications_after_refresh()
         width = self.width()
         cell = self.fontMetrics().averageCharWidth()
         applied = self._applied_layout_key

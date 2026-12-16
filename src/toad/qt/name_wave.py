@@ -9,6 +9,7 @@ while it runs. Nothing here keeps a period, a phase or a timer of its own.
 from __future__ import annotations
 
 from collections import OrderedDict, defaultdict, deque
+from collections.abc import Iterable
 from dataclasses import dataclass
 from math import ceil
 
@@ -17,7 +18,7 @@ from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from pyqt_reactive.widgets.shared.tear_off_tab_widget import TearOffTabBar
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QCursor, QFont, QImage, QPainter, QPixmap, QTextLayout
-from PySide6.QtWidgets import QLabel, QScrollArea, QStyle, QStyleOptionTab
+from PySide6.QtWidgets import QLabel, QScrollArea, QStyle, QStyleOptionTab, QWidget
 from ui_theme.effects import Amount, Band, Effect
 
 from toad.client import platform as toad_platform
@@ -30,7 +31,7 @@ from toad.motion import (
     TAB_OPEN,
     TitleScroll,
 )
-from toad.qt.hints import QtCallbackHintTarget, QtContextMenuHintSource
+from toad.qt.hints import QtCallbackHintTarget, QtHintTargetSource
 from toad.settings_schema import TabBarSettings
 from toad.qt.name_wave_delegate import QtWaveBandCache
 from toad.qt.widget_animation import WidgetAnimation, WidgetTransition
@@ -83,32 +84,6 @@ class QtClockedWave(NameWave):
         if self.animation is None:
             raise RuntimeError("An idle name has no working frame")
         return self.animation.frame()
-
-
-class ClockedWaveView:
-    """A widget whose waves show only while it shows them (`QtClockedWave.wave_visible`).
-
-    The app's clock turns its timer off once none of its waves is on screen: an endless wave
-    has no last frame to wait for (`AnimationClock._refresh`). Nothing turns it back on but
-    `refresh`, so a sidebar shown again, scrolled or laid out kept every spinner and name wave
-    still until some thread happened to start or stop working. The view asks the clock again
-    whenever what it shows may have changed, once per turn of the event loop."""
-
-    _wave_refresh_queued = False
-
-    def wave_view_clock(self):
-        """The clock this view's waves run on."""
-        raise NotImplementedError
-
-    def waves_moved(self) -> None:
-        """What this view shows may have changed: the clock looks again on the next turn."""
-        if not self._wave_refresh_queued:
-            self._wave_refresh_queued = True
-            QTimer.singleShot(0, self, self._refresh_wave_clock)
-
-    def _refresh_wave_clock(self) -> None:
-        self._wave_refresh_queued = False
-        self.wave_view_clock().refresh()
 
 
 class QtTabWave(QtClockedWave):
@@ -317,8 +292,37 @@ class MarqueeTarget:
         return self.rect.right() >= left and self.rect.left() <= right
 
 
-class QtWaveHintView(ClockedWaveView, QtContextMenuHintSource):
+class QtWaveHintView(QtHintTargetSource):
     """A clocked-wave view that also publishes context-menu focus hints (`QtSessionTabBar`, `ConversationRows`)."""
+
+    _wave_refresh_queued = False
+
+    def wave_view_clock(self):
+        """The clock this view's waves run on."""
+        raise NotImplementedError
+
+    def waves_moved(self) -> None:
+        """What this view shows may have changed: the clock looks again on the next turn."""
+        if not self._wave_refresh_queued:
+            self._wave_refresh_queued = True
+            QTimer.singleShot(0, self, self._refresh_wave_clock)
+
+    def _refresh_wave_clock(self) -> None:
+        self._wave_refresh_queued = False
+        self.wave_view_clock().refresh()
+
+    def context_menu_hint_items(self) -> Iterable[tuple[QWidget, QPoint, QPoint]]:
+        raise NotImplementedError
+
+    def context_hint_targets(self, host):
+        return [
+            QtCallbackHintTarget(
+                widget,
+                *self.hint_anchor(widget, host, anchor),
+                lambda pt=menu_point: self.customContextMenuRequested.emit(pt),
+            )
+            for widget, anchor, menu_point in self.context_menu_hint_items()
+        ]
 
 
 class QtSessionTabBar(QtWaveHintView, QtWaveBandCache, TearOffTabBar, metaclass=PyQtWidgetMeta):

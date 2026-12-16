@@ -9,7 +9,6 @@ import time
 from abc import abstractmethod
 from collections.abc import Awaitable, Iterable, Iterator
 from dataclasses import replace
-from functools import partial
 from itertools import chain
 from typing import ClassVar
 
@@ -168,31 +167,6 @@ class HistoryNotifications(NotificationSubscriber):
     async def _reload_notification_sources(self):
         for target in self.notification_targets():
             await target.reload_notification_source()
-
-
-class OneHistoryNotifications(HistoryNotifications):
-    """A view that draws one history, its `message_history`, read from the app's bus: that
-    history is the one target, and it is on screen when it can draw."""
-
-    def notification_targets(self) -> tuple[SourceNotifications, ...]:
-        return (self.message_history,)
-
-    @property
-    def can_draw_on_screen(self) -> bool:
-        return self.message_history.can_draw_on_screen
-
-    @property
-    def notification_root(self) -> str:
-        return self.coordination_root or str(self.app.source().root)
-
-    def subscribe_notifications(self, references) -> bool:
-        """Route through the current `Observation` so a disconnected or closed observation
-        reports its failure cleanly instead of raising from `self.app.source().core`."""
-        access = self.app.coordination_access
-        if references:
-            return access.observation.observed().subscribe_notifications(
-                self, partial(self.notification_read_for_root, references))
-        return access.stop_notifications(self)
 
 
 class SourceNotifications:
