@@ -28,7 +28,9 @@ from pathlib import Path
 from agent_comms.messaging.display_references import ProjectReferences
 from agent_comms.projects.checkouts import Checkout
 from metaclass_registry.declared_family import DeclaredFamily
+from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QApplication, QBoxLayout, QSizePolicy, QVBoxLayout, QWidget
+from pyqt_reactive.services.publication_delivery import QtDeliveryReceiver
 from textual.worker import WorkerState
 from ui_theme.clock import AnimationClock
 
@@ -134,6 +136,7 @@ class MroConcreteCheck(BootCheck):
             )
 
         shadows: list[str] = []
+        bad_delivery_mro: list[str] = []
         checked = 0
         for mod_name, mod in list(sys.modules.items()):
             if not mod_name.startswith("toad."):
@@ -143,6 +146,17 @@ class MroConcreteCheck(BootCheck):
                     continue
                 checked += 1
                 mro = obj.__mro__
+                if QtDeliveryReceiver in mro and QObject in mro:
+                    idx_recv = mro.index(QtDeliveryReceiver)
+                    idx_qt = min(
+                        i for i, b in enumerate(mro)
+                        if issubclass(b, QObject) and b.__module__.startswith("PySide6.")
+                    )
+                    if idx_qt < idx_recv:
+                        bad_delivery_mro.append(
+                            f"{obj.__module__}.{obj.__qualname__}: "
+                            f"{mro[idx_qt].__name__} precedes QtDeliveryReceiver"
+                        )
                 for idx, base in enumerate(mro[1:-1], start=1):
                     if not base.__module__.startswith("toad."):
                         continue
@@ -162,6 +176,10 @@ class MroConcreteCheck(BootCheck):
                                     )
                                     break
         assert not shadows, "MRO stub-shadowing detected:\n  " + "\n  ".join(shadows)
+        assert not bad_delivery_mro, (
+            "QtDeliveryReceiver must precede PySide6 QObject in MRO:\n  "
+            + "\n  ".join(bad_delivery_mro)
+        )
         return f"MRO_CONCRETE_OK: checked={checked} classes, 0 property stub shadows"
 
 

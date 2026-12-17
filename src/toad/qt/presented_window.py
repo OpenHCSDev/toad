@@ -347,5 +347,5 @@ class PresentedWindow(QDialog, DismissibleContract):
         super().keyPressEvent(event)
 
 
-class QtObservedDialog(PresentedWindow, QtCoreObserver, metaclass=PyQtWidgetMeta):
+class QtObservedDialog(QtCoreObserver, PresentedWindow, metaclass=PyQtWidgetMeta):
     """A `PresentedWindow` dialog subscribed to Core events (`QtGoalEdit`, `QtTeamBoardScreen`)."""
