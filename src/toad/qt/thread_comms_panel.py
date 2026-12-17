@@ -413,6 +413,7 @@ class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QtScrolledPa
             f" background-color: {btn_bg}; color: {ink}; border: none; border-radius: 3px;"
             f" padding: 2px 8px; }}"
             f"QToolButton#toad-thread-shadow-toggle:hover {{ background-color: {btn_hover}; }}"
+            + renderer.form_controls_sheet()
             + renderer.scrollbar_sheet(),
         )
         self._relayout_checks(force=True)

@@ -314,7 +314,9 @@ class QtGoalHistory(PresentedWindow):
         heading = WrappedText("Revision history")
         heading.setStyleSheet("font-weight: bold;")
         scroll.column.addWidget(heading)
-        for revision in page.revisions():
+        for index, revision in enumerate(page.revisions()):
+            if index:
+                scroll.column.addSpacing(UiGap.loose)
             rev_head = WrappedText(revision.heading)
             renderer.bind_role_color(rev_head, MutedRole)
             scroll.column.addWidget(rev_head)
@@ -322,6 +324,7 @@ class QtGoalHistory(PresentedWindow):
                 scroll.column.addWidget(WrappedText(text))
         failures = tuple(page.failures())
         if failures:
+            scroll.column.addSpacing(UiGap.loose)
             fail_head = WrappedText("Failed attempts")
             fail_head.setStyleSheet("font-weight: bold;")
             scroll.column.addWidget(fail_head)

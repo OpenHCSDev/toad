@@ -21,6 +21,7 @@ from typing import TypeGuard
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QBoxLayout,
     QDialog,
     QHBoxLayout,
@@ -242,6 +243,9 @@ class PresentedWindow(QDialog, DismissibleContract):
 
         results = QListWidget(self)
         results.setObjectName("toad-filter-list")
+        results.setTextElideMode(Qt.TextElideMode.ElideMiddle)
+        results.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        results.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         layout.addWidget(results, 1)
 
         footer: QLabel | None = None

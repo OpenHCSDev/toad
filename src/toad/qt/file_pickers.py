@@ -133,7 +133,6 @@ class QtPathSearch(PresentedWindow, ProjectPathSearch):
         self.listing: list[str] = []
         _, self.query, self.results, _ = self.build_filter_list(
             placeholder=f"Search {root}",
-            clear_button=False,
         )
         self.results.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
         self.query.textChanged.connect(self.search)

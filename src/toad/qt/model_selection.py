@@ -27,7 +27,7 @@ from formbridge.forms.value_editing import ControlConstruction
 from pyqt_reactive.forms.declared_editors import QtValueEditor
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from PySide6.QtCore import QEvent, QObject, Qt
-from PySide6.QtWidgets import QDialog, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QWidget
+from PySide6.QtWidgets import QAbstractItemView, QDialog, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QWidget
 
 from toad.client.model_selection import (
     ThreadModelChoiceView,
@@ -101,6 +101,7 @@ class QtModelSelection(
         self.option_list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.option_list.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         self.option_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.option_list.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.option_list.currentRowChanged.connect(self._on_row_highlighted)
         self.option_list.itemClicked.connect(self._on_item_activated)
         self.option_list.itemActivated.connect(self._on_item_activated)
@@ -157,6 +158,7 @@ class QtModelSelection(
         self.option_list.setCurrentRow(highlighted_index if highlighted_index is not None else -1)
         self.option_list.blockSignals(False)
         self.count_label.setText(summary)
+        self.count_label.setVisible(bool(summary))
         self.search_input.setPlaceholderText(self.search_placeholder)
         self.connect_button.setVisible(self.can_connect_provider)
 
