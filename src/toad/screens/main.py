@@ -21,6 +21,7 @@ from textual.css.styles import Styles
 from textual.geometry import Size
 from textual.style import Style
 from textual.widgets.option_list import Option
+from toad.client.session_scope import ThreadViewNavigation
 from toad.frame_presentation import AnimatedContent
 from toad.mcp_commands import MCPDecision, MCPSelection
 from toad.mcp_declarations import Declaration, Inventory
@@ -58,7 +59,6 @@ from toad.core import input_events
 from toad.core.events import SessionChangedEvent
 from toad.format_path import format_path
 from toad.launch_binding import AgentBinding, NoAgent
-from toad.navigation_target import ThreadViewNavigation
 from toad.navigation_target import (
     FeedTarget,
     SelectTarget,

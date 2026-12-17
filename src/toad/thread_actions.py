@@ -135,7 +135,10 @@ class ThreadAction:
 
     @classmethod
     def collect(cls, ctx, definition):
-        ctx = replace(ctx, mode=ctx.mode or ctx.app.selected_mode)
+        # A menu's target tab may be closed or a channel. Navigation owns the
+        # opening source: the current thread itself, or home for a conversation.
+        navigation = ctx.app.workspace_sessions.navigation_owner().navigation_context
+        ctx = replace(ctx, mode=navigation.owner_mode)
 
         async def accepted(arguments):
             if arguments is None:

@@ -32,22 +32,19 @@ from toad.qt.provider_login import QtProviderLoginPresentation
 
 import shiboken6
 from PySide6.QtWidgets import QDialog, QVBoxLayout
-from metaclass_registry.declared_family import DeclaredFamily
 from pyqt_reactive.widgets.fitted_text import ElidedLine
 from toad.client.application import ClientApplication
 from toad.client.model_selection import ThreadModelPicking, ThreadModelState
 from toad.qt.model_selection import QtModelChoiceDialog
-from toad.client.session_scope import SessionScope
+from toad.client.session_scope import SessionScope, ThreadViewNavigation
 from toad.client.session_tracker import SessionDetails
 from toad.client.view_binding_protocols import BoundViewHost
 from toad.transcript_preparation import SavedTranscript
-from toad.transcript_scope import TranscriptScope
 
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.ui_model.delivery import DeliveryView
 from toad.command_catalog import AddressesItsThread
 from toad.client.history_pager import HistoryPager
-from toad.navigation_target import ThreadViewNavigation
 from toad.qt.composer import Composer
 from toad.qt.conversation import QtNavigationConversation
 from toad.qt.goal import QtGoalBar
@@ -168,9 +165,6 @@ class QtThreadView(QtProviderLoginPresentation,
     _project: Checkout
     """The project this thread is opened in; `QtConversation` answers the app's."""
 
-    def view_project(self) -> Checkout:
-        return self._project
-
     @property
     def project_path(self) -> Checkout:
         return self._project
@@ -237,11 +231,6 @@ class QtThreadView(QtProviderLoginPresentation,
         layout.addWidget(self.messages, 1)
         # Under the transcript, Textual's order: flash, sweep, status, goal, prompt.
         self._setup_prompt_stack(app, layout, incarnation)
-
-    def transcript_scope(self) -> TranscriptScope:
-        """The transcript scope this view is bound to: its thread identity owns it.
-        `BoundView.thread_scope` reads it on bind to observe the thread."""
-        return self.thread_identity.transcript_scope()
 
     def _setup_transcript(self, app: ClientApplication) -> None:
         """Build the conversation and its transcript stack, as `_lay_out_thread` does first.

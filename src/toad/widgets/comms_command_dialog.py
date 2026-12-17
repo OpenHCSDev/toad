@@ -7,7 +7,7 @@ from agent_comms.cli_verbs.cli_command import TargetAction
 from agent_comms.cli_verbs.target_fields import TargetField
 from agent_comms.execution.config_options import ModelConfigOption
 from agent_comms.transport.request import CoreAccess
-from toad.native_style import AutoVertical, FillVerticalScroll
+from toad.native_style import FillVerticalScroll
 from toad.screens.keymap import ThreeRowMaxHeight
 
 from formbridge.key_declarations import TextEntryMode
@@ -34,7 +34,6 @@ from textual.worker import Worker, WorkerFailed
 from toad.forms.editors import ValueEditor
 from toad.forms.form_view import InlineFormView
 from toad.native_style import (
-    AutoHeight,
     DockedBottom,
     EllipsisOverflow,
     FillWidth,
@@ -172,12 +171,6 @@ class CommandBox(ModalPanel):
         self.styles.padding = (1, 2)
 
 
-
-
-class InlineCommandFormScroll(AutoHeight, FillVerticalScroll):
-    """An embedded form takes its content height inside the existing panel."""
-
-
 class CommandTitle(ThreeRowMaxHeight, EllipsisOverflow, Static):
     pass
 
@@ -187,10 +180,6 @@ class CommandButtons(DockedBottom, Horizontal):
         super().apply_native_layout()
         self.styles.height = 3
         self.styles.align_horizontal = "center"
-
-
-class InlineCommandButtons(AutoVertical):
-    """An embedded form's actions stack within the available sidebar width."""
 
 
 class CommandButton(FillWidth, SideMargin, Button):
@@ -226,7 +215,7 @@ class CommandPreparation(WorkerGroup):
 class CommandForm(TextualProviderLoginPresentation, CommandFormCore, Confirms, DismissibleControl, Vertical, actions=(ApplyCommandAction,)):
     """One backend operation, embedded in a panel or presented as a dialog."""
 
-    scroll_type = InlineCommandFormScroll
+    scroll_type: type[Widget] = FillVerticalScroll
     buttons_type: type[Widget] = CommandButtons
 
     def __init__(self, definition: TargetAction, target: str, fields: tuple[TargetField, ...],
