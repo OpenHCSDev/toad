@@ -54,10 +54,10 @@ from toad.session_observation import GoalObservation
 from toad.core.events import ThreadRowsChanged
 from toad.widget_contracts import DismissibleSubmitContract
 from toad.qt.metrics import UiGap
-from toad.qt.presented_window import QtDismissibleWindow, QtObservedDialog
+from toad.qt.presented_window import PresentedWindow, QtObservedDialog
 from toad.qt.tap_flash import QtTextButton
 from toad.qt.qt_types import hbox, vbox
-from ui_theme.scheme import FloatToneColour, ForegroundColour, SecondaryColour
+from ui_theme.scheme import AccentColour, FloatToneColour, ForegroundColour, SecondaryColour
 
 
 class QtGoalControl(QtTextButton, GoalInteractionControl, metaclass=PyQtWidgetMeta):
@@ -183,19 +183,20 @@ class QtGoalBar(QtCoreObserver, GoalBarOwner, QWidget, metaclass=PyQtWidgetMeta)
         self.present_state()
 
     def paint_colours(self, renderer: QtLineRenderer) -> None:
-        """The standby and progress lines muted, the controls and the bar's top border in the
-        secondary colour, under the renderer's current scheme."""
+        """The standby and progress lines muted, the controls accented and the bar's top border
+        in the secondary colour, under the renderer's current scheme."""
         muted = renderer.color_style(MutedRole)
         secondary = renderer.theme(SecondaryColour)
         self.standby.setStyleSheet(muted)
         self.progress.setStyleSheet(muted)
         for control in self.actions:
-            control.apply_text_style(renderer, SecondaryColour)
+            control.apply_text_style(renderer, AccentColour)
         fg = renderer.theme(ForegroundColour)
         self.setStyleSheet(
             f"#goal-bar {{ background: {renderer.theme(FloatToneColour)};"
             f" color: {fg}; border-top: 1px solid {secondary}; }}"
             f"#goal-bar QWidget {{ color: {fg}; }}"
+            "#goal-bar QLabel { background: transparent; }"
             "QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; border: none; }"
             + renderer.scrollbar_sheet()
         )
@@ -302,10 +303,8 @@ class QtGoalBar(QtCoreObserver, GoalBarOwner, QWidget, metaclass=PyQtWidgetMeta)
         self.standby.setText(text)
 
 
-class QtGoalHistory(QtDismissibleWindow):
+class QtGoalHistory(PresentedWindow):
     """The goal's revisions and failed attempts, listed as the TUI's GoalDetails lists them."""
-
-    dismiss_control = QDialog.reject
 
     def __init__(self, bar: QtGoalBar, page: GoalHistoryPage) -> None:
         super().__init__(bar.window())
@@ -339,14 +338,10 @@ class QtGoalEdit(GoalEditorMentions, SettingsReading, DraftComposerHost, QtObser
     as Textual's `GoalEdit` does; Save (or Enter in the editor) writes it through the session's
     settle-by-read. It reads the app's settings, as Textual's modal screen does."""
 
-    dismiss_control = QDialog.reject
-
     def __init__(self, bar: QtGoalBar, goal, on_save) -> None:
         super().__init__(bar.window())
         self.app = self.configuration_scope = bar.app
         self.bar, self.goal, self.on_save = bar, goal, on_save
-        self.setWindowTitle("Edit objective")
-        self.resize(560, 320)
         renderer = bar.app.renderer
         self.editor = DraftComposer(self, renderer, "")
         self.editor.editor.setPlainText(goal.text)
@@ -359,8 +354,7 @@ class QtGoalEdit(GoalEditorMentions, SettingsReading, DraftComposerHost, QtObser
         )
         buttons.accepted.connect(self.submit)
         buttons.rejected.connect(self.reject)
-        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
-        layout.addWidget(self.editor)
+        layout = self.init_frame("Edit objective", size=(560, 320), body=self.editor)
         if goal.progress:
             progress_scroll = QtScrolledPage(self)
             progress = WrappedText(f"Progress (read-only): {goal.progress}")

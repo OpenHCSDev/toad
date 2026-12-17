@@ -27,7 +27,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
-    QDialog,
     QDialogButtonBox,
     QWidget,
 )
@@ -39,7 +38,7 @@ from toad.client.host import CommandOrigin, CommsHost
 from toad.qt.metrics import UiGap
 from toad.qt.qt_types import vbox
 from toad.qt.thread_view import DeferredModelPicker
-from toad.qt.presented_window import QtDismissibleSubmitWidget, QtDismissibleWindow
+from toad.qt.presented_window import PresentedWindow, QtDismissibleSubmitWidget
 from toad.no_worker import UnitFuture
 from toad.qt.scrolled_page import QtScrolledPage
 
@@ -202,12 +201,10 @@ class QtCommandForm(
         self.form.editor(DottedFieldPath(name)).paint()
 
 
-class QtCommandWindow(QtDismissibleWindow, metaclass=PyQtWidgetMeta):
+class QtCommandWindow(PresentedWindow, metaclass=PyQtWidgetMeta):
     """The window a command dialog's form is presented in, over the window it started on;
     dismissing it (Escape, Back, Cancel) closes the dialog unanswered, as Textual's
     `CommandDialog` screen dismisses."""
-
-    dismiss_control = QDialog.reject
 
     def __init__(self, window: QWidget | None, title: str) -> None:
         super().__init__(window)

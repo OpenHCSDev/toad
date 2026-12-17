@@ -66,12 +66,10 @@ class QtTeamBoardScreen(QtShownOnce, QtObservedDialog):
         self.members = {}
         super().__init__()
         self.setParent(app)
-        self.setWindowTitle("Team")
-        self.resize(900, 650)
         self.app = app  # QtCoreObserver's AppScoped expects this
         self.state = TeamBoardState(team_name_filter=team_name)
         self.state.observe(lambda cut: self._state_changed(cut.changed if cut is not None else frozenset()))
-        layout = vbox(self, margins=(UiGap.frame, UiGap.frame, UiGap.frame, UiGap.frame), spacing=UiGap.normal)
+        layout = self.init_frame("Team", size=(900, 650))
 
         self.error_label = wrapped_label("", self)
         app.renderer.bind_role_color(self.error_label, FailureRole)

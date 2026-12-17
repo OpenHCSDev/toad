@@ -443,6 +443,7 @@ class QtLineRenderer(LineBlockPainter[str]):
         """Unified QSS for themed form controls (`QLabel`, checkboxes, radios, inputs, combos, text areas, buttons, scrollbars)."""
         fg = self.theme(ForegroundColour)
         bg = self.theme(BackgroundColour)
+        muted = self.theme(MutedColour)
         rule = self.theme(RuleColour)
         accent = self.theme(AccentColour)
         radius = self.list_chrome.border_radius
@@ -450,6 +451,13 @@ class QtLineRenderer(LineBlockPainter[str]):
             f"QPlainTextEdit, QTextEdit {{ background: {bg}; color: {fg};"
             f" border: 1px solid {rule}; border-radius: {radius}px; padding: 4px 6px; }}"
             f"QPlainTextEdit:focus, QTextEdit:focus {{ border-color: {accent}; }}"
+        )
+        checkbox = (
+            f"QCheckBox {{ spacing: 6px; }}"
+            f"QCheckBox::indicator {{ width: 13px; height: 13px; border-radius: 3px;"
+            f" border: 1px solid {rule}; background: {bg}; }}"
+            f"QCheckBox::indicator:checked {{ border: 1px solid {accent}; background: {accent}; }}"
+            f"QCheckBox::indicator:hover {{ border-color: {accent}; }}"
         )
         radio = (
             f"QRadioButton {{ spacing: 6px; }}"
@@ -461,6 +469,8 @@ class QtLineRenderer(LineBlockPainter[str]):
         )
         return (
             f"QLabel, QCheckBox, QRadioButton {{ color: {fg}; background: transparent; }}"
+            f"QLabel:disabled, QCheckBox:disabled, QRadioButton:disabled {{ color: {muted}; }}"
+            + checkbox
             + radio
             + plain
             + self.combo_box_sheet("QComboBox", bg=bg, fg=fg, border=rule, focus_border=accent)
@@ -602,7 +612,9 @@ class QtLineRenderer(LineBlockPainter[str]):
         if input_selector:
             parts.append(self.line_input_sheet(input_selector))
         parts.append(self.button_sheet())
-        parts.append(f"QSplitter::handle {{ background: {rule}; }}")
+        parts.append(self.scrollbar_sheet())
+        parts.append("QSplitter::handle { background: transparent; }"
+                     f"QSplitter::handle:hover {{ background: {accent}; }}")
         if checkable_buttons:
             parts.append(f"QPushButton:checked {{ border-color: {accent}; color: {accent}; }}")
         return "".join(parts)

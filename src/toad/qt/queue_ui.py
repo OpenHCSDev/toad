@@ -27,7 +27,7 @@ from toad.widget_contracts import ActivatesContract
 from toad.qt.metrics import UiGap
 from toad.motion import ROW_REVEAL
 from toad.qt.widget_animation import WidgetTransition
-from toad.qt.presented_window import QtDismissibleWindow
+from toad.qt.presented_window import PresentedWindow
 from toad.qt.tap_flash import TapFlashControl
 from toad.qt.qt_types import hbox, wrapped_label
 
@@ -226,7 +226,7 @@ class QtDeliveryControls(QueueDeliveryControls, QWidget, metaclass=PyQtWidgetMet
         self.hide()
 
 
-class QtQueueInspection(QtDismissibleWindow, QueueInspectionOwner, metaclass=PyQtWidgetMeta):
+class QtQueueInspection(PresentedWindow, QueueInspectionOwner, metaclass=PyQtWidgetMeta):
     """Textual's ``QueueInspection`` as a dialog; `QueueInspectionOwner` owns the reading,
     the actions and how they settle."""
 

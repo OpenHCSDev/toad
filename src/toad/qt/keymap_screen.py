@@ -11,6 +11,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QCheckBox,
     QDialog,
     QHBoxLayout,
@@ -29,11 +30,11 @@ from toad.client.keymap_browser import KeymapBrowsing, KeymapSave
 from toad.client.line_blocks import MutedRole
 from toad.keymap import KeyInvocationId
 from toad.qt.metrics import UiGap
-from toad.qt.presented_window import QtDismissibleWindow
+from toad.qt.presented_window import PresentedWindow
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.qt_types import vbox, wrapped_label
 
-class QtKeymapScreen(QtDismissibleWindow, KeymapBrowsing):
+class QtKeymapScreen(PresentedWindow, KeymapBrowsing):
     """Modal keymap browser: hint, search, focus filter, the action × mode table,
     the selection's summary, the keys field with Apply/Reset, and a status line."""
 
@@ -65,6 +66,7 @@ class QtKeymapScreen(QtDismissibleWindow, KeymapBrowsing):
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectItems)
         self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.table.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         header = self.table.horizontalHeader()
         for col in range(self.table.columnCount()):
             header.setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
@@ -73,6 +75,7 @@ class QtKeymapScreen(QtDismissibleWindow, KeymapBrowsing):
 
         self.summary = wrapped_label("", self)
         app.renderer.bind_role_color(self.summary, MutedRole)
+        self.summary.hide()
         layout.addWidget(self.summary)
         controls = QHBoxLayout()
         controls.setSpacing(UiGap.normal)
@@ -86,6 +89,7 @@ class QtKeymapScreen(QtDismissibleWindow, KeymapBrowsing):
         layout.addLayout(controls)
         self.status = wrapped_label("", self)
         app.renderer.bind_role_color(self.status, MutedRole)
+        self.status.hide()
         layout.addWidget(self.status)
 
         self.resize(680, 540)
@@ -140,10 +144,13 @@ class QtKeymapScreen(QtDismissibleWindow, KeymapBrowsing):
     def show_selection(self, keys: str, summary: str, conflicts: str) -> None:
         self.keys.setText(keys)
         self.summary.setText(summary)
+        self.summary.setVisible(bool(summary))
         self.status.setText(conflicts)
+        self.status.setVisible(bool(conflicts))
 
     def show_status(self, text: str) -> None:
         self.status.setText(text)
+        self.status.setVisible(bool(text))
 
     def focus_keys(self) -> None:
         self.keys.setFocus()
