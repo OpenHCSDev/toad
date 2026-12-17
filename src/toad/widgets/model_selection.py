@@ -139,18 +139,19 @@ class ModelOptionRows(RowPresenter):
 
 
 class SelectionBounds:
+    """Position the floating surface, never an editor embedded in its body."""
+
     def apply_native_layout(self) -> None:
-            super().apply_native_layout()
-            self.styles.constrain_x = "inside"
-            self.styles.constrain_y = "inflect"
-            self.styles.width = 80
-            self.styles.max_width = "100%"
-            self.styles.max_height = "80vh"
+        super().apply_native_layout()
+        self.styles.constrain_x = "inside"
+        self.styles.constrain_y = "inflect"
+        self.styles.width = 80
+        self.styles.max_width = "100%"
+        self.styles.max_height = "80vh"
 
 
 class ModelSelection(
     ModelSelectionCore,
-    SelectionBounds,
     AutoSpaced,
     PriorityActions,
     ForwardsCursor,
@@ -180,7 +181,7 @@ class ModelSelection(
     def selection_active(self) -> bool:
         return self.is_attached
 
-    def compose_content(self) -> ComposeResult:
+    def compose(self) -> ComposeResult:
         yield ModelSearchInput(compact=True)
         yield ModelCount("", markup=False)
         options = ModelOptionList()
@@ -205,7 +206,7 @@ class ModelSelection(
     def restart_search(self) -> None:
         with self.search_input.prevent(Input.Changed):
             self.search_input.value = ""
-        self.search_input.focus(scroll_visible=False)
+        self.search_input.focus()
 
     def highlighted_model_id(self) -> str | None:
         highlighted = self.option_list.highlighted_option
@@ -231,6 +232,7 @@ class ModelSelection(
     @on(Input.Changed)
     def on_search_changed(self, event: Input.Changed):
         event.stop()
+        event.input.scroll_visible(animate=False, immediate=True)
         self.search_changed()
 
     @on(Input.Submitted)

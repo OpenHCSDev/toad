@@ -9,7 +9,7 @@ from agent_comms.transport.progress import (
 from textual import on
 from textual.app import ComposeResult
 from textual.color import Color
-from textual.containers import Vertical, VerticalScroll
+from textual.containers import Vertical
 from textual.css.native import Keyword, NativeDeclaration, Percent, Variable
 from textual.css.scalar import Scalar, Unit
 from textual.css.styles import Styles
@@ -38,7 +38,7 @@ from toad.client.transfers import (
     CancellableExportProgress,
     Transfer,
 )
-from toad.forms.form_view import InlineFormView
+from toad.forms.form_view import FormViewport, InlineFormView
 from toad.native_style import (
     AutoHorizontal,
     CenteredChildren,
@@ -70,10 +70,6 @@ class TransferPanel(SurfaceVertical):
         self.styles.height = FILL
         self.styles.max_height = Scalar(95, Unit.PERCENT, Unit.HEIGHT)
         self.styles.padding = Spacing(1, 2, 1, 2)
-
-
-class TransferFields(VerticalScroll, can_focus=False):
-    """The native scroll viewport retains the actual field widgets and values."""
 
 
 class TransferActions(DockedBottom, AutoHorizontal):
@@ -109,7 +105,7 @@ class TransferDialog(TransferForm, Confirms, CenteredChildren, DismissibleScreen
     def compose(self) -> ComposeResult:
         with TransferPanel():
             yield Static(self.heading)
-            with TransferFields():
+            with FormViewport():
                 yield self.form
             yield TransferError("")
             with TransferActions():

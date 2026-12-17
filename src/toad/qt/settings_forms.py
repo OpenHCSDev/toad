@@ -113,7 +113,7 @@ class QtSessionProperties(SessionSettingsPanel, QtScrolledPage, metaclass=PyQtWi
         if self._state is not None:
             self._state.off_state_changed(self._selected)
         delete_layout_widgets(self.column)
-        self._state = self.session_state(self.view.agent_binding.configuration)
+        self._state = self.view.agent_binding.configuration.editing()
         if not self._state.parameters:
             self._form = None
             empty = wrapped_label(self.empty_text, self.widget())

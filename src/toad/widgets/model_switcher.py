@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 
-from textual import events, on, work
+from textual import events, work
 from textual.app import ComposeResult
-from textual.css.scalar import Scalar
-from textual.view import FILL
+from textual.widgets import Static
 
 from toad.client.model_picker_core import ModelChoice
 from toad.client.session_settings import AdvertisedSetting, SessionSettingsPanel
@@ -17,11 +16,10 @@ from toad.acp.agent_configuration import (
 from toad.core import input_events
 from toad.core_event_carrier import CoreEventReceiver
 from toad.forms.editors import ValueEditor
-from toad.forms.form_view import InlineFormView
+from toad.forms.form_view import FormViewport, InlineFormView
 from toad.native_style import (
     HiddenOverflow,
     ScreenOverlay,
-    StableGutter,
 )
 from toad.widgets.comms_command_dialog import CommandButtons, DismissCommandButton
 from toad.widgets.model_selection import (
@@ -48,9 +46,6 @@ class SessionModelEditor(
 
     def opened(self, event: events.Mount) -> None:
         self.query_ancestor(SessionForm).open_model(self)
-
-    def compose(self) -> ComposeResult:
-        yield from self.compose_content()
 
     def model_setting(self) -> ModelConfigurationSetting:
         return self.field.metadata(AdvertisedChoices).setting
@@ -82,14 +77,13 @@ class SessionForm(CoreEventReceiver, InlineFormView):
         super().__init__(state, parts)
         self.prompt = prompt
 
-    @classmethod
-    def settings(cls, configuration):
-        return configuration.picker_settings
+    def compose(self) -> ComposeResult:
+        if not self.values:
+            yield Static(SessionSettingsPanel.empty_text, markup=False)
 
     @classmethod
     def for_prompt(cls, prompt):
-        configuration = prompt.agent_binding.configuration
-        state = configuration.editing_settings(cls.settings(configuration))
+        state = prompt.agent_binding.configuration.editing()
         return cls(state, cls.field_family.of(state), prompt)
 
     def open_model(self, editor):
@@ -99,9 +93,9 @@ class SessionForm(CoreEventReceiver, InlineFormView):
     def dismiss_control(self):
         """An inline selection leaves its form open."""
 
-    def represents(self, settings) -> bool:
+    def represents(self, configuration) -> bool:
         return tuple(row.field.metadata(AdvertisedSetting).setting
-                     for row in self.values.values()) == self.settings(settings)
+                     for row in self.values.values()) == configuration.picker_settings
 
     def values_changed(self, paths: set[str]) -> None:
         super().values_changed(paths)
@@ -109,10 +103,8 @@ class SessionForm(CoreEventReceiver, InlineFormView):
             self.publish_core(event)
 
 
-class PopupSessionForm(StableGutter, SessionForm):
-    """The bounded popup scrolls its live advertised settings above its controls."""
-
-    height = FILL
+class PopupSessionForm(SessionForm):
+    """Opening and dismissing a field acts on the containing popup."""
 
     def open_model(self, editor):
         if self.query_ancestor(ModelSwitcher).is_open:
@@ -120,10 +112,6 @@ class PopupSessionForm(StableGutter, SessionForm):
 
     def dismiss_control(self):
         self.query_ancestor(ModelSwitcher).dismiss_control()
-
-    @on(events.DescendantFocus)
-    def reveal_focused_setting(self, event: events.DescendantFocus) -> None:
-        self.scroll_to_widget(event.widget, animate=False, immediate=True)
 
 
 class FinishSessionSettings(DismissCommandButton):
@@ -139,12 +127,10 @@ class ModelSwitcher(
 ):
     """Every advertised session field, edited through the shared form machinery."""
 
-    height = Scalar.from_number(24)
-    width = Scalar.from_number(84)
-
     def compose_content(self) -> ComposeResult:
         self.form = PopupSessionForm.for_prompt(self.prompt)
-        yield self.form
+        with FormViewport():
+            yield self.form
         with CommandButtons():
             yield FinishSessionSettings("Done", variant="primary")
 
@@ -163,7 +149,9 @@ class ModelSwitcher(
             self.rebuild_form()
             return
         editor = next(iter(self.form.values.values()), None)
-        if editor is not None:
-            editor.editor.focus()
-            for model in self.query(SessionModelEditor):
-                model.focus_content(False)
+        if editor is None:
+            self.query_one(FinishSessionSettings).focus()
+            return
+        editor.editor.focus()
+        for model in self.query(SessionModelEditor):
+            model.focus_content(False)

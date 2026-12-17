@@ -340,11 +340,17 @@ class ForwardsCursor(MovesCursor):
     def cursor_owner(self) -> MovesCursor:
         return self.option_list
 
+    def reveal_cursor_owner(self) -> MovesCursor:
+        """Focus stays on the input. Reveal the list in its ancestors on key movement."""
+        owner = self.cursor_owner
+        owner.scroll_visible(animate=False, immediate=True)
+        return owner
+
     def action_cursor_up(self) -> None:
-        self.cursor_owner.action_cursor_up()
+        self.reveal_cursor_owner().action_cursor_up()
 
     def action_cursor_down(self) -> None:
-        self.cursor_owner.action_cursor_down()
+        self.reveal_cursor_owner().action_cursor_down()
 
 
 class Submits(SubmitsContract, DeclaredWidgetActions, actions=(SubmitAction,)):
