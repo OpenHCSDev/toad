@@ -15,7 +15,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from PySide6.QtCore import QModelIndex, Qt, QTimer
-from PySide6.QtWidgets import QFileSystemModel, QTreeView, QWidget
+from PySide6.QtWidgets import QAbstractItemView, QFileSystemModel, QTreeView, QWidget
 
 from toad.thread_sidebar_declarations import ProjectSidebarPanel
 from toad.client.project_tree_intent import (
@@ -55,6 +55,9 @@ class QtProjectPanel(ProjectView, ProjectTreeOwner, QtThreadSidebarPanelBody):
         self._tree.setUniformRowHeights(True)
         self._tree.setExpandsOnDoubleClick(True)
         self._tree.setAnimated(False)
+        self._tree.setTextElideMode(Qt.TextElideMode.ElideMiddle)
+        self._tree.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._tree.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         # Hide the model's other columns (size, type, modified) so the tree
         # reads as a file list on a phone-width sidebar.
         for column in range(1, self._model.columnCount()):
