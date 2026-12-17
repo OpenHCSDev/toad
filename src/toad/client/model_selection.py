@@ -24,10 +24,8 @@ from itertools import pairwise
 from time import time_ns
 from typing import ClassVar
 
-from agent_comms.execution.acp_extension import CoordinationChangedUpdate
 from agent_comms.installer.model_listing import CatalogChoice, CatalogModel, CliModels, ModelOption
 from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.registry.thread_connection import ThreadConnection
 from agent_comms.registry.threads import ModelChoice as CoreModelChoice
 from agent_comms.transport.request import CoreAccess
 from agent_comms.transport.tools.settings_tools import CommsSetAgentSettingsTool
@@ -35,7 +33,6 @@ from agent_comms.transport.tools.model_tools import (
     CommsModelCatalogTool,
     CommsModelTool,
     ModelChanged,
-    ModelCatalog,
     NamedSubject,
 )
 from agent_comms.transport.tools.sidebar import CommsThreadConfigurationTool
@@ -44,6 +41,7 @@ from toad.client.commands import ThreadConversationCommands
 from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
 from toad.client.provider_login import ProviderLoginPresentation
 from toad.client.db import DB
+from toad.client.command_draft import PreparedChoices
 from toad.client.model_picker_core import (
     HeadingRow,
     KeepsHighlight,
@@ -58,11 +56,14 @@ from toad.client.model_picker_core import (
 
 
 @dataclass(frozen=True)
-class ThreadModelState(ModelCatalog):
-    """Core's model catalogue and configuration for one thread: each installed CLI and the
-    models it lists, which pick it marks current, and which picks it badges as forking."""
+class ThreadModelState:
+    """Backend-grouped model catalogue for `/model`, New Thread, and Fork pickers."""
 
-    configuration: CoordinationChangedUpdate
+    instances: tuple[CliModels, ...]
+    current: str
+    owner: str = ""
+    forking: frozenset[str] = frozenset()
+    notice: str = ""
 
     @classmethod
     def read(cls, core: CoreAccess, thread: str, *, refresh: bool = False) -> ThreadModelState:
@@ -70,11 +71,27 @@ class ThreadModelState(ModelCatalog):
         the frontend's loop). Core answers at once, each CLI as far as it has answered;
         ``refresh`` asks every CLI again."""
         catalog = core.call(CommsModelCatalogTool(thread=thread, refresh=refresh))
-        return cls(
-            catalog.instances,
-            catalog.connection,
-            core.call(CommsThreadConfigurationTool(thread=thread)),
+        configuration = core.call(CommsThreadConfigurationTool(thread=thread))
+        forking = frozenset(
+            model.value
+            for cli in catalog.instances
+            for model in cli.listing.offered()
+            if FieldCodec.decode(CoreModelChoice, model.value).crosses_provider_from(
+                configuration.declared_model
+            )
         )
+        return cls(
+            instances=catalog.instances,
+            current=configuration.model,
+            owner=catalog.connection.owner,
+            forking=forking,
+            notice=catalog.connection.model_pick_notice(),
+        )
+
+    @classmethod
+    def for_catalog(cls, instances: tuple[CliModels, ...], current: str) -> ThreadModelState:
+        """Form-field catalogue (New Thread / Fork): all backends grouped, no fork prompt."""
+        return cls(instances=instances, current=current)
 
     @property
     def pending(self) -> bool:
@@ -102,39 +119,36 @@ class ThreadModelState(ModelCatalog):
     def model(self, value: str) -> CatalogModel:
         return self.models[value]
 
-    @property
-    def current(self) -> str:
-        return self.configuration.model
-
-    @cached_property
-    def forking(self) -> frozenset[str]:
-        """The picks Core's one fork rule forks, asked once per model of this catalogue."""
-        return frozenset(value for value in self.models
-                         if FieldCodec.decode(CoreModelChoice, value).crosses_provider_from(
-                             self.configuration.declared_model))
-
     def forks(self, model_id: str) -> bool:
         return model_id in self.forking
 
 
 @dataclass(frozen=True)
 class ThreadModelPick:
-    """A model and the value chosen for each option a pick on it carries: Core's one model
-    pick (`CommsModelTool`), each option setting the request field of its role."""
+    """A model and the value chosen for each option a pick on it carries."""
 
     model: CatalogModel
-    connection: ThreadConnection
+    owner: str = ""
     options: tuple[tuple[ModelOption, str], ...] = ()
 
     @property
     def value(self) -> str:
         return self.model.value
 
+    def option_values(self, target: type) -> dict[str, object]:
+        return {
+            plan.name: FieldCodec.decode(plan.annotation, value)
+            for option, value in self.options
+            for plan in option.plans_in(target)
+        }
+
     def request(self, thread: str) -> CommsModelTool:
-        chosen = {plan.name: FieldCodec.decode(plan.annotation, value)
-                  for option, value in self.options for plan in option.plans_in(CommsModelTool)}
-        return CommsModelTool(thread=NamedSubject(thread), owner=self.connection.owner,
-                              model=FieldCodec.decode(CoreModelChoice, self.model.value), **chosen)
+        return CommsModelTool(
+            thread=NamedSubject(thread),
+            owner=self.owner,
+            model=FieldCodec.decode(CoreModelChoice, self.model.value),
+            **self.option_values(CommsModelTool),
+        )
 
 
 class PickStep(ModelChoiceNames, ABC):
@@ -187,13 +201,13 @@ class PickingModel(PickStep):
             rows.append(ModelRow(entry))
         rows.extend(HeadingRow(f"{cli.name} · {note}") for cli in state.instances
                     for note in cli.listing.notes())
-        if notice := state.connection.model_pick_notice():
+        if notice := state.notice:
             rows.append(HeadingRow(notice))
         return rows
 
     def select(self, selection: ThreadModelSelection, value: str) -> None:
         model = selection.model_state.model(value)
-        PickingOption(ThreadModelPick(model, selection.model_state.connection), model.options).advance(selection)
+        PickingOption(ThreadModelPick(model, selection.model_state.owner), model.options).advance(selection)
 
 
 @dataclass(frozen=True)
@@ -230,7 +244,7 @@ class PickingOption(PickStep):
                 *(ModelRow(entry) for entry in ranked)]
 
     def select(self, selection: ThreadModelSelection, value: str) -> None:
-        PickingOption(ThreadModelPick(self.pick.model, self.pick.connection,
+        PickingOption(ThreadModelPick(self.pick.model, self.pick.owner,
                                       (*self.pick.options, (self.option, value))),
                       self.remaining[1:]).advance(selection)
 
@@ -390,7 +404,7 @@ class ThreadModelSelection(ModelSelectionCore):
 
     def catalogue_changed(self, state: ThreadModelState) -> None:
         """Core's catalogue as read again: each CLI that answered since fills in."""
-        if state.connection.owner != self.model_state.connection.owner:
+        if state.owner != self.model_state.owner:
             raise asyncio.CancelledError("The model picker's connection was replaced")
         self.model_state = state
         if self.selection_active:
@@ -420,7 +434,7 @@ class ThreadModelSelection(ModelSelectionCore):
         return self.step.forks(self.model_state, model_id)
 
     def empty_summary(self) -> str:
-        if notice := self.model_state.connection.model_pick_notice():
+        if notice := self.model_state.notice:
             return notice
         if not self.choices and self.model_state.pending:
             return f"Loading {self.choice_name}…"
@@ -523,7 +537,7 @@ class ThreadModelPicking(ThreadConversationCommands, ProviderLoginPresentation):
     async def apply_thread_model_choice(self, pick: ThreadModelPick) -> ModelChanged:
         thread = self.thread_identity.thread_name()
         state = await self.catalogue(thread)
-        if state.connection.owner != pick.connection.owner:
+        if state.owner != pick.owner:
             raise asyncio.CancelledError("The model picker's connection was replaced")
         request = pick.request(thread)
         result = await self.app.preparation.run_thread(
@@ -537,10 +551,7 @@ class ThreadModelPicking(ThreadConversationCommands, ProviderLoginPresentation):
             ),
             group="model-history",
         )
-        if result.forked_from is not None:
-            self.flash_success(f"Forked {result.forked_from} → {result.thread} ({result.model})")
-        else:
-            self.flash_success(f"Model {result.model}")
+        self.flash_success(result.summary())
         return result
 
 
@@ -555,3 +566,75 @@ class ThreadModelChoiceView:
     ) -> None:
         self.model_state = model_state
         self.history_scope = history_scope
+
+
+class CatalogModelField:
+    """Shared binding between a `ModelConfigOption` form field and the unified model picker."""
+
+    empty_catalog_label: str = "Choose / connect a provider…"
+
+    @property
+    def command_draft(self):
+        return self.field.metadata(PreparedChoices).owner
+
+    def catalog_parameter(self):
+        return self.field.metadata(PreparedChoices).parameter
+
+    def catalog_current(self) -> str:
+        return self.catalog_parameter().choice_value(self.field.value)
+
+    def catalog_label(self) -> str:
+        current = self.catalog_current()
+        return next(
+            (choice.name for choice in self.catalog_parameter().options if choice.value == current),
+            self.empty_catalog_label,
+        )
+
+    def catalog_model_state(self) -> ThreadModelState:
+        return ThreadModelState.for_catalog(
+            self.catalog_parameter().catalog_instances(),
+            self.catalog_current(),
+        )
+
+    def apply_catalog_pick(self, pick: ThreadModelPick) -> None:
+        self.send(self.catalog_parameter().editor_value(pick.value))
+        if pick.options:
+            for name, value in pick.option_values(type(self.command_draft.definition)).items():
+                if name in self.command_draft.state.parameters:
+                    self.command_draft.state.update_parameter(name, value)
+
+    def sign_in_from(
+        self,
+        picker: ThreadModelSelection,
+        cli: CliModels,
+        *,
+        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
+        action: str = "login",
+    ) -> None:
+        task = asyncio.ensure_future(self._sign_in_catalog(picker, cli, account=account, action=action))
+        task.add_done_callback(self._sign_in_done)
+
+    async def _sign_in_catalog(
+        self,
+        picker: ThreadModelSelection,
+        cli: CliModels,
+        *,
+        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
+        action: str = "login",
+    ) -> None:
+        provider = cli.provider or cli.name.lower()
+        await self.command_draft.connect_provider(
+            provider=provider,
+            account=account,
+            action=action,
+            account_setting_path=cli.account_setting_path,
+        )
+        if picker.selection_active:
+            updated = self.catalog_model_state()
+            picker.catalogue_changed(updated)
+            if action == "use":
+                picker.show_step(PickingAccount(updated.instance(cli.name)))
+
+    def _sign_in_done(self, task: asyncio.Task) -> None:
+        if not task.cancelled() and (error := task.exception()) is not None:
+            self.command_draft.draft_failed(error)

@@ -35,7 +35,7 @@ from toad.client.message_search import MessageSearchView
 from toad.client.model_selection import ThreadModelChoiceView
 from toad.client.terminal_panel import TerminalPanelView
 from toad.qt.changes_panel import QtChangesPanel
-from toad.qt.model_selection import QtThreadModelChoiceDialog
+from toad.qt.model_selection import QtModelChoiceDialog
 from toad.qt.terminal_panel import QtTerminalPanel
 from toad.qt.window import QtCommandPaletteDialog, QtMessageSearchDialog
 from toad.widgets.session_thread_sidebar import ChangesPanel
@@ -146,7 +146,7 @@ def test_shared_command_palette_and_open_in_menu_and_model_choice_ancestor(
     # Shared ancestors enforced across Qt and Textual (no parallel copies)
     assert issubclass(QtCommandPaletteDialog, CommandPaletteView)
     assert issubclass(ApplicationCommands, CommandPaletteView)
-    assert issubclass(QtThreadModelChoiceDialog, ThreadModelChoiceView)
+    assert issubclass(QtModelChoiceDialog, ThreadModelChoiceView)
     assert issubclass(ThreadModelChoiceDialog, ThreadModelChoiceView)
 
     opened_dms: list[str] = []

@@ -36,6 +36,7 @@ from metaclass_registry.declared_family import DeclaredFamily
 from pyqt_reactive.widgets.fitted_text import ElidedLine
 from toad.client.application import ClientApplication
 from toad.client.model_selection import ThreadModelPicking, ThreadModelState
+from toad.qt.model_selection import QtModelChoiceDialog
 from toad.client.session_scope import SessionScope
 from toad.client.session_tracker import SessionDetails
 from toad.client.view_binding_protocols import BoundViewHost
@@ -120,23 +121,6 @@ async def settled() -> None:
     """An awaitable for a native change applied at once."""
 
 
-class DeferredModelPicker(
-    DeclaredFamily,
-    affix="DeferredModelPicker",
-    discovery_package="toad.qt.model_selection",
-):
-    """Thread model picker dialog factory discovered on first open."""
-
-    @classmethod
-    def active(cls) -> type[DeferredModelPicker]:
-        picker, = cls.members_with(cls)
-        return picker
-
-    @classmethod
-    @abstractmethod
-    def create_dialog(cls, state: ThreadModelState, scope: str, app: ClientApplication) -> QDialog: ...
-
-
 class QtThreadView(QtProviderLoginPresentation, 
     AddressesItsThread,
     ThreadModelPicking,
@@ -203,7 +187,7 @@ class QtThreadView(QtProviderLoginPresentation,
             self._model_dialog.raise_()
             self._model_dialog.activateWindow()
             return self._model_dialog.selection
-        dialog = DeferredModelPicker.active().create_dialog(state, self.model_history_scope, self.app)
+        dialog = QtModelChoiceDialog(state, self.model_history_scope, self.app)
         self._model_dialog = dialog
         dialog.finished.connect(self._model_dialog_finished)
         dialog.open_picker()

@@ -16,8 +16,6 @@ from collections.abc import Callable
 import shiboken6
 from agent_comms.execution.config_options import ModelConfigOption
 from toad.client.model_picker_core import (
-    CatalogChoiceSelection,
-    CatalogModelField,
     ModelSelectionCore,
     RankedModel,
     RowPresenter,
@@ -30,6 +28,7 @@ from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtWidgets import QAbstractItemView, QDialog, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QWidget
 
 from toad.client.model_selection import (
+    CatalogModelField,
     ThreadModelChoiceView,
     ThreadModelPick,
     ThreadModelSelection,
@@ -40,7 +39,6 @@ from toad.qt.tap_flash import QtPushButton
 from toad.qt.presented_window import PresentedWindow, QtDismissibleSubmitWidget
 from toad.qt.qt_types import vbox, wrapped_label
 from toad.no_worker import UnitTask
-from toad.qt.thread_view import DeferredModelPicker
 
 class ModelListRows(RowPresenter):
     """A picker's rows as list items: a model row picks its model, a heading picks nothing."""
@@ -205,28 +203,8 @@ class QtModelSelection(
     def connect_provider(self) -> None:
         self._on_connect()
 
-class QtCatalogFieldSelection(CatalogChoiceSelection, QtModelSelection):
-    """Qt model selection bound to a `QtCatalogField` editor."""
-
-    def __init__(
-        self,
-        editor: CatalogModelField,
-        *,
-        on_selected: Callable[[str], None],
-        on_dismiss: Callable[[], None],
-        on_connect: Callable[[], None],
-        parent: QWidget | None = None,
-    ) -> None:
-        self.editor = editor
-        super().__init__(
-            on_selected=on_selected,
-            on_dismiss=on_dismiss,
-            on_connect=on_connect,
-            parent=parent,
-        )
-
 class QtThreadModelSelection(ThreadModelSelection, QtModelSelection):
-    """The thread tab's model picker on Qt, over Core's state for the thread."""
+    """Unified Qt model picker over a `ThreadModelState` (`/model`, New Thread, Fork)."""
 
     def __init__(
         self,
@@ -250,77 +228,33 @@ class QtThreadModelSelection(ThreadModelSelection, QtModelSelection):
     def choose_pick(self, pick: ThreadModelPick) -> None:
         self._on_picked(pick)
 
-class QtModelChoiceDialog(PresentedWindow, metaclass=PyQtWidgetMeta):
-    """Modal `PresentedWindow` hosting a `QtModelSelection` without a nested event loop."""
+
+class QtModelChoiceDialog(ThreadModelChoiceView, PresentedWindow, metaclass=PyQtWidgetMeta):
+    """Unified modal model picker dialog on Qt (`/model`, New Thread, Fork)."""
 
     def __init__(
-        self,
-        selection_factory: Callable[[QtModelChoiceDialog], QtModelSelection],
-        parent: QWidget | None = None,
+        self, model_state: ThreadModelState, history_scope: str, parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-        self.chosen: str | None = None
-        self._connect_task: asyncio.Task | None = None
-        self.finished.connect(self._finish_connection)
-        self.selection = selection_factory(self)
+        self.bind_thread_model_choice(model_state, history_scope)
+        self.picked: ThreadModelPick | None = None
+        self.selection = QtThreadModelSelection(
+            model_state,
+            history_scope,
+            on_picked=self._accept_pick,
+            on_dismiss=self.reject,
+            parent=self,
+        )
         self.init_frame("Choose model", size=(520, 480), body=self.selection)
 
-    @classmethod
-    def for_catalog_field(cls, editor: QtCatalogField, parent: QWidget | None = None) -> QtModelChoiceDialog:
-        return cls(
-            lambda dialog: QtCatalogFieldSelection(
-                editor,
-                on_selected=dialog._accept_model,
-                on_dismiss=dialog.reject,
-                on_connect=dialog._connect_provider,
-                parent=dialog,
-            ),
-            parent,
-        )
-
-    def _accept_model(self, model_id: str) -> None:
-        self.chosen = model_id
+    def _accept_pick(self, pick: ThreadModelPick) -> None:
+        self.picked = pick
         self.accept()
-
-    def _connect_provider(self) -> None:
-        if self._connect_task is None or self._connect_task.done():
-            self._connect_task = asyncio.ensure_future(self.selection.connect_catalog_provider())
-            self._connect_task.add_done_callback(self._connected)
-
-    def _connected(self, task: asyncio.Task) -> None:
-        if not task.cancelled() and (error := task.exception()) is not None:
-            self.selection.editor.command_draft.draft_failed(error)
-
-    def _finish_connection(self, result: int) -> None:
-        if self._connect_task is not None:
-            self._connect_task.cancel()
 
     def open_picker(self) -> None:
         self.open()
         self.selection.open_selection()
 
-class QtThreadModelChoiceDialog(ThreadModelChoiceView, QtModelChoiceDialog):
-    """The thread tab's picker dialog: it closes on a pick, the model with its options."""
-
-    def __init__(
-        self, model_state: ThreadModelState, history_scope: str, parent: QWidget | None = None,
-    ) -> None:
-        self.bind_thread_model_choice(model_state, history_scope)
-        super().__init__(
-            lambda dialog: QtThreadModelSelection(
-                model_state,
-                history_scope,
-                on_picked=self._accept_pick,
-                on_dismiss=self.reject,
-                parent=dialog,
-            ),
-            parent,
-        )
-        self.picked: ThreadModelPick | None = None
-
-    def _accept_pick(self, pick: ThreadModelPick) -> None:
-        self.picked = pick
-        self.accept()
 
 class QtCatalogField(
     CatalogModelField,
@@ -341,7 +275,8 @@ class QtCatalogField(
         self.setText(self.catalog_label())
 
     def choose(self) -> None:
-        dialog = QtModelChoiceDialog.for_catalog_field(self, self.window())
+        dialog = QtModelChoiceDialog(self.catalog_model_state(), "", self.window())
+        dialog.selection.picking = self
         self._dialog = dialog
         dialog.finished.connect(self._dialog_finished)
         dialog.open_picker()
@@ -350,16 +285,11 @@ class QtCatalogField(
         dialog, self._dialog = self._dialog, None
         if dialog is None:
             return
-        chosen = dialog.chosen
+        picked = dialog.picked
         dialog.deleteLater()
-        if chosen is not None and self._accepted_while_valid(result):
-            self.apply_catalog_choice(chosen)
+        if picked is not None and self._accepted_while_valid(result):
+            self.apply_catalog_pick(picked)
             self.paint()
 
     def _accepted_while_valid(self, result: int) -> bool:
         return result == int(QDialog.DialogCode.Accepted) and bool(shiboken6.isValid(self))
-
-class ThreadDeferredModelPicker(DeferredModelPicker):
-    @classmethod
-    def create_dialog(cls, state: ThreadModelState, scope: str, app) -> QtThreadModelChoiceDialog:
-        return QtThreadModelChoiceDialog(state, scope, app)

@@ -18,7 +18,7 @@ from agent_comms.transport.tool_caller import HumanCaller
 from PySide6.QtWidgets import QApplication, QWidget
 
 from toad.client.model_selection import ThreadModelState
-from toad.qt.model_selection import QtThreadModelChoiceDialog
+from toad.qt.model_selection import QtModelChoiceDialog
 
 
 class LocalCore:
@@ -34,7 +34,7 @@ class LocalCore:
 def picker_labels(state: ThreadModelState) -> list[str]:
     QApplication.instance() or QApplication([])
     host = QWidget()
-    dialog = QtThreadModelChoiceDialog(state, "test-scope", host)
+    dialog = QtModelChoiceDialog(state, "test-scope", host)
     dialog.selection.open_selection()
     labels = [dialog.selection.option_list.item(i).text()
               for i in range(dialog.selection.option_list.count())]

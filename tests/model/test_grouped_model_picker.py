@@ -26,7 +26,7 @@ from toad.markdown_links import LinkContext
 from toad.patch import DiffSettings
 from toad.qt.lines import QtLineRenderer
 from toad.qt.menu import QtMenu
-from toad.qt.model_selection import QtThreadModelChoiceDialog
+from toad.qt.model_selection import QtModelChoiceDialog
 from toad.qt.theme import current_scheme
 
 
@@ -39,7 +39,7 @@ def test_the_qt_picker_groups_each_clis_models_and_picks_one_with_its_option(
     # The window it opens over has the window's own menu, as the Qt app has.
     QtMenu(host, QtLineRenderer(current_scheme(os.environ), LinkContext(tmp_path, ProjectReferences()),
                                 DiffSettings()))
-    dialog = QtThreadModelChoiceDialog(core.answered_but_codex(), "test-scope", host)
+    dialog = QtModelChoiceDialog(core.answered_but_codex(), "test-scope", host)
     selection = dialog.selection
     selection.picking = signing_in = RecordedSignIn()
 

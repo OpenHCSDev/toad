@@ -20,7 +20,7 @@ from toad.settings_schema import SETTINGS
 from toad.widgets.comms_command_dialog import (
     ApplyCommandButton,
     CatalogField,
-    CatalogFieldSelection,
+    ThreadModelPicker,
     CommandDialog,
     CommandFormScroll,
     CommandPreparation,
@@ -185,7 +185,8 @@ async def test_command_form_opens_before_preparation_and_first_mouse_confirm_sub
             assert isinstance(dialog.form.values["thinking_level"].editor, ChoicesEditor)
             released.set()
             await ui.until(lambda: not CommandPreparation.running_on(dialog), why="the real catalogs to arrive")
-            selection = CatalogFieldSelection(dialog.form.values['model'].editor)
+            editor = dialog.form.values['model'].editor
+            selection = ThreadModelPicker(editor.catalog_model_state(), '')
             parameter = dialog.choices['model'].parameter
             assert selection.current == FieldCodec.encode(parameter.value)
             assert selection.choices == tuple(choice for choice in parameter.options if choice.value is not None)
