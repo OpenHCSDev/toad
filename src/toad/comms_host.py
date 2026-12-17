@@ -1,7 +1,7 @@
 """Native Textual application capabilities for the Comms route and observation owners.
 
 Inherits the shared CommsHost contract from toad.client.host; adds Textual-specific
-capabilities (ThemedApp, CoreEventReceiver, BusPickerHost) and the fields the
+capabilities (theme, CoreEventReceiver, BusPickerHost) and the fields the
 observation layer needs from the native app.
 """
 
@@ -24,7 +24,6 @@ from textual.timer import Timer
 from textual.app import App
 from toad.client.application_settings import ApplicationSettings
 from rich.console import RenderableType
-from toad.preferences import SavedSettings
 from textual.screen import Screen
 from toad.settings_scope import SettingsScope
 from toad.textual_colours import PaletteState, TextualColours, _ThemedAppMeta
@@ -42,7 +41,7 @@ class CommsHost[Source](
     """A themed native app publishes Core events and owns its observation resources.
 
     The shared host contract comes last in the bases, so Textual's own
-    copy_to_clipboard and ThemedApp's show_error answer it; the rest are
+    copy_to_clipboard and the shared client's show_error answer it; the rest are
     Textual primitives here.
     """
 
@@ -106,19 +105,11 @@ class CommsHost[Source](
 
     colours: TextualColours
 
-    saved_settings: SavedSettings
-
     def __init__(self) -> None:
-        # Line styles read the diff settings, so a themed app holds settings before its colours.
-        self.saved_settings = self.open_settings()
         # Textual asks for the colour system and the palette while it builds the app.
         self.colours = TextualColours(self)  # type: ignore[arg-type]
         super().__init__()
         self.colours.register_catalog()
-
-    def open_settings(self) -> SavedSettings:
-        """Settings held by this app alone; ClientApplication opens the settings file instead."""
-        return SavedSettings()
 
     def _display(self, screen: Screen, renderable: RenderableType | None) -> None:
         super()._display(screen, renderable)
