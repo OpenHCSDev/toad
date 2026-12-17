@@ -7,7 +7,6 @@ from agent_comms.cli_verbs.cli_command import TargetAction
 from agent_comms.cli_verbs.target_fields import TargetField
 from agent_comms.execution.config_options import ModelConfigOption
 from agent_comms.transport.request import CoreAccess
-from toad.native_style import FillVerticalScroll
 from toad.screens.keymap import ThreeRowMaxHeight
 
 from formbridge.key_declarations import TextEntryMode
@@ -32,7 +31,7 @@ from textual.widget import Widget
 
 from textual.worker import Worker, WorkerFailed
 from toad.forms.editors import ValueEditor
-from toad.forms.form_view import InlineFormView
+from toad.forms.form_view import FormViewport, InlineFormView
 from toad.native_style import (
     DockedBottom,
     EllipsisOverflow,
@@ -48,7 +47,7 @@ from toad.screens.modal import (
 from toad.widget_actions import DismissibleControl, WidgetAction
 from toad.widgets.acting_button import ConfirmButton, Confirms, DismissButton
 from toad.widgets.checkbox import Checkbox
-from toad.widgets.model_selection import ModelSelection
+from toad.widgets.model_selection import ModelSelection, SelectionBounds
 from toad.worker_group import WorkerGroup
 from toad.widgets.provider_login import TextualProviderLoginPresentation
 from toad.forms.editors import ChangedValueEditor
@@ -110,21 +109,7 @@ class CatalogField(CatalogModelField, ValueEditor, Button, shows=(ModelConfigOpt
             self.apply_catalog_pick(picked)
 
 
-class ModalModelSelection(ModelSelection):
-    """Modal dialog model selection whose Escape dismisses the hosting screen."""
-
-    def compose(self):
-        yield from self.compose_content()
-
-    @on(Mount)
-    def on_mount(self):
-        self.focus_content(False)
-
-    def dismiss_control(self) -> None:
-        self.screen.dismiss(None)
-
-
-class ThreadModelPicker(ThreadModelSelection, ModalModelSelection):
+class ThreadModelPicker(ThreadModelSelection, SelectionBounds, ModelSelection):
     """The thread tab's model picker on Textual, over Core's state for the thread: the same
     binding Qt's `QtThreadModelSelection` draws."""
 
@@ -132,6 +117,13 @@ class ThreadModelPicker(ThreadModelSelection, ModalModelSelection):
         self.model_state = model_state
         super().__init__()
         self.history_scope = history_scope
+
+    @on(Mount)
+    def on_mount(self):
+        self.focus_content(False)
+
+    def dismiss_control(self) -> None:
+        self.screen.dismiss(None)
 
     def choose_pick(self, pick: ThreadModelPick) -> None:
         self.screen.dismiss(pick)
@@ -215,7 +207,7 @@ class CommandPreparation(WorkerGroup):
 class CommandForm(TextualProviderLoginPresentation, CommandFormCore, Confirms, DismissibleControl, Vertical, actions=(ApplyCommandAction,)):
     """One backend operation, embedded in a panel or presented as a dialog."""
 
-    scroll_type: type[Widget] = FillVerticalScroll
+    scroll_type: type[Widget] = FormViewport
     buttons_type: type[Widget] = CommandButtons
 
     def __init__(self, definition: TargetAction, target: str, fields: tuple[TargetField, ...],

@@ -11,17 +11,13 @@ from formbridge.forms.parameter_info_types import ParameterInfo
 from formbridge.forms.value_editing import ValueEditing
 from objectstate import ObjectState
 from rich.style import Style
-from textual import containers, events, lazy, on
+from textual import events, lazy, on
 from textual.app import ComposeResult
 from textual.color import Color
 from textual.content import Content
 from textual.geometry import Spacing
 from textual.layouts.stream import StreamLayout
 from textual.timer import Timer
-from textual.view import (
-    AUTO,
-    WidgetView,
-)
 from textual.widget import Widget
 from ui_theme.scheme import (
     ErrorColour,
@@ -31,7 +27,7 @@ from ui_theme.scheme import (
 
 from toad.form_family import FieldViews, GroupFields
 from toad.forms.editors import ValueEditor
-from toad.native_style import StaticView, VerticalWidgetView
+from toad.native_style import StableVerticalScroll, StaticView, VerticalWidgetView
 from typing import ClassVar
 from formbridge.forms.form_following import FollowedValueView
 from formbridge.forms.form_following import FollowingForm
@@ -257,15 +253,14 @@ class ValueView(FollowedValueView, FieldView, shows=(ParameterInfo,)):
         return shown
 
 
+class FormViewport(StableVerticalScroll, can_focus=False):
+    """Bounded dialogs scroll their fields here, leaving their actions outside."""
 
 
-
-class InlineFormView(FollowingForm, WidgetView, containers.VerticalScroll):
+class InlineFormView(FollowingForm, VerticalWidgetView):
     """An intrinsically sized form; its containing panel owns scrolling."""
 
     flash_surface: TextualFlashSurface
-    height = AUTO
-    overflow_y = "hidden"
 
     field_family = FieldView
 

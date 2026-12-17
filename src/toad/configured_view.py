@@ -62,8 +62,6 @@ class AgentProperties(SessionSettingsPanel, FinishesForm, ConfiguredSidebarPanel
 
     def compose(self):
         self.form = SessionForm.for_prompt(self.view.conversation.prompt)
-        if not self.form.values:
-            yield Static(self.empty_text, markup=False)
         yield self.form
 
     def follow_binding(self):

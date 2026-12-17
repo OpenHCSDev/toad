@@ -34,11 +34,6 @@ class SessionSettingsPanel(metaclass=AbstractHooksMeta):
     empty_text: ClassVar[str] = "This session has not advertised any settings."
 
     @staticmethod
-    def session_state(configuration) -> ObjectState:
-        """An editable projection of what the agent advertised, one field per setting."""
-        return configuration.editing_settings(configuration.picker_settings)
-
-    @staticmethod
     def selections(state: ObjectState, paths: Iterable[str]) -> Iterator[CoreEvent]:
         """The agent's own selection event for each changed field whose value differs from
         what the agent last advertised."""
