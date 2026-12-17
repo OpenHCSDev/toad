@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from abc import ABC, abstractmethod
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable
@@ -522,9 +521,7 @@ class SidebarGroup[RowT: "ListedRow"](MemberGroupLine, MemberRows[str], TargetRo
         """Mount the rows reconciliation left, a step's worth after each frame."""
         while self._rows_pending and self.accepts_members() and self.members_visible:
             self._rows_pending = False
-            refreshed = asyncio.Event()
-            self.call_after_refresh(refreshed.set)
-            await refreshed.wait()
+            await self.wait_for_refresh()
             if not self.accepts_members() or not self.members_visible:
                 return
             # No model change: only the rows created now are painted.

@@ -198,9 +198,7 @@ This shows the files in your project directory.
         # Reader restoration must follow that owned operation, not race its reset.
         await self.wait_path_ready()
         # Mount completion precedes the first native viewport layout.
-        laid_out = asyncio.Event()
-        self.call_after_refresh(laid_out.set)
-        await laid_out.wait()
+        await self.wait_for_refresh()
 
     async def apply_intent(self, intent) -> None:
         await self._add_to_load_queue(self.root)
