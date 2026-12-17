@@ -43,7 +43,7 @@ from toad.qt.keymap_screen import QtKeymapScreen
 from toad.qt.page import Page, QtNonTranscriptWidget
 from toad.qt.metrics import UiGap, scaled_px
 from toad.no_worker import UnitFuture, UnitTask
-from toad.qt.presented_window import PresentedWindow, QtDismissibleWindow
+from toad.qt.presented_window import PresentedWindow
 from toad.qt.settings_forms import QtSettingsProperties
 from toad.qt.sidebar_panels import (
     ChannelActivitySidebar,
@@ -432,7 +432,7 @@ class QtMessageSearchDialog(PresentedWindow, MessageSearchView):
         self.status_label.setText(message)
 
 
-class QtGlobalSettingsWindow(QtDismissibleWindow, metaclass=PyQtWidgetMeta):
+class QtGlobalSettingsWindow(PresentedWindow, metaclass=PyQtWidgetMeta):
     """App-level Global Settings dialog bound to ``GlobalSettingsScope()``."""
 
     dismiss_control = QDialog.accept

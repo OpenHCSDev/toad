@@ -143,11 +143,12 @@ class FloatingWindow(QtWindowPresentation, BesideApp):
         window.setGeometry(placed)
 
 
-class PresentedWindow(QDialog):
+class PresentedWindow(QDialog, DismissibleContract):
     """A dialog window opened over the app window. Its `setVisible` presents the window each
     time it is shown, and its header's ← and Android's back key close it as the dialog's own
     Close does."""
 
+    dismiss_control = QDialog.reject
     _page_header: QWidget | None = None
     _presentation: type[QtWindowPresentation] | None = None
     _presentation_host: QWidget | None = None
@@ -344,10 +345,6 @@ class PresentedWindow(QDialog):
             self.close()
             return
         super().keyPressEvent(event)
-
-
-class QtDismissibleWindow(PresentedWindow, DismissibleContract):
-    """Composes DismissibleContract, PresentedWindow."""
 
 
 class QtObservedDialog(PresentedWindow, QtCoreObserver, metaclass=PyQtWidgetMeta):

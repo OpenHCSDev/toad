@@ -303,11 +303,6 @@ class TuiSurfaceRows(SurfaceReaderScope[TuiSurfaceObject], MroProjection[TuiSurf
         return any(reader.scroll_rows(delta) for reader in self.readers.get(block, ()))
 
 
-class TranscriptLaidOutRow(ABC):
-    """Contract base for a laid-out transcript history row."""
-
-    __slots__ = ()
-    slot: int
 
 
 @dataclass(frozen=True)
@@ -351,7 +346,7 @@ class RowChange(Fold):
 
 @dataclass(frozen=True)
 class RepaintRows(Accumulates, RowChange):
-    rows: tuple[tuple[TranscriptLaidOutRow, BlockLines], ...] = ()
+    rows: tuple[tuple[LaidOutRow, BlockLines], ...] = ()
 
     def including(self, repaint: RepaintRows) -> RepaintRows:
         return RepaintRows(self.rows + repaint.rows)
@@ -673,7 +668,7 @@ async def settled[Value](value: Value) -> Value:
 
 
 @dataclass(frozen=True, eq=False)
-class LaidOutRow(LaidOut, TranscriptLaidOutRow):
+class LaidOutRow(LaidOut):
     """One fragment's measured rows; the page's layout holds them, this reads them."""
 
     page: TranscriptPageView

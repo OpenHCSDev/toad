@@ -37,7 +37,7 @@ from toad.client.model_selection import (
 )
 from toad.qt.metrics import UiGap
 from toad.qt.tap_flash import QtPushButton
-from toad.qt.presented_window import QtDismissibleSubmitWidget, QtDismissibleWindow
+from toad.qt.presented_window import PresentedWindow, QtDismissibleSubmitWidget
 from toad.qt.qt_types import vbox, wrapped_label
 from toad.no_worker import UnitTask
 from toad.qt.thread_view import DeferredModelPicker
@@ -248,10 +248,8 @@ class QtThreadModelSelection(ThreadModelSelection, QtModelSelection):
     def choose_pick(self, pick: ThreadModelPick) -> None:
         self._on_picked(pick)
 
-class QtModelChoiceDialog(QtDismissibleWindow, metaclass=PyQtWidgetMeta):
+class QtModelChoiceDialog(PresentedWindow, metaclass=PyQtWidgetMeta):
     """Modal `PresentedWindow` hosting a `QtModelSelection` without a nested event loop."""
-
-    dismiss_control = QDialog.reject
 
     def __init__(
         self,

@@ -20,7 +20,6 @@ from pyqt_reactive.theming import ColorScheme
 from pyqt_reactive.widgets.shared import ZMQServerBrowserWidgetABC
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDialog,
     QHeaderView,
     QTreeWidgetItem,
     QWidget,
@@ -28,7 +27,7 @@ from PySide6.QtWidgets import (
 from zmqruntime import TransportMode
 
 from toad.qt.lines import QtLineRenderer
-from toad.qt.presented_window import QtDismissibleWindow
+from toad.qt.presented_window import PresentedWindow
 
 
 class CommsServerBrowserWidget(ZMQServerBrowserWidgetABC):
@@ -144,10 +143,8 @@ class CommsServerBrowserWidget(ZMQServerBrowserWidgetABC):
         return None
 
 
-class QtCommsServerWindow(QtDismissibleWindow):
+class QtCommsServerWindow(PresentedWindow):
     """Modal window hosting ``CommsServerBrowserWidget`` inside ``QtToadApp``."""
-
-    dismiss_control = QDialog.reject
 
     def __init__(
         self,

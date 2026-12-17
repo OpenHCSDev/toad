@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 )
 
 from toad.client.input_attention import InputAttention
-from toad.client.line_blocks import FailureRole
+from toad.client.line_blocks import FailureRole, MutedRole
 from toad.client.interactive_dialog import (
     ConfirmDialogField,
     DialogField,
@@ -166,7 +166,7 @@ class QtInteractiveDialog(
             layout.addWidget(heading)
         if field.description:
             desc = wrapped_label(field.description, section)
-            desc.setEnabled(False)
+            self.app.renderer.bind_role_color(desc, MutedRole)
             layout.addWidget(desc)
         control = next(self.handlers_for(field))(field, section, quick)
         layout.addWidget(control)

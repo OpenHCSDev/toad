@@ -38,7 +38,7 @@ from toad.client.settings_panel import (
 )
 from toad.core.events import ConfigurationChanged
 from toad.qt.sidebar_panel import QtSidebarSearch
-from toad.qt.metrics import delete_layout_widgets
+from toad.qt.metrics import UiGap, delete_layout_widgets
 from toad.qt.placement import DeferredQtPanel
 from toad.qt.scrolled_page import QtScrolledPage
 from toad.qt.sidebar_panel import QtSidebarPanelFrame
@@ -169,7 +169,7 @@ class QtSettingsProperties(QtShownOnce, SettingsPanel, QtScrolledPage, metaclass
         self._sections: list[tuple[QtSidebarPanelFrame, SettingsSection, QVBoxLayout, list, list[ParameterFormManager], list[tuple[GroupBoxWithHelp, object, ParameterFormManager]]]] = []
         self._unbuilt: list[tuple[QtSidebarPanelFrame, SettingsSection, QVBoxLayout, list, list[ParameterFormManager], list[tuple[GroupBoxWithHelp, object, ParameterFormManager]]]] = []
 
-        self.column.setSpacing(6)
+        self.column.setSpacing(UiGap.loose)
         self.scope_header = QLabel(self.widget())
         self.scope_header.setObjectName("toad-settings-scope-header")
         self.scope_header.setWordWrap(True)
@@ -182,7 +182,7 @@ class QtSettingsProperties(QtShownOnce, SettingsPanel, QtScrolledPage, metaclass
         self.column.addWidget(self.search)
         self.sections_layout = QVBoxLayout()
         self.sections_layout.setContentsMargins(0, 0, 0, 0)
-        self.sections_layout.setSpacing(6)
+        self.sections_layout.setSpacing(UiGap.loose)
         self.sections_layout.addStretch(1)
         self.column.addLayout(self.sections_layout, 1)
         self._page_ready = False
