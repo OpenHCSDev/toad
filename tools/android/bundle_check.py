@@ -237,7 +237,7 @@ with tempfile.TemporaryDirectory() as recipes:
           "from toad.client.application_actions import ApplicationAction; "
           "blank = [action.__name__ for action in ApplicationAction.declarations() if not action.summary()]; "
           "blank and sys.exit(f'error: application actions with an empty summary at -O{sys.flags.optimize}: {blank}'); "
-          "from agent_comms.execution.harness_session import HarnessSession; "
+          "from agent_comms.execution.agent_backend import HarnessSession; "
           "'claude_bridge' in HarnessSession.__registry__ or sys.exit('error: HarnessSession discovery missed claude_bridge'); "
           "from agent_comms.cli_verbs.thread import ThreadCliCommand; "
           "from agent_comms.coordination.tables.assignments import WakeAssignment; "
