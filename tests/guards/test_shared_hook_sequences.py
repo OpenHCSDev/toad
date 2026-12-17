@@ -1145,6 +1145,19 @@ def test_model_selection_and_catalog_field_share_one_core_across_frontends(tmp_p
         def editor_value(self, value):
             return value
 
+        def catalog_instances(self):
+            from agent_comms.installer.model_listing import CatalogModel, CliModels, ListedModels
+            return (
+                CliModels(
+                    name="Pi",
+                    listing=ListedModels(tuple(
+                        CatalogModel(opt.name, opt.value, opt.description) for opt in self.options
+                    )),
+                    login=(),
+                    backend="pi_native",
+                ),
+            )
+
     param = FakeParam(
         options=(
             CatalogChoice(name="Claude Opus 4.6", value="anthropic/claude-opus-4-6", description="Deep reasoning"),
@@ -1170,26 +1183,26 @@ def test_model_selection_and_catalog_field_share_one_core_across_frontends(tmp_p
     assert editor.text() == "Gemini 2.5 Pro"
     editor.setParent(host)
 
-    dialog = QtModelChoiceDialog.for_catalog_field(editor, host)
+    dialog = QtModelChoiceDialog(editor.catalog_model_state(), "", host)
     dialog.open_picker()
     app.processEvents()
-    # Current model is ranked first before recents arrive.
-    assert dialog.selection.option_list.count() == 3
-    assert dialog.selection.option_list.item(0).data(QtModelSelection.MODEL_ID_ROLE) == "google/gemini-2.5-pro"
+    # Row 0 is the backend group heading; current model is ranked first below it before recents arrive.
+    assert dialog.selection.option_list.count() == 4
+    assert dialog.selection.option_list.item(1).data(QtModelSelection.MODEL_ID_ROLE) == "google/gemini-2.5-pro"
 
     # Recents override ordering via shared ModelSelectionCore.apply_recents.
     assert dialog.selection.apply_recents(dialog.selection._open_generation, "", ["openai/gpt-5"])
-    assert dialog.selection.option_list.item(0).data(QtModelSelection.MODEL_ID_ROLE) == "openai/gpt-5"
-    assert "recent" in dialog.selection.option_list.item(0).text()
+    assert dialog.selection.option_list.item(1).data(QtModelSelection.MODEL_ID_ROLE) == "openai/gpt-5"
+    assert "recent" in dialog.selection.option_list.item(1).text()
 
     # Subsequence search filters via shared ModelSelectionCore.rank_models and submits selection.
     dialog.selection.search_input.setText("opus")
-    assert dialog.selection.option_list.count() == 1
-    assert dialog.selection.option_list.item(0).data(QtModelSelection.MODEL_ID_ROLE) == "anthropic/claude-opus-4-6"
+    assert dialog.selection.option_list.count() == 2
+    assert dialog.selection.option_list.item(1).data(QtModelSelection.MODEL_ID_ROLE) == "anthropic/claude-opus-4-6"
     dialog.selection.submit()
-    assert dialog.chosen == "anthropic/claude-opus-4-6"
+    assert dialog.picked is not None and dialog.picked.value == "anthropic/claude-opus-4-6"
 
-    editor.apply_catalog_choice(dialog.chosen)
+    editor.apply_catalog_pick(dialog.picked)
     editor.paint()
     assert state.get_resolved_value("model") == "anthropic/claude-opus-4-6"
     assert editor.text() == "Claude Opus 4.6"

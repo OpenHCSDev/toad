@@ -8,16 +8,13 @@ from agent_comms.cli_verbs.target_fields import TargetField
 from agent_comms.execution.config_options import ModelConfigOption
 from agent_comms.transport.request import CoreAccess
 from toad.native_style import AutoVertical, FillVerticalScroll
-from toad.client.model_picker_core import (
-    CatalogChoiceSelection,
-    CatalogModelField,
-)
 from toad.screens.keymap import ThreeRowMaxHeight
 
 from formbridge.key_declarations import TextEntryMode
 from toad.client.command_draft import CommandFormCore, CommandText
 from toad.client.host import CommandOrigin
 from toad.client.model_selection import (
+    CatalogModelField,
     ThreadModelChoiceView,
     ThreadModelPick,
     ThreadModelSelection,
@@ -107,9 +104,11 @@ class CatalogField(CatalogModelField, ValueEditor, Button, shows=(ModelConfigOpt
 
     @work(exclusive=True)
     async def choose(self):
-        value = await self.app.push_screen_wait(CatalogChoiceDialog(self))
-        if value is not None and self.is_attached:
-            self.apply_catalog_choice(value)
+        dialog = ThreadModelChoiceDialog(self.catalog_model_state(), "")
+        dialog.picker.picking = self
+        picked = await self.app.push_screen_wait(dialog)
+        if picked is not None and self.is_attached:
+            self.apply_catalog_pick(picked)
 
 
 class ModalModelSelection(ModelSelection):
@@ -124,30 +123,6 @@ class ModalModelSelection(ModelSelection):
 
     def dismiss_control(self) -> None:
         self.screen.dismiss(None)
-
-
-class CatalogFieldSelection(CatalogChoiceSelection, ModalModelSelection):
-    def __init__(self, editor: CatalogField):
-        self.editor = editor
-        super().__init__()
-
-    def select_model(self, model_id: str):
-        self.screen.dismiss(model_id)
-
-    @work(exclusive=True)
-    async def connect_provider(self):
-        await self.connect_catalog_provider()
-        if self.is_attached:
-            self.search_input.focus()
-
-
-class CatalogChoiceDialog(ShadedScreen, ModalScreen[str]):
-    def __init__(self, editor: CatalogField):
-        super().__init__()
-        self.editor = editor
-
-    def compose(self):
-        yield CatalogFieldSelection(self.editor)
 
 
 class ThreadModelPicker(ThreadModelSelection, ModalModelSelection):
@@ -299,11 +274,19 @@ class CommandForm(TextualProviderLoginPresentation, CommandFormCore, Confirms, D
         self.form = InlineFormView.whole(self.state)
         await self.recompose()
 
+    def _finished_own_preparation(self, event: Worker.StateChanged) -> bool:
+        worker = event.worker
+        return (
+            worker.node is self
+            and worker.group == CommandPreparation.group
+            and worker.is_finished
+            and not worker.is_cancelled
+            and self.draft_alive()
+        )
+
     @on(Worker.StateChanged)
     async def preparation_changed(self, event: Worker.StateChanged) -> None:
-        if (event.worker.node is self and event.worker.group == CommandPreparation.group
-                and event.worker.is_finished and not event.worker.is_cancelled
-                and self.draft_alive()):
+        if self._finished_own_preparation(event):
             try:
                 await event.worker.wait()
             except WorkerFailed as error:

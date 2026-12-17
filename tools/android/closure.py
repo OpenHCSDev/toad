@@ -31,7 +31,6 @@ from toad.core.events import ToolCallWireBackend  # noqa: E402
 from toad.qt.composer import DeferredFilePickers  # noqa: E402
 from toad.qt.conversation import DeferredQtSurface  # noqa: E402
 from toad.qt.placement import DeferredQtPanel, DeferredSidebarPanel  # noqa: E402
-from toad.qt.thread_view import DeferredModelPicker  # noqa: E402
 from toad.tool_output import ExternalToolContentDecoder  # noqa: E402
 
 DeferredQtPanel.acquire_declarations()
@@ -45,7 +44,6 @@ for _panel in (
 ):
     DeferredSidebarPanel.member_named(_panel)
 DeferredQtSurface.acquire_declarations()
-DeferredModelPicker.acquire_declarations()
 DeferredFilePickers.acquire_declarations()
 DeferredObservationHandler.acquire_declarations()
 ServiceResult.acquire_declarations()

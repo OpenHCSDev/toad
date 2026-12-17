@@ -18,7 +18,9 @@ from agent_comms.cli_support.cli_failures import CLI_FAILURES
 from agent_comms.cli_verbs.cli_command import TargetAction, TargetField
 from agent_comms.cli_verbs.target_fields import ChoiceTargetField
 from agent_comms.nominal.field_codec import compile_decoder
+from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
 from agent_comms.transport.request import CoreAccess
+from agent_comms.transport.tools.settings_tools import CommsSetAgentSettingsTool
 from agent_comms.transport.tools.sidebar import CommsPrepareTargetActionTool
 from formbridge.forms.declared_fields import DeclaredField, DeclaredMetadata, Multiline
 from formbridge.forms.form_following import FollowingForm
@@ -163,12 +165,28 @@ class CommandFormCore(FinishesForm, ProviderLoginPresentation):
         if self.provider_host is not self._provider_host:
             raise CommandRefused("The provider form's Core connection changed")
 
-    async def connect_provider(self) -> None:
+    async def connect_provider(
+        self,
+        *,
+        provider: str = "",
+        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
+        action: str = "login",
+        account_setting_path: str = "",
+    ) -> None:
         """Use the connection's login host, then refresh choices without author edits."""
         if not self.draft_alive():
             raise CommandRefused("The provider form closed")
         self.check_provider_host()
-        operation = asyncio.create_task(self._provider_host.connect_provider(self))
+        if action == "use":
+            if account_setting_path:
+                command = CommsSetAgentSettingsTool(scope="", values={account_setting_path: str(account)})
+                await self.draft_run_thread(lambda: self.core.call(command))
+                if self.draft_alive():
+                    await self.refresh_catalogs(self.arguments())
+            return
+        operation = asyncio.create_task(
+            self._provider_host.connect_provider(self, provider=provider, account=account, action=action)
+        )
         self._provider_task = operation
         try:
             code = await operation

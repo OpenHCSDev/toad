@@ -37,7 +37,6 @@ from toad.client.command_draft import CommandApply, CommandFormCore
 from toad.client.host import CommandOrigin, CommsHost
 from toad.qt.metrics import UiGap
 from toad.qt.qt_types import vbox
-from toad.qt.thread_view import DeferredModelPicker
 from toad.qt.presented_window import PresentedWindow, QtDismissibleSubmitWidget
 from toad.no_worker import UnitFuture
 from toad.qt.scrolled_page import QtScrolledPage
@@ -60,7 +59,6 @@ class QtCommandForm(
     def __init__(self, host: CommsHost, definition: TargetAction, target: str,
                  fields: tuple[TargetField, ...], core: CoreAccess, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        DeferredModelPicker.acquire_declarations()
         self.setWindowFlags(Qt.WindowType.Widget)
         self.host = host
         self.init_draft(definition, target, fields, core)

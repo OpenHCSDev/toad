@@ -5,7 +5,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from toad.client.command_draft import PreparedChoices
 from toad.client.db import DB
 
 
@@ -248,13 +247,16 @@ class ModelSelectionCore(ModelChoiceNames):
     async def recent_choices(self, scope: str) -> list[str]:
         return await DB().recent_models(scope)
 
-    def apply_recents(self, generation: int, scope: str, recent: list[str]) -> bool:
-        """Apply loaded recent model IDs if the picker is still on the same open generation."""
-        if (
+    def _recents_still_current(self, generation: int, scope: str) -> bool:
+        return (
             self.selection_active
             and generation == self._open_generation
             and scope == self.history_scope
-        ):
+        )
+
+    def apply_recents(self, generation: int, scope: str, recent: list[str]) -> bool:
+        """Apply loaded recent model IDs if the picker is still on the same open generation."""
+        if self._recents_still_current(generation, scope):
             self.recent_ids = recent
             self.filter_models(self.refilter)
             return True
@@ -299,55 +301,4 @@ class ModelSelectionCore(ModelChoiceNames):
         else:
             summary = self.empty_summary()
         return ranked, summary
-
-
-class CatalogModelField:
-    """Shared binding between a `ModelConfigOption` form field and its model picker."""
-
-    empty_catalog_label: str = "Choose / connect a provider…"
-
-    @property
-    def command_draft(self):
-        return self.field.metadata(PreparedChoices).owner
-
-    def catalog_parameter(self):
-        return self.field.metadata(PreparedChoices).parameter
-
-    def catalog_choices(self) -> tuple[ModelChoice, ...]:
-        return tuple(
-            choice for choice in self.catalog_parameter().options
-            if choice.value is not None
-        )
-
-    def catalog_current(self) -> str:
-        return self.catalog_parameter().choice_value(self.field.value)
-
-    def catalog_label(self) -> str:
-        current = self.catalog_current()
-        return next(
-            (choice.name for choice in self.catalog_parameter().options if choice.value == current),
-            self.empty_catalog_label,
-        )
-
-    def apply_catalog_choice(self, value: str) -> None:
-        self.send(self.catalog_parameter().editor_value(value))
-
-
-class CatalogChoiceSelection(ModelSelectionCore):
-    """A model selection bound to a `CatalogModelField` editor."""
-
-    editor: CatalogModelField
-
-    async def connect_catalog_provider(self) -> None:
-        await self.editor.command_draft.connect_provider()
-        if self.selection_active:
-            self.filter_models(KeepsHighlight())
-
-    @property
-    def choices(self) -> tuple[ModelChoice, ...]:
-        return self.editor.catalog_choices()
-
-    @property
-    def current(self) -> str:
-        return self.editor.catalog_current()
 
