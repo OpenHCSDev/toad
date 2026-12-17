@@ -314,7 +314,7 @@ class FocusPreviousAction(FocusAction):
 
 
 
-class DismissibleControl(DismissibleContract, DeclaredWidgetActions):
+class DismissibleControl(DismissibleContract, DeclaredWidgetActions, actions=(DismissAction,)):
     """Textual control inheriting the dismiss contract and Textual's Escape binding."""
 
 

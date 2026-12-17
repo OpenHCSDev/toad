@@ -308,28 +308,6 @@ def channel_target(name: str) -> NavigationTarget:
     return ChannelTarget(name)
 
 
-class ThreadViewNavigation:
-    """A view showing one thread navigates as that thread: its target is the thread, and
-    what it opens attaches to the view's own tab, in its project, acting as the thread.
-    Textual's `MainScreen` and Qt's `QtThreadView` both inherit this, so a thread's
-    configuration actions (model, thinking level, service tier) reach both."""
-
-    @property
-    @abstractmethod
-    def navigation_mode(self) -> str:
-        """The tab this view is."""
-
-    @property
-    def navigation_target(self):
-        return self.thread_identity.navigation_target(ThreadTarget, NoTarget)
-
-    @property
-    def navigation_context(self) -> NavigationContext:
-        return NavigationContext(self.app, self.navigation_mode, self.project_path,
-                                 self.thread_identity.thread_name(),
-                                 settings_context=self.navigation_target.settings_context(self))
-
-
 class ConversationViewNavigation:
     """A conversation tab (a channel's history) navigates as its conversation: its target is
     the conversation's history destination, and what it opens attaches to home (no session

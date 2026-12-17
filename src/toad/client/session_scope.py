@@ -18,9 +18,10 @@ from metaclass_registry import AbstractHooksMeta
 
 from toad.client.bus_identity import WireScoped
 from toad.client.host import CommsHost
+from toad.launch_binding import AgentBinding
 from toad.agent_binding import AgentConnection, NoAgentConnection
 from toad.client.category_selection import CategorySelection, NoCategorySelection
-from toad.navigation_target import NavigationTarget, NoTarget
+from toad.navigation_target import NavigationTarget, NoTarget, ThreadTarget
 from toad.project_path_owner import CheckoutRoot
 from toad.thread_identity import NoThreadIdentity, SessionIdentity, ThreadIdentity
 from toad.transcript_scope import NoTranscript, TranscriptScope
@@ -37,7 +38,7 @@ class SessionOrigin(metaclass=AbstractHooksMeta):
     def transcript_scope(self) -> TranscriptScope: ...
 
     @abstractmethod
-    def require(self) -> HomeSessionOrigin: ...
+    def require(self) -> ProjectOrigin: ...
 
 
 class NoSessionOrigin(SessionOrigin):
@@ -89,8 +90,7 @@ class SessionScope(WireScoped):
 
     @property
     def origin(self) -> SessionOrigin:
-        """The session this view belongs to. A view of a conversation, a mailbox or an agent
-        tab belongs to none, and says so by its mode; a session's own view is its origin."""
+        """Views without a session cannot serve as the source of a thread opening."""
         return NoSessionOrigin(self.mode)
 
     def view_project(self) -> Checkout | None:
@@ -188,9 +188,57 @@ class SessionScope(WireScoped):
         keeps nothing beside the rows it shows has nothing to let go of."""
 
 
+class ProjectOrigin(SessionOrigin, SessionScope):
+    """Home and thread views can open a thread from their own project and identity."""
+
+    project_path: Checkout
+    is_attached: bool
+
+    @property
+    def origin(self) -> SessionOrigin:
+        return self
+
+    def view_project(self) -> Checkout:
+        return self.project_path
+
+    def transcript_scope(self) -> TranscriptScope:
+        return self.thread_identity.transcript_scope()
+
+    def require(self) -> ProjectOrigin:
+        return self
+
+    def agent_for_opening(self, default: AgentBinding) -> AgentBinding:
+        """A project origin with no launch of its own opens views with the app's binding."""
+        return default
+
+    def opening_standing(self, selected_mode: str) -> str:
+        """A tab switch invalidates an opening requested from a thread view."""
+        return selected_mode
 
 
-class HomeSessionOrigin(NavigationOwner, SessionOrigin, SessionScope, CheckoutRoot):
+class ThreadViewNavigation(ProjectOrigin):
+    """A view showing one thread navigates as that thread: its target is the thread, and
+    what it opens attaches to the view's own tab, in its project, acting as the thread.
+    Textual's `MainScreen` and Qt's `QtThreadView` both inherit this, so a thread's
+    configuration actions (model, thinking level, service tier) reach both."""
+
+    @property
+    @abstractmethod
+    def navigation_mode(self) -> str:
+        """The tab this view is."""
+
+    @property
+    def navigation_target(self):
+        return self.thread_identity.navigation_target(ThreadTarget, NoTarget)
+
+    @property
+    def navigation_context(self) -> NavigationContext:
+        return NavigationContext(self.app, self.navigation_mode, self.project_path,
+                                 self.thread_identity.thread_name(),
+                                 settings_context=self.navigation_target.settings_context(self))
+
+
+class HomeSessionOrigin(NavigationOwner, ProjectOrigin, CheckoutRoot):
     """Home, the welcome: every row and link opens from here whichever tab is shown
     (`TargetOpen`), so another tab being selected meanwhile, as a second tap's opening is,
     leaves its openings current. Textual's `WelcomeScreen` and Qt's `QtWelcomeOrigin`.
@@ -232,23 +280,6 @@ class HomeSessionOrigin(NavigationOwner, SessionOrigin, SessionScope, CheckoutRo
         identity on the GUI thread instead)."""
         await self.prepare_history_origin()
         await super().open_sidebar_target(target)
-
-    @property
-    def origin(self) -> SessionOrigin:
-        return self
-
-    def view_project(self) -> Checkout:
-        return self.project_path
-
-    def transcript_scope(self) -> TranscriptScope:
-        return self.thread_identity.transcript_scope()
-
-    def require(self) -> HomeSessionOrigin:
-        return self
-
-    def agent_for_opening[Binding](self, default: Binding) -> Binding:
-        """A project origin with no launch of its own opens views with the app's binding."""
-        return default
 
 
 class NoConversationView(SessionScope):

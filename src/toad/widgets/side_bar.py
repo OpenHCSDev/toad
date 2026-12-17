@@ -11,6 +11,7 @@ from textual.geometry import Size
 from toad.client.sidebar_lines import RowTree
 from toad.native_style import (
     AutoHorizontalGroup,
+    AutoVertical,
     BoldStatic,
     FillVerticalScroll,
     FullWidth,
@@ -190,6 +191,10 @@ class SidebarViewport(PreservesSidebarReader, SidebarPanelColumn["SideBar.Panel"
 
 class ActionProperties(ActionPropertiesPanel, AutoHeight, CommandForm, SidebarPanelWidget):
     """The original backend operation form, using its original target writer."""
+
+    # The enclosing sidebar page owns scrolling. Stack both fields and actions in its flow.
+    scroll_type = AutoVertical
+    buttons_type = AutoVertical
 
     def __init__(self, context, definition, fields):
         self.context = context
@@ -1387,7 +1392,7 @@ class PanelMenu(CoreEventReceiver, PanelMenuModel[SideBar.Panel, PanelPage], Fil
 
     async def load_configuration(self):
         try:
-            entries = await self.scope.configuration_action_declarations()
+            entries = await self.app.preparation.run_thread(self.scope.configuration_actions)
         except CLI_FAILURES as error:
             self.app.show_error(error, "Object settings")
             return

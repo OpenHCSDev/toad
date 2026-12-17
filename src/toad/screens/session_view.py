@@ -194,10 +194,6 @@ class ManagedSessionScreen[SidebarT: ThreadSidebar](
 
     layer_order = ("sidebar", "screen", "base")
 
-    async def configuration_action_declarations(self):
-        """Read this viewed subject on its application's preparation worker."""
-        return await self.app.preparation.run_thread(self.configuration_actions)
-
     @property
     def paint_background(self) -> Color:
         return self.app.color_system.color(BackgroundColour.name)
