@@ -84,6 +84,30 @@ def save_warning(text: str, prefix: str) -> Path:
     return _save_report(text, prefix, get_warnings())
 
 
+MAX_SAVED_REPORTS = 200
+
+
+def _prune_reports(directory: Path, limit: int = MAX_SAVED_REPORTS) -> None:
+    """Keep only the newest *limit* report files so saved log directories stay bounded."""
+    entries: list[tuple[float, Path]] = []
+    with os.scandir(directory) as scan:
+        for entry in scan:
+            if not entry.is_file(follow_symlinks=False):
+                continue
+            try:
+                entries.append((entry.stat().st_mtime, Path(entry.path)))
+            except FileNotFoundError:
+                continue
+    if len(entries) <= limit:
+        return
+    entries.sort(key=lambda item: item[0], reverse=True)
+    for _, stale in entries[limit:]:
+        try:
+            stale.unlink()
+        except FileNotFoundError:
+            continue
+
+
 def _save_report(error: BaseException | str, prefix: str, directory: Path) -> Path:
     """An exception's traceback and chained causes, or text with the stack that reported it."""
     if isinstance(error, BaseException):
@@ -94,6 +118,7 @@ def _save_report(error: BaseException | str, prefix: str, directory: Path) -> Pa
     descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
         stream.writelines(report)
+    _prune_reports(directory)
     return path
 
 
