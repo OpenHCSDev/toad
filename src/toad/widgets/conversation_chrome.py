@@ -100,7 +100,7 @@ class Contents(HistoryNotifications, LineTarget, containers.VerticalGroup, can_f
     def can_draw_on_screen(self):
         return self.is_attached and self.is_on_screen
 
-    def notification_targets(self) -> tuple[SourceNotifications, ...]:
+    def visible_histories(self) -> tuple[SourceNotifications, ...]:
         return tuple(
             history
             for history in self.screen._compositor.visible_widgets

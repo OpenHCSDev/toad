@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from functools import cached_property
 from typing import TYPE_CHECKING, Callable, ClassVar, cast
 
-from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.messaging.read_basis import DisplayCut, NoDisplaySelection
 from agent_comms.ui_model.message_category import (
     AgentActivityBoundary,
     MessageCategory,
@@ -26,7 +24,6 @@ from textual.widget import Widget
 
 from toad.block_content import BlockContent, BlockInteraction
 from toad.client.history_preparation import NewerEnd, OlderEnd, PageEnd
-from toad.client.notification_status import MessageQueueEntry
 from toad.entry_placement import PostedEntry
 from toad.tone_paint import TonePaint
 from toad.widgets.presentation_window import (
@@ -354,17 +351,6 @@ class ConversationEntry(TonePaint, PostedEntry, AtomicBlock):
         return OtherCategory.observe(boundary)
 
     def notification_targets(self):
-        return ()
-
-    def notification_identity_for(self, references: frozenset[MessageReference]) -> DisplayCut:
-        """Live entries have no captured BUS display cut; source rows override with theirs."""
-        return NoDisplaySelection()
-
-    async def reload_notification_source(self) -> None:
-        """Live entries read no page, so no display cut of theirs can go stale."""
-
-    def queue_entries(self) -> Iterable[MessageQueueEntry]:
-        """Live entries supply no captured BUS delivery rows; source rows override with theirs."""
         return ()
 
     @property

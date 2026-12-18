@@ -409,7 +409,7 @@ class ThreadCommsSidebar(
         for group in self.groups.values():
             group.display = False
 
-    def accepts_observation(self) -> bool:
+    def shows_model(self) -> bool:
         identity = self.source_identity
         return self.panel_visible and self.model_state.serves(identity.root_path)
 

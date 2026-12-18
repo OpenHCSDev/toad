@@ -83,9 +83,9 @@ class MessageNotifications(FlushPanel, TransparentBackground, MutedText, Collaps
         if event.collapsible is self:
             _ = self.details
 
-    def show(self, status: NotificationStatus) -> None:
+    def show(self, status: NotificationStatus) -> bool:
         if status == self.status:
-            return
+            return False
         self.status = status
         title = Content(status.title)
         if not title.is_same(Content.from_text(self.title)):
@@ -93,6 +93,7 @@ class MessageNotifications(FlushPanel, TransparentBackground, MutedText, Collaps
         if not self.collapsed:
             _ = self.details
         self._title.update_node_styles()
+        return True
 
 
 class VisibleReadMarking(ReadMarking, ToadNode):

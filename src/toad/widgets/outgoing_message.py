@@ -6,6 +6,7 @@ from textual.app import ComposeResult
 from textual.containers import VerticalGroup
 
 from toad.block_navigation import CategorizedBlock, SeparatedBlock
+from toad.client.history_notifications import NotificationTarget
 from toad.client.notification_status import (
     CheckedNotifications,
     MessageQueueEntry,
@@ -24,6 +25,7 @@ from toad.menus import message_menu
 
 
 class OutgoingMessage(
+    NotificationTarget,
     OpensLinks,
     CommitParticipant,
     SeparatedBlock,
@@ -35,6 +37,7 @@ class OutgoingMessage(
     def sticky_header(self, row: int) -> tuple[Divider, ...]:
         """The headers to pin over the window's top row, which is `row` of this message."""
         return self.headed_body.pinned(row)
+
     def __init__(self, publication: PublishedSentMessage, *, row: MessageRow, binding, request, show_header: bool = True):
         super().__init__()
         self.publication = publication
@@ -64,10 +67,12 @@ class OutgoingMessage(
     def notification_references(self):
         return (self.message_reference,)
 
-    async def show_notifications(self, results):
+    async def show_notifications(self, results) -> bool:
+        changed = False
         for status in CheckedNotifications.for_references(self.notification_references, results):
             if self.is_attached:
-                self.query_one(MessageNotifications).show(status)
+                changed |= self.query_one(MessageNotifications).show(status)
+        return changed
 
     async def show_notification_status(self, status: NotificationStatus):
         """A failed read; an answer already shown stays until a new answer replaces it."""
@@ -83,9 +88,6 @@ class OutgoingMessage(
         yield self.response
         if self.headed_body.headers:
             yield MessageNotifications()
-
-
-    message_row: MessageRow
 
     def get_block_menu(self) -> tuple[MenuCommand, ...]:
         return message_menu(self.message_row)
