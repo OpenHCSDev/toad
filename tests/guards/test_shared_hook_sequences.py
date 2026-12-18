@@ -1105,6 +1105,7 @@ def test_conversation_comms_handlers_are_shared_across_frontends_and_filter_publ
 def test_model_selection_and_catalog_field_share_one_core_across_frontends(tmp_path):
     import os
     from dataclasses import dataclass, field as dc_field, make_dataclass
+    from types import SimpleNamespace
     from typing import Annotated
 
     from agent_comms.messaging.display_references import ProjectReferences
@@ -1145,9 +1146,11 @@ def test_model_selection_and_catalog_field_share_one_core_across_frontends(tmp_p
         def editor_value(self, value):
             return value
 
-        def catalog_instances(self):
+        @property
+        def offer(self):
+            from agent_comms.execution.config_option import CatalogOffer
             from agent_comms.installer.model_listing import CatalogModel, CliModels, ListedModels
-            return (
+            return CatalogOffer(groups=(
                 CliModels(
                     name="Pi",
                     listing=ListedModels(tuple(
@@ -1156,7 +1159,7 @@ def test_model_selection_and_catalog_field_share_one_core_across_frontends(tmp_p
                     login=(),
                     backend="pi_native",
                 ),
-            )
+            ))
 
     param = FakeParam(
         options=(
@@ -1165,9 +1168,11 @@ def test_model_selection_and_catalog_field_share_one_core_across_frontends(tmp_p
             CatalogChoice(name="GPT-5", value="openai/gpt-5", description="General purpose"),
         )
     )
+    draft = SimpleNamespace(choices={})
+    draft.choices["model"] = PreparedChoices(param, draft)
     draft_cls = make_dataclass(
         "Draft",
-        [("model", Annotated[str, PreparedChoices(param)], dc_field(default="google/gemini-2.5-pro"))],
+        [("model", Annotated[str, draft.choices["model"]], dc_field(default="google/gemini-2.5-pro"))],
     )
     state = ObjectState(draft_cls())
     declared = DeclaredField(state, DottedFieldPath("model"))
