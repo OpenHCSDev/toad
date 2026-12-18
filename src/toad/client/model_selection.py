@@ -7,8 +7,8 @@ fencing; it hands each frontend its rows (`PickerRow`), which a `RowPresenter` d
 catalogue for the thread, grouped by the installed CLI that lists each model, its
 configuration marking the current pick, and Core's fork rule badging a pick that would fork.
 A model whose pick carries options (its reasoning level, its service tier) asks for each in
-the same list before the pick is made (`PickStep`). `CatalogModelField` and `CatalogChoiceSelection`
-own the binding between a `ModelConfigOption` form field (`PreparedChoices`) and the picker.
+the same list before the pick is made (`PickStep`). `CatalogModelField` binds a
+`ModelConfigOption` form field (`PreparedChoices`) to the picker.
 Textual's `ModelSelection` / `CatalogField` and Qt's `QtModelSelection` / `QtCatalogField`
 inherit these bases and supply only native widgets.
 """
@@ -87,11 +87,6 @@ class ThreadModelState:
             forking=forking,
             notice=catalog.connection.model_pick_notice(),
         )
-
-    @classmethod
-    def for_catalog(cls, instances: tuple[CliModels, ...], current: str) -> ThreadModelState:
-        """Form-field catalogue (New Thread / Fork): all backends grouped, no fork prompt."""
-        return cls(instances=instances, current=current)
 
     @property
     def pending(self) -> bool:
@@ -201,8 +196,9 @@ class PickingModel(PickStep):
             rows.append(ModelRow(entry))
         rows.extend(HeadingRow(f"{cli.name} · {note}") for cli in state.instances
                     for note in cli.listing.notes())
-        if notice := state.notice:
-            rows.append(HeadingRow(notice))
+        # An empty catalogue already shows the notice in its summary.
+        if state.notice and state.choices:
+            rows.append(HeadingRow(state.notice))
         return rows
 
     def select(self, selection: ThreadModelSelection, value: str) -> None:
@@ -396,7 +392,7 @@ class ThreadModelSelection(ModelSelectionCore):
     model_state: ThreadModelState
     step: PickStep = PickingModel()
     # The thread tab that opened this picker: it reads Core, signs in and applies the pick.
-    picking: ThreadModelPicking
+    picking: ThreadModelPicking | CatalogModelField
 
     @property
     def choice_name(self) -> str:
@@ -561,6 +557,8 @@ class ThreadModelChoiceView:
     Owns the `(model_state, history_scope)` binding that opens a thread's model + options
     picker; each frontend wraps it in its native modal dialog / screen."""
 
+    selection: ThreadModelSelection
+
     def bind_thread_model_choice(
         self, model_state: ThreadModelState, history_scope: str
     ) -> None:
@@ -572,6 +570,21 @@ class CatalogModelField:
     """Shared binding between a `ModelConfigOption` form field and the unified model picker."""
 
     empty_catalog_label: str = "Choose / connect a provider…"
+    _dialog: ThreadModelChoiceView | None = None
+
+    def open_catalog(self, dialog: ThreadModelChoiceView) -> None:
+        dialog.selection.picking = self
+        self._dialog = dialog
+
+    @abstractmethod
+    def set_catalog_label(self, label: str) -> None:
+        """Render the current choice on the native field."""
+
+    def paint(self) -> None:
+        self.set_catalog_label(self.catalog_label())
+        # The picker can open before the form's first preparation completes.
+        if self._dialog is not None:
+            self._dialog.selection.catalogue_changed(self.catalog_model_state())
 
     @property
     def command_draft(self):
@@ -591,17 +604,22 @@ class CatalogModelField:
         )
 
     def catalog_model_state(self) -> ThreadModelState:
-        return ThreadModelState.for_catalog(
-            self.catalog_parameter().catalog_instances(),
-            self.catalog_current(),
+        groups = self.catalog_parameter().offer.groups
+        return ThreadModelState(
+            instances=groups, current=self.catalog_current(),
+            notice="Loading models…" if not groups and self.command_draft.preparing() else "",
         )
 
     def apply_catalog_pick(self, pick: ThreadModelPick) -> None:
         self.send(self.catalog_parameter().editor_value(pick.value))
-        if pick.options:
-            for name, value in pick.option_values(type(self.command_draft.definition)).items():
-                if name in self.command_draft.state.parameters:
-                    self.command_draft.state.update_parameter(name, value)
+        # A draft holds editor values. Match its actual field plans, not the
+        # TargetAction envelope or the fields of a different request.
+        draft = self.command_draft
+        for prepared in draft.choices.values():
+            field = prepared.parameter
+            for option, value in pick.options:
+                if option.applies_to(field.plan):
+                    draft.state.update_parameter(field.name, field.editor_value(value))
 
     def sign_in_from(
         self,

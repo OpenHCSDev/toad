@@ -2633,7 +2633,7 @@ class Conversation(
     def open_model_picker(self, state: ThreadModelState) -> ThreadModelPicker:
         dialog = ThreadModelChoiceDialog(state, self.model_history_scope)
         self.run_worker(partial(self.choose_thread_model, dialog), group="model-pick", exclusive=True)
-        return dialog.picker
+        return dialog.selection
 
     async def choose_thread_model(self, dialog: ThreadModelChoiceDialog) -> None:
         picked = await self.app.push_screen_wait(dialog)

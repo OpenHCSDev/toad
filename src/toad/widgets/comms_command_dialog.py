@@ -92,8 +92,8 @@ class CatalogField(CatalogModelField, ValueEditor, Button, shows=(ModelConfigOpt
     def bind_control(self):
         self.paint()
 
-    def paint(self):
-        self.label = self.catalog_label()
+    def set_catalog_label(self, label: str) -> None:
+        self.label = label
 
     @on(Button.Pressed)
     def on_button_pressed(self, event: Button.Pressed):
@@ -103,8 +103,11 @@ class CatalogField(CatalogModelField, ValueEditor, Button, shows=(ModelConfigOpt
     @work(exclusive=True)
     async def choose(self):
         dialog = ThreadModelChoiceDialog(self.catalog_model_state(), "")
-        dialog.picker.picking = self
-        picked = await self.app.push_screen_wait(dialog)
+        self.open_catalog(dialog)
+        try:
+            picked = await self.app.push_screen_wait(dialog)
+        finally:
+            self._dialog = None
         if picked is not None and self.is_attached:
             self.apply_catalog_pick(picked)
 
@@ -132,13 +135,15 @@ class ThreadModelPicker(ThreadModelSelection, SelectionBounds, ModelSelection):
 class ThreadModelChoiceDialog(
     ThreadModelChoiceView, ShadedScreen, ModalScreen[ThreadModelPick]
 ):
+    selection: ThreadModelPicker
+
     def __init__(self, model_state: ThreadModelState, history_scope: str):
         super().__init__()
         self.bind_thread_model_choice(model_state, history_scope)
-        self.picker = ThreadModelPicker(model_state, history_scope)
+        self.selection = ThreadModelPicker(model_state, history_scope)
 
     def compose(self):
-        yield self.picker
+        yield self.selection
 
 
 class ViewAction(WidgetAction, affix="Action"):

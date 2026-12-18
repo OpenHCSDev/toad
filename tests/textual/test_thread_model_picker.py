@@ -33,8 +33,8 @@ async def test_the_textual_picker_groups_each_clis_models_and_picks_one_with_its
         picked: list[ThreadModelPick] = []
         dialog = ThreadModelChoiceDialog(state, "test-scope")
         app.push_screen(dialog, picked.append)
-        await ui.until(lambda: dialog.picker.is_attached, why="the picker to open")
-        picker = dialog.picker
+        await ui.until(lambda: dialog.selection.is_attached, why="the picker to open")
+        picker = dialog.selection
         picker.picking = signing_in = RecordedSignIn()
 
         def rows() -> list[str]:

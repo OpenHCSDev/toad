@@ -232,6 +232,8 @@ class QtThreadModelSelection(ThreadModelSelection, QtModelSelection):
 class QtModelChoiceDialog(ThreadModelChoiceView, PresentedWindow, metaclass=PyQtWidgetMeta):
     """Unified modal model picker dialog on Qt (`/model`, New Thread, Fork)."""
 
+    selection: QtThreadModelSelection
+
     def __init__(
         self, model_state: ThreadModelState, history_scope: str, parent: QWidget | None = None,
     ) -> None:
@@ -266,18 +268,18 @@ class QtCatalogField(
 ):
     """Qt sibling of Textual's `CatalogField`: opens `QtModelChoiceDialog` on click."""
 
+    _dialog: QtModelChoiceDialog | None
+
     def bind_control(self) -> None:
-        self._dialog: QtModelChoiceDialog | None = None
         self.clicked.connect(self.choose)
         self.paint()
 
-    def paint(self) -> None:
-        self.setText(self.catalog_label())
+    def set_catalog_label(self, label: str) -> None:
+        self.setText(label)
 
     def choose(self) -> None:
         dialog = QtModelChoiceDialog(self.catalog_model_state(), "", self.window())
-        dialog.selection.picking = self
-        self._dialog = dialog
+        self.open_catalog(dialog)
         dialog.finished.connect(self._dialog_finished)
         dialog.open_picker()
 
