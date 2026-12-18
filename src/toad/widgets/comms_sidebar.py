@@ -468,11 +468,6 @@ class ChannelTree(
     def channels_synced(self, model: SidebarModel) -> None:
         """What this tree does of its own once a change has reached its groups."""
 
-    def accepts_publication(self) -> bool:
-        """The mounted widget owns the legality of writing its presentation."""
-        return (self.is_attached and not self.is_leaving
-                and self.app.is_running and self.screen.is_current)
-
     def row_menu_context(self, row: ListedRow):
         return self.navigation.menu_context(row)
 
@@ -605,9 +600,8 @@ class CommsSidebar(AutoHeight, SearchFollower, ChannelTree):
     def leading_rows(self) -> tuple[Widget, ...]:
         return (self.new_session,)
 
-    def accepts_observation(self) -> bool:
-        return (self.enabled and self.accepts_publication()
-                and not self.query_ancestor(SideBar).collapsed)
+    def shows_model(self) -> bool:
+        return self.enabled and not self.query_ancestor(SideBar).collapsed
 
     def accepts_selection(self) -> bool:
         return not self.navigation.restoring

@@ -92,7 +92,7 @@ class ChannelActivity(ConversationChannel, BarChannelTree):
     def conversation(self) -> ConversationKind:
         return self.view.conversation
 
-    def accepts_observation(self) -> bool:
+    def shows_model(self) -> bool:
         return self.view.is_current_session and self.model_state.serves(self.view._bound_root)
 
 
@@ -107,7 +107,7 @@ class ThreadChannel(AutoHeight, OwnChannel, BarChannelTree):
     def branch_source(self) -> BranchSource:
         return self.strip.branch_source
 
-    def accepts_observation(self) -> bool:
+    def shows_model(self) -> bool:
         return self.strip.on_screen
 
     def scope_changed(self) -> None:

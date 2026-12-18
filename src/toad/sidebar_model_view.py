@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from abc import abstractmethod
+
 from metaclass_registry.mro_dispatch import handles
 from textual import (
     events,
@@ -47,6 +49,18 @@ class SidebarModelView(SidebarStateMachine, CoreEventToadNode, SidebarPanelWidge
         self.unavailable = SidebarStatus("", markup=False)
 
     model_state: reactive[SidebarModelState] = reactive(Detached, repaint=False, always_update=True)
+
+    def accepts_publication(self) -> bool:
+        """Queued model changes can outlive the widget's attachment to the screen."""
+        return (self.is_attached and not self.is_leaving
+                and self.app.is_running and self.screen.is_current)
+
+    def accepts_observation(self) -> bool:
+        return self.accepts_publication() and self.shows_model()
+
+    @abstractmethod
+    def shows_model(self) -> bool:
+        """Whether this panel wants the model on the current screen."""
 
     @on(events.Mount)
     async def on_mount(self) -> None:
