@@ -354,6 +354,10 @@ class RepaintRows(Accumulates, RowChange):
     def apply(self, page) -> None:
         for row, lines in self.rows:
             page.repaint_row(row.slot, lines)
+        if self.rows:
+            # No layout follows a same-height repaint. Publish the replaced rows
+            # to the viewport too, so a pinned header follows its source.
+            page.history.window.prepare_viewport()
 
 
 class MeasureAgain(Absorbs, RowChange):
