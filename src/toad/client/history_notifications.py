@@ -25,6 +25,23 @@ from toad.client.subscribers import NotificationSubscriber
 from toad.no_worker import NO_TASK, NoTask, UnitTask
 
 
+class NotificationTarget:
+    """A visible recipient of delivery updates, live or drawn from a history page."""
+
+    @property
+    @abstractmethod
+    def notification_references(self) -> tuple[MessageReference, ...]: ...
+
+    @abstractmethod
+    def queue_entries(self) -> Iterable[MessageQueueEntry]: ...
+
+    @abstractmethod
+    async def show_notifications(self, results) -> bool: ...
+
+    @abstractmethod
+    async def show_notification_status(self, status) -> None: ...
+
+
 class HistoryNotifications(NotificationSubscriber):
     """Visible history rows subscribe to Core; paging never decides when outcomes changed."""
 
@@ -34,8 +51,11 @@ class HistoryNotifications(NotificationSubscriber):
     # What the frontend supplies
 
     @abstractmethod
-    def notification_targets(self) -> tuple[SourceNotifications, ...]:
-        """The histories drawn in this view right now."""
+    def visible_histories(self) -> tuple[SourceNotifications, ...]:
+        """Only histories own page cuts and fragments whose relative ages change."""
+
+    def notification_targets(self) -> tuple[NotificationTarget, ...]:
+        return self.visible_histories()
 
     @property
     @abstractmethod
@@ -85,13 +105,13 @@ class HistoryNotifications(NotificationSubscriber):
         """Sleep until the soonest drawn header's wording goes stale, then redraw just the
         fragments whose wording changed, through the same path Core's delivery answers take."""
         while self.can_draw_on_screen:
-            soonest = min((target.age_changes_at() for target in self.notification_targets()),
+            soonest = min((target.age_changes_at() for target in self.visible_histories()),
                           default=float("inf"))
             await asyncio.sleep(min(self.age_wake, max(0.0, soonest - time.time())) + 0.05)
             if not self.can_draw_on_screen:
                 return
             now = time.time()
-            for target in self.notification_targets():
+            for target in self.visible_histories():
                 if changes := target.aged(now):
                     await target._show(changes)
 
@@ -117,7 +137,7 @@ class HistoryNotifications(NotificationSubscriber):
         references = tuple(references)
         wanted = frozenset(references)
         display = next((target.notification_identity_for(wanted)
-                        for target in self.notification_targets()
+                        for target in self.visible_histories()
                         if wanted.intersection(target.notification_references)), NoDisplaySelection())
         return ReadNotifications(root, self.notification_operation(references), display=display)
 
@@ -165,11 +185,11 @@ class HistoryNotifications(NotificationSubscriber):
             self.check_notifications_after_refresh()
 
     async def _reload_notification_sources(self):
-        for target in self.notification_targets():
+        for target in self.visible_histories():
             await target.reload_notification_source()
 
 
-class SourceNotifications:
+class SourceNotifications(NotificationTarget):
     notification_view: HistoryNotifications
 
     @abstractmethod

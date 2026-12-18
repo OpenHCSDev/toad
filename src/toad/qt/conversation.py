@@ -171,7 +171,7 @@ class QtConversation(
     def run_submission(self, send: Callable[[], Awaitable[None]]) -> None:
         self.app.run_operation(ConversationSubmission, send)
 
-    def notification_targets(self) -> tuple[SourceNotifications, ...]:
+    def visible_histories(self) -> tuple[SourceNotifications, ...]:
         return (self.message_history,)
 
     @property
