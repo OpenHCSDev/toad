@@ -23,12 +23,17 @@ from toad.plan import PlanItem, PlanView
 from toad.qt.lines import QtLineRenderer
 from toad.qt.session_panel import SessionPanel
 from toad.qt.metrics import UiGap, delete_layout_widgets
-from toad.qt.placement import DeferredSidebarPanel
+from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
+from toad.qt.qt_types import DeferredSidebarPanel
 from toad.thread_sidebar_declarations import PlanSidebarPanel
 from toad.qt.qt_types import hbox, wrapped_label
 
 
-class QtPlan(PlanView, SessionPanel, QWidget):
+class QtPlan(PlanView, SessionPanel, QWidget, DeferredSidebarPanel, declared_name="plan_panel"):
+    @classmethod
+    def create(cls, pane) -> QtPlan:
+        return cls(pane, renderer=pane.app.renderer)
+
     panel_type = PlanSidebarPanel
 
     def __init__(self, parent: QWidget | None = None, *, renderer: QtLineRenderer | None = None) -> None:
@@ -118,7 +123,4 @@ class QtPlan(PlanView, SessionPanel, QWidget):
         super().closeEvent(event)
 
 
-class PlanPanelDeferredSidebarPanel(DeferredSidebarPanel):
-    @classmethod
-    def create(cls, pane) -> QtPlan:
-        return QtPlan(pane, renderer=pane.app.renderer)
+

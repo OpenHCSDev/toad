@@ -81,6 +81,7 @@ class ChangesSidebarPanel(DmSidebarPanel):
 
 
 class TerminalSidebarPanel(DmSidebarPanel):
+    deferred_qt_module = "terminal_surface"
     """Embedded interactive PTY shell anchored to the viewed thread's checkout."""
 
     heading = "Terminal"

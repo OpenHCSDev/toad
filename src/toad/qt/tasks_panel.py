@@ -7,14 +7,14 @@ from PySide6.QtWidgets import QComboBox, QLabel, QWidget
 from toad.client.task_panel import TaskPanelView
 from toad.client.view_settings import ViewSettingsOwner
 from toad.qt.metrics import UiGap
-from toad.qt.placement import DeferredSidebarPanel
-from toad.qt.qt_types import QtThreadSidebarPanelBody, hbox, vbox
+from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
+from toad.qt.qt_types import DeferredSidebarPanel, QtThreadSidebarPanelBody, hbox, vbox
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.terminal_surface import QtTerminalView
 from toad.thread_sidebar_declarations import TasksSidebarPanel
 
 
-class QtTasksPanel(TaskPanelView, QtThreadSidebarPanelBody):
+class QtTasksPanel(TaskPanelView, QtThreadSidebarPanelBody, DeferredSidebarPanel, declared_name="tasks_panel"):
     screen_view: QtTerminalView
     panel_type = TasksSidebarPanel
 
@@ -75,8 +75,3 @@ class QtTasksPanel(TaskPanelView, QtThreadSidebarPanelBody):
         self.retire_task_view()
         super().retire()
 
-
-class TasksPanelDeferredSidebarPanel(DeferredSidebarPanel):
-    @classmethod
-    def create(cls, pane) -> QtTasksPanel:
-        return QtTasksPanel(pane.app, pane)

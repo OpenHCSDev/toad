@@ -88,7 +88,7 @@ from toad.qt.settings_forms import QtSettingsProperties
 from toad.qt.side_bar import QtSideBar, QtSidebarResizeHandle, QtSideBarToggle
 from toad.qt.sidebar_panels import QtSidebarBuses
 from toad.qt.sidebar_tree import ChannelEntry, ConversationRow, ThreadLine
-from toad.qt.terminal_panel import QtTerminalPanel
+from toad.qt.terminal_surface import QtTerminalPanel
 from toad.qt.thread_comms_panel import QtThreadCommsPanel
 from toad.qt.thread_view import QtThreadView
 from toad.qt.window import ConversationView, QtOpeningSessionView, QtWorkspaceViews

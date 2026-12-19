@@ -39,7 +39,7 @@ from toad.qt.command_form import QtCommandForm
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.menu import QtMenuRow, platform_input
 from toad.qt.metrics import delete_layout_widgets
-from toad.qt.qt_types import QtShownOnce
+from toad.qt.qt_types import DeferredSidebarPanel, QtShownOnce
 from toad.qt.scrolled_page import QtScrolledPage
 from toad.qt.sidebar_panel import QtPanelEntry, QtPanelMenu, QtSidebarShell
 from toad.settings_schema import ContextMenuSettings
@@ -71,30 +71,6 @@ class DeferredQtPanel(
     @classmethod
     @abstractmethod
     def build(cls, *args, **kwargs) -> QWidget: ...
-
-
-class DeferredSidebarPanel(
-    ModuleMembers,
-    DeclaredFamily,
-    affix="DeferredSidebarPanel",
-    discovery_package="toad.qt",
-):
-    """Right-sidebar panel factories loaded one module at a time when first opened."""
-
-    @classmethod
-    @abstractmethod
-    def create(cls, pane: ThreadSettingsPane) -> QWidget: ...
-
-    @classmethod
-    def bind_panel(cls, panel: QWidget, pane: ThreadSettingsPane) -> None:
-        panel.bind(pane._view)
-
-    @classmethod
-    def build(cls, pane: ThreadSettingsPane) -> QWidget:
-        panel = cls.create(pane)
-        panel.setVisible(False)
-        cls.bind_panel(panel, pane)
-        return panel
 
 
 class QtActionProperties(QtShownOnce, ActionPropertiesPanel, QtCommandForm):

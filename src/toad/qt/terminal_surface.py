@@ -25,7 +25,8 @@ from toad.qt.tap_flash import QtPushButton
 from toad.qt.surface_rows import QtSurfaceRows
 from toad.terminal_execution import TerminalScreen
 from toad.thread_sidebar_declarations import TerminalSidebarPanel
-from toad.qt.qt_types import QtThreadSidebarPanelBody, hbox, vbox
+from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
+from toad.qt.qt_types import DeferredSidebarPanel, QtThreadSidebarPanelBody, hbox, vbox
 from ui_theme.scheme import BackgroundColour
 
 @dataclass(frozen=True)
@@ -149,7 +150,8 @@ _SPECIAL_KEYS: dict[Qt.Key, str] = {
 }
 
 
-class QtTerminalPanel(TerminalPanelView, QtThreadSidebarPanelBody):
+class QtTerminalWidget(TerminalPanelView, QtThreadSidebarPanelBody, metaclass=PyQtWidgetMeta):
+
     """Qt right-sidebar interactive PTY shell inheriting shared ``TerminalPanelView``."""
 
     screen_view: QtTerminalView
@@ -292,3 +294,11 @@ class QtTerminalPanel(TerminalPanelView, QtThreadSidebarPanelBody):
 
     def present_terminal_header(self, text: str) -> None:
         self.header_label.setText(text)
+
+
+class QtTerminalPanel(
+    QtTerminalWidget,
+    DeferredSidebarPanel,
+    declared_name="terminal_surface",
+):
+    """Sidebar terminal panel registered for deferred Qt loading."""

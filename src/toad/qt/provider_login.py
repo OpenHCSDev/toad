@@ -14,10 +14,10 @@ from toad.client.application_login import ApplicationProviderLoginPresentation
 from toad.terminal_execution import TerminalOutput
 from toad.qt.presented_window import PresentedWindow
 from toad.qt.tap_flash import QtPushButton
-from toad.qt.terminal_surface import QtTerminalPanel
+from toad.qt.terminal_surface import QtTerminalWidget
 
 
-class QtProviderLoginTerminal(ProviderLoginTerminalView, QtTerminalPanel):
+class QtProviderLoginTerminal(ProviderLoginTerminalView, QtTerminalWidget):
     """The existing Qt terminal displays the connection's original login operation."""
 
     def __init__(self, app, execution: TerminalOutput, parent=None) -> None:
