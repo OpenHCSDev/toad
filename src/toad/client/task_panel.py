@@ -8,7 +8,7 @@ from agent_comms.transport.background_runs import BackgroundRun
 from agent_comms.transport.terminal_wire import TerminalGeometry
 from agent_comms.transport.tools.sidebar import BackgroundRunCatalog, CommsThreadRunsTool
 from agent_comms.ui_model.surface_providers.run_output import RunOutputProvider
-from formbridge.operations import ExclusiveKind, OperationKind
+from toad.client.pending import ExclusiveOperation
 from live_surfaces.terminal.ansi import TerminalState, WholeTerminal
 
 from toad.client.panel_source import PanelSource
@@ -16,10 +16,6 @@ from toad.client.task_output import FollowingTaskOutput, NoTaskOutput, TaskOutpu
 from toad.client.view_settings import ViewSettingsOwner
 from toad.terminal_execution import TerminalScreen
 from toad.thread_identity import NoThreadIdentity, SessionIdentity, ThreadIdentity
-
-
-class TaskCatalogRead(OperationKind, ExclusiveKind):
-    """Read the selected task panel; a newer selection retires its earlier read."""
 
 
 class TaskChoice:
@@ -99,7 +95,7 @@ class TaskPanelView(PanelSource):
             self.request_task_catalog()
 
     def request_task_catalog(self) -> None:
-        self.task_scope.app.run_operation(TaskCatalogRead, self._refresh)
+        self.task_scope.app.run_operation(ExclusiveOperation, self._refresh)
 
     async def _refresh_owner(self, identity: ThreadIdentity, **kwargs) -> None:
         app = self.task_scope.app
