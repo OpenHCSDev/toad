@@ -218,7 +218,7 @@ class Shell(ResizableTerminal, SurfaceAttacher):
         BUFFER_SIZE = 64 * 1024
         async with AsyncExitStack() as cleanup:
             acquired = await PtyProcess.acquire(
-                launch.argv(), env=command.env, cwd=command.cwd,
+                launch.argv(), env=command.env, cwd=command.working_directory(),
                 width=self._terminal_size[0], height=max(self._terminal_size[1], 1),
                 cleanup=cleanup, buffer_size=BUFFER_SIZE,
             )

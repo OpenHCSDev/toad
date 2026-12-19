@@ -1,7 +1,6 @@
 """Core-hosted login in Textual's existing styled terminal surface."""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
 
 from pathlib import Path
 
@@ -78,14 +77,8 @@ class ProviderLoginScreen(ProviderLoginModal, ModalScreen[None]):
         return await self.run_login_modal()
 
 
-if TYPE_CHECKING:
-    from toad.app import App
-
-
 class TextualProviderLoginPresentation(ApplicationProviderLoginPresentation):
     """Textual presents the connection's original local or hosted login operation."""
-
-    app: App
 
     async def present_provider_login(self, execution: TerminalOutput) -> int:
         return await ProviderLoginScreen(self.app.project_dir.path, execution).run(self.app)

@@ -160,7 +160,7 @@ class ActionModal(CoreEventReceiver, CenteredDismissibleScreen[int]):
     ) -> None:
         self.operation = action
         self.agent = agent
-        self.command = Command.for_script(command, env=env, cwd=cwd)
+        self.command = Command.for_script(command, env=env or {}, cwd=cwd or "")
         super().__init__()
 
     def compose(self) -> ComposeResult:
