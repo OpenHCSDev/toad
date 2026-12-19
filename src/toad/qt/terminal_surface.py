@@ -152,6 +152,7 @@ _SPECIAL_KEYS: dict[Qt.Key, str] = {
 class QtTerminalPanel(TerminalPanelView, QtThreadSidebarPanelBody):
     """Qt right-sidebar interactive PTY shell inheriting shared ``TerminalPanelView``."""
 
+    screen_view: QtTerminalView
     panel_type = TerminalSidebarPanel
 
     @property

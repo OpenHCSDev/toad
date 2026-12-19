@@ -152,7 +152,7 @@ from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel, SidebarO
 from agent_comms.ui_model.status import OpenThreadStatus
 
 from toad.client.agent_processes import AgentProcesses, NoAgentProcesses
-from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
+from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount, SignInAction
 from toad.client.transcript_reader import CoordinationTranscriptReader
 from toad.client.bus_selection import BusChoice, ProfileArgument, hold_ui_profile, release_ui_grant
 from toad.client.host import CommsHost
@@ -385,7 +385,7 @@ class CoreConnection(ABC):
         *,
         provider: str = "",
         account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
-        action: str = "login",
+        action: str = SignInAction.declared_name,
     ) -> int:
         return await presentation.run_provider_login(
             provider=provider, account=account, action=action,
@@ -407,9 +407,8 @@ class RemoteCoreConnection(StartupArgumentOwner, ProfileArgument, ProcessRemoteC
     agent_processes: ClassVar[AgentProcesses] = NoAgentProcesses()
 
     def shell_output(self, directory: Path, geometry: TerminalGeometry) -> TerminalOutput:
-        return RemoteTerminalOutput(
-            self.native_terminal(ShellOpening(directory, geometry=geometry)),
-            width=geometry.width, height=geometry.height,
+        return RemoteTerminalOutput.for_opening(
+            self, ShellOpening(directory, geometry=geometry),
         )
 
     async def connect_provider(
@@ -418,7 +417,7 @@ class RemoteCoreConnection(StartupArgumentOwner, ProfileArgument, ProcessRemoteC
         *,
         provider: str = "",
         account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
-        action: str = "login",
+        action: str = SignInAction.declared_name,
     ) -> int:
         """Core's authenticated connector owns hosted login, never this client's credentials."""
         return await presentation.run_remote_provider_login(

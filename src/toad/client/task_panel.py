@@ -131,9 +131,6 @@ class TaskPanelView(PanelSource):
         self._task_identity = NoThreadIdentity()
         self.clear_task_output()
 
-    def show_detached_owner(self, text: str) -> None:
-        self.show_source_unavailable(text)
-
     def show_source_unavailable(self, text: str) -> None:
         self.clear_task_output()
         self.present_no_task()

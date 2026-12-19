@@ -10,7 +10,7 @@ from toad.client.provider_login import (
     ProviderLoginModal,
     ProviderLoginTerminalView,
 )
-from toad.client.provider_login_presentation import ProviderLoginPresentation
+from toad.client.application_login import ApplicationProviderLoginPresentation
 from toad.terminal_execution import TerminalOutput
 from toad.qt.presented_window import PresentedWindow
 from toad.qt.tap_flash import QtPushButton
@@ -81,7 +81,7 @@ class QtProviderLoginDialog(ProviderLoginModal, PresentedWindow, metaclass=PyQtW
         return await self.run_login_modal()
 
 
-class QtProviderLoginPresentation(ProviderLoginPresentation):
+class QtProviderLoginPresentation(ApplicationProviderLoginPresentation):
     """Shared Qt presentation of local and Core-hosted provider login."""
 
     async def present_provider_login(self, execution: TerminalOutput) -> int:

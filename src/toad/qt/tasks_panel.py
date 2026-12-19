@@ -15,6 +15,7 @@ from toad.thread_sidebar_declarations import TasksSidebarPanel
 
 
 class QtTasksPanel(TaskPanelView, QtThreadSidebarPanelBody):
+    screen_view: QtTerminalView
     panel_type = TasksSidebarPanel
 
     def __init__(self, app, parent: QWidget | None = None) -> None:

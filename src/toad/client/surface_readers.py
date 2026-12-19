@@ -3,6 +3,7 @@
 from agent_comms.ui_model.surface_providers.run_output import RunOutputProvider
 from agent_comms.ui_model.surface_providers.team_board import TeamBoardProvider
 from agent_comms.ui_model.team_board_surface import TeamBoardCutSurface
+from live_surfaces.terminal.ansi import TerminalState
 from live_surfaces.viewport import BoundedSurfaceViewport
 from metaclass_registry.mro_dispatch import handles
 
@@ -43,6 +44,8 @@ class ConfiguredSurfaceReader(BoundedSurfaceViewport, SettingsReading):
 
 class RunOutputReader(TerminalOutputReader, ConfiguredSurfaceReader):
     """Borrow Core output without owning the execution."""
+
+    surface: TerminalState
 
     def __init__(self, *args, scope: ViewSettingsOwner, provider: RunOutputProvider) -> None:
         super().__init__(*args, scope=scope)

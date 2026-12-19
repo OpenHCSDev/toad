@@ -187,10 +187,6 @@ class QtThreadView(QtProviderLoginPresentation,
         dialog.open_picker()
         return dialog.selection
 
-    @property
-    def login_host(self):
-        return self.app
-
     def _model_dialog_finished(self, result: int) -> None:
         dialog, self._model_dialog = self._model_dialog, None
         if dialog is None:

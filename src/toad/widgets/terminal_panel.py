@@ -31,6 +31,8 @@ class SidebarTerminal(Terminal):
 class TerminalPanel(TerminalPanelView, VerticalSidebarPanel):
     """Textual right-sidebar interactive PTY shell inheriting shared ``TerminalPanelView``."""
 
+    screen_view: SidebarTerminal
+
     DEFAULT_CSS = """
     TerminalPanel {
         height: 1fr;

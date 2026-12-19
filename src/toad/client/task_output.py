@@ -35,7 +35,7 @@ class FollowingTaskOutput(RunOutputReader, TaskOutputBinding):
         width: int,
     ) -> None:
         self.screen = screen
-        self.surface = provider.open(scope.app.project_dir, width=width, padding_style=Style.null())
+        self.surface = provider.open(scope.app.project_dir.path, width=width, padding_style=Style.null())
         self.screen.set_state(self.surface)
         super().__init__(scope=scope, provider=provider)
         self.repaint_all()

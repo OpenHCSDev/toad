@@ -18,6 +18,8 @@ class TaskTerminal(Terminal, can_focus=False):
 
 
 class TasksPanel(TaskPanelView, VerticalSidebarPanel):
+    screen_view: TaskTerminal
+
     DEFAULT_CSS = """
     TasksPanel {
         height: 1fr;

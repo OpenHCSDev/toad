@@ -5,9 +5,12 @@ from __future__ import annotations
 import asyncio
 from contextlib import AbstractAsyncContextManager
 from functools import cached_property
+from typing import Self
 
 from agent_comms.execution.child_process import join_retirement
+from agent_comms.transport.remote_core import ConnectorClient
 from agent_comms.transport.terminal_client import TerminalClient
+from agent_comms.transport.terminal_opening import TerminalOpening
 from agent_comms.transport.terminal_wire import (
     ExitedTerminalOutput,
     TerminalGeometry,
@@ -32,6 +35,14 @@ class RemoteTerminalOutput(TerminalOutput, MroDispatch):
         self._ready: asyncio.Future[None] = loop.create_future()
         self._completion: asyncio.Future[TerminalCompletion] = loop.create_future()
         self._io = asyncio.TaskGroup()
+
+    @classmethod
+    def for_opening(cls, connector: ConnectorClient, opening: TerminalOpening) -> Self:
+        """The opening supplies both its transport and its original screen size."""
+        return cls(
+            connector.native_terminal(opening),
+            width=opening.geometry.width, height=opening.geometry.height,
+        )
 
     @cached_property
     def _task(self) -> asyncio.Task[TerminalCompletion]:
@@ -73,12 +84,12 @@ class RemoteTerminalOutput(TerminalOutput, MroDispatch):
         self.project(await self.state.write_bytes(b"", final=True))
         self._completion.set_result(TerminalCompletion.capture(output.outcome))
 
-    async def write_stdin(self, text: str | bytes, hide_echo: bool = False):
-        # The remote wire admits text, unlike the local PTY's byte input.
-        value = text.decode("utf-8") if isinstance(text, bytes) else text
+    async def write_transport(self, data: bytes):
+        # The remote wire admits UTF-8 text; malformed input fails at this boundary.
+        value = data.decode("utf-8")
         await self._ready
         await self._io.create_task(self.session.write(value))
-        return len(value.encode("utf-8"))
+        return len(data)
 
     def resize_transport(self, width: int, height: int) -> None:
         if self._ready.done() and not self._task.done():

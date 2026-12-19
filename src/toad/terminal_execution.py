@@ -320,9 +320,14 @@ class TerminalOutput(ResizableTerminal, SurfaceSubscriptions):
         # An existing ANSI resource retains prefixes and sequential command output.
         self.state = ansi.TerminalState(self.write_stdin, width=width, height=height) if state is None else state
 
-    @abstractmethod
     async def write_stdin(self, text: str | bytes, hide_echo: bool = False):
-        """Send terminal input through its original transport."""
+        """Encode text once at the public input boundary; transports receive bytes."""
+        data = text.encode("utf-8") if isinstance(text, str) else text
+        return await self.write_transport(data)
+
+    @abstractmethod
+    async def write_transport(self, data: bytes):
+        """Send bytes through the original transport."""
 
     async def start(self) -> None:
         """Attach to the original terminal operation."""
@@ -475,6 +480,5 @@ class TerminalExecution(TerminalOutput):
             # The task's result becomes authoritative only after this returns.
             asyncio.get_running_loop().call_soon(self.project, ansi.WholeTerminal())
 
-    async def write_stdin(self, text: str | bytes, hide_echo: bool = False):
-        data = text.encode("utf-8", "ignore") if isinstance(text, str) else text
+    async def write_transport(self, data: bytes):
         return await self.operation.write(data)

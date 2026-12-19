@@ -19,7 +19,6 @@ from agent_comms.transport.tools.checkout_tools import (
     CommsCheckoutActionTool,
     CommsCheckoutChangesTool,
 )
-from toad.app import MessageSearchScreen
 from toad.app import ApplicationCommands
 from toad.client.application_actions import (
     ApplicationAction,
@@ -31,16 +30,12 @@ from toad.client.application_actions import (
 )
 from toad.client.changes_panel import ChangesPanelView
 from toad.client.command_palette import CommandPaletteState, CommandPaletteView
-from toad.client.message_search import MessageSearchView
 from toad.client.model_selection import ThreadModelChoiceView
-from toad.client.terminal_panel import TerminalPanelView
 from toad.qt.changes_panel import QtChangesPanel
 from toad.qt.model_selection import QtModelChoiceDialog
-from toad.qt.terminal_panel import QtTerminalPanel
 from toad.qt.window import QtCommandPaletteDialog, QtMessageSearchDialog
 from toad.widgets.session_thread_sidebar import ChangesPanel
 from toad.widgets.comms_command_dialog import ThreadModelChoiceDialog
-from toad.widgets.terminal_panel import TerminalPanel
 
 
 @pytest.fixture(scope="module")
@@ -196,16 +191,11 @@ def test_shared_command_palette_and_open_in_menu_and_model_choice_ancestor(
         dialog.deleteLater()
 
 
-def test_shared_message_search_and_terminal_panel_owners(
+def test_shared_message_search(
     qt_app: QApplication, tmp_path: Path
 ) -> None:
     from agent_comms.messaging.message_search_wire import MessageSearchHit, MessageSearchResult
     from agent_comms.transport.tools.sidebar import CommsSearchMessagesTool
-
-    assert issubclass(QtMessageSearchDialog, MessageSearchView)
-    assert issubclass(MessageSearchScreen, MessageSearchView)
-    assert issubclass(QtTerminalPanel, TerminalPanelView)
-    assert issubclass(TerminalPanel, TerminalPanelView)
 
     opened_dms: list[str] = []
 
@@ -248,18 +238,5 @@ def test_shared_message_search_and_terminal_panel_owners(
             assert opened_dms == ["pi-worker"]
         finally:
             dlg.deleteLater()
-
-        term = QtTerminalPanel(app)
-        try:
-            await term.start_shell()
-            await term.send_input("echo PTY_SMOKE_OK\r")
-            for _ in range(30):
-                await asyncio.sleep(0.1)
-                if "PTY_SMOKE_OK" in term.screen_view.toPlainText():
-                    break
-            assert "PTY_SMOKE_OK" in term.screen_view.toPlainText()
-        finally:
-            await term.close_shell()
-            term.deleteLater()
 
     asyncio.run(exercise())

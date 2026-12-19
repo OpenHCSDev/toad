@@ -35,7 +35,7 @@ class ProviderLoginPresentation:
         account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
         action: str = SignInAction.declared_name,
     ) -> int:
-        action_cls = LoginAction.member_named(action or SignInAction.declared_name)
+        action_cls = LoginAction.member_named(action)
         invocation = await self.login_host.preparation.run_thread(partial(
             LoginInvocation.prepare, provider, account=account, action=action_cls,
         ))
@@ -54,9 +54,7 @@ class ProviderLoginPresentation:
     ) -> int:
         geometry = TerminalGeometry(ansi.TerminalState.DEFAULT_WIDTH, ansi.TerminalState.DEFAULT_HEIGHT)
         opening = ProviderLoginOpening(provider, geometry=geometry, account=account, action=action)
-        execution = RemoteTerminalOutput(
-            connector.native_terminal(opening), width=geometry.width, height=geometry.height,
-        )
+        execution = RemoteTerminalOutput.for_opening(connector, opening)
         try:
             return await self.present_provider_login(execution)
         finally:

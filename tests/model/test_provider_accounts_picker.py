@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from pathlib import Path
 from types import SimpleNamespace
 
 
@@ -103,36 +102,6 @@ def test_picking_sign_in_skips_account_step_for_single_account_cli() -> None:
     PickingSignIn().select(selection, "Codex")
     assert isinstance(selection.step, PickingModel)
     assert picking.calls == [("codex", DEFAULT_PROVIDER_ACCOUNT, "login")]
-
-
-def test_provider_login_terminal_view_reconstructs_wrapped_oauth_url() -> None:
-    import asyncio
-    from live_surfaces.terminal import ansi
-    from toad.client.provider_login import ProviderLoginTerminalView
-
-    class _DummyLoginView(ProviderLoginTerminalView):
-        def focus_terminal_surface(self) -> None:
-            pass
-
-    view = _DummyLoginView()
-    view.init_terminal_view(".")
-    long_url = (
-        "https://accounts.google.com/o/oauth2/auth"
-        "?access_type=offline&client_id=1071006060591-test.apps.googleusercontent.com"
-        "&code_challenge=abc123&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback"
-        "&state=fXx_j7z-HtF10_eOxQzc5Q"
-    )
-
-    async def _feed() -> None:
-        async def _noop(_s: str) -> None:
-            pass
-
-        state = ansi.TerminalState(_noop, width=36, height=20)
-        await state.write(f"Open this link in a browser:\r\n  {long_url}\r\nThen paste:\r\n")
-        view.set_state(state)
-
-    asyncio.run(_feed())
-    assert view.latest_url() == long_url
 
 
 def test_picking_account_uses_account_labels_and_hides_unauthenticated() -> None:

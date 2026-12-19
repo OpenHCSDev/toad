@@ -10,9 +10,8 @@ from textual.events import Unmount
 from textual.screen import ModalScreen
 from textual.widgets import Button
 
-from toad.client.host import CommsHost
+from toad.client.application_login import ApplicationProviderLoginPresentation
 from toad.client.provider_login import ProviderLoginModal, ProviderLoginTerminalView
-from toad.client.provider_login_presentation import ProviderLoginPresentation
 from toad.terminal_execution import TerminalOutput
 from toad.widgets.terminal_panel import TerminalPanel
 
@@ -77,14 +76,8 @@ class ProviderLoginScreen(ProviderLoginModal, ModalScreen[None]):
         return await self.run_login_modal()
 
 
-class TextualProviderLoginPresentation(ProviderLoginPresentation):
+class TextualProviderLoginPresentation(ApplicationProviderLoginPresentation):
     """Textual presents the connection's original local or hosted login operation."""
-
-    app: CommsHost
-
-    @property
-    def login_host(self) -> CommsHost:
-        return self.app
 
     async def present_provider_login(self, execution: TerminalOutput) -> int:
         return await ProviderLoginScreen(self.app.project_dir.path, execution).run(self.app)
