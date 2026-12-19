@@ -81,9 +81,18 @@ class ChangesSidebarPanel(DmSidebarPanel):
 
 
 class TerminalSidebarPanel(DmSidebarPanel):
+    deferred_qt_module = "terminal_surface"
     """Embedded interactive PTY shell anchored to the viewed thread's checkout."""
 
     heading = "Terminal"
+    collapsed = True
+    flex = True
+
+
+class TasksSidebarPanel(DmSidebarPanel):
+    """Original active and completed tasks, with borrowed read-only output."""
+
+    heading = "Tasks"
     collapsed = True
     flex = True
 

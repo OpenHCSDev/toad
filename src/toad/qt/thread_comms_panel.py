@@ -78,7 +78,7 @@ from toad.qt.sidebar_tree import (
 )
 from toad.qt.tap_flash import QtTextButton
 from toad.thread_identity import NoThreadIdentity
-from toad.qt.placement import DeferredSidebarPanel
+from toad.qt.qt_types import DeferredSidebarPanel
 from toad.thread_sidebar_declarations import CommsSidebarPanel
 from toad.qt.qt_types import vbox, wrapped_label
 
@@ -333,7 +333,11 @@ class QtEntryItem(RelationshipEntryModelPresenter[QtRelationshipItem]):
     def unavailable(self, entry: UnavailableEntry) -> QtRelationshipItem:
         return QtRelationshipTargetItem(self.group, entry)
 
-class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QtScrolledPage, metaclass=PyQtWidgetMeta):
+class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QtScrolledPage, DeferredSidebarPanel, declared_name="thread_comms_panel"):
+    @classmethod
+    def create(cls, pane) -> QtThreadCommsPanel:
+        return cls(pane.app, pane._search, pane)
+
     panel_type = CommsSidebarPanel
 
     """Renders a thread's relationship rows inside one scrolling panel (matching Textual's
@@ -599,7 +603,4 @@ class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QtScrolledPa
                 self.present(force=True)
 
 
-class ThreadCommsPanelDeferredSidebarPanel(DeferredSidebarPanel):
-    @classmethod
-    def create(cls, pane) -> QtThreadCommsPanel:
-        return QtThreadCommsPanel(pane.app, pane._search, pane)
+

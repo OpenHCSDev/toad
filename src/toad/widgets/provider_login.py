@@ -1,6 +1,7 @@
 """Core-hosted login in Textual's existing styled terminal surface."""
 from __future__ import annotations
 
+
 from pathlib import Path
 
 from textual import on
@@ -10,6 +11,7 @@ from textual.events import Unmount
 from textual.screen import ModalScreen
 from textual.widgets import Button
 
+from toad.client.application_login import ApplicationProviderLoginPresentation
 from toad.client.provider_login import ProviderLoginModal, ProviderLoginTerminalView
 from toad.terminal_execution import TerminalOutput
 from toad.widgets.terminal_panel import TerminalPanel
@@ -75,34 +77,8 @@ class ProviderLoginScreen(ProviderLoginModal, ModalScreen[None]):
         return await self.run_login_modal()
 
 
-from agent_comms.execution.login import run_login
-from agent_comms.execution.provider_account import (
-    DEFAULT_PROVIDER_ACCOUNT,
-    LoginAction,
-    ProviderAccount,
-    SignInAction,
-)
-from toad.client.provider_login import ProviderLoginPresentation
-
-
-from typing import Any
-
-
-class TextualProviderLoginPresentation(ProviderLoginPresentation):
-    """Shared Textual presentation of local and Core-hosted provider login."""
-
-    app: Any
-
-    async def run_provider_login(
-        self,
-        *,
-        provider: str = "",
-        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
-        action: str = "login",
-    ) -> int:
-        action_cls = LoginAction.member_named(action) if action else SignInAction
-        with self.app.suspend():
-            return run_login(provider, account=account, action=action_cls)
+class TextualProviderLoginPresentation(ApplicationProviderLoginPresentation):
+    """Textual presents the connection's original local or hosted login operation."""
 
     async def present_provider_login(self, execution: TerminalOutput) -> int:
         return await ProviderLoginScreen(self.app.project_dir.path, execution).run(self.app)

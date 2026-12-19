@@ -68,9 +68,11 @@ async def serve(connection: CoreConnection, project: Checkout, scheme: ColourSch
     application = QApplication.instance()
     application.on_quit(app.end)
     application.lastWindowClosed.connect(app.end)
-    await app.ended
-    app.close()
-    await app.close_client()
+    try:
+        await app.ended
+    finally:
+        app.close()
+        await app.close_client()
     return app.outcome
 
 

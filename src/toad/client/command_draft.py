@@ -30,7 +30,7 @@ from python_introspect import FieldLabel
 from python_introspect.choices import LabelledChoices
 from toad.client.commands import CommandRefused
 from toad.client.pending import Applying, ChoicesPreparation, awaited
-from toad.client.provider_login import ProviderLoginPresentation
+from toad.client.provider_login_presentation import ProviderLoginPresentation
 from toad.no_worker import NO_TASK, NoTask
 from toad.client.connection import CoreConnection
 

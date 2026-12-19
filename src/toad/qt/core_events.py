@@ -9,8 +9,8 @@ from functools import partial
 from formbridge.publications import Subscription
 from pyqt_reactive.services.publication_delivery import QtDeliveryReceiver
 
-from toad.client.message_surfaces import CoordinationReading
 from toad.client.subscribers import CallbackSubscription, CoreObserverDispatch
+from toad.client.surface_readers import CoordinationReading
 from toad.core.link_context_changed import CoreEvent, Publication
 
 

@@ -6,17 +6,17 @@ import os
 from contextlib import AsyncExitStack
 import logging
 from agent_comms.execution.child_process import ControllingTerminalCommand
+from agent_comms.execution.shell_command import Command
+from agent_comms.execution.terminal_environment import login_shell
 from toad.terminal_execution import ResizableTerminal, SurfaceAttacher
 from toad.core.link_context_changed import CoreEventStream
 from toad.surface_binding import DetachedSurfaceBinding, SurfaceBinding
 from toad.core.source_events import CurrentWorkingDirectoryChanged
 
 from toad.shell_read import shell_read
-from toad.terminal_environment import login_shell
 from live_surfaces.terminal import ansi
 from toad.shell_output import ShellCommandOutput, ShellOutput, ShellTerminalOutput
 from toad.terminal_execution import (
-    Command,
     NewTerminalOperation,
     PtyProcess,
     TerminalCompletion,
@@ -214,11 +214,11 @@ class Shell(ResizableTerminal, SurfaceAttacher):
         )
         # Existing typed child initialization performs TTY acquisition AFTER
         # exec, in the SAME identity-bound child, never Python preexec_fn.
-        launch = ControllingTerminalCommand(command.shell_command)
+        launch = ControllingTerminalCommand(command.argv)
         BUFFER_SIZE = 64 * 1024
         async with AsyncExitStack() as cleanup:
             acquired = await PtyProcess.acquire(
-                launch.argv(), env=command.env, cwd=command.cwd,
+                launch.argv(), env=command.env, cwd=command.working_directory(),
                 width=self._terminal_size[0], height=max(self._terminal_size[1], 1),
                 cleanup=cleanup, buffer_size=BUFFER_SIZE,
             )

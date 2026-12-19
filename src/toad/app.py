@@ -1392,6 +1392,7 @@ class ToadApp(DeclaredWidgetActions, CommsHost[Observing], ClientApplication, Tr
     MODES = {"workspace": WorkspaceScreen}
     session_entries = TextualSessionEntry
     lifetime_kind = TerminalApplicationLifetime
+    application: TerminalApplicationLifetime
     BINDING_GROUP_TITLE = "System"
     ALLOW_IN_MAXIMIZED_VIEW = ""
 

@@ -5,14 +5,11 @@ from __future__ import annotations
 from typing import Any
 
 import asyncio
-import os
-import shlex
 import signal
 from abc import abstractmethod
 from collections import deque
 from contextlib import AsyncExitStack
-from dataclasses import dataclass, field
-from collections.abc import Mapping
+from dataclasses import dataclass
 
 from acp import schema as protocol
 from agent_comms.execution.child_outcome import (
@@ -22,47 +19,13 @@ from agent_comms.execution.child_outcome import (
 )
 from agent_comms.execution.child_process import join_retirement
 from agent_comms.execution.pty_process import PtyProcess
+from agent_comms.execution.terminal_invocation import TerminalInvocation
 from live_surfaces.subscriptions import SurfaceSubscriptions
 from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from live_surfaces.terminal import ansi
 from toad.shell_read import shell_read
-from toad.terminal_environment import for_child, login_shell
-
-
-@dataclass
-class Command:
-    """A command and corresponding environment."""
-
-    script: str
-    """One compiled shell invocation; never reclassified from its text."""
-    env: Mapping[str, str]
-    """Environment variables."""
-    cwd: str | None
-    """Current working directory."""
-    shell: str = field(default_factory=lambda: login_shell(os.environ), kw_only=True)
-    """Original launch shell; catalog scripts explicitly select /bin/sh."""
-
-    @classmethod
-    def for_script(cls, script: str, *, env: Mapping[str, str] | None = None, cwd: str | None = None) -> Command:
-        """Catalog shell scripts use the standard shell and terminal environment."""
-        return cls(script, for_child(os.environ) | (env or {}), cwd, shell="/bin/sh")
-
-    @classmethod
-    def for_argv(cls, command: str, args: list[str], *, env: Mapping[str, str], cwd: str) -> Command:
-        """Compile ACP executable/arguments exactly once at its typed boundary."""
-        return cls(shlex.join([command, *args]), env, cwd)
-
-    def environment(self) -> Mapping[str, str]:
-        return os.environ | self.env
-
-    @property
-    def shell_command(self) -> tuple[str, str, str]:
-        return self.shell, "-c", self.script
-
-    def __str__(self) -> str:
-        return self.script
 
 
 class TerminalOutcome(DeclaredFamily, affix="TerminalOutcome"):
@@ -332,6 +295,13 @@ class ExecutionPresenter:
         raise NotImplementedError
 
 
+class TerminalScreen(ExecutionPresenter):
+    """A terminal presenter that projects the original ANSI screen and its damage."""
+
+    @abstractmethod
+    def project_state(self, damage: ansi.TerminalDamage) -> None: ...
+
+
 class TerminalOutput(ResizableTerminal, SurfaceSubscriptions):
     """ANSI state and retained output shared by local and Core-hosted terminals."""
 
@@ -350,9 +320,14 @@ class TerminalOutput(ResizableTerminal, SurfaceSubscriptions):
         # An existing ANSI resource retains prefixes and sequential command output.
         self.state = ansi.TerminalState(self.write_stdin, width=width, height=height) if state is None else state
 
-    @abstractmethod
     async def write_stdin(self, text: str | bytes, hide_echo: bool = False):
-        """Send terminal input through its original transport."""
+        """Encode text once at the public input boundary; transports receive bytes."""
+        data = text.encode("utf-8") if isinstance(text, str) else text
+        return await self.write_transport(data)
+
+    @abstractmethod
+    async def write_transport(self, data: bytes):
+        """Send bytes through the original transport."""
 
     async def start(self) -> None:
         """Attach to the original terminal operation."""
@@ -439,7 +414,7 @@ class TerminalExecution(TerminalOutput):
 
     def __init__(
         self,
-        command: Command,
+        command: TerminalInvocation,
         output_byte_limit: int | None = None,
         *,
         width: int = ansi.TerminalState.DEFAULT_WIDTH,
@@ -451,7 +426,7 @@ class TerminalExecution(TerminalOutput):
         self.init_terminal_output(output_byte_limit, width=width, height=height, state=state)
 
     @property
-    def command(self):
+    def command(self) -> TerminalInvocation:
         return self._command
 
     @property
@@ -481,9 +456,9 @@ class TerminalExecution(TerminalOutput):
             async with AsyncExitStack() as cleanup:
                 command = self.command
                 acquired = await PtyProcess.acquire(
-                    command.shell_command,
+                    command.argv,
                     env=command.environment(),
-                    cwd=command.cwd,
+                    cwd=command.working_directory(),
                     width=self.state.width,
                     height=self.state.height,
                     cleanup=cleanup,
@@ -505,6 +480,5 @@ class TerminalExecution(TerminalOutput):
             # The task's result becomes authoritative only after this returns.
             asyncio.get_running_loop().call_soon(self.project, ansi.WholeTerminal())
 
-    async def write_stdin(self, text: str | bytes, hide_echo: bool = False):
-        data = text.encode("utf-8", "ignore") if isinstance(text, str) else text
+    async def write_transport(self, data: bytes):
         return await self.operation.write(data)

@@ -80,7 +80,7 @@ lock = ResolvedLock.read(Path(sys.argv[1]))
 editable = frozenset(canonicalize_name(name) for name in sys.argv[2:])
 print("\n".join(lock.tracked_requirements(editable)))
 TRACKED
-    "$uv" pip install -q --python "$stage/bin/python" --no-deps -r "$stage/tracked.txt"
+    "$uv" pip install -q --python "$stage/bin/python" --no-deps --upgrade --refresh -r "$stage/tracked.txt"
     # Toad reads its own distribution metadata, and every process imports its source from src:
     # this environment is reused across source changes, so a copied Toad would freeze at the
     # tree that first built it, and every test that starts its own Python would run that copy.

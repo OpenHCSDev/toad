@@ -28,11 +28,15 @@ from toad.core.context_inspection import HoldingInspection
 from toad.thread_identity import SessionIdentity
 from toad.thread_sidebar_declarations import ContextSidebarPanel
 from toad.qt.metrics import UiGap
-from toad.qt.placement import DeferredSidebarPanel
+from toad.qt.qt_types import DeferredSidebarPanel
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.qt_types import hbox, vbox, wrapped_label
 
-class QtContextExplorer(ContextInspectionReader, RefreshingSessionPanel, QWidget, metaclass=PyQtWidgetMeta):
+class QtContextExplorer(ContextInspectionReader, RefreshingSessionPanel, QWidget, DeferredSidebarPanel, declared_name="context_panel"):
+    @classmethod
+    def create(cls, pane) -> QtContextExplorer:
+        return cls(pane.app, pane._context_intents, pane)
+
     panel_type = ContextSidebarPanel
 
     """Qt sibling of `widgets.context_explorer.ContextExplorer`.
@@ -267,7 +271,4 @@ class QtContextExplorer(ContextInspectionReader, RefreshingSessionPanel, QWidget
         if model is not None:
             self.intent.expanded.discard(model.key)
 
-class ContextPanelDeferredSidebarPanel(DeferredSidebarPanel):
-    @classmethod
-    def create(cls, pane) -> QtContextExplorer:
-        return QtContextExplorer(pane.app, pane._context_intents, pane)
+

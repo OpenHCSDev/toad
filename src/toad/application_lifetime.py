@@ -385,6 +385,9 @@ class ApplicationLifetime:
         await self.app.tab_order.flush()
         await self.app.saved_settings.save()
 
+    def publish_usage(self, event_name: str, **properties: object) -> None:
+        """Only the terminal application reports opt-in usage."""
+
 
 class TerminalApplicationLifetime(ApplicationLifetime):
     """The terminal application's start and quit: it reports opt-in usage, attaches terminal
@@ -410,6 +413,9 @@ class TerminalApplicationLifetime(ApplicationLifetime):
             self.app.schedule_ui(partial(self.usage.publish, "toad-install"))
         self.usage.publish("toad-run")
         await super().start()
+
+    def publish_usage(self, event_name: str, **properties: object) -> None:
+        self.usage.publish(event_name, **properties)
 
     def started(self) -> None:
         app = self.app

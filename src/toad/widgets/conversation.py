@@ -1642,7 +1642,7 @@ class Conversation(
 
     def agent_connected(self, agent: SessionAgent) -> None:
         self.feedback.flash(Content.assemble(agent.get_info(), " connected"), style="success")
-        self.launch.publish_usage(self.app.application.usage.publish, "agent-session-begin")
+        self.launch.publish_usage(self.app.application.publish_usage, "agent-session-begin")
 
     def on_turn_cancelling(self) -> None:
         if self._loading is not None and self._loading.is_attached:
@@ -1786,7 +1786,7 @@ class Conversation(
     def _publish_session_end(self) -> None:
         self.session_clock.report_end(
             self.launch,
-            self.app.application.usage.publish,
+            self.app.application.publish_usage,
             agent_session_fail=self._agent_fail,
             shell_count=self._shell_count,
             turn_count=self._turn_count,
@@ -2328,7 +2328,7 @@ class Conversation(
         self.app.show_error(event.message, "Agent failure")
 
         self.launch.publish_usage(
-            self.app.application.usage.publish,
+            self.app.application.publish_usage,
             "agent-session-error",
             message=event.message,
             details=event.details,

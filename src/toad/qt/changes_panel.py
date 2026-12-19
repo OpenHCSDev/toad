@@ -38,9 +38,9 @@ from ui_theme.scheme import (
 from toad.client.changes_panel import ChangesPanelView
 from toad.qt.metrics import UiGap
 from toad.qt.tap_flash import QtPushButton
-from toad.qt.placement import DeferredSidebarPanel
+from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from toad.thread_sidebar_declarations import ChangesSidebarPanel
-from toad.qt.qt_types import QtThreadSidebarPanelBody, hbox, populate_list_widget, vbox
+from toad.qt.qt_types import DeferredSidebarPanel, QtThreadSidebarPanelBody, hbox, populate_list_widget, vbox
 
 
 class _UnifiedDiffHighlighter(QSyntaxHighlighter):
@@ -74,7 +74,7 @@ class _UnifiedDiffHighlighter(QSyntaxHighlighter):
             self.setFormat(0, len(text), self._hunk)
 
 
-class QtChangesPanel(ChangesPanelView, QtThreadSidebarPanelBody):
+class QtChangesPanel(ChangesPanelView, QtThreadSidebarPanelBody, DeferredSidebarPanel, declared_name="changes_panel"):
     """Qt right-sidebar Changes & Diff panel inheriting shared ``ChangesPanelView``."""
 
     panel_type = ChangesSidebarPanel
@@ -262,7 +262,4 @@ class QtChangesPanel(ChangesPanelView, QtThreadSidebarPanelBody):
         self.status_label.setVisible(True)
 
 
-class ChangesPanelDeferredSidebarPanel(DeferredSidebarPanel):
-    @classmethod
-    def create(cls, pane) -> QtChangesPanel:
-        return QtChangesPanel(pane.app, pane)
+

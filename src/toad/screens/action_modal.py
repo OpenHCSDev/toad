@@ -1,5 +1,7 @@
 import shutil
 
+from agent_comms.execution.shell_command import Command
+from agent_comms.execution.terminal_environment import login_shell
 from textual.app import ComposeResult
 from textual import work
 from textual import containers
@@ -10,7 +12,7 @@ from toad.native_style import FillHeight, FillWidth
 from toad.screens.modal import CenteredDismissibleScreen
 
 
-from toad.terminal_execution import Command, TerminalExecution
+from toad.terminal_execution import TerminalExecution
 from toad.client.agent_schema import AgentDefinition
 from toad.catalog_actions import CatalogCommandAction
 from toad.core.source_events import CommandComplete
@@ -24,7 +26,6 @@ from live_surfaces.terminal.ansi import TerminalDamage, WholeTerminal
 from textual.css.native import DeclaresTheme, Keyword, NativeDeclaration, Percent, TextVariable, Variable
 from textual.css.styles import Styles
 from ui_theme.scheme import ErrorColour, PrimaryColour, SuccessColour
-from toad.terminal_environment import login_shell
 from toad.widgets.terminal import ExecutionTerminal
 from textual.events import Unmount
 
@@ -159,7 +160,7 @@ class ActionModal(CoreEventReceiver, CenteredDismissibleScreen[int]):
     ) -> None:
         self.operation = action
         self.agent = agent
-        self.command = Command.for_script(command, env=env, cwd=cwd)
+        self.command = Command.for_script(command, env=env or {}, cwd=cwd or "")
         super().__init__()
 
     def compose(self) -> ComposeResult:

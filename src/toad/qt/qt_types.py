@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from collections.abc import Callable, Iterable
 
 from PySide6.QtCore import QObject, QRect, QRectF, QTimer, Qt
@@ -16,11 +18,43 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from metaclass_registry.declared_family import DeclaredFamily, FamilyMeta, ModuleMembers
+from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from toad.thread_sidebar_declarations import ThreadSidebarPanelBody
 
 
 class QtThreadSidebarPanelBody(ThreadSidebarPanelBody, QWidget):
     """Composes ThreadSidebarPanelBody, QWidget."""
+
+
+class QtDeclaredFamilyMeta(FamilyMeta, PyQtWidgetMeta):
+    """Composes PyQtWidgetMeta and FamilyMeta for Qt widget declared families."""
+
+
+class DeferredSidebarPanel(
+    ModuleMembers,
+    DeclaredFamily,
+    affix="DeferredSidebarPanel",
+    metaclass=QtDeclaredFamilyMeta,
+    discovery_package="toad.qt",
+):
+    """Right-sidebar panel factories loaded one module at a time when first opened."""
+
+    @classmethod
+    def create(cls, pane) -> QWidget:
+        factory: Any = cls
+        return factory(pane.app, pane)
+
+    @classmethod
+    def bind_panel(cls, panel: QWidget, pane) -> None:
+        panel.bind(pane._view)
+
+    @classmethod
+    def build(cls, pane) -> QWidget:
+        panel = cls.create(pane)
+        panel.setVisible(False)
+        cls.bind_panel(panel, pane)
+        return panel
 
 
 def populate_list_widget(

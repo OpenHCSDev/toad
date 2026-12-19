@@ -8,15 +8,19 @@ live in one shared owner with zero frontend duplication.
 from __future__ import annotations
 
 from abc import abstractmethod
-import os
 from pathlib import Path
-import shlex
-from typing import Any
+from typing import ClassVar
 
+from agent_comms.transport.terminal_wire import TerminalGeometry
+from toad.client.connection import CoreConnection
 from live_surfaces.projection import SurfaceRepaint
 from live_surfaces.terminal import ansi
-from toad.terminal_environment import for_child, login_shell
-from toad.terminal_execution import Command, TerminalExecution, TerminalOutput, ExecutionPresenter
+from live_surfaces.terminal.keys import typed
+from toad.terminal_execution import (
+    TerminalOutput,
+    ExecutionPresenter,
+    TerminalScreen,
+)
 
 
 class ClippedViewportRepaint(SurfaceRepaint):
@@ -44,15 +48,21 @@ class ClippedViewportRepaint(SurfaceRepaint):
 class TerminalPanelView(ExecutionPresenter):
     """Shared PTY session controller for a checkout's embedded terminal panel."""
 
-    screen_view: Any
+    screen_view: TerminalScreen
+    _state: ansi.TerminalState
+    keys_label: ClassVar[str] = "Keys"
+    keys_help: ClassVar[str] = r"Send <Esc>, <C-c>, <CR> or \n without adding Enter."
 
     def init_terminal_view(self, checkout: Path) -> None:
         self._checkout: Path = Path(checkout)
         self._execution: TerminalOutput | None = None
-        self._state: ansi.TerminalState | None = None
         self._write_stdin = None
         self._cols: int = ansi.TerminalState.DEFAULT_WIDTH
         self._rows: int = ansi.TerminalState.DEFAULT_HEIGHT
+
+    @property
+    @abstractmethod
+    def terminal_connection(self) -> CoreConnection: ...
 
     @property
     def checkout_path(self) -> Path:
@@ -89,26 +99,14 @@ class TerminalPanelView(ExecutionPresenter):
         if self.can_project_screen:
             self.screen_view.project_state(damage)
 
-    def make_shell_command(self) -> Command:
-        shell = login_shell(os.environ)
-        env = for_child(os.environ)
-        return Command(
-            f"exec {shlex.quote(shell)} -i",
-            env,
-            str(self._checkout),
-            shell=shell,
-        )
-
     async def start_shell(self) -> None:
         if self._execution is not None:
             return
-        execution = TerminalExecution(
-            self.make_shell_command(),
-            width=self._cols,
-            height=self._rows,
+        execution = self.terminal_connection.shell_output(
+            self._checkout, TerminalGeometry(self._cols, self._rows),
         )
         await self.start_terminal(execution)
-        self.present_terminal_header(f"{self._checkout.name} · {Path(execution.command.shell).name}")
+        self.present_terminal_header(f"{self._checkout.name} · shell")
 
     async def start_terminal(self, execution: TerminalOutput) -> None:
         """Attach an existing original operation without choosing its transport again."""
@@ -134,6 +132,12 @@ class TerminalPanelView(ExecutionPresenter):
             await self.start_shell()
         if self._execution is not None:
             await self._execution.write_stdin(data)
+
+    async def send_line(self, text: str) -> None:
+        await self.send_input(text + "\r")
+
+    async def send_keys(self, text: str) -> None:
+        await self.send_input(typed(text))
 
     async def send_interrupt(self) -> None:
         await self.send_input("\x03")

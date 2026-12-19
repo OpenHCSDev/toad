@@ -25,11 +25,21 @@ from toad.client.project_tree_intent import (
     TreeIntent,
 )
 from toad.client.project_view import ProjectView
-from toad.qt.placement import DeferredSidebarPanel
+from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
+from toad.qt.qt_types import DeferredSidebarPanel
 from toad.qt.qt_types import QtThreadSidebarPanelBody, vbox
 
 
-class QtProjectPanel(ProjectView, ProjectTreeOwner, QtThreadSidebarPanelBody):
+class QtProjectPanel(ProjectView, ProjectTreeOwner, QtThreadSidebarPanelBody, DeferredSidebarPanel, declared_name="project_panel"):
+    @classmethod
+    def bind_panel(cls, panel, pane) -> None:
+        pass
+
+    @classmethod
+    def create(cls, pane) -> QtProjectPanel:
+        path = (pane._view.view_project() or pane.app.project_dir).path
+        return cls(path, parent=pane, app=pane.app)
+
     panel_type = ProjectSidebarPanel
 
     """The Qt sidebar's project tree. `ProjectView` is the toolkit-neutral base
@@ -175,12 +185,4 @@ class QtProjectPanel(ProjectView, ProjectTreeOwner, QtThreadSidebarPanelBody):
         return ProjectTreeIntent.capture(self)
 
 
-class ProjectPanelDeferredSidebarPanel(DeferredSidebarPanel):
-    @classmethod
-    def bind_panel(cls, panel, pane) -> None:
-        pass
 
-    @classmethod
-    def create(cls, pane) -> QtProjectPanel:
-        path = (pane._view.view_project() or pane.app.project_dir).path
-        return QtProjectPanel(path, parent=pane, app=pane.app)
