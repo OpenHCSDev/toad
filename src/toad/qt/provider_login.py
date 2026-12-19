@@ -1,23 +1,17 @@
 """Provider sign-in in the same native terminal surface as the Qt sidebar."""
 from __future__ import annotations
 
-from abc import abstractmethod
-from functools import partial
-from typing import Any
-
-from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 
 from live_surfaces.terminal import ansi
 from toad.client.provider_login import (
-    NativeProviderLoginCommand,
     ProviderLoginModal,
-    ProviderLoginPresentation,
     ProviderLoginTerminalView,
 )
-from toad.terminal_execution import TerminalExecution, TerminalOutput
+from toad.client.application_login import ApplicationProviderLoginPresentation
+from toad.terminal_execution import TerminalOutput
 from toad.qt.presented_window import PresentedWindow
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.terminal_surface import QtTerminalPanel
@@ -87,31 +81,8 @@ class QtProviderLoginDialog(ProviderLoginModal, PresentedWindow, metaclass=PyQtW
         return await self.run_login_modal()
 
 
-class QtProviderLoginPresentation(ProviderLoginPresentation):
+class QtProviderLoginPresentation(ApplicationProviderLoginPresentation):
     """Shared Qt presentation of local and Core-hosted provider login."""
-
-    @property
-    @abstractmethod
-    def login_host(self) -> Any: ...
-
-    async def run_provider_login(
-        self,
-        *,
-        provider: str = "",
-        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
-        action: str = "login",
-    ) -> int:
-        host = self.login_host
-        command = await host.preparation.run_thread(
-            partial(
-                NativeProviderLoginCommand.prepare,
-                str(host.project_dir.path),
-                provider=provider,
-                account=account,
-                action=action,
-            ),
-        )
-        return await self.present_provider_login(TerminalExecution(command))
 
     async def present_provider_login(self, execution: TerminalOutput) -> int:
         return await QtProviderLoginDialog(self.login_host, execution).run()

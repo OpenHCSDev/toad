@@ -62,7 +62,13 @@ from agent_comms.ui_model.surface_observation import (
     StopRunOutputs,
 )
 from metaclass_registry.mro_dispatch import MroDispatch, handles
+from toad.client.provider_login_presentation import ProviderLoginPresentation
 from toad.client.run_output import TerminalOutputReader
+from toad.client.terminal_output import RemoteTerminalOutput
+from toad.terminal_execution import TerminalExecution, TerminalOutput
+from agent_comms.execution.shell_launch import ShellLaunch
+from agent_comms.transport.terminal_opening import ShellOpening
+from agent_comms.transport.terminal_wire import TerminalGeometry
 from toad.no_worker import UnitTask
 
 from agent_comms.messaging.message_files import FileUpload
@@ -146,8 +152,7 @@ from agent_comms.ui_model.sidebar import ChannelRowModel, SidebarModel, SidebarO
 from agent_comms.ui_model.status import OpenThreadStatus
 
 from toad.client.agent_processes import AgentProcesses, NoAgentProcesses
-from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
-from toad.client.provider_login import ProviderLoginPresentation
+from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount, SignInAction
 from toad.client.transcript_reader import CoordinationTranscriptReader
 from toad.client.bus_selection import BusChoice, ProfileArgument, hold_ui_profile, release_ui_grant
 from toad.client.host import CommsHost
@@ -380,10 +385,15 @@ class CoreConnection(ABC):
         *,
         provider: str = "",
         account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
-        action: str = "login",
+        action: str = SignInAction.declared_name,
     ) -> int:
         return await presentation.run_provider_login(
             provider=provider, account=account, action=action,
+        )
+
+    def shell_output(self, directory: Path, geometry: TerminalGeometry) -> TerminalOutput:
+        return TerminalExecution(
+            ShellLaunch.for_directory(directory), width=geometry.width, height=geometry.height,
         )
 
 
@@ -396,13 +406,18 @@ class RemoteCoreConnection(StartupArgumentOwner, ProfileArgument, ProcessRemoteC
 
     agent_processes: ClassVar[AgentProcesses] = NoAgentProcesses()
 
+    def shell_output(self, directory: Path, geometry: TerminalGeometry) -> TerminalOutput:
+        return RemoteTerminalOutput.for_opening(
+            self, ShellOpening(directory, geometry=geometry),
+        )
+
     async def connect_provider(
         self,
         presentation: ProviderLoginPresentation,
         *,
         provider: str = "",
         account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
-        action: str = "login",
+        action: str = SignInAction.declared_name,
     ) -> int:
         """Core's authenticated connector owns hosted login, never this client's credentials."""
         return await presentation.run_remote_provider_login(

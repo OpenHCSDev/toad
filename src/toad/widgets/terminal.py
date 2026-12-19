@@ -1,5 +1,5 @@
 from __future__ import annotations
-from toad.terminal_execution import ExecutionPresenter, ResizableTerminal
+from toad.terminal_execution import TerminalScreen, ResizableTerminal
 from toad.block_navigation import ConversationBlock
 from dataclasses import dataclass
 
@@ -57,7 +57,7 @@ class ViewportRepaint(ClippedViewportRepaint):
 
 
 class Terminal(
-    ExecutionPresenter,
+    TerminalScreen,
     ResizableTerminal,
     NativeTextKeys,
     ConversationBlock,

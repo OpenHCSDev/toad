@@ -23,6 +23,7 @@ from agent_comms.execution.acp_extension import (
     encode_request,
 )
 from agent_comms.execution.acp_failure import ACPFailure, RequestFailure
+from agent_comms.execution.shell_command import Command
 from agent_comms.nominal.field_codec import NoAcpSessionId
 
 from toad.agent_binding import CompactsContext
@@ -31,7 +32,7 @@ from toad.acp.queue_attachment import QueueActionRefused
 from toad.acp.session_binding import SessionBinding
 from toad.acp.status import StopReason
 from toad.acp.terminal_controller import TerminalController, TerminalSessionRetired
-from toad.terminal_execution import Command, SurfaceAttacher
+from toad.terminal_execution import SurfaceAttacher
 from toad.client.transcript_reader import CoordinationTranscriptReader
 from toad.core import events as core_events
 from toad.core.events import (

@@ -3,10 +3,11 @@ import asyncio
 import shlex
 import sys
 
+from agent_comms.execution.shell_command import Command
 from textual.app import App, ComposeResult
 from textual.widgets import Static
 
-from toad.terminal_execution import Command, TerminalExecution
+from toad.terminal_execution import TerminalExecution
 from toad.textual_colours import ThemedApp
 from toad.screens.action_modal import CommandPane
 

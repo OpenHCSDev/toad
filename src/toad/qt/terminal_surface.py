@@ -4,6 +4,7 @@ import asyncio
 from dataclasses import dataclass
 from math import ceil
 
+from agent_comms.transport.terminal_wire import TerminalGeometry
 from PySide6.QtCore import QEvent, QObject, QPointF, QRect, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QTextLayout
 from PySide6.QtWidgets import (
@@ -17,11 +18,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from live_surfaces.terminal.ansi import TerminalDamage, TerminalState, WholeTerminal
+from toad.client.connection import CoreConnection
 from toad.client.terminal_panel import ClippedViewportRepaint, TerminalPanelView
 from toad.qt.metrics import UiGap
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.surface_rows import QtSurfaceRows
-from toad.terminal_execution import ExecutionPresenter
+from toad.terminal_execution import TerminalScreen
 from toad.thread_sidebar_declarations import TerminalSidebarPanel
 from toad.qt.qt_types import QtThreadSidebarPanelBody, hbox, vbox
 from ui_theme.scheme import BackgroundColour
@@ -49,7 +51,7 @@ class QtViewportRepaint(ClippedViewportRepaint):
         ))
 
 
-class QtTerminalView(ExecutionPresenter, QtSurfaceRows, QAbstractScrollArea):
+class QtTerminalView(TerminalScreen, QtSurfaceRows, QAbstractScrollArea):
     """History size changes scrollbar geometry, never the number of rows painted."""
 
     resized = Signal(int, int)
@@ -63,6 +65,7 @@ class QtTerminalView(ExecutionPresenter, QtSurfaceRows, QAbstractScrollArea):
         font.setStyleHint(QFont.StyleHint.Monospace)
         self.setFont(font)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAttribute(Qt.WidgetAttribute.WA_InputMethodEnabled, True)
         renderer.themed(self, self._theme_changed)
 
     @property
@@ -72,6 +75,13 @@ class QtTerminalView(ExecutionPresenter, QtSurfaceRows, QAbstractScrollArea):
     @property
     def cell_width(self) -> int:
         return max(1, self.fontMetrics().horizontalAdvance("M"))
+
+    @property
+    def terminal_geometry(self) -> TerminalGeometry:
+        return TerminalGeometry(
+            max(1, self.viewport().width() // self.cell_width),
+            max(1, self.viewport().height() // self.row_height),
+        )
 
     @property
     def visible_rows(self) -> int:
@@ -103,10 +113,8 @@ class QtTerminalView(ExecutionPresenter, QtSurfaceRows, QAbstractScrollArea):
 
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt virtual
         super().resizeEvent(event)
-        self.resized.emit(
-            max(1, self.viewport().width() // self.cell_width),
-            max(1, self.viewport().height() // self.row_height),
-        )
+        geometry = self.terminal_geometry
+        self.resized.emit(geometry.width, geometry.height)
         if self.state is not None:
             self.project_state(WholeTerminal())
 
@@ -144,7 +152,12 @@ _SPECIAL_KEYS: dict[Qt.Key, str] = {
 class QtTerminalPanel(TerminalPanelView, QtThreadSidebarPanelBody):
     """Qt right-sidebar interactive PTY shell inheriting shared ``TerminalPanelView``."""
 
+    screen_view: QtTerminalView
     panel_type = TerminalSidebarPanel
+
+    @property
+    def terminal_connection(self) -> CoreConnection:
+        return self._app.coordination_access.connection
 
     def __init__(self, app, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -164,6 +177,11 @@ class QtTerminalPanel(TerminalPanelView, QtThreadSidebarPanelBody):
         self.interrupt_button.clicked.connect(lambda: self._spawn(self.send_interrupt()))
         self.restart_button = QtPushButton("Restart", self)
         self.restart_button.clicked.connect(lambda: self._spawn(self.restart_shell()))
+        self.keys_button = QtPushButton(self.keys_label, self)
+        self.keys_button.setToolTip(self.keys_help)
+        self.keys_button.clicked.connect(
+            lambda: self._spawn(self.send_keys(self._take_input()))
+        )
         top.addWidget(self.header_label)
         self._header_bar = QWidget(self)
         self._header_bar.setMinimumWidth(0)
@@ -173,6 +191,7 @@ class QtTerminalPanel(TerminalPanelView, QtThreadSidebarPanelBody):
         self._header_actions.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
         self._header_actions.addWidget(self.interrupt_button, 0, 0)
         self._header_actions.addWidget(self.restart_button, 0, 1)
+        self._header_actions.addWidget(self.keys_button, 0, 2)
         top.addWidget(self._header_bar)
         outer.addLayout(top)
 
@@ -229,10 +248,13 @@ class QtTerminalPanel(TerminalPanelView, QtThreadSidebarPanelBody):
         else:
             self.present_execution(WholeTerminal())
 
-    def _send_line(self) -> None:
+    def _take_input(self) -> str:
         text = self.command_input.text()
         self.command_input.clear()
-        self._spawn(self.send_input(text + "\r"))
+        return text
+
+    def _send_line(self) -> None:
+        self._spawn(self.send_line(self._take_input()))
 
     def _arrange_terminal_controls(self) -> None:
         buttons = self._header_bar.findChildren(
@@ -249,6 +271,9 @@ class QtTerminalPanel(TerminalPanelView, QtThreadSidebarPanelBody):
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt virtual
         if watched is self._header_bar and event.type() == QEvent.Type.Resize:
             self._arrange_terminal_controls()
+        if watched is self.screen_view and event.type() == QEvent.Type.ShortcutOverride:
+            event.accept()
+            return True
         if watched is self.screen_view and event.type() == QEvent.Type.KeyPress:
             key = event.key()  # type: ignore[attr-defined]
             mods = event.modifiers()  # type: ignore[attr-defined]

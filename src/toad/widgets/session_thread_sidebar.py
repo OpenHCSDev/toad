@@ -31,6 +31,7 @@ from toad.thread_sidebar_declarations import (
     PlanSidebarPanel,
     ProjectSidebarPanel,
     TerminalSidebarPanel,
+    TasksSidebarPanel,
     ThreadSidebarPanelBody,
 )
 from toad.widgets.context_explorer import ContextExplorer
@@ -45,6 +46,7 @@ from toad.widgets.side_bar import (
 from toad.widgets.project_panel import NO_PROJECT_VIEW, ProjectPanel
 from toad.widgets.sidebar_panel import SidebarPanelWidget, VerticalSidebarPanel
 from toad.widgets.terminal_panel import TerminalPanel
+from toad.widgets.tasks_panel import TasksPanel
 from toad.widgets.thread_comms import (
     RelationshipSort,
     RelationshipTreeState,
@@ -255,6 +257,13 @@ class TerminalSessionPanel(ThreadDetailsPanel[TerminalPanel]):
 
     def make_widget(self, screen) -> TerminalPanel:
         return TerminalPanel(screen.project_path.path)
+
+
+class TasksSessionPanel(ThreadDetailsPanel[TasksPanel]):
+    panel_type = TasksSidebarPanel
+
+    def make_widget(self, screen) -> TasksPanel:
+        return TasksPanel(screen)
 
 
 class ContextSessionPanel(SessionPanel):

@@ -3,71 +3,12 @@ from __future__ import annotations
 
 import re
 
-from typing import Any
 
 import asyncio
 from abc import abstractmethod
-from collections.abc import Mapping
-from functools import cached_property
-import shlex
 
-from agent_comms.execution.child_process import join_retirement
-from agent_comms.execution.login import LoginInvocation
-from agent_comms.execution.provider_account import (
-    DEFAULT_PROVIDER_ACCOUNT,
-    LoginAction,
-    ProviderAccount,
-    SignInAction,
-)
-from agent_comms.transport.remote_core import ConnectorClient
-from agent_comms.transport.provider_login_client import ProviderLoginClient
-from agent_comms.transport.provider_login_wire import (
-    ExitedLoginOutput,
-    LoginGeometry,
-    OpenProviderLogin,
-    TextLoginOutput,
-)
-from live_surfaces.terminal import ansi
-from metaclass_registry.mro_dispatch import MroDispatch, handles
-from toad.terminal_execution import Command, TerminalCompletion, TerminalOutput
+from toad.terminal_execution import TerminalOutput
 from toad.client.terminal_panel import TerminalPanelView
-
-
-class ProviderLoginPresentation:
-    """Native presentations of the connection's local or hosted provider login."""
-
-    @abstractmethod
-    async def run_provider_login(
-        self,
-        *,
-        provider: str = "",
-        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
-        action: str = "login",
-    ) -> int: ...
-
-    @abstractmethod
-    async def present_provider_login(self, execution: TerminalOutput) -> int: ...
-
-    async def run_remote_provider_login(
-        self,
-        connector: ConnectorClient,
-        *,
-        provider: str = "",
-        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
-        action: str = "login",
-    ) -> int:
-        geometry = LoginGeometry(ansi.TerminalState.DEFAULT_WIDTH, ansi.TerminalState.DEFAULT_HEIGHT)
-        opening = OpenProviderLogin(provider, geometry, account=account, action=action)
-        async with connector.provider_login(opening) as session:
-            execution = RemoteProviderLoginOutput(
-                session, width=geometry.width, height=geometry.height,
-            )
-            try:
-                return await self.present_provider_login(execution)
-            finally:
-                # A native view may already have dropped its attachment while closing.
-                # The connector still outlives retirement of the original I/O owner.
-                await execution.close()
 
 
 
@@ -125,11 +66,11 @@ class ProviderLoginModal:
     terminal: ProviderLoginTerminalView
 
     def init_login_modal(self) -> None:
-        self._running: asyncio.Task[int] | None = None
+        self._login_task: asyncio.Task[int] | None = None
 
     def _dismissed(self) -> None:
-        if self._running is not None:
-            self._running.cancel()
+        if self._login_task is not None:
+            self._login_task.cancel()
 
     @abstractmethod
     async def open_login_modal(self) -> None: ...
@@ -138,107 +79,13 @@ class ProviderLoginModal:
     def close_login_modal(self) -> None: ...
 
     async def run_login_modal(self) -> int:
-        self._running = asyncio.current_task()
+        self._login_task = asyncio.current_task()
         try:
             await self.open_login_modal()
             await self.terminal.start_shell()
             self.terminal.focus_terminal_surface()
             return await self.terminal.wait_login()
         finally:
-            self._running = None
+            self._login_task = None
             await self.terminal.close_shell()
             self.close_login_modal()
-
-
-class NativeProviderLoginCommand(Command):
-    """Login's stripped environment is complete; never restore the launching thread's state."""
-
-    @classmethod
-    def prepare(
-        cls,
-        cwd: str,
-        *,
-        provider: str = "",
-        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
-        action: str = "login",
-    ) -> NativeProviderLoginCommand:
-        action_cls = LoginAction.member_named(action) if action else SignInAction
-        invocation = LoginInvocation.prepare(provider, account=account, action=action_cls)
-        return cls(shlex.join(invocation.command), invocation.env, cwd, shell="/bin/sh")
-
-    def environment(self) -> Mapping[str, str]:
-        return self.env
-
-
-class RemoteProviderLoginOutput(TerminalOutput, MroDispatch):
-    """Present Core's original typed terminal; never launch a local command."""
-
-    def __init__(self, session: ProviderLoginClient, *, width: int, height: int):
-        self.session = session
-        self.init_terminal_output(width=width, height=height)
-        loop = asyncio.get_running_loop()
-        self._ready: asyncio.Future[None] = loop.create_future()
-        self._completion: asyncio.Future[TerminalCompletion] = loop.create_future()
-        self._io = asyncio.TaskGroup()
-
-    @cached_property
-    def _task(self) -> asyncio.Task[TerminalCompletion]:
-        task = asyncio.create_task(self._read(), name=type(self).__name__)
-        task.add_done_callback(self._settle_startup)
-        return task
-
-    def _settle_startup(self, task: asyncio.Task[TerminalCompletion]) -> None:
-        if task.cancelled() and not self._ready.done():
-            self._ready.cancel()
-
-    def begin_transport(self) -> asyncio.Future[Any]:
-        _ = self._task
-        return self._ready
-
-    async def _read(self) -> TerminalCompletion:
-        try:
-            async with self._io:
-                self._ready.set_result(None)
-                async for output in self.session.outputs():
-                    await self.dispatch(output)
-            return self._completion.result()
-        except BaseException as error:
-            if not self._ready.done():
-                self._ready.set_exception(error)
-            raise
-        finally:
-            self.state.show_cursor = False
-            asyncio.get_running_loop().call_soon(self.project, ansi.WholeTerminal())
-
-    @handles(TextLoginOutput)
-    async def _text(self, output: TextLoginOutput) -> None:
-        data = output.text.encode("utf-8")
-        self._record_output(data)
-        self.project(await self.state.write_bytes(data))
-
-    @handles(ExitedLoginOutput)
-    async def _exited(self, output: ExitedLoginOutput) -> None:
-        self.project(await self.state.write_bytes(b"", final=True))
-        self._completion.set_result(TerminalCompletion.capture(output.outcome))
-
-    async def write_stdin(self, text: str | bytes, hide_echo: bool = False):
-        # The remote wire admits text, unlike the local PTY's byte input.
-        value = text.decode("utf-8") if isinstance(text, bytes) else text
-        await self._io.create_task(self.session.write(value))
-        return len(value.encode("utf-8"))
-
-    def resize_transport(self, width: int, height: int) -> None:
-        if self._ready.done() and not self._task.done():
-            self._io.create_task(self.session.resize(LoginGeometry(width, height)))
-
-    async def wait(self) -> TerminalCompletion:
-        return await asyncio.shield(self._task)
-
-    async def close_transport(self) -> None:
-        await join_retirement(asyncio.create_task(self._retire()))
-
-    async def _retire(self) -> None:
-        if not self._task.done():
-            self._task.cancel()
-        # The original task retains the outcome or error; close only joins it.
-        await asyncio.gather(self._task, return_exceptions=True)

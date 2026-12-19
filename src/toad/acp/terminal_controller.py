@@ -3,9 +3,10 @@ from abc import abstractmethod
 import asyncio
 
 from agent_comms.execution.child_process import join_retirement
+from agent_comms.execution.shell_command import Command
 from metaclass_registry.declared_family import DeclaredFamily
 
-from toad.terminal_execution import Command, SurfaceAttacher, TerminalExecution, ToolState
+from toad.terminal_execution import SurfaceAttacher, TerminalExecution, ToolState
 
 
 class TerminalSessionRetired(RuntimeError):

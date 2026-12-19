@@ -39,7 +39,6 @@ from agent_comms.transport.tools.sidebar import CommsThreadConfigurationTool
 
 from toad.client.commands import ThreadConversationCommands
 from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
-from toad.client.provider_login import ProviderLoginPresentation
 from toad.client.db import DB
 from toad.client.command_draft import PreparedChoices
 from toad.client.model_picker_core import (
@@ -53,6 +52,7 @@ from toad.client.model_picker_core import (
     RankedModel,
     ResetsHighlight,
 )
+from toad.client.provider_login_presentation import ProviderLoginPresentation
 
 
 @dataclass(frozen=True)

@@ -48,11 +48,6 @@ from toad.client.fragment_parts import FragmentKey, Shown
 from toad.client.history_coverage import ReportsCoveredPages
 from toad.client.committed_history import CommittedHistoryBase
 from toad.client.history_pager import ConversationPager, HistoryPager, NativePager
-from toad.client.message_surfaces import (
-    MessageRunOutputReader,
-    MessageSurfaceReader,
-    MessageTeamBoardReader,
-)
 from toad.client.prepared_page import (
     HeldProjection,
     PageFragmentRange,
@@ -60,6 +55,11 @@ from toad.client.prepared_page import (
     UnreadTranscriptPage,
 )
 from toad.client.presentation_budget import PresentationBudget
+from toad.client.surface_readers import (
+    ConfiguredSurfaceReader,
+    RunOutputReader,
+    TeamBoardReader,
+)
 from toad.client.view_settings import ViewSettingsOwner
 from toad.core.projection import MroProjection
 from toad.message_rows import RecordedMessageClock
@@ -150,7 +150,7 @@ class SurfaceRowsHost(SettingsReader):
         raise NotImplementedError
 
 
-class TuiSurfaceObject(MessageSurfaceReader):
+class TuiSurfaceObject(ConfiguredSurfaceReader):
     """One non-widget reader; only its bounded visible rows become new snapshots."""
 
     def __init__(self, binding: TuiSurfaceRows, surface: TextSurface, block: int,
@@ -200,12 +200,12 @@ class TuiSurfaceObject(MessageSurfaceReader):
         self._row_cache.clear()
 
 
-class TuiRunOutputObject(MessageRunOutputReader, TuiSurfaceObject):
+class TuiRunOutputObject(RunOutputReader, TuiSurfaceObject):
     """The shared output reader painted by a page instead of a document."""
 
 
 class TuiTeamBoardObject(
-    MessageTeamBoardReader,
+    TeamBoardReader,
     TuiSurfaceObject,
 ):
     """The shared board reader delivered through the owning native page."""
