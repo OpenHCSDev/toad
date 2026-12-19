@@ -21,6 +21,7 @@ from metaclass_registry.mro_dispatch import handles
 from toad.client.connection import Observing
 from toad.client.history_state import LiveTranscript
 from toad.client.message_file_links import NO_PAGE_FILES
+from toad.client.transcript_render import TranscriptPageRenderTask
 from toad.messages import QueueEvidenceOwner
 from toad.screens.goal_details import OneCellPadding
 from toad.screens.modal import DismissibleScreen, ModalPanel
@@ -28,7 +29,6 @@ from toad.screens.workspace import WorkspaceFrame
 from toad.transcript_preparation import (
     LoadedTranscriptPages,
     SavedTranscript,
-    TranscriptPageRenderTask,
 )
 from toad.widget_view import CenteredView
 from toad.widgets.conversation_chrome import Contents

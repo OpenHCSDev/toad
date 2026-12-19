@@ -1,5 +1,8 @@
 """What the app does when a declared setting changes."""
 from __future__ import annotations
+
+from toad.client import chrome_effects as chrome_effects
+
 from formbridge.forms.declared_fields import DeclaredField
 
 
@@ -30,21 +33,6 @@ def wheel_scroll_rows(app, field: DeclaredField) -> None:
 @Effect
 def context_menu(app, field: DeclaredField) -> None:
     app.follow_context_menu()
-
-
-@Effect
-def list_chrome(app, field: DeclaredField) -> None:
-    app.follow_list_chrome()
-
-
-@Effect
-def overlays(app, field: DeclaredField) -> None:
-    app.follow_overlays()
-
-
-@Effect
-def sidebar_chrome(app, field: DeclaredField) -> None:
-    app.follow_sidebar_chrome()
 
 
 @Effect

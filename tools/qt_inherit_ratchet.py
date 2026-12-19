@@ -88,7 +88,7 @@ EXPLICIT_PAIRS = {
     "toad.qt.banner.Banner": "toad.widgets.channels_sidebar.SidebarBanner",
     # searchable model pickers (command forms and the thread /model picker)
     "toad.qt.model_selection.QtModelSelection": "toad.widgets.model_selection.ModelSelection",
-    "toad.qt.model_selection.QtCatalogFieldSelection": "toad.widgets.comms_command_dialog.CatalogFieldSelection",
+    "toad.qt.model_selection.QtCatalogField": "toad.widgets.comms_command_dialog.CatalogField",
     "toad.qt.model_selection.QtThreadModelSelection": "toad.widgets.comms_command_dialog.ThreadModelPicker",
     "toad.qt.team_board_screen.QtTeamMemberView": "toad.screens.team.TeamFrameView",
     "toad.qt.provider_login.QtProviderLoginDialog": "toad.widgets.provider_login.ProviderLoginScreen",
@@ -147,7 +147,7 @@ QT_ONLY = {
     'toad.qt.virtual_scroll.DetachedCanvas': "null canvas target for an unattached Qt HistoryRowDelegate",
     'toad.qt.virtual_scroll.FragmentRowList': "flat row slot list with O(1) key lookup feeding VirtualRowCanvas prefix sums (replaces QAbstractListModel)",
     'toad.qt.virtual_scroll.VirtualRowCanvas': "direct-paint QAbstractScrollArea with O(log N) prefix-sum pixel layout replacing QListView; Textual scrolls cell lines directly",
-    'toad.qt.history_delegate.RenderedRow': "a pyqt-reactive HtmlRow as a render process returns it, with the rich text of the blocks Qt's pin lays out as documents of their own; Textual's worker returns styled lines, whose blocks are counted in cells with no second layout",
+    'toad.qt.row_render.RenderedRow': "a pyqt-reactive HtmlRow as a render process returns it, with the rich text of the blocks Qt's pin lays out as documents of their own; Textual's worker returns styled lines, whose blocks are counted in cells with no second layout",
     'toad.qt.history_delegate.PreparedOnFill': "a pyqt-reactive RowFormatting that fills a QTextDocument only when Qt lays a row out; Textual draws line blocks, not documents",
     'toad.qt.history_adapter.SourceTask': "an asyncio.Task on qasync's Qt event loop with the pager's wait() join; Textual runs workers",
     'toad.qt.menu.QtMenuChoice': "opens a QComboBox's list in the Qt window's own menu instead of QComboBox's top-level pop-up window, whose EGL surface aborts Qt for Android; Textual's Select opens inside the terminal's screen",
@@ -172,8 +172,6 @@ QT_ONLY = {
     'toad.qt.context_panel.ContextPanelDeferredSidebarPanel': "DeferredSidebarPanel member building QtContextExplorer on demand",
     'toad.qt.conversation.DeferredQtSurface': "Qt-only DeclaredFamily discovering toad.qt.agent_surface on first local ACP session attach so acp.schema stays off Qt/Android cold start",
     'toad.qt.agent_surface.AcpDeferredQtSurface': "DeferredQtSurface member binding a local ACP Agent to a QtConversation on demand",
-    'toad.qt.thread_view.DeferredModelPicker': "Qt-only DeclaredFamily discovering toad.qt.model_selection on first model-picker open so QtThreadModelChoiceDialog stays off Qt/Android cold start",
-    'toad.qt.model_selection.ThreadDeferredModelPicker': "DeferredModelPicker member building QtThreadModelChoiceDialog on demand",
     'toad.qt.composer.DeferredFilePickers': "Qt-only DeclaredFamily discovering toad.qt.file_pickers on first file attach or @ path search so pathspec and directory walkers stay off Qt/Android cold start",
     'toad.qt.file_pickers.QtDeferredFilePickers': "DeferredFilePickers member invoking Qt file dialog, path search, and JPEG compression on demand",
     'toad.qt.settings_forms.SettingsPropertiesDeferredQtPanel': "DeferredQtPanel member building QtSettingsProperties (ParameterFormManager / magicgui) on demand",
@@ -192,7 +190,7 @@ QT_ONLY = {
     'toad.qt.name_wave.RemainingTabOrder': "Fenwick-tree slot-rank tracker for QTabBar.moveTab reordering inside QtSessionTabBar.show_tabs; Textual has no QTabBar index-move mutations",
     'toad.qt.name_wave_delegate.RowWave': "Qt QStyledItemDelegate cold-paint carrier holding wave state across super().paint()/sizeHint(); Textual paints NameWave cells directly without an item delegate",
     'toad.qt.name_wave_delegate.OutsideColdPaint': "RowWave member for Qt delegate calls outside QtNameWaveDelegate.paint where QTreeWidget.itemFromIndex supplies wave_active",
-    'toad.qt.history_delegate.RenderedSurfaceRow': "RenderedRow subclass inserting QPyTextObject inline surface slots and trailing QTextCursor.insertHtml into a QtSurfaceDocument; Textual renders cell Strips directly",
+    'toad.qt.row_render.RenderedSurfaceRow': "RenderedRow subclass inserting QPyTextObject inline surface slots and trailing QTextCursor.insertHtml into a QtSurfaceDocument; Textual renders cell Strips directly",
     'toad.qt.surface_document.QtSurfaceDocument': "QTextDocument subclass registering QPyTextObject inline live_surfaces handlers and emitting Qt surface_changed damage signals; Textual has no QTextDocument",
     'toad.qt.surface_document.QtSurfaceObject': "QPyTextObject handler sizing (intrinsicSize) and painting (drawObject) a borrowed live_surfaces.TextSurface inside a QtSurfaceDocument; Textual renders live_surfaces rows directly as Strips",
     'toad.qt.surface_rows.QtSurfaceRows': "QTextLayout/QPainter/QTextCharFormat row layout and paint helper for borrowed live_surfaces.TextSurface rows shared by QtSurfaceObject and QtTerminalView; Textual draws Rich Strips into its cell grid",
@@ -210,25 +208,8 @@ FRONTEND_PREFIXES = ("toad.qt", "toad.widgets", "toad.screens")
 UI_MODULES = ("toad.widgets", "toad.screens", "textual.widgets", "textual.screen", "textual.app",
               "textual.containers")
 
-# Run in a fresh interpreter per module: import it, and report every module that import loaded
-# with the module whose import statement loaded it.
-PROBE = r"""
-import builtins, json, sys
-loaded_by = {}
-real_import = builtins.__import__
-def traced(name, globals=None, locals=None, fromlist=(), level=0):
-    importer = (globals or {}).get("__name__", "?")
-    before = set(sys.modules)
-    try:
-        return real_import(name, globals, locals, fromlist, level)
-    finally:
-        for new in set(sys.modules) - before:
-            loaded_by.setdefault(new, importer)
-builtins.__import__ = traced
-before = set(sys.modules)
-__import__(sys.argv[1])
-print(json.dumps({name: loaded_by.get(name) for name in set(sys.modules) - before}))
-"""
+# A fresh interpreter keeps one candidate's imports from masking the next one's.
+IMPORT_PROBE = Path(__file__).with_name("qt_import_probe.py")
 
 
 def ui_module(name: str) -> bool:
@@ -238,8 +219,8 @@ def ui_module(name: str) -> bool:
 def ui_chain(module: str) -> tuple[str, ...]:
     """The import chain from `module` to the first frontend UI module importing it loads, measured
     as the sys.modules delta of a fresh interpreter; () when it loads none."""
-    result = subprocess.run([sys.executable, "-c", PROBE, module], capture_output=True, text=True,
-                            timeout=180, check=False)
+    result = subprocess.run([sys.executable, str(IMPORT_PROBE), module],
+                            capture_output=True, text=True, timeout=180, check=False)
     if result.returncode:
         raise RuntimeError(f"importing {module} failed:\n{result.stderr[-2000:]}")
     loaded_by: dict[str, str | None] = json.loads(result.stdout.strip().splitlines()[-1])
@@ -260,7 +241,7 @@ def source_digest() -> str:
     for path in sorted(Path("src").rglob("*.py")):
         digest.update(str(path).encode())
         digest.update(path.read_bytes())
-    digest.update(PROBE.encode())
+    digest.update(IMPORT_PROBE.read_bytes())
     digest.update(repr(UI_MODULES).encode())
     return digest.hexdigest()[:24]
 

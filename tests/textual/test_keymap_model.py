@@ -5,10 +5,10 @@ from textual.widget import Widget
 from toad.app import HelpQuitAction
 from toad.client.application_actions import (
     DeclaredAction,
-    DuplicateSavedKey,
     KeymapAction,
     TeamAction,
 )
+from toad.key_family import DuplicateSavedKey
 from toad.prompt_actions import SubmitAction as PromptSubmit
 from toad.settings_schema import SETTINGS
 from toad.widget_actions import SubmitAction as WidgetSubmit

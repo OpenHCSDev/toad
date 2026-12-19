@@ -3,9 +3,9 @@
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.transcript.transcript_wire import TranscriptPage
 
+from toad.client.transcript_render import TranscriptPageRenderTask
 from toad.widgets.transcript_fragments import TEXTUAL_FRAGMENT_CLASSES
 from toad.client.message_file_links import NO_PAGE_FILES
-from toad.transcript_preparation import TranscriptPageRenderTask
 
 
 def test_remote_page_renders_without_the_server_bus(workspace):
