@@ -21,6 +21,11 @@ from rich.cells import cell_len
 from rich.style import Style
 from rich.syntax import ANSI_DARK, ANSI_LIGHT
 from toad.client import platform as toad_platform
+from toad.client.chrome_settings import (
+    ListChromeSettings,
+    OverlayChromeSettings,
+    SidebarChromeSettings,
+)
 from toad.client.rich_text_body import RichTextBody, palette_colour
 from toad.client.theme_tones import ScrollbarTones
 from toad.qt.metrics import scaled_px
@@ -66,11 +71,6 @@ from toad.patch import (
     PatchRowPainter,
     PatchRows,
     PlainLexer,
-)
-from toad.settings_schema import (
-    ListChromeSettings,
-    OverlayChromeSettings,
-    SidebarChromeSettings,
 )
 
 

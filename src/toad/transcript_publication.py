@@ -46,6 +46,8 @@ from agent_comms.ui_model.observation import (
     Published,
     TranscriptPublicationState,
 )
+from toad.client.transcript_render import TranscriptPageRenderTask
+
 from formbridge.forms.declared_fields import DeclaredViews
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
@@ -78,7 +80,6 @@ from toad.client.message_file_links import PageFiles
 from toad.client.transcript_fragments import FragmentClasses, transcript_file_readers
 from toad.transcript_preparation import (
     SavedSuffix,
-    TranscriptPageRenderTask,
     TranscriptPages,
 )
 from toad.client.prepared_pages import (

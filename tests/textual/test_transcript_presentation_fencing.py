@@ -13,8 +13,8 @@ from support.journals import assistant_entry, write_journal
 from toad.client.history_state import PreparedReplacementViewportRequest
 from toad.client.prepared_pages import ClosedHistory
 from toad.client.reader_position import LatestPosition
+from toad.client.transcript_render import TranscriptPageRenderTask
 from toad.settings_schema import SETTINGS
-from toad.transcript_preparation import TranscriptPageRenderTask
 from toad.widgets.transcript_fragments import TEXTUAL_FRAGMENT_CLASSES
 from toad.client.message_file_links import NO_PAGE_FILES
 from toad.transcript_publication import (

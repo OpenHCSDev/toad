@@ -7,9 +7,10 @@ from __future__ import annotations
 from toad.acp.status import ToolCallStatus
 from toad.client.history_state import LiveTranscript, ProvisionalTranscript
 from toad.client.message_file_links import NO_PAGE_FILES
+from toad.client.transcript_render import TranscriptPageRenderTask
 from toad.navigation_target import NavigationTarget
 from toad.thread_actions import ThreadAction
-from toad.transcript_preparation import LoadedTranscriptPages, SavedTranscript, TranscriptPageRenderTask
+from toad.transcript_preparation import LoadedTranscriptPages, SavedTranscript
 from toad.widgets.comms_sidebar import ChannelGroup, CommsSidebar
 from toad.widgets.project_directory_tree import ProjectDirectoryTree
 from toad.widgets.project_panel import ProjectPanel

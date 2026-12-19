@@ -11,12 +11,13 @@ from typing import Annotated
 
 from agent_comms.nominal.field_codec import NominalSpelling, NominalText
 from objectstate import mark_ui_hidden_config
+from toad.key_family import KeyFamilyMeta
+
 from formbridge.key_declarations import KeyDeclaration, KeyInvocation
 
 from toad.key_modes import KeyMode
 from toad.menus import MenuCommand
 from toad.setting_declarations import Effect, FamilyChoices, SettingsDeclaration
-from toad.client.application_actions import KeyFamilyMeta
 from formbridge.forms.declared_fields import DeclaredField
 
 

@@ -26,11 +26,11 @@ from toad.patch import (
 )
 from toad.qt.history_delegate import HistoryRowDelegate
 from toad.qt.lines import QtLineRenderer
-from toad.qt.row_tiles import RowPictures
-from toad.qt.history_delegate import (
+from toad.qt.row_render import (
     QtHistoryRowBatchRenderTask,
     QtRowPreparation,
 )
+from toad.qt.row_tiles import RowPictures
 from toad.qt.theme import current_scheme
 from toad.qt.virtual_scroll import VirtualRowCanvas
 from toad.render_processes import RenderProcessPool

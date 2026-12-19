@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from functools import partial
 from typing import ClassVar
 
+from toad.key_family import KeyFamilyMeta
+
 
 from formbridge.key_declarations import KeyDeclarationType, KeyInvocation
 
@@ -16,7 +18,6 @@ from toad.client.composer_pool import ComposerPoolHost
 from toad.client.line_blocks import LineLink
 from toad.flash_host import FlashHost
 from toad.message_rows import MessageRow
-from toad.client.application_actions import KeyFamilyMeta
 
 
 class MenuConversation(FlashHost, ComposerPoolHost):
