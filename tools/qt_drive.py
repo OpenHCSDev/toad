@@ -4224,7 +4224,8 @@ class HistoryScrollBackScenario(Scenario):
         # QScroller planning in offsets from before the rows landed put the reader a page of
         # rows away on its next frame, so the furthest the top row moved is reported.
         counts["moved_under_finger"] = counts["max_rows_jumped_after"] = 0
-        shift, placed = window.shift_travel, []
+        shift = window.shift_travel
+        placed: list[object] = []
 
         def top_row() -> int:
             return window.row_at_point(QPoint(5, 5))
@@ -4233,11 +4234,16 @@ class HistoryScrollBackScenario(Scenario):
             shift(rows, destination)
             if QScroller.scroller(window.viewport()).state() != QScroller.State.Inactive:
                 counts["moved_under_finger"] += 1
-                placed[:] = [top_row()]
+                placed[:] = [window.model_rows.fragments[top_row()].key]
 
         def next_scroll(_value):
             if placed:
-                counts["max_rows_jumped_after"] = max(counts["max_rows_jumped_after"], abs(top_row() - placed.pop()))
+                # Page insertion renumbers rows between these events. Compare
+                # against the same fragment's current row, not its former index.
+                previous = window.model_rows.row_of(placed.pop())
+                if previous < 0:
+                    raise RuntimeError("Scroll-back anchor disappeared before the next scroll event")
+                counts["max_rows_jumped_after"] = max(counts["max_rows_jumped_after"], abs(top_row() - previous))
         window.shift_travel = counted_shift
         window.verticalScrollBar().valueChanged.connect(next_scroll)
         history = self.page.message_history
