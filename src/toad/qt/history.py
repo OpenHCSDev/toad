@@ -67,11 +67,6 @@ from agent_comms.ui_model.team_board_surface import TeamBoardCutSurface
 from metaclass_registry.mro_dispatch import handles
 from rich.style import Style
 from toad.client.fragment_parts import FragmentCollapse, Shown
-from toad.client.message_surfaces import (
-    MessageRunOutputReader,
-    MessageSurfaceReader,
-    MessageTeamBoardReader,
-)
 from toad.client.paging_window import (
     PagingWindow,
 )
@@ -80,6 +75,11 @@ from toad.client.reader_travel import (
     DirectionalPreparation,
     OffScreenRunway,
     Runway,
+)
+from toad.client.surface_readers import (
+    ConfiguredSurfaceReader,
+    RunOutputReader,
+    TeamBoardReader,
 )
 from toad.core.projection import MroProjection
 from toad.qt.core_events import QtCoreObserver
@@ -569,15 +569,15 @@ class QtJumpBar(LatestJumpBar, QPushButton):
         self.setVisible(shown)
 
 
-class QtInlineSurfaceObject(MessageSurfaceReader, QtSurfaceObject):
+class QtInlineSurfaceObject(ConfiguredSurfaceReader, QtSurfaceObject):
     """A scoped reader rendered by the native document."""
 
 
-class QtTeamBoardObject(MessageTeamBoardReader, QtCoreObserver, QtInlineSurfaceObject):
+class QtTeamBoardObject(TeamBoardReader, QtCoreObserver, QtInlineSurfaceObject):
     """Follow the selected board through Qt's native event delivery."""
 
 
-class QtRunOutputObject(MessageRunOutputReader, QtInlineSurfaceObject):
+class QtRunOutputObject(RunOutputReader, QtInlineSurfaceObject):
     """Render the shared output reader in the native document."""
 
 

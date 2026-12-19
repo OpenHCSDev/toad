@@ -10,6 +10,7 @@ from textual.containers import Grid
 from textual.events import Mount, Resize, Show, Unmount
 from textual.widgets import Button, Input, Static
 
+from toad.client.connection import CoreConnection
 from toad.client.terminal_panel import TerminalPanelView
 from toad.widgets.sidebar_panel import VerticalSidebarPanel
 from toad.widgets.terminal import Terminal
@@ -52,6 +53,10 @@ class TerminalPanel(TerminalPanelView, VerticalSidebarPanel):
     }
     """
 
+    @property
+    def terminal_connection(self) -> CoreConnection:
+        return self.app.coordination_access.connection
+
     def __init__(self, checkout: Path) -> None:
         super().__init__()
         self.init_terminal_view(checkout)
@@ -62,6 +67,7 @@ class TerminalPanel(TerminalPanelView, VerticalSidebarPanel):
         with Grid(id="terminal-header-bar"):
             yield Button("Ctrl+C", id="terminal-interrupt")
             yield Button("Restart", id="terminal-restart")
+            yield Button(self.keys_label, id="terminal-keys", tooltip=self.keys_help)
         yield self.screen_view
         yield Input(placeholder="Run command in shell…", id="terminal-input")
 
@@ -73,7 +79,9 @@ class TerminalPanel(TerminalPanelView, VerticalSidebarPanel):
             button.get_content_width(self.size, self.screen.size) + button.styles.gutter.width
             for button in bar.query(Button)
         )
-        bar.styles.grid_size_columns = self.header_columns(bar.size.width, widths, 0)
+        bar.styles.grid_size_columns = self.header_columns(
+            bar.scrollable_content_region.width, widths, bar.styles.grid_gutter_horizontal,
+        )
 
     @on(Show)
     def _on_show(self) -> None:
@@ -92,11 +100,18 @@ class TerminalPanel(TerminalPanelView, VerticalSidebarPanel):
     def _on_restart(self) -> None:
         self.run_worker(self.restart_shell(), group="terminal-shell")
 
+    @on(Button.Pressed, "#terminal-keys")
+    def _on_keys(self) -> None:
+        field = self.query_one("#terminal-input", Input)
+        value = field.value
+        field.value = ""
+        self.run_worker(self.send_keys(value), group="terminal-io")
+
     @on(Input.Submitted, "#terminal-input")
     def _on_submit(self, event: Input.Submitted) -> None:
         value = event.value
         event.input.value = ""
-        self.run_worker(self.send_input(value + "\r"), group="terminal-io")
+        self.run_worker(self.send_line(value), group="terminal-io")
 
     def present_terminal_header(self, text: str) -> None:
         if self.is_mounted:

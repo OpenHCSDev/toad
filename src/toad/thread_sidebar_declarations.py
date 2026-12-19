@@ -88,6 +88,14 @@ class TerminalSidebarPanel(DmSidebarPanel):
     flex = True
 
 
+class TasksSidebarPanel(DmSidebarPanel):
+    """Original active and completed tasks, with borrowed read-only output."""
+
+    heading = "Tasks"
+    collapsed = True
+    flex = True
+
+
 class ContextSidebarPanel(ThreadSidebarPanel):
     heading = "Context"
 

@@ -62,7 +62,13 @@ from agent_comms.ui_model.surface_observation import (
     StopRunOutputs,
 )
 from metaclass_registry.mro_dispatch import MroDispatch, handles
+from toad.client.provider_login_presentation import ProviderLoginPresentation
 from toad.client.run_output import TerminalOutputReader
+from toad.client.terminal_output import RemoteTerminalOutput
+from toad.terminal_execution import TerminalExecution, TerminalOutput
+from agent_comms.execution.shell_launch import ShellLaunch
+from agent_comms.transport.terminal_opening import ShellOpening
+from agent_comms.transport.terminal_wire import TerminalGeometry
 from toad.no_worker import UnitTask
 
 from agent_comms.messaging.message_files import FileUpload
@@ -147,7 +153,6 @@ from agent_comms.ui_model.status import OpenThreadStatus
 
 from toad.client.agent_processes import AgentProcesses, NoAgentProcesses
 from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
-from toad.client.provider_login import ProviderLoginPresentation
 from toad.client.transcript_reader import CoordinationTranscriptReader
 from toad.client.bus_selection import BusChoice, ProfileArgument, hold_ui_profile, release_ui_grant
 from toad.client.host import CommsHost
@@ -386,6 +391,11 @@ class CoreConnection(ABC):
             provider=provider, account=account, action=action,
         )
 
+    def shell_output(self, directory: Path, geometry: TerminalGeometry) -> TerminalOutput:
+        return TerminalExecution(
+            ShellLaunch.for_directory(directory), width=geometry.width, height=geometry.height,
+        )
+
 
 @dataclass(frozen=True)
 class RemoteCoreConnection(StartupArgumentOwner, ProfileArgument, ProcessRemoteCoreAccess, CoreConnection):
@@ -395,6 +405,12 @@ class RemoteCoreConnection(StartupArgumentOwner, ProfileArgument, ProcessRemoteC
     UI's interpreter stays free for frames."""
 
     agent_processes: ClassVar[AgentProcesses] = NoAgentProcesses()
+
+    def shell_output(self, directory: Path, geometry: TerminalGeometry) -> TerminalOutput:
+        return RemoteTerminalOutput(
+            self.native_terminal(ShellOpening(directory, geometry=geometry)),
+            width=geometry.width, height=geometry.height,
+        )
 
     async def connect_provider(
         self,

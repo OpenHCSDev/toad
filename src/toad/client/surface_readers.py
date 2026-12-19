@@ -1,4 +1,4 @@
-"""Reader capabilities shared by message surfaces in both native frontends."""
+"""Borrowed surface readers shared by native panels and message displays."""
 
 from agent_comms.ui_model.surface_providers.run_output import RunOutputProvider
 from agent_comms.ui_model.surface_providers.team_board import TeamBoardProvider
@@ -25,7 +25,7 @@ class CoordinationReading:
         return self.app.coordination_access
 
 
-class MessageSurfaceReader(BoundedSurfaceViewport, SettingsReading):
+class ConfiguredSurfaceReader(BoundedSurfaceViewport, SettingsReading):
     """Borrow the view's configuration and the shared bounded viewport."""
 
     def __init__(self, *args, scope: ViewSettingsOwner) -> None:
@@ -41,7 +41,7 @@ class MessageSurfaceReader(BoundedSurfaceViewport, SettingsReading):
         return self.settings.ui.surfaces.rows
 
 
-class MessageRunOutputReader(TerminalOutputReader, MessageSurfaceReader):
+class RunOutputReader(TerminalOutputReader, ConfiguredSurfaceReader):
     """Borrow Core output without owning the execution."""
 
     def __init__(self, *args, scope: ViewSettingsOwner, provider: RunOutputProvider) -> None:
@@ -56,7 +56,7 @@ class MessageRunOutputReader(TerminalOutputReader, MessageSurfaceReader):
         super().retire()
 
 
-class MessageTeamBoardReader(CoreObserverDispatch, CoordinationReading, MessageSurfaceReader):
+class TeamBoardReader(CoreObserverDispatch, CoordinationReading, ConfiguredSurfaceReader):
     """Follow the selected Core board on the borrowed reader lifetime."""
 
     surface: TeamBoardCutSurface
