@@ -35,15 +35,7 @@ from toad.qt.qt_types import DeferredSidebarPanel  # noqa: E402
 from toad.tool_output import ExternalToolContentDecoder  # noqa: E402
 
 DeferredQtPanel.acquire_declarations()
-for _panel in (
-    "thread_comms_panel",
-    "plan_panel",
-    "project_panel",
-    "changes_panel",
-    "terminal_panel",
-    "context_panel",
-):
-    DeferredSidebarPanel.member_named(_panel)
+DeferredSidebarPanel.acquire_declarations()
 DeferredQtSurface.acquire_declarations()
 DeferredFilePickers.acquire_declarations()
 DeferredObservationHandler.acquire_declarations()

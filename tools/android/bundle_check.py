@@ -288,8 +288,6 @@ KNOWN_LAZY: dict[str, str] = {
         "textual.app. Qt: Widget.watch_disabled, a Textual widget reactive Qt never mounts (exposed by the Textual main relock in core 8bcecde20)",
     'textual.widget -> textual.screen':
         "textual.screen. Qt: Widget.move, Textual reparenting Qt never calls (exposed by the Textual main relock in core 8bcecde20)",
-    'toad.shell -> psutil':
-        "psutil. Qt: Shell.is_busy; Shell is built only by the Textual TerminalShellHost widget (toad/widgets/terminal_shell_host.py:42), never by Qt",
     'textual.selection -> textual.screen':
         "textual.screen. Qt: Textual selection helper, never called by Qt (exposed once #2255 dropped textual.screen from Qt cold start)",
     'toad.application_lifetime -> httpx':
