@@ -31,7 +31,7 @@ from toad.qt.qt_types import hbox, wrapped_label
 
 class QtPlan(PlanView, SessionPanel, QWidget, DeferredSidebarPanel, declared_name="plan_panel"):
     @classmethod
-    def create(cls, pane) -> QtPlan:
+    def create_widget(cls, pane) -> QtPlan:
         return cls(pane, renderer=pane.app.renderer)
 
     panel_type = PlanSidebarPanel

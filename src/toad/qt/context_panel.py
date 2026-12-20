@@ -34,7 +34,7 @@ from toad.qt.qt_types import hbox, vbox, wrapped_label
 
 class QtContextExplorer(ContextInspectionReader, RefreshingSessionPanel, QWidget, DeferredSidebarPanel, declared_name="context_panel"):
     @classmethod
-    def create(cls, pane) -> QtContextExplorer:
+    def create_widget(cls, pane) -> QtContextExplorer:
         return cls(pane.app, pane._context_intents, pane)
 
     panel_type = ContextSidebarPanel

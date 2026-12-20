@@ -335,7 +335,7 @@ class QtEntryItem(RelationshipEntryModelPresenter[QtRelationshipItem]):
 
 class QtThreadCommsPanel(RelationshipPanel, RefreshingSessionPanel, QtScrolledPage, DeferredSidebarPanel, declared_name="thread_comms_panel"):
     @classmethod
-    def create(cls, pane) -> QtThreadCommsPanel:
+    def create_widget(cls, pane) -> QtThreadCommsPanel:
         return cls(pane.app, pane._search, pane)
 
     panel_type = CommsSidebarPanel
