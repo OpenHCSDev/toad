@@ -41,7 +41,7 @@ class DeferredSidebarPanel(
     """Right-sidebar panel factories loaded one module at a time when first opened."""
 
     @classmethod
-    def create(cls, pane) -> QWidget:
+    def create_widget(cls, pane) -> QWidget:
         factory: Any = cls
         return factory(pane.app, pane)
 
@@ -51,7 +51,7 @@ class DeferredSidebarPanel(
 
     @classmethod
     def build(cls, pane) -> QWidget:
-        panel = cls.create(pane)
+        panel = cls.create_widget(pane)
         panel.setVisible(False)
         cls.bind_panel(panel, pane)
         return panel

@@ -36,7 +36,7 @@ class QtProjectPanel(ProjectView, ProjectTreeOwner, QtThreadSidebarPanelBody, De
         pass
 
     @classmethod
-    def create(cls, pane) -> QtProjectPanel:
+    def create_widget(cls, pane) -> QtProjectPanel:
         path = (pane._view.view_project() or pane.app.project_dir).path
         return cls(path, parent=pane, app=pane.app)
 
