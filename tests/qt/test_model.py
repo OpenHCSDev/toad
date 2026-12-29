@@ -5,7 +5,7 @@ import os
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.runtime_observations import TranscriptModelUsage
 from agent_comms.installer.harness_install import ClaudeCodeHarness
-from agent_comms.pi_counts import ReportedCount
+from agent_comms.execution.pi_counts import ReportedCount
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_model import DeclaredModel, ThreadModel
 from agent_comms.registry.threads import ExternalThread, NativeThread

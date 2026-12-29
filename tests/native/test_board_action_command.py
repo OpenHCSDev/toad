@@ -9,7 +9,7 @@ from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.task_attachments.team_pings import RulePing, TeamUpdateNotice
 from agent_comms.team import judge
 from agent_comms.team.board_actions import BoardActionApplied
-from agent_comms.team.order import TeamVerbActionOffer
+from agent_comms.team.team_verb import TeamVerbActionOffer
 from agent_comms.team.standing_rules import OrderlessUnreviewedHead
 from agent_comms.team.team_hud import TeamHud
 from agent_comms.transport.request import CoreAccess

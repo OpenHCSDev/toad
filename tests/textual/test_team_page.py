@@ -35,7 +35,7 @@ from agent_comms.team.team_hud import (
     UnreadableUsage,
 )
 from agent_comms.team.team_hud_records import HudRecord, Teammate
-from agent_comms.team.vibe_check import OverloadDegradation
+from agent_comms.team.team_hud import OverloadDegradation
 from agent_comms.ui_model.observation import ObserveTeamHud, StopTeamHud
 from agent_comms.ui_model.teammate_state import Detached, Moving, PendingClock
 from support.workspace import Workspace

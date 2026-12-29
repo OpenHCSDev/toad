@@ -12,12 +12,12 @@ from agent_comms.installer.active_route import CommsRoute
 from agent_comms.installer.harness_install import AntigravityHarness, CodexHarness, InstalledHarness
 from agent_comms.installer.model_listing import CatalogChoice, CliModelId, ReasoningOption
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.setting_roles import ModelSetting
+from agent_comms.registry.agent_settings_wire import ModelSetting
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.thread_status import StoppedThreadStatus
 from agent_comms.registry.threads import NativeThread
 from agent_comms.transport.request import CoreAccess
-from agent_comms.transport.served_tools.served import ServedRequest
+from agent_comms.transport.tool_request import ServedRequest
 from agent_comms.transport.tool_caller import HumanCaller
 
 from toad.client.model_selection import ThreadModelPick, ThreadModelSelection, ThreadModelState
