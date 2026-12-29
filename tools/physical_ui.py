@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import get_args, get_type_hints
 
 from agent_comms.comms import Comms
-from agent_comms.execution.check_root import CheckRoot
+from agent_comms.cli_verbs.check_root import CheckRoot
 from agent_comms.execution.child_process import (
     ProcessIdentity,
     SpawnedProcess,

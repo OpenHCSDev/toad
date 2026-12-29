@@ -9,11 +9,11 @@ from agent_comms.comms import Comms
 from agent_comms.installer.active_route import CommsRoute
 from agent_comms.installer.harness_install import InstalledHarness
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.setting_roles import ModelSetting
+from agent_comms.registry.agent_settings_wire import ModelSetting
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.thread_status import NoBridgeThreadStatus, StoppedThreadStatus
 from agent_comms.registry.threads import ExternalThread, NativeThread
-from agent_comms.transport.served_tools.served import ServedRequest
+from agent_comms.transport.tool_request import ServedRequest
 from agent_comms.transport.tool_caller import HumanCaller
 from PySide6.QtWidgets import QApplication, QWidget
 

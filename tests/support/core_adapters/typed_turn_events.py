@@ -13,10 +13,10 @@ from functools import partial
 from pathlib import Path
 
 import agent_comms.execution.agent_events as agent_events
-from agent_comms.agent_event_updates import AcpEventConsumer
+from agent_comms.execution.agent_event_updates import AcpEventConsumer
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.nominal.field_codec import AcpSessionId, TurnId
-from agent_comms.transport.acp_update_sink import AcpUpdateSink
+from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from mcp_turn_boundaries import turn_source
 
 SESSION = AcpSessionId("pilot")

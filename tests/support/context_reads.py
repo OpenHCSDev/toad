@@ -8,7 +8,7 @@ from typing import cast
 
 from agent_comms.comms import Comms
 from agent_comms.transport.tool_caller import HumanCaller
-from agent_comms.transport.core_access import CoreAccess
+from agent_comms.transport.request import CoreAccess
 from agent_comms.transport.tool_request import ServedRequest, ToolRequest, ToolResult
 
 from toad.client.connection import ContextReads

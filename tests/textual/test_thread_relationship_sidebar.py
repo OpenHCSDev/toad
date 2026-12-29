@@ -20,7 +20,7 @@ from agent_comms.registry.thread_text import (
 )
 from agent_comms.registry.threads import NativeThread
 from agent_comms.transport.tool_caller import ThreadCaller
-from agent_comms.transport.served_tools.served import invoke_tool
+from agent_comms.transport.tool_invocation import invoke_tool
 from support.textual_steps import select_thread_panel
 from toad.widgets.comms_menu import ContextMenu
 from toad.widgets.side_bar import ThreadSidebar
