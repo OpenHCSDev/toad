@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 from toad.client.history_pager import HistoryPager
 from toad.client.history_state import WaitingSourceWork
-from toad.client.paging_window import ReaderPlacement
+from toad.arrivals import PagedArrivalReader
 from toad.client.prepared_pages import PreparedPageSource
 from toad.client.reader_position import FragmentPosition
 from toad.client.wire_pages import WirePageBuffer
@@ -23,7 +23,7 @@ from toad.widgets.history_anchor import HistoryWindow
 from toad.widgets.transcript_history import LineHistory
 
 
-class Window(ReaderPlacement, JumpsToLatest):
+class Window(PagedArrivalReader, JumpsToLatest):
     """A history window with no toolkit: it records what the shared change asks of it."""
 
     geometry_revision = 0
@@ -68,7 +68,7 @@ def test_both_frontends_windows_inherit_the_change_and_keep_only_their_native_st
     for window in (HistoryWindow, QtHistoryWindow):
         for shared in ("preserve_history", "layout_scroll", "place_reader", "check_follow", "release_anchor",
                        "message_too_tall", "message_head_hidden", "place_layout_reader", "reader_for_layout"):
-            assert getattr(window, shared) is getattr(ReaderPlacement, shared), (window, shared)
+            assert getattr(window, shared) is getattr(PagedArrivalReader, shared), (window, shared)
         assert window.keep_reader is JumpsToLatest.keep_reader, window
         for native in ("tree_change", "request_reader_layout"):
             assert native in vars(window), (window, native)

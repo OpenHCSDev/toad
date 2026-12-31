@@ -10,7 +10,7 @@ from agent_comms.installer.active_route import resolve_comms_route
 from agent_comms.installer.backup import StoreBackup
 from agent_comms.messaging.channel_targets import ChannelTarget, IncarnationThreadTarget
 from agent_comms.messaging.message_page import PageBounds
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from support.context_reads import DirectCoreAccess

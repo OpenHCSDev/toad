@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QApplication, QLabel, QVBoxLayout, QWidget
 from ui_theme.scheme import BackgroundColour, ColourScheme, MutedColour, PrimaryColour
 
 from toad.qt.banner import Banner
-from toad.qt.glyph_fonts import install_glyph_fonts
+from pyqt_reactive.android.glyph_fonts import install_glyph_fonts
 from toad.qt.qt_types import as_qwidget
 
 

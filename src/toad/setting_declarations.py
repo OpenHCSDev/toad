@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import ClassVar, cast
 
-from agent_comms.nominal.declared_choice import DeclaredChoice
+from python_introspect.nominal.declared_choice import DeclaredChoice
 from metaclass_registry import AbstractHooksMeta
 from agent_comms.registry.agent_settings_wire import AgentSettingsScope
 from objectstate.lazy_factory import LazyResolutionDataclass

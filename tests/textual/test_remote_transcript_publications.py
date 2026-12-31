@@ -1,6 +1,6 @@
 """A remote page carries publication answers, never filesystem work for the renderer."""
 
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.transcript.transcript_wire import TranscriptPage
 
 from toad.client.transcript_render import TranscriptPageRenderTask

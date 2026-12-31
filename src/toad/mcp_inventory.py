@@ -13,7 +13,7 @@ import shutil
 from pathlib import Path
 
 from agent_comms.execution.launch_runtime import LaunchRuntime
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 
 from toad import mcp_declarations
 

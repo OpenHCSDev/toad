@@ -22,7 +22,7 @@ from functools import partial
 import shiboken6
 from metaclass_registry.declared_family import DeclaredFamily
 from textual.content import Content
-from agent_comms.nominal.field_codec import ReportedError
+from python_introspect.nominal.field_codec import ReportedError
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_presentation import NoThreadPresentation, ThreadPresentation
 from agent_comms.transport.runtime_requests import CancelRuntimeRequest
@@ -39,7 +39,7 @@ from toad.client.agent_bound import AgentBoundConversation
 from toad.client.bus_submission import ConversationSubmission, SubmissionView
 from toad.client.composer_host import ComposerHost
 from toad.client.history_notifications import HistoryNotifications, SourceNotifications
-from toad.qt.metrics import UiGap
+from pyqt_reactive.widgets.layout_metrics import UiGap
 from toad.qt.qt_types import single_shot_timer, visible_layout_widgets
 from toad.no_worker import NoTask
 from toad.client.category_selection import CategorySelection

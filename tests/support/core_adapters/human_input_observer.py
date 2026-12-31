@@ -21,7 +21,8 @@ from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.native_entries import NativeEntry
 from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.messaging.retained_task_facts import HumanInputTaskFact
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AcpSessionId
 
 from toad.acp.session_agent import SessionAgent
 from toad.client.agent_schema import AgentDefinition

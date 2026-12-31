@@ -5,7 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from functools import cached_property
 
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.transport.tools.sidebar import CommsRetiredViewsTool
 from metaclass_registry.declared_family import DeclaredFamily
 

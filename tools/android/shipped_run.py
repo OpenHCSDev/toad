@@ -38,7 +38,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-from recipe_built import import_names, python_optimize
 
 HERE = Path(__file__).resolve().parent
 CHECKOUT = HERE.parent.parent
@@ -135,6 +134,11 @@ class ScratchBus:
                 process.kill()
 
 
+def _opt_level() -> int:
+    from release_ops.android.recipe_built import python_optimize_level
+    return python_optimize_level()
+
+
 def shipped_qt(app: Path, recipes: Path, trust: Path, profile: Path, out: Path,
                scenario: str = "shipped") -> subprocess.CompletedProcess:
     """A qt_drive scenario (`shipped`, unless named) on the shipped interpreter: no
@@ -143,7 +147,7 @@ def shipped_qt(app: Path, recipes: Path, trust: Path, profile: Path, out: Path,
     code = (
         "import os, runpy, sys\n"
         f"sys.path[:0] = [{str(app)!r}, {str(recipes)!r}]\n"
-        "from toad.qt.android_app import enter\n"
+        "from pyqt_reactive.android import enter_apk_environment as enter\n"
         "enter()\n"
         f"os.environ['SSL_CERT_FILE'] = {str(trust)!r}\n"
         "os.environ['QT_QPA_PLATFORM'] = 'offscreen'\n"
@@ -156,7 +160,7 @@ def shipped_qt(app: Path, recipes: Path, trust: Path, profile: Path, out: Path,
     # reads through them, with only the modules the APK ships.
     return subprocess.run([sys.executable, "-S", "-B", "-c", code], capture_output=True, text=True,
                           timeout=600, cwd=recipes, check=False,
-                          env=os.environ | {"PYTHONOPTIMIZE": str(python_optimize()),
+                          env=os.environ | {"PYTHONOPTIMIZE": str(_opt_level()),
                                             "QT_DRIVE_PHONE_WORKERS": "1"})
 
 
@@ -167,7 +171,7 @@ def shipped_fault(app: Path, recipes: Path, crash: bool) -> subprocess.Completed
     code = (
         "import faulthandler, sys\n"
         f"sys.path[:0] = [{str(app)!r}, {str(recipes)!r}]\n"
-        "from toad.qt.android_app import enter\n"
+        "from pyqt_reactive.android import enter_apk_environment as enter\n"
         "enter()\n"
         "import toad.qt.android, toad.qt.main\n"
         "from toad.fatal_trace import FatalTrace\n"
@@ -178,7 +182,7 @@ def shipped_fault(app: Path, recipes: Path, crash: bool) -> subprocess.Completed
     )
     return subprocess.run([sys.executable, "-S", "-B", "-c", code], capture_output=True, text=True,
                           timeout=120, cwd=recipes, check=False,
-                          env=os.environ | {"PYTHONOPTIMIZE": str(python_optimize()), "QT_QPA_PLATFORM": "offscreen"})
+                          env=os.environ | {"PYTHONOPTIMIZE": str(_opt_level()), "QT_QPA_PLATFORM": "offscreen"})
 
 
 def fault_trace_failure(state: Path, app: Path, recipes: Path) -> str | None:
@@ -199,6 +203,8 @@ def fault_trace_failure(state: Path, app: Path, recipes: Path) -> str | None:
 
 
 def main(runtime: Path, app: Path, site_packages: Path) -> int:
+    from release_ops.android.recipe_built import COMPILED_RECIPE_DISTRIBUTIONS, query_runtime_environment_facts, recipe_import_names
+    from release_ops.android.spec import discover_android_project_spec
     work = Path(tempfile.mkdtemp(prefix="toad-shipped-", dir=app.parent))
     bus = ScratchBus(runtime, work)
     try:
@@ -209,7 +215,13 @@ def main(runtime: Path, app: Path, site_packages: Path) -> int:
                         ignore=shutil.ignore_patterns(".buildozer", "bin", "*.apk", "build.log"))
         recipes = work / "recipes"
         recipes.mkdir()
-        for name in import_names():
+        facts = query_runtime_environment_facts(runtime / "bin" / "python")
+        spec = discover_android_project_spec(CHECKOUT)
+        reqs = spec.buildozer_requirements(
+            frozenset(imp for imp, _ in COMPILED_RECIPE_DISTRIBUTIONS) | frozenset(facts.dist_versions),
+            facts.dist_versions,
+        )
+        for name in sorted(recipe_import_names(reqs)):
             for candidate in site_packages.glob(f"{name}*"):
                 if not (recipes / candidate.name).exists():
                     (recipes / candidate.name).symlink_to(candidate)

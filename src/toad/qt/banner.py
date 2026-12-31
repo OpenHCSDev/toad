@@ -9,14 +9,14 @@ from PySide6.QtCore import QPointF
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
-from toad.qt.glyph_fonts import MONOSPACE_FAMILY
+from pyqt_reactive.android.glyph_fonts import MONOSPACE_FAMILY
 from toad.welcome_banner import WelcomeBanner
 
 
 class Banner(WelcomeBanner, QWidget):
     """Toad's banner, filling the width it is given in whole characters, as the terminal
     draws it: each character in its own cell of the grid. Its font is the bundled Noto Sans
-    Mono (`toad.qt.glyph_fonts`), which holds the blocks and box drawing; Android's own
+    Mono (`pyqt_reactive.android.glyph_fonts`), which holds the blocks and box drawing; Android's own
     monospace font has neither. It takes the width and never asks for one."""
 
     LINES = WelcomeBanner.TEXT.splitlines()  # the shared banner, as Textual's SidebarBanner draws it

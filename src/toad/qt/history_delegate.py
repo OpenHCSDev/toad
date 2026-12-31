@@ -21,7 +21,7 @@ from PySide6.QtGui import (
     QTextDocument,
 )
 from PySide6.QtWidgets import QWidget
-from pyqt_reactive.widgets.virtual_rows import HtmlRow, RowFormatting, RowPreparer
+from pyqt_reactive.widgets.virtual_rows import HtmlRow, PendingRow, RowDocumentStore, RowFormatting, RowMetrics, RowPreparer, RowSize as BaseRowSize
 from toad.arrivals import SETTLED_ARRIVAL, ViewportArrivalState
 from toad.client.fragment_parts import Shown
 from toad.client.fragments import HistoryFragment
@@ -58,8 +58,7 @@ import time
 import shiboken6
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
-from pyqt_reactive.widgets.virtual_rows import PendingRow
-from toad.qt.application_state import settled_states
+from pyqt_reactive.android import settled_states
 from toad.qt.qt_types import single_shot_timer
 from toad.qt.virtual_scroll import DetachedCanvas, VirtualRowCanvas
 from toad.render_backend import Renderer
@@ -81,34 +80,14 @@ class PreparedOnFill(RowFormatting):
         self.prepare().fill(document)
 
 
-class RowMetrics:
-    """A row key's laid-out size and horizontal extent at one width."""
 
-    __slots__ = ("size", "extent")
+class RowSize(BaseRowSize):
+    """One row slot's measured size at the current font and width, its preparation key, and slot index."""
 
-    def __init__(self, size: QSize | None = None, extent: int | None = None) -> None:
-        self.size = size
-        self.extent = extent
-
-    def extent_or(self, width: int):
-        """Return the recorded row extent or the fallback viewport width."""
-        return width if self.extent is None else self.extent
-
-    def record_initial_size(self, width: int, owner: HistoryRowDelegate, doc_size) -> None:
-        """Record the first measured QSize for this row metrics entry if not yet cached."""
-        if self.size is None:
-            self.size = QSize(width, math.ceil(doc_size.height()) + owner.ROW_PADDING)
-
-class RowSize:
-    """One row slot's measured size at the current font and width, and its preparation key."""
-
-    __slots__ = ("key", "size", "font", "estimated", "row")
+    __slots__ = ("row",)
 
     def __init__(self, key: Hashable, size: QSize | None, font: QFont, estimated: bool = False, row: int = -1) -> None:
-        self.key = key
-        self.size = size
-        self.font = font
-        self.estimated = estimated
+        super().__init__(key, size, font, estimated)
         self.row = row
 
     def measured_metrics(self, width: int, owner: HistoryRowDelegate):
@@ -117,22 +96,10 @@ class RowSize:
             return (self.size.height(), owner.hinted_width(self.key, width), self.estimated)
         return None
 
-    def usable_row(self, measured: bool) -> RowSize | None:
-        """Return this row size entry when present and acceptable under the measured filter."""
-        if self.size is None or (measured and self.estimated):
-            return None
-        return self
-
-    def usable_size(self, measured: bool) -> QSize | None:
-        """Return the kept QSize when present and acceptable under the measured filter."""
-        if self.size is None or (measured and self.estimated):
-            return None
-        return self.size
-
 _STANDALONE_SHOWN = Shown(read_at=0.0)
 
 
-class HistoryRowDelegate(HoldsRows):
+class HistoryRowDelegate(RowDocumentStore, HoldsRows):
     """Each fragment's line blocks as Qt rich text, rendered on the worker pool at the row's
     width (dividers fill it); a row paints plain text until prepared, and cached `QImage` tiles
     once prepared. Active tap highlights paint the tapped row's live `QTextDocument` with
@@ -1202,10 +1169,6 @@ class HistoryRowDelegate(HoldsRows):
             painter.restore()
         return True
 
-    MAX_PREPARED_ROWS = 10_000
-
-    MAX_DOCUMENTS = 500
-
     ROW_PADDING = 0
 
     MEASURE_SLICE_SECONDS = 0.002
@@ -1236,15 +1199,9 @@ class HistoryRowDelegate(HoldsRows):
         if self._unmeasured and not self._measure_timer.isActive():
             self._measure_timer.start()
 
-    def text_width(self, width: int) -> float:
-        return width
-
     def stop_preparation(self) -> None:
         pass
 
-    @cached_property
-    def preparer(self) -> RowPreparer:
-        return self.row_preparer()
 
     def keyed_formatting(self, key: Hashable, text: str, prepare) -> RowFormatting:
         if key in self._prepared:
@@ -1297,14 +1254,6 @@ class HistoryRowDelegate(HoldsRows):
                     self._on_document_discarded(old_doc)
         return widths
 
-    def _record_measured_size(self, key: Hashable, width: int, size: QSize) -> None:
-        widths = self._key_metrics(key)
-        entry = widths.get(width)
-        if entry is None:
-            widths[width] = RowMetrics(size=size)
-        else:
-            entry.size = size
-
     def _drop_key_metrics(self, key: Hashable) -> None:
         widths = self._metrics.pop(key, None)
         if widths is not None:
@@ -1312,13 +1261,6 @@ class HistoryRowDelegate(HoldsRows):
                 old_doc = self._documents.pop((key, width), None)
                 if old_doc is not None:
                     self._on_document_discarded(old_doc)
-
-    def measured_size_for(self, key: Hashable, width: int) -> QSize | None:
-        widths = self._metrics.get(key)
-        if widths is None:
-            return None
-        entry = widths.get(width)
-        return None if entry is None else entry.size
 
     def laid_out(
         self, key: Hashable, font: QFont, width: int, formatting: RowFormatting
@@ -1367,12 +1309,6 @@ class HistoryRowDelegate(HoldsRows):
             size = QSize(width, math.ceil(document.size().height()) + self.ROW_PADDING)
             self._record_measured_size(key, width, size)
         return size.height()
-
-    def _rows_prepared(self, batch: list[tuple[Hashable, RowFormatting]]) -> None:
-        if self._stopped:
-            return
-        for key, prepared in batch:
-            self._row_prepared(key, prepared)
 
     def _moves_rows(self, key: Hashable, awaited: bool) -> bool:
         """Invalidate row-slot height records without running synchronous `QTextDocument.setHtml`

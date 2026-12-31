@@ -7,7 +7,8 @@ import sys
 import time
 from pathlib import Path
 
-from agent_comms.nominal.field_codec import FieldCodec, RootId, UiGrantId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import RootId, UiGrantId
 from agent_comms.transport.connector_profile import (
     BearerSecret,
     HttpsMcpEndpoint,
@@ -18,7 +19,7 @@ from agent_comms.transport.held_ui_profiles import HeldUiProfiles
 from yarl import URL
 
 from toad.client.bus_connect import _hold_pasted_profile
-from toad.qt import android_bus
+from toad.qt import android as android_bus
 
 
 def _write_profile(path: Path, *, grant_id: str, expires_at: float) -> UiConnectionProfile:

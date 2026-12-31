@@ -11,7 +11,7 @@ from operator import or_
 from types import MappingProxyType
 from typing import ClassVar, Literal, TypeVar
 
-from agent_comms.nominal.field_codec import FieldCodec, FieldPlan
+from python_introspect.nominal.field_codec import FieldCodec, FieldPlan
 from formbridge.key_declarations import DeclaredKey, InputMode, KeyDeclaration, KeyDeclarationType, KeyInvocation, TextEntryMode, UndecodedKey
 from textual import events, on
 from textual._activation import PrimaryActivation

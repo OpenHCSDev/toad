@@ -41,7 +41,7 @@ from toad.client.connection import RemoteCoreConnection
 from toad.client.local_connection import LocalCoreConnection
 from toad.client.wire_pages import WirePageBuffer
 from toad.qt.client_start import open_app, run_qt_loop
-from toad.qt.glyph_fonts import install_glyph_fonts
+from pyqt_reactive.android.glyph_fonts import install_glyph_fonts
 from toad.qt.theme import current_scheme
 
 from tools.qt_drive import ConversationRow, until

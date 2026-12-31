@@ -17,7 +17,7 @@ from typing import TypeVar
 
 from agent_comms.execution import launch_root
 from agent_comms.execution.child_process import ProcessName, WorkerStart
-from agent_comms.execution.helper_workers import HelperWorkers
+from zmqruntime.remote_access import HelperWorkers
 from agent_comms.execution.thread_launch import ThreadLaunch
 
 from toad.no_worker import UnitTask

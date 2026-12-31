@@ -19,7 +19,7 @@ from textual.screen import ModalScreen
 from textual.widgets._hints import HintHost
 
 from toad.app import ToadApp
-from toad.client.application_actions import ApplicationAction, YieldingKey
+from toad.client.application_actions import ApplicationAction
 from toad.widget_actions import DeclaredWidgetActions
 
 ROOT = Path(__file__).resolve().parents[2] / 'src/toad'
@@ -212,7 +212,7 @@ def keys(binding: Binding) -> list[str]:
 
 def test_no_app_key_is_claimed_twice_without_a_declaration():
     app = {key: action for action in ApplicationAction.members_with(ApplicationAction)
-           if not issubclass(action, YieldingKey) for binding in DeclaredWidgetActions.key_bindings(action) for key in keys(binding)}
+           for binding in action.exclusive_claims(DeclaredWidgetActions.key_bindings(action)) for key in keys(binding)}
     conflicts = [(key, app[key].__name__, f'{owner.__module__}.{owner.__qualname__}', str(binding.action))
                  for owner in declared_nodes() if owner is not ToadApp and not issubclass(owner, ModalScreen)
                  for binding in Binding.make_bindings(owner.__dict__['BINDINGS'])

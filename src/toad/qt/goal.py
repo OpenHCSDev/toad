@@ -49,11 +49,11 @@ from toad.client.view_settings import SettingsReading
 from toad.core.input_events import UserInputSubmitted
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.lines import QtLineRenderer
-from toad.qt.scrolled_page import QtScrolledPage
+from pyqt_reactive.widgets.scrolled_page import QtScrolledPage
 from toad.session_observation import GoalObservation
 from toad.core.events import ThreadRowsChanged
 from toad.widget_contracts import DismissibleSubmitContract
-from toad.qt.metrics import UiGap
+from pyqt_reactive.widgets.layout_metrics import UiGap
 from toad.qt.presented_window import PresentedWindow, QtObservedDialog
 from toad.qt.tap_flash import QtTextButton
 from toad.qt.qt_types import hbox, vbox

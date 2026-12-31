@@ -9,7 +9,8 @@ from pathlib import Path
 from typing import ClassVar
 
 from agent_comms.execution.launch_root import LaunchRoot
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, NoAcpSessionId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo
 from agent_comms.registry.threads import NativeThread

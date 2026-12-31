@@ -38,8 +38,8 @@ from toad.client.bus_selection import (
     bus_switcher_discovery_prompt,
     bus_switcher_failure_prompt,
 )
-from toad.qt.bus_address import BusAddress
-from toad.qt.metrics import UiGap
+from pyqt_reactive.widgets.shared.remote_host_switcher import QtHostAddress
+from pyqt_reactive.widgets.layout_metrics import UiGap
 from toad.qt.sidebar_panels import BusRow, OpenSection
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.sidebar_tree import ConversationRows, KeptLines
@@ -74,7 +74,7 @@ class QtBusSwitcher(BusListing, QFrame):
         self._tree.itemClicked.connect(self._row_clicked)
         outer.addWidget(self._tree, 1)
 
-        self._address = BusAddress(window)
+        self._address = QtHostAddress(window, apply_stylesheet=False)
         self._address.returnPressed.connect(self.hide_switcher)
         outer.addWidget(self._address)
 

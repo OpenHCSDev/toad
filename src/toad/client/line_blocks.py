@@ -22,7 +22,7 @@ from markdown_it.token import Token
 
 from agent_comms.messaging.display_references import DisplayReference
 from agent_comms.messaging.surface_provider import CommsSurfaceProvider
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.storage.elapsed import Elapsed
 from agent_comms.storage.recorded_time import EventTime, RecordedEventTime, UnrecordedEventTime
 from metaclass_registry.mro_dispatch import handles
@@ -446,6 +446,7 @@ class HeaderAge(ABC):
         """The clock reading at which this wording goes stale."""
 
 
+@dataclass(frozen=True)
 class UnwordedAge(HeaderAge):
     """A header no clock reading has worded: an unrecorded time, or a divider outside a fragment."""
 

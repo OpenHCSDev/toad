@@ -76,7 +76,7 @@ from toad.prompt_actions import (
 )
 from toad.qt.hints import QtFocusHintSource
 from toad.qt.lines import QtLineRenderer
-from toad.qt.metrics import UiGap
+from pyqt_reactive.widgets.layout_metrics import UiGap
 from toad.qt.prompt_stack import QtEditingModeBadge
 from toad.qt.qt_types import as_qimage, populate_list_widget, single_shot_timer, vbox
 from toad.widget_actions import DeclaredWidgetActions, DismissAction

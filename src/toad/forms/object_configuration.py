@@ -35,7 +35,7 @@ from ui_theme.scheme import SecondaryColour
 from textual.geometry import Spacing
 from typing import ClassVar
 from formbridge.utils.styling_utils import RESET_BUTTON_SYMBOL
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_model import ThreadModel
 from toad.forms.editors import LineEditor
 

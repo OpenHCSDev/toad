@@ -15,7 +15,8 @@ from agent_comms.execution.acp_extension import (
 from rich.text import Text as RichText
 
 from agent_comms.messaging.sent_message import AssignedSourceIdentity
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, GoalId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AcpSessionId, GoalId
 from agent_comms.planning.goal_actions import GoalAction
 from agent_comms.planning.goal_control import GoalControlSource
 from agent_comms.planning.goal_history import RecordedGoalHistory

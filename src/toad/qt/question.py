@@ -24,7 +24,7 @@ from toad.answer import Answer, Ask
 from toad.client.input_attention import InputAttention
 from toad.question_actions import ChoiceQuestion, SelectKindAction
 from toad.widget_contracts import DismissibleContract
-from toad.qt.metrics import UiGap, delete_layout_widgets
+from pyqt_reactive.widgets.layout_metrics import UiGap, delete_layout_widgets
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.qt_types import vbox, wrapped_label
 

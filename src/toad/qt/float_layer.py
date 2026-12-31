@@ -22,7 +22,7 @@ from ui_theme.clock import Animation, AnimationClock
 from toad.client.pending import PendingWork, ShowsPending
 from toad.client.theme_tones import FloatSurfaceTones
 from toad.qt.lines import QtLineRenderer
-from toad.qt.metrics import UiGap
+from pyqt_reactive.widgets.layout_metrics import UiGap
 from toad.qt.qt_types import single_shot_timer, vbox
 from ui_theme.effects import Ribbon
 from ui_theme.scheme import BackgroundColour

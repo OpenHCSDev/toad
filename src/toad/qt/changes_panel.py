@@ -36,7 +36,7 @@ from ui_theme.scheme import (
 )
 
 from toad.client.changes_panel import ChangesPanelView
-from toad.qt.metrics import UiGap
+from pyqt_reactive.widgets.layout_metrics import UiGap
 from toad.qt.tap_flash import QtPushButton
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from toad.thread_sidebar_declarations import ChangesSidebarPanel

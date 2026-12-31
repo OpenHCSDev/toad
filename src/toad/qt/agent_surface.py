@@ -13,7 +13,8 @@ from dataclasses import dataclass
 from functools import partial
 
 from acp import schema
-from agent_comms.nominal.field_codec import FieldCodec, ToolCallId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.transcript.transcript_events import ToolStartTranscript
 from metaclass_registry.mro_dispatch import handles
 

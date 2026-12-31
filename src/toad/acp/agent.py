@@ -99,7 +99,7 @@ from acp.schema import (
     UserMessageChunk,
 )
 from agent_comms.execution.acp_extension import AgentCommsUpdate
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 from toad.acp.sdk_boundary import ValidateSessionUpdateTask
 from toad.live_output import ResponseStream, ThoughtStream

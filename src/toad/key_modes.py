@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from agent_comms.nominal.declared_choice import DeclaredChoice
+from python_introspect.nominal.declared_choice import DeclaredChoice
 from formbridge.key_declarations import ModalInputMode, NavigationKey, TextEntryMode
 
 

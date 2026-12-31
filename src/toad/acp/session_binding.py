@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, NoAcpSessionId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.transcript.transcript_wire import (
     NativeCommittedPrefix,

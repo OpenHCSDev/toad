@@ -4,7 +4,8 @@ import pickle
 from dataclasses import dataclass, replace
 from hashlib import sha256
 
-from agent_comms.nominal.field_codec import ContentExclude, FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import ContentExclude
 from agent_comms.transcript.transcript_wire import TranscriptPage
 from toad.client.message_file_links import PageFiles
 from toad.client.prepared_page import PreparedTranscriptPage

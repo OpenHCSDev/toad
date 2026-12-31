@@ -4,7 +4,7 @@ The agent-comms installer imports every Toad module in the worker that later pub
 new runtime (ClientImportsProbe), and that worker finds the home it publishes into through
 HOME. On 2026-11-16 toad.qt.android set HOME at import, the install published into
 site-packages/home and rolled back. A process that wants another environment, such as the
-APK, enters it itself (toad.qt.android_app.enter). This fails naming each Toad line that
+APK, enters it itself (pyqt_reactive.android.enter_apk_environment). This fails naming each Toad line that
 writes a variable while the modules import; a dependency's own writes (PySide6 sets
 PYSIDE6_OPTION_PYTHON_ENUM) are its own and not counted.
 """

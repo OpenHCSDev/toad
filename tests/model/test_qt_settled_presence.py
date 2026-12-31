@@ -8,7 +8,7 @@ import pytest
 from PySide6.QtCore import Qt
 
 from toad.client.application import ACTIVE_PRESENCE, SUSPENDED_PRESENCE
-from toad.qt import application_state
+from pyqt_reactive.android import runtime as application_state
 from toad.qt.window import QtToadApp
 
 State = Qt.ApplicationState

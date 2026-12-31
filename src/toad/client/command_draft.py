@@ -17,7 +17,7 @@ from typing import Annotated
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
 from agent_comms.cli_verbs.cli_command import TargetAction, TargetField
 from agent_comms.cli_verbs.target_fields import ChoiceTargetField
-from agent_comms.nominal.field_codec import compile_decoder
+from python_introspect.nominal.field_codec import compile_decoder
 from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
 from agent_comms.transport.request import CoreAccess
 from agent_comms.transport.tools.settings_tools import CommsSetAgentSettingsTool

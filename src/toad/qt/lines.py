@@ -28,7 +28,7 @@ from toad.client.chrome_settings import (
 )
 from toad.client.rich_text_body import RichTextBody, palette_colour
 from toad.client.theme_tones import ScrollbarTones
-from toad.qt.metrics import scaled_px
+from pyqt_reactive.widgets.layout_metrics import scaled_px
 from ui_theme.colour import require_terminal_palette
 from ui_theme.scheme import (
     AccentColour,

@@ -40,7 +40,7 @@ from ui_theme.effects import SIDEBAR_ENTER, SIDEBAR_EXIT
 from toad.motion import TransitionTarget
 from toad.qt.hints import QtSingleHintTarget
 from toad.qt.lines import QtLineRenderer, ScaledThemeSurface
-from toad.qt.metrics import UiGap, drain_layout_items, scaled_px
+from pyqt_reactive.widgets.layout_metrics import UiGap, drain_layout_items, scaled_px
 from toad.pointer_gesture import NO_GESTURE, Gesture, GestureControl, PressedGesture
 from toad.sidebar_layout import (
     PlacementControl,

@@ -10,7 +10,7 @@ from random import choice
 from threading import Lock
 from typing import ClassVar, Literal
 
-from agent_comms.nominal.declared_choice import DeclaredChoice, TitledChoice
+from python_introspect.nominal.declared_choice import DeclaredChoice, TitledChoice
 from metaclass_registry import AbstractHooksMeta
 from rich.cells import cell_len, set_cell_size
 

@@ -38,9 +38,9 @@ from toad.client.settings_panel import (
 )
 from toad.core.events import ConfigurationChanged
 from toad.qt.sidebar_panel import QtSidebarSearch
-from toad.qt.metrics import UiGap, delete_layout_widgets
+from pyqt_reactive.widgets.layout_metrics import UiGap, delete_layout_widgets
 from toad.qt.placement import DeferredQtPanel
-from toad.qt.scrolled_page import QtScrolledPage
+from pyqt_reactive.widgets.scrolled_page import QtScrolledPage
 from toad.qt.sidebar_panel import QtSidebarPanelFrame
 from toad.qt.tap_flash import QtPushButton
 from toad.sourced_state import SourcedState, SourcedStateWording

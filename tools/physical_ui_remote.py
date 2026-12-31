@@ -38,7 +38,7 @@ from agent_comms.installer.runtime_record import ToadPackage
 from agent_comms.installer.runtime_resolution import RuntimeResolution
 from agent_comms.installer.runtime_stack import Extendable
 from metaclass_registry.declared_family import DeclaredFamily
-from agent_comms.nominal.field_codec import DeclaredWireType, FieldCodec
+from python_introspect.nominal.field_codec import DeclaredWireType, FieldCodec
 from agent_comms.projects.storage_rules import StorageRule
 from agent_comms.storage.store_files import ExclusiveAtomicFile
 from metaclass_registry.mro_dispatch import handles

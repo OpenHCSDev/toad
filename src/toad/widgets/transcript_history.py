@@ -13,7 +13,7 @@ from itertools import accumulate, chain
 from typing import Final
 from weakref import ref
 
-from agent_comms.nominal.fold import Absorbs, Accumulates, Fold
+from python_introspect.nominal.fold import Absorbs, Accumulates, Fold
 from agent_comms.team.team_hud import TeamBoardCut
 from agent_comms.transcript.transcript_events import TranscriptEvent
 from agent_comms.transcript.transcript_wire import TranscriptPage

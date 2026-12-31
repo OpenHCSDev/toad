@@ -24,7 +24,7 @@ from toad.client.queue_inspection import QueueDeliveryControls, QueueInspectionO
 from toad.conversation_submission import ConversationSubmissions
 from toad.qt.lines import QtLineRenderer
 from toad.widget_contracts import ActivatesContract
-from toad.qt.metrics import UiGap
+from pyqt_reactive.widgets.layout_metrics import UiGap
 from toad.motion import ROW_REVEAL
 from toad.qt.widget_animation import WidgetTransition
 from toad.qt.presented_window import PresentedWindow

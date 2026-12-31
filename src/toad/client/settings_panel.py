@@ -24,7 +24,7 @@ from functools import cache
 from typing import ClassVar
 
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
-from agent_comms.nominal.field_codec import Description, FieldCodec
+from python_introspect.nominal.field_codec import Description, FieldCodec
 from agent_comms.registry.agent_settings import (
     AgentSettingsConfig,
     GlobalAgentSettings,

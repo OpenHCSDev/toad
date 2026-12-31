@@ -1,7 +1,7 @@
 """Fail when a drawn string literal in src/toad spells an emoji-default character without U+FE0E.
 
 Most symbols Toad draws (``▶``, ``✔``, ``⚠``, ``↗``) default to text presentation; the bundled
-glyph fonts (`toad.qt.glyph_fonts`) sit ahead of the colour emoji font, so they ink in the
+glyph fonts (`pyqt_reactive.android.glyph_fonts`) sit ahead of the colour emoji font, so they ink in the
 row's colour. A few code points default to *emoji* presentation in Unicode (Emoji_Presentation=Yes,
 such as ``⏪`` ``⏳`` ``⚡`` ``⚫`` ``❓``): terminals and the phone draw them as coloured pictures
 unless U+FE0E (VARIATION SELECTOR-15) follows. Each must be declared with it.

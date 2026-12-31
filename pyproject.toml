@@ -32,13 +32,15 @@ dependencies = [
     "live-surfaces",
     "agent-client-protocol==0.12.1",
     "ui-theme",
-    "formbridge",
+    "formbridge>=0.4.3",
+    "python-introspect>=0.6.4",
     "objectstate",
     "msgpack==1.2.2",
     # The Qt backend (toad.qt) ships with every install: desktop and Android, one source.
     "pyside6-essentials==6.12.0",
     "qasync==0.28.0",
-    "pyqt-reactive",
+    "pyqt-reactive>=0.12.2",
+    "zmqruntime>=0.8.2",
 ]
 
 [tool.uv.workspace]
@@ -48,13 +50,12 @@ members = ["toad"]
 ui-theme = { git = "https://github.com/OpenHCSDev/ui-theme", branch = "main" }
 agent-comms = { git = "https://github.com/OpenHCSDev/agent-comms", branch = "main" }
 textual = { git = "https://github.com/OpenHCSDev/textual", branch = "main" }
-formbridge = { git = "https://github.com/OpenHCSDev/formbridge", branch = "main" }
-pyqt-reactive = { git = "https://github.com/OpenHCSDev/PyQT-reactive", branch = "main" }
 textual-image = { git = "https://github.com/OpenHCSDev/textual-image", branch = "main" }
 textual-diff-view = { git = "https://github.com/OpenHCSDev/textual-diff-view", branch = "main" }
 objectstate = { git = "https://github.com/OpenHCSDev/objectstate", branch = "main" }
 metaclass-registry = { git = "https://github.com/OpenHCSDev/metaclass-registry", branch = "main" }
 live-surfaces = { git = "https://github.com/OpenHCSDev/live-surfaces", branch = "main" }
+zmqruntime = { git = "https://github.com/OpenHCSDev/ZMQRuntime", branch = "main" }
 
 [project.scripts]
 toad = "toad.cli:main"
@@ -89,6 +90,7 @@ dev = [
 dev = [
     "playwright>=1.58.0",
     "pytest>=8",
+    "release-ops @ git+https://github.com/OpenHCSDev/release-ops.git@main",
     "pytest-xdist>=3.6",
     "mypy>=1.19.1",
     "pyinstrument>=5.1.1",
@@ -123,3 +125,51 @@ forbidden-imports = [
     { from = "toad.widget_actions", to = ["textual.app", "textual.widgets", "textual.screen", "textual.containers", "toad.widgets", "toad.screens", "toad.app"] },
     { from = "toad.shell_output", to = ["textual.app", "textual.widgets", "textual.screen", "textual.containers", "toad.widgets", "toad.screens", "toad.app"] },
 ]
+
+[tool.release-ops.android]
+title = "Toad"
+package_name = "toadcomms"
+package_domain = "org.agentcomms"
+entrypoint = "toad.qt.android:main"
+enter_callable = "pyqt_reactive.android:enter_apk_environment"
+load_callable = "toad.qt.android:load_client"
+qt_modules = ["Widgets", "Gui", "Core"]
+forbidden_ui_prefixes = [
+    "toad.widgets",
+    "toad.screens",
+    "toad.app",
+    "textual.app",
+    "textual.widgets",
+    "textual.screen",
+    "textual.containers",
+]
+acquire_families = [
+    "toad.qt.placement:DeferredQtPanel",
+    "toad.qt.qt_types:DeferredSidebarPanel",
+    "toad.qt.conversation:DeferredQtSurface",
+    "toad.qt.composer:DeferredFilePickers",
+    "toad.client.connection:DeferredObservationHandler",
+    "agent_comms.ui_model.observation:ServiceResult",
+    "toad.core.events:ToolCallWireBackend",
+    "toad.tool_output:ExternalToolContentDecoder",
+    "toad.client.interactive_dialog:ElicitationBridge",
+    "toad.client.session_sources:AgentFactory",
+]
+
+[tool.release-ops.android.known_lazy]
+"objectstate.object_state_registry -> dill" = "dill. Qt: no caller of ObjectStateRegistry.save_history_to_file"
+"psygnal._async -> anyio" = "anyio. Qt: psygnal 0.17+ optional AnyioBackend; Qt uses qasync/asyncio"
+"psygnal._async -> trio" = "trio. Qt: psygnal 0.17+ optional TrioBackend; Qt uses qasync/asyncio"
+"textual.await_remove -> textual.app" = "textual.app. Qt: Textual widget lifecycle helper, never called by Qt (exposed once #2255 dropped textual.app from Qt cold start)"
+"textual.dom -> textual.screen" = "textual.screen. Qt: Textual DOM helper, never called by Qt (exposed once #2255 dropped textual.screen from Qt cold start)"
+"textual.message_pump -> textual.app" = "textual.app. Qt: Textual message pump helper, never called by Qt (exposed once #2255 dropped textual.app from Qt cold start)"
+"textual.selection -> textual.screen" = "textual.screen. Qt: Textual selection helper, never called by Qt (exposed once #2255 dropped textual.screen from Qt cold start)"
+"textual.widget -> textual.app" = "textual.app. Qt: Widget.watch_disabled, a Textual widget reactive Qt never mounts (exposed by the Textual main relock in core 8bcecde20)"
+"textual.widget -> textual.screen" = "textual.screen. Qt: Widget.move, Textual reparenting Qt never calls (exposed by the Textual main relock in core 8bcecde20)"
+"toad.application_lifetime -> httpx" = "httpx. Qt: the terminal app's start, usage report and CLI serve; Qt runs its own start and sends no usage report"
+"toad.application_lifetime -> setproctitle" = "setproctitle. Qt: the terminal app's start, usage report and CLI serve; Qt runs its own start and sends no usage report"
+"toad.client.platform -> jeepney" = "jeepney. Qt: desktop notifications come from TerminalAttention.notify, Textual's"
+"toad.client.platform -> jeepney.io.blocking" = "jeepney.io.blocking. Qt: desktop notifications come from TerminalAttention.notify, Textual's"
+"toad.client.platform -> notifypy" = "notifypy. Qt: desktop notifications come from TerminalAttention.notify, Textual's"
+"toad.client.platform -> notifypy.os_notifiers.linux" = "notifypy.os_notifiers.linux. Qt: desktop notifications come from TerminalAttention.notify, Textual's"
+"toad.version -> httpx" = "httpx. Qt: the version check is the terminal app's start"

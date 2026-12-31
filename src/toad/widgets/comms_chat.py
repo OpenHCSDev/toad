@@ -9,7 +9,7 @@ from agent_comms.messaging.display_references import (
     CurrentDisplayReferences,
     ReferenceContext,
 )
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from metaclass_registry.mro_dispatch import handles

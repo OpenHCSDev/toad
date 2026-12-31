@@ -4,7 +4,8 @@ from typing import NoReturn
 
 from acp.exceptions import RequestError
 from agent_comms.execution.acp_extension import CoordinationChangedUpdate
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, NoAcpSessionId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
 
 from toad.acp.queue_attachment import QueueActionRefused
 from toad.acp.session_binding import SessionBinding

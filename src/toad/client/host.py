@@ -33,7 +33,7 @@ from formbridge.publications import PublicationStream
 from agent_comms.registry.thread_identity import ThreadIncarnation
 
 from toad import paths
-from toad.client.bus_connect import BusConnectDecision
+from formbridge.remote_host import HostConnectDecision
 from toad.client.session_projection import SessionCollection
 from toad.client.tab_identity import TabIdentity
 from toad.client.tab_order import TabOrder
@@ -190,7 +190,7 @@ class CommsHost(ResultShower):
         """Native clipboard effect."""
         raise NotImplementedError
 
-    def offer_bus_connect(self, decision: BusConnectDecision) -> None:
+    def offer_bus_connect(self, decision: HostConnectDecision) -> None:
         """Present a structured bus-connect remediation. The default collapses the decision
         into the existing warning banner so a frontend that has not overridden this still
         says something; a native frontend (QtToadApp, Textual's splash) renders the summary

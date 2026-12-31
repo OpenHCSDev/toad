@@ -45,7 +45,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
-from toad.qt.scrolled_page import QtScrolledPage
+from pyqt_reactive.widgets.scrolled_page import QtScrolledPage
 from toad.qt.sidebar_panels import RowFittedTree
 from ui_theme.scheme import ForegroundColour, MutedColour
 
@@ -64,7 +64,7 @@ from toad.client.sort_control import RelationshipOrder, ThreadSortForm
 from toad.client.theme_tones import TreeDisclosureHoverToneColour, TreeDisclosureToneColour
 from toad.sidebar_rows import RowAge
 from toad.qt.channel_sort import QtSortButton
-from toad.qt.metrics import UiGap
+from pyqt_reactive.widgets.layout_metrics import UiGap
 from toad.qt.session_panel import RefreshingSessionPanel
 from toad.no_worker import UnitFuture
 from toad.qt.sidebar_tree import (

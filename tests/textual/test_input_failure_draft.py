@@ -190,7 +190,7 @@ async def test_a_send_whose_reply_cannot_be_read_returns_the_draft(workspace):
     loudly, and the draft comes back instead of a queue entry nothing is running.
     A remote Toad once decoded a published send's reply as abstract ToolResult and stayed held."""
     import pytest
-    from agent_comms.nominal.field_codec import UnsupportedFieldType
+    from python_introspect.nominal.field_codec import UnsupportedFieldType
     from textual.worker import WorkerFailed
 
 

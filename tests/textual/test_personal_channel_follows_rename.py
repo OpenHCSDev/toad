@@ -3,7 +3,7 @@ whole history, and posts that land in the renamed channel."""
 
 import asyncio
 
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 
 from toad.client.conversation import ConversationKind, PersonalConversation
 from toad.navigation_context import NavigationContext

@@ -24,7 +24,7 @@ from agent_comms.messaging.message_files import (
     MAX_MESSAGE_FILE_BYTES,
     FileUpload,
 )
-from agent_comms.nominal.declared_choice import DeclaredChoice, TitledChoice
+from python_introspect.nominal.declared_choice import DeclaredChoice, TitledChoice
 from toad.client.pending import ExclusiveOperation
 
 from toad.client.composer_pool import ComposerDraft, ComposerPoolHost

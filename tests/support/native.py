@@ -54,7 +54,7 @@ def selected_triage_reply(request: dict, decision=None) -> dict | None:
         SelectedTriage,
     )
     from agent_comms.execution.turn_context import InstructionFile
-    from agent_comms.nominal.field_codec import FieldCodec
+    from python_introspect.nominal.field_codec import FieldCodec
 
     texts = last_user_texts(request)
     output = InstructionFile.read("selected-triage-output.md").render(SelectedTriage.output_values()).strip()

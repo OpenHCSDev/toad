@@ -28,7 +28,7 @@ from toad.client.menu_entry import MenuEntry
 from toad.client.sort_control import ChannelListOrder, ChannelMemberOrder, ChannelSortForm, SortControlBase, ThreadSortForm
 
 from toad.qt.menu import QtMenu
-from toad.qt.metrics import UiGap
+from pyqt_reactive.widgets.layout_metrics import UiGap
 from toad.qt.tap_flash import QtTextButton
 
 

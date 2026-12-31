@@ -12,7 +12,7 @@ import sys
 import time
 
 from agent_comms.execution.child_process import ProcessIdentity
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.physical_ui import XvfbDisplay

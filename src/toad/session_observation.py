@@ -8,7 +8,7 @@ from agent_comms.planning.goal_presentation import GoalSnapshot
 from agent_comms.ui_model.delivery import DeliveryView
 from agent_comms.ui_model.observation_wire import ObservationEnded
 from agent_comms.planning.goals import GoalUnavailable
-from agent_comms.nominal.field_codec import ReportedError
+from python_introspect.nominal.field_codec import ReportedError
 from toad.agent_binding import AgentConnection, NoAgentConnection
 from toad.goal_controls import GoalSource
 
