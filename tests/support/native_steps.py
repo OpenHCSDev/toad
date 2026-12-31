@@ -6,7 +6,7 @@ import asyncio
 from contextlib import asynccontextmanager
 
 from agent_comms.messaging.channel_targets import ChannelTarget
-from agent_comms.messaging.notification_progress import AnsweredProgress, ConsumedDelivery
+from agent_comms.messaging.notification_progress import AnsweredProgress, ShownToModelProgress
 from agent_comms.planning.goal_actions import SetGoalAction
 from agent_comms.projects.checkouts import Checkout
 
@@ -141,7 +141,7 @@ async def channel_message_feedback(native, owner_tab: str) -> None:
     provider.release()
     await ui.until(lambda: not comms.registry.require("beta").executing, seconds=20, why="the decision to finish")
     await refresh_chat(chat)
-    await ui.until(lambda: ConsumedDelivery.ignored_label in feedback_of(chat, sent).title, seconds=10,
+    await ui.until(lambda: ShownToModelProgress.ignored_label in feedback_of(chat, sent).title, seconds=10,
                    why="seen, not answering feedback after declining the channel message")
     feedback = feedback_of(chat, sent)
     assert isinstance(feedback, CheckedNotifications)
