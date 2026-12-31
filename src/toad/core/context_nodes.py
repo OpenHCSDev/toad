@@ -23,7 +23,7 @@ from agent_comms.execution.turn_context import (
     Provenance,
     SegmentManifest,
 )
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.working_memory.working_memory_questions import SpanAnswer
 from metaclass_registry.mro_dispatch import handles
 from toad.client.structured_context import (

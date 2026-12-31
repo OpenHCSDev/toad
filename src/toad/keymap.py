@@ -9,7 +9,7 @@ from functools import cached_property
 from types import MappingProxyType
 from typing import Annotated
 
-from agent_comms.nominal.field_codec import NominalSpelling, NominalText
+from python_introspect.nominal.field_codec import NominalSpelling, NominalText
 from objectstate import mark_ui_hidden_config
 from toad.key_family import KeyFamilyMeta
 

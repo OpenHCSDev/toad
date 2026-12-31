@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import cast
 
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.task_attachments.team_pings import RulePing, TeamUpdateNotice
 from agent_comms.team import judge

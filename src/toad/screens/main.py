@@ -11,7 +11,8 @@ from typing import ClassVar
 from agent_comms.coordination.errors import DMScopeChanged, Refused
 from agent_comms.execution.acp_extension import CoordinationChangedUpdate
 from agent_comms.execution.transcript_sources import TranscriptCursor
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.agent_settings_wire import SettingsScopeContext
 from metaclass_registry.declared_family import DeclaredFamily

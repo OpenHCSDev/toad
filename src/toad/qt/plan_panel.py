@@ -22,7 +22,7 @@ from toad.core import events as core_events
 from toad.plan import PlanItem, PlanView
 from toad.qt.lines import QtLineRenderer
 from toad.qt.session_panel import SessionPanel
-from toad.qt.metrics import UiGap, delete_layout_widgets
+from pyqt_reactive.widgets.layout_metrics import UiGap, delete_layout_widgets
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from toad.qt.qt_types import DeferredSidebarPanel
 from toad.thread_sidebar_declarations import PlanSidebarPanel

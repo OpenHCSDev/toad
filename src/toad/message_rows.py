@@ -25,7 +25,7 @@ from agent_comms.messaging.channel_targets import (
 from agent_comms.messaging.history_source import HistorySource
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.routing import MessageRoute
-from agent_comms.nominal.declared_choice import DeclaredChoice, TitledChoice
+from python_introspect.nominal.declared_choice import DeclaredChoice, TitledChoice
 from agent_comms.storage.recorded_time import EventTime, RecordedEventTime, UnrecordedEventTime
 from metaclass_registry.mro_dispatch import handles
 from rich.cells import cell_len

@@ -114,7 +114,10 @@ class Shell(ResizableTerminal, SurfaceAttacher):
     async def is_busy(self) -> bool:
         """Observe the children of this SAME acquired shell incarnation."""
         process = await self.operation.process()
-        import psutil
+        try:
+            import psutil
+        except ImportError:
+            return False
 
         def children():
             if not process.child.alive():

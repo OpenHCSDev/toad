@@ -15,7 +15,8 @@ from agent_comms.execution.transcript_sources import (
     UnreadTranscriptCursor,
 )
 from agent_comms.messaging.sent_message import OutgoingMessageReference
-from agent_comms.nominal.field_codec import ContentExclude, FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import ContentExclude
 from agent_comms.transcript.transcript_wire import TranscriptPage
 from agent_comms.ui_model.message_category import MessageCategory
 from toad.client.fragments import HistoryFragment

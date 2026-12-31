@@ -27,7 +27,7 @@ from toad.client.context_intent import ContextInspectionReader, ContextTreeInten
 from toad.core.context_inspection import HoldingInspection
 from toad.thread_identity import SessionIdentity
 from toad.thread_sidebar_declarations import ContextSidebarPanel
-from toad.qt.metrics import UiGap
+from pyqt_reactive.widgets.layout_metrics import UiGap
 from toad.qt.qt_types import DeferredSidebarPanel
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.qt_types import hbox, vbox, wrapped_label

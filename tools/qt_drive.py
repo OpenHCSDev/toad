@@ -70,10 +70,10 @@ from toad.client.transcript_fragments import ToolTranscriptFragment
 from toad.qt.composer import Composer
 from toad.qt.conversation import QtConversation
 from toad.qt.client_start import open_app
-from toad.qt.glyph_fonts import install_glyph_fonts
+from pyqt_reactive.android.glyph_fonts import install_glyph_fonts
 from toad.qt.theme import current_scheme, offered_schemes
 from toad.qt.finger_press import FingerPress
-from toad.qt.finger_scrolling import FingerScrollGesture, FingerScrolling, TouchAsMouse
+from pyqt_reactive.android.finger_scrolling import FingerScrollGesture, FingerScrolling, TouchAsMouse
 from toad.goal_interactions.controls import CollapseInteraction, HistoryInteraction
 from pyqt_reactive.forms.parameter_form_manager import ParameterFormManager
 from pyqt_reactive.widgets.fitted_text import WrappedText
@@ -3234,7 +3234,7 @@ class CliSyncScenario(Scenario):
         # Core asked directly each second, beside the observation the view follows: a token Core
         # serves on asking but the view has not shown is held in the push, not in Core's read.
         import threading
-        from agent_comms.nominal.field_codec import FieldCodec
+        from python_introspect.nominal.field_codec import FieldCodec
         from agent_comms.transport.tools.reads import TranscriptPageRead
         core_seen: dict[str, float] = {}
         reading = threading.Event()

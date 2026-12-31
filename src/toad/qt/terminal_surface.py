@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 from live_surfaces.terminal.ansi import TerminalDamage, TerminalState, WholeTerminal
 from toad.client.connection import CoreConnection
 from toad.client.terminal_panel import ClippedViewportRepaint, TerminalPanelView
-from toad.qt.metrics import UiGap
+from pyqt_reactive.widgets.layout_metrics import UiGap
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.surface_rows import QtSurfaceRows
 from toad.terminal_execution import TerminalScreen

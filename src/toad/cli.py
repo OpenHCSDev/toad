@@ -23,7 +23,8 @@ import click
 import rich
 import platformdirs
 from agent_comms.execution import launch_root
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, NoAcpSessionId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
 from agent_comms.projects.checkouts import Checkout
 
 import __main__

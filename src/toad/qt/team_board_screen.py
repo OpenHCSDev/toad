@@ -48,7 +48,7 @@ from toad.client.team_board import BoardCommand, TeamBoardState, TeamHudChanged,
 from toad.core.events import TeamHudFailed
 from toad.qt.disclosure_tree import QtDisclosureTree
 from toad.client.line_blocks import FailureRole, MutedRole
-from toad.qt.metrics import UiGap
+from pyqt_reactive.widgets.layout_metrics import UiGap
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.presented_window import QtObservedDialog
 from toad.qt.qt_types import QtShownOnce, vbox, wrapped_label

@@ -38,9 +38,9 @@ from toad.client.sidebar_panels import ActionPropertiesPanel, ViewActionsPanel
 from toad.qt.command_form import QtCommandForm
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.menu import QtMenuRow, platform_input
-from toad.qt.metrics import delete_layout_widgets
+from pyqt_reactive.widgets.layout_metrics import delete_layout_widgets
 from toad.qt.qt_types import DeferredSidebarPanel, QtShownOnce
-from toad.qt.scrolled_page import QtScrolledPage
+from pyqt_reactive.widgets.scrolled_page import QtScrolledPage
 from toad.qt.sidebar_panel import QtPanelEntry, QtPanelMenu, QtSidebarShell
 from toad.settings_schema import ContextMenuSettings
 from toad.thread_identity import SessionIdentity

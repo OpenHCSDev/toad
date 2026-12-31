@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlite3
 
 import pytest
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 
 from toad.client.db import Session
 

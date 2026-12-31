@@ -9,7 +9,8 @@ from unittest.mock import patch
 
 import pytest
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.nominal.field_codec import AcpSessionId, RecordedTimestamp
+from python_introspect.nominal.field_codec import RecordedTimestamp
+from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.errors import RelationViolationError
 
 from toad.client.agent_schema import AgentDefinition

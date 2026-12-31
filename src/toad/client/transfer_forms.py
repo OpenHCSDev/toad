@@ -20,7 +20,7 @@ from agent_comms.messaging.exporting import (
     WireExportFormat,
     WireExportScope,
 )
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_results import ImportDirectory
 from agent_comms.registry.thread_text import ExpectedSession
 from formbridge.forms.declared_fields import DeclaredField, DeclaredViews

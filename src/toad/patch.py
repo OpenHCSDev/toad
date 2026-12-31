@@ -9,7 +9,7 @@ from functools import lru_cache
 from itertools import chain, zip_longest
 from typing import Annotated, ClassVar
 
-from agent_comms.nominal.declared_choice import DeclaredChoice, TitledChoice
+from python_introspect.nominal.declared_choice import DeclaredChoice, TitledChoice
 from metaclass_registry.mro_dispatch import handles
 from python_introspect import FieldLabel
 from pygments.lexer import Lexer

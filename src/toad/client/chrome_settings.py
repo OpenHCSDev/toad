@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated
 
-from agent_comms.nominal.field_codec import WireName
+from python_introspect.nominal.field_codec import WireName
 from annotated_types import Ge, Le
 from python_introspect import FieldLabel
 from toad.client.chrome_effects import list_chrome, overlays, sidebar_chrome

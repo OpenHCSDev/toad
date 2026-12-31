@@ -21,7 +21,7 @@ from uuid import uuid4
 from weakref import WeakSet
 
 from agent_comms.messaging.display_order import ThreadSort
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.agent_settings_wire import AgentSettingsScope, SettingsScopeContext
 from agent_comms.registry.roster_visibility import RosterVisibility
 from agent_comms.storage.locked_store import FilesRequest

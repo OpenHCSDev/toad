@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 from typing import Annotated, Literal
 
-from agent_comms.nominal.field_codec import WireName
+from python_introspect.nominal.field_codec import WireName
 from metaclass_registry.declared_family import DeclaredFamily
 
 

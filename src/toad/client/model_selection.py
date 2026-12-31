@@ -25,7 +25,7 @@ from time import time_ns
 from typing import ClassVar
 
 from agent_comms.installer.model_listing import CatalogChoice, CatalogModel, CliModels, ModelOption
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.threads import ModelChoice as CoreModelChoice
 from agent_comms.transport.request import CoreAccess
 from agent_comms.transport.tools.settings_tools import CommsSetAgentSettingsTool

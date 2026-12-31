@@ -7,7 +7,8 @@ import sys
 from pathlib import Path
 
 from agent_comms.execution.launch_root import LaunchRoot
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, NoAcpSessionId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
 from agent_comms.projects.checkouts import Checkout
 
 from toad.acp.agent import Agent

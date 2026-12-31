@@ -16,7 +16,8 @@ from agent_comms.execution.acp_extension import (
 
 
 from agent_comms.messaging.sent_message import AssignedSourceIdentity
-from agent_comms.nominal.field_codec import AcpSessionId, FieldRepresentation, NoAcpSessionId, PathText
+from python_introspect.nominal.field_codec import FieldRepresentation, PathText
+from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
 from agent_comms.presentation import ReadState
 
 from metaclass_registry.declared_family import DeclaredFamily

@@ -8,7 +8,7 @@ from toad.acp.sdk_boundary import (
 )
 from toad.acp.status import StopReason, ToolCallStatus
 from toad.client.agent_schema import AgentDefinition
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 
 def test_external_vocabulary_has_one_behavior_family():
     for family, external in ((StopReason, schema.StopReason), (ToolCallStatus, schema.ToolCallStatus)):

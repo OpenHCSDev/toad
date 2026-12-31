@@ -54,8 +54,8 @@ from toad.client.input_modality import InputModality
 from toad.client.menu_entry import MenuEntry, MenuRowDisplay
 from toad.qt.hints import QtSingleHintTarget
 from toad.qt.lines import QtLineRenderer
-from toad.qt.metrics import UiGap, delete_layout_widgets
-from toad.qt.scrolled_page import QtScrolledPage
+from pyqt_reactive.widgets.layout_metrics import UiGap, delete_layout_widgets
+from pyqt_reactive.widgets.scrolled_page import QtScrolledPage
 from toad.qt.widget_animation import WidgetTransition
 from toad.qt.qt_types import hbox
 from toad.settings_schema import ContextMenuSettings

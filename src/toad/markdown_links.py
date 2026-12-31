@@ -10,7 +10,7 @@ from pathlib import Path
 from threading import local
 
 from agent_comms.messaging.display_references import ReferenceContext
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from markdown_it import MarkdownIt
 from markdown_it.rules_core import StateCore
 from markdown_it.token import Token

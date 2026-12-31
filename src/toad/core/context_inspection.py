@@ -27,7 +27,7 @@ from agent_comms.execution.turn_context import (
     SegmentManifest,
     TurnContext,
 )
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.presentation import ReadState
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_document import RegistryEntry

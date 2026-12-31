@@ -14,7 +14,7 @@ from time import monotonic
 from typing import Annotated, ClassVar
 from urllib.parse import SplitResult, quote, unquote, urlsplit
 
-from agent_comms.nominal.field_codec import PathText
+from python_introspect.nominal.field_codec import PathText
 from markdown_it.token import Token
 
 from toad.client.line_blocks import NO_LINK, LineLink, PlainInlineLink

@@ -35,7 +35,7 @@ from toad.forms.presentation import (
     FormSelectCurrent,
 )
 import json
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from formbridge.forms.value_editing import LineEditing
 from python_introspect import resolve_annotated
 from formbridge.forms.value_editing import SelectEditing

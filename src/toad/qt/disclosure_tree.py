@@ -15,7 +15,7 @@ from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from toad.client import platform as toad_platform
 from toad.client.sidebar_lines import RowTree, TreeDisclosure
 from toad.qt.lines import QtLineRenderer
-from toad.qt.metrics import UiGap
+from pyqt_reactive.widgets.layout_metrics import UiGap
 from toad.qt.qt_types import paint_rounded_rect
 
 

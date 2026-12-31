@@ -12,7 +12,7 @@ from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.messaging.channel_targets import ChannelTarget
 from agent_comms.messaging.historical_wire import UnobservedConversation
 from agent_comms.messaging.message_files import FileUpload
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from agent_comms.transport.request import CoreAccess, RequestPoster

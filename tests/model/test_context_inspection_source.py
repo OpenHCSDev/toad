@@ -4,7 +4,8 @@ import json
 
 from agent_comms.execution.pi_payloads import AssistantMessage, ReportedParts
 from agent_comms.execution.provider_records import TextContent, ToolCallContent
-from agent_comms.nominal.field_codec import FieldCodec, ToolCallId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import ToolCallId
 from toad.core.context_nodes import NativeMessageNode
 
 

@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QComboBox, QLabel, QWidget
 
 from toad.client.task_panel import TaskPanelView
 from toad.client.view_settings import ViewSettingsOwner
-from toad.qt.metrics import UiGap
+from pyqt_reactive.widgets.layout_metrics import UiGap
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 from toad.qt.qt_types import DeferredSidebarPanel, QtThreadSidebarPanelBody, hbox, vbox
 from toad.qt.tap_flash import QtPushButton

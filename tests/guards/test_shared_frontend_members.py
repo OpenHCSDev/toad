@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from toad.widgets.conversation import AttachedSurfaceBinding
 from toad.arrivals import (
-    AnimatesArrivals,
+    PagedArrivalReader,
     ArrivalTransition,
     HeadReveal,
     ViewportArrival,
@@ -382,7 +382,7 @@ def test_animates_arrivals_is_shared_by_both_history_windows():
         "arrival_frame",
         "arrival_opacity",
     ):
-        _owned_by(AnimatesArrivals, member, HistoryWindow, QtHistoryWindow)
+        _owned_by(PagedArrivalReader, member, HistoryWindow, QtHistoryWindow)
 
     assert issubclass(ViewportArrival, ArrivalTransition)
     assert issubclass(HeadReveal, ArrivalTransition)
@@ -392,7 +392,7 @@ def test_animates_arrivals_is_shared_by_both_history_windows():
         key: str
         source_identity: str
 
-    class _ProbeWindow(AnimatesArrivals):
+    class _ProbeWindow(PagedArrivalReader):
         def __init__(self) -> None:
             self._clock = AnimationClock(lambda _dt: None)
             self.follows_tail = True

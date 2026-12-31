@@ -14,7 +14,8 @@ from __future__ import annotations
 from collections.abc import Awaitable
 
 from agent_comms.execution.acp_extension import GoalSnapshotReply
-from agent_comms.nominal.field_codec import FieldCodec, GoalId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goal_actions import GoalAction
 from agent_comms.planning.goal_control import GoalControlSource
 from agent_comms.planning.goal_history import RecordedGoalHistory

@@ -29,11 +29,8 @@ from agent_comms.execution.acp_failure import ACPFailure, RequestFailure
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.root_runtime import RootRuntime
 from agent_comms.messaging.message_search_wire import MessageSearchHit
-from agent_comms.nominal.field_codec import (
-    AcpSessionId,
-    NoAcpSessionId,
-    boundary_decoder,
-)
+from python_introspect.nominal.field_codec import boundary_decoder
+from agent_comms.nominal.field_codec import AcpSessionId, NoAcpSessionId
 from agent_comms.projects.checkouts import Checkout
 from toad.client.session_scope import HomeSessionOrigin
 from toad.constants import WELCOME

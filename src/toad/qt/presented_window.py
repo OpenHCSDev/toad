@@ -46,9 +46,9 @@ from toad.client.line_blocks import FailureRole
 from toad.qt.core_events import QtCoreObserver
 from toad.qt.lines import QtLineRenderer
 from toad.qt.qt_types import vbox, wrapped_label
-from toad.qt.scrolled_page import QtScrolledPage
+from pyqt_reactive.widgets.scrolled_page import QtScrolledPage
 from toad.qt.menu import QtMenu
-from toad.qt.metrics import UiGap
+from pyqt_reactive.widgets.layout_metrics import UiGap
 from toad.qt.tap_flash import QtTextButton
 from toad.screen_width import ScreenWidth
 from toad.window_presentation import BesideApp, FillsApp, WindowPresentation

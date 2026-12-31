@@ -20,7 +20,8 @@ from agent_comms.execution.turn_lease import (
     TurnState,
 )
 from agent_comms.execution.turn_phase import PublishingPhase
-from agent_comms.nominal.field_codec import FieldCodec, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import TurnId
 from support.agents import deliver
 from support.coordination import carrying
 from support.journals import assistant_entry, write_journal

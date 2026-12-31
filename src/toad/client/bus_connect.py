@@ -24,46 +24,29 @@ from pathlib import Path
 
 from agent_comms.transport.connector_profile import UiConnectionProfile
 from agent_comms.transport.tailnet_profiles import AskedPeer, PeerAnsweredNothing, PeerRefusedProfile
+from formbridge.remote_host import (
+    BoundRemediationOption,
+    HostConnectDecision,
+)
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from toad.client.bus_selection import hold_ui_profile
 
 
-@dataclass(frozen=True)
-class RemediationOption:
-    """One tappable option the frontend renders. ``label`` is the short name; ``description``
-    explains what it does when the frontend has room for a second line; ``invoke`` runs on
-    selection. The frontend never decides what options exist — it only renders them."""
-
-    label: str
-    description: str
-    invoke: Callable[[], object]
-
-    @classmethod
-    def copy_setup_command(cls, host, peer_name: str, command: str) -> RemediationOption:
-        return cls(
-            label="Copy setup command",
-            description=f"Copies `{command}` so you can run it on {peer_name}.",
-            invoke=lambda: host.copy_to_clipboard(command),
-        )
-
-    @classmethod
-    def paste_profile(cls, host, peer_name: str) -> RemediationOption:
-        return cls(
-            label="Paste a profile",
-            description=f"Paste the JSON {peer_name}'s owner handed over with grant-ui.",
-            invoke=lambda: host.paste_profile(lambda text: _hold_pasted_profile(text, host, peer_name)),
-        )
+def _copy_setup_command_option(host, peer_name: str, command: str) -> BoundRemediationOption:
+    return BoundRemediationOption(
+        label="Copy setup command",
+        description=f"Copies `{command}` so you can run it on {peer_name}.",
+        invoke=lambda: host.copy_to_clipboard(command),
+    )
 
 
-@dataclass(frozen=True)
-class BusConnectDecision:
-    """Everything a frontend needs to present a failed bus-connect: who the ask was for,
-    one-line summary for a status band, and the actions a reader can take."""
-
-    peer_name: str
-    summary: str
-    options: tuple[RemediationOption, ...]
+def _paste_profile_option(host, peer_name: str) -> BoundRemediationOption:
+    return BoundRemediationOption(
+        label="Paste a profile",
+        description=f"Paste the JSON {peer_name}'s owner handed over with grant-ui.",
+        invoke=lambda: host.paste_profile(lambda text: _hold_pasted_profile(text, host, peer_name)),
+    )
 
 
 _SETUP_COMMAND_RE = re.compile(r"tailscale serve --bg --https=\S+ https?://[^\s)]+")
@@ -91,29 +74,29 @@ def _hold_pasted_profile(text: str, host, peer_name: str) -> None:
 
 
 def _options_for_no_tailnet_endpoint(host, peer_name: str,
-                                     refusal: str) -> tuple[RemediationOption, ...]:
+                                     refusal: str) -> tuple[BoundRemediationOption, ...]:
     """The tailnet-only-endpoint refusal shape (served_endpoints.NothingTailnetOnly):
     offer to copy the setup command the laptop needs, and to paste a profile the
     laptop operator handed over separately."""
-    options: list[RemediationOption] = []
+    options: list[BoundRemediationOption] = []
     match = _SETUP_COMMAND_RE.search(refusal)
     if match:
-        options.append(RemediationOption.copy_setup_command(host, peer_name, match.group(0)))
-    options.append(RemediationOption.paste_profile(host, peer_name))
+        options.append(_copy_setup_command_option(host, peer_name, match.group(0)))
+    options.append(_paste_profile_option(host, peer_name))
     return tuple(options)
 
 
-def _generic_options(host, peer_name: str) -> tuple[RemediationOption, ...]:
+def _generic_options(host, peer_name: str) -> tuple[BoundRemediationOption, ...]:
     """Fallback options when the refusal text does not match a known shape: paste is the
     only remediation that always works, regardless of what the peer answered."""
-    return (RemediationOption.paste_profile(host, peer_name),)
+    return (_paste_profile_option(host, peer_name),)
 
 
 class BusConnectDecisions(MroDispatch):
     """Describe a peer's refusal or non-answer as `(summary, options)` by outcome class."""
 
     @handles(PeerRefusedProfile)
-    def refused(self, asked: PeerRefusedProfile, host) -> tuple[str, tuple[RemediationOption, ...]]:
+    def refused(self, asked: PeerRefusedProfile, host) -> tuple[str, tuple[BoundRemediationOption, ...]]:
         peer = asked.found.peer.name
         if asked.refusal and "No tailnet-only endpoint" in asked.refusal:
             return (
@@ -123,12 +106,12 @@ class BusConnectDecisions(MroDispatch):
         return f"{peer} refused a profile.", _generic_options(host, peer)
 
     @handles(PeerAnsweredNothing)
-    def answered_nothing(self, asked: PeerAnsweredNothing, host) -> tuple[str, tuple[RemediationOption, ...]]:
+    def answered_nothing(self, asked: PeerAnsweredNothing, host) -> tuple[str, tuple[BoundRemediationOption, ...]]:
         peer = asked.found.peer.name
         return f"{peer} didn't return a profile.", _generic_options(host, peer)
 
     @handles(AskedPeer)
-    def fallback(self, asked: AskedPeer, host) -> tuple[str, tuple[RemediationOption, ...]]:
+    def fallback(self, asked: AskedPeer, host) -> tuple[str, tuple[BoundRemediationOption, ...]]:
         peer = asked.found.peer.name
         return f"{peer}: could not connect.", _generic_options(host, peer)
 
@@ -136,9 +119,9 @@ class BusConnectDecisions(MroDispatch):
 _DECISIONS = BusConnectDecisions()
 
 
-def decision_for(asked: AskedPeer, host) -> BusConnectDecision:
+def decision_for(asked: AskedPeer, host) -> HostConnectDecision:
     """Classify a peer's non-opening answer into what the UI should present. Only called
     by `ClientApplication.asked_peer` after the `HoldingPeerProfile` case, so every
     reachable AskedPeer here is a refusal or a non-answer — never a successful hold."""
     summary, options = next(_DECISIONS.handlers_for(asked))(asked, host)
-    return BusConnectDecision(peer_name=asked.found.peer.name, summary=summary, options=options)
+    return HostConnectDecision(peer_name=asked.found.peer.name, summary=summary, options=options)

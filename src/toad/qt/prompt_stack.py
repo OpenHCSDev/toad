@@ -33,7 +33,7 @@ from toad.client.view_settings import SettingsReading
 from toad.flash_host import FlashNotice, FlashTone
 from toad.key_modes import Standard
 from toad.qt.lines import QtLineRenderer
-from toad.qt.metrics import UiGap
+from pyqt_reactive.widgets.layout_metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
 from toad.qt.qt_types import single_shot_timer
 

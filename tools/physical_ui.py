@@ -47,7 +47,7 @@ from agent_comms.installer.native_build_inputs import DetachedChildStdio
 from agent_comms.installer.runtime_home import SuppliedRuntimeHome
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.storage.store_files import ExclusiveAtomicFile
 from rich.cells import cell_len
 from rich.segment import Segment

@@ -29,7 +29,7 @@ from ui_theme.scheme import (
 from toad.client.keymap_browser import KeymapBrowsing, KeymapSave
 from toad.client.line_blocks import MutedRole
 from toad.keymap import KeyInvocationId
-from toad.qt.metrics import UiGap
+from pyqt_reactive.widgets.layout_metrics import UiGap
 from toad.qt.presented_window import PresentedWindow
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.qt_types import vbox, wrapped_label

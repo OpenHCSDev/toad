@@ -3,7 +3,7 @@
 # shipped-app check pass on that exact head.
 #   tools/merge_reviewed.sh PR_NUMBER
 # Fetches the PR head into a throwaway worktree, runs tools/qt_inherit_ratchet.py,
-# tools/shadow_check.py and tools/android/check.sh there with the agent-comms runtime (it has
+# tools/shadow_check.py, release-ops android bundle-check, and shipped_run.py there (it has
 # PySide6 and Textual), and merges with --match-head-commit only when all exit 0.
 # check.sh is build.sh's pre-buildozer half: a Qt import that reaches Textual code with an
 # unshipped dependency fails here, not as a failed APK build after the merge (#2069).
@@ -26,7 +26,7 @@ profile=${TOAD_ANDROID_PROFILE:-$HOME/.local/state/agent-comms/ui-profiles/pixel
 [ "$(gh pr view "$pr" --json isDraft -q .isDraft)" = false ] \
     || { echo "REFUSED: #$pr is a draft; mark it ready first (gh pr ready $pr)" >&2; exit 1; }
 compgen -G "$toolchain/wheels/pyside6-*android_aarch64.whl" > /dev/null \
-    || { echo "REFUSED: no Android toolchain at $toolchain; fill it with tools/android/toolchain.sh $toolchain" >&2; exit 1; }
+    || { echo "REFUSED: no Android toolchain at $toolchain; fill it with release-ops android toolchain --toolchain $toolchain" >&2; exit 1; }
 check=$(mktemp -d)
 trap 'git worktree remove --force "$check" >/dev/null 2>&1 || true' EXIT
 here=$(git rev-parse HEAD)
@@ -73,7 +73,13 @@ echo "type-only imports on #$pr @ ${head:0:9}:"
 echo "Qt agent session on a scratch bus on #$pr @ ${head:0:9}:"
 ( cd "$check" && "${runtime}bin/python" tools/agent_session_check.py "$runtime" 2>&1 | grep -v propagateSizeHints; exit "${PIPESTATUS[0]}" )
 echo "APK shipped-app check on #$pr @ ${head:0:9}:"
-( cd "$check" && tools/android/check.sh "$runtime" "$toolchain" "$check/.apk-check" "$profile" 2>&1 \
-    | grep -E '^(==|shipped app|a native crash|frame work|[[:space:]]+[0-9.]+ a frame|function-local|NEW|GONE|error:|Traceback|  File|[A-Za-z]+Error)' )
+( cd "$check" && {
+    echo "== emoji-default symbols carry U+FE0E (text presentation)"
+    "${runtime}bin/python" tools/glyph_check.py | tail -1
+    echo "== shipped app check (release-ops android bundle-check)"
+    QT_QPA_PLATFORM=offscreen release-ops android bundle-check --root "$check" --app-dir "$check/.apk-check" --runtime-python "${runtime}bin/python" --profile "$profile"
+    echo "== shipped app run (scratch bus, no site-packages)"
+    "${runtime}bin/python" tools/android/shipped_run.py "$runtime" "$check/.apk-check" "$("${runtime}bin/python" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+  } 2>&1 | grep -E '^(==|Android bundle-check|shipped app|a native crash|frame work|[[:space:]]+[0-9.]+ a frame|function-local|NEW|GONE|error:|Traceback|  File|[A-Za-z]+Error)' )
 gh pr merge "$pr" --squash --admin --match-head-commit "$head"
 gh pr view "$pr" --json state,mergeCommit -q '"#\(.number // "") \(.state) \(.mergeCommit.oid[0:9])"'

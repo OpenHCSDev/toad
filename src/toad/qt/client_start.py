@@ -24,7 +24,7 @@ from toad.client.connection import CoreConnection
 from toad.launch_binding import AgentBinding
 from toad.launch_opening import LaunchOpening, NoLaunchOpening
 from toad.qt.finger_press import FingerPress
-from toad.qt.finger_scrolling import FingerScrollGesture, FingerScrolling
+from pyqt_reactive.android.finger_scrolling import FingerScrollGesture, FingerScrolling
 from toad.qt.frame_probe import FrameProbe
 from toad.qt.menu import QtChoiceBox
 from toad.qt.window import QtToadApp

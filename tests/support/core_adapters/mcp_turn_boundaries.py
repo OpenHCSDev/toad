@@ -27,7 +27,8 @@ from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.execution.pi_wire import McpLiveAcknowledgement, McpServerReceipt
 from agent_comms.execution.turn_lease import NoFinishedTurn
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, InputId, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AcpSessionId, InputId, TurnId
 from textual.pilot import Pilot
 
 from toad.acp.agent import Agent

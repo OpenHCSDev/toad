@@ -11,7 +11,7 @@ from itertools import chain
 from typing import Self
 
 from agent_comms.transport.tools.sidebar import ThreadBranch
-from agent_comms.nominal.field_codec import ReportedError
+from python_introspect.nominal.field_codec import ReportedError
 from formbridge.forms.declared_fields import DeclaredViews
 
 from toad.client.branch_source import BranchSource, ThreadBranchSource

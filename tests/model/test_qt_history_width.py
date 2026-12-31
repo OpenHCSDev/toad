@@ -219,7 +219,7 @@ def test_qt_summary_expands_to_fill_wider_viewport_and_thinking_is_not_capped_at
     """Inline Summary rows (tool calls and collapsed thinking) fit exact Qt font pixel widths
     and expand as the viewport widens without leaving a wide dead gap on the right."""
     from toad.client.agent_activity import collapsible_thinking_blocks
-    from toad.qt.glyph_fonts import install_glyph_fonts
+    from pyqt_reactive.android.glyph_fonts import install_glyph_fonts
 
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])

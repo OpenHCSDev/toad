@@ -59,7 +59,7 @@ from toad.qt.queue_ui import QtDeliveryControls, QtQueueHint, QtQueueInspection,
 from toad.qt.prompt_stack import QtInfoBar
 from toad.slash_command import SlashCommand
 from toad.slash_command_results import CommandMatch, SlashCommandResults
-from toad.qt.metrics import UiGap, delete_layout_widgets
+from pyqt_reactive.widgets.layout_metrics import UiGap, delete_layout_widgets
 from toad.qt.qt_types import hbox, paint_rounded_rect, single_shot_timer
 from toad.qt.tap_flash import QtPushButton
 

@@ -8,7 +8,8 @@ from dataclasses import replace
 import pytest
 
 from agent_comms.planning.goal_actions import ClearGoalAction, RetryGoalAction
-from agent_comms.nominal.field_codec import AttemptId, FieldCodec, MalformedRecord, TurnId
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+from agent_comms.nominal.field_codec import AttemptId, TurnId
 from agent_comms.planning.goal_ledger import FailedTurnEvidence
 from agent_comms.planning.goal_history import (
     RecordedGoalHistory, RecordedGoalRevision, BaselineRevision, TransitionRevision, ObservedGapRevision,

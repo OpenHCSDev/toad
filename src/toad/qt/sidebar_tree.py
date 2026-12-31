@@ -76,7 +76,7 @@ from toad.qt.disclosure_tree import QtDisclosureTree
 from toad.qt.hints import QtCallbackHintTarget
 from toad.qt.lines import QtLineRenderer
 from toad.qt.menu import QtMenu
-from toad.qt.metrics import UiGap
+from pyqt_reactive.widgets.layout_metrics import UiGap
 from toad.qt.name_wave import QtClockedWave, QtWaveHintView
 from toad.qt.qt_types import paint_rounded_rect
 from toad.qt.name_wave_delegate import QtNameWaveDelegate

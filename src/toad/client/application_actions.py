@@ -17,7 +17,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Literal, ClassVar, Generic, Self, TypeVar, cast
 
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.planning.command import Command
 from toad.key_family import KeyFamilyMeta
 

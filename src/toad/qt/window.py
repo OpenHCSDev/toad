@@ -41,7 +41,7 @@ from toad.qt.bus_switcher import QtBusSwitcher
 from toad.qt.composer_editor import ComposerEditor
 from toad.qt.keymap_screen import QtKeymapScreen
 from toad.qt.page import Page, QtNonTranscriptWidget
-from toad.qt.metrics import UiGap, scaled_px
+from pyqt_reactive.widgets.layout_metrics import UiGap, scaled_px
 from toad.no_worker import UnitFuture, UnitTask
 from toad.qt.presented_window import PresentedWindow
 from toad.qt.settings_forms import QtSettingsProperties
@@ -83,7 +83,7 @@ from toad.client.hints import ContextHint, HintHostSurface, PrimaryHint
 from toad.workspace_frame import WorkspaceFrame as WorkspaceFrameContract
 from toad.widget_actions import OpenContextHintsAction, OpenHintsAction
 from toad.client.wire_pages import WireSource
-from toad.qt.bus_address import BusAddress
+from pyqt_reactive.widgets.shared.remote_host_switcher import QtHostAddress
 from toad.qt.finger_press import FingerPress
 from toad.qt.hints import QtHintOverlay
 from toad.qt.session_entry import QtSessionEntry
@@ -105,7 +105,7 @@ from ui_theme.clock import AnimationClock
 from toad.qt.widget_animation import frame_interval, sync_qt_animation_interval
 from toad.client.session_scope import NoConversationView
 from toad.client.application_actions import ApplicationAction, MenuActionRun
-from toad.client.bus_connect import BusConnectDecision
+from formbridge.remote_host import HostConnectDecision
 from toad.client.bus_selection import BusChoice, BusListing, TailnetAnswer
 from toad.submission_queue import NoQueueSource, QueueSource
 from toad.client.connection import CoreConnection, Observing
@@ -137,7 +137,7 @@ from toad.client.session_scope import HomeSessionOrigin
 from toad.navigation_target import ConversationViewNavigation
 from toad.navigation_target import NavigationTarget
 from toad.qt.action_shortcuts import ActionKeys
-from toad.qt.application_state import settled_states
+from pyqt_reactive.android import QtAndroidSafeAreaWatcher, ResolvedSafeArea, settled_states
 from toad.qt.composer_strip import PeerThreadStrip
 from toad.qt.command_form import WindowCommandOrigin
 from toad.qt.composer import ChannelComposer, Composer, MessageComposer
@@ -1154,7 +1154,7 @@ class QtToadApp(
         self.hints.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.hints.setWordWrap(True)
         self.renderer.bind_role_color(self.hints, MutedRole)
-        self.bus_address = BusAddress(self)
+        self.bus_address = QtHostAddress(self, apply_stylesheet=False)
         self.sidebar_buses = QtSidebarBuses(self)
         self.channels_column = QWidget(self)
         column = vbox(self.channels_column, spacing=UiGap.tight)
@@ -1272,7 +1272,7 @@ class QtToadApp(
         self.profile_paste_panel = QtProfilePastePanel(self, renderer=self.renderer)
         chrome_layout.addWidget(self.profile_paste_panel)
         chrome_layout.addLayout(bar)
-        self._rest_bottom_margin: int | None = None
+        self._safe_area_watcher = QtAndroidSafeAreaWatcher(self, self._apply_resolved_safe_area)
         self._keyboard_open: bool = False
         self._base_app_font_pt: float = QApplication.font().pointSizeF()
         self._applied_font_scale: int = 100
@@ -1333,17 +1333,14 @@ class QtToadApp(
         )
         self.winId()
         FingerPress.install(QApplication.instance()).watch(self.windowHandle())
-        self.windowHandle().safeAreaMarginsChanged.connect(self.fit_safe_area)
-        self._safe_area_resync_pending = False
-        self._watch_android_ime_inset()
+        self._safe_area_watcher.bind_window_handle()
         input_method = QGuiApplication.inputMethod()
         input_method.visibleChanged.connect(
-            self._schedule_safe_area_resync, Qt.ConnectionType.QueuedConnection
+            self._safe_area_watcher.resync, Qt.ConnectionType.QueuedConnection
         )
         input_method.keyboardRectangleChanged.connect(
-            self._schedule_safe_area_resync, Qt.ConnectionType.QueuedConnection
+            self._safe_area_watcher.resync, Qt.ConnectionType.QueuedConnection
         )
-        self.fit_safe_area(self.windowHandle().safeAreaMargins())
         self._display_screens: set[QScreen] = set()
         self.windowHandle().screenChanged.connect(self.follow_display)
         self.follow_display()
@@ -1383,85 +1380,11 @@ class QtToadApp(
     def capture_command_origin(self) -> WindowCommandOrigin:
         return WindowCommandOrigin(self)
 
-    KEYBOARD_MARGIN_THRESHOLD: ClassVar[int] = 100
-    """Logical-pixel jump above the resting bottom safe-area inset that marks an open soft
-    keyboard (system gesture/3-button bars sit at 0-56 dp; touch keyboards are 250-350 dp)."""
-
-    def _watch_android_ime_inset(self) -> None:
-        """Watch `TOAD_IME_INSET_FILE` so dismissing the Android keyboard via Back always
-        resyncs safe-area margins even when Qt's `QtWindow` deduplicates an unchanged
-        resting `safeAreaMarginsChanged` signal."""
-        inset_path = os.environ.get("TOAD_IME_INSET_FILE")
-        if not inset_path or not Path(inset_path).exists():
-            return
-        self._ime_watcher = QFileSystemWatcher([inset_path], self)
-        self._ime_watcher.fileChanged.connect(self._on_ime_inset_file_changed)
-
-    def _on_ime_inset_file_changed(self, path: str) -> None:
-        if path not in self._ime_watcher.files() and Path(path).exists():
-            self._ime_watcher.addPath(path)
-        self._schedule_safe_area_resync()
-
-    def _schedule_safe_area_resync(self) -> None:
-        """Defer safe-area resync off `QAndroidInputContext::runOnQtThread()`."""
-        if not self._safe_area_resync_pending:
-            self._safe_area_resync_pending = True
-            QTimer.singleShot(0, self, self._resync_safe_area)
-
-    def _resync_safe_area(self) -> None:
-        self._safe_area_resync_pending = False
-        handle = self.windowHandle()
-        if handle is not None:
-            self.fit_safe_area(handle.safeAreaMargins())
-
-    def _android_ime_bottom_dp(self) -> int | None:
-        """Authoritative IME bottom inset (in logical dp) written by `ToadActivity`, or None
-        when not running under Android's inset handoff file.
-
-        Qt-for-Android's `QtWindow.onLayoutChange` reads raw `getRootWindowInsets()` (which
-        bypasses `ToadActivity`'s folded IME inset on `android.R.id.content`) and emits a
-        stale resting bottom margin whenever `m_editText` repositions on a tap inside an
-        already-focused composer; conversely, pressing Back to dismiss the keyboard can
-        write `0` before `QtWindow.safeAreaMargins()` drops its cached folded IME height.
-        Checking `TOAD_IME_INSET_FILE` keeps the bottom margin authoritative in both
-        directions."""
-        inset_path = os.environ.get("TOAD_IME_INSET_FILE")
-        if not inset_path:
-            return None
-        try:
-            raw = Path(inset_path).read_text(encoding="ascii").strip()
-            ime_px = int(raw) if raw else 0
-        except (OSError, ValueError):
-            return None
-        if ime_px <= 0:
-            return 0
-        dpr = max(1.0, self.devicePixelRatioF())
-        return round(ime_px / dpr)
-
-    def fit_safe_area(self, margins: QMargins) -> None:
-        """Keep every row clear of the status bar, navigation bar and soft keyboard.
-
-        On Android 15, ``ToadActivity`` folds ``WindowInsets.Type.ime().bottom`` into
-        ``systemBars().bottom`` so ``safeAreaMarginsChanged`` carries the exact keyboard
-        height without resizing the EGL ``SurfaceView``. While the keyboard is up, bottom-
-        docked chrome (bottom navigation bar and collapsed bottom sidebar toggle strips)
-        hides so the composer sits flush above the keyboard."""
-        ime_bottom = self._android_ime_bottom_dp()
-        bottom = margins.bottom()
-        if ime_bottom is not None:
-            if ime_bottom > 0:
-                bottom = max(bottom, ime_bottom)
-            elif self._rest_bottom_margin is not None:
-                bottom = min(bottom, self._rest_bottom_margin)
-        self.setContentsMargins(margins.left(), margins.top(), margins.right(), bottom)
-        if self._rest_bottom_margin is None or (
-            (ime_bottom is None or ime_bottom == 0) and bottom < self._rest_bottom_margin
-        ):
-            self._rest_bottom_margin = bottom
-        if ime_bottom is not None:
-            self._keyboard_open = ime_bottom > 0
-        else:
-            self._keyboard_open = (bottom - self._rest_bottom_margin) >= self.KEYBOARD_MARGIN_THRESHOLD
+    def _apply_resolved_safe_area(self, safe_area: ResolvedSafeArea) -> None:
+        """Apply resolved Android status/nav/IME safe-area margins and hide bottom chrome under IME."""
+        margins = safe_area.margins
+        self.setContentsMargins(margins.left(), margins.top(), margins.right(), margins.bottom())
+        self._keyboard_open = safe_area.keyboard_visible
         self._sync_keyboard_chrome()
         self._notify_viewport_geometry()
 
@@ -2209,7 +2132,7 @@ class QtToadApp(
         `anchor` in this window's coordinates (where they were asked from)."""
         self.menu_panel.show_entries(entries, anchor)
 
-    def offer_bus_connect(self, decision: BusConnectDecision) -> None:
+    def offer_bus_connect(self, decision: HostConnectDecision) -> None:
         """Render the shared bus-connect decision through the same menu panel the hamburger
         and row-context menus use: the summary goes to the status line so the reader sees
         what happened, and each `RemediationOption` becomes a `MenuEntry` the panel draws.

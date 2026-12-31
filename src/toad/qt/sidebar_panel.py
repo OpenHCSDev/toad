@@ -50,7 +50,7 @@ from toad.qt.action_shortcuts import ActionKeys
 from toad.qt.hints import QtFocusHintSource
 from toad.qt.lines import QtLineRenderer, ScaledThemeSurface
 from toad.qt.menu import QtChoiceBox
-from toad.qt.metrics import UiGap, scaled_px
+from pyqt_reactive.widgets.layout_metrics import UiGap, scaled_px
 from toad.qt.tap_flash import QtTextButton
 from toad.search_actions import ClearSidebarSearchAction
 from toad.qt.qt_types import hbox, vbox

@@ -10,8 +10,12 @@ from pathlib import Path
 from time import time_ns
 from typing import Annotated, Self
 
-from agent_comms.nominal.field_codec import (
-    NominalSpelling, NominalText, NullMember, RecordedTimestamp, TimestampText,
+from python_introspect.nominal.field_codec import (
+    NominalSpelling,
+    NominalText,
+    NullMember,
+    RecordedTimestamp,
+    TimestampText,
 )
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.storage.store_files import DEFAULT_ISOLATION

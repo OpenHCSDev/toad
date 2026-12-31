@@ -52,7 +52,7 @@ from acp import schema
 from acp.helpers import ContentBlock
 from agent_comms.execution.image_input import MAX_IMAGE_BYTES, ImageInput
 from agent_comms.execution.image_inputs import prompt_images
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from toad.clipboard_image import attachment_directory
 from toad.file_kind import FileKind
 from toad.prompt.extract import extract_paths_from_prompt

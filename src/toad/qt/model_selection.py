@@ -34,7 +34,7 @@ from toad.client.model_selection import (
     ThreadModelSelection,
     ThreadModelState,
 )
-from toad.qt.metrics import UiGap
+from pyqt_reactive.widgets.layout_metrics import UiGap
 from toad.qt.tap_flash import QtPushButton
 from toad.qt.presented_window import PresentedWindow, QtDismissibleSubmitWidget
 from toad.qt.qt_types import vbox, wrapped_label

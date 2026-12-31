@@ -35,11 +35,11 @@ from toad.client.line_blocks import FailureRole
 from toad.client.pending import ChoicesPreparation
 from toad.client.command_draft import CommandApply, CommandFormCore
 from toad.client.host import CommandOrigin, CommsHost
-from toad.qt.metrics import UiGap
+from pyqt_reactive.widgets.layout_metrics import UiGap
 from toad.qt.qt_types import vbox
 from toad.qt.presented_window import PresentedWindow, QtDismissibleSubmitWidget
 from toad.no_worker import UnitFuture
-from toad.qt.scrolled_page import QtScrolledPage
+from pyqt_reactive.widgets.scrolled_page import QtScrolledPage
 
 
 class QtCommandForm(
