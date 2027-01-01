@@ -2,6 +2,12 @@ version = 1
 revision = 5
 requires-python = "==3.14.*"
 
+[manifest]
+overrides = [
+    { name = "arraybridge", git = "https://github.com/OpenHCSDev/arraybridge?branch=main" },
+    { name = "polystore", git = "https://github.com/OpenHCSDev/polystore?branch=main" },
+]
+
 [[package]]
 name = "agent-client-protocol"
 version = "0.12.1"
@@ -197,15 +203,11 @@ wheels = [
 [[package]]
 name = "arraybridge"
 version = "0.5.5"
-source = { registry = "https://pypi.org/simple" }
+source = { git = "https://github.com/OpenHCSDev/arraybridge?branch=main#cf4d0f55c40d0a76e15dd65ccea8194b1f843f72" }
 dependencies = [
     { name = "metaclass-registry" },
     { name = "numpy" },
     { name = "python-introspect" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/a3/81/e4c6dae9f946d9ea02743d7df948803f1de5340d740260f971914572206a/arraybridge-0.5.5.tar.gz", hash = "sha256:38a77bc1e527b22430c39e32f07a117cb5ccccd109a5be8f7c16f0cc7bcf2e0d", size = 137008, upload-time = "2026-12-31T03:33:55.975Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/c8/ce/18ca8df45ca09a71354b48ad3d1037362e819a33287c6547ff718862e8bd/arraybridge-0.5.5-py3-none-any.whl", hash = "sha256:5718f7080ab065535b1e19895a86d81f9ec665bbb75d682fedb23b8d8e5f3d28", size = 47768, upload-time = "2026-12-31T03:33:55.05Z" },
 ]
 
 [[package]]
@@ -366,7 +368,7 @@ requires-dist = [
     { name = "bashlex", specifier = "==0.18" },
     { name = "click", specifier = "==8.4.0" },
     { name = "format-currency", specifier = ">=0.0.10" },
-    { name = "formbridge", specifier = ">=0.4.3" },
+    { name = "formbridge", git = "https://github.com/OpenHCSDev/formbridge?branch=main" },
     { name = "httpx", specifier = "==0.28.1" },
     { name = "jeepney", marker = "sys_platform == 'linux'", specifier = "==0.9.0" },
     { name = "live-surfaces", git = "https://github.com/OpenHCSDev/live-surfaces?branch=main" },
@@ -379,9 +381,9 @@ requires-dist = [
     { name = "platformdirs", specifier = "==4.9.6" },
     { name = "psutil", specifier = "==7.2.2" },
     { name = "pyperclip", specifier = "==1.11.0" },
-    { name = "pyqt-reactive", specifier = ">=0.12.2" },
+    { name = "pyqt-reactive", git = "https://github.com/OpenHCSDev/pyqt-reactive?branch=main" },
     { name = "pyside6-essentials", specifier = "==6.12.0" },
-    { name = "python-introspect", specifier = ">=0.6.4" },
+    { name = "python-introspect", git = "https://github.com/OpenHCSDev/python-introspect?branch=main" },
     { name = "qasync", specifier = "==0.28.0" },
     { name = "rich", specifier = "==15.0.0" },
     { name = "setproctitle", specifier = "==1.3.7" },
@@ -410,7 +412,7 @@ dev = [
     { name = "pytest", specifier = ">=8" },
     { name = "pytest-xdist", specifier = ">=3.6" },
     { name = "python-xlib", specifier = ">=0.33" },
-    { name = "release-ops", git = "https://github.com/OpenHCSDev/release-ops.git?rev=main" },
+    { name = "release-ops", git = "https://github.com/OpenHCSDev/release-ops?branch=main" },
     { name = "textual-dev", specifier = ">=1.8.0" },
 ]
 
@@ -747,7 +749,7 @@ wheels = [
 [[package]]
 name = "formbridge"
 version = "0.4.3"
-source = { registry = "https://pypi.org/simple" }
+source = { git = "https://github.com/OpenHCSDev/formbridge?branch=main#519405dc10af31bdfc9a52c39a916c87c90f11db" }
 dependencies = [
     { name = "annotated-types" },
     { name = "docutils" },
@@ -758,10 +760,6 @@ dependencies = [
     { name = "python-introspect" },
     { name = "pyzmq" },
     { name = "zmqruntime" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/da/a4/effb75ce3d6ee4d905b28ceaef44d03b9ff0694b29c8c71538f366129c2c/formbridge-0.4.3.tar.gz", hash = "sha256:9805e9a71a433d9f92d723ba01c74383fc527b2689746a7384071750af0b6d19", size = 214386, upload-time = "2026-12-31T04:07:10.086Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/27/43/f8e480bffef7258a58ac72b41b7ff8518cb67298d12d7e52a6bfba56c20c/formbridge-0.4.3-py3-none-any.whl", hash = "sha256:917a02ab38c8945c17e537fc4450b7236db81a7093d3536bdc9037f0a9472eb6", size = 227848, upload-time = "2026-12-31T04:07:09.058Z" },
 ]
 
 [[package]]
@@ -2161,7 +2159,7 @@ wheels = [
 [[package]]
 name = "pyqt-reactive"
 version = "0.12.2"
-source = { registry = "https://pypi.org/simple" }
+source = { git = "https://github.com/OpenHCSDev/pyqt-reactive?branch=main#287750057e6617ce4311d9a1d9bd48b5207422bb" }
 dependencies = [
     { name = "annotated-types" },
     { name = "formbridge" },
@@ -2174,10 +2172,6 @@ dependencies = [
     { name = "python-introspect" },
     { name = "ui-theme" },
     { name = "zmqruntime" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/8c/8c/c51c0c7af1116f9b2ad67a73fc7be3d312633867859abdeb336ff9956593/pyqt_reactive-0.12.2.tar.gz", hash = "sha256:fbe1af803f5a7b92ab37a6afd448c4aaa746c71005958f22e2c392ba5b304b18", size = 942773, upload-time = "2026-12-31T10:18:00.388Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/78/32/dae2cca3df8b6bff71e2511a96454c053296a48e025bb96688da324b9253/pyqt_reactive-0.12.2-py3-none-any.whl", hash = "sha256:2eece07e1f5f8454c500300d20b619b4657b97a756b8bd7403517f0887da57ed", size = 782022, upload-time = "2026-12-31T10:17:59.171Z" },
 ]
 
 [[package]]
@@ -2385,7 +2379,7 @@ wheels = [
 [[package]]
 name = "release-ops"
 version = "0.5.4"
-source = { git = "https://github.com/OpenHCSDev/release-ops.git?rev=main#eb11ce69a21e32e86aa8b68ea0616598a5cbf694" }
+source = { git = "https://github.com/OpenHCSDev/release-ops?branch=main#15f9844a87348c8df1adae8f7c1e65f5d8f5821f" }
 dependencies = [
     { name = "packaging" },
     { name = "pyyaml" },
