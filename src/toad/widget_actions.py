@@ -12,7 +12,7 @@ from types import MappingProxyType
 from typing import ClassVar, Literal, TypeVar
 
 from python_introspect.nominal.field_codec import FieldCodec, FieldPlan
-from formbridge.key_declarations import DeclaredKey, InputMode, KeyDeclaration, KeyDeclarationType, KeyInvocation, TextEntryMode, UndecodedKey
+from formbridge.key_declarations import DeclaredKey, InputMode, Key, KeyType, KeyInvocation, TextEntryMode, UndecodedKey
 from textual import events, on
 from textual._activation import PrimaryActivation
 from textual._callback import invoke
@@ -77,7 +77,7 @@ class ExclusiveKeys:
     """One declared family of mutually exclusive actions may share its default keys."""
 
     @classmethod
-    def permits_key_overlap(cls, other: KeyDeclarationType) -> bool:
+    def permits_key_overlap(cls, other: KeyType) -> bool:
         family = next(base for base in cls.__mro__ if ExclusiveKeys in base.__bases__)
         return issubclass(other, family)
 
@@ -250,7 +250,7 @@ class OpenSelectedAction(VisibleAction):
     keys = {TextEntryMode: ("enter",)}
 
     @classmethod
-    def permits_key_overlap(cls, other: KeyDeclarationType) -> bool:
+    def permits_key_overlap(cls, other: KeyType) -> bool:
         """Opening the row is what selecting the cursor means on a list that opens rows."""
         return issubclass(other, SelectCursor)
 
@@ -411,7 +411,7 @@ class CyclesFocus(DeclaredWidgetActions, actions=(FocusAction,)):
 
 
 Combiner = Callable[[bool, bool], bool]
-PresentationScopes = Mapping[type, tuple[type[KeyDeclaration], ...]]
+PresentationScopes = Mapping[type, tuple[type[Key], ...]]
 
 
 @dataclass(frozen=True)
@@ -438,13 +438,13 @@ class ActionPresentation(DeclaredWidgetActions):
         super().__init_subclass__(actions=actions, **kwargs)
 
     @classmethod
-    def present_binding(cls, declaration: type[KeyDeclaration], binding: Binding) -> Binding:
+    def present_binding(cls, declaration: type[Key], binding: Binding) -> Binding:
         scopes = {family: members
                   for _, declared in cls.own_declarations("scopes", reversed(cls.__mro__))
                   for family, members in declared.items()}
         for base, styles in cls.own_declarations("binding_styles", reversed(cls.__mro__)):
             for style in styles:
-                selected = any(root in declaration.__mro__ for root in scopes.get(base, (KeyDeclaration,)))
+                selected = any(root in declaration.__mro__ for root in scopes.get(base, (Key,)))
                 binding = replace(binding, **{
                     style.field.name: style.combine(bool(style.field.current(binding)), selected)
                 })

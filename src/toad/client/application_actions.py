@@ -21,7 +21,7 @@ from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.planning.command import Command
 from toad.key_family import KeyFamilyMeta
 
-from formbridge.key_declarations import InputMode, KeyDeclaration, TextEntryMode
+from formbridge.key_declarations import InputMode, Key, TextEntryMode
 from formbridge.operations import OperationKind
 
 from metaclass_registry.declared_family import (
@@ -45,7 +45,7 @@ class MenuActionRun(OperationKind):
 Context = TypeVar("Context")
 
 
-class DeclaredAction(KeyDeclaration[Context], Command, DeclaredFamily, Generic[Context],
+class DeclaredAction(Key[Context], Command, DeclaredFamily, Generic[Context],
                      metaclass=KeyFamilyMeta, affix="Action"):
     """Only a client's boundary decodes an external action name. A member declares its
     keys, and its title and docstring are the only text any view shows for it."""

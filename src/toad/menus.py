@@ -11,7 +11,7 @@ from typing import ClassVar
 from toad.key_family import KeyFamilyMeta
 
 
-from formbridge.key_declarations import KeyDeclarationType, KeyInvocation
+from formbridge.key_declarations import KeyType, KeyInvocation
 
 from metaclass_registry.declared_family import DeclaredFamily
 from toad.client.composer_pool import ComposerPoolHost
@@ -99,7 +99,7 @@ class MenuDeclaration(KeyFamilyMeta, KeyInvocation):
     def permits_invocation_overlap(cls, other: KeyInvocation) -> bool:
         return other.overlaps_declaration(cls)
 
-    def overlaps_declaration(cls, other: KeyDeclarationType) -> bool:
+    def overlaps_declaration(cls, other: KeyType) -> bool:
         return cls.permits_key_overlap(other)
 
 

@@ -10,13 +10,13 @@ from agent_comms.planning.command import Command
 
 from metaclass_registry.declared_family import DeclaredFamily
 from toad.constants import POSIX_PLATFORM
-from toad.mcp_declarations import Declaration, Inventory
+from toad.mcp_declarations import Mcp, Inventory
 
 
 @dataclass(frozen=True)
 class MCPSelection:
     inventory: Inventory
-    row: Declaration
+    row: Mcp
 
     def eligible(self) -> bool:
         return self.row.effective and self.row.enabled and self.inventory.project_trusted_saved
@@ -34,7 +34,7 @@ class MCPDecision(Command, DeclaredFamily, affix="Command"):
     def arguments(self) -> tuple[str, str]: ...
 
     @abstractmethod
-    def permits(self, row: Declaration) -> bool: ...
+    def permits(self, row: Mcp) -> bool: ...
 
     def available(self, selection: MCPSelection) -> bool:
         if not POSIX_PLATFORM or not selection.eligible():
@@ -53,7 +53,7 @@ class ProjectTrustDecision(MCPDecision):
     def arguments(self) -> tuple[str, str]:
         return 'trust', FieldCodec.encode(type(self))
 
-    def permits(self, row: Declaration) -> bool:
+    def permits(self, row: Mcp) -> bool:
         return row.scope.allows_trust_decision()
 
 
@@ -61,7 +61,7 @@ class CallDecision(MCPDecision):
     def arguments(self) -> tuple[str, str]:
         return 'calls', FieldCodec.encode(type(self))
 
-    def permits(self, row: Declaration) -> bool:
+    def permits(self, row: Mcp) -> bool:
         return row.status.allows_call_decision()
 
 

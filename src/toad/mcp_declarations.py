@@ -15,7 +15,7 @@ from metaclass_registry.declared_family import DeclaredFamily
 class InventoryScope(DeclaredFamily, affix="Scope"):
     @classmethod
     @abstractmethod
-    def rows(cls, inventory: Inventory) -> tuple[Declaration, ...]: ...
+    def rows(cls, inventory: Inventory) -> tuple[Mcp, ...]: ...
 
     @classmethod
     def allows_trust_decision(cls) -> bool:
@@ -24,13 +24,13 @@ class InventoryScope(DeclaredFamily, affix="Scope"):
 
 class UserScope(InventoryScope):
     @classmethod
-    def rows(cls, inventory: Inventory) -> tuple[Declaration, ...]:
+    def rows(cls, inventory: Inventory) -> tuple[Mcp, ...]:
         return inventory.declarations.user
 
 
 class ProjectScope(InventoryScope):
     @classmethod
-    def rows(cls, inventory: Inventory) -> tuple[Declaration, ...]:
+    def rows(cls, inventory: Inventory) -> tuple[Mcp, ...]:
         return inventory.declarations.project
 
     @classmethod
@@ -66,7 +66,7 @@ class UnavailablePolicy(CallPolicy):
         """Unavailable policy authorizes no calls."""
 
 
-class DeclarationStatus(DeclaredFamily, affix="Status"):
+class Status(DeclaredFamily, affix="Status"):
     @classmethod
     def validate(cls, effective: bool, enabled: bool, policy: type[CallPolicy]) -> None:
         if not effective:
@@ -78,7 +78,7 @@ class DeclarationStatus(DeclaredFamily, affix="Status"):
         return False
 
 
-class ApprovedStatus(DeclarationStatus):
+class ApprovedStatus(Status):
     @classmethod
     def validate(cls, effective: bool, enabled: bool, policy: type[CallPolicy]) -> None:
         if not effective or not enabled:
@@ -90,23 +90,23 @@ class ApprovedStatus(DeclarationStatus):
         return True
 
 
-class DisabledStatus(DeclarationStatus):
+class DisabledStatus(Status):
     pass
 
 
-class DeniedStatus(DeclarationStatus):
+class DeniedStatus(Status):
     pass
 
 
-class TrustRequiredStatus(DeclarationStatus):
+class TrustRequiredStatus(Status):
     pass
 
 
-class UnsupportedEnvStatus(DeclarationStatus):
+class UnsupportedEnvStatus(Status):
     pass
 
 
-class ShadowedStatus(DeclarationStatus):
+class ShadowedStatus(Status):
     @classmethod
     def validate(cls, effective: bool, enabled: bool, policy: type[CallPolicy]) -> None:
         if effective:
@@ -139,13 +139,13 @@ class TransportSummary:
 
 
 @dataclass(frozen=True)
-class Declaration:
+class Mcp:
     id: str
     scope: type[InventoryScope]
     digest: str
     effective: bool
     enabled: bool
-    status: type[DeclarationStatus]
+    status: type[Status]
     call_policy: Annotated[type[CallPolicy], WireName("callPolicy")]
     transport: TransportSummary
 
@@ -172,8 +172,8 @@ class Declaration:
 
 @dataclass(frozen=True)
 class InventoryDeclarations:
-    user: tuple[Declaration, ...]
-    project: tuple[Declaration, ...]
+    user: tuple[Mcp, ...]
+    project: tuple[Mcp, ...]
 
 
 @dataclass(frozen=True)
@@ -210,7 +210,7 @@ class Inventory:
         return Path(self.project_root)
 
     @property
-    def rows(self) -> tuple[Declaration, ...]:
+    def rows(self) -> tuple[Mcp, ...]:
         return tuple(row for scope in InventoryScope.members_with(InventoryScope) for row in scope.rows(self))
 
     def render(self) -> str:
