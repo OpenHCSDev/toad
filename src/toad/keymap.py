@@ -13,7 +13,7 @@ from python_introspect.nominal.field_codec import NominalSpelling, NominalText
 from objectstate import mark_ui_hidden_config
 from toad.key_family import KeyFamilyMeta
 
-from formbridge.key_declarations import KeyDeclaration, KeyInvocation
+from formbridge.key_declarations import Key, KeyInvocation
 
 from toad.key_modes import KeyMode
 from toad.menus import MenuCommand
@@ -53,7 +53,7 @@ class KeyInvocationSpelling(NominalSpelling[KeyInvocationId]):
 
 
 @dataclass(frozen=True)
-class LegacyDeclaration:
+class Legacy:
     """A declared class as a pre-saved-name keymap spelled it, `module.qualname`, read from
     the class itself: the qualname is its own, so a moved module only shortens the match."""
 
@@ -174,12 +174,12 @@ class KeymapCatalog:
                                  for reference in self.invocations})
 
     @cached_property
-    def legacy(self) -> tuple[LegacyDeclaration, ...]:
+    def legacy(self) -> tuple[Legacy, ...]:
         """The declared classes a keymap saved before saved names existed could name, read
         from each class's own module and qualname, never from what happens to be imported."""
-        declared = {KeyDeclaration.qualified(cls): cls
-                    for cls in (*KeyFamilyMeta.saved_members(), *KeyDeclaration._declared)}
-        return tuple(LegacyDeclaration(KeyInvocationId(identity), tuple(cls.__module__.split(".")),
+        declared = {Key.qualified(cls): cls
+                    for cls in (*KeyFamilyMeta.saved_members(), *Key._declared)}
+        return tuple(Legacy(KeyInvocationId(identity), tuple(cls.__module__.split(".")),
                                        cls.__qualname__)
                      for identity, cls in declared.items() if identity in self.invocations)
 

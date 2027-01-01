@@ -30,7 +30,7 @@ from toad.widgets.footer import ToadFooter
 from toad.widgets.session_tabs import SessionTabClose
 
 
-class DeclarationProofAction(ApplicationAction):
+class ProofAction(ApplicationAction):
     """Declared application action needs no App dispatch or catalog edit."""
 
     async def apply(self, app):

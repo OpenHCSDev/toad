@@ -25,7 +25,7 @@ from textual.widgets.option_list import Option
 from toad.client.session_scope import ThreadViewNavigation
 from toad.frame_presentation import AnimatedContent
 from toad.mcp_commands import MCPDecision, MCPSelection
-from toad.mcp_declarations import Declaration, Inventory
+from toad.mcp_declarations import Mcp, Inventory
 from toad.mcp_inventory import UNAVAILABLE_INVENTORY_TEXT, read_inventory
 from toad.native_style import AutoHorizontal, AutoLineLabel, CenteredText
 from toad.screens.mcp_decision import MCPDecisionScreen
@@ -137,7 +137,7 @@ class MCPInventoryScreen(CenteredDismissibleScreen[None]):
         super().__init__()
         self.project_root = project_root
         self._inventory: Inventory | None = None
-        self._selected: Declaration | None = None
+        self._selected: Mcp | None = None
 
     def compose(self) -> ComposeResult:
         with InventoryPanel():

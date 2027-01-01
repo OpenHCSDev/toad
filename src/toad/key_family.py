@@ -5,7 +5,7 @@ from typing import ClassVar, cast
 
 from metaclass_registry.declared_family import FamilyMeta
 
-from formbridge.key_declarations import KeyDeclaration, KeyDeclarationType
+from formbridge.key_declarations import Key, KeyType
 
 
 class DuplicateSavedKey(TypeError):
@@ -13,7 +13,7 @@ class DuplicateSavedKey(TypeError):
     created, so the clash fails at import in development and CI, never in a user's toad.json."""
 
 
-class KeyFamilyMeta(FamilyMeta, KeyDeclarationType):
+class KeyFamilyMeta(FamilyMeta, KeyType):
     """A named command family whose classes declare native key overlap.
 
     Each member is also the owner of the name a saved keymap stores for it: its class name,
@@ -37,7 +37,7 @@ class KeyFamilyMeta(FamilyMeta, KeyDeclarationType):
                 f"{cls.__module__}.{cls.__qualname__} would be saved in keymaps as {key!r}, "
                 f"which already names {held.__module__}.{held.__qualname__}; declare "
                 f"`saved_key` in its class body")
-        foreign = next((declared for declared in KeyDeclaration._declared
+        foreign = next((declared for declared in Key._declared
                         if declared.__qualname__ == key and not isinstance(declared, KeyFamilyMeta)
                         and not inspect.isabstract(declared)), None)
         if foreign is not None:
@@ -45,7 +45,7 @@ class KeyFamilyMeta(FamilyMeta, KeyDeclarationType):
                 f"{cls.__module__}.{cls.__qualname__} would be saved in keymaps as {key!r}, "
                 f"the name of {foreign.__module__}.{foreign.__qualname__}; declare `saved_key`")
         KeyFamilyMeta._saved[key] = cls
-        KeyFamilyMeta._saved_by_identity[KeyDeclaration.qualified(cls)] = key
+        KeyFamilyMeta._saved_by_identity[Key.qualified(cls)] = key
 
     def saved_key_name(cls) -> str:
         """The name this member is saved under: declared in its own body, else its class."""
